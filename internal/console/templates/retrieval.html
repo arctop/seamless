@@ -1,34 +1,33 @@
-{{define "styles"}}<link rel="stylesheet" href="{{static "screen-retrieval.css"}}">{{end}}
-{{define "content"}}
-{{with .Data}}
+{{- /* Retrieval's charts, folded under Review's ledger (ledger.go) and read
+     only when the fold is open: the window, reach over the memories that
+     could have reached an agent, traffic, the mix by kind and by project,
+     and what briefings cost. The screen it was is gone; its address opens
+     this fold (retrieval.go). */ -}}
+{{define "retrieval-fold"}}
 <div class="retrieval-page" data-retrieval>
   <header class="mv2-bar">
-    <h1>{{icon "brain"}}Retrieval</h1>{{about "retrieval"}}
+    <h2 id="rv-retrieval-title">{{icon "brain"}}Retrieval charts</h2>
     <span class="mv2-count" aria-label="memories reached agents {{.Injections}} times across {{len .ByProject}} knowledge bases in {{.WindowLabel}}">
       <strong>{{.Injections}}</strong>time{{if ne .Injections 1}}s{{end}} reached<small>{{len .ByProject}} knowledge base{{if ne (len .ByProject) 1}}s{{end}} measured &middot; {{.WindowLabel}} view</small>
     </span>
-    {{if .Stale}}<a class="retrieval-stale-jump" href="#retrieval-pressure-title">{{icon "triangle-alert"}}<span>{{len .Stale}} stale memor{{if eq (len .Stale) 1}}y{{else}}ies{{end}}</span></a>{{end}}
-    <button type="button" class="mv2-filter-toggle" data-filters-toggle aria-expanded="false" aria-controls="mv2-controls">{{icon "sliders"}}<span>Filters</span></button>
     <span class="mv2-spacer"></span>
-    <div class="mv2-controls" id="mv2-controls">
     <div class="mv2-sort">
       <span class="mv2-sort-label">Window</span>
       <div class="seg" data-seam-query>
-        {{range .Windows}}<a class="{{if .Active}}on{{end}}"{{if .Active}} aria-current="page"{{end}} href="/console/retrieval?w={{.Key}}">{{.Label}}</a>{{end}}
+        {{range .Windows}}<a class="{{if .Active}}on{{end}}"{{if .Active}} aria-current="true"{{end}} href="/console/gardener?charts=1&amp;w={{.Key}}#rv-retrieval">{{.Label}}</a>{{end}}
       </div>
     </div>
-    </div>
-</header>
+    <a class="btn small" href="/console/gardener">Close</a>
+  </header>
 
-  <section class="retrieval-instrument" aria-label="{{if .ActiveMemories}}{{.ReachRate}} percent memory reach in the {{.WindowLabel}} window{{else}}No active memories to measure{{end}}">
-    <div class="retrieval-reach-ring" style="--reach:{{.ReachRate}}">
-      <div class="retrieval-reach-core"><strong>{{if .ActiveMemories}}{{.ReachRate}}%{{else}}n/a{{end}}</strong><span>reach</span></div>
+  <section class="retrieval-instrument" aria-label="{{if .Reachable}}{{.ReachOfReachable}} percent of the memories that could have reached an agent did, in the {{.WindowLabel}} window{{else}}No session in the {{.WindowLabel}} window{{end}}">
+    <div class="retrieval-reach-ring" style="--reach:{{.ReachOfReachable}}">
+      <div class="retrieval-reach-core"><strong>{{if .Reachable}}{{.ReachOfReachable}}%{{else}}n/a{{end}}</strong><span>reach</span></div>
     </div>
     <div class="retrieval-instrument-copy">
       <span>Window reach</span>
-      {{if .ActiveMemories}}<strong>{{.MemoriesSurfaced}} of {{.ActiveMemories}} active memories reached an agent</strong>{{else}}<strong>No active memories yet</strong>{{end}}
-      <div class="judged-row">{{deltaChip .ReachDelta}}{{bandLine .ReachBand}}</div>
-      <small>{{.WindowLabel}} observation window{{if .PriorLabel}} &middot; {{.PriorLabel}}{{end}}{{if .CreatedInWindow}} &middot; +{{.CreatedInWindow}} new{{end}}{{if .RetiredInWindow}} &middot; &minus;{{.RetiredInWindow}} retired{{end}}</small>
+      {{if .Reachable}}<strong>{{.ReachableSurfaced}} of {{.Reachable}} memories that could have reached an agent did</strong>{{else}}<strong>No session in this window, so nothing could have reached an agent</strong>{{end}}
+      <small>Counted over projects with a session in {{.WindowLabel}}{{if .ActiveMemories}}: {{.Reachable}} of {{.ActiveMemories}} active memories{{end}}{{if .CreatedInWindow}} &middot; +{{.CreatedInWindow}} new{{end}}{{if .RetiredInWindow}} &middot; &minus;{{.RetiredInWindow}} retired{{end}}. What was passed over is a cause <a href="/console/gardener#lg-passed-over">on the ledger</a>.</small>
     </div>
     <div class="retrieval-instrument-metrics" aria-label="Retrieval cost">
       <div><div class="judged-row"><strong>{{if .Injections}}~{{compactNum .InjectedTokens}}{{else}}n/a{{end}}</strong>{{deltaChip .TokensDelta}}</div><span>est. tokens reached agents</span><div class="judged-band">{{if .Injections}}{{bandLine .VolumeBand}}{{end}}</div></div>
@@ -282,5 +281,4 @@
     </article>
   </section>
 </div>
-{{end}}
 {{end}}

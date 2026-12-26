@@ -117,7 +117,7 @@ func TestScreenRegistry_WellFormed(t *testing.T) {
 	}
 	// The existing chords survive the move to the registry, and every later
 	// reorder: a key belongs to its screen, not to a position (Mishaps took f).
-	require.Equal(t, map[string]bool{"o": true, "n": true, "i": true, "m": true, "e": true, "r": true, "g": true,
+	require.Equal(t, map[string]bool{"o": true, "n": true, "i": true, "m": true, "e": true, "g": true,
 		"w": true, "p": true, "t": true, "s": true, "b": true, "l": true, "x": true, ",": true, "h": true, "y": true, "v": true,
 		"d": true, "f": true, "j": true, "q": true}, keys)
 }
@@ -139,7 +139,7 @@ func TestScreenChords_AreUniqueAcrossEveryScreen(t *testing.T) {
 	require.Equal(t, "diary", owner["d"])
 	require.Equal(t, "devices", owner["c"])
 	require.Equal(t, "families", owner["z"])
-	require.Len(t, owner, 27, "the 26 letters and the comma: none is left to name a place, and none moved")
+	require.Len(t, owner, 26, "every letter but r, and the comma: r went with the Interactions screen (plan:console-next S6), and none moved")
 }
 
 // Monotonic: each level shows everything the previous one does, with every
@@ -170,13 +170,13 @@ func TestScreenRegistry_VisibleSetsNest(t *testing.T) {
 
 // The banner names a screen above the level, and nothing else.
 func TestLevelBannerFor(t *testing.T) {
-	b := levelBannerFor("retrieval", levelBasic)
+	b := levelBannerFor("interactions", levelBasic)
 	require.NotNil(t, b)
-	require.Equal(t, "Retrieval", b.Label)
+	require.Equal(t, "Interactions", b.Label)
 	require.Equal(t, levelAdvanced, b.Min)
 	require.Equal(t, levelBasic, b.Current)
 
-	require.Nil(t, levelBannerFor("retrieval", levelAdvanced))
+	require.Nil(t, levelBannerFor("interactions", levelAdvanced))
 	require.Nil(t, levelBannerFor("memories", levelBasic))
 	require.Nil(t, levelBannerFor("no-such-screen", levelBasic))
 	require.NotNil(t, levelBannerFor("context", levelStandard), "Context is its own advanced screen")
@@ -197,9 +197,9 @@ func TestRedirectAfterLevelChange(t *testing.T) {
 		to         level
 		want       string
 	}{
-		{"down past a hidden screen lands home", "/console/retrieval?w=7d", levelBasic, home("Retrieval", "Basic")},
-		{"up keeps the page and its query", "/console/retrieval?w=7d", levelAdvanced,
-			"/console/retrieval?notice=Switched+to+Advanced.&w=7d"},
+		{"down past a hidden screen lands home", "/console/interactions?w=7d", levelBasic, home("Interactions", "Basic")},
+		{"up keeps the page and its query", "/console/interactions?w=7d", levelAdvanced,
+			"/console/interactions?notice=Switched+to+Advanced.&w=7d"},
 		{"a detail page follows its screen", "/console/memories/01ABC", levelBasic,
 			"/console/memories/01ABC?notice=Switched+to+Basic."},
 		{"a detail page under a hidden screen lands home", "/console/trials/01TRIAL", levelBasic, home("Trials", "Basic")},
@@ -341,18 +341,18 @@ func TestLevels_JSONAnswersAreIdenticalAcrossLevels(t *testing.T) {
 func TestLevels_HiddenScreenRendersWithTheBanner(t *testing.T) {
 	db, mux := newConsoleLevel(t, config.Features{}, "basic")
 
-	rr := getPeek(t, mux, "/console/retrieval?w=7d")
+	rr := getPeek(t, mux, "/console/interactions?w=7d")
 	require.Equal(t, http.StatusOK, rr.Code)
 	page := rr.Body.String()
-	require.Contains(t, page, `data-level-banner="retrieval"`)
-	require.Contains(t, page, "<strong>Retrieval</strong> is an Advanced screen. You are in Basic: it works, it just is not in your sidebar.")
+	require.Contains(t, page, `data-level-banner="interactions"`)
+	require.Contains(t, page, "<strong>Interactions</strong> is an Advanced screen. You are in Basic: it works, it just is not in your sidebar.")
 	require.Contains(t, page, `<form method="post" action="/console/settings/level">`)
 	require.Contains(t, page, `<input type="hidden" name="level" value="advanced">`)
-	require.Contains(t, page, `<input type="hidden" name="return" value="/console/retrieval?w=7d">`)
+	require.Contains(t, page, `<input type="hidden" name="return" value="/console/interactions?w=7d">`)
 	require.Contains(t, page, "Switch to Advanced")
 	require.Contains(t, page, "data-level-banner-dismiss")
-	require.Contains(t, page, `class="retrieval-page`, "the full screen renders beneath the banner")
-	require.NotContains(t, page, `href="/console/retrieval" data-key`, "the screen is still not in the sidebar")
+	require.Contains(t, page, `class="ops-page" data-ops="interactions"`, "the full screen renders beneath the banner")
+	require.NotContains(t, page, `href="/console/interactions" data-key`, "the screen is still not in the sidebar")
 
 	// The banner is information, not an error: no role=alert, no flash hook.
 	banner := regexp.MustCompile(`(?s)<div class="section notice level-banner"[^>]*>`).FindString(page)
@@ -369,7 +369,7 @@ func TestLevels_HiddenScreenRendersWithTheBanner(t *testing.T) {
 
 	// At the screen's level there is nothing to say.
 	setLevel(t, db, "advanced")
-	for _, path := range []string{"/console/retrieval", "/console/context", "/console/now"} {
+	for _, path := range []string{"/console/interactions", "/console/context", "/console/now"} {
 		require.NotContains(t, getPeek(t, mux, path).Body.String(), "data-level-banner", path)
 	}
 	// A screen every level shows never carries it.
@@ -531,9 +531,9 @@ func TestLevelPost_ValidatesRecordsAndRedirects(t *testing.T) {
 	require.False(t, found, "a refused level never reaches the row")
 
 	// Up from Basic while standing on a hidden screen: back to it.
-	rr = postForm(mux, "/console/settings/level", "level=advanced&return="+url.QueryEscape("/console/retrieval?w=7d"))
+	rr = postForm(mux, "/console/settings/level", "level=advanced&return="+url.QueryEscape("/console/interactions?w=7d"))
 	require.Equal(t, http.StatusSeeOther, rr.Code)
-	require.Equal(t, "/console/retrieval?notice=Switched+to+Advanced.&w=7d", rr.Header().Get("Location"))
+	require.Equal(t, "/console/interactions?notice=Switched+to+Advanced.&w=7d", rr.Header().Get("Location"))
 	level, overridden, source, welcomed, err := store.ConsoleLevel(ctx, db, "basic")
 	require.NoError(t, err)
 	require.Equal(t, "advanced", level)
@@ -542,8 +542,8 @@ func TestLevelPost_ValidatesRecordsAndRedirects(t *testing.T) {
 	require.False(t, welcomed, "no agent has reached this install: its getting-started path goes on")
 
 	// Down while standing on a screen the new level hides: Home, with the note.
-	rr = postForm(mux, "/console/settings/level", "level=basic&return="+url.QueryEscape("/console/retrieval"))
-	require.Equal(t, "/console/?notice="+url.QueryEscape("Switched to Basic. Retrieval is not in the Basic sidebar, so you are back on Home."),
+	rr = postForm(mux, "/console/settings/level", "level=basic&return="+url.QueryEscape("/console/interactions"))
+	require.Equal(t, "/console/?notice="+url.QueryEscape("Switched to Basic. Interactions is not in the Basic sidebar, so you are back on Home."),
 		rr.Header().Get("Location"))
 
 	// Down from a Settings section the new level hides: Experience.
@@ -580,8 +580,8 @@ func TestLevelReset_BackToFileAndEnv(t *testing.T) {
 	require.Empty(t, levelEvents(t, db))
 
 	setLevel(t, db, "advanced")
-	rr = postForm(mux, "/console/settings/level/reset", "return="+url.QueryEscape("/console/retrieval"))
-	require.Equal(t, "/console/?notice="+url.QueryEscape("Switched to Standard. Retrieval is not in the Standard sidebar, so you are back on Home."),
+	rr = postForm(mux, "/console/settings/level/reset", "return="+url.QueryEscape("/console/interactions"))
+	require.Equal(t, "/console/?notice="+url.QueryEscape("Switched to Standard. Interactions is not in the Standard sidebar, so you are back on Home."),
 		rr.Header().Get("Location"))
 	level, overridden, _, welcomed, err := store.ConsoleLevel(ctx, db, "standard")
 	require.NoError(t, err)
@@ -651,7 +651,7 @@ func TestExperienceSection_CardsAreGenerated(t *testing.T) {
 	// The pitches say what each level is for, and Basic's names the work.
 	require.Contains(t, basic, "Just the essentials: the work you follow and what your agents remember.")
 	require.Contains(t, standard, "Watch your agents live, curate knowledge and look after the server.")
-	for _, item := range []string{"Interactions", "Retrieval", "Context"} {
+	for _, item := range []string{"Interactions", "Context"} {
 		require.Contains(t, advanced, `<div data-level-adds="`+item+`">`)
 	}
 	require.NotContains(t, standard, `data-level-adds="Interactions"`, "each card lists what IT adds")

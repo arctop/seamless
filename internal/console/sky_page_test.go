@@ -30,10 +30,11 @@ func TestSkyPage_VitalsDrillDownWithTheirWindow(t *testing.T) {
 	for _, label := range []string{"Memory reach", "Knowledge kept", "Times reached", "Sessions reached"} {
 		require.Contains(t, body, label)
 	}
-	// Reach and sessions reached open Retrieval's hero, injections its
-	// delivery funnel, continuity the sessions that kept nothing.
+	// Reach opens the cause that can be decided, on Review's ledger. Times
+	// reached and sessions reached open Retrieval's charts, the fold under
+	// it; continuity the sessions that kept nothing.
 	for _, href := range []string{
-		`<a class="ov2-vital" href="/console/retrieval?w=7d" title="Reach detail in Retrieval">`,
+		`<a class="ov2-vital" href="/console/gardener#lg-passed-over" title="What was passed over, on Review">`,
 		`<a class="ov2-vital" href="/console/retrieval?w=7d#retrieval-delivery-title"`,
 		`<a class="ov2-vital" href="/console/sessions?w=7d&amp;retained=no"`,
 		`<a class="ov2-vital" href="/console/retrieval?w=7d" title="Sessions reached in Retrieval">`,
@@ -57,7 +58,7 @@ func TestSkyPage_EmptyDatabaseDrawsNoHollowPanel(t *testing.T) {
 	require.NotContains(t, body, `class="ov2-spark"`, "a metric with no series draws no sparkline")
 	require.Contains(t, body, `class="ov2-vitals"`)
 	require.Contains(t, body, "n/a")
-	require.Contains(t, body, "no active memories to reach yet")
+	require.Contains(t, body, "no session in this window, so nothing could have reached an agent")
 	require.Contains(t, body, `<a class="ov2-vital" href="/console/retrieval?w=24h"`)
 	require.NotContains(t, body, `id="sky"`)
 	kitEmptyBlock(t, body, "memories")

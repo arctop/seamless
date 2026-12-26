@@ -108,7 +108,7 @@ var attentionJS []byte
 // are added here as their handlers land, phase by phase.
 var pageNames = []string{
 	"login", "sky", "now", "search", "interactions", "projects", "projectdetail", "context", "sessions", "session",
-	"memories", "notes", "retrieval", "tasks", "plans", "labs", "trials", "gardener", "settings", "event", "error",
+	"memories", "notes", "tasks", "plans", "labs", "trials", "gardener", "settings", "event", "error",
 	"feature_off", "held", "approvers", "access", "access_one", "unlock", "lock", "system", "privacy", "diary",
 	"mishaps",
 	// The Warrants screen: its queue, a warrant's page and a batch's
@@ -695,6 +695,10 @@ func parseTemplates() (pages, fragments map[string]*template.Template, err error
 		// id chip and the gate's question every page that lists tasks draws.
 		if name == "tasks" || name == "projectdetail" || name == "plans" || name == "now" || name == "inbox" {
 			files = append(files, "templates/task_shared.html")
+		}
+		// Retrieval's charts, the fold under Review's ledger (ledger.go).
+		if name == "gardener" {
+			files = append(files, "templates/retrieval.html")
 		}
 		// A scope warrant's renewal chain, beside the warrant's page
 		// (warrant_renewal.go).

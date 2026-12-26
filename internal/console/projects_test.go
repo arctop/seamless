@@ -193,7 +193,7 @@ func TestProjectsBoard_PortfolioSignalsAndRichCards(t *testing.T) {
 	body := getHTMLBody(t, mux, "/console/projects?w=all")
 	require.Contains(t, body, `class="project-summary-grid"`)
 	require.Contains(t, body, "1 of 2 reached an agent", "the reach card states its denominator")
-	require.Contains(t, body, `<span class="band warn">below 55% target</span>`, "reach keeps its judged band")
+	require.NotContains(t, body, "% target</span>", "reach is judged against no fixed target (plan:console-next S6)")
 	require.Contains(t, body, `<article id="p-seamless" class="project-row row-link working" data-href="/console/projects/seamless">`)
 	require.Contains(t, body, `title="1 of 2 active memories reached an agent"><strong>50%</strong>`, "reach is the row's small secondary figure")
 	require.Contains(t, body, `<span data-word="ready" title="Nothing unfinished before it: an agent can claim it now">1 ready</span>`)

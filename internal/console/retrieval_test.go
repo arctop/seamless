@@ -61,7 +61,7 @@ func TestRetrievalPage_RatesAndLists(t *testing.T) {
 	require.Zero(t, data.RetiredInWindow)
 
 	// The churn annotation renders beside the denominator (hero + project row).
-	body := getHTMLBody(t, mux, "/console/retrieval")
+	body := getHTMLBody(t, mux, "/console/gardener?charts=1")
 	require.Contains(t, body, "+1 new")
 	// The tokens card carries the same judged pair as its two siblings.
 	require.Contains(t, body, "~200")
@@ -110,7 +110,7 @@ func TestRetrievalPage_LoopHealth(t *testing.T) {
 	require.Len(t, data.DeadWeight, 1)
 	require.Equal(t, noise.ID, data.DeadWeight[0].ID)
 
-	body := getHTMLBody(t, mux, "/console/retrieval")
+	body := getHTMLBody(t, mux, "/console/gardener?charts=1")
 	require.Contains(t, body, "Asked-for rate")
 	require.Contains(t, body, "Waste share")
 	require.Contains(t, body, "Dead weight")
@@ -167,7 +167,7 @@ func TestRetrievalPage_FunnelBySurface(t *testing.T) {
 	require.Equal(t, 100, sub.ReadRate)
 	require.Positive(t, data.FunnelFollowHours)
 
-	body := getHTMLBody(t, mux, "/console/retrieval")
+	body := getHTMLBody(t, mux, "/console/gardener?charts=1")
 	require.Contains(t, body, "Funnel by surface")
 	require.Contains(t, body, `class="retrieval-panel retrieval-funnel-panel"`)
 	require.Contains(t, body, "session-start")
@@ -195,7 +195,7 @@ func TestRetrievalPage_QuietScopesCollapse(t *testing.T) {
 	_, err = rec.Record(ctx, core.Event{Kind: core.EventInjected, SessionID: "sessA", Payload: map[string]any{"item_ids": []any{hot.ID}}})
 	require.NoError(t, err)
 
-	body := getHTMLBody(t, mux, "/console/retrieval")
+	body := getHTMLBody(t, mux, "/console/gardener?charts=1")
 	require.Contains(t, body, `class="retrieval-scope-quiet"`)
 	require.Contains(t, body, "1 quiet project")
 	require.Contains(t, body, `title="0 of 1 active memories reached an agent">beta<small>1</small></a>`)
@@ -336,7 +336,7 @@ func TestStStaleness_FollowsTheConfiguredHorizon(t *testing.T) {
 				listed = append(listed, row.Name)
 			}
 			require.ElementsMatch(t, tc.stale, listed, "Retrieval lists what has had not updated, not read and reached no agent in %dd", tc.days)
-			page := getHTMLBody(t, mux, "/console/retrieval")
+			page := getHTMLBody(t, mux, "/console/gardener?charts=1")
 			require.Contains(t, page, fmt.Sprintf("stale = not updated, not read and reached no agent in %dd</span>", tc.days))
 
 			var sk stSky
@@ -408,7 +408,7 @@ func TestStRetrievalRows_LinkTheWaitingProposal(t *testing.T) {
 	require.Nil(t, got["decided-already"], "a dismissed proposal is not waiting")
 	require.Nil(t, got[plain.Name])
 
-	page := getHTMLBody(t, mux, "/console/retrieval")
+	page := getHTMLBody(t, mux, "/console/gardener?charts=1")
 	require.Contains(t, page, `href="/console/memories/`+archived.ID+`"`, "the row links to its memory")
 	require.Contains(t, page, `<a class="retrieval-proposal" href="/console/gardener/`+archive.ID+`" title="Waiting in the gardener: Archive a memory">`)
 	require.Contains(t, page, `href="/console/gardener/`+merge.ID+`"`)
@@ -474,7 +474,7 @@ func TestStStaleness_LockedProjectIsAbsent(t *testing.T) {
 	getJSON(t, mux, skyPath+"?format=json", &sk)
 	require.Equal(t, 1, sk.StaleUnseen)
 	require.Equal(t, "1 memory going stale", ndLine(t, ndRead(t, mux), needStale).Title)
-	for _, path := range []string{"/console/retrieval", "/console/retrieval?format=json", homePath, homePath + "?format=json",
+	for _, path := range []string{"/console/gardener?charts=1", "/console/retrieval?format=json", homePath, homePath + "?format=json",
 		skyPath, skyPath + "?chart=1", skyPath + "?part=chart", skyPath + "?format=json"} {
 		body := getHTMLBody(t, mux, path)
 		for _, absent := range []string{hidden.ID, hidden.Name, p.ID} {

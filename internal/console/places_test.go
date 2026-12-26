@@ -38,7 +38,7 @@ var plMap = []struct {
 	{"work", []string{"projects", "plans", "tasks", "locks"}},
 	{"diary", []string{"diary"}},
 	{"agents", []string{"now", "sessions", "board", "interactions", "mishaps"}},
-	{"library", []string{"memories", "notes", "sky", "gardener", "held", "retrieval", "labs", "trials", "context", "search"}},
+	{"library", []string{"memories", "notes", "sky", "gardener", "held", "labs", "trials", "context", "search"}},
 	{"system", []string{"settings", "system", "privacy", "families", "devices", "approvers", "access", "warrants"}},
 }
 
@@ -217,11 +217,11 @@ func TestPlaces_ThePagesPlaceIsOpen(t *testing.T) {
 
 	// At Basic the page of a hidden screen opens its place, with no row.
 	low := ndNew(t, "basic", featuresAll(true))
-	links := plNav(t, sbNav(t, sbPage(t, low.mux, "/console/retrieval")))
+	links := plNav(t, sbNav(t, sbPage(t, low.mux, "/console/context")))
 	at := slices.IndexFunc(links, func(l plLink) bool { return l.Open })
 	require.GreaterOrEqual(t, at, 0)
 	require.Equal(t, "library", links[at].Place)
-	require.False(t, slices.ContainsFunc(links, func(l plLink) bool { return l.Current || l.Label == "Retrieval" }))
+	require.False(t, slices.ContainsFunc(links, func(l plLink) bool { return l.Current || l.Label == "Context" }))
 }
 
 // A level only removes: the order, the names, the addresses and the keys are
@@ -288,7 +288,7 @@ func TestPlaces_TheSidebarFits(t *testing.T) {
 	}{
 		{levelBasic, map[string]int{homeScreenID: 6, "projects": 9, "sessions": 9, "memories": 11, "settings": 12}},
 		{levelStandard, map[string]int{homeScreenID: 6, "projects": 10, "sessions": 10, "memories": 13, "settings": 14}},
-		{levelAdvanced, map[string]int{homeScreenID: 6, "projects": 10, "sessions": 11, "memories": 15, "settings": 14}},
+		{levelAdvanced, map[string]int{homeScreenID: 6, "projects": 10, "sessions": 11, "memories": 14, "settings": 14}},
 	} {
 		// Every screen some deployment has, at this level.
 		var most []screen

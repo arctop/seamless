@@ -53,7 +53,7 @@ const PAGES = [
     },
   },
   { name: 'plans', url: '/console/plans?w=30d' },
-  { name: 'retrieval', url: '/console/retrieval?w=30d' },
+  { name: 'retrieval', url: '/console/gardener?charts=1&w=30d' },
   // Keep the legacy asset basename so published and cached landing-page URLs
   // stay valid; the captured surface itself is the canonical Context view.
   { name: 'relations', url: '/console/context?scope=project&project=orbital' },

@@ -502,7 +502,7 @@ func (s *Service) fillOverviewTab(r *http.Request, data *projectWorkspaceData, w
 	prior, hasPrior := s.priorProjectVitals(ctx, slug, win, now)
 	data.Metrics.PriorLabel = priorLabel(win, hasPrior)
 	data.Metrics.ReachDelta = pointDelta(data.Metrics.ReachRate, prior.ReachRate, hasPrior && data.Metrics.HasReach, riseGood)
-	data.Metrics.ReachBand = floorBand(data.Metrics.ReachRate, reachTargetPct, data.Metrics.HasReach)
+	data.Metrics.ReachBand = s.projectReachBand(ctx, slug, win, data.Metrics.HasReach)
 	data.Metrics.CoverageDelta = pointDelta(data.Metrics.Coverage, prior.Coverage, hasPrior && data.Metrics.HasCoverage && prior.CovTotal > 0, riseGood)
 	data.Metrics.CoverageBand = floorBand(data.Metrics.Coverage, continuityTargetPct, data.Metrics.HasCoverage)
 

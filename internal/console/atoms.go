@@ -20,12 +20,14 @@ import (
 )
 
 // Judgment thresholds. These are the console's stated targets, not tunables:
-// they appear verbatim in the band line under each metric ("at or above 55%
-// target"), so a reader can see what the number is being judged against. The
+// they appear verbatim in the band line under each metric ("at or above 80%
+// target"), so a reader can see what the number is being judged against.
+// Memory reach has none (plan:console-next S6): it is a share of the memories
+// that could have reached an agent (ledger_reach.go), and what the owner can
+// do about it is a cause on Review's ledger, never a target to miss. The
 // staleness horizon is the one threshold that is a setting: it is the
 // gardener's (Service.staleDays), and every label prints the configured value.
 const (
-	reachTargetPct       = 55 // memory reach: share of active memories that surfaced
 	continuityTargetPct  = 80 // knowledge continuity: share of sessions that retained knowledge
 	demandTargetPct      = 50 // demand rate: share of briefing-surfaced memories agents also pulled
 	staleSurfacedOKDays  = 7  // "fresh": surfaced within this many days

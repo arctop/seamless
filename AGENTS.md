@@ -3063,6 +3063,32 @@ kind's name written as text takes the kind's ink (`--k-<kind>-ink`, carried as
 `console.css`'s Touch block are 44px and a field's text is 16px: a new
 standalone control joins that list.
 
+### The health ledger (`internal/console/ledger.go`, `internal/store/ledger_causes.go`)
+
+The head of Review is a table of causes: why stored knowledge is not doing its
+job, each a count and one decision, each count opening the rows it counts. It
+replaced the Retrieval screen and reach as a headline.
+
+- **One source a cause.** A cause a gardener pass computes (finished, quiet,
+  duplicates) is counted from that pass's pending proposals, by the reason
+  Review groups them under (`reviewReasonOf`): never a second predicate beside
+  the queue. Its decision submits the group's own form (`form="rd-<reason>"`),
+  so it names the rows shown and keeps the group's confirm and its one Undo.
+- **A computed cause has one reader in `internal/store`**: one statement,
+  windowed over an index (`idx_sessions_project`, `idx_events_kind`), whatever
+  the number of memories, with its query plan pinned by
+  `TestLedgerCauses_QueryPlans`. The head is four statements; what is dearer
+  (a cause's rows, Retrieval's charts) is read only when the address asks
+  (`?cause=`, `?charts=1`), and `ledgerQS` carries that through the rail.
+- **Not checked is not zero.** A cause no pass looks for (duplicates without
+  embeddings) says so. A cause at zero is one line at the foot, not a row.
+- **The words of a search are data**: bounded and with secrets blanked
+  (`ledgerQuery`) before they are shown or put in a prompt.
+- **Reach has no target** (`ledger_reach.go`). It is a share of the memories
+  that could have reached an agent, those of projects with a session in the
+  window (`store.ReachOver`), and every reach figure leads to the ledger. A
+  new judged number names its next step or carries no judgment.
+
 ### Console stylesheets
 
 The console's rules are one core file and one file per screen, in four cascade

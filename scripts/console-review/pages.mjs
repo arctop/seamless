@@ -43,7 +43,7 @@ export const PAGES = [
   { name: 'notes', on: 'A', url: '/console/notes' },
   { name: 'note', on: 'A', url: '/console/notes/{id}', find: { seed: /^\s*note page\s+\/console\/notes\/([0-9A-Z]{26})\s*$/m } },
   { name: 'sky', on: 'A', url: '/console/sky' },
-  { name: 'retrieval', on: 'A', url: '/console/retrieval' },
+  { name: 'retrieval', on: 'A', url: '/console/gardener?charts=1' },
   { name: 'gardener', on: 'A', url: '/console/gardener' },
   { name: 'held', on: 'A', url: '/console/held' },
   { name: 'labs', on: 'A', url: '/console/labs' },

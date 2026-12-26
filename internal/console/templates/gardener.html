@@ -26,6 +26,56 @@
   {{- /* A computed fact, never a proposal: gardener.UnruledMemories. */ -}}
   {{with .Unruled}}<p class="gst-note" id="gardener-unruled">In the last {{.Days}} days, mishap reports kept naming {{if and (eq (len .Named) 1) (not .More)}}a memory{{else}}memories{{end}} with no tool-time rule: {{range $i, $m := .Named}}{{if $i}}, {{end}}<a href="/console/memories/{{$m.ID}}" data-peek>{{$m.Name}}</a> ({{plural $m.Reports "report" "reports"}}){{end}}{{if .More}} and {{.More}} more{{end}}. The review on <a href="/console/mishaps">Mishaps</a> suggests the rule to add.</p>{{end}}
 
+  {{- /* The ledger (ledger.go): why the knowledge is not doing its job, as
+       causes. Each is a count and one decision; the count opens the rows it
+       counts. A decision that posts submits its group's own form in the
+       rail (form=), so it names the rows shown there and asks first. */}}
+  {{- with .Ledger}}
+  <section class="lg" id="ledger" aria-labelledby="ledger-lead">
+    <p class="lg-lead" id="ledger-lead">{{.Lead}}</p>
+    {{- if .Causes}}
+    <table class="lg-causes">
+      <tbody>
+      {{- range .Causes}}{{$c := .}}
+      <tr id="lg-{{.Key}}"{{if .Promised}} class="is-promised"{{end}}>
+        <th scope="row">{{.Label}}</th>
+        <td class="lg-n">{{if .NotChecked}}not checked{{else if .Href}}<a href="{{.Href}}" aria-label="{{.Count}} {{.Label}}: open them">{{.Count}}</a>{{else}}{{.Count}}{{end}}</td>
+        <td class="lg-words">{{if .NotChecked}}{{.NotChecked}}{{else}}{{.Words}}.{{end}}</td>
+        <td class="lg-do">
+          {{- if and .Decision .Count}}
+          {{- if and .Form $.Data.CanAct}}<button class="btn small" type="submit" form="{{.Form}}"{{with .Confirm}} data-confirm="{{.}}" data-confirm-label="{{$c.Decision}}"{{end}}>{{.Decision}}</button>
+          {{- else}}<a class="btn small" href="{{.Href}}">{{.Decision}}</a>{{end}}
+          {{- end}}
+        </td>
+      </tr>
+      {{- end}}
+      </tbody>
+    </table>
+    {{- end}}
+    <p class="lg-foot">{{with .Zero}}<span id="lg-zero">{{.}}</span> {{end}}{{if .HasReach}}<span id="lg-reach">Reach: {{.Reached}} of the {{.Could}} memories in projects with a session in the last {{.Days}} days have reached an agent ({{.ReachRate}}%).</span>{{end}}{{if and ($.Level.AtLeast "advanced") (not .Charts)}} <a id="lg-fold" href="/console/gardener?charts=1#rv-retrieval">Retrieval charts</a>{{end}}</p>
+    {{- with .Open}}
+    <section class="lg-rows" id="lg-rows" aria-labelledby="lg-rows-title">
+      <header class="lg-rows-head"><h2 id="lg-rows-title">{{.Title}}</h2><a class="btn small" href="/console/gardener#ledger">Close</a></header>
+      <p class="lg-gloss">{{.Gloss}}</p>
+      {{- if or .Memories .Asked}}
+      <ul class="lg-list">
+        {{- range .Memories}}
+        <li id="lgm-{{.ID}}"><a href="/console/memories/{{.ID}}" data-peek>{{.Name}}</a><span class="lg-kind{{if .Promised}} is-promised{{end}}">{{.Kind}}</span><span class="lg-proj">{{if .Project}}{{.Project}}{{else}}global{{end}}</span><span class="lg-note">{{.Note}}</span></li>
+        {{- end}}
+        {{- range $i, $a := .Asked}}
+        <li id="lga-{{$i}}"><q class="lg-query">{{.Query}}</q><span class="lg-proj">{{if .Project}}{{.Project}}{{else}}no project{{end}}</span><span class="lg-note">{{plural .Times "time" "times"}}, {{plural .Sessions "session" "sessions"}}, last {{agoPhrase .Last}}</span><button type="button" class="copy-btn lg-copy" data-copy="{{.Prompt}}" aria-label="Copy for your agent" title="Copy a prompt that asks an agent to write this memory">{{icon "copy"}}{{icon "check"}}<span>Copy for your agent</span></button></li>
+        {{- end}}
+      </ul>
+      {{- else}}<p class="lg-gloss">Nothing to list now.</p>{{end}}
+      {{with .More}}<p class="lg-gloss">And {{.}} more, not listed.</p>{{end}}
+    </section>
+    {{- end}}
+    {{- with .Charts}}
+    <section class="lg-charts" id="rv-retrieval" aria-labelledby="rv-retrieval-title"><link rel="stylesheet" href="{{static "screen-retrieval.css"}}">{{template "retrieval-fold" .}}</section>
+    {{- end}}
+  </section>
+  {{- end}}
+
   {{- /* Held writes lead while the Held screen is offered (held_review.go):
        each as the card that screen draws, decided here, with lockdown one
        press away. The review, drift and the session marks stay on Held. */}}
@@ -85,7 +135,7 @@
                  rendered is never decided unseen. Apply is offered only
                  where every row can be undone and none asks to be read
                  first (applyAllBlock); one Undo takes the group back. */}}
-            {{if .ApplyAll}}<form class="rv-decide" method="post" action="/console/gardener/group/apply">{{else}}<form class="rv-decide" method="post" action="/console/gardener/group/dismiss">{{end}}
+            {{if .ApplyAll}}<form class="rv-decide" id="rd-{{.Key}}" method="post" action="/console/gardener/group/apply">{{else}}<form class="rv-decide" method="post" action="/console/gardener/group/dismiss">{{end}}
               {{with .Section}}<input type="hidden" name="group" value="{{.}}">{{end}}<input type="hidden" name="reason" value="{{.Key}}">
               {{range .Rows}}<input type="hidden" name="id" value="{{.ID}}">{{end}}
               {{if .ApplyAll}}<button class="btn small primary" type="submit" data-row-key="a" aria-keyshortcuts="a"{{if gt $n 1}} data-confirm="Applies all {{.Label}}. One Undo takes them back, and each can be undone from the decision history." data-confirm-label="{{.Decision}}"{{end}}>{{.Decision}}</button>

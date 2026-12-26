@@ -177,12 +177,8 @@ var screens = []screen{
 		Purpose: "Whether stored knowledge reaches your agents: every active memory as a star, placed by when it last reached one. The higher levels add how much reached them and what sessions kept, over a window you choose.",
 		Doc:     "reference/console#knowledge-sky", Words: []string{"Memory", "Kind", "reached", "reach", "asked for", "kept"},
 		Min: levelBasic, NavRow: true},
-	{ID: "retrieval", Label: "Retrieval", Icon: "brain", Href: "/console/retrieval", Key: "r",
-		Purpose: "Which knowledge reached agent sessions, what that context cost, and which of it is going quiet.",
-		Doc:     "reference/console#retrieval", Words: []string{"reached", "reach", "asked for", "Briefing", "Recall"},
-		Min: levelAdvanced, NavRow: true},
 	{ID: "gardener", Label: "Review", Icon: "sprout", Href: "/console/gardener", Key: "g",
-		Purpose: "The gardener's proposals, grouped by why each was raised: decide a group at once, or read one's evidence first. None reaches your agents until it is applied, and Undo takes a decision back.",
+		Purpose: "What is wrong with the stored knowledge, cause by cause, then the gardener's proposals grouped by why each was raised. Decide a group at once or read one's evidence first: nothing changes until applied, and Undo takes it back.",
 		Doc:     "reference/console#gardener", Words: []string{"Gardener", "Proposal", "Archive", "Supersede", "Reproject"},
 		Min: levelBasic, NavRow: true, Badge: "proposals", BadgeKind: badgeTend, BadgeTitle: "Proposals waiting for your review"},
 	// Basic, because an owner who turns write screening on at any level must
@@ -270,6 +266,11 @@ func (o linkOffer) offers(href string) bool {
 	u, err := url.Parse(href)
 	if err != nil || !strings.HasPrefix(u.Path, "/console/") {
 		return false
+	}
+	// The address Retrieval had opens its charts, a fold Review offers at
+	// Advanced (ledger.go): below that no page sends the owner there.
+	if u.Path == retrievalPath {
+		return o.lvl >= levelAdvanced
 	}
 	sc, ok := screenForPath(knownScreens(), u.Path)
 	if !ok {
@@ -383,6 +384,7 @@ var surfaces = []surface{
 	{Where: "Review", Template: "gardener.html", Label: "the Hidden forever list", Min: levelStandard},
 	{Where: "Review", Template: "gardener.html", Label: "Retarget on a proposal", Min: levelStandard},
 	{Where: "Review", Template: "gardener.html", Label: "Hide forever on a proposal", Min: levelStandard},
+	{Where: "Review", Template: "gardener.html", Label: "Retrieval's charts, a fold under the ledger", Min: levelAdvanced},
 	{Where: "Search", Template: "search.html", Label: "the Updated window", Min: levelStandard},
 	{Where: "Search", Template: "search.html", Label: "the Sort control", Min: levelStandard},
 	{Where: "Settings \u203a Features", Template: "settings_features.html", Label: "the source chip", Min: levelStandard},

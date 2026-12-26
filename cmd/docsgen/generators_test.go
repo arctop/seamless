@@ -237,7 +237,7 @@ func TestGenerateConsoleLevels_MatchesTheRegistries(t *testing.T) {
 		require.Contains(t, out, "**"+escapeCell(row.Name)+"**", row.Name)
 		require.Contains(t, out, " | "+strings.Join(cells, " | ")+" |", row.Name)
 	}
-	require.Equal(t, 1, strings.Count(out, "**Retrieval**"), "each row once")
+	require.Equal(t, 1, strings.Count(out, "**Interactions**"), "each row once")
 }
 
 // The glossary's "Words the console uses" section is the console's canon

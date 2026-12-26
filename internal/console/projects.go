@@ -360,7 +360,7 @@ func (s *Service) projectsList(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	data.HasReach, data.ReachRate = data.Active > 0, percent(data.Surfaced, data.Active)
-	data.ReachBand = floorBand(data.ReachRate, reachTargetPct, data.HasReach)
+	data.ReachBand = reachBand(data.HasReach)
 
 	if len(locked) > 0 {
 		tallies, err := store.ProjectTallies(ctx, s.writeDB(), locked)

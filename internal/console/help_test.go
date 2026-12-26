@@ -267,7 +267,6 @@ func TestHelpFind_ThePaletteNamesWhatIsHidden(t *testing.T) {
 	for title, want := range map[string]place{
 		"Briefing":   {Where: "a Settings section at Standard", Href: "/console/settings?s=briefing"},
 		"Privacy":    {Where: "a Standard screen", Href: "/console/privacy"},
-		"Retrieval":  {Where: "an Advanced screen", Href: "/console/retrieval"},
 		"Context":    {Where: "an Advanced screen", Href: "/console/context"},
 		"Families":   {Where: "a Standard screen", Href: "/console/families"},
 		"Diary":      {Where: "optional, off: switch it on in Settings \u203a Features", Href: "/console/settings?s=features#feature-diary"},
@@ -367,7 +366,7 @@ func helpSeed(t *testing.T, db *sql.DB) {
 func TestHelpExperience_CardsSayWhatEachScreenIsFor(t *testing.T) {
 	_, mux := newConsoleLevel(t, config.Features{}, "basic")
 	page := html.UnescapeString(getHTMLBody(t, mux, "/console/settings?s=experience"))
-	for _, name := range []string{"Now", "System", "Privacy", "Interactions", "Retrieval", "Context"} {
+	for _, name := range []string{"Now", "System", "Privacy", "Interactions", "Context"} {
 		sc, ok := screenByID(strings.ToLower(name))
 		require.True(t, ok, name)
 		require.Regexp(t, `<div data-level-adds="`+name+`"><dt[^>]*>`+name+`</dt><dd[^>]*>`+regexp.QuoteMeta(brief(sc.Purpose))+`</dd></div>`, page)
@@ -442,7 +441,7 @@ func TestHelpVitalsLine(t *testing.T) {
 	setLevel(t, db, "standard")
 	page = getHTMLBody(t, mux, skyPath)
 	require.NotContains(t, page, "data-vitals-line")
-	require.Contains(t, page, "1 of 2 active memories reached an agent", "the vitals say the same number")
+	require.Contains(t, page, "1 of 2 memories that could have reached an agent did", "the vitals say the same number")
 
 	require.Equal(t, "None of 1 memory reached an agent in the last 24 hours.", vitalsLine{Memories: 1}.Text())
 }

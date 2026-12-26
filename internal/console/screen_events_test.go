@@ -181,7 +181,7 @@ func TestScreenEvents_QuietGroups(t *testing.T) {
 func TestScreenEvents_AStarReachesOnlyScreensThatShowStars(t *testing.T) {
 	star := eventGroupOf(core.EventFavoriteChanged)
 	require.NotEmpty(t, star)
-	for _, id := range []string{"sessions", "locks", "board", "mishaps", "retrieval", "labs"} {
+	for _, id := range []string{"sessions", "locks", "board", "mishaps", "labs"} {
 		require.Contains(t, quietGroups(id, false), star, "%s shows no star", id)
 	}
 	require.NotContains(t, quietGroups("sessions", true), star, "a session's own page has its star")
@@ -210,7 +210,7 @@ func TestScreenEvents_AStarReachesOnlyScreensThatShowStars(t *testing.T) {
 	for _, id := range []string{"tasks", "plans", "locks", "board", "sessions", "mishaps"} {
 		require.Contains(t, quietGroups(id, false), reads, "%s shows no reach number", id)
 	}
-	for _, id := range []string{"memories", "retrieval"} {
+	for _, id := range []string{"memories"} {
 		require.NotContains(t, quietGroups(id, false), reads, "%s shows how often a memory was read", id)
 	}
 }
