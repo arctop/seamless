@@ -39,6 +39,7 @@
     {{end}}
     <span class="prog" data-plan-summary>{{if .NoteOnly}}no steps yet &middot; updated {{agoTime .LastActivity}}{{else}}{{.Done}}/{{.Total}} done{{range .Counts}} &middot; {{if eq .Key "ready"}}<b class="ready-n">{{.Text}}</b>{{else}}<span data-count="{{.Key}}">{{.Text}}</span>{{end}}{{end}} &middot; moved {{agoTime .LastActivity}}{{end}}</span>
   </div>
+  {{- template "plan-since" .Since}}
   {{if .NoteOnly}}
   <div class="plan-nosteps">{{if .CanApprove}}No steps yet. Approving the plan creates its tracking task.{{else if .Capture}}Approved. No steps yet.{{else}}No steps yet.{{end}}</div>
   {{else}}
@@ -47,6 +48,32 @@
   {{end}}
 </div>
 {{end}}
+
+{{/* plan-since is what a plan did since the owner last pressed Caught up
+     (since.go's planSince; nothing for a plan that did not move): the "new"
+     mark and the plan's change line, composed from events and task rows by
+     code (diary.SinceLine). A card handed to plan-card as it is has none: the
+     page passes its cards through the since view ($.Since.Card). */}}
+{{define "plan-since"}}{{with .}}<div class="plan-since" id="{{.ID}}" data-since-line><span class="kind brand" title="Changed since you caught up">new</span><span>{{.Line}}</span></div>{{end}}{{end}}
+
+{{/* project-since is what one project did since the owner last pressed
+     Caught up (since.go's projectSince; nothing when nothing of it moved),
+     above the cards of its Plans & tasks tab: each plan that moved with its
+     change line, a link that jumps to its card while it has one, then what
+     the project's tasks outside a plan did. */}}
+{{define "project-since"}}{{with .}}
+<div class="plan-since-all" id="project-since">
+  {{- range .Plans}}
+  <div class="plan-since" id="since-plan-{{.Slug}}" data-since-line><span class="kind brand" title="Changed since you caught up">new</span>{{if .Jump}}<a class="mono" href="#plan-{{.Slug}}" data-jump>plan:{{.Slug}}</a>{{else}}<span class="mono">plan:{{.Slug}}</span>{{end}}<span>{{.Line}}</span></div>
+  {{- end}}
+  {{- with .More}}
+  <div class="plan-since" id="since-plans-more">{{.}} more plan{{if ne . 1}}s{{end}} moved</div>
+  {{- end}}
+  {{- with .Tasks}}
+  <div class="plan-since" id="since-offplan" data-since-line><span class="kind brand" title="Changed since you caught up">new</span><span>Outside a plan: {{.}}</span></div>
+  {{- end}}
+</div>
+{{end}}{{end}}
 
 {{/* A card's steps: its recent transitions, then its rows, a long run of
      closed steps folded. The board's lazy card fetches this alone

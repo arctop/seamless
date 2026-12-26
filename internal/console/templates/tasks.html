@@ -52,12 +52,12 @@
   {{- if .Fold}}
   <details class="ml-group tl-group tl-fold" id="tl-g-{{.Key}}" data-group="{{.Key}}"{{if .Open}} open{{end}}>
     <summary class="ml-group-hd"><h2>{{.Label}}</h2><span class="ml-gloss">{{.Gloss}}</span><span class="ml-note">{{if lt (len .Rows) .Total}}{{len .Rows}} of {{end}}{{.Total}}</span></summary>
-    {{- range .Rows}}{{template "task-row" .}}{{end}}
+    {{- range .Rows}}{{template "task-row" ($.Since.Task .)}}{{end}}
   </details>
   {{- else}}
   <section class="ml-group tl-group" id="tl-g-{{.Key}}" data-group="{{.Key}}" aria-labelledby="tl-gh-{{.Key}}">
     <header class="ml-group-hd"><h2 id="tl-gh-{{.Key}}">{{.Label}}</h2><p class="ml-gloss">{{.Gloss}}</p><span class="ml-note">{{.Total}}</span></header>
-    {{- range .Rows}}{{template "task-row" .}}{{else}}
+    {{- range .Rows}}{{template "task-row" ($.Since.Task .)}}{{else}}
     <p class="tl-none">Nothing ready to pick up{{if $v.Filtered}} here{{end}}.</p>{{end}}
     {{- if .More}}
     <p class="tl-more">{{.More}} more ready &middot; <a href="{{.MoreHref}}" data-seam-query data-ready-more>show them</a></p>{{end}}
@@ -114,6 +114,7 @@
         <a class="tl-title" id="tl-a-{{.ID}}" href="{{.Href}}" data-peek data-list-row>{{if .Favorite}}<span class="ml-star" title="Starred">{{icon "star"}}</span>{{end}}{{shownTitle .Title}}</a>
         <span class="tl-line"{{with .Tone}} data-tone="{{.}}"{{end}} data-word="{{.Word.Key}}">{{template "task-row-line" .}}</span>
       </span>
+      {{- with .SinceNew}}<span class="kind brand" data-since-new title="{{.}}">new</span>{{end}}
       {{template "work-id" $w}}
       <span class="ml-proj tl-proj">{{if .Project}}{{.Project}}{{else}}global{{end}}</span>
       {{- with .Plan}}

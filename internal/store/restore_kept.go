@@ -77,6 +77,9 @@ var restoredSettings = []string{
 	// When the owner last marked the agents' mishaps reviewed: a point in the
 	// event log being restored, so it comes back with it.
 	SettingMishapsReviewed,
+	// When the owner last pressed Caught up: a point in the event log being
+	// restored, so it comes back with it.
+	SettingLastSeen,
 }
 
 // keptTables are the tables a restore replaces wholesale with today's rows: who

@@ -26432,6 +26432,7 @@ nothing, and their rows say so.
 | Accept a file changed outside Seamless | `POST /console/held/corpus/accept` | `path=` the file. Records it as it stands, lifts its quarantine, and stamps a memory owner-confirmed. |
 | Set a project's isolation | `POST /console/projects/{slug}/isolation` | Changes how far a project's knowledge travels. A tightening that would cut existing context first renders a confirmation step; nothing is written until it is confirmed. |
 | Mark the mishaps reviewed | `POST /console/mishaps/reviewed` | [Mishaps](#mishaps): **Mark reviewed** stores when you reviewed the reports, through the newest one the page drew (`through=` its time; now when absent, never later than now). The Overview's mishap card then counts only the reports after it, and is gone until one arrives. The stamp never moves back: a mark through an older report writes nothing and says so. Records `mishaps.reviewed` with `by: console`. Refused from an agent's process on the peer_auth socket, and from a paired device. |
+| Mark the console caught up | `POST /console/since` | [Since you caught up](#since-you-caught-up): **Caught up**, on the Overview and on Plans, moves the last-seen stamp to now. The stamp is the server's, one for every browser and device, and nothing else moves it. A caller that showed you an older state names that moment (`at=` a time; never later than now, and refused when it is no time or more than 90 days old). The stamp never moves back: a press for a moment before the stamp writes nothing and says so. Refused from an agent's process on the peer_auth socket, and from a paired device. |
 | Rate mishap reports | `POST /console/mishaps/ratings` | `seam mishaps rate`'s route, for the [impact review](#mishaps), never a form: `doc=` a JSON document of ratings, each a report's `impact` (`near-miss`, `minor`, `major` or `severe`), a one-line `why`, its `cause` key and, for an untyped report, a `suggestedType`, with the rating `session` and `model`. Every rating is checked first and every problem answered at once; nothing is written unless all pass, and only a report the caller can read is rated. Writes one row per report beside its `agent.mishap` event, replacing an earlier rating; the event itself is never changed. Records `mishaps.rated`. |
 | Save a mishap analysis | `POST /console/mishaps/analyses` | `seam mishaps analysis`'s route, never a form: `doc=` the analysis an agent wrote over the rated reports of a window (`since`, `until`, an optional `project`): a headline, a summary, the recurring causes, the suggested actions and the memory verdicts, each checked (a trigger as a memory's `triggers` entry is). The server adds the counts from the ratings in the window and stores the whole as a new analysis that the Insights tab draws; nothing else changes. Refused (400) when the window holds no report. Records `mishaps.analyzed`. |
 | Decide a suggested action | `POST /console/mishaps/actions` | **Mark done**, **Dismiss** and **Open again** on an Insights action, and `seam mishaps action`: `key=` the action, `state=` `done`, `dismissed` or `open`, `analysis=` the analysis that suggested it. Stores the decision by key (open removes it), so a later analysis that suggests the same key shows it again marked **Back after done**. Writes nothing else. Returns to the page it came from. |
@@ -27357,20 +27358,48 @@ needs-you list, each item with its `Kind` (a stable key: `access`, `held`,
 (the route it posts and its fields) when one step settles it; `Motion` is
 Work in motion; `Live`, `LiveTotal` and `LiveMore` are the live strip.
 
-### Since you were last here
+### Since you caught up
 
-When you come back to the Overview after at least five minutes away, a line
-under the cards answers the check-in question -- what changed while I was
-gone? -- with counts: memories written, sessions started, tasks closed, notes
-written, gardener proposals raised, and mishaps reported since you last
-looked ("Quiet since you were last here 3h ago" when nothing was recorded).
-Each count links its screen - the mishaps count the [Mishaps](#mishaps) screen
-- where your level shows it.
+A line under the cards answers the check-in question, what changed since I
+last looked, with counts: memories written, sessions started, tasks closed,
+notes written, gardener proposals raised, and mishaps reported since you last
+pressed **Caught up** ("nothing new was recorded" when nothing was). Each
+count links its screen - the mishaps count the [Mishaps](#mishaps) screen -
+where your level shows it.
 
-"Last looked" is a per-browser stamp, set whenever a console tab is hidden or
-left; the counts come from `GET /console/since?t=<unix ms>`, which answers JSON
-only and refuses a missing, malformed, future, or older-than-90-days `t` with a
-400 rather than substituting a window.
+"Last looked" is one stamp kept by the server, so every browser and device
+that opens this console counts from the same moment. Only **Caught up** moves
+it, to now, and it never moves back; opening or leaving a page moves nothing.
+Before the first press the line says what the button does (once the fleet has
+recorded a session), and a stamp older than 90 days counts nothing and offers
+the button again.
+
+The same stamp marks what moved on the screens you work from, with the
+[Diary](#diary) on or off, composed from task and plan events by code:
+
+- on [Plans](#plans), a plan that moved carries **new** and one line under its
+  card's head saying what it did: what closed and where the plan stands now,
+  then what was dropped, reopened, claimed, gated, added or released, by the
+  step's title when it was one step ("Benchmark the replay was claimed;
+  nothing closed", "2 steps closed, 5 of 7 now; 1 step now waits on you",
+  "Shipped: Write the runbook closed, 4 of 4 now"). The board says how many
+  plans moved, with **Caught up** beside it; a plan's own page and its JSON
+  (`since`) carry the line too;
+- a [project's](#projects) Plans & tasks tab opens with the same lines for its
+  plans, each a link to the plan's card, then what its tasks outside a plan
+  did;
+- on [Tasks](#tasks), a row that moved carries **new**, with what it did as
+  the mark's title ("Claimed since you caught up").
+
+A task moved when it was created, when its status now is not its status at the
+stamp, or when a gate was set on it or cleared: a claim that was only renewed,
+a task claimed and released again, and an edit are not moves.
+
+`GET /console/since` answers JSON only: `caughtUp` (the stamp), `since`, the
+six counts, and `plans`, each moved plan with its `line`. `?t=<unix ms>` asks
+for another span's start; a malformed, future, or older-than-90-days `t` is a
+400 rather than a substituted window. With no `t` and no stamp to count from,
+it answers the stamp alone, or nothing.
 
 ## Now
 

@@ -128,6 +128,7 @@
   {{$proj := .Slug}}
   {{/* The ?notice= flash an owner action redirects back with is rendered once,
        by the shared layout banner. */}}
+  {{- template "project-since" ($.Since.Project .Slug)}}
   {{if .CameFromOn}}{{template "came-from-tasks" .}}{{else}}{{range .Plans}}{{template "plan-card" .}}
   {{else}}<div class="empty">No active plans in {{.Slug}}</div>{{end}}
 

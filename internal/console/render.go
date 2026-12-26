@@ -190,6 +190,10 @@ type pageData struct {
 	// Jumps are the palette's Jump to rows that have no sidebar link: the
 	// screens without a nav row and the Settings sections this level offers.
 	Jumps []jumpEntry
+	// Since is the request's "since you caught up" view (since.go): the
+	// owner's last-seen stamp and what moved since it, read only when a
+	// template asks.
+	Since *sinceView
 	// BrowserKey loads static/browserkey.js, which keeps this browser's
 	// unlock key and its service worker: set while a project is locked, so a
 	// console with nothing locked renders exactly as before.
@@ -293,6 +297,7 @@ func (s *Service) withChrome(ctx context.Context, pd pageData) pageData {
 	pd.BylineHidden = s.bylineHidden(ctx)
 	pd.BrowserKey = reachOf(ctx) != nil
 	pd.BrowserProofMissing = unprovenUnlock(ctx)
+	pd.Since = s.sinceFor(ctx)
 	return pd
 }
 

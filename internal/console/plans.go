@@ -192,6 +192,12 @@ type plansData struct {
 	Return  string           `json:"-"`
 	Item    *planItemPage    `json:"-"`
 	Chooser *planChooserVM   `json:"-"`
+
+	// Since is the request's "since you caught up" view (since.go), which
+	// the board's cards go through for their change line; Moved how many of
+	// the plans the board lists moved since the stamp. HTML only.
+	Since *sinceView `json:"-"`
+	Moved int        `json:"-"`
 }
 
 // planFilterJSON is the board's state as its URL names it.
@@ -321,10 +327,19 @@ type planDetailData struct {
 	Card       planTimelineVM `json:"-"`
 	Return     string         `json:"-"`
 	Lead       string         `json:"-"`
+	// Since is what the plan did since the owner last pressed Caught up
+	// (since.go): nil when it did not move, or no fresh stamp is set.
+	Since *planSince `json:"since,omitempty"`
 }
 
 // SourceText is the plan's source in the owner's words.
 func (d planDetailData) SourceText() string { return planSourceText(d.Row.Source) }
+
+// SinceCard is the plan's card with its change since the stamp, as the
+// reader draws it.
+func (d planDetailData) SinceCard() *planSinceCard {
+	return &planSinceCard{planTimelineVM: d.Card, since: d.Since}
+}
 
 // planChooserVM answers a slug that is a plan in more than one project,
 // asked for without ?project=: one choice per project, never a merge.
@@ -857,6 +872,15 @@ func (s *Service) plansList(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
+	if !wantsJSON(r) {
+		// The board's cards carry what each plan did since the owner last
+		// pressed Caught up, and its head counts the ones that moved.
+		data.Since = s.sinceFor(ctx)
+		for _, g := range data.Groups {
+			data.Moved += data.Since.plansMoved(g.Cards)
+		}
+		data.Moved += data.Since.plansMoved(data.Shipped)
+	}
 	s.render(w, r, "plans", pageData{Title: "Plans", Active: "plans", Data: data})
 }
 
@@ -1171,7 +1195,8 @@ func (s *Service) planDetailIn(ctx context.Context, project, slug string, now ti
 		finishCard(&tl, rows)
 		tl.Recent = s.planLedger(ctx, project, own, in.namer)[slug]
 	}
-	d := planDetailData{Row: s.planRowOf(e, in, true), Card: tl, CanApprove: tl.CanApprove, NoNote: !hasNote, Return: ret}
+	d := planDetailData{Row: s.planRowOf(e, in, true), Card: tl, CanApprove: tl.CanApprove, NoNote: !hasNote, Return: ret,
+		Since: s.sinceFor(ctx).plan(project, slug)}
 	if len(tasks) > 0 {
 		d.Graph = planGraphOut(read, graph, pc, now)
 	}

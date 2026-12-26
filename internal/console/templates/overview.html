@@ -159,18 +159,29 @@
   <section class="ov-health lead" aria-label="Is it working">{{template "overview-health" .Health}}</section>
   {{end}}
 
-  {{/* "Since you were last here": shell.js fills this from the browser's own
-       last-looked stamp and GET /console/since, so the check-in question --
-       what changed while I was away? -- is answered right under what needs
-       you. data-checkin-offer names the counts whose screens this level
-       shows; the others are counted without a link. Hidden on a first visit
-       and without script; data-live-skip keeps the live morph from wiping
-       what the client rendered. */}}
-  <section class="checkin" id="checkin" data-live-skip hidden data-checkin-offer="{{.CheckinOffer}}" aria-label="Since you were last here">
+  {{/* "Since you caught up": the stamp is the server's, one for every browser
+       (since.go), and moves only when the owner presses Caught up. The form
+       names no moment of its own (a value that changed with every render
+       would make every live refresh write), so the press marks now: the page
+       it is pressed on is live. The lead and the button are drawn here;
+       shell.js fills the counts for data-since from GET /console/since into
+       the body, which is the client's (data-live-skip), so a live morph
+       refreshes the lead and leaves the counts. data-checkin-offer names the
+       counts whose screens this level shows; the others are counted without
+       a link. Before the first press the line says what the button does, once
+       the fleet has recorded a session; a stamp older than 90 days counts
+       nothing and offers the button again. */}}
+  {{- with $.Since}}{{if or .Found $.Data.SessTotal}}
+  <section class="checkin" id="checkin" data-checkin-offer="{{$.Data.CheckinOffer}}"{{if .Fresh}} data-since="{{.Ms}}"{{end}} aria-label="Since you caught up">
     <span class="checkin-ico">{{icon "history"}}</span>
-    <div class="checkin-body"></div>
-    <button type="button" class="checkin-x" data-checkin-dismiss aria-label="Dismiss">{{icon "x"}}</button>
+    <span class="checkin-lead">{{if .Fresh}}Since you caught up <strong>{{timeAs .At (agoPhrase .At)}}</strong>{{else if .Found}}You last caught up <strong>{{timeAs .At (agoPhrase .At)}}</strong>.{{else}}Press Caught up once you have seen what is here: from then on this line says what changed since.{{end}}</span>
+    <div class="checkin-body" data-live-skip></div>
+    <form method="post" action="/console/since">
+      <input type="hidden" name="next" value="{{$.ReturnPath}}">
+      <button class="btn small" type="submit" title="Marks what this page shows as seen, in every browser: the counts here and the new marks on Plans and Tasks start again from now">{{icon "check"}}Caught up</button>
+    </form>
   </section>
+  {{- end}}{{end}}
 
   {{/* Work in motion: Now's own model (nowWork) as one row -- the plans a
        live claim holds a step of, with who holds them, the loose ends, and

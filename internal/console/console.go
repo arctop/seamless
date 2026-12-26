@@ -376,6 +376,9 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("GET /console/{$}", s.auth(s.overview))
 	handle("GET /console/now", s.auth(s.nowPage))
 	handle("GET /console/since", s.auth(s.sinceDigest))
+	// Caught up moves the owner's last-seen stamp, the one every browser
+	// reads (since.go): what the owner has seen is the owner's to say.
+	post("POST /console/since", formBodySmall, ownerHands(s.sinceCaughtUp))
 	handle("GET /console/search", s.auth(s.searchPage))
 	handle("GET /console/interactions", s.auth(s.interactions))
 	handle("GET /console/system", s.auth(s.systemPage))
@@ -908,40 +911,6 @@ func (s *Service) renderSignIn(w http.ResponseWriter, r *http.Request, status in
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
 	_, _ = buf.WriteTo(w)
-}
-
-// sinceMaxAge bounds the check-in digest: past it, "since you were last here"
-// is no longer a useful frame and the client does not ask.
-const sinceMaxAge = 90 * 24 * time.Hour
-
-// sinceDigest answers the Overview's "since you were last here" line:
-// GET /console/since?t=<unix ms> returns what the fleet recorded from that
-// moment to now. JSON only -- the page renders it. The client remembers when
-// the owner last looked (a per-browser convenience); the server only counts.
-// A missing, malformed, future, or too-old t is a 400 naming the problem,
-// never a silently substituted default.
-func (s *Service) sinceDigest(w http.ResponseWriter, r *http.Request) {
-	raw := r.URL.Query().Get("t")
-	ms, err := strconv.ParseInt(raw, 10, 64)
-	now := time.Now()
-	if raw == "" || err != nil || ms <= 0 {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "t must be a unix time in milliseconds"})
-		return
-	}
-	since := time.UnixMilli(ms)
-	if since.After(now) || now.Sub(since) > sinceMaxAge {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "t must be in the past 90 days"})
-		return
-	}
-	act, err := store.GetActivitySince(r.Context(), s.db(r.Context()), since, now)
-	if err != nil {
-		s.serverError(w, r, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, struct {
-		Since time.Time `json:"since"`
-		store.ActivitySince
-	}{since.UTC(), act})
 }
 
 // unknownPage answers a /console/ path that no route claims with the styled

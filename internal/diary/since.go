@@ -1,0 +1,435 @@
+package diary
+
+import (
+	"cmp"
+	"context"
+	"database/sql"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+	"time"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/arctop/seamless/internal/core"
+	"github.com/arctop/seamless/internal/store"
+)
+
+// A span that is no calendar day (plan:console-next, step P4): what moved
+// between a moment -- the owner's last-seen stamp -- and now. It is the day
+// model's task and plan half alone, read with the same rules (a task's status
+// at the moment is replayed from its transitions, a plan's progress counts
+// its steps closed of all, shipping is derived from the steps): the usage
+// ledger, the sessions and what was kept are not read, so the console can ask
+// with the Diary feature off and show no usage figure. Every read takes the
+// handle it is given, so a locked project's work is absent.
+//
+// Every sentence is composed here from events and task rows by code; no
+// model writes one.
+
+// sinceKinds are the events the span since a moment reads: the task
+// transitions, and a plan's capture, presentation and approval.
+var sinceKinds = []core.EventKind{
+	core.EventTaskTransition,
+	core.EventPlanCaptured, core.EventPlanPresented, core.EventPlanApproved,
+}
+
+// gateOwner is the who of a gate that waits on the owner, as tasks_update
+// and the console write it (the console's gateClearedByOwner).
+const gateOwner = "owner"
+
+// Changes is what moved from From (inclusive) to To (exclusive).
+type Changes struct {
+	From time.Time `json:"from"`
+	To   time.Time `json:"to"`
+	// Plans is every plan that moved: a step of it moved, or it was
+	// captured, presented or approved. Most recent change first.
+	Plans []PlanChange `json:"plans"`
+	// Tasks is every task that moved, a plan's steps included, most recent
+	// change first.
+	Tasks []TaskChange `json:"tasks"`
+}
+
+// TaskChange is one task that moved in the span: it was created, its status
+// at the span's end is not its status at the start, or its gate was set or
+// cleared. A task the span changed and changed back (claimed and released), a
+// claim that was only renewed, and an edit that moved no status are not moves.
+type TaskChange struct {
+	ID      string `json:"id"`
+	Title   string `json:"title"`
+	Project string `json:"project"`
+	// Plan is its plan's slug, "" outside any plan.
+	Plan string `json:"plan,omitempty"`
+	// From is its status at the span's start, "" when it was created in the
+	// span; To its status now.
+	From string `json:"from"`
+	To   string `json:"to"`
+	// At is when it last changed in the span.
+	At time.Time `json:"at"`
+	// Created says it did not exist at the start. Claimed, Closed (as done),
+	// Dropped, Reopened and Released (in progress at the start, open now)
+	// compare its status at the start with its status now.
+	Created  bool `json:"created,omitempty"`
+	Claimed  bool `json:"claimed,omitempty"`
+	Closed   bool `json:"closed,omitempty"`
+	Dropped  bool `json:"dropped,omitempty"`
+	Reopened bool `json:"reopened,omitempty"`
+	Released bool `json:"released,omitempty"`
+	// Waits is who a gate set in the span, and still open, waits on; ""
+	// for none. Answered says its gate was cleared in the span.
+	Waits    string `json:"waits,omitempty"`
+	Answered bool   `json:"answered,omitempty"`
+}
+
+// WaitsOnOwner reports a gate set in the span that waits on the owner.
+func (c TaskChange) WaitsOnOwner() bool { return core.GateWhoMatches(c.Waits, gateOwner) }
+
+// What says the change in a few words, the most telling fact first: "closed",
+// "dropped", "reopened", "now waits on you", "created and claimed", "created",
+// "claimed", "released", "gate cleared".
+func (c TaskChange) What() string {
+	switch {
+	case c.Closed:
+		return "closed"
+	case c.Dropped:
+		return "dropped"
+	case c.Reopened:
+		return "reopened"
+	case c.WaitsOnOwner():
+		return "now waits on you"
+	case c.Waits != "":
+		return "now waits on " + c.Waits
+	case c.Created && c.Claimed:
+		return "created and claimed"
+	case c.Created:
+		return "created"
+	case c.Claimed:
+		return "claimed"
+	case c.Released:
+		return "released"
+	case c.Answered:
+		return "gate cleared"
+	}
+	return "changed"
+}
+
+// PlanChange is one plan that moved in the span.
+type PlanChange struct {
+	Project string `json:"project"`
+	Slug    string `json:"slug"`
+	// Start and End are its steps closed of all at the span's start and now
+	// (End as the tasks table holds them, so it equals the plan card's count).
+	Start Count `json:"start"`
+	End   Count `json:"end"`
+	// Shipped says its last open step closed as done in the span, and every
+	// step is still closed. New says it had no step at the start.
+	Shipped bool `json:"shipped,omitempty"`
+	New     bool `json:"new,omitempty"`
+	// Drafted is the furthest the plan's capture got in the span: approved,
+	// presented or captured; "" when none of the three was recorded.
+	Drafted string `json:"drafted,omitempty"`
+	// Steps is its steps that moved, in the order they last changed.
+	Steps []TaskChange `json:"steps"`
+	// At is when it last changed in the span.
+	At time.Time `json:"at"`
+	// Line is the change as one sentence (SinceLine).
+	Line string `json:"line"`
+}
+
+// The values of PlanChange.Drafted.
+const (
+	DraftedCaptured  = "captured"
+	DraftedPresented = "presented"
+	DraftedApproved  = "approved"
+)
+
+// Since returns what moved from the moment from to now, read through db.
+// Nothing moved, and nothing is read, unless from is before now.
+func Since(ctx context.Context, db *sql.DB, from, now time.Time) (Changes, error) {
+	out := Changes{From: from, To: now, Plans: []PlanChange{}, Tasks: []TaskChange{}}
+	if !from.Before(now) {
+		return out, nil
+	}
+	s := &span{lo: from, hi: now, loc: time.Local}
+	var err error
+	if s.events, err = store.DiaryEvents(ctx, db, from, now, sinceKinds); err != nil {
+		return Changes{}, fmt.Errorf("diary: %w", err)
+	}
+	if len(s.events) == 0 {
+		return out, nil
+	}
+	// Each task's last transition in the span, in the order they last changed.
+	last := map[string]time.Time{}
+	for _, e := range s.events {
+		if e.Kind == core.EventTaskTransition && e.ItemID != "" {
+			last[e.ItemID] = e.At
+		}
+	}
+	order := slices.SortedFunc(maps.Keys(last), func(a, b string) int {
+		return cmp.Or(last[a].Compare(last[b]), cmp.Compare(a, b))
+	})
+	if s.tasks, err = store.DiaryTasksByIDs(ctx, db, order); err != nil {
+		return Changes{}, fmt.Errorf("diary: %w", err)
+	}
+	if err := s.readPlans(ctx, db); err != nil {
+		return Changes{}, err
+	}
+	gates, err := store.GateMovesBetween(ctx, db, from, now)
+	if err != nil {
+		return Changes{}, fmt.Errorf("diary: %w", err)
+	}
+
+	plans := map[store.PlanRef]*PlanChange{}
+	plan := func(p store.PlanRef) *PlanChange {
+		pc, ok := plans[p]
+		if !ok {
+			pc = &PlanChange{Project: p.Project, Slug: p.Slug, Steps: []TaskChange{}}
+			plans[p] = pc
+		}
+		return pc
+	}
+	for _, id := range order {
+		c, moved := s.taskChange(id, last[id], gates[id])
+		if !moved {
+			continue
+		}
+		out.Tasks = append(out.Tasks, c)
+		if c.Plan != "" {
+			pc := plan(store.PlanRef{Project: c.Project, Slug: c.Plan})
+			pc.Steps = append(pc.Steps, c)
+			pc.At = c.At
+		}
+	}
+	for _, e := range s.events {
+		var drafted string
+		switch e.Kind {
+		case core.EventPlanCaptured:
+			drafted = DraftedCaptured
+		case core.EventPlanPresented:
+			drafted = DraftedPresented
+		case core.EventPlanApproved:
+			drafted = DraftedApproved
+		}
+		if drafted == "" || e.PlanSlug == "" {
+			continue
+		}
+		pc := plan(store.PlanRef{Project: e.Project, Slug: e.PlanSlug})
+		if draftedRank(drafted) > draftedRank(pc.Drafted) {
+			pc.Drafted = drafted
+		}
+		if e.At.After(pc.At) {
+			pc.At = e.At
+		}
+	}
+	for p, pc := range plans {
+		if steps := s.steps[p]; len(steps) > 0 {
+			pc.Start = s.progressAt(steps, from)
+			if st := s.standing(steps); st != nil {
+				pc.End = Count{Closed: st.Closed, Total: st.Total}
+			}
+			pc.New = pc.Start.Total == 0 && pc.End.Total > 0
+			pc.Shipped = pc.End.Total > 0 && pc.End.Closed == pc.End.Total && s.shippedOn(p, s.events, from)
+		}
+		pc.Line = SinceLine(*pc)
+		out.Plans = append(out.Plans, *pc)
+	}
+	slices.SortFunc(out.Plans, func(a, b PlanChange) int {
+		return cmp.Or(b.At.Compare(a.At), cmp.Compare(a.Project, b.Project), cmp.Compare(a.Slug, b.Slug))
+	})
+	slices.Reverse(out.Tasks) // most recent change first
+	return out, nil
+}
+
+// draftedRank orders a capture's stages: approved past presented past
+// captured.
+func draftedRank(d string) int {
+	switch d {
+	case DraftedApproved:
+		return 3
+	case DraftedPresented:
+		return 2
+	case DraftedCaptured:
+		return 1
+	}
+	return 0
+}
+
+// taskChange is what the span did to task id, whose last transition in it
+// was at at: its status at the start (replayed, status.go) against its row
+// now, and its last gate change. moved is false for a task the handle no
+// longer holds, and for one that is where it was.
+func (s *span) taskChange(id string, at time.Time, gate store.GateMove) (TaskChange, bool) {
+	t, ok := s.tasks[id]
+	if !ok {
+		return TaskChange{}, false
+	}
+	from, to := statusBefore(t, s.history[id], s.lo), string(t.Status)
+	c := TaskChange{ID: id, Title: t.Title, Project: t.Project, Plan: t.Plan, From: from, To: to, At: at}
+	c.Created = from == ""
+	if from != to {
+		c.Closed = to == string(core.TaskDone)
+		c.Dropped = to == string(core.TaskDropped)
+		c.Claimed = to == string(core.TaskInProgress)
+		c.Reopened = !c.Created && closed(from) && !closed(to)
+		c.Released = from == string(core.TaskInProgress) && to == string(core.TaskOpen)
+	}
+	switch gate.Move {
+	case store.GateMoveSet:
+		if gate.Open && !closed(to) {
+			c.Waits = gate.Who
+		}
+	case store.GateMoveCleared:
+		c.Answered = !closed(to)
+	}
+	return c, c.Created || from != to || c.Waits != "" || c.Answered
+}
+
+// sinceLineClauses is how many clauses a plan's line holds before it counts
+// the rest.
+const sinceLineClauses = 4
+
+// sinceTitleRunes is how much of a step's title a plan's line quotes.
+const sinceTitleRunes = 48
+
+// SinceLine is a plan's change as one sentence, composed from its facts:
+// what closed and where the plan stands now, then what was dropped,
+// reopened, claimed, gated, added and released, each as a count, or by the
+// step's title when it was one step; "nothing closed" when steps moved and
+// none closed. It reads as a sentence: "3 of 7", never "3/7". Examples:
+//
+//	Schema for provider events closed, 3 of 5 now
+//	2 steps closed, 5 of 7 now; 1 step claimed
+//	Benchmark the replay was claimed; nothing closed
+//	Shipped: 2 steps closed, 7 of 7 now
+//	New plan: 5 steps; Draft the schema was claimed
+//	Approved; no step moved
+func SinceLine(c PlanChange) string { return sinceLine(c, "step", true) }
+
+// SinceTasksLine is what tasks outside any plan did, worded as a plan's line
+// words its steps, with no plan to stand anywhere: "Rotate the staging key
+// closed; 2 tasks claimed". "" for no task.
+func SinceTasksLine(tasks []TaskChange) string {
+	if len(tasks) == 0 {
+		return ""
+	}
+	return sinceLine(PlanChange{Steps: tasks}, "task", false)
+}
+
+// sinceLine composes the line of c's steps, each a noun (a step of a plan,
+// a task outside one). plan adds what only a plan has: its capture's stage,
+// where it stands now, shipping, and the closing "nothing closed".
+func sinceLine(c PlanChange, noun string, plan bool) string {
+	var closedN, droppedN, reopened, claimed, owner, others, added, released, answered []TaskChange
+	for _, st := range c.Steps {
+		switch {
+		case st.Closed:
+			closedN = append(closedN, st)
+		case st.Dropped:
+			droppedN = append(droppedN, st)
+		case st.Reopened:
+			reopened = append(reopened, st)
+		}
+		if st.Claimed {
+			claimed = append(claimed, st)
+		}
+		switch {
+		case st.WaitsOnOwner():
+			owner = append(owner, st)
+		case st.Waits != "":
+			others = append(others, st)
+		}
+		// A step created in the span is news of its own only while nothing
+		// else says more of it; a new plan counts all its steps at once.
+		if st.Created && !c.New && !st.Closed && !st.Dropped && !st.Claimed && st.Waits == "" {
+			added = append(added, st)
+		}
+		if st.Released {
+			released = append(released, st)
+		}
+		if st.Answered && st.Waits == "" {
+			answered = append(answered, st)
+		}
+	}
+	var parts []string
+	add := func(steps []TaskChange, one, many string) {
+		switch len(steps) {
+		case 0:
+		case 1:
+			parts = append(parts, sinceTitle(steps[0].Title)+" "+one)
+		default:
+			parts = append(parts, fmt.Sprintf("%d %ss %s", len(steps), noun, many))
+		}
+	}
+	switch c.Drafted {
+	case DraftedApproved:
+		parts = append(parts, "approved")
+	case DraftedPresented:
+		parts = append(parts, "presented for your approval")
+	case DraftedCaptured:
+		parts = append(parts, "captured")
+	}
+	if c.New {
+		parts = append(parts, "new plan: "+plural(c.End.Total, "step"))
+	}
+	add(closedN, "closed", "closed")
+	if len(closedN) > 0 && c.End.Total > 0 {
+		parts[len(parts)-1] += fmt.Sprintf(", %d of %d now", c.End.Closed, c.End.Total)
+		if c.Shipped {
+			parts[len(parts)-1] = "shipped: " + parts[len(parts)-1]
+		}
+	}
+	add(droppedN, "was dropped", "dropped")
+	add(reopened, "was reopened", "reopened")
+	add(claimed, "was claimed", "claimed")
+	add(owner, "now waits on you", "now wait on you")
+	switch len(others) {
+	case 0:
+	case 1:
+		parts = append(parts, sinceTitle(others[0].Title)+" now waits on "+others[0].Waits)
+	default:
+		parts = append(parts, fmt.Sprintf("%d %ss now wait on other people", len(others), noun))
+	}
+	add(added, "was added", "added")
+	add(released, "was released", "released")
+	switch len(answered) {
+	case 0:
+	case 1:
+		parts = append(parts, "the gate on "+sinceTitle(answered[0].Title)+" was cleared")
+	default:
+		parts = append(parts, fmt.Sprintf("%d gates cleared", len(answered)))
+	}
+	if len(parts) > sinceLineClauses {
+		more := len(parts) - sinceLineClauses + 1
+		parts = append(parts[:sinceLineClauses-1], fmt.Sprintf("%d more changes", more))
+	}
+	switch {
+	case !plan:
+	case len(c.Steps) == 0 && c.End.Total > 0:
+		parts = append(parts, "no step moved")
+	case len(c.Steps) > 0 && len(closedN) == 0 && !c.New:
+		parts = append(parts, "nothing closed")
+	}
+	return upperFirst(strings.Join(parts, "; "))
+}
+
+// sinceTitle is a step's title as a plan's line quotes it: the " -- " an
+// agent wrote as a dash shown as the console shows it, and a long title cut
+// at sinceTitleRunes.
+func sinceTitle(title string) string {
+	title = strings.TrimSpace(strings.ReplaceAll(title, " -- ", ": "))
+	if utf8.RuneCountInString(title) <= sinceTitleRunes {
+		return title
+	}
+	r := []rune(title)
+	return strings.TrimSpace(string(r[:sinceTitleRunes-1])) + "…"
+}
+
+// upperFirst is s with its first letter in upper case.
+func upperFirst(s string) string {
+	r, size := utf8.DecodeRuneInString(s)
+	if size == 0 || !unicode.IsLower(r) {
+		return s
+	}
+	return string(unicode.ToUpper(r)) + s[size:]
+}
