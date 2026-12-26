@@ -2892,11 +2892,26 @@ scope (`SeamKeys.scope`, below), so one Esc closes only the innermost thing. A n
 kind gets a decision in panel.js's `ITEM` (`TestPnReadsTheItemKindsOnly`),
 and its fragment's root names its project in `data-panel-project`.
 
+Help comes from the registries and the binary (`help.go`). A screen's
+registry entry carries its `Purpose` (at most two sentences, the first of
+which stands alone), its `Doc` (`"reference/console#mishaps"`, its section of
+the guide) and its `Words` (glossary terms): the (i) is `{{about "mishaps"}}`,
+and Help's This screen tab, the palette and the Experience cards read the same
+fields, so a purpose is written nowhere else (`TestHelpRegistry_*`). The guide
+is the pages `docs-src/docssrc.go` embeds, served at `/console/help/<page>`,
+`?s=<anchor>` for one section; link one with `{{guide "guides/peer-auth#requests"}}`,
+never the website, and add a page there only when something links it
+(`TestHelpPages_*` render every page and hold its links and anchors). Help's
+script and stylesheet load when it opens: a page carries the opener alone. No
+link leads into a screen the level hides without the level's name
+(`aboveLevel`, `TestHelpLevels_NoUnlabeledLinkIntoAHiddenScreen`), and the
+palette names every hidden place (`hiddenPlaces`).
+
 Keys go through one registry (`static/keys.js`, `window.SeamKeys`): a
 page-level key is a `register({key, scope, label, when, page, run})` call,
 never a `keydown` listener (`TestKeys_OneListenerReadsThePageKeys` lists the
 widgets that keep their own), and whatever holds the keyboard while open is a
-`scope({name, rank, kind, isOpen, close})`. The `?` sheet and the palette's
+`scope({name, rank, kind, isOpen, close})`. Help's Keys tab and the palette's
 Actions are drawn from the registry; a new key is added to
 `TestKeys_TheSheetIsTheRegistry` and the reference page's Keyboard table. How
 a new screen gets the row keys (`static/rows.js`):
@@ -2960,7 +2975,7 @@ do, and `navigation.js` takes the state from a patch's nav alone
 (`syncCurrent`, which writes only a change). A banner is drawn inside
 `#banner-slot` and a notice inside `#flash-slot` (layout.html): both are always
 in the page and keyed, so nothing unkeyed ever stands ahead of a page's root,
-which a morph would then build again. A layer over the page (the `?` sheet,
+which a morph would then build again. A layer over the page (Help,
 the phone drawer) makes what is behind it inert with `shell.js`'s `hold` and
 keeps Tab inside; a morph leaves `inert` alone. The one line a live refresh
 says aloud is the count of what waits, by `sayWaiting`, in `#live-say`. A

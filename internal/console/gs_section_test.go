@@ -73,7 +73,7 @@ func TestGsRegistry_GardenerAtBasicAfterBackups(t *testing.T) {
 	sec, ok := settingsSectionByID("gardener")
 	require.True(t, ok)
 	require.Equal(t, settingsSection{ID: "gardener", Label: "Gardener", Icon: "sprout", Min: levelBasic,
-		Anchor: "settings-gardener", Blurb: sec.Blurb}, sec)
+		Doc: "reference/console#settings-gardener", Anchor: "settings-gardener", Blurb: sec.Blurb}, sec)
 	require.NotContains(t, strings.ToLower(sec.Blurb), "proposal",
 		"the blurb rides every page's palette, and the Held screen's empty state must not say proposal")
 	require.Contains(t, visibleSettingsSections(levelBasic), sec)

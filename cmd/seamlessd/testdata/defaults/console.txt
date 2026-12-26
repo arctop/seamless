@@ -14,7 +14,7 @@
 <script src="/console/static/page-head.js?v=<hash:13>"></script>
 
 <script type="speculationrules">
-{"prefetch":[{"source":"document","where":{"and":[{"href_matches":"/console/*"},{"not":{"href_matches":"/console/events"}},{"not":{"href_matches":"/console/logout"}},{"not":{"href_matches":"/console/static/*"}},{"not":{"selector_matches":"[data-seam-query] a, a[data-seam-query], a[download], a[target], a[data-no-prefetch]"}},{"not":{"href_matches":"/console/(memories|notes|tasks|plans|sessions|events|trials)/:item"}}]},"eagerness":"moderate"}]}
+{"prefetch":[{"source":"document","where":{"and":[{"href_matches":"/console/*"},{"not":{"href_matches":"/console/events"}},{"not":{"href_matches":"/console/logout"}},{"not":{"href_matches":"/console/static/*"}},{"not":{"selector_matches":"[data-seam-query] a, a[data-seam-query], a[download], a[target], a[data-no-prefetch]"}},{"not":{"href_matches":"/console/(memories|notes|tasks|plans|sessions|events|trials)/:item"}},{"not":{"href_matches":"/console/help/*"}}]},"eagerness":"moderate"}]}
 </script>
 </head>
 <body>
@@ -52,10 +52,11 @@
         <a href="/console/gardener" data-key="g" data-tip="Gardener" class=""><svg class="ico ico-sprout" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 20h10"/><path d="M10 20c5.5-2.5.8-6.4 3-10"/><path d="M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z"/><path d="M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z"/></svg><span class="nav-label">Gardener</span></a>
       </div>
       <div class="nav-pinned">
+        <a href="/console/settings?s=experience" data-more data-tip="12 more screens" title="Not shown at Basic: 9 screens and 3 Settings sections. See what each one is for" style="color:var(--muted)"><svg class="ico ico-eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg><span class="nav-label">12 more screens</span></a>
         <a href="/console/settings" data-key="," data-tip="Settings" class="nav-settings"><svg class="ico ico-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span class="nav-label">Settings</span></a>
       </div>
       
-      <div class="nav-jumps" hidden><a href="/console/inbox" data-jump="Home" data-hint="what waits on you, decided in place" tabindex="-1"><svg class="ico ico-inbox" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></a><a href="/console/search" data-jump="Search" data-hint="every filter and sort" tabindex="-1"><svg class="ico ico-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></a><a href="/console/settings?s=experience" data-jump="Settings › Experience" data-hint="How much of the console you see, and how it looks" tabindex="-1"><svg class="ico ico-sliders" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg></a><a href="/console/settings?s=features" data-jump="Settings › Features" data-hint="Optional features, for the console and agents alike" tabindex="-1"><svg class="ico ico-toggle-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="12" x="2" y="6" rx="6" ry="6"/><circle cx="16" cy="12" r="2"/></svg></a><a href="/console/settings?s=setup" data-jump="Settings › Your setup" data-hint="Version, files, and what is connected" tabindex="-1"><svg class="ico ico-server" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/></svg></a><a href="/console/settings?s=updates" data-jump="Settings › Updates" data-hint="New releases, and whether this install checks for and installs them" tabindex="-1"><svg class="ico ico-refresh-cw" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></a><a href="/console/settings?s=backups" data-jump="Settings › Backups" data-hint="Automatic backups, the folder they go to, and restoring one" tabindex="-1"><svg class="ico ico-archive" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg></a><a href="/console/settings?s=gardener" data-jump="Settings › Gardener" data-hint="Who may apply what the gardener suggests, and what applies by itself" tabindex="-1"><svg class="ico ico-sprout" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 20h10"/><path d="M10 20c5.5-2.5.8-6.4 3-10"/><path d="M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z"/><path d="M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z"/></svg></a></div>
+      <div class="nav-jumps" hidden><a href="/console/inbox" data-jump="Home" data-hint="Everything that waits on you, one item a row: read what it asks, then decide it here" tabindex="-1"><svg class="ico ico-inbox" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></a><a href="/console/search" data-jump="Search" data-hint="Everything the console can link to, in one query, with every filter and sort" tabindex="-1"><svg class="ico ico-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></a><a href="/console/settings?s=experience" data-jump="Settings › Experience" data-hint="How much of the console you see, and how it looks" tabindex="-1"><svg class="ico ico-sliders" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg></a><a href="/console/settings?s=features" data-jump="Settings › Features" data-hint="Optional features, for the console and agents alike" tabindex="-1"><svg class="ico ico-toggle-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="12" x="2" y="6" rx="6" ry="6"/><circle cx="16" cy="12" r="2"/></svg></a><a href="/console/settings?s=setup" data-jump="Settings › Your setup" data-hint="Version, files, and what is connected" tabindex="-1"><svg class="ico ico-server" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/></svg></a><a href="/console/settings?s=updates" data-jump="Settings › Updates" data-hint="New releases, and whether this install checks for and installs them" tabindex="-1"><svg class="ico ico-refresh-cw" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></a><a href="/console/settings?s=backups" data-jump="Settings › Backups" data-hint="Automatic backups, the folder they go to, and restoring one" tabindex="-1"><svg class="ico ico-archive" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg></a><a href="/console/settings?s=gardener" data-jump="Settings › Gardener" data-hint="Who may apply what the gardener suggests, and what applies by itself" tabindex="-1"><svg class="ico ico-sprout" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 20h10"/><path d="M10 20c5.5-2.5.8-6.4 3-10"/><path d="M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z"/><path d="M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z"/></svg></a></div>
     </nav>
     <div class="side-foot">
       <div class="account">
@@ -63,6 +64,7 @@
         <span class="account-copy"><strong>Owner</strong><small title="The server this console runs on: <hostname>"><hostname></small></span>
         
         <button class="account-act theme-toggle" type="button" id="theme-toggle" aria-label="Toggle theme" title="Toggle theme"><span class="tt-ico ico-light"><svg class="ico ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg></span><span class="tt-ico ico-dark"><svg class="ico ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></span></button>
+        <button class="account-act" type="button" data-help-open aria-label="Help" title="Help (?)" aria-keyshortcuts="?" style="margin-left:0">?</button>
         <form method="post" action="/console/logout">
           <button class="account-act" type="submit" aria-label="Sign out" title="Sign out"><svg class="ico ico-log-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg></button>
         </form>
@@ -113,41 +115,28 @@
     <div class="cmdk-foot">
       <span><kbd>&uarr;</kbd><kbd>&darr;</kbd> navigate</span>
       <span><kbd>&crarr;</kbd> open</span>
-      <span><kbd>?</kbd> shortcuts</span>
+      <span><kbd>?</kbd> help</span>
       <a class="sp" id="cmdk-all" href="/console/search">See all results</a>
     </div>
   </div>
 </div>
 
-<div id="keys" class="keys-overlay" hidden>
-  <div class="keys" role="dialog" aria-modal="true" aria-labelledby="keys-title">
-    <header class="keys-head">
-      <h2 id="keys-title"><svg class="ico ico-keyboard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 8h.01"/><path d="M12 12h.01"/><path d="M14 8h.01"/><path d="M16 12h.01"/><path d="M18 8h.01"/><path d="M6 8h.01"/><path d="M7 16h10"/><path d="M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/></svg>Keyboard shortcuts</h2>
-      <button type="button" class="keys-close" data-keys-close aria-label="Close"><svg class="ico ico-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
-    </header>
-    <div class="keys-body" id="keys-list">
-      <section>
-        <h3>Go to <small>press <kbd>g</kbd>, then</small></h3>
-        <dl id="keys-goto"></dl>
-      </section>
-    </div>
-  </div>
-</div>
+<div id="help" class="keys-overlay" data-js="/console/static/help.js?v=<hash:14>" data-css="/console/static/help.css?v=<hash:15>" hidden></div>
 
-<script src="/console/static/page-arrived.js?v=<hash:14>"></script>
-<script src="/console/static/page-attend.js?v=<hash:15>" data-attention="/console/static/attention.js?v=<hash:16>"></script>
-<script src="/console/static/build.js?v=<hash:17>"></script>
-<script src="/console/static/keys.js?v=<hash:18>"></script>
-<script src="/console/static/rows.js?v=<hash:19>"></script>
-<script src="/console/static/interactions.js?v=<hash:20>"></script>
-<script src="/console/static/search.js?v=<hash:21>"></script>
-<script src="/console/static/library.js?v=<hash:22>"></script>
-<script src="/console/static/scope.js?v=<hash:23>"></script>
-<script src="/console/static/charts.js?v=<hash:24>"></script>
-<script src="/console/static/navigation.js?v=<hash:25>"></script>
-<script src="/console/static/shell.js?v=<hash:26>"></script>
-<script src="/console/static/panel.js?v=<hash:27>"></script>
-<script src="/console/static/page-layout.js?v=<hash:28>"></script>
+<script src="/console/static/page-arrived.js?v=<hash:16>"></script>
+<script src="/console/static/page-attend.js?v=<hash:17>" data-attention="/console/static/attention.js?v=<hash:18>"></script>
+<script src="/console/static/build.js?v=<hash:19>"></script>
+<script src="/console/static/keys.js?v=<hash:20>"></script>
+<script src="/console/static/rows.js?v=<hash:21>"></script>
+<script src="/console/static/interactions.js?v=<hash:22>"></script>
+<script src="/console/static/search.js?v=<hash:23>"></script>
+<script src="/console/static/library.js?v=<hash:24>"></script>
+<script src="/console/static/scope.js?v=<hash:25>"></script>
+<script src="/console/static/charts.js?v=<hash:26>"></script>
+<script src="/console/static/navigation.js?v=<hash:27>"></script>
+<script src="/console/static/shell.js?v=<hash:28>"></script>
+<script src="/console/static/panel.js?v=<hash:29>"></script>
+<script src="/console/static/page-layout.js?v=<hash:30>"></script>
 
 </body>
 </html>
@@ -176,7 +165,7 @@
 
   
   <header class="ov2-titlebar topbar">
-    <h1><svg class="ico ico-layout-dashboard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>Overview</h1><details class="page-about"><summary aria-label="About this page" title="About this page"><svg class="ico ico-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></summary><p class="page-about-pop" role="note">The check-in page: what needs you, the work in motion and who is doing it, whether stored knowledge is reaching your agents, and what just happened.</p></details>
+    <h1><svg class="ico ico-layout-dashboard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>Overview</h1><details class="page-about"><summary aria-label="About this page" title="About this page"><svg class="ico ico-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></summary><p class="page-about-pop" role="note">The check-in page: what needs you, the work in motion and who is doing it. Below that, whether stored knowledge reaches your agents, and what just happened. <a href="/console/help/reference/console?s=overview" aria-label="Read more about Overview">Read more</a></p></details>
     <span class="live ov2-title-live"><span class="live-dot"></span>system live</span>
     <span class="ov2-title-spacer"></span>
     
@@ -254,6 +243,7 @@
   
   <section class="ov-health lead" aria-label="Is it working"><a class="ov-health-fact" data-tone="ok" href="/console/sessions" title="Agent clients that have recorded sessions here"><svg class="ico ico-terminal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg><span>Working with Claude Code (last active <age>)</span></a><span class="ov-health-sep" aria-hidden="true">&middot;</span><a class="ov-health-fact" href="/console/events/<id:37>" title="<time> UTC"><svg class="ico ico-arrow-down-to-line" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17V3"/><path d="m6 11 6 6 6-6"/><path d="M19 21H5"/></svg><span>last briefing delivered <age></span></a><span class="ov-health-sep" aria-hidden="true">&middot;</span><a class="ov-health-fact" href="/console/settings?s=setup"><svg class="ico ico-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><span>version 0.0.0-dg</span></a></section>
   
+  <p class="ov-health quiet" data-vitals-line><svg class="ico ico-gauge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg><span>5 of 6 memories reached an agent in the last 24 hours. 5 of 6 sessions got at least one.</span></p>
 
   
   <section class="checkin" id="checkin" data-checkin-offer="memories sessions tasks notes gardener mishaps" aria-label="Since you caught up">
@@ -536,44 +526,31 @@
     <div class="cmdk-foot">
       <span><kbd>&uarr;</kbd><kbd>&darr;</kbd> navigate</span>
       <span><kbd>&crarr;</kbd> open</span>
-      <span><kbd>?</kbd> shortcuts</span>
+      <span><kbd>?</kbd> help</span>
       <a class="sp" id="cmdk-all" href="/console/search">See all results</a>
     </div>
   </div>
 </div>
 
-<div id="keys" class="keys-overlay" hidden>
-  <div class="keys" role="dialog" aria-modal="true" aria-labelledby="keys-title">
-    <header class="keys-head">
-      <h2 id="keys-title"><svg class="ico ico-keyboard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 8h.01"/><path d="M12 12h.01"/><path d="M14 8h.01"/><path d="M16 12h.01"/><path d="M18 8h.01"/><path d="M6 8h.01"/><path d="M7 16h10"/><path d="M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/></svg>Keyboard shortcuts</h2>
-      <button type="button" class="keys-close" data-keys-close aria-label="Close"><svg class="ico ico-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
-    </header>
-    <div class="keys-body" id="keys-list">
-      <section>
-        <h3>Go to <small>press <kbd>g</kbd>, then</small></h3>
-        <dl id="keys-goto"></dl>
-      </section>
-    </div>
-  </div>
-</div>
+<div id="help" class="keys-overlay" data-js="/console/static/help.js?v=<hash:14>" data-css="/console/static/help.css?v=<hash:15>" hidden></div>
 
-<script src="/console/static/page-arrived.js?v=<hash:14>"></script>
-<script src="/console/static/page-attend.js?v=<hash:15>" data-attention="/console/static/attention.js?v=<hash:16>"></script>
-<script src="/console/static/build.js?v=<hash:17>"></script>
-<script src="/console/static/keys.js?v=<hash:18>"></script>
-<script src="/console/static/rows.js?v=<hash:19>"></script>
-<script src="/console/static/interactions.js?v=<hash:20>"></script>
-<script src="/console/static/search.js?v=<hash:21>"></script>
-<script src="/console/static/library.js?v=<hash:22>"></script>
-<script src="/console/static/scope.js?v=<hash:23>"></script>
-<script src="/console/static/charts.js?v=<hash:24>"></script>
-<script src="/console/static/navigation.js?v=<hash:25>"></script>
-<script src="/console/static/shell.js?v=<hash:26>"></script>
-<script src="/console/static/panel.js?v=<hash:27>"></script>
-<script src="/console/static/page-layout.js?v=<hash:28>"></script>
+<script src="/console/static/page-arrived.js?v=<hash:16>"></script>
+<script src="/console/static/page-attend.js?v=<hash:17>" data-attention="/console/static/attention.js?v=<hash:18>"></script>
+<script src="/console/static/build.js?v=<hash:19>"></script>
+<script src="/console/static/keys.js?v=<hash:20>"></script>
+<script src="/console/static/rows.js?v=<hash:21>"></script>
+<script src="/console/static/interactions.js?v=<hash:22>"></script>
+<script src="/console/static/search.js?v=<hash:23>"></script>
+<script src="/console/static/library.js?v=<hash:24>"></script>
+<script src="/console/static/scope.js?v=<hash:25>"></script>
+<script src="/console/static/charts.js?v=<hash:26>"></script>
+<script src="/console/static/navigation.js?v=<hash:27>"></script>
+<script src="/console/static/shell.js?v=<hash:28>"></script>
+<script src="/console/static/panel.js?v=<hash:29>"></script>
+<script src="/console/static/page-layout.js?v=<hash:30>"></script>
 
-<script src="/console/static/page-overview.js?v=<hash:29>"></script>
-<script src="/console/static/sky.js?v=<hash:30>"></script>
+<script src="/console/static/page-overview.js?v=<hash:31>"></script>
+<script src="/console/static/sky.js?v=<hash:32>"></script>
 
 </body>
 </html>
@@ -600,7 +577,7 @@
 
 <div class="ops-page" data-ops="projects" data-board-group="activity" data-board-sort="recent">
 <header class="mv2-bar">
-  <h1><svg class="ico ico-table-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9M9 21H5a2 2 0 0 1-2-2V9m0 0h18"/></svg>Projects</h1><details class="page-about"><summary aria-label="About this page" title="About this page"><svg class="ico ico-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></summary><p class="page-about-pop" role="note">Where the work is: live agents, plans and tasks in each project, what needs your attention, then what each project knows.</p></details>
+  <h1><svg class="ico ico-table-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9M9 21H5a2 2 0 0 1-2-2V9m0 0h18"/></svg>Projects</h1><details class="page-about"><summary aria-label="About this page" title="About this page"><svg class="ico ico-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></summary><p class="page-about-pop" role="note">Where the work is: the live agents, plans and tasks of each project, and what needs you. Then what each project knows. <a href="/console/help/reference/console?s=projects" aria-label="Read more about Projects">Read more</a></p></details>
   <span class="mv2-count" aria-label="6 projects">
     <strong>6</strong>projects<small>1 agent working across 1 project</small>
   </span>
@@ -862,43 +839,30 @@
     <div class="cmdk-foot">
       <span><kbd>&uarr;</kbd><kbd>&darr;</kbd> navigate</span>
       <span><kbd>&crarr;</kbd> open</span>
-      <span><kbd>?</kbd> shortcuts</span>
+      <span><kbd>?</kbd> help</span>
       <a class="sp" id="cmdk-all" href="/console/search">See all results</a>
     </div>
   </div>
 </div>
 
-<div id="keys" class="keys-overlay" hidden>
-  <div class="keys" role="dialog" aria-modal="true" aria-labelledby="keys-title">
-    <header class="keys-head">
-      <h2 id="keys-title"><svg class="ico ico-keyboard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 8h.01"/><path d="M12 12h.01"/><path d="M14 8h.01"/><path d="M16 12h.01"/><path d="M18 8h.01"/><path d="M6 8h.01"/><path d="M7 16h10"/><path d="M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/></svg>Keyboard shortcuts</h2>
-      <button type="button" class="keys-close" data-keys-close aria-label="Close"><svg class="ico ico-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
-    </header>
-    <div class="keys-body" id="keys-list">
-      <section>
-        <h3>Go to <small>press <kbd>g</kbd>, then</small></h3>
-        <dl id="keys-goto"></dl>
-      </section>
-    </div>
-  </div>
-</div>
+<div id="help" class="keys-overlay" data-js="/console/static/help.js?v=<hash:14>" data-css="/console/static/help.css?v=<hash:15>" hidden></div>
 
-<script src="/console/static/page-arrived.js?v=<hash:14>"></script>
-<script src="/console/static/page-attend.js?v=<hash:15>" data-attention="/console/static/attention.js?v=<hash:16>"></script>
-<script src="/console/static/build.js?v=<hash:17>"></script>
-<script src="/console/static/keys.js?v=<hash:18>"></script>
-<script src="/console/static/rows.js?v=<hash:19>"></script>
-<script src="/console/static/interactions.js?v=<hash:20>"></script>
-<script src="/console/static/search.js?v=<hash:21>"></script>
-<script src="/console/static/library.js?v=<hash:22>"></script>
-<script src="/console/static/scope.js?v=<hash:23>"></script>
-<script src="/console/static/charts.js?v=<hash:24>"></script>
-<script src="/console/static/navigation.js?v=<hash:25>"></script>
-<script src="/console/static/shell.js?v=<hash:26>"></script>
-<script src="/console/static/panel.js?v=<hash:27>"></script>
-<script src="/console/static/page-layout.js?v=<hash:28>"></script>
+<script src="/console/static/page-arrived.js?v=<hash:16>"></script>
+<script src="/console/static/page-attend.js?v=<hash:17>" data-attention="/console/static/attention.js?v=<hash:18>"></script>
+<script src="/console/static/build.js?v=<hash:19>"></script>
+<script src="/console/static/keys.js?v=<hash:20>"></script>
+<script src="/console/static/rows.js?v=<hash:21>"></script>
+<script src="/console/static/interactions.js?v=<hash:22>"></script>
+<script src="/console/static/search.js?v=<hash:23>"></script>
+<script src="/console/static/library.js?v=<hash:24>"></script>
+<script src="/console/static/scope.js?v=<hash:25>"></script>
+<script src="/console/static/charts.js?v=<hash:26>"></script>
+<script src="/console/static/navigation.js?v=<hash:27>"></script>
+<script src="/console/static/shell.js?v=<hash:28>"></script>
+<script src="/console/static/panel.js?v=<hash:29>"></script>
+<script src="/console/static/page-layout.js?v=<hash:30>"></script>
 
-<script src="/console/static/page-projects.js?v=<hash:31>"></script>
+<script src="/console/static/page-projects.js?v=<hash:33>"></script>
 
 </body>
 </html>
@@ -1221,44 +1185,31 @@
     <div class="cmdk-foot">
       <span><kbd>&uarr;</kbd><kbd>&darr;</kbd> navigate</span>
       <span><kbd>&crarr;</kbd> open</span>
-      <span><kbd>?</kbd> shortcuts</span>
+      <span><kbd>?</kbd> help</span>
       <a class="sp" id="cmdk-all" href="/console/search">See all results</a>
     </div>
   </div>
 </div>
 
-<div id="keys" class="keys-overlay" hidden>
-  <div class="keys" role="dialog" aria-modal="true" aria-labelledby="keys-title">
-    <header class="keys-head">
-      <h2 id="keys-title"><svg class="ico ico-keyboard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 8h.01"/><path d="M12 12h.01"/><path d="M14 8h.01"/><path d="M16 12h.01"/><path d="M18 8h.01"/><path d="M6 8h.01"/><path d="M7 16h10"/><path d="M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/></svg>Keyboard shortcuts</h2>
-      <button type="button" class="keys-close" data-keys-close aria-label="Close"><svg class="ico ico-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
-    </header>
-    <div class="keys-body" id="keys-list">
-      <section>
-        <h3>Go to <small>press <kbd>g</kbd>, then</small></h3>
-        <dl id="keys-goto"></dl>
-      </section>
-    </div>
-  </div>
-</div>
+<div id="help" class="keys-overlay" data-js="/console/static/help.js?v=<hash:14>" data-css="/console/static/help.css?v=<hash:15>" hidden></div>
 
-<script src="/console/static/page-arrived.js?v=<hash:14>"></script>
-<script src="/console/static/page-attend.js?v=<hash:15>" data-attention="/console/static/attention.js?v=<hash:16>"></script>
-<script src="/console/static/build.js?v=<hash:17>"></script>
-<script src="/console/static/keys.js?v=<hash:18>"></script>
-<script src="/console/static/rows.js?v=<hash:19>"></script>
-<script src="/console/static/interactions.js?v=<hash:20>"></script>
-<script src="/console/static/search.js?v=<hash:21>"></script>
-<script src="/console/static/library.js?v=<hash:22>"></script>
-<script src="/console/static/scope.js?v=<hash:23>"></script>
-<script src="/console/static/charts.js?v=<hash:24>"></script>
-<script src="/console/static/navigation.js?v=<hash:25>"></script>
-<script src="/console/static/shell.js?v=<hash:26>"></script>
-<script src="/console/static/panel.js?v=<hash:27>"></script>
-<script src="/console/static/page-layout.js?v=<hash:28>"></script>
+<script src="/console/static/page-arrived.js?v=<hash:16>"></script>
+<script src="/console/static/page-attend.js?v=<hash:17>" data-attention="/console/static/attention.js?v=<hash:18>"></script>
+<script src="/console/static/build.js?v=<hash:19>"></script>
+<script src="/console/static/keys.js?v=<hash:20>"></script>
+<script src="/console/static/rows.js?v=<hash:21>"></script>
+<script src="/console/static/interactions.js?v=<hash:22>"></script>
+<script src="/console/static/search.js?v=<hash:23>"></script>
+<script src="/console/static/library.js?v=<hash:24>"></script>
+<script src="/console/static/scope.js?v=<hash:25>"></script>
+<script src="/console/static/charts.js?v=<hash:26>"></script>
+<script src="/console/static/navigation.js?v=<hash:27>"></script>
+<script src="/console/static/shell.js?v=<hash:28>"></script>
+<script src="/console/static/panel.js?v=<hash:29>"></script>
+<script src="/console/static/page-layout.js?v=<hash:30>"></script>
 
-<script src="/console/static/page-plan-steps.js?v=<hash:32>"></script>
-<script src="/console/static/page-projectdetail.js?v=<hash:33>"></script>
+<script src="/console/static/page-plan-steps.js?v=<hash:34>"></script>
+<script src="/console/static/page-projectdetail.js?v=<hash:35>"></script>
 
 </body>
 </html>
@@ -1530,7 +1481,7 @@
 
 <div class="lib-page" data-library="memories">
 <header class="mv2-bar">
-  <h1><svg class="ico ico-database" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/></svg>Memories</h1><details class="page-about"><summary aria-label="About this page" title="About this page"><svg class="ico ico-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></summary><p class="page-about-pop" role="note">Constraints, decisions, runbooks, and context that agents carry between sessions.</p></details>
+  <h1><svg class="ico ico-database" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/></svg>Memories</h1><details class="page-about"><summary aria-label="About this page" title="About this page"><svg class="ico ico-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></summary><p class="page-about-pop" role="note">What agents carry from one session to the next: constraints, decisions, runbooks and context. <a href="/console/help/reference/console?s=memories" aria-label="Read more about Memories">Read more</a></p></details>
   
   <span class="mv2-count" aria-label="6 active memories">
     <strong>6</strong>active
@@ -1601,36 +1552,42 @@
       <span class="ml-main"><span class="ml-name">example-sealed-rule</span><span class="ml-desc">The sealed example vault rotates keys weekly</span></span>
       <span class="ml-proj">example-sealed</span>
       <span class="ml-when"><time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
+      <span class="ml-reach">never reached</span>
     </a>
     <a class="ml-row" id="ml-<id:21>" href="/console/memories/<id:21>?sort=recent" data-peek data-memory-kind="gotcha">
       <span class="mem-kind" data-memory-kind="gotcha" title="A trap and how to avoid it, led by its symptom.">gotcha</span>
       <span class="ml-main"><span class="ml-name">example-confidential-gotcha</span><span class="ml-desc">The confidential example ledger closes on the fifth</span></span>
       <span class="ml-proj">example-confidential</span>
       <span class="ml-when"><time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
+      <span class="ml-reach">reached 3&times;</span>
     </a>
     <a class="ml-row" id="ml-<id:3>" href="/console/memories/<id:3>?sort=recent" data-peek data-memory-kind="convention">
       <span class="mem-kind" data-memory-kind="convention" title="A project&#39;s own choice or layout fact: naming, branding, where things live.">convention</span>
       <span class="ml-main"><span class="ml-name">example-layout-convention</span><span class="ml-desc">Example services keep their configs under deploy/example</span></span>
       <span class="ml-proj">example-open-alpha</span>
       <span class="ml-when"><time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
+      <span class="ml-reach">reached 4&times;</span>
     </a>
     <a class="ml-row" id="ml-<id:4>" href="/console/memories/<id:4>?sort=recent" data-peek data-memory-kind="stage">
       <span class="mem-kind" data-memory-kind="stage" title="Where a piece of work across sessions stands: its status and what it waits on.">stage</span>
       <span class="ml-main"><span class="ml-name">example-migration-stage</span><span class="ml-desc">The example data migration waits on the owner&#39;s sign-off</span></span>
       <span class="ml-proj">example-open-alpha</span>
       <span class="ml-when"><time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
+      <span class="ml-reach">reached 4&times;</span>
     </a>
     <a class="ml-row" id="ml-<id:6>" href="/console/memories/<id:6>?sort=recent" data-peek data-memory-kind="reference">
       <span class="mem-kind" data-memory-kind="reference" title="A pointer to something outside Seamless, and what is there.">reference</span>
       <span class="ml-main"><span class="ml-name">example-style-reference</span><span class="ml-desc">Where the shared example style guide lives</span></span>
       <span class="ml-proj">Shared globally</span>
       <span class="ml-when"><time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
+      <span class="ml-reach">reached 7&times;</span>
     </a>
     <a class="ml-row" id="ml-<id:2>" href="/console/memories/<id:2>?sort=recent" data-peek data-memory-kind="constraint">
       <span class="mem-kind" data-memory-kind="constraint" title="A rule any agent must follow, whatever the task. Briefings never drop it.">constraint</span>
       <span class="ml-main"><span class="ml-name">example-deploy-gate</span><span class="ml-desc">Every example deploy goes through the staging gate first</span></span>
       <span class="ml-proj">example-open-alpha</span>
       <span class="ml-when"><time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
+      <span class="ml-reach">reached 7&times;</span>
     </a>
   </section>
   <footer class="ml-foot" id="ml-foot">
@@ -1666,7 +1623,7 @@
 
 <div class="lib-page" data-library="notes">
 <header class="mv2-bar">
-  <h1><svg class="ico ico-file-text" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>Notes</h1><details class="page-about"><summary aria-label="About this page" title="About this page"><svg class="ico ico-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></summary><p class="page-about-pop" role="note">Research, meeting context, plans, and long-form artifacts kept for later work.</p></details>
+  <h1><svg class="ico ico-file-text" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>Notes</h1><details class="page-about"><summary aria-label="About this page" title="About this page"><svg class="ico ico-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></summary><p class="page-about-pop" role="note">Long-form work kept for later: research, meeting context, plans and other artifacts. <a href="/console/help/reference/console?s=notes" aria-label="Read more about Notes">Read more</a></p></details>
   
   <span class="mv2-count" aria-label="3 notes">
     <strong>3</strong>notes
@@ -1775,7 +1732,7 @@
 
 <div class="lib-page" data-library="tasks">
 <header class="mv2-bar">
-  <h1><svg class="ico ico-list-checks" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg>Tasks</h1><details class="page-about"><summary aria-label="About this page" title="About this page"><svg class="ico ico-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></summary><p class="page-about-pop" role="note">The backlog: what waits on you first, then every project&#39;s tasks outside a plan by state, with plan steps a toggle away. Filter by project, plan or text.</p></details>
+  <h1><svg class="ico ico-list-checks" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg>Tasks</h1><details class="page-about"><summary aria-label="About this page" title="About this page"><svg class="ico ico-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></summary><p class="page-about-pop" role="note">The backlog: what waits on you first, then every project&#39;s tasks by state. Plan steps are a toggle away; filter by project, plan or text. <a href="/console/help/reference/console?s=tasks" aria-label="Read more about Tasks">Read more</a></p></details>
   <span class="mv2-count" aria-label="4 open tasks">
     <strong>4</strong>open<small>1 closed</small>
   </span>
@@ -1920,7 +1877,7 @@
 
 <div class="ops-page" data-ops="sessions">
 <header class="mv2-bar">
-  <h1><svg class="ico ico-terminal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>Sessions</h1><details class="page-about"><summary aria-label="About this page" title="About this page"><svg class="ico ico-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></summary><p class="page-about-pop" role="note">Follow active runs, reopen completed findings, and inspect the work each agent left behind.</p></details>
+  <h1><svg class="ico ico-terminal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>Sessions</h1><details class="page-about"><summary aria-label="About this page" title="About this page"><svg class="ico ico-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></summary><p class="page-about-pop" role="note">Every agent session: the ones running, and what each finished one found and left behind. <a href="/console/help/reference/console?s=sessions" aria-label="Read more about Sessions">Read more</a></p></details>
   <span class="mv2-count" aria-label="6 sessions, 1 live">
     <strong>6</strong>recorded<small>1 live &middot; 24h view</small>
   </span>
@@ -2118,7 +2075,7 @@
 
 
 <header class="mv2-bar">
-  <h1><svg class="ico ico-map" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/></svg>Plans</h1><details class="page-about"><summary aria-label="About this page" title="About this page"><svg class="ico ico-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></summary><p class="page-about-pop" role="note">Every project&#39;s plans, one card each, grouped by what state the plan is in: what needs you, what is in progress, what stalled, what is ready, and what shipped.</p></details>
+  <h1><svg class="ico ico-map" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/></svg>Plans</h1><details class="page-about"><summary aria-label="About this page" title="About this page"><svg class="ico ico-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></summary><p class="page-about-pop" role="note">Every project&#39;s plans, one card each, grouped by the state the plan is in. What needs you comes first, then what is in progress, stalled, ready and shipped. <a href="/console/help/reference/console?s=plans" aria-label="Read more about Plans">Read more</a></p></details>
   <span class="mv2-count" aria-label="2 active plans">
     <strong>2</strong>active<small>0 shipped &middot; 2 in all</small>
   </span>
@@ -2264,43 +2221,30 @@
     <div class="cmdk-foot">
       <span><kbd>&uarr;</kbd><kbd>&darr;</kbd> navigate</span>
       <span><kbd>&crarr;</kbd> open</span>
-      <span><kbd>?</kbd> shortcuts</span>
+      <span><kbd>?</kbd> help</span>
       <a class="sp" id="cmdk-all" href="/console/search">See all results</a>
     </div>
   </div>
 </div>
 
-<div id="keys" class="keys-overlay" hidden>
-  <div class="keys" role="dialog" aria-modal="true" aria-labelledby="keys-title">
-    <header class="keys-head">
-      <h2 id="keys-title"><svg class="ico ico-keyboard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 8h.01"/><path d="M12 12h.01"/><path d="M14 8h.01"/><path d="M16 12h.01"/><path d="M18 8h.01"/><path d="M6 8h.01"/><path d="M7 16h10"/><path d="M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/></svg>Keyboard shortcuts</h2>
-      <button type="button" class="keys-close" data-keys-close aria-label="Close"><svg class="ico ico-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
-    </header>
-    <div class="keys-body" id="keys-list">
-      <section>
-        <h3>Go to <small>press <kbd>g</kbd>, then</small></h3>
-        <dl id="keys-goto"></dl>
-      </section>
-    </div>
-  </div>
-</div>
+<div id="help" class="keys-overlay" data-js="/console/static/help.js?v=<hash:14>" data-css="/console/static/help.css?v=<hash:15>" hidden></div>
 
-<script src="/console/static/page-arrived.js?v=<hash:14>"></script>
-<script src="/console/static/page-attend.js?v=<hash:15>" data-attention="/console/static/attention.js?v=<hash:16>"></script>
-<script src="/console/static/build.js?v=<hash:17>"></script>
-<script src="/console/static/keys.js?v=<hash:18>"></script>
-<script src="/console/static/rows.js?v=<hash:19>"></script>
-<script src="/console/static/interactions.js?v=<hash:20>"></script>
-<script src="/console/static/search.js?v=<hash:21>"></script>
-<script src="/console/static/library.js?v=<hash:22>"></script>
-<script src="/console/static/scope.js?v=<hash:23>"></script>
-<script src="/console/static/charts.js?v=<hash:24>"></script>
-<script src="/console/static/navigation.js?v=<hash:25>"></script>
-<script src="/console/static/shell.js?v=<hash:26>"></script>
-<script src="/console/static/panel.js?v=<hash:27>"></script>
-<script src="/console/static/page-layout.js?v=<hash:28>"></script>
+<script src="/console/static/page-arrived.js?v=<hash:16>"></script>
+<script src="/console/static/page-attend.js?v=<hash:17>" data-attention="/console/static/attention.js?v=<hash:18>"></script>
+<script src="/console/static/build.js?v=<hash:19>"></script>
+<script src="/console/static/keys.js?v=<hash:20>"></script>
+<script src="/console/static/rows.js?v=<hash:21>"></script>
+<script src="/console/static/interactions.js?v=<hash:22>"></script>
+<script src="/console/static/search.js?v=<hash:23>"></script>
+<script src="/console/static/library.js?v=<hash:24>"></script>
+<script src="/console/static/scope.js?v=<hash:25>"></script>
+<script src="/console/static/charts.js?v=<hash:26>"></script>
+<script src="/console/static/navigation.js?v=<hash:27>"></script>
+<script src="/console/static/shell.js?v=<hash:28>"></script>
+<script src="/console/static/panel.js?v=<hash:29>"></script>
+<script src="/console/static/page-layout.js?v=<hash:30>"></script>
 
-<script src="/console/static/page-plan-steps.js?v=<hash:32>"></script>
+<script src="/console/static/page-plan-steps.js?v=<hash:34>"></script>
 
 </body>
 </html>
@@ -2362,7 +2306,7 @@
 
 <div class="lib-page gardener-page" data-library="gardener">
   <header class="mv2-bar">
-    <h1 id="gardener-review-title"><svg class="ico ico-sprout" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 20h10"/><path d="M10 20c5.5-2.5.8-6.4 3-10"/><path d="M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z"/><path d="M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z"/></svg>Gardener</h1><details class="page-about"><summary aria-label="About this page" title="About this page"><svg class="ico ico-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></summary><p class="page-about-pop" role="note">Knowledge stewardship: the gardener prepares changes, and none reaches your agents until it is applied.</p></details>
+    <h1 id="gardener-review-title"><svg class="ico ico-sprout" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 20h10"/><path d="M10 20c5.5-2.5.8-6.4 3-10"/><path d="M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z"/><path d="M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z"/></svg>Gardener</h1><details class="page-about"><summary aria-label="About this page" title="About this page"><svg class="ico ico-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></summary><p class="page-about-pop" role="note">Upkeep of what agents know: the gardener prepares changes, and none reaches your agents until it is applied. <a href="/console/help/reference/console?s=gardener" aria-label="Read more about Gardener">Read more</a></p></details>
     <span class="mv2-count" aria-label="0 proposals awaiting your decision">
       <strong>0</strong>pending<small>0 filed by agents &middot; 0 background</small>
     </span>
@@ -2402,7 +2346,7 @@
     <p class="blank-what">Nothing to review yet: no background pass has run since the daemon started.</p>
     <p>Background passes look for stale and unused memories, and for plans and tasks left behind, and list here what they would change. Nothing changes until someone applies it.</p>
     
-    <a class="blank-link" href="/console/settings?s=engine">Finding duplicates needs embeddings <svg class="ico ico-arrow-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
+    <a class="blank-link" href="/console/settings?s=engine">Finding duplicates needs embeddings (Settings › Knowledge engine, Advanced) <svg class="ico ico-arrow-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
   </div>
 </div>
   
@@ -2452,43 +2396,30 @@
     <div class="cmdk-foot">
       <span><kbd>&uarr;</kbd><kbd>&darr;</kbd> navigate</span>
       <span><kbd>&crarr;</kbd> open</span>
-      <span><kbd>?</kbd> shortcuts</span>
+      <span><kbd>?</kbd> help</span>
       <a class="sp" id="cmdk-all" href="/console/search">See all results</a>
     </div>
   </div>
 </div>
 
-<div id="keys" class="keys-overlay" hidden>
-  <div class="keys" role="dialog" aria-modal="true" aria-labelledby="keys-title">
-    <header class="keys-head">
-      <h2 id="keys-title"><svg class="ico ico-keyboard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 8h.01"/><path d="M12 12h.01"/><path d="M14 8h.01"/><path d="M16 12h.01"/><path d="M18 8h.01"/><path d="M6 8h.01"/><path d="M7 16h10"/><path d="M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/></svg>Keyboard shortcuts</h2>
-      <button type="button" class="keys-close" data-keys-close aria-label="Close"><svg class="ico ico-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
-    </header>
-    <div class="keys-body" id="keys-list">
-      <section>
-        <h3>Go to <small>press <kbd>g</kbd>, then</small></h3>
-        <dl id="keys-goto"></dl>
-      </section>
-    </div>
-  </div>
-</div>
+<div id="help" class="keys-overlay" data-js="/console/static/help.js?v=<hash:14>" data-css="/console/static/help.css?v=<hash:15>" hidden></div>
 
-<script src="/console/static/page-arrived.js?v=<hash:14>"></script>
-<script src="/console/static/page-attend.js?v=<hash:15>" data-attention="/console/static/attention.js?v=<hash:16>"></script>
-<script src="/console/static/build.js?v=<hash:17>"></script>
-<script src="/console/static/keys.js?v=<hash:18>"></script>
-<script src="/console/static/rows.js?v=<hash:19>"></script>
-<script src="/console/static/interactions.js?v=<hash:20>"></script>
-<script src="/console/static/search.js?v=<hash:21>"></script>
-<script src="/console/static/library.js?v=<hash:22>"></script>
-<script src="/console/static/scope.js?v=<hash:23>"></script>
-<script src="/console/static/charts.js?v=<hash:24>"></script>
-<script src="/console/static/navigation.js?v=<hash:25>"></script>
-<script src="/console/static/shell.js?v=<hash:26>"></script>
-<script src="/console/static/panel.js?v=<hash:27>"></script>
-<script src="/console/static/page-layout.js?v=<hash:28>"></script>
+<script src="/console/static/page-arrived.js?v=<hash:16>"></script>
+<script src="/console/static/page-attend.js?v=<hash:17>" data-attention="/console/static/attention.js?v=<hash:18>"></script>
+<script src="/console/static/build.js?v=<hash:19>"></script>
+<script src="/console/static/keys.js?v=<hash:20>"></script>
+<script src="/console/static/rows.js?v=<hash:21>"></script>
+<script src="/console/static/interactions.js?v=<hash:22>"></script>
+<script src="/console/static/search.js?v=<hash:23>"></script>
+<script src="/console/static/library.js?v=<hash:24>"></script>
+<script src="/console/static/scope.js?v=<hash:25>"></script>
+<script src="/console/static/charts.js?v=<hash:26>"></script>
+<script src="/console/static/navigation.js?v=<hash:27>"></script>
+<script src="/console/static/shell.js?v=<hash:28>"></script>
+<script src="/console/static/panel.js?v=<hash:29>"></script>
+<script src="/console/static/page-layout.js?v=<hash:30>"></script>
 
-<script src="/console/static/page-gardener.js?v=<hash:34>"></script>
+<script src="/console/static/page-gardener.js?v=<hash:36>"></script>
 
 </body>
 </html>
@@ -2514,7 +2445,7 @@
 
 <div class="settings-page" data-settings data-section="experience">
   <header class="mv2-bar">
-    <h1><svg class="ico ico-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>Settings</h1><details class="page-about"><summary aria-label="About this page" title="About this page"><svg class="ico ico-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></summary><p class="page-about-pop" role="note">One section at a time: how much of the console you see, what is switched on, how this installation is set up, and (at the levels that show them) what agents are briefed with and how the knowledge engine runs.</p></details>
+    <h1><svg class="ico ico-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>Settings</h1><details class="page-about"><summary aria-label="About this page" title="About this page"><svg class="ico ico-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></summary><p class="page-about-pop" role="note">How much of the console you see, what is switched on, and how this installation is set up. The higher levels add what agents are briefed with and how the knowledge engine runs. <a href="/console/help/reference/console?s=settings" aria-label="Read more about Settings">Read more</a></p></details>
   </header>
 
   <div class="settings-layout">
@@ -2577,7 +2508,7 @@
           <input type="hidden" name="return" value="/console/settings?s=experience">
           <header class="level-card-head"><h3>Basic</h3><span class="badge ok">In use</span></header>
           <p class="level-card-line">Just the essentials: the work you follow and what your agents remember.</p>
-          <div class="level-card-items"><span class="level-card-lead" id="level-lead-basic">Shows</span><ul aria-labelledby="level-lead-basic"><li>Overview</li><li>Mishaps</li><li>Projects</li><li>Plans</li><li>Tasks</li><li>Sessions</li><li>Memories</li><li>Notes</li><li>Gardener</li><li>Settings</li><li>Home</li><li>Search</li><li class="level-card-section"><svg class="ico ico-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span class="level-card-sr">Settings: </span>Experience</li><li class="level-card-section"><svg class="ico ico-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span class="level-card-sr">Settings: </span>Features</li><li class="level-card-section"><svg class="ico ico-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span class="level-card-sr">Settings: </span>Your setup</li><li class="level-card-section"><svg class="ico ico-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span class="level-card-sr">Settings: </span>Updates</li><li class="level-card-section"><svg class="ico ico-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span class="level-card-sr">Settings: </span>Backups</li><li class="level-card-section"><svg class="ico ico-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span class="level-card-sr">Settings: </span>Gardener</li></ul></div>
+          <div class="level-card-items"><span class="level-card-lead" id="level-lead-basic">Shows</span><ul aria-labelledby="level-lead-basic"><li title="The check-in page: what needs you, the work in motion and who is doing it">Overview</li><li title="What agents reported going wrong, what each report cost, and what to change so it stops">Mishaps</li><li title="Where the work is: the live agents, plans and tasks of each project, and what needs you">Projects</li><li title="Every project&#39;s plans, one card each, grouped by the state the plan is in">Plans</li><li title="The backlog: what waits on you first, then every project&#39;s tasks by state">Tasks</li><li title="Every agent session: the ones running, and what each finished one found and left behind">Sessions</li><li title="What agents carry from one session to the next: constraints, decisions, runbooks and context">Memories</li><li title="Long-form work kept for later: research, meeting context, plans and other artifacts">Notes</li><li title="Upkeep of what agents know: the gardener prepares changes, and none reaches your agents until it is applied">Gardener</li><li title="How much of the console you see, what is switched on, and how this installation is set up">Settings</li><li title="Everything that waits on you, one item a row: read what it asks, then decide it here">Home</li><li title="Everything the console can link to, in one query, with every filter and sort">Search</li><li class="level-card-section" title="How much of the console you see, and how it looks"><svg class="ico ico-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span class="level-card-sr">Settings: </span>Experience</li><li class="level-card-section" title="Optional features, for the console and agents alike"><svg class="ico ico-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span class="level-card-sr">Settings: </span>Features</li><li class="level-card-section" title="Version, files, and what is connected"><svg class="ico ico-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span class="level-card-sr">Settings: </span>Your setup</li><li class="level-card-section" title="New releases, and whether this install checks for and installs them"><svg class="ico ico-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span class="level-card-sr">Settings: </span>Updates</li><li class="level-card-section" title="Automatic backups, the folder they go to, and restoring one"><svg class="ico ico-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span class="level-card-sr">Settings: </span>Backups</li><li class="level-card-section" title="Who may apply what the gardener suggests, and what applies by itself"><svg class="ico ico-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span class="level-card-sr">Settings: </span>Gardener</li></ul></div>
           
         </form>
         
@@ -2586,7 +2517,7 @@
           <input type="hidden" name="return" value="/console/settings?s=experience">
           <header class="level-card-head"><h3>Standard</h3></header>
           <p class="level-card-line">Watch your agents live, curate knowledge and look after the server.</p>
-          <div class="level-card-items"><span class="level-card-lead" id="level-lead-standard">Adds</span><ul aria-labelledby="level-lead-standard"><li>Now</li><li>Labs</li><li>Trials</li><li>System</li><li>Privacy</li><li class="level-card-section"><svg class="ico ico-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span class="level-card-sr">Settings: </span>Briefing</li><li class="level-card-section"><svg class="ico ico-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span class="level-card-sr">Settings: </span>Workspaces</li><li class="level-card-more"><span class="hint"><button type="button" class="hint-btn" aria-describedby="hint-4a2686a9">+7 details</button><span class="hint-pop" id="hint-4a2686a9" role="tooltip"><span class="level-card-detail">Overview: the observation window, the vitals, and the projects table and the knowledge rail</span><span class="level-card-detail">Projects: reach, the Reach sort and the Reach window</span><span class="level-card-detail">Sessions: the Kept filter, the Sort menu, and a session&#39;s review signals</span><span class="level-card-detail">Memories: the Reach and Asked for sorts, how often each memory reached an agent, the Never reached filter, and the asked-for score in the reader</span><span class="level-card-detail">Gardener: the Type and Source filters, the Hidden forever list, Retarget on a proposal, and Hide forever on a proposal</span><span class="level-card-detail">Search: the Updated window and the Sort control</span><span class="level-card-detail">Settings › Features: the source chip and the agent tool names</span></span></span></li></ul></div>
+          <div class="level-card-items"><span class="level-card-lead" id="level-lead-standard">Adds</span><dl style="display:grid;gap:9px;margin:0 0 10px;line-height:1.45"><div data-level-adds="Now"><dt style="color:var(--ink);font-weight:600">Now</dt><dd style="margin:0">Every live agent across every project, with the claims it holds</dd></div><div data-level-adds="Labs"><dt style="color:var(--ink);font-weight:600">Labs</dt><dd style="margin:0">Lines of investigation, each with its outcomes and experiments in one place</dd></div><div data-level-adds="Trials"><dt style="color:var(--ink);font-weight:600">Trials</dt><dd style="margin:0">Experiments on record: what was expected, what happened, and the numbers</dd></div><div data-level-adds="System"><dt style="color:var(--ink);font-weight:600">System</dt><dd style="margin:0">Every part of Seamless on this server: whether it runs, and what it did in the last day</dd></div><div data-level-adds="Privacy"><dt style="color:var(--ink);font-weight:600">Privacy</dt><dd style="margin:0">What your agents can reach on this server, and what one could do if it were compromised</dd></div><div data-level-adds="Families"><dt style="color:var(--ink);font-weight:600">Families</dt><dd style="margin:0">Projects grouped because they work together: their agents see each other&#39;s recent findings in their briefings</dd></div><div data-level-adds="Briefing"><dt style="color:var(--ink);font-weight:600">Settings &rsaquo; Briefing</dt><dd style="margin:0">What every new agent session starts with</dd></div><div data-level-adds="Workspaces"><dt style="color:var(--ink);font-weight:600">Settings &rsaquo; Workspaces</dt><dd style="margin:0">Projects, repo routes, and families</dd></div></dl><ul aria-labelledby="level-lead-standard"><li class="level-card-more"><span class="hint"><button type="button" class="hint-btn" aria-describedby="hint-46ace4a7">+7 details</button><span class="hint-pop" id="hint-46ace4a7" role="tooltip"><span class="level-card-detail">Overview: the observation window, the vitals, and the projects table and the knowledge rail</span><span class="level-card-detail">Projects: reach, the Reach sort and the Reach window</span><span class="level-card-detail">Sessions: the Kept filter, the Sort menu, and a session&#39;s review signals</span><span class="level-card-detail">Memories: the Reach and Asked for sorts, the Never reached filter, and the asked-for score in the reader</span><span class="level-card-detail">Gardener: the Type and Source filters, the Hidden forever list, Retarget on a proposal, and Hide forever on a proposal</span><span class="level-card-detail">Search: the Updated window and the Sort control</span><span class="level-card-detail">Settings › Features: the source chip and the agent tool names</span></span></span></li></ul></div>
           <button class="btn small" type="submit">Use Standard</button>
         </form>
         
@@ -2595,7 +2526,7 @@
           <input type="hidden" name="return" value="/console/settings?s=experience">
           <header class="level-card-head"><h3>Advanced</h3></header>
           <p class="level-card-line">Every screen, every knob, every number.</p>
-          <div class="level-card-items"><span class="level-card-lead" id="level-lead-advanced">Adds</span><ul aria-labelledby="level-lead-advanced"><li>Interactions</li><li>Retrieval</li><li>Context</li><li class="level-card-section"><svg class="ico ico-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span class="level-card-sr">Settings: </span>Knowledge engine</li><li class="level-card-more"><span class="hint"><button type="button" class="hint-btn" aria-describedby="hint-7375336d">+3 details</button><span class="hint-pop" id="hint-7375336d" role="tooltip"><span class="level-card-detail">Projects: the links to the Context screen</span><span class="level-card-detail">Settings › Workspaces: each repo route&#39;s host and the repo routes with no project</span><span class="level-card-detail">Event pages: the decoded payload fields and the raw payload</span></span></span></li></ul></div>
+          <div class="level-card-items"><span class="level-card-lead" id="level-lead-advanced">Adds</span><dl style="display:grid;gap:9px;margin:0 0 10px;line-height:1.45"><div data-level-adds="Interactions"><dt style="color:var(--ink);font-weight:600">Interactions</dt><dd style="margin:0">A live stream of prompts, tool calls, context reaching agents, session changes and plan activity</dd></div><div data-level-adds="Retrieval"><dt style="color:var(--ink);font-weight:600">Retrieval</dt><dd style="margin:0">Which knowledge reached agent sessions, what that context cost, and which of it is going quiet</dd></div><div data-level-adds="Context"><dt style="color:var(--ink);font-weight:600">Context</dt><dd style="margin:0">How knowledge crosses project boundaries: global memory, shared parents, sibling families and splits</dd></div><div data-level-adds="Knowledge engine"><dt style="color:var(--ink);font-weight:600">Settings &rsaquo; Knowledge engine</dt><dd style="margin:0">Semantic index, ranking, storage, and policy</dd></div></dl><ul aria-labelledby="level-lead-advanced"><li class="level-card-more"><span class="hint"><button type="button" class="hint-btn" aria-describedby="hint-7375336d">+3 details</button><span class="hint-pop" id="hint-7375336d" role="tooltip"><span class="level-card-detail">Projects: the links to the Context screen</span><span class="level-card-detail">Settings › Workspaces: each repo route&#39;s host and the repo routes with no project</span><span class="level-card-detail">Event pages: the decoded payload fields and the raw payload</span></span></span></li></ul></div>
           <button class="btn small" type="submit">Use Advanced</button>
         </form>
         
@@ -2669,7 +2600,7 @@
     </div>
   </div>
 </div>
-<script src="/console/static/page-settings.js?v=<hash:35>"></script>
+<script src="/console/static/page-settings.js?v=<hash:37>"></script>
 
 
   </main>
@@ -2714,45 +2645,32 @@
     <div class="cmdk-foot">
       <span><kbd>&uarr;</kbd><kbd>&darr;</kbd> navigate</span>
       <span><kbd>&crarr;</kbd> open</span>
-      <span><kbd>?</kbd> shortcuts</span>
+      <span><kbd>?</kbd> help</span>
       <a class="sp" id="cmdk-all" href="/console/search">See all results</a>
     </div>
   </div>
 </div>
 
-<div id="keys" class="keys-overlay" hidden>
-  <div class="keys" role="dialog" aria-modal="true" aria-labelledby="keys-title">
-    <header class="keys-head">
-      <h2 id="keys-title"><svg class="ico ico-keyboard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 8h.01"/><path d="M12 12h.01"/><path d="M14 8h.01"/><path d="M16 12h.01"/><path d="M18 8h.01"/><path d="M6 8h.01"/><path d="M7 16h10"/><path d="M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/></svg>Keyboard shortcuts</h2>
-      <button type="button" class="keys-close" data-keys-close aria-label="Close"><svg class="ico ico-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
-    </header>
-    <div class="keys-body" id="keys-list">
-      <section>
-        <h3>Go to <small>press <kbd>g</kbd>, then</small></h3>
-        <dl id="keys-goto"></dl>
-      </section>
-    </div>
-  </div>
-</div>
+<div id="help" class="keys-overlay" data-js="/console/static/help.js?v=<hash:14>" data-css="/console/static/help.css?v=<hash:15>" hidden></div>
 
-<script src="/console/static/page-arrived.js?v=<hash:14>"></script>
-<script src="/console/static/page-attend.js?v=<hash:15>" data-attention="/console/static/attention.js?v=<hash:16>"></script>
-<script src="/console/static/build.js?v=<hash:17>"></script>
-<script src="/console/static/keys.js?v=<hash:18>"></script>
-<script src="/console/static/rows.js?v=<hash:19>"></script>
-<script src="/console/static/interactions.js?v=<hash:20>"></script>
-<script src="/console/static/search.js?v=<hash:21>"></script>
-<script src="/console/static/library.js?v=<hash:22>"></script>
-<script src="/console/static/scope.js?v=<hash:23>"></script>
-<script src="/console/static/charts.js?v=<hash:24>"></script>
-<script src="/console/static/navigation.js?v=<hash:25>"></script>
-<script src="/console/static/shell.js?v=<hash:26>"></script>
-<script src="/console/static/panel.js?v=<hash:27>"></script>
-<script src="/console/static/page-layout.js?v=<hash:28>"></script>
+<script src="/console/static/page-arrived.js?v=<hash:16>"></script>
+<script src="/console/static/page-attend.js?v=<hash:17>" data-attention="/console/static/attention.js?v=<hash:18>"></script>
+<script src="/console/static/build.js?v=<hash:19>"></script>
+<script src="/console/static/keys.js?v=<hash:20>"></script>
+<script src="/console/static/rows.js?v=<hash:21>"></script>
+<script src="/console/static/interactions.js?v=<hash:22>"></script>
+<script src="/console/static/search.js?v=<hash:23>"></script>
+<script src="/console/static/library.js?v=<hash:24>"></script>
+<script src="/console/static/scope.js?v=<hash:25>"></script>
+<script src="/console/static/charts.js?v=<hash:26>"></script>
+<script src="/console/static/navigation.js?v=<hash:27>"></script>
+<script src="/console/static/shell.js?v=<hash:28>"></script>
+<script src="/console/static/panel.js?v=<hash:29>"></script>
+<script src="/console/static/page-layout.js?v=<hash:30>"></script>
 
-<script src="/console/static/passkey.js?v=<hash:36>"></script>
-<script src="/console/static/backups.js?v=<hash:37>"></script>
-<script src="/console/static/attention.js?v=<hash:16>"></script>
+<script src="/console/static/passkey.js?v=<hash:38>"></script>
+<script src="/console/static/backups.js?v=<hash:39>"></script>
+<script src="/console/static/attention.js?v=<hash:18>"></script>
 
 </body>
 </html>
@@ -2777,7 +2695,7 @@
     
 
 <header class="mv2-bar">
-  <h1><svg class="ico ico-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Search</h1><details class="page-about"><summary aria-label="About this page" title="About this page"><svg class="ico ico-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></summary><p class="page-about-pop" role="note">Everything the console can link to, in one query.</p></details>
+  <h1><svg class="ico ico-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Search</h1><details class="page-about"><summary aria-label="About this page" title="About this page"><svg class="ico ico-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></summary><p class="page-about-pop" role="note">Everything the console can link to, in one query, with every filter and sort. <a href="/console/help/reference/console?s=search" aria-label="Read more about Search">Read more</a></p></details>
   <span class="mv2-count" aria-label="16 results">
     <strong>16</strong>matches<small>for &ldquo;example deploy&rdquo; &middot; all time</small>
   </span>
@@ -3173,7 +3091,7 @@ Wave one is the staging ... </div>
 
 <div class="lib-page" data-library="trials">
 <header class="mv2-bar">
-  <h1><svg class="ico ico-test-tube" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 2v17.5c0 1.4-1.1 2.5-2.5 2.5c-1.4 0-2.5-1.1-2.5-2.5V2"/><path d="M8.5 2h7"/><path d="M14.5 16h-5"/></svg>Trials</h1><details class="page-about"><summary aria-label="About this page" title="About this page"><svg class="ico ico-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></summary><p class="page-about-pop" role="note">Expected-versus-actual records, outcomes, and structured metrics. Newest first, grouped by lab.</p></details>
+  <h1><svg class="ico ico-test-tube" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 2v17.5c0 1.4-1.1 2.5-2.5 2.5c-1.4 0-2.5-1.1-2.5-2.5V2"/><path d="M8.5 2h7"/><path d="M14.5 16h-5"/></svg>Trials</h1><details class="page-about"><summary aria-label="About this page" title="About this page"><svg class="ico ico-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></summary><p class="page-about-pop" role="note">Experiments on record: what was expected, what happened, and the numbers. Newest first, grouped by lab. <a href="/console/help/reference/console?s=trials" aria-label="Read more about Trials">Read more</a></p></details>
   <span class="mv2-count" aria-label="1 trials">
     <strong>1</strong>trial<small>across 1 lab</small>
   </span>
@@ -3310,7 +3228,7 @@ Wave one is the staging ... </div>
 
 <div class="lib-page" data-library="labs">
 <header class="mv2-bar">
-  <h1><svg class="ico ico-flask-conical" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2"/><path d="M8.5 2h7"/><path d="M7 16h10"/></svg>Labs</h1><details class="page-about"><summary aria-label="About this page" title="About this page"><svg class="ico ico-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></summary><p class="page-about-pop" role="note">Stable lines of investigation, with outcomes and experiment history gathered in one place. A lab appears when its first trial is recorded.</p></details>
+  <h1><svg class="ico ico-flask-conical" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2"/><path d="M8.5 2h7"/><path d="M7 16h10"/></svg>Labs</h1><details class="page-about"><summary aria-label="About this page" title="About this page"><svg class="ico ico-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></summary><p class="page-about-pop" role="note">Lines of investigation, each with its outcomes and experiments in one place. A lab appears when its first trial is recorded. <a href="/console/help/reference/console?s=labs" aria-label="Read more about Labs">Read more</a></p></details>
   <span class="mv2-count" aria-label="1 labs">
     <strong>1</strong>lab<small>1 trial recorded</small>
   </span>
@@ -3417,7 +3335,7 @@ Wave one is the staging ... </div>
 
 <div class="retrieval-page" data-retrieval>
   <header class="mv2-bar">
-    <h1><svg class="ico ico-brain" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/><path d="M15 13a4.5 4.5 0 0 1-3-4 4.5 4.5 0 0 1-3 4"/></svg>Retrieval</h1><details class="page-about"><summary aria-label="About this page" title="About this page"><svg class="ico ico-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></summary><p class="page-about-pop" role="note">See which durable knowledge reached active agent sessions, what that context cost, and where the knowledge base is going quiet.</p></details>
+    <h1><svg class="ico ico-brain" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/><path d="M15 13a4.5 4.5 0 0 1-3-4 4.5 4.5 0 0 1-3 4"/></svg>Retrieval</h1><details class="page-about"><summary aria-label="About this page" title="About this page"><svg class="ico ico-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></summary><p class="page-about-pop" role="note">Which knowledge reached agent sessions, what that context cost, and which of it is going quiet. <a href="/console/help/reference/console?s=retrieval" aria-label="Read more about Retrieval">Read more</a></p></details>
     <span class="mv2-count" aria-label="memories reached agents 53 times across 4 knowledge bases in 24h">
       <strong>53</strong>times reached<small>4 knowledge bases measured &middot; 24h view</small>
     </span>
@@ -3766,7 +3684,7 @@ Wave one is the staging ... </div>
 
 <div class="context-page">
   <header class="mv2-bar">
-    <h1><svg class="ico ico-share-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/></svg>Context</h1><details class="page-about"><summary aria-label="About this page" title="About this page"><svg class="ico ico-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></summary><p class="page-about-pop" role="note">How SessionStart knowledge crosses project boundaries: global memory, shared parents, sibling families, and split lineage.</p></details>
+    <h1><svg class="ico ico-share-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/></svg>Context</h1><details class="page-about"><summary aria-label="About this page" title="About this page"><svg class="ico ico-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></summary><p class="page-about-pop" role="note">How knowledge crosses project boundaries: global memory, shared parents, sibling families and splits. <a href="/console/help/reference/console?s=context" aria-label="Read more about Context">Read more</a></p></details>
     <span class="mv2-count" aria-label="Context topology summary">
       <strong>6</strong>projects<small>0 parent links &middot; 0 families</small>
     </span>

@@ -9,8 +9,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"os"
-	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -100,7 +98,7 @@ func TestFirstrunFeatures_NeedsOwnAccountInPrivacysWordsWithTheGuide(t *testing.
 	row = row[start:]
 	row = row[:strings.Index(row, `<label class="set-switch">`)]
 	require.Contains(t, row, `<p class="feature-row-needs">`+featureNeedsOwnAccount+
-		` <a href="`+peerAuthGuide+`" target="_blank" rel="noopener">How to set that up &nearr;</a></p>`)
+		` <a href="`+peerAuthGuide+`">How to set that up</a></p>`)
 	require.NotContains(t, row, "peer_auth", "the row speaks Privacy's words, not the config key's")
 
 	// Privacy says the same name on its layer, its Locked fence and its step,
@@ -108,14 +106,10 @@ func TestFirstrunFeatures_NeedsOwnAccountInPrivacysWordsWithTheGuide(t *testing.
 	privacy := getHTMLBody(t, mux, "/console/privacy")
 	require.Contains(t, privacy, `<span class="nm">`+ownAccountName+`</span>`)
 	require.Contains(t, privacy, `<span class="pv-needs">`+needsOwnAccount+`</span>`)
-	require.Contains(t, privacy, `<a href="`+peerAuthGuide+`" target="_blank" rel="noopener">`)
+	require.Contains(t, privacy, `<a href="`+peerAuthGuide+`">`)
 
-	// The link works: the guide is a page of the docs site.
-	guide, err := url.Parse(peerAuthGuide)
-	require.NoError(t, err)
-	page := strings.Trim(strings.TrimPrefix(guide.Path, "/docs/"), "/")
-	_, err = os.Stat(filepath.Join("..", "..", "docs-src", filepath.FromSlash(page)+".md"))
-	require.NoError(t, err, "%s names no page under docs-src", peerAuthGuide)
+	// The link works: the guide is a page of Help.
+	require.Equal(t, http.StatusOK, getPeek(t, mux, peerAuthGuide).Code)
 }
 
 // frProjects seeds a board with a project, a global memory and one memory an
@@ -153,12 +147,12 @@ func frProjects(t *testing.T, lvl string) *http.ServeMux {
 func TestFirstrunProjects_LevelsOnlyRemoveReachAndTheWayIntoContext(t *testing.T) {
 	reach := []string{
 		"Memory reach", "below 55% target", "Reach window", "sort=coverage", " = active memories that reached an agent",
-		"% reach</span>", "reach &middot; 2 mem", "1 of 2 active memories reached an agent", ", reach ", "how often that knowledge comes back",
+		"% reach</span>", "reach &middot; 2 mem", "1 of 2 active memories reached an agent", ", reach ",
 	}
 	kept := []string{
 		`class="project-summary-grid"`, "Agents live", "Open tasks", "Plans moving", "Knowledge base",
 		"<strong>Global scope:</strong> 1 memory, 0 notes", `<article id="p-example-ops"`, "sort=name", "sort=favorites",
-		"then what each project knows",
+		"what each project knows",
 	}
 	const contextLink = `href="/console/context"`
 	for _, tc := range []struct {

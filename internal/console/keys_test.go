@@ -77,6 +77,8 @@ func TestKeys_OneListenerReadsThePageKeys(t *testing.T) {
 		"page-families.js": {"form.addEventListener('keydown', function (e) {\n      if (e.key === 'Enter' && e.target.matches('[data-family-filter]')) e.preventDefault();"},
 		// A project's tab bar: the tablist's arrows.
 		"page-projectdetail.js": {"document.addEventListener('keydown', function (e) {\n    var tab = e.target.closest ? e.target.closest('#tabs [role=\"tab\"]') : null;\n    if (!tab || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;"},
+		// Help's tablist: its arrows.
+		"help.js": {"box.addEventListener('keydown', function (e) {\n    var tab = e.target.closest && e.target.closest('[data-help-tab]');\n    if (!tab || e.metaKey || e.ctrlKey || e.altKey) return;"},
 		// The sign-in page is a document of its own, with none of the
 		// console's scripts: Esc closes its hints.
 		"page-login-kit.js": {"document.addEventListener('keydown', function (e) {\n    if (e.key !== 'Escape') return;"},
@@ -95,7 +97,7 @@ func TestKeys_OneListenerReadsThePageKeys(t *testing.T) {
 			require.Equal(t, 1, strings.Count(src, head), "%s keeps exactly this listener: %q", name, head)
 		}
 	}
-	require.Equal(t, 12, total, "one registry listener and eleven widget listeners (there were 24, 13 of them page-level)")
+	require.Equal(t, 13, total, "one registry listener and twelve widget listeners (there were 24, 13 of them page-level)")
 	for name, src := range sources {
 		require.NotContains(t, src, "addEventListener('keyup'", name)
 		require.NotContains(t, src, "addEventListener('keypress'", name)
@@ -190,11 +192,8 @@ func TestKeys_TheSheetIsTheRegistry(t *testing.T) {
 	slices.Sort(want)
 	require.Equal(t, want, keysRegistered(t), "the keys the scripts register; a new one is added here and to the reference page")
 
-	layout := lvTemplate(t, "layout.html")
-	start := strings.Index(layout, `<div id="keys" class="keys-overlay"`)
-	require.GreaterOrEqual(t, start, 0)
-	sheet := layout[start : start+strings.Index(layout[start:], `<script`)]
-	require.NotContains(t, sheet, "<dt>", "the layout writes no key row")
+	sheet := lvBetween(t, lvTemplate(t, "help.html"), `<div class="help-tab" role="tabpanel" tabindex="0" id="help-keys"`, "{{end}}")
+	require.NotContains(t, sheet, "<dt>", "Help's Keys tab writes no key row")
 	require.Contains(t, sheet, `<div class="keys-body" id="keys-list">`)
 
 	keys := string(keysJS)
@@ -205,9 +204,9 @@ func TestKeys_TheSheetIsTheRegistry(t *testing.T) {
 		"levels only remove: a key of a screen the sidebar does not offer is not listed")
 	fill := lvBody(t, keys, "function fill(box) {")
 	lvInOrder(t, fill, "var l = list(),", "add('On this page', l.here);", "l.rest.forEach(function (k) {", "groups.forEach(function (g) { add(g, by[g]); });")
-	require.Contains(t, lvBody(t, string(shellJS), "function openKeys() {"), "if (body) K.fill(body);")
+	lvInOrder(t, lvBody(t, string(helpJS), "function show(html, tab, word) {"), "K.hold(back);", "K.fill($('keys-list'));", "fillGoto();")
 	require.Contains(t, string(searchJS), "out = out.concat(window.SeamKeys.actions());", "the palette's Actions are the registry's")
-	require.NotContains(t, string(searchJS), "window.SeamShell", "and no list of its own beside it")
+	require.NotContains(t, string(searchJS), "toggleSidebar", "and no list of its own beside it")
 
 	// Every registered key says what it does.
 	calls, labels := 0, 0
@@ -409,8 +408,8 @@ func TestKeys_ScriptsAreServedAndLoadFirst(t *testing.T) {
 		if name == "keys.js" || !strings.Contains(src, "SeamKeys") {
 			continue
 		}
-		require.Contains(t, []string{"rows.js", "search.js", "library.js", "scope.js", "shell.js", "panel.js", "diary.js", "sky.js", "orrery.js", "page-layout.js", "inbox.js"}, name,
-			"a script that registers keys loads after keys.js: a page's own script does, and the layout's are listed above")
+		require.Contains(t, []string{"rows.js", "search.js", "library.js", "scope.js", "shell.js", "panel.js", "diary.js", "sky.js", "orrery.js", "page-layout.js", "help.js", "inbox.js"}, name,
+			"a script that registers keys loads after keys.js: a page's own script does, shell.js loads Help's, and the layout's are listed above")
 	}
 	// The layout's own script (page-layout.js, read here in its place) comes last.
 	require.Greater(t, strings.Index(layout, "window.SeamKeys.scope({ name: 'pane', rank: 10, kind: 'esc',"), at, "the detail pane is a scope too")

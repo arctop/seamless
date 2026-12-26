@@ -106,10 +106,10 @@ func TestSwPrivacyLinksTheLockPages(t *testing.T) {
 	require.NotContains(t, off, "/console/lock/")
 }
 
-// The palette offers "Lock a project", to Privacy's Locked card, while the
-// level shows Privacy.
+// The palette offers "Lock a project", to Privacy's Locked card, at every
+// level, and names Privacy's level where the sidebar does not show Privacy.
 func TestSwPaletteOffersLockAProject(t *testing.T) {
 	js := string(searchJS)
-	require.Contains(t, js, `if (document.querySelector('nav.nav a[href="/console/privacy"]')) {`)
-	require.Contains(t, js, `out.push({ title: 'Lock a project', href: '/console/privacy#pv-fence-locked' });`)
+	require.Contains(t, js, `if (privacy || document.querySelector('nav.nav a[href="/console/privacy"]')) {`)
+	require.Contains(t, js, `out.push({ title: 'Lock a project', meta: privacy ? 'on ' + privacy.title + ', ' + privacy.where : '', href: '/console/privacy#pv-fence-locked' });`)
 }

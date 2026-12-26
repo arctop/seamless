@@ -70,6 +70,8 @@ const familiesPath = "/console/families"
 // Family fences row links. familiesNav chooses; withFamiliesScreen places it,
 // in the Server group (what agents can reach). Its chord is z.
 var familiesScreen = screen{ID: "families", Label: "Families", Icon: "folder-tree", Href: familiesPath, Group: groupServer, Key: "z",
+	Purpose: "Projects grouped because they work together: their agents see each other's recent findings in their briefings. A fence isolates a family as one unit, and every change to it shows its preview first.",
+	Doc:     "reference/console#family-fences", Words: []string{"Family", "Isolation", "Confidential", "Sealed"},
 	Min: levelBasic, Feature: features.FamilyFences, NavRow: true}
 
 // familiesCoreScreen is the Families screen offered for the open families

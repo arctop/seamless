@@ -1,5 +1,6 @@
 /* Read in place (plan:console-ux-pass UX 31). A plain click on a link to a
-   memory, a note, a task, a plan, a session, an event or a trial opens the
+   memory, a note, a task, a plan, a session, an event or a trial, or to a
+   section of the guide (/console/help, help.go), opens the
    item's ?peek=1 fragment in one wide panel over the page; Esc, Close or the
    browser's Back closes it. The page behind is never reloaded and never
    morphed by the panel: it keeps its scroll, its folds and its live state.
@@ -61,9 +62,9 @@
 (function () {
   'use strict';
 
-  var ITEM = /^\/console\/(memories|notes|tasks|plans|sessions|events|trials)\/[^/]+$/;
-  var KINDS = { memories: 'Memory', notes: 'Note', tasks: 'Task', plans: 'Plan', sessions: 'Session', events: 'Event', trials: 'Trial' };
-  var LISTS = { memories: 'Memories', notes: 'Notes', tasks: 'Tasks', plans: 'Plans', sessions: 'Sessions', events: 'Events', trials: 'Trials' };
+  var ITEM = /^\/console\/((memories|notes|tasks|plans|sessions|events|trials)\/[^/]+|help(\/.+)?)$/;
+  var KINDS = { memories: 'Memory', notes: 'Note', tasks: 'Task', plans: 'Plan', sessions: 'Session', events: 'Event', trials: 'Trial', help: 'Guide' };
+  var LISTS = { memories: 'Memories', notes: 'Notes', tasks: 'Tasks', plans: 'Plans', sessions: 'Sessions', events: 'Events', trials: 'Trials', help: 'Help' };
   // Links that open the item's own page on purpose: they navigate, and the
   // page they leave becomes the item page's way back.
   var FULL = '[data-no-panel], .dossier-open';
@@ -92,7 +93,7 @@
     return url;
   }
   function pathOf(url) { return url.pathname + url.search; }
-  function kindOf(href) { var m = /^\/console\/([a-z]+)\//.exec(href || ''); return m ? m[1] : ''; }
+  function kindOf(href) { var m = /^\/console\/([a-z]+)/.exec(href || ''); return m ? m[1] : ''; }
   function hrefOf(el) {
     if (!el || !el.getAttribute) return '';
     var url = itemURL(el.getAttribute('href') || el.getAttribute('data-href'));
@@ -172,14 +173,20 @@
   function markRow() {
     document.querySelectorAll('[data-panel-current]').forEach(function (el) { el.removeAttribute('data-panel-current'); });
     if (!isOpen()) return;
-    var el = opener();
+    // The guide is no row's item, whatever row had the focus.
+    var el = kindOf(current) === 'help' ? null : opener();
     var row = el && el.closest ? el.closest('.row-link') : null;
     if (row) row.setAttribute('data-panel-current', '');
   }
   function focusTarget(el) {
     if (!el) return null;
+    // Read more closed the (i) it stood in: the (i) itself is what is left.
+    var about = el.closest && el.closest('details.page-about');
+    if (about) return about.querySelector('summary');
     if (el.matches && el.matches('a[href], button')) return el;
     var h = hrefOf(el);
+    // Help opened the guide: its opener is what had the focus, not a link to it.
+    if (!h) return el.tabIndex >= 0 ? el : null;
     var links = el.querySelectorAll ? el.querySelectorAll('a[href]') : [];
     for (var i = 0; i < links.length; i++) if (hrefOf(links[i]) === h) return links[i];
     return null;
@@ -514,7 +521,10 @@
     var a = t.closest('a[href]');
     if (!a || a.target || a.hasAttribute('download')) return;
     var url = itemURL(a.getAttribute('href'));
-    if (!url || t.closest('form, button, .copy-btn')) return;
+    if (!url || t.closest('button, .copy-btn')) return;
+    // A form keeps its clicks, but for the guide: read in place, a link to it
+    // loses nothing that was typed.
+    if (t.closest('form') && kindOf(url.pathname) !== 'help') return;
     if (a.closest(FULL)) { rememberWayBack(url.href); return; }
     if (a.closest(INPLACE)) return;
     // A link to the page this is already on is left to the browser.

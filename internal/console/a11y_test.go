@@ -567,8 +567,8 @@ func TestA11yBanners_HaveAKeyedSlotThatIsAlwaysThere(t *testing.T) {
 	require.Contains(t, string(shellJS), "document.querySelectorAll(BANNER)", "the shell still finds a banner, inside its slot, to set it aside")
 }
 
-// The ? sheet and the phone drawer are modal: the page behind is inert while
-// one is open, and Tab stays inside. Tab used to walk out of the sheet onto
+// Help and the phone drawer are modal: the page behind is inert while
+// one is open, and Tab stays inside. Tab used to walk out of the ? sheet onto
 // the page under its overlay, and the drawer had no dialog role over a page
 // that stayed reachable.
 func TestA11yLayers_ThePageBehindIsInert(t *testing.T) {
@@ -578,11 +578,11 @@ func TestA11yLayers_ThePageBehindIsInert(t *testing.T) {
 	require.Contains(t, hold, "el.inert = true;")
 	require.Contains(t, hold, "held.forEach(function (el) { el.inert = false; });")
 
-	open := lvBody(t, js, "function openKeys() {")
-	require.Contains(t, open, "keysBehind = hold(keys, '.skip-link, .shell, #read-panel');")
-	require.Less(t, strings.Index(open, "keysBehind = hold("), strings.Index(open, "close.focus();"), "inert first, then focus")
-	shut := lvBody(t, js, "function closeKeys() {")
-	require.Less(t, strings.Index(shut, "keysBehind();"), strings.Index(shut, "keysRestore.focus();"), "released before focus goes back to the page")
+	lvInOrder(t, lvBody(t, string(helpJS), "function show(html, tab, word) {"),
+		"behind = S.hold(box, '.skip-link, .shell, #read-panel');", // inert first,
+		"select(tab, word);") // then focus
+	lvInOrder(t, lvBody(t, string(helpJS), "function close() {"),
+		"behind();", "back.focus();") // released before focus goes back to the page
 
 	drawer := lvBody(t, js, "function openDrawer() {")
 	require.Contains(t, drawer, "sidebar.setAttribute('role', 'dialog');")
@@ -594,10 +594,15 @@ func TestA11yLayers_ThePageBehindIsInert(t *testing.T) {
 	require.Contains(t, closed, "sidebar.removeAttribute('role');")
 	require.Contains(t, closed, "sidebar.removeAttribute('aria-modal');")
 	require.Less(t, strings.Index(closed, "drawerBehind();"), strings.Index(closed, "opener.focus();"))
+	// The drawer sits above Help's layer, so Help closes it before it opens,
+	// and what Help gives the focus back to is the drawer's button.
+	lvInOrder(t, lvBody(t, js, "function openHelp(tab, word) {"),
+		"closeDrawer(true);",
+		"window.SeamHelp(tab, word);")
 
 	// Tab goes round inside the open layer.
 	// (keys.js: Tab stays inside the layer of the top scope that names one.)
-	require.Contains(t, js, "K.scope({ name: 'sheet', rank: 80, kind: 'modal', isOpen: function () { return !!keys && !keys.hidden; }, close: closeKeys, layer: function () { return keys; } });")
+	require.Contains(t, string(helpJS), "name: 'sheet', rank: 80, kind: 'modal', isOpen: isOpen, close: close, layer: function () { return box; },")
 	require.Contains(t, js, "K.scope({ name: 'drawer', rank: 45, kind: 'esc', isOpen: drawerOpen, close: function () { closeDrawer(true); }, layer: function () { return sidebar; } });")
 	trap := lvBody(t, string(keysJS), "function trap(e, layer) {")
 	require.Contains(t, trap, "var edge = stops[e.shiftKey ? 0 : stops.length - 1];")
@@ -608,12 +613,13 @@ func TestA11yLayers_ThePageBehindIsInert(t *testing.T) {
 	attrs := lvBody(t, string(navigationJS), "function syncAttrs(from, to) {")
 	require.Contains(t, attrs, "if (attr.name === 'inert') continue;")
 
-	// Both layers are dialogs with names, and the sheet says it is modal.
+	// Both layers are dialogs with names, and Help says it is modal.
 	_, mux := newConsoleLevel(t, config.Features{}, "basic")
 	doc := a11yParse(t, getHTMLBody(t, mux, "/console/"))
-	sheet := a11yOne(t, a11yByID(doc, "keys"), "sheet dialog", a11yHas("role", "dialog"))
+	helpDoc := a11yParse(t, getHTMLBody(t, mux, "/console/help/sheet?at=/console/"))
+	sheet := a11yOne(t, helpDoc, "Help's dialog", a11yHas("role", "dialog"))
 	require.Equal(t, "true", func() string { v, _ := a11yAttr(sheet, "aria-modal"); return v }())
-	require.Equal(t, "Keyboard shortcuts", a11yName(doc, sheet))
+	require.Equal(t, "Help", a11yName(helpDoc, sheet))
 	require.Equal(t, "Console", a11yName(doc, a11yByID(doc, "sidebar")), "the drawer is named before it is a dialog")
 }
 

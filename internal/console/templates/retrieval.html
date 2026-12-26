@@ -2,7 +2,7 @@
 {{with .Data}}
 <div class="retrieval-page" data-retrieval>
   <header class="mv2-bar">
-    <h1>{{icon "brain"}}Retrieval</h1>{{about "See which durable knowledge reached active agent sessions, what that context cost, and where the knowledge base is going quiet."}}
+    <h1>{{icon "brain"}}Retrieval</h1>{{about "retrieval"}}
     <span class="mv2-count" aria-label="memories reached agents {{.Injections}} times across {{len .ByProject}} knowledge bases in {{.WindowLabel}}">
       <strong>{{.Injections}}</strong>time{{if ne .Injections 1}}s{{end}} reached<small>{{len .ByProject}} knowledge base{{if ne (len .ByProject) 1}}s{{end}} measured &middot; {{.WindowLabel}} view</small>
     </span>

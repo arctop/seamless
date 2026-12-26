@@ -87,6 +87,10 @@ func (s *Service) eventDetail(w http.ResponseWriter, r *http.Request) {
 
 	requestLabel, responseLabel := eventBodyLabels(ev.Kind)
 	returnHref, returnLabel := eventReturnLink(ev)
+	lvl := s.consoleLevel(ctx).Level
+	if above := aboveLevel(returnHref, lvl); above != "" {
+		returnLabel += " (" + above + ")"
+	}
 	data := eventDetailData{
 		Event:   toEventRow(ev),
 		Trace:   eventTrace(ev, s.sessionNamer(ctx)),
@@ -99,7 +103,7 @@ func (s *Service) eventDetail(w http.ResponseWriter, r *http.Request) {
 		ResponseLabel: responseLabel,
 		ReturnHref:    returnHref,
 		ReturnLabel:   returnLabel,
-		Level:         s.consoleLevel(ctx).Level,
+		Level:         lvl,
 	}
 	if items, err := s.resolveEventItems(ctx, ev); err != nil {
 		s.serverError(w, r, err)

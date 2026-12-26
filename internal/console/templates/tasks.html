@@ -11,7 +11,7 @@
 {{$d := .}}
 <div class="lib-page" data-library="tasks">
 <header class="mv2-bar">
-  <h1>{{icon "list-checks"}}Tasks</h1>{{about "The backlog: what waits on you first, then every project's tasks outside a plan by state, with plan steps a toggle away. Filter by project, plan or text."}}
+  <h1>{{icon "list-checks"}}Tasks</h1>{{about "tasks"}}
   <span class="mv2-count" aria-label="{{$c.Open}} open tasks">
     <strong>{{$c.Open}}</strong>open{{if .ClosedTotal}}<small>{{.ClosedTotal}} closed</small>{{end}}
   </span>

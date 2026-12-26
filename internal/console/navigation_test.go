@@ -422,8 +422,8 @@ func TestNav_RendersExactlyTheVisibleScreensPerLevel(t *testing.T) {
 				require.NotEmpty(t, m[3], "every nav link carries its collapsed-rail tip: %s", m[1])
 			}
 			require.Equal(t, tc.want, got, "the sidebar at %s must be exactly the matrix's entries", tc.level)
-			require.Equal(t, strings.Count(nav, "<a ")-strings.Count(nav, "data-jump="), len(got),
-				"every visible nav link must be a registry entry")
+			require.Equal(t, strings.Count(nav, "<a ")-strings.Count(nav, "data-jump=")-strings.Count(nav, "data-more"), len(got),
+				"every visible nav link must be a registry entry, but the row that counts what the levels above add")
 
 			lvl, err := parseLevel(tc.level)
 			require.NoError(t, err)

@@ -446,11 +446,12 @@ func TestScreenEvents_TheMorphLeavesAloneWhatTheServerDidNotChange(t *testing.T)
 // a plain click on a link to one and reads its fragment in place, so the page
 // was fetched for nothing. The kinds are panel.js's own list.
 func TestScreenEvents_ThePanelsLinksAreNotPrefetched(t *testing.T) {
-	item := regexp.MustCompile(`var ITEM = /\^\\/console\\/\(([a-z|]+)\)\\/\[\^/\]\+\$/;`).FindStringSubmatch(string(panelJS))
+	item := regexp.MustCompile(`var ITEM = /\^\\/console\\/\(\(([a-z|]+)\)\\/\[\^/\]\+\|help\(\\/\.\+\)\?\)\$/;`).FindStringSubmatch(string(panelJS))
 	require.NotNil(t, item, "panel.js names the item kinds it reads")
 
 	rules := lvBetween(t, lvTemplate(t, "layout.html"), `<script type="speculationrules">`, "</script>")
 	require.Contains(t, rules, `{"not":{"href_matches":"/console/(`+item[1]+`)/:item"}}`, "an item's page is not prefetched")
+	require.Contains(t, rules, `{"not":{"href_matches":"/console/help/*"}}`, "nor is the guide's, which every (i) links")
 	require.Contains(t, rules, `{"not":{"href_matches":"/console/events"}}`, "the stream is never prefetched")
 	require.Contains(t, rules, `{"href_matches":"/console/*"}`, "every other console page still is")
 }

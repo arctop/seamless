@@ -1,5 +1,5 @@
 /* Console shell: the chrome around every page -- the collapsible sidebar, the
-   phone drawer, the g-chord shortcuts and the ? sheet, flash banners surfaced
+   phone drawer, the g-chord shortcuts and what opens Help, flash banners surfaced
    as toasts, and the recents list the command palette offers. Everything here
    is a per-browser convenience (localStorage), never server state, and every
    piece degrades to the plain server-rendered page without it.
@@ -149,10 +149,10 @@
 
   /* ---- Modal layers: the page behind is inert, and Tab stays inside --------- */
 
-  // The ? sheet and the phone drawer are modal. hold makes what `behind`
+  // Help (static/help.js) and the phone drawer are modal. hold makes what `behind`
   // names inert and returns the undo, for the elements this call made inert
-  // alone (the sheet over the drawer leaves the drawer's hold). It never
-  // names a live region, and a morph leaves inert alone (syncAttrs).
+  // alone. It never names a live region, and a morph leaves inert alone
+  // (syncAttrs).
   function hold(layer, behind) {
     var held = [];
     document.querySelectorAll(behind).forEach(function (el) {
@@ -163,7 +163,7 @@
     return function () { held.forEach(function (el) { el.inert = false; }); };
   }
   // Tab stays inside the layer of the top scope that names one (keys.js):
-  // the sheet, then the drawer.
+  // Help, then the drawer.
 
   /* ---- Phone drawer -------------------------------------------------------- */
 
@@ -208,59 +208,37 @@
   });
   window.addEventListener('resize', function () { if (!phone()) closeDrawer(false); });
 
-  /* ---- Shortcut sheet (?) -------------------------------------------------- */
+  /* ---- Help (?) ------------------------------------------------------------- */
 
-  var keys = document.getElementById('keys');
-  var keysRestore = null;
-  var keysBehind = null;
+  // Help is a file of its own (static/help.js), which a page loads the first
+  // time Help opens: until then the page carries the empty layer (#help) and
+  // this opener. openHelp(tab, word): see window.SeamHelp there. It opens over
+  // the page, never under an open drawer, whose button then has the focus back.
+  var help = document.getElementById('help');
+  var helpAsked = false;
+  function say(message) { if (window.SeamConsole) window.SeamConsole.flash(message, 'error'); }
+  function openHelp(tab, word) {
+    closeDrawer(true);
+    if (window.SeamHelp) { window.SeamHelp(tab, word); return; }
+    if (!help || helpAsked) return;
+    helpAsked = true;
+    var s = document.createElement('script');
+    s.src = help.getAttribute('data-js');
+    s.onload = function () { helpAsked = false; if (window.SeamHelp) openHelp(tab, word); };
+    s.onerror = function () { helpAsked = false; s.remove(); say('Help could not load: this page lost the server. Try again once it is back.'); };
+    document.head.appendChild(s);
+  }
   function gotoLinks() {
     return Array.prototype.slice.call(document.querySelectorAll('nav.nav a[data-key]'));
   }
-  function fillGoto() {
-    var dl = document.getElementById('keys-goto');
-    if (!dl) return;
-    dl.textContent = '';
-    gotoLinks().forEach(function (a) {
-      var row = document.createElement('div');
-      var dt = document.createElement('dt');
-      var kbd = document.createElement('kbd');
-      kbd.textContent = a.getAttribute('data-key');
-      dt.appendChild(kbd);
-      var dd = document.createElement('dd');
-      var label = a.querySelector('.nav-label');
-      dd.textContent = label ? label.textContent : a.getAttribute('data-tip') || a.getAttribute('href');
-      row.appendChild(dt);
-      row.appendChild(dd);
-      dl.appendChild(row);
-    });
-  }
-  function openKeys() {
-    if (!keys || !keys.hidden) return;
-    keysRestore = document.activeElement;
-    K.hold(keysRestore);
-    var body = document.getElementById('keys-list');
-    if (body) K.fill(body);
-    fillGoto();
-    keys.hidden = false;
-    keysBehind = hold(keys, '.skip-link, .shell, #read-panel');
-    var close = keys.querySelector('[data-keys-close]');
-    if (close) close.focus();
-  }
-  function closeKeys() {
-    if (!keys || keys.hidden) return;
-    keys.hidden = true;
-    K.hold(null);
-    if (keysBehind) { keysBehind(); keysBehind = null; }
-    if (keysRestore && typeof keysRestore.focus === 'function') { try { keysRestore.focus(); } catch (e) {} }
-    keysRestore = null;
-  }
-  if (keys) keys.addEventListener('click', function (e) {
-    if (e.target === keys || (e.target.closest && e.target.closest('[data-keys-close]'))) closeKeys();
-  });
-  // Any [data-keys-open] control (Settings -> Experience) opens the sheet;
-  // delegated so a morph-replaced button keeps working.
+  // Any [data-help-open] control opens Help, at the tab it names, and
+  // [data-keys-open] (Settings -> Experience) at its keys; delegated so a
+  // morph-replaced button keeps working.
   document.addEventListener('click', function (e) {
-    if (e.target.closest && e.target.closest('[data-keys-open]')) { e.preventDefault(); openKeys(); }
+    var b = e.target.closest && e.target.closest('[data-help-open], [data-keys-open]');
+    if (!b) return;
+    e.preventDefault();
+    openHelp(b.hasAttribute('data-keys-open') ? 'keys' : b.getAttribute('data-help-open'));
   });
   // Each section link says its chord (g, then its letter). The nav is drawn
   // again by every patch, so the attribute goes back on after one.
@@ -269,7 +247,7 @@
   }
   nameChords();
   document.addEventListener('seam:content-updated', nameChords);
-  window.SeamShell = { openKeys: openKeys, toggleSidebar: function () { setCollapsed(!collapsed()); } };
+  window.SeamShell = { openHelp: openHelp, gotoLinks: gotoLinks, hold: hold, say: say, toggleSidebar: function () { setCollapsed(!collapsed()); } };
 
   /* ---- g-chords ------------------------------------------------------------ */
 
@@ -315,7 +293,6 @@
   // is its own, a screen's letter or nothing. A chord that lands on a screen
   // leaves a mark, and the rows put the focus on the first one that waits
   // (rows.js).
-  K.scope({ name: 'sheet', rank: 80, kind: 'modal', isOpen: function () { return !!keys && !keys.hidden; }, close: closeKeys, layer: function () { return keys; } });
   K.scope({
     name: 'chord', rank: 70, kind: 'modal', isOpen: function () { return chording; }, close: endChord,
     key: function (e, combo) {
@@ -332,7 +309,7 @@
   });
   K.scope({ name: 'drawer', rank: 45, kind: 'esc', isOpen: drawerOpen, close: function () { closeDrawer(true); }, layer: function () { return sidebar; } });
   K.register({ key: 'g', scope: 'shell', label: 'Go to a screen: g, then its letter', palette: false, run: startChord });
-  K.register({ key: '?', scope: 'shell', label: 'Keyboard shortcuts', run: openKeys });
+  K.register({ key: '?', scope: 'shell', label: 'Help: this screen, words and keys', title: function () { return 'Help'; }, run: function () { openHelp(); } });
   K.register({ key: '\\', scope: 'shell', label: 'Collapse or expand the sidebar', when: function () { return !phone(); }, run: function () { setCollapsed(!collapsed()); } });
 
   /* ---- Menus (details.menu) and the page-purpose disclosure ----------------- */
@@ -347,7 +324,7 @@
   }
   document.addEventListener('click', function (e) {
     var inside = e.target.closest ? e.target.closest('details.menu, details.page-about') : null;
-    if (inside && e.target.closest('.menu-list a')) { inside.open = false; return; }
+    if (inside && e.target.closest('.menu-list a, .page-about-pop a')) { inside.open = false; return; }
     closeFloating(inside);
   });
   function openMenu() { return document.querySelector('details.menu[open], details.page-about[open]'); }

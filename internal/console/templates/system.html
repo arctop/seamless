@@ -2,7 +2,7 @@
 {{with .Data}}
 <div class="sys-page">
   <header class="mv2-bar sys-bar">
-    <h1>{{icon "orbit"}}System</h1>{{about "Every part of Seamless on this server: whether it runs, what it did in the last day, and how to turn on what is off. Open a part for the rest. The 3D view draws the same parts as one base, and moves only while they work."}}
+    <h1>{{icon "orbit"}}System</h1>{{about "system"}}
     <div class="sys-tally" role="group" aria-label="Show parts by state">
       <button type="button" data-tally="on" aria-pressed="false"><span class="sys-sw on"></span><strong>{{index .Tally "on"}}</strong> running</button>
       <button type="button" data-tally="idle" aria-pressed="false"><span class="sys-sw idle"></span><strong>{{index .Tally "idle"}}</strong> quiet</button>

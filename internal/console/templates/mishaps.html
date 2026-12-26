@@ -2,7 +2,7 @@
 {{with .Data}}
 <div class="ops-page ms-page" data-ops="mishaps" data-tab="{{.Tab}}">
 <header class="mv2-bar ms-bar">
-  <h1>{{icon "triangle-alert"}}Mishaps</h1>{{about "What agents reported going wrong at session end, what each report cost, and what to change so it stops. Overview counts the reports by severity, over time, by project and by type. Reports lists them, filtered and a page at a time. Insights is what an agent found when it rated them with the seam-mishaps skill: the actions to take first. Hazard rates a kind of mishap by its type alone (low, moderate, high, critical); impact is what one report actually cost, as an agent rated it (near-miss, minor, major, severe). Both use the same four colors, from blue (least) to magenta (most)."}}
+  <h1>{{icon "triangle-alert"}}Mishaps</h1>{{about "mishaps"}}
   <span class="mv2-count" aria-label="{{.Total}} mishaps reported, {{.WindowLabel}}">
     <strong>{{digits .Total}}</strong>reported<small>{{.WindowLabel}}</small>{{deltaChip .TotalDelta}}
   </span>

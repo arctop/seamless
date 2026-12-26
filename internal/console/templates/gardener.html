@@ -5,7 +5,7 @@
 {{$qs := .QS}}
 <div class="lib-page gardener-page" data-library="gardener">
   <header class="mv2-bar">
-    <h1 id="gardener-review-title">{{icon "sprout"}}Gardener</h1>{{about "Knowledge stewardship: the gardener prepares changes, and none reaches your agents until it is applied."}}
+    <h1 id="gardener-review-title">{{icon "sprout"}}Gardener</h1>{{about "gardener"}}
     <span class="mv2-count" aria-label="{{.PendingCount}} proposals awaiting your decision">
       <strong>{{.PendingCount}}</strong>pending<small>{{.RequestedCount}} filed by agents &middot; {{.BackgroundCount}} background</small>
     </span>
@@ -212,7 +212,7 @@
 {{define "gardener-decisions"}}
 <div class="lib-page gardener-page gardener-decisions" data-library="gardener">
   <header class="mv2-bar">
-    <h1 id="gardener-decisions-title">{{icon "history"}}Decision history</h1>{{about "Every decided gardener proposal, newest first: what was decided, by whom, and what it produced."}}
+    <h1 id="gardener-decisions-title">{{icon "history"}}Decision history</h1>{{about "gardener" "Every decided gardener proposal, newest first: what was decided, by whom, and what it produced."}}
     <span class="mv2-count" aria-label="{{add .Total .AutoCount}} decisions"><strong>{{add .Total .AutoCount}}</strong>decided{{if gt .Pages 1}}<small>page {{.Page}} of {{.Pages}}</small>{{end}}</span>
     <span class="mv2-spacer"></span>
     <a class="btn small" href="/console/gardener">{{icon "chevron-left"}} Review queue</a>

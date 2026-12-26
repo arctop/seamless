@@ -91,7 +91,7 @@ func TestWr6WelcomeCard_OffersWarrantsUnderPeerAuth(t *testing.T) {
 // page -- with every warrant kept, and back as it was when switched on again.
 func TestWr6Feature_TogglesCleanlyBothWays(t *testing.T) {
 	off := newWRT(t, func(s *wrtSetup) { s.features, s.noService = config.Features{}, true })
-	require.Contains(t, wr6Row(t, off), `<p class="feature-row-needs">`+featureNeedsOwnAccount+` <a href="`+peerAuthGuide+`" target="_blank" rel="noopener">`)
+	require.Contains(t, wr6Row(t, off), `<p class="feature-row-needs">`+featureNeedsOwnAccount+` <a href="`+peerAuthGuide+`">`)
 	wr6Switch(t, off, true)
 	require.NotContains(t, off.page("/console/"), `href="/console/warrants"`, "on without peer_auth: still nothing registers")
 	require.Equal(t, http.StatusNotFound, off.do(wrtBrowser(http.MethodGet, warrantsPath, nil)).Code)

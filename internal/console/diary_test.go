@@ -310,8 +310,9 @@ func TestDiary_LinkIntegrity(t *testing.T) {
 				for _, h := range dyHTMLHrefs(t, d.page) {
 					where[h] = key
 					switch {
-					case strings.HasPrefix(h, diaryPath), strings.HasPrefix(h, "/console/sessions?day="), strings.HasPrefix(h, "#"):
-						continue // the day's own navigation
+					case strings.HasPrefix(h, diaryPath), strings.HasPrefix(h, "/console/sessions?day="), strings.HasPrefix(h, "#"),
+						strings.HasPrefix(h, helpPath):
+						continue // the day's own navigation, and the (i)'s Read more
 					}
 					require.True(t, fromJSON[h], "%s: the page links %s, which no ref of its JSON carries: the page and the "+
 						"answer must build one href per item", key, h)

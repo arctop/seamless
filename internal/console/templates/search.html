@@ -1,7 +1,7 @@
 {{define "content"}}
 {{with .Data}}
 <header class="mv2-bar">
-  <h1>{{icon "search"}}Search</h1>{{about "Everything the console can link to, in one query."}}
+  <h1>{{icon "search"}}Search</h1>{{about "search"}}
   {{if and .Query (not .TooShort)}}<span class="mv2-count" aria-label="{{.Total}}{{if .Partial}} or more{{end}} results">
     <strong>{{.Total}}{{if .Partial}}+{{end}}</strong>match{{if or .Partial (ne .Total 1)}}es{{end}}<small>for &ldquo;{{.Query}}&rdquo; &middot; {{.WindowLabel}}</small>
   </span>{{end}}

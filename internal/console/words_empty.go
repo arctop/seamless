@@ -48,6 +48,9 @@ func gardenerEmpty(st *gardenerStatusView, auto bool) emptyState {
 		if !dedup {
 			looks = "stale and unused memories"
 			e.Link = &emptyLink{Label: "Finding duplicates needs embeddings", Href: "/console/settings?s=engine"}
+			if st.EngineLevel != "" {
+				e.Link.Label += " (Settings \u203a Knowledge engine, " + st.EngineLevel + ")"
+			}
 		}
 		how = append(how, "Background passes look for "+looks+", and for plans and tasks left behind, and list here what they would change.")
 		if auto {

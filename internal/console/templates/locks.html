@@ -2,7 +2,7 @@
 {{with .Data}}
 <div class="access-page" data-locks>
 <header class="mv2-bar">
-  <h1>{{icon "git-branch"}}Repo locks</h1>{{about "A repo lock guards a repository's refs, such as its main branch, so agents on several machines land changes one at a time. A host lock guards one machine, so jobs that would saturate it, such as full test gates, take turns; it may have several slots. Agents declare a lock once and hold it while they work; a hold lapses at the end of its lease. A lock belongs to its repository or its machine, never to a project."}}
+  <h1>{{icon "git-branch"}}Repo locks</h1>{{about "locks"}}
   <span class="mv2-count" aria-label="{{len .Locks}} locks"><strong>{{len .Locks}}</strong>{{if eq (len .Locks) 1}}lock{{else}}locks{{end}}</span>
 </header>
 

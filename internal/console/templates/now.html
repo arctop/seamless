@@ -7,7 +7,7 @@
   {{/* .topbar carries the live pill the SSE refresher toggles (layout.html
        queries `.topbar .live`). The pulse is fleet-wide by design. */}}
   <header class="now-titlebar topbar">
-    <h1>{{icon "radar"}}Now</h1>{{about "Every live agent across every project: the claims it holds, what it just produced, the loose ends nobody is carrying, and the work ready to pick up next."}}
+    <h1>{{icon "radar"}}Now</h1>{{about "now"}}
     <span class="live now-title-live"><span class="live-dot"></span>{{.AgentsLive}} agent{{if ne .AgentsLive 1}}s{{end}} live</span>
     <span class="now-title-spacer"></span>
     {{with .Arcade}}{{if .Hot.Count}}<span class="now-hot{{if .Hot.Hot}} on{{end}}" title="{{.Hot.Count}} events recorded in the last ten minutes">{{icon "flame"}}{{.Hot.Count}} in 10m</span>{{end}}{{end}}
@@ -225,7 +225,7 @@
       </section>
       {{end}}
       <section class="now-zone" aria-label="The wire">
-        <header class="now-zone-head"><h2>The wire</h2><a href="/console/interactions">Interactions {{icon "arrow-right"}}</a></header>
+        <header class="now-zone-head"><h2>The wire</h2><a href="/console/interactions">Interactions{{with aboveLevel "/console/interactions" $.Level}} ({{.}}){{end}} {{icon "arrow-right"}}</a></header>
         {{if .Wire}}
         <div class="now-wire">
           {{range .Wire}}

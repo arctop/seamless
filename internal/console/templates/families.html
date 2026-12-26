@@ -38,7 +38,7 @@
 
 {{define "family-index"}}
 <header class="mv2-bar fam-bar">
-  <h1>{{icon "folder-tree"}}Families</h1>{{if .Fences}}{{about "A family groups projects that work together: each one's agents see the others' recent findings in their briefings. Fencing a family also isolates it as one unit. Confidential: nothing outside reads in, and nothing leaves except through a standing flow you open; projects outside may still write in. Sealed: nothing writes in either. A compartment is a member with its own fence against its siblings. Every fence change shows its preview first; one that lets content reach somewhere new takes your passkey under peer_auth, and your confirm otherwise."}}{{else}}{{about "A family groups projects that work together: each one's agents see the others' recent findings in their briefings. seamlessd family manages the same families from a shell."}}{{end}}
+  <h1>{{icon "folder-tree"}}Families</h1>{{about "families"}}
   {{if .Total}}<span class="mv2-count" aria-label="{{.Total}} {{if eq .Total 1}}family{{else}}families{{end}}{{with len .Families}}, {{.}} fenced{{end}}"><strong>{{.Total}}</strong>{{if eq .Total 1}}family{{else}}families{{end}}</span>{{end}}
   <span class="fam-bar-end"><button class="btn primary" type="button" data-dialog-open="family-new" aria-haspopup="dialog" aria-controls="family-new"{{if not .NewChoices}} disabled title="Register a project first"{{end}}>{{icon "plus"}}New family</button></span>
 </header>

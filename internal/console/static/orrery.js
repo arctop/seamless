@@ -1904,7 +1904,17 @@ window.SeamlessScene.mount = function (data) {
   var BLURB = { doors: 'where your agents and you come in', work: 'what Seamless does with it', core: 'where knowledge is kept on disk', sky: 'services on the internet it calls' };
 
   var byId = {};
-  function index(d) { byId = {}; (d.parts || []).forEach(function (p) { byId[p.id] = p; }); }
+  // The page names the level of a way into a screen it hides (hrefLabel), and
+  // the JSON a refresh reads does not: the page's word stays.
+  function index(d) {
+    var was = byId;
+    byId = {};
+    (d.parts || []).forEach(function (p) {
+      var old = was[p.id];
+      if (old && old.href === p.href) p.hrefLabel = old.hrefLabel;
+      byId[p.id] = p;
+    });
+  }
   index(data);
 
   function live(p) { return p && (p.state === 'on' || p.state === 'idle' || p.state === 'warn'); }
