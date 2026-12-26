@@ -366,7 +366,7 @@ func TestMishapsScreen_Registered(t *testing.T) {
 	require.NotContains(t, page, `data-jump="Mishaps"`)
 	mishaps := getHTMLBody(t, mux, "/console/mishaps")
 	require.NotContains(t, mishaps, "data-level-banner", "a Basic screen carries no banner at Basic")
-	require.Contains(t, mishaps, `<a href="/console/mishaps" data-key="f" data-tip="Mishaps" class="active">`)
+	require.Contains(t, mishaps, `<a href="/console/mishaps" data-key="f" data-tip="Mishaps" class="active" aria-current="page">`)
 }
 
 // The Diary's mishap moment wears its type chip, and its JSON carries the

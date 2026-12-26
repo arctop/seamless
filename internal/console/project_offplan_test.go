@@ -182,7 +182,7 @@ func TestOpOffPlan_EveryOpenTaskOnceInItsGroup(t *testing.T) {
 	}
 
 	card := opCard(t, page)
-	require.Contains(t, card, `<div class="offplan-hd" title="Marked in progress. Only a claimed task has an agent on it: each row says whether it is claimed.">In progress <span class="n">3</span><span class="offplan-note">1 claim lapsed · 1 unclaimed</span></div>`,
+	require.Contains(t, card, `<h3 class="offplan-hd" title="Marked in progress. Only a claimed task has an agent on it: each row says whether it is claimed.">In progress <span class="n">3</span><span class="offplan-note">1 claim lapsed · 1 unclaimed</span></h3>`,
 		"the group says which of its rows no live claim holds")
 	require.Contains(t, opRow(t, page, f.held), `data-word="in-progress"`)
 	require.Contains(t, opRow(t, page, f.lapsed), `data-word="claim-lapsed"`)

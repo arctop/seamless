@@ -47,14 +47,27 @@
     toggle.setAttribute('aria-label', c ? 'Expand sidebar' : 'Collapse sidebar');
     toggle.setAttribute('title', (c ? 'Expand' : 'Collapse') + ' sidebar ([)');
   }
-  function setCollapsed(on) {
+  // From 721 to 1100px the full sidebar leaves the page too little room, so
+  // with no stored choice the rail is the default there (layout.html applies
+  // the same query before first paint) and follows the window. A press of
+  // the toggle is stored only when it differs from what the width gives.
+  var RAIL = window.matchMedia ? window.matchMedia('(min-width: 721px) and (max-width: 1100px)') : null;
+  function showCollapsed(on) {
     if (on) root.setAttribute('data-sidebar', 'collapsed');
     else root.removeAttribute('data-sidebar');
-    store('seamless-sidebar', on ? 'collapsed' : null);
     syncToggle();
+  }
+  function setCollapsed(on) {
+    showCollapsed(on);
+    store('seamless-sidebar', on === !!(RAIL && RAIL.matches) ? null : on ? 'collapsed' : 'expanded');
   }
   if (toggle) toggle.addEventListener('click', function () { setCollapsed(!collapsed()); });
   syncToggle();
+  if (RAIL) {
+    var followRail = function () { if (!read('seamless-sidebar')) showCollapsed(RAIL.matches); };
+    if (RAIL.addEventListener) RAIL.addEventListener('change', followRail);
+    else if (RAIL.addListener) RAIL.addListener(followRail);
+  }
 
   // Collapsed, a section is an icon; its name (and g-chord) appears beside it on
   // hover or focus. Fixed-positioned so the sidebar's own scroll box cannot clip it.
@@ -146,25 +159,67 @@
     document.addEventListener('seam:content-updated', syncFade);
   })();
 
+  /* ---- Modal layers: the page behind is inert, and Tab stays inside --------- */
+
+  // The ? sheet and the phone drawer are modal. hold makes what `behind`
+  // names inert and returns the undo, for the elements this call made inert
+  // alone (the sheet over the drawer leaves the drawer's hold). It never
+  // names a live region, and a morph leaves inert alone (syncAttrs).
+  function hold(layer, behind) {
+    var held = [];
+    document.querySelectorAll(behind).forEach(function (el) {
+      if (el.inert || el.contains(layer)) return;
+      el.inert = true;
+      held.push(el);
+    });
+    return function () { held.forEach(function (el) { el.inert = false; }); };
+  }
+  function tabStops(layer) {
+    return Array.prototype.filter.call(layer.querySelectorAll('a[href], button, input, select, textarea, [tabindex]'), function (el) {
+      return el.tabIndex >= 0 && !el.disabled && el.getClientRects().length > 0;
+    });
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Tab' || e.defaultPrevented) return;
+    var layer = keys && !keys.hidden ? keys : drawerOpen() ? sidebar : null;
+    if (!layer) return;
+    var stops = tabStops(layer);
+    var edge = stops[e.shiftKey ? 0 : stops.length - 1];
+    if (edge && document.activeElement !== edge && layer.contains(document.activeElement)) return;
+    e.preventDefault();
+    var to = stops[e.shiftKey ? stops.length - 1 : 0];
+    if (to) to.focus();
+  });
+
   /* ---- Phone drawer -------------------------------------------------------- */
 
+  // Open, the drawer is a dialog over an inert page, focused on the first
+  // queue with something in it (console.css draws those first), else the page.
   var sidebar = document.getElementById('sidebar');
   var opener = document.getElementById('drawer-open');
   var closer = document.getElementById('drawer-close');
   var scrim = document.getElementById('drawer-scrim');
+  var drawerBehind = null;
   function drawerOpen() { return root.hasAttribute('data-drawer'); }
   function openDrawer() {
     if (!sidebar) return;
     root.setAttribute('data-drawer', 'open');
     if (scrim) scrim.hidden = false;
     if (opener) opener.setAttribute('aria-expanded', 'true');
-    var first = sidebar.querySelector('.nav a.active') || sidebar.querySelector('.nav a');
+    sidebar.setAttribute('role', 'dialog');
+    sidebar.setAttribute('aria-modal', 'true');
+    drawerBehind = hold(sidebar, '.skip-link, .mobile-bar, .main, #read-panel');
+    var waits = sidebar.querySelector('.nav-scroll .count[data-badge="queue"]');
+    var first = (waits && waits.closest('a')) || sidebar.querySelector('.nav a.active') || sidebar.querySelector('.nav a');
     if (first) { try { first.focus(); } catch (e) {} }
   }
   function closeDrawer(restore) {
     if (!drawerOpen()) return;
     root.removeAttribute('data-drawer');
     if (scrim) scrim.hidden = true;
+    sidebar.removeAttribute('role');
+    sidebar.removeAttribute('aria-modal');
+    if (drawerBehind) { drawerBehind(); drawerBehind = null; }
     if (opener) {
       opener.setAttribute('aria-expanded', 'false');
       if (restore) { try { opener.focus(); } catch (e) {} }
@@ -183,6 +238,7 @@
 
   var keys = document.getElementById('keys');
   var keysRestore = null;
+  var keysBehind = null;
   function gotoLinks() {
     return Array.prototype.slice.call(document.querySelectorAll('nav.nav a[data-key]'));
   }
@@ -209,12 +265,14 @@
     fillGoto();
     keysRestore = document.activeElement;
     keys.hidden = false;
+    keysBehind = hold(keys, '.skip-link, .shell, #read-panel');
     var close = keys.querySelector('[data-keys-close]');
     if (close) close.focus();
   }
   function closeKeys() {
     if (!keys || keys.hidden) return;
     keys.hidden = true;
+    if (keysBehind) { keysBehind(); keysBehind = null; }
     if (keysRestore && typeof keysRestore.focus === 'function') { try { keysRestore.focus(); } catch (e) {} }
     keysRestore = null;
   }

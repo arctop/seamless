@@ -75,18 +75,18 @@ func TestPvWorkspace_OpensOnPlansAndTasks(t *testing.T) {
 	pvProject(t, db, "demo", "Demo")
 
 	page := getHTMLBody(t, mux, "/console/projects/demo")
-	require.Contains(t, page, `<div class="tabpanel on" data-panel="tasks" id="tabpanel-tasks">`, "the page opens on Plans & tasks")
+	require.Contains(t, page, `<div class="tabpanel on" data-panel="tasks" id="tabpanel-tasks" role="tabpanel" aria-labelledby="tab-tasks">`, "the page opens on Plans & tasks")
 	require.Equal(t, 1, strings.Count(page, `<div class="tabpanel`), "one panel per load")
 	require.Equal(t, projectTabKeys, pvTabOrder(t, page), "Plans & tasks first, then Overview")
 	require.Equal(t, []string{"tasks", "overview", "sessions", "memories", "notes", "interactions", "context"}, projectTabKeys)
-	require.Contains(t, page, `<a data-tab="tasks" href="?tab=tasks" class="on">`)
+	require.Contains(t, page, `<a data-tab="tasks" href="?tab=tasks" class="on" role="tab" id="tab-tasks" aria-selected="true" aria-controls="tabpanel-tasks">`)
 
 	// Every tab deep-links: its panel alone, its link marked.
 	for _, tab := range projectTabKeys {
 		page := getHTMLBody(t, mux, "/console/projects/demo?tab="+tab)
 		require.Contains(t, page, `<div class="tabpanel on" data-panel="`+tab+`" id="tabpanel-`+tab+`"`, tab)
 		require.Equal(t, 1, strings.Count(page, `<div class="tabpanel`), tab)
-		require.Contains(t, page, `<a data-tab="`+tab+`" href="?tab=`+tab+`" class="on">`, tab)
+		require.Contains(t, page, `<a data-tab="`+tab+`" href="?tab=`+tab+`" class="on" role="tab" id="tab-`+tab+`" aria-selected="true" aria-controls="tabpanel-`+tab+`">`, tab)
 	}
 
 	// ?tab=plans is Plans & tasks, by its own key, the rest of the query kept.
@@ -166,7 +166,7 @@ func TestPvWorkspace_TabSwitchStaysInTheDocument(t *testing.T) {
 	source, err := templateFS.ReadFile("templates/projectdetail.html")
 	require.NoError(t, err)
 	tmpl := string(source)
-	require.Contains(t, tmpl, `<div class="tabs" id="tabs" data-seam-query>`, "the tab links load in place")
+	require.Contains(t, tmpl, `<div class="tabs" id="tabs" data-seam-query role="tablist" aria-label="Project">`, "the tab links load in place")
 	require.Contains(t, tmpl, `href="?tab={{.Key}}`, "a tab is a real link")
 	for _, banned := range []string{"history.replaceState", "history.pushState", "location.reload(", "location.assign(", "location.href ="} {
 		require.NotContains(t, tmpl, banned, "the page's own script neither rewrites the address nor navigates")
@@ -184,9 +184,9 @@ func TestPvWorkspace_TabSwitchStaysInTheDocument(t *testing.T) {
 	require.Equal(t, http.StatusOK, rr.Code)
 	require.Equal(t, "no-store", rr.Header().Get("Cache-Control"), "a patch answer is never cached")
 	body := rr.Body.String()
-	require.Contains(t, body, `<div class="tabpanel on" data-panel="sessions" id="tabpanel-sessions">`)
+	require.Contains(t, body, `<div class="tabpanel on" data-panel="sessions" id="tabpanel-sessions" role="tabpanel" aria-labelledby="tab-sessions">`)
 	require.Equal(t, 1, strings.Count(body, `<div class="tabpanel`))
-	require.Contains(t, body, `<a data-tab="sessions" href="?tab=sessions" class="on">`)
+	require.Contains(t, body, `<a data-tab="sessions" href="?tab=sessions" class="on" role="tab" id="tab-sessions" aria-selected="true" aria-controls="tabpanel-sessions">`)
 	require.NotContains(t, body, "<script", "the patch layout carries the view, not the page's scripts")
 }
 

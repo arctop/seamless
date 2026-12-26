@@ -26758,8 +26758,12 @@ Settings and the account row (the server the console runs on, by its machine
 name, the theme, sign out) close the sidebar. Only the groups scroll, with a fade at an edge that has more
 beyond it, so the search field, Settings and the account row stay on screen
 at any window height. The sidebar collapses to an icon rail (the header
-button, or `[`) and remembers that per browser; under 720px it becomes a
-drawer behind the menu button, with every section's label and badge.
+button, or `[`) and remembers that per browser. In a window between 721 and
+1100px wide it starts as the rail, so the page keeps its room, until you
+expand it there. Under 720px it becomes a drawer behind the menu button, with
+every section's label and badge: it lies over the page, which takes no focus
+while it is open, and it lists the sections that have something waiting on
+you first, under **Needs you**.
 
 A number beside a section is one of three kinds:
 
@@ -26881,6 +26885,29 @@ without closing the palette.
 The `g` map is read from the sidebar itself, so a section switched off in
 Settings - or one the [level](#choose-how-much-you-see) leaves out of the
 sidebar - takes its shortcut with it, and brings it back when it returns.
+
+While the shortcut sheet or the phone drawer is open, Tab stays inside it and
+the page behind takes no focus; `Esc` closes it and gives the focus back.
+
+### Screen readers, touch and contrast {#screen-readers-touch-contrast}
+
+- The sidebar says which page is shown, and a project's tabs say which one is
+  selected. Overview, Plans, Tasks, a project's page and the Diary have one
+  page title and a heading for every group and every card under it, with no
+  level skipped.
+- When the number of things waiting on you changes while a page is open, it is
+  said once, quietly ("Needs you: 3."). Nothing else about a live refresh is
+  read out.
+- On a touch screen, buttons, fields, tabs and the sidebar's rows are at least
+  44px tall, and a field's text is large enough that a phone does not zoom in
+  when you tap it. The small marks inside a row (copy, star, a task's id) keep
+  their size.
+- The daily screens fit a window from 320px wide with no sideways scrolling. A
+  chart's **Show as table** scrolls inside its own box when the table is wider
+  than the page, and on a phone a page's note (the info button beside its
+  title) opens across the title bar.
+- In a forced-colors mode (a Windows contrast theme) the element in focus
+  carries an outline.
 
 Moving between screens keeps the sidebar in place and settles the new content
 in (cross-document view transitions, where the browser supports them), and
@@ -28042,7 +28069,9 @@ project alone. It opens on Plans & tasks (`?tab=tasks`), and a load reads and
 renders only the tab it shows: the header and the tab counts come from the
 project's board row. A tab is a `?tab=` link that loads in place, so switching
 keeps the page, back and forward walk the tabs, and a live refresh redraws
-only the tab on screen. `?tab=` takes `tasks`, `overview`, `sessions`,
+only the tab on screen. The bar is a tablist: the Left and Right arrows (and
+Home and End) move between its tabs, and Enter or Space opens the one in
+focus. `?tab=` takes `tasks`, `overview`, `sessions`,
 `memories`, `notes`, `interactions` and `context`; `?tab=plans` and the
 Context tab's old name, `?tab=relations`, redirect to their tab.
 `?from=<project>` with no tab opens Memories, and `?isolate=<state>` with no

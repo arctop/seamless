@@ -93,9 +93,14 @@ func TestNotesLibrary_ListOpensNoNote(t *testing.T) {
 	require.Equal(t, http.StatusOK, html.Code)
 	body := html.Body.String()
 	require.Equal(t, []string{newer.ID, older.ID}, nlRows(body))
-	for _, gone := range []string{`id="lib-reader"`, `class="lib-rail"`, "data-auto-url=", "the newer body", `aria-current="page"`} {
+	for _, gone := range []string{`id="lib-reader"`, `class="lib-rail"`, "data-auto-url=", "the newer body"} {
 		require.NotContains(t, body, gone)
 	}
+	// aria-current="page" was how the reader's rail marked the note it had
+	// opened. The page still has no such item: the one element that carries
+	// it is the sidebar's own link, which says Notes is the page shown.
+	require.Equal(t, 1, strings.Count(body, `aria-current="page"`), "no item of the list is the current one")
+	require.Contains(t, body, `<a href="/console/notes" data-key="e" data-tip="Notes" class="active" aria-current="page">`)
 }
 
 func TestBuildNoteGroups_RecentOrdersNewestFirst(t *testing.T) {

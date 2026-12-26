@@ -259,7 +259,7 @@ func TestWfNavSurfacesDeriveFromTheRegistry(t *testing.T) {
 
 	_, mux := newConsoleLevel(t, featuresAll(true), "advanced")
 	nav := sbNav(t, sbPage(t, mux, "/console/settings"))
-	linkRe := regexp.MustCompile(`<a href="(/console/[^"]*)" data-key="([^"]*)" data-tip="([^"]*)" class="[^"]*">.*?<span class="nav-label">([^<]*)</span>`)
+	linkRe := regexp.MustCompile(`<a href="(/console/[^"]*)" data-key="([^"]*)" data-tip="([^"]*)" class="[^"]*"(?: aria-current="page")?>.*?<span class="nav-label">([^<]*)</span>`)
 	var got, want []string
 	for _, m := range linkRe.FindAllStringSubmatch(nav, -1) {
 		require.Equal(t, m[3], m[4], "the tip and the label are one name")

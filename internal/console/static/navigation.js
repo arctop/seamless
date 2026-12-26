@@ -187,6 +187,7 @@
       attr = currentAttrs[i];
       if (to.hasAttribute(attr.name)) continue;
       if (attr.name === 'open' && from.nodeName === 'DETAILS') continue;
+      if (attr.name === 'inert') continue; // shell.js's: the page behind an open sheet or drawer
       from.removeAttribute(attr.name);
     }
   }
@@ -343,8 +344,17 @@
     var currentLinks = currentNav.querySelectorAll('a');
     for (var j = 0; j < currentLinks.length; j++) {
       currentLinks[j].classList.toggle('active', freshLinks[j].classList.contains('active'));
+      syncCurrent(currentLinks[j], freshLinks[j]);
       syncCount(currentLinks[j], freshLinks[j]);
     }
+  }
+  // syncCurrent: the page shown is said (aria-current), not only drawn. It
+  // writes only a change, so a refresh that moved nothing writes nothing.
+  function syncCurrent(link, freshLink) {
+    var current = freshLink.getAttribute('aria-current');
+    if (link.getAttribute('aria-current') === current) return;
+    if (current) link.setAttribute('aria-current', current);
+    else link.removeAttribute('aria-current');
   }
   function bump(count) {
     count.classList.remove('bump');
@@ -391,7 +401,27 @@
       }
     });
     if (nav.hasAttribute('data-waiting') !== !!frame.waiting) nav.toggleAttribute('data-waiting', !!frame.waiting);
+    sayWaiting();
     stripAnimations();
+  }
+
+  /* What waits, said aloud (#live-say): one polite line when the sidebar's
+     queue badges, added up (the Overview's Needs you count), change. Read
+     off the nav after a patch or a counts frame; silent while it stands. */
+  function waitingNow() {
+    var total = 0;
+    document.querySelectorAll('nav.nav .count[data-badge="queue"]').forEach(function (count) {
+      total += parseInt(count.textContent, 10) || 0;
+    });
+    return total;
+  }
+  var waiting = waitingNow();
+  function sayWaiting() {
+    var now = waitingNow();
+    if (now === waiting) return;
+    waiting = now;
+    var say = document.getElementById('live-say');
+    if (say) say.textContent = now ? 'Needs you: ' + now + '.' : 'Nothing waits on you.';
   }
 
   /* The live watch: what layout.html's live script asks about the stream it
@@ -555,6 +585,7 @@
     tracking = lean = false;
     torn = false;
     syncNav(currentNav, freshNav);
+    sayWaiting();
     // The account row names the console level: a level switch must reach it
     // too. Only its copy is morphed -- the theme toggle beside it keeps the
     // label its own script manages.

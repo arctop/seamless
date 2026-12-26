@@ -35,7 +35,7 @@ type sbBadge struct {
 
 var (
 	sbNavRe   = regexp.MustCompile(`(?s)<nav class="nav"[^>]*>.*?</nav>`)
-	sbLinkRe  = regexp.MustCompile(`<a href="(/console/[^"]*)" data-key="[^"]*" data-tip="[^"]*" class="[^"]*">(.*?)</a>`)
+	sbLinkRe  = regexp.MustCompile(`<a href="(/console/[^"]*)" data-key="[^"]*" data-tip="[^"]*" class="[^"]*"(?: aria-current="page")?>(.*?)</a>`)
 	sbCountRe = regexp.MustCompile(`<span class="count" data-badge="([a-z]+)"[^>]*?( data-zero)?>(\d+)</span>`)
 )
 
