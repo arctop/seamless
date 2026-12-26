@@ -294,8 +294,10 @@ bypass the review step - what comes back is still a proposal.
   shows both memories' bodies side by side with how agents use them, and
   **Swap** keeps the other one. A whole group can be dismissed at once, and a
   section whose every proposal can be undone can be applied at once (**Apply
-  all**); a consolidation or a split never takes part. `a` applies the open
-  proposal and `x` dismisses it. Every decision lands in **Recently decided**
+  all**); a consolidation or a split never takes part. `a` applies the
+  proposal in focus and `x` dismisses it, only while its row or the reader
+  holds the keyboard focus, and the toast that follows offers **Undo** for
+  eight seconds. Every decision lands in **Recently decided**
   and in the **decision history** (`/console/gardener/decisions`), where Undo
   puts it back in the queue and reverses what applying it did. Applying a
   consolidation or a project split is the exception - both create things that

@@ -317,7 +317,7 @@ nothing, and their rows say so.</p>
 <tr>
 <td>Force-release a task claim</td>
 <td><code>POST /console/tasks/{id}/release</code></td>
-<td>The owner override, <strong>Release claim</strong> on a task in progress, which asks in the page first on a task's own page, the reading panel and the Tasks list (a lapsed claim's strip on a plan card, Now's loose ends and the Overview's card for one lapsed or claimless claim release at once: no live holder is interrupted): takes the task's claim from whoever holds it, live or lapsed, and tells the holder, or reopens a task marked in progress with no claim at all, so any agent may claim it. Records <code>task.transition</code> with <code>released</code> and <code>by: console</code>. A task no longer in progress has nothing to release: the page says so (a JSON caller gets 409). Not reachable from the agent MCP tools.</td>
+<td>The owner override, <strong>Release claim</strong> on a task in progress, which asks in the page first on a task's own page, the reading panel, the Tasks list and the Overview's card for a lapsed or claimless claim, since a release cannot be taken back (a lapsed claim's strip on a plan card and Now's loose ends still release at once): takes the task's claim from whoever holds it, live or lapsed, and tells the holder, or reopens a task marked in progress with no claim at all, so any agent may claim it. Records <code>task.transition</code> with <code>released</code> and <code>by: console</code>. A task no longer in progress has nothing to release: the page says so (a JSON caller gets 409). Not reachable from the agent MCP tools.</td>
 </tr>
 <tr>
 <td>Mark a task done, drop it, or reopen it</td>
@@ -387,7 +387,7 @@ nothing, and their rows say so.</p>
 <tr>
 <td>Apply one proposal</td>
 <td><code>POST /console/gardener/{id}/apply</code></td>
-<td>Carries out that proposal's effect. While agents may not apply proposals (Settings, Gardener), this and every other Gardener decision - dismiss, hide, unhide, retarget, undo, dismissing a group, applying a plan - refuse (403) a request from an agent's process on the peer_auth socket and one from a paired device; your browser, your own terminal and the bearer key keep working.</td>
+<td>Carries out that proposal's effect. The answer names the proposal, and where the decision can be taken back the toast offers <strong>Undo</strong> for eight seconds (the same holds for dismiss and hide). While agents may not apply proposals (Settings, Gardener), this and every other Gardener decision - dismiss, hide, unhide, retarget, undo, dismissing a group, applying a plan - refuse (403) a request from an agent's process on the peer_auth socket and one from a paired device; your browser, your own terminal and the bearer key keep working.</td>
 </tr>
 <tr>
 <td>Dismiss a proposal</td>
@@ -432,7 +432,7 @@ nothing, and their rows say so.</p>
 <tr>
 <td>Undo a decision</td>
 <td><code>POST /console/gardener/{id}/undo</code></td>
-<td>Returns a resolved proposal to the queue from <strong>Recently decided</strong> or the <strong>decision history</strong>, inverting whatever its apply did, for the kinds whose apply can be inverted.</td>
+<td>Returns a resolved proposal to the queue from the toast's <strong>Undo</strong> right after the decision, from <strong>Recently decided</strong> or from the <strong>decision history</strong>, inverting whatever its apply did, for the kinds whose apply can be inverted.</td>
 </tr>
 <tr>
 <td>Run a gardener pass now</td>
@@ -937,6 +937,15 @@ never repeats the action. With script, a success notice surfaces as a toast and
 both parameters are stripped from the address bar, so a later live refresh never
 replays a message about an action that already happened; an error also stays on
 the page as a banner.</p>
+<p>Decisions follow one contract. A decision that can be taken back asks nothing:
+its notice names what was decided, and the toast offers <strong>Undo</strong> for eight
+seconds (the answer names the undo, itself one of the write actions above, in
+a response header only the console's own script reads; without script the
+notice says where the undo is). A decision that cannot be taken back asks in
+the page first: the button turns into a second one to press. After a decision
+the keyboard focus moves with the work, to the row that took the decided
+one's place, never to the top of the page. A decision key acts only on the
+row that holds the focus.</p>
 <h2 id="signing-in">Signing in</h2>
 <p>There is one credential in the whole system: the static bearer key
 (<code>mcp.api_key</code>). It guards <code>/api/mcp</code>, the hook endpoints, and the console alike.</p>
@@ -1244,7 +1253,7 @@ without closing the palette.</p>
 </tr>
 <tr>
 <td><code>/</code></td>
-<td>Focus this screen's filter; open the palette where there is none</td>
+<td>Focus this screen's filter; open the palette where there is none. <code>Esc</code> leaves the filter again, back to the row the focus came from</td>
 </tr>
 <tr>
 <td><code>g</code> then a key</td>
@@ -1268,7 +1277,7 @@ without closing the palette.</p>
 </tr>
 <tr>
 <td><code>a</code> / <code>x</code></td>
-<td>On the Gardener: apply / dismiss the open proposal. An apply that cannot be undone asks in the page first; press <code>a</code> again to confirm</td>
+<td>On the Gardener: apply / dismiss the proposal in focus, only while its row in the queue or the reader holds the focus (<code>j</code> or <code>k</code>, or choosing the row, puts it there). With the focus anywhere else the keys do nothing. An apply that cannot be undone asks in the page first; press <code>a</code> again to confirm</td>
 </tr>
 <tr>
 <td><code>[</code></td>
@@ -1929,7 +1938,8 @@ approval, claims that lapsed, and tasks marked in progress with no
 claim. Each thing is a card of its own, the lapsed claims first, and
 the step that settles it is on its card however many wait beside it:
 <strong>Mark as handled</strong> for a gate, <strong>Approve</strong> for a plan or a lock
-declaration, <strong>Release claim</strong> for a lapsed or claimless claim. The
+declaration, <strong>Release claim</strong> for a lapsed or claimless claim (it
+asks in the page first: a release cannot be taken back). The
 first three of a kind are cards; one more card counts the rest and
 opens their list (for lapsed and claimless claims, the Tasks list at the
 first of them). A gate that asks a question shows it in the asking
@@ -3947,7 +3957,9 @@ exactly the rows shown, so a proposal raised after the page rendered is never
 applied unseen; Dismiss all takes the section as the Source filter narrows it.
 Each proposal lands in the decision history with its own Undo. A section
 holding a consolidation never offers Apply all. On the Gardener <code>a</code> applies
-the open proposal and <code>x</code> dismisses it.</p>
+the proposal in focus and <code>x</code> dismisses it, only while its row or the reader
+holds the focus; the toast names what was decided and offers <strong>Undo</strong> for
+eight seconds, and the focus moves to the next proposal.</p>
 <p>The decision history opens with <strong>Applied automatically</strong>: every proposal
 automatic apply applied that is still applied, uncapped, each with its Undo
 (<code>/console/gardener/decisions#gardener-auto</code>). Every other decision is paged

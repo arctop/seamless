@@ -151,7 +151,7 @@ func TestTkMarkDone_UnblocksADependentAndRecordsByConsole(t *testing.T) {
 	target, param, msg := tkFlash(t, tkPost(t, mux, "/console/tasks/"+blocker+"/status", url.Values{"to": {"done"}}, false))
 	require.Equal(t, "/console/tasks/"+blocker, target.Path, "the owner stays on the task")
 	require.Equal(t, "notice", param)
-	require.Equal(t, "Marked done.", msg)
+	require.Equal(t, "Marked done: tk blocker.", msg)
 
 	got := tkTaskByID(t, db, blocker)
 	require.Equal(t, core.TaskDone, got.Status)
@@ -184,12 +184,12 @@ func TestTkDropAndReopen(t *testing.T) {
 
 	_, param, msg := tkFlash(t, tkPost(t, mux, "/console/tasks/"+blocker+"/status", url.Values{"to": {"dropped"}}, false))
 	require.Equal(t, "notice", param)
-	require.Equal(t, "Dropped.", msg)
+	require.Equal(t, "Dropped: tk blocker.", msg)
 	require.Equal(t, core.TaskDropped, tkTaskByID(t, db, blocker).Status)
 	require.Contains(t, tkReadyIDs(t, mux), dependent, "a dropped blocker unblocks too")
 
 	_, _, msg = tkFlash(t, tkPost(t, mux, "/console/tasks/"+blocker+"/status", url.Values{"to": {"open"}}, false))
-	require.Equal(t, "Reopened.", msg)
+	require.Equal(t, "Reopened: tk blocker.", msg)
 	got := tkTaskByID(t, db, blocker)
 	require.Equal(t, core.TaskOpen, got.Status)
 	require.Nil(t, got.ClosedAt)
@@ -299,7 +299,7 @@ func TestTkRelease_ClaimlessLapsedAndNotInProgress(t *testing.T) {
 
 	// A lapsed claim closes without a release.
 	_, _, msg = tkFlash(t, tkPost(t, mux, "/console/tasks/"+lapsed+"/status", url.Values{"to": {"done"}}, false))
-	require.Equal(t, "Marked done.", msg)
+	require.Equal(t, "Marked done: tk lapsed.", msg)
 	got = tkTaskByID(t, db, lapsed)
 	require.Equal(t, core.TaskDone, got.Status)
 	require.Empty(t, got.ClaimedBy, "a closed task carries no claim")
@@ -550,7 +550,7 @@ func TestTkActions_OriginCheckAndFollow(t *testing.T) {
 	req.AddCookie(consoleCookie())
 	rr := do(mux, req)
 	require.Equal(t, http.StatusNoContent, rr.Code, rr.Body.String())
-	require.Equal(t, "/console/projects/demo?tab=tasks&notice=Marked+done.", rr.Header().Get("X-Seam-Location"))
+	require.Equal(t, "/console/projects/demo?tab=tasks&notice=Marked+done%3A+tk+followed.", rr.Header().Get("X-Seam-Location"))
 	require.Equal(t, core.TaskDone, tkTaskByID(t, db, id).Status)
 }
 
@@ -580,7 +580,7 @@ func TestTkPeek_ActionsCarryTheCallersNext(t *testing.T) {
 			`name="next"`)
 	}
 	target, _, msg := tkFlash(t, tkPost(t, mux, "/console/tasks/"+closed+"/status", url.Values{"to": {"open"}, "next": {next}}, false))
-	require.Equal(t, "Reopened.", msg)
+	require.Equal(t, "Reopened: tk closed.", msg)
 	require.Equal(t, "/console/projects/demo", target.Path)
 	require.Equal(t, "tasks", target.Query().Get("tab"))
 }

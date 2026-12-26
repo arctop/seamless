@@ -4,9 +4,10 @@
    upgrades clicks to an in-place reader swap (?reader=1 fragment +
    history.pushState of the item's canonical URL) so the document and rail
    keep their scroll positions and the switch is instant. j / k move the
-   selection; on the Gardener, a applies the open proposal and x dismisses
-   it. The delegated handlers stay inert without #lib-reader, but can
-   enhance one inserted by an in-place mutation response later.
+   selection; on the Gardener, a applies and x dismisses the proposal in
+   focus, and only that one (the decision contract, follow.go). The
+   delegated handlers stay inert without #lib-reader, but can enhance one
+   inserted by an in-place mutation response later.
 
    The Memories list (memories.html, [data-ml-list]: one full-width list, no
    rail and no reader) takes j and k to move a focus ring through its rows,
@@ -15,7 +16,8 @@
    each can hold its action's form: j, k and Enter take the row's title link
    (a[data-list-row]) the same way. An action that lands on a row inside a
    folded group (the Tasks list's Recently closed) opens the fold, so the
-   row it moved to shows.
+   row it moved to shows, unless the focus went to the row that took its
+   place. Esc in the page's filter gives the focus back.
 
    On an item's own page (item_shared.html: a memory, a note or a task alone,
    no rail), k and j open the previous and next item of the list it is in by
@@ -36,6 +38,27 @@
     var btn = el ? el.querySelector('button[data-reader-key="' + key + '"]') : null;
     return btn && !btn.disabled && btn.form ? btn : null;
   }
+  // A decision key acts only on the row in focus: the rail's selected row,
+  // whose proposal the reader shows, or the reader itself. With the focus
+  // anywhere else (the body, the sidebar, a filter, another row) a and x do
+  // nothing.
+  function selectedItem() { return document.querySelector('.lib-rail .rail-item.selected'); }
+  function rowHasFocus() {
+    var ae = document.activeElement;
+    if (!ae || ae === document.body || !ae.closest) return false;
+    var el = readerEl();
+    if (el && el.contains(ae)) return true;
+    var row = ae.closest('.lib-rail .rail-item');
+    return !!row && row.classList.contains('selected');
+  }
+  // The reader's strip names the decision keys only while they would act.
+  function syncKeyHint() {
+    var keys = document.querySelector('.reader-nav [data-decision-keys]');
+    var on = rowHasFocus();
+    if (keys && keys.hidden === on) keys.hidden = !on;
+  }
+  document.addEventListener('focusin', syncKeyHint);
+  document.addEventListener('focusout', function () { setTimeout(syncKeyHint, 0); });
   function basePath() {
     var el = readerEl();
     return el ? el.getAttribute('data-base') || '' : '';
@@ -123,7 +146,8 @@
       var hint = document.createElement('span');
       hint.className = 'reader-keyhint';
       hint.innerHTML = '<kbd>k</kbd> previous <kbd>j</kbd> next' +
-        (gardenerPage() && readerKeyButton('a') ? ' <kbd>a</kbd> apply <kbd>x</kbd> dismiss' : '');
+        (gardenerPage() && readerKeyButton('a') ? '<span data-decision-keys hidden> <kbd>a</kbd> apply <kbd>x</kbd> dismiss</span>' : '');
+      if (gardenerPage()) hint.title = 'a and x act on the row in focus';
       var prev = document.createElement('button');
       prev.className = 'reader-step';
       prev.type = 'button';
@@ -146,14 +170,16 @@
       el.insertBefore(nav, el.firstChild);
     }
     updateReaderNav();
+    syncKeyHint();
   }
-  function stepSelection(delta) {
+  // focus: the row the step selects takes the focus (the Gardener).
+  function stepSelection(delta, focus) {
     var list = items();
     if (!list.length) return;
     var idx = selectedIndex(list);
     var next = idx === -1 ? 0 : idx + delta;
     if (next < 0 || next >= list.length) return;
-    load(list[next].getAttribute('href'), true);
+    load(list[next].getAttribute('href'), true, focus);
   }
   // The page draws its sort and grouping links (data-lib-here) for the item
   // open when it loaded. After a swap they follow the item now in the reader,
@@ -169,7 +195,7 @@
     var el = readerEl();
     if (el) el.querySelectorAll('input[data-lib-next]').forEach(function (input) { input.value = here.pathname + here.search; });
   }
-  function load(href, push) {
+  function load(href, push, focus) {
     var url = href + (href.indexOf('?') >= 0 ? '&' : '?') + 'reader=1';
     fetch(url, { credentials: 'same-origin' })
       .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.text(); })
@@ -185,6 +211,7 @@
           var t = sel.getAttribute('data-title');
           if (t) document.title = t + ' · Seamless';
           revealInRail(sel);
+          if (focus) sel.focus({ preventScroll: true });
         }
         ensureReaderNav();
       })
@@ -216,7 +243,9 @@
     var inReader = el && el.contains(a) && base && pathOf(a.getAttribute('href')).indexOf(base + '/') === 0;
     if (!inRail && !inReader) return;
     e.preventDefault();
-    load(a.getAttribute('href'), true);
+    // The chosen row takes the focus the decision keys read: a click does
+    // not give a link the focus in every browser.
+    load(a.getAttribute('href'), true, gardenerPage());
   });
 
   // Browser Back/Forward across swapped selections.
@@ -256,11 +285,20 @@
     var row = el && el.closest ? el.closest(LIST_ROW) : null;
     return row && row.closest('[data-ml-list]') ? row : null;
   }
+  // The row el sits in: itself, or the title link of the row that holds el
+  // (its action, its id chip). j and k count from it, so Tab into a row's
+  // action keeps the row's place; Enter still presses the action.
+  function listRowAt(el) {
+    var row = listRowOf(el);
+    if (row || !el || !el.closest) return row;
+    var holder = el.closest('[data-ml-list] [data-work-row]');
+    return holder ? holder.querySelector('a[data-list-row]') : null;
+  }
   // The row the focus ring was last on: a live refresh that replaces its
   // node (a memory moved to another day) puts the ring back on it.
   var listFocus = '';
   document.addEventListener('focusin', function (e) {
-    var row = listRowOf(e.target);
+    var row = listRowAt(e.target);
     listFocus = row ? row.id : '';
   });
   function focusRow(row) {
@@ -273,7 +311,7 @@
     var rows = listRows();
     if (!rows.length) return false;
     e.preventDefault();
-    var at = rows.indexOf(listRowOf(document.activeElement));
+    var at = rows.indexOf(listRowAt(document.activeElement));
     var next = at < 0 ? 0 : at + (e.key === 'j' ? 1 : -1);
     if (next >= 0 && next < rows.length) focusRow(rows[next]);
     return true;
@@ -307,6 +345,8 @@
   document.addEventListener('seam:content-updated', function (e) {
     if (!e.detail || e.detail.source !== 'mutation') return;
     setTimeout(function () {
+      // The focus went to the row that took the decided row's place: stay.
+      if (keptPlace) { keptPlace = false; return; }
       var id;
       try { id = decodeURIComponent(location.hash.slice(1)); } catch (err) { return; }
       var row = id ? document.getElementById(id) : null;
@@ -314,8 +354,108 @@
       if (!fold) return;
       fold.open = true;
       row.scrollIntoView({ block: 'start' });
+      var link = fellFocus() ? firstFocus(row) : null;
+      if (link) link.focus({ preventScroll: true });
     }, 0);
   });
+
+  /* ---- Focus after a decision (the decision contract, follow.go) ------------ */
+
+  // A decision takes its button away, and the focus with it: left alone it
+  // falls to the body. So a focus that fell goes, in this order: on a screen
+  // with a rail, to the row the reader now shows; to the decided row's own
+  // place, where the row is still there; to the row that took its place in
+  // its list (the next gate, the next card: keptPlace); to the row the
+  // landing names; to the page. A form that saves at once keeps shell.js's
+  // rule, and the reading panel posts its own forms (panel.js).
+  var ROW = '[data-work-row], [data-need]';
+  var FOCUS = 'a[data-list-row], a[href], summary, button:not([disabled]), input:not([type="hidden"]):not([disabled])';
+  var decided = null;     // where the decision in flight was posted from
+  var keptPlace = false;
+  var keysFrom = 0;       // decision keys are dropped until then
+  var KEYS_REST_MS = 400; // a key held, or pressed twice, decides one proposal
+  // checkVisibility, where there is one: a closed fold's rows keep their boxes.
+  function shown(el) {
+    return !!(el && el.isConnected && (el.checkVisibility ? el.checkVisibility() : el.getClientRects().length));
+  }
+  function firstFocus(el) {
+    if (!shown(el)) return null;
+    if (el.matches(FOCUS)) return el;
+    var all = el.querySelectorAll(FOCUS);
+    for (var i = 0; i < all.length; i++) if (shown(all[i])) return all[i];
+    return null;
+  }
+  function fellFocus() {
+    var ae = document.activeElement;
+    return !ae || ae === document.body || ae.classList.contains('main') || !shown(ae) || !!ae.disabled;
+  }
+  function rowsIn(list) {
+    return Array.prototype.filter.call(list.children, function (el) { return el.id || el.matches(ROW); });
+  }
+  document.addEventListener('submit', function (e) {
+    decided = null;
+    keptPlace = false;
+    var form = e.target;
+    if (e.defaultPrevented || !form || !form.closest || !form.closest('.main') || form.hasAttribute('data-autosave')) return;
+    var method = (e.submitter && e.submitter.hasAttribute('formmethod') ? e.submitter.formMethod : form.method || 'get').toLowerCase();
+    if (method !== 'post') return;
+    var row = form.closest(ROW) || form.closest('.main [id]');
+    var list = row ? row.parentNode : null;
+    decided = {
+      form: form, row: row, id: row ? row.id : '', list: list, at: list ? rowsIn(list).indexOf(row) : -1,
+      slot: form.parentNode, rail: !!form.closest('.lib-page')
+    };
+  });
+  document.addEventListener('seam:submitted', function (e) {
+    var detail = e.detail || {};
+    var d = decided && decided.form === detail.form ? decided : null;
+    decided = null;
+    if (detail.form && !d) return;
+    if (detail.ok && gardenerPage()) keysFrom = Date.now() + KEYS_REST_MS;
+    if (!fellFocus()) return;
+    var target = null;
+    if (!d || d.rail) target = firstFocus(selectedItem());
+    if (!target && d && d.row) {
+      var row = d.row.isConnected ? d.row : (d.id ? document.getElementById(d.id) : null);
+      var list = d.list && d.list.isConnected ? d.list : null;
+      if (shown(row) && (!list || row.parentNode === list)) {
+        target = (d.slot && d.slot.isConnected && firstFocus(d.slot)) || firstFocus(row);
+      } else if (list) {
+        var rows = rowsIn(list).filter(shown);
+        target = firstFocus(rows[Math.min(d.at, rows.length - 1)]);
+        keptPlace = !!target;
+      }
+      if (!target) target = firstFocus(row);
+    }
+    if (!target) {
+      var id = '';
+      try { id = decodeURIComponent(location.hash.slice(1)); } catch (err) {}
+      target = (id && firstFocus(document.getElementById(id))) || document.querySelector('.main');
+    }
+    if (!target) return;
+    target.focus({ preventScroll: true });
+    if (!target.classList.contains('main')) target.scrollIntoView({ block: 'nearest' });
+  });
+
+  /* ---- Esc leaves the page's filter ------------------------------------------ */
+
+  // "/" puts the cursor in the page's filter (search.js). Esc takes it out:
+  // back to what had the focus before (the row), or to the page, where j
+  // starts from the top. What was typed stays.
+  var FILTER = '.main [data-page-filter], .main .lib-query input[name="q"]';
+  var filterFrom = null;
+  document.addEventListener('focusin', function (e) {
+    if (!e.target.matches || !e.target.matches(FILTER)) return;
+    filterFrom = e.relatedTarget && e.relatedTarget !== e.target ? e.relatedTarget : null;
+  });
+  function leaveFilter(e) {
+    if (!e.target.matches || !e.target.matches(FILTER)) return;
+    e.preventDefault();
+    var back = shown(filterFrom) ? filterFrom : document.querySelector('.main');
+    filterFrom = null;
+    if (back) back.focus({ preventScroll: true });
+    else e.target.blur();
+  }
 
   // j / k step the selection through the rail (list order, across groups),
   // Gmail-style, or the focus ring through a list (Memories, Notes, Tasks).
@@ -325,24 +465,28 @@
   // document. While the read-in-place panel is open it takes j and k first
   // (a capture listener that prevents their default), so they return here.
   //
-  // On the Gardener, a applies the open proposal and x dismisses it: each
+  // On the Gardener, a applies the proposal in focus and x dismisses it,
+  // only while its row or the reader has the focus (rowHasFocus). Each
   // submits its reader button, so the in-page confirm (shell.js) still asks
   // before an apply that cannot be undone -- a second a confirms -- and the
-  // decision posts like a click. A held key does not repeat, and a key
-  // pressed while a decision is still posting (.main[aria-busy]) is dropped
-  // rather than posted twice.
+  // decision posts like a click. j and k bring the focus with them: the
+  // first, pressed with no row in focus, takes the row the reader shows. A
+  // held key does not repeat, and a key pressed while a decision is still
+  // posting (.main[aria-busy]), or just after one landed (keysFrom), is
+  // dropped rather than deciding twice.
   document.addEventListener('keydown', function (e) {
     if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
+    if (e.key === 'Escape') { leaveFilter(e); return; }
     var ae = document.activeElement;
     if (ae && ae.matches && ae.matches('input, textarea, select, [contenteditable=""], [contenteditable="true"]')) return;
     if (shellHoldsKey()) return;
     if (e.key === 'a' || e.key === 'x') {
       if (!gardenerPage()) return;
       var btn = readerKeyButton(e.key);
-      if (!btn) return;
+      if (!btn || !rowHasFocus()) return;
       e.preventDefault();
       var main = document.querySelector('.main');
-      if (e.repeat || (main && main.getAttribute('aria-busy') === 'true')) return;
+      if (e.repeat || Date.now() < keysFrom || (main && main.getAttribute('aria-busy') === 'true')) return;
       if (btn.form.requestSubmit) btn.form.requestSubmit(btn);
       else btn.click();
       return;
@@ -354,7 +498,9 @@
     if (e.key !== 'j' && e.key !== 'k') return;
     if (items().length) {
       e.preventDefault();
-      stepSelection(e.key === 'j' ? 1 : -1);
+      var here = gardenerPage() && !rowHasFocus() ? selectedItem() : null;
+      if (here) { here.focus({ preventScroll: true }); revealInRail(here); return; }
+      stepSelection(e.key === 'j' ? 1 : -1, gardenerPage());
       return;
     }
     if (stepList(e)) return;

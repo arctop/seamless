@@ -585,15 +585,77 @@
     return true;
   }
 
-  /* The toast (#live-toast, layout.html). flash(message, tone, action):
-     tone 'error' marks a failure; action, when given, is {label, run}: a
-     button after the words that takes the toast down and runs it (Undo, Try
-     again). The toast keeps role=status, and its button is a real one, in
-     the tab order. A toast with an action stays longer; any toast stays while
-     the pointer or focus is on it, and goes soon after focus leaves it. */
+  /* The toast (#live-toast, layout.html), and the page's half of the decision
+     contract (follow.go). flash(message, tone, action): tone 'error' marks a
+     failure; action, when given, is {label, run}: a button after the words
+     that takes the toast down and runs it (Undo, Try again, Copy again). The
+     toast keeps role=status, and its button is a real one, in the tab order.
+     A toast with an action stays ACTION_MS (flash.ACTION_MS, for a script
+     whose own second chance lasts as long); any toast stays while the
+     pointer or focus is on it, and goes soon after focus leaves it.
+
+     A decision that can be taken back names its undo on its answer
+     (X-Seam-Undo): load() hands it to offerUndo, and the notice that follows
+     carries Undo as its action. Undo posts the named fields to the named
+     route through load() and ends as every in-place POST does, with
+     seam:submitted (no form); its own answer offers none. An error, or a
+     landing that says nothing, drops the offer.
+
+     The toast never sits on a reader's decision bar (button[data-reader-key],
+     the Gardener's Apply and Dismiss): it rises above the nearest box around
+     them pinned to a bottom edge, else their footer, else their row, and
+     follows it while the page scrolls. */
   var TOAST_MS = 2600;
   var ACTION_MS = 8000;
   var TOAST_LINGER_MS = 1500;
+  var UNDO_HEADER = 'X-Seam-Undo';
+  var TOAST_BARS = '.main button[data-reader-key]';
+  var TOAST_GAP = 12;
+  var offered = null; // the Undo the last decision's answer named, until its notice shows
+  function offerUndo(raw) {
+    offered = null;
+    if (!raw) return;
+    var undo;
+    try { undo = new URL(raw, location.href); } catch (e) { return; }
+    if (undo.origin !== location.origin || undo.pathname.indexOf('/console/') !== 0) return;
+    offered = {
+      label: 'Undo',
+      run: function () {
+        var outcome = {};
+        load(undo.pathname, { method: 'POST', body: new URLSearchParams(undo.search), history: 'replace', source: 'mutation', undoing: true, outcome: outcome })
+          .then(function (landed) {
+            if (landed === null) return;
+            document.dispatchEvent(new CustomEvent('seam:submitted', {
+              detail: { form: null, ok: landed === true && !outcome.error, error: outcome.error || '' }
+            }));
+          });
+      }
+    };
+  }
+  function toastBar(button) {
+    var row = button.form && button.form.parentNode ? button.form.parentNode : button.parentNode;
+    for (var el = row; el && el.nodeType === 1 && !el.classList.contains('main'); el = el.parentNode) {
+      var style = getComputedStyle(el);
+      if ((style.position === 'sticky' || style.position === 'fixed') && style.bottom !== 'auto') return el;
+    }
+    return button.closest('.main footer') || row;
+  }
+  function liftToast(toast) {
+    if (toast.hidden) return;
+    if (toast.style.bottom) toast.style.bottom = '';
+    var box = toast.getBoundingClientRect();
+    var top = Infinity; // the top edge of the highest bar the toast would touch
+    Array.prototype.forEach.call(document.querySelectorAll(TOAST_BARS), function (button) {
+      var bar = toastBar(button).getBoundingClientRect();
+      if (!bar.width || bar.right <= box.left || bar.left >= box.right) return;
+      if (bar.bottom <= box.top - TOAST_GAP || bar.top >= box.bottom + TOAST_GAP) return;
+      top = Math.min(top, bar.top);
+    });
+    // Lifted only while the whole toast still fits under the top edge.
+    if (top - TOAST_GAP - box.height > 8 && top < Infinity) {
+      toast.style.bottom = Math.round(window.innerHeight - top + TOAST_GAP) + 'px';
+    }
+  }
   function holdToast(toast, ms) {
     if (toastTimer) clearTimeout(toastTimer);
     toastTimer = setTimeout(function () {
@@ -609,6 +671,9 @@
   }
   function flash(message, tone, action) {
     var toast = document.getElementById('live-toast');
+    // The Undo a decision's answer named goes with the notice that follows it.
+    if (!action && tone !== 'error') action = offered;
+    offered = null;
     if (!toast) return;
     toast.textContent = message;
     var button = null;
@@ -629,14 +694,27 @@
     toast.classList.remove('show');
     void toast.offsetWidth;
     toast.classList.add('show');
+    liftToast(toast);
+    requestAnimationFrame(function () { liftToast(toast); });
     holdToast(toast, button ? ACTION_MS : TOAST_MS);
   }
+  flash.ACTION_MS = ACTION_MS;
   (function () {
     var toast = document.getElementById('live-toast');
     if (!toast) return;
     toast.addEventListener('focusout', function (event) {
       if (!toast.contains(event.relatedTarget) && toast.classList.contains('show')) holdToast(toast, TOAST_LINGER_MS);
     });
+    // The bar the toast stands clear of moves with the page: follow it.
+    var due = 0;
+    function follow() {
+      if (due || toast.hidden) return;
+      due = requestAnimationFrame(function () { due = 0; liftToast(toast); });
+    }
+    window.addEventListener('scroll', follow, { passive: true, capture: true });
+    window.addEventListener('resize', follow);
+    // An in-place POST that ended with no notice leaves no offer behind.
+    document.addEventListener('seam:submitted', function () { offered = null; });
   })();
 
   function setBusy(on) {
@@ -698,6 +776,8 @@
       signal: signal
     }).then(function (response) {
       var named = mutation ? response.headers.get('X-Seam-Location') : null;
+      // A decision's answer may name its undo (the toast); an Undo's does not.
+      if (mutation) offerUndo(options.undoing ? '' : response.headers.get(UNDO_HEADER));
       if (!named) return response;
       landing = new URL(named, target.href);
       if (!landing.hash) landing.hash = target.hash;

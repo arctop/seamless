@@ -446,7 +446,7 @@ func TestItActionsReturnToTheItemPage(t *testing.T) {
 	task := itTask(t, db, "example-ops", "", "close me", core.TaskOpen, time.Now().UTC())
 	rr = postForm(mux, "/console/tasks/"+task.ID+"/status", url.Values{"to": {"done"}}.Encode())
 	require.Equal(t, http.StatusSeeOther, rr.Code)
-	require.Equal(t, "/console/tasks/"+task.ID+"?notice=Marked+done.", rr.Header().Get("Location"))
+	require.Equal(t, "/console/tasks/"+task.ID+"?notice=Marked+done%3A+close+me.", rr.Header().Get("Location"))
 	listed := itFrame(t, getHTMLBody(t, mux, "/console/tasks/"+task.ID+"?project=example-ops"))
 	require.Contains(t, listed, `name="next" value="/console/tasks/`+task.ID+`?project=example-ops"`, "a list's query rides along")
 

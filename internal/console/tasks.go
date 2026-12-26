@@ -1707,11 +1707,12 @@ func taskNext(raw, taskID, param, msg string) string {
 const gateClearedByOwner = "owner"
 
 // taskStatusMoves are the statuses POST /console/tasks/{id}/status moves a
-// task to, with the notice each one leaves.
+// task to, with what the notice says was done; the notice then names the
+// task (the decision contract, follow.go).
 var taskStatusMoves = map[core.TaskStatus]string{
-	core.TaskDone:    "Marked done.",
-	core.TaskDropped: "Dropped.",
-	core.TaskOpen:    "Reopened.",
+	core.TaskDone:    "Marked done",
+	core.TaskDropped: "Dropped",
+	core.TaskOpen:    "Reopened",
 }
 
 // taskStatus moves a task to done, dropped or open (the form's to). It
@@ -1749,7 +1750,28 @@ func (s *Service) taskStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.recordTaskAction(ctx, res, nil)
-	s.taskActionDone(w, r, res.Task, next, notice)
+	s.offerStatusUndo(w, r, res, next)
+	s.taskActionDone(w, r, res.Task, next, notice+": "+shownTitle(res.Task.Title)+".")
+}
+
+// offerStatusUndo names the move that takes a status move back (the decision
+// contract, follow.go): Reopen for a task just closed, and the status it had
+// for one just reopened, through this same route, so the holder rule and the
+// unblocking are the route's own. A task closed while in progress reopens:
+// nothing puts a claim back.
+func (s *Service) offerStatusUndo(w http.ResponseWriter, r *http.Request, res store.TaskUpdateResult, next string) {
+	back := res.From
+	if !back.Closed() {
+		back = core.TaskOpen
+	}
+	if back == res.Task.Status {
+		return
+	}
+	fields := url.Values{"to": {string(back)}}
+	if next != "" {
+		fields.Set("next", next)
+	}
+	offerUndo(w, r, "/console/tasks/"+url.PathEscape(res.Task.ID)+"/status", fields)
 }
 
 // taskGateClear marks a task's open gate as handled, with the owner's

@@ -690,8 +690,11 @@ func (s *Service) needPlanApprovals(ctx context.Context, next string) []attnCard
 
 // needClaims is the in-progress work no live agent carries, from Now's loose
 // ends: the lapsed claims, then the claimless starts, each released on its
-// own card. Neither has a live holder to interrupt, so the release takes no
-// confirm, Now's rule; a live claim whose holder went quiet is not an item.
+// own card. A release cannot be taken back (the store reopens the task and
+// tells the session that held the claim, and nothing claims for a session
+// again), so the card asks in the page first, as Release claim does on a
+// Tasks row and on the task's page (the decision contract, follow.go); a
+// live claim whose holder went quiet is not an item.
 // The rest of a group is on the Tasks list, which every level offers and
 // where Needs you holds each with its Release claim: the group's link lands
 // there on the first of its claims (claimsAt), not at the list's top. A step
@@ -711,6 +714,9 @@ func needClaims(loose []nowLooseVM, gated map[string]bool, next string) []attnCa
 				Label: "Release claim", Icon: "undo-2", Post: "/console/tasks/" + url.PathEscape(l.ID) + "/release",
 				Fields: []needField{{"next", next}},
 				Title:  "No live agent holds it: the task reopens for any agent to claim",
+				// The words of the same button on a Tasks row (task_shared.html).
+				Confirm:      "Release the claim on this task? It reopens for any agent to claim.",
+				ConfirmLabel: "Release it",
 			},
 		}
 		switch l.State {
