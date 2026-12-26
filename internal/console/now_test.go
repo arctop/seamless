@@ -346,14 +346,23 @@ func TestNwNow_ClampedTitlesKeepTheirWholeText(t *testing.T) {
 	require.Contains(t, css, "-webkit-line-clamp: 2; line-clamp: 2;")
 }
 
-// A plan card opens the plan's page when it has one in its project, and its
-// project's Plans & tasks tab when it has none (a plan of steps only), so no
-// card links to a 404.
+// Every plan card opens its plan's page, its project named: one target, for
+// a plan with a narrative note and for a plan of steps only, which has a
+// page too (UX 05), so no card links to a 404. A plan of steps only once
+// opened its project's Plans & tasks tab, beside neighbors that opened a
+// plan's page.
 func TestNwNow_PlanCardsLinkToThePlan(t *testing.T) {
 	f := nwSeedFleet(t)
 	body := getPeek(t, f.mux, "/console/now").Body.String()
 	require.Contains(t, body, `id="pl-demo-`+f.notedPlan+`" href="/console/plans/`+f.notedPlan+`?project=demo"`)
-	require.Contains(t, body, `id="pl-demo-`+f.taskOnlyPlan+`" href="/console/projects/demo?tab=tasks"`)
+	require.Contains(t, body, `id="pl-demo-`+f.taskOnlyPlan+`" href="/console/plans/`+f.taskOnlyPlan+`?project=demo"`)
+	var data nowData
+	getJSON(t, f.mux, "/console/now?format=json", &data)
+	require.NotEmpty(t, data.Plans)
+	for _, p := range data.Plans {
+		require.Equal(t, planHref(p.Project, p.Slug), p.Href, "plan:%s", p.Slug)
+		require.Equal(t, http.StatusOK, getPeek(t, f.mux, p.Href).Code, "plan:%s opens", p.Slug)
+	}
 
 	rr := getPeek(t, f.mux, "/console/plans/"+f.notedPlan)
 	require.Equal(t, http.StatusOK, rr.Code, "the linked plan page opens")

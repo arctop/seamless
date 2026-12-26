@@ -141,7 +141,7 @@
         <span class="now-moved">{{timeAs .Since (printf "moved %s" (agoPhrase .Since))}}</span>
         {{template "work-id" $w}}
         {{/* No confirm, same rule as the workspace strip: the lease is already
-             dead, so there is no live holder to interrupt, only a stale claim. */}}
+             dead, so there is no live holder to interrupt, only a lapsed claim. */}}
         {{if .Releasable}}
         <form class="now-release" method="post" action="/console/tasks/{{.ID}}/release">
           <input type="hidden" name="next" value="/console/now">
@@ -182,7 +182,7 @@
     <section class="now-zone" aria-label="Up next">
       <header class="now-zone-head">
         <h2>Up next<strong>{{len .UpNext}}</strong></h2>
-        <span class="now-zone-note">claimable this instant, any project</span>
+        <span class="now-zone-note">claimable this instant, {{if eq .Scope "global"}}in the global scope{{else if .Scope}}in {{.Scope}}{{else}}any project{{end}}</span>
         <a href="/console/tasks">All tasks {{icon "arrow-right"}}</a>
       </header>
       {{if .UpNext}}

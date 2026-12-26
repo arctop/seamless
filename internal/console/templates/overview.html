@@ -17,7 +17,7 @@
     <nav class="ov2-window-tabs" aria-label="Observation window" data-seam-query>
       {{range .Windows}}<a class="{{if .Active}}active{{end}}"{{if .Active}} aria-current="page"{{end}} href="?w={{.Key}}">{{.Label}}</a>{{end}}
     </nav>
-    {{if .Links "/console/sessions"}}<a class="ov2-observed" href="/console/sessions?w={{.Window}}" title="The sessions active in this window, as Sessions lists them"><strong>{{.SessInWindow}}</strong>session{{if ne .SessInWindow 1}}s{{end}} active</a>{{else}}<span class="ov2-observed"><strong>{{.SessInWindow}}</strong>session{{if ne .SessInWindow 1}}s{{end}} active</span>{{end}}
+    {{if .Links "/console/sessions"}}<a class="ov2-observed" href="/console/sessions?w={{.Window}}" title="The sessions with activity in this window, as Sessions lists them; the live ones are under Work in motion"><strong>{{.SessInWindow}}</strong>session{{if ne .SessInWindow 1}}s{{end}}</a>{{else}}<span class="ov2-observed"><strong>{{.SessInWindow}}</strong>session{{if ne .SessInWindow 1}}s{{end}}</span>{{end}}
     {{end}}
   </header>
 

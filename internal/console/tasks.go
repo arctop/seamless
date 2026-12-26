@@ -664,6 +664,16 @@ func (s *Service) tasksPage(ctx context.Context, q taskQuery) (tasksData, error)
 	if err != nil {
 		return tasksData{}, err
 	}
+	// The head counts the rows the list draws, and while the list keeps the
+	// plan steps out those are more than f holds: each project's count takes
+	// the same steps, so the switcher's All projects is the head.
+	steps, err := s.ownerQueueSteps(ctx, f, data, now)
+	if err != nil {
+		return tasksData{}, err
+	}
+	for slug, n := range steps {
+		counts[slug] += n
+	}
 	data.Projects = make([]taskProjectCount, 0, len(counts))
 	for slug, n := range counts {
 		data.Projects = append(data.Projects, taskProjectCount{Project: slug, Open: n})
@@ -676,6 +686,62 @@ func (s *Service) tasksPage(ctx context.Context, q taskQuery) (tasksData, error)
 		return a < b
 	})
 	return data, nil
+}
+
+// ownerQueueSteps counts, by project, the plan steps the list draws while
+// its filter keeps the plan steps out: the steps that wait on the owner,
+// which Needs you holds (needSteps), and the proposed steps (FF6).
+// store.OpenTaskCountsByProject reads under f and leaves them out, so the
+// project menu adds them: a project's count is then the head its choice
+// opens (countTaskRows' Open), and All projects is this page's head, where
+// the head once said 100 open beside the switcher's 97. data holds those
+// steps for every project while the page names none; under a project the
+// same queues are read again with the project cleared, through the
+// request's handle, by the list's own rule (taskNeed). Empty while f lists
+// the plan steps itself.
+func (s *Service) ownerQueueSteps(ctx context.Context, f store.TaskFilter, data tasksData, now time.Time) (map[string]int, error) {
+	out := map[string]int{}
+	wide := f.WithOwnerQueue()
+	if wide == f {
+		return out, nil
+	}
+	count := func(rows []taskRow, waits func(taskRow) bool) {
+		for _, r := range rows {
+			if r.Plan != "" && waits(r) {
+				out[r.Project]++
+			}
+		}
+	}
+	every := func(taskRow) bool { return true }
+	if !f.ByProject {
+		count(data.needSteps, every)
+		count(data.Proposed, every)
+		return out, nil
+	}
+	wide.ByProject, wide.Project = false, ""
+	db := s.db(ctx)
+	started, err := store.FilteredStartedTasks(ctx, db, wide)
+	if err != nil {
+		return nil, err
+	}
+	gated, err := store.FilteredGatedTasks(ctx, db, wide)
+	if err != nil {
+		return nil, err
+	}
+	gates, err := store.FilteredGateTasks(ctx, db, wide)
+	if err != nil {
+		return nil, err
+	}
+	proposed, err := store.FilteredProposedTasks(ctx, db, wide)
+	if err != nil {
+		return nil, err
+	}
+	needs := func(r taskRow) bool { return taskNeed(r, now) != "" }
+	count(taskRows(started), needs)
+	count(blockedRows(gates), needs)
+	count(blockedRows(gated), needs)
+	count(taskRows(proposed), every)
+	return out, nil
 }
 
 // --- The list (plan:console-ux-pass UX 30) ----------------------------------
@@ -1138,7 +1204,7 @@ func (s *Service) buildTaskList(ctx context.Context, data *tasksData, q taskQuer
 	if len(needs) == 1 {
 		needsPill = "needs you"
 	}
-	add(taskGroup{Key: taskGroupNeeds, Label: "Needs you", Gloss: "a gate waits on you, or a claim went stale",
+	add(taskGroup{Key: taskGroupNeeds, Label: "Needs you", Gloss: "a gate waits on you, or a claim lapsed",
 		Pill: needsPill, PillClass: "status-blocked", Rows: rows(needs, taskGroupNeeds), Total: len(needs)})
 	add(proposedGroup(rows(data.Proposed, taskGroupProposed)))
 	add(taskGroup{Key: taskGroupInProgress, Label: "In progress", Gloss: "held by a live claim",
@@ -1838,7 +1904,7 @@ type taskActions struct {
 	// gate passes its holder's claim): Mark as handled, with a note.
 	Handle bool
 	// WaitOn: an open or in-progress task no live claim holds, whose own gate
-	// is not open: Waits on someone sets one (who and what).
+	// is not open: Set a gate sets one (who and what).
 	WaitOn bool
 }
 

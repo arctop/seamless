@@ -1920,7 +1920,8 @@ the step that settles it is on its card however many wait beside it:
 <strong>Mark as handled</strong> for a gate, <strong>Approve</strong> for a plan or a lock
 declaration, <strong>Release claim</strong> for a lapsed or claimless claim. The
 first three of a kind are cards; one more card counts the rest and
-opens their list. A gate that asks a question shows it in the asking
+opens their list (for lapsed and claimless claims, the Tasks list at the
+first of them). A gate that asks a question shows it in the asking
 agent's words, with a field for your answer beside <strong>Mark as handled</strong>:
 the answer is stored as the gate's note, which the waiting agent reads.
 A gate that asks nothing says what it waits for and keeps the one-click
@@ -1962,7 +1963,8 @@ line, the list and their labels together.</p>
 </li>
 <li>
 <p><strong>Work in motion</strong> - the model <a href="#now">Now</a> draws, as one row: the plans a
-live claim holds a step of, with the agents holding them; the loose ends
+live claim holds a step of, each opening its plan's page, with the agents
+holding them; the loose ends
 (in progress, but no live agent carries them); and what an agent could claim
 next, three of each with their true counts. A task's row carries
 <a href="#tasks">its id chip</a>.</p>
@@ -2039,7 +2041,11 @@ by URL, under the level note.</p>
 <p>Live sessions are counted TTL-aware (active <em>and</em> heartbeated within the idle
 threshold, or holding a live claim), so the headline matches the Sessions
 screen rather than the raw <code>active</code> count that an idle session inflates until
-the reaper runs.</p>
+the reaper runs. The number beside the window tabs (Standard and up) is not a
+live count: it is every session updated in the window, the ones the Sessions
+screen lists for it, which the number opens, and the whole that <strong>Sessions
+reached</strong> is a part of. Only that one threshold says a session is live or
+active.</p>
 <p><code>?format=json</code> answers the page's model at every level: <code>Attention</code> is the
 needs-you list, each item with its <code>Kind</code> (a stable key: <code>access</code>, <code>held</code>,
 <code>lock-declarations</code>, <code>gates</code>, <code>gates-others</code>, <code>step-approval</code>,
@@ -2104,12 +2110,12 @@ does.</li>
 <li><strong>Plans moved in 24h</strong> - a horizontally scrolling rail of every incomplete
 plan across every project, done/in-flight progress bars and ready counts,
 headed by how many moved in the last 24 hours, cards dimmed once a plan has
-rested for 24h. Each links to its plan's page, or,
-for a plan with no narrative note in its project, to that project's Plans &amp;
-tasks tab (the Plans board for the global scope).</li>
+rested for 24h. Each links to its plan's page, a plan with no narrative
+note included.</li>
 <li><strong>Up next</strong> - the cross-project ready queue: claimable this instant, plan
 steps included, each with how many unfinished tasks wait on it, through the
-whole chain, and its id chip to copy.</li>
+whole chain, and its id chip to copy. Its heading says whose it lists: any
+project, or the project the strip narrowed the page to.</li>
 <li><strong>The wire</strong> - the freshest business events, filtered by the project strip.</li>
 </ul>
 <p>Everything links onward - sessions, tasks, plans, projects, events - and the
@@ -2896,8 +2902,13 @@ from the console's, and its source only when it was not a normal startup.</p>
 <a href="#momentum">capture calendar</a> opens)
 lists the sessions started on that day, whatever the window. While the
 <a href="#diary">Diary</a> is on, its heading carries <strong>Open in Diary</strong>, that day's page.</p>
-<p>A session's page is the workspace: its findings (rendered), its event
-timeline as interaction rows, per-session counts over the events the timeline
+<p>A session's page is the workspace: its first prompt under its name (the
+line its row in the list is titled by, shown whatever titles the row), the
+mishaps it reported when it ended (each with its type and its text as
+<a href="#mishaps">Mishaps</a> reads a report, opening its event; no card when it
+reported none; <code>prompt</code> and <code>mishaps</code> in the page's JSON), its findings
+(rendered), its event
+timeline as interaction rows, newest first, per-session counts over the events the timeline
 holds (tool calls, memory reads and writes, items injected, and
 read-after-inject), the tasks it currently claims with their lease countdowns,
 and what it did: <strong>Tasks moved</strong> (each task it created, claimed, released,
@@ -3092,7 +3103,8 @@ Plans › <code>plan:&lt;slug&gt;</code>, or project › Tasks, each a link.</li
 with copy and the star, and the actions where the eye starts: <strong>Edit in
 editor</strong> and <strong>Archive</strong> for a memory, <strong>Edit in editor</strong> and <strong>Delete</strong>
 for a note, and for a task the actions its reader offers (<strong>Mark done</strong>,
-<strong>Waits on someone</strong>, <strong>Drop</strong>, <strong>Reopen</strong>, <strong>Release claim</strong>). Every action
+<strong>Set a gate</strong>, which opens the <strong>Waits on someone</strong> form, <strong>Drop</strong>,
+<strong>Reopen</strong>, <strong>Release claim</strong>). Every action
 returns to this page with the list's state kept. A deleted note has no page
 left, so Delete returns to the way back.</li>
 <li><strong>The lead and the facts</strong>: the description, then one line of facts. A
@@ -3337,7 +3349,9 @@ What you typed in an answer field stays there while the page updates, and
 when another action lands on the same page.</p>
 <p>The URL holds the filters, so a link keeps them: <code>?project=&lt;slug&gt;</code> (<code>global</code>
 for the global scope; the project switcher, the same one as on
-<a href="#memories">Memories</a>, lists the projects with open tasks and their counts),
+<a href="#memories">Memories</a>, lists the projects with open tasks and their counts:
+each count is the head's <strong>N open</strong> its choice shows, so <strong>All projects</strong> is
+the head's number),
 <code>?plan=&lt;slug&gt;</code> (one plan's steps; <code>plan:&lt;slug&gt;</code> works too), <code>?q=&lt;text&gt;</code>
 (title, body or id; a pasted short id finds its task), <code>?steps=1</code> (plan steps
 too), <code>?ready=all</code> (every ready task), <code>?closed=all</code> (every closed task, 25 to
@@ -3352,7 +3366,8 @@ lapsed claims and unclaimed starts are counted apart, and waiting on people is
 the gates and the steps they hold together. <code>counts.open</code>, the head's <strong>N open</strong>,
 is every unfinished row the list draws, so it also counts the plan steps that
 wait on you, which Needs you draws while plan steps are toggled off, and the
-proposed tasks (<code>counts.proposed</code>). It adds the list's <code>needsYou</code>
+proposed tasks (<code>counts.proposed</code>); each entry of <code>projects</code> counts the same
+rows for its project, so they add up to it. It adds the list's <code>needsYou</code>
 (the Needs you group, in its order) and <code>closedRecent</code> (how many tasks closed
 in the last 7 days).</p>
 <p>A task's own page and the panel carry the task's body, claim and lease state,

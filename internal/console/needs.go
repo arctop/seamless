@@ -693,11 +693,13 @@ func (s *Service) needPlanApprovals(ctx context.Context, next string) []attnCard
 // own card. Neither has a live holder to interrupt, so the release takes no
 // confirm, Now's rule; a live claim whose holder went quiet is not an item.
 // The rest of a group is on the Tasks list, which every level offers and
-// where Needs you holds each with its Release claim. A step whose own gate
-// waits on the owner (gated, from needOpenGates) is a gate item and no claim
-// here: it is counted once.
+// where Needs you holds each with its Release claim: the group's link lands
+// there on the first of its claims (claimsAt), not at the list's top. A step
+// whose own gate waits on the owner (gated, from needOpenGates) is a gate
+// item and no claim here: it is counted once.
 func needClaims(loose []nowLooseVM, gated map[string]bool, next string) []attnCard {
 	var lapsed, claimless []attnCard
+	var lapsedEnds, claimlessEnds []nowLooseVM
 	for _, l := range loose {
 		if gated[l.ID] {
 			continue
@@ -720,10 +722,10 @@ func needClaims(loose []nowLooseVM, gated map[string]bool, next string) []attnCa
 			if l.Holder != "" {
 				item.Sub += " · claimed by " + l.Holder
 			}
-			lapsed = append(lapsed, item)
+			lapsed, lapsedEnds = append(lapsed, item), append(lapsedEnds, l)
 		case "claimless":
 			item.Sub = "in progress with no claim"
-			claimless = append(claimless, item)
+			claimless, claimlessEnds = append(claimless, item), append(claimlessEnds, l)
 		}
 	}
 	var out []attnCard
@@ -732,7 +734,7 @@ func needClaims(loose []nowLooseVM, gated map[string]bool, next string) []attnCa
 			Kind: needLapsed, Sev: "danger", Icon: "timer",
 			Title: plural(len(lapsed), "claim lapsed", "claims lapsed"),
 			Sub:   "their holders' leases ran out mid-task: release them, or let an agent reclaim them",
-			Href:  "/console/tasks",
+			Href:  claimsAt(lapsedEnds),
 		}, lapsed))
 	}
 	if len(claimless) > 0 {
@@ -740,10 +742,23 @@ func needClaims(loose []nowLooseVM, gated map[string]bool, next string) []attnCa
 			Kind: needUnclaimed, Sev: "warn", Icon: "timer",
 			Title: plural(len(claimless), "task in progress with no claim", "tasks in progress with no claim"),
 			Sub:   "marked in progress without a claim: release them so an agent can take them",
-			Href:  "/console/tasks",
+			Href:  claimsAt(claimlessEnds),
 		}, claimless))
 	}
 	return out
+}
+
+// claimsAt is the Tasks list at the first of ends' claims as its Needs you
+// draws them: a part's claims oldest-created first, ties by id, under the
+// list's default sort (sortTaskRowsOldest), each row under its task's id
+// (tasks.html's tl-<id>). The list leads Needs you with the gates, so a link
+// to its top showed none of the claims while many gates waited. ends holds
+// at least one.
+func claimsAt(ends []nowLooseVM) string {
+	first := slices.MinFunc(ends, func(a, b nowLooseVM) int {
+		return cmp.Or(a.Created.Compare(b.Created), cmp.Compare(a.ID, b.ID))
+	})
+	return "/console/tasks#tl-" + url.PathEscape(first.ID)
 }
 
 // needMishapReview is the agent-reported mishaps since the owner last marked

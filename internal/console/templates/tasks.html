@@ -220,7 +220,7 @@
 
 {{define "item-actions"}}{{with .Task}}{{template "task-actions" .}}
         {{- if .Actions.WaitOn}}
-        <a class="ract" href="#item-wait" data-open-wait title="Say who must act and what must happen">{{icon "clock"}}Waits on someone&hellip;</a>
+        <a class="ract" href="#item-wait" data-open-wait title="Say who must act and what must happen">{{icon "clock"}}Set a gate&hellip;</a>
         {{- end}}
 {{end}}{{end}}
 

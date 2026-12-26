@@ -7,10 +7,16 @@ package console
 // its time"). Here a block's width IS its wall clock.
 
 import (
+	"context"
 	"fmt"
 	"html/template"
+	"slices"
 	"strings"
 	"time"
+
+	"github.com/arctop/seamless/internal/core"
+	"github.com/arctop/seamless/internal/diary"
+	"github.com/arctop/seamless/internal/store"
 )
 
 const (
@@ -216,4 +222,72 @@ func ptlTrack(t sessionTimeline) template.HTML {
 	}
 	b.WriteString(`</div>`)
 	return template.HTML(b.String())
+}
+
+// --- What the session said (plan:console-next G3) ---------------------------
+//
+// A session's page also says what the session was asked and what it reported
+// going wrong: its first prompt, the line its row in the Sessions list is
+// titled by, and the mishaps it reported when it ended. Neither is a row of
+// the interaction feed, so the page once showed neither.
+
+// sessMishapVM is a mishap the session reported at session_end, from its own
+// agent.mishap event, as the Mishaps screen reads a report: its type ("" for
+// one that names none), who it is about when the session relayed it for
+// another agent, and its text with the type prefix taken off.
+type sessMishapVM struct {
+	ID          string    `json:"id"`
+	When        time.Time `json:"ts"`
+	Type        string    `json:"type,omitempty"`
+	Attribution string    `json:"attribution,omitempty"`
+	Text        string    `json:"text"`
+}
+
+// sessionMishapsShown is how many of a session's reports its page lists: its
+// latest, in the order it reported them.
+const sessionMishapsShown = 50
+
+// sessionPrompt is a session's first prompt as the Sessions list shows one
+// (sessionHeadlines): its first line with words, markdown stripped, cut on a
+// word (diary.FirstLine), read through the request's handle, so a locked
+// project's prompt is absent. The page shows it whatever titles the row: a
+// session that holds a task or wrote findings was asked something too. ""
+// for a session with no prompt recorded. A read that fails costs the line,
+// never the page.
+func (s *Service) sessionPrompt(ctx context.Context, id string) string {
+	prompts, err := store.SessionFirstPrompts(ctx, s.db(ctx), []string{id})
+	if err != nil {
+		s.logger.Warn("console: session first prompt", "session", id, "error", err)
+		return ""
+	}
+	return diary.FirstLine(prompts[id])
+}
+
+// sessionMishaps is the mishaps a session reported, oldest first, from its
+// own agent.mishap events through the request's event log: a read of that
+// kind alone, because a session reports at its end, past the first events a
+// long session's timeline holds. A type outside the vocabulary reads as none,
+// and so does the attribution its prefix carried (store's decodeMishap). A
+// read that fails costs the card, never the page.
+func (s *Service) sessionMishaps(ctx context.Context, id string) []sessMishapVM {
+	if s.cfg.Events == nil {
+		return nil
+	}
+	evs, err := s.eventLog(ctx).LatestBySession(ctx, id, []core.EventKind{core.EventAgentMishap}, sessionMishapsShown)
+	if err != nil {
+		s.logger.Warn("console: session mishaps", "session", id, "error", err)
+		return nil
+	}
+	out := make([]sessMishapVM, 0, len(evs))
+	for _, e := range slices.Backward(evs) {
+		m := sessMishapVM{ID: e.ID, When: e.TS}
+		if typ, _ := e.Payload["type"].(string); core.MishapType(typ).Valid() {
+			m.Type = typ
+			m.Attribution, _ = e.Payload["attribution"].(string)
+		}
+		description, _ := e.Payload["description"].(string)
+		m.Text = core.MishapText(description, core.MishapType(m.Type))
+		out = append(out, m)
+	}
+	return out
 }

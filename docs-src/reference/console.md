@@ -789,7 +789,8 @@ then whether stored knowledge is reaching your agents. Top to bottom:
     **Mark as handled** for a gate, **Approve** for a plan or a lock
     declaration, **Release claim** for a lapsed or claimless claim. The
     first three of a kind are cards; one more card counts the rest and
-    opens their list. A gate that asks a question shows it in the asking
+    opens their list (for lapsed and claimless claims, the Tasks list at the
+    first of them). A gate that asks a question shows it in the asking
     agent's words, with a field for your answer beside **Mark as handled**:
     the answer is stored as the gate's note, which the waiting agent reads.
     A gate that asks nothing says what it waits for and keeps the one-click
@@ -825,7 +826,8 @@ then whether stored knowledge is reaching your agents. Top to bottom:
   those memories, the line says how many. Changing the setting moves the
   line, the list and their labels together.
 - **Work in motion** - the model [Now](#now) draws, as one row: the plans a
-  live claim holds a step of, with the agents holding them; the loose ends
+  live claim holds a step of, each opening its plan's page, with the agents
+  holding them; the loose ends
   (in progress, but no live agent carries them); and what an agent could claim
   next, three of each with their true counts. A task's row carries
   [its id chip](#tasks).
@@ -894,7 +896,11 @@ by URL, under the level note.
 Live sessions are counted TTL-aware (active *and* heartbeated within the idle
 threshold, or holding a live claim), so the headline matches the Sessions
 screen rather than the raw `active` count that an idle session inflates until
-the reaper runs.
+the reaper runs. The number beside the window tabs (Standard and up) is not a
+live count: it is every session updated in the window, the ones the Sessions
+screen lists for it, which the number opens, and the whole that **Sessions
+reached** is a part of. Only that one threshold says a session is live or
+active.
 
 `?format=json` answers the page's model at every level: `Attention` is the
 needs-you list, each item with its `Kind` (a stable key: `access`, `held`,
@@ -965,12 +971,12 @@ Top to bottom:
 - **Plans moved in 24h** - a horizontally scrolling rail of every incomplete
   plan across every project, done/in-flight progress bars and ready counts,
   headed by how many moved in the last 24 hours, cards dimmed once a plan has
-  rested for 24h. Each links to its plan's page, or,
-  for a plan with no narrative note in its project, to that project's Plans &
-  tasks tab (the Plans board for the global scope).
+  rested for 24h. Each links to its plan's page, a plan with no narrative
+  note included.
 - **Up next** - the cross-project ready queue: claimable this instant, plan
   steps included, each with how many unfinished tasks wait on it, through the
-  whole chain, and its id chip to copy.
+  whole chain, and its id chip to copy. Its heading says whose it lists: any
+  project, or the project the strip narrowed the page to.
 - **The wire** - the freshest business events, filtered by the project strip.
 
 Everything links onward - sessions, tasks, plans, projects, events - and the
@@ -1672,8 +1678,13 @@ A day view (`?day=YYYY-MM-DD`, what a click on the
 lists the sessions started on that day, whatever the window. While the
 [Diary](#diary) is on, its heading carries **Open in Diary**, that day's page.
 
-A session's page is the workspace: its findings (rendered), its event
-timeline as interaction rows, per-session counts over the events the timeline
+A session's page is the workspace: its first prompt under its name (the
+line its row in the list is titled by, shown whatever titles the row), the
+mishaps it reported when it ended (each with its type and its text as
+[Mishaps](#mishaps) reads a report, opening its event; no card when it
+reported none; `prompt` and `mishaps` in the page's JSON), its findings
+(rendered), its event
+timeline as interaction rows, newest first, per-session counts over the events the timeline
 holds (tool calls, memory reads and writes, items injected, and
 read-after-inject), the tasks it currently claims with their lease countdowns,
 and what it did: **Tasks moved** (each task it created, claimed, released,
@@ -1885,7 +1896,8 @@ Every item reads the same way:
   with copy and the star, and the actions where the eye starts: **Edit in
   editor** and **Archive** for a memory, **Edit in editor** and **Delete**
   for a note, and for a task the actions its reader offers (**Mark done**,
-  **Waits on someone**, **Drop**, **Reopen**, **Release claim**). Every action
+  **Set a gate**, which opens the **Waits on someone** form, **Drop**,
+  **Reopen**, **Release claim**). Every action
   returns to this page with the list's state kept. A deleted note has no page
   left, so Delete returns to the way back.
 - **The lead and the facts**: the description, then one line of facts. A
@@ -2153,7 +2165,9 @@ when another action lands on the same page.
 
 The URL holds the filters, so a link keeps them: `?project=<slug>` (`global`
 for the global scope; the project switcher, the same one as on
-[Memories](#memories), lists the projects with open tasks and their counts),
+[Memories](#memories), lists the projects with open tasks and their counts:
+each count is the head's **N open** its choice shows, so **All projects** is
+the head's number),
 `?plan=<slug>` (one plan's steps; `plan:<slug>` works too), `?q=<text>`
 (title, body or id; a pasted short id finds its task), `?steps=1` (plan steps
 too), `?ready=all` (every ready task), `?closed=all` (every closed task, 25 to
@@ -2168,7 +2182,8 @@ lapsed claims and unclaimed starts are counted apart, and waiting on people is
 the gates and the steps they hold together. `counts.open`, the head's **N open**,
 is every unfinished row the list draws, so it also counts the plan steps that
 wait on you, which Needs you draws while plan steps are toggled off, and the
-proposed tasks (`counts.proposed`). It adds the list's `needsYou`
+proposed tasks (`counts.proposed`); each entry of `projects` counts the same
+rows for its project, so they add up to it. It adds the list's `needsYou`
 (the Needs you group, in its order) and `closedRecent` (how many tasks closed
 in the last 7 days).
 
