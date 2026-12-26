@@ -178,61 +178,6 @@ func proposedGroup(rows []taskListRow) taskGroup {
 		Pill:  "proposed", PillClass: "status-blocked", Rows: rows, Total: len(rows)}
 }
 
-// proposedSteps counts the proposed tasks waiting for the owner's approval,
-// through the request's handle, and the plans they sit in (in order, "" for
-// a task outside a plan, with each plan's project): the Overview's item and
-// the Plans badge count it alike.
-func (s *Service) proposedSteps(ctx context.Context) ([]core.Task, error) {
-	return store.AllProposedTasks(ctx, s.db(ctx))
-}
-
-// needProposedSteps is the Overview's item for the proposed tasks waiting for
-// the owner's approval, while family fences are on: the Tasks badge counts the
-// same read (navCounts). Approving one is read first, so the item links to
-// the one plan they sit in (its proposals panel), or else to the Tasks list's
-// Waiting for your approval.
-func (s *Service) needProposedSteps(ctx context.Context) []attnCard {
-	if !s.familiesOn(ctx) {
-		return nil
-	}
-	tasks, err := s.proposedSteps(ctx)
-	if err != nil {
-		s.logger.Warn("console: proposed tasks for the needs strip", "error", err)
-		return nil
-	}
-	if len(tasks) == 0 {
-		return nil
-	}
-	type planAt struct{ project, plan string }
-	var (
-		plansIn []planAt
-		names   []string
-	)
-	for _, t := range tasks {
-		pa := planAt{t.ProjectSlug, t.PlanSlug}
-		if !slices.Contains(plansIn, pa) {
-			plansIn = append(plansIn, pa)
-		}
-		name := "a task outside a plan"
-		if t.PlanSlug != "" {
-			name = "plan:" + t.PlanSlug
-		}
-		if !slices.Contains(names, name) {
-			names = append(names, name)
-		}
-	}
-	card := attnCard{
-		Kind: needStepApproval, Sev: "warn", Icon: "list-checks", Count: len(tasks), Blocking: true,
-		Title: plural(len(tasks), "proposed task waits for your approval", "proposed tasks wait for your approval"),
-		Sub:   "in " + approval.JoinAnd(names),
-		Href:  "/console/tasks#" + taskGroupID(taskGroupProposed),
-	}
-	if len(plansIn) == 1 && plansIn[0].plan != "" {
-		card.Href = planHref(plansIn[0].project, plansIn[0].plan) + "#proposals"
-	}
-	return []attnCard{card}
-}
-
 // approvalSelection reads the tasks an approval names and the hash the page
 // showed for each: only=<id> (a row's own Approve), else every approve=<id>
 // (the batch's selection), each with hash.<id> exactly once.

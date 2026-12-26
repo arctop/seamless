@@ -123,47 +123,9 @@ func (s *Service) warrantRoute(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-// warrantsAwaiting counts the warrants waiting for the owner's signature
-// through db (the request's handle): the sidebar's Warrants badge and the
-// Overview's warrant-signature item both read it. Its predicate
-// (store.Warrant.AwaitsSignature, the queue's own) and its read
-// (store.WarrantsAwaitingSignature) are the owner briefing's WARRANTS line's
-// too.
-func warrantsAwaiting(ctx context.Context, db *sql.DB, now time.Time) (int, error) {
-	rows, err := store.WarrantsAwaitingSignature(ctx, db, now)
-	return len(rows), err
-}
-
 // needWarrantSignature is the Overview's item kind for the warrants waiting
 // for the owner's signature (needs.go's kinds).
 const needWarrantSignature = "warrant-signature"
-
-// needWarrantSignatures is the Overview's item for the warrants waiting for
-// the owner's signature, while the Warrants screen is offered: the sidebar's
-// Warrants badge counts the same read (warrantsAwaiting, over
-// store.Warrant.AwaitsSignature) through the same handle, so a locked project's warrants
-// are absent from both. Signing is a ceremony on a warrant's (or a batch's)
-// own page, so the item links to the queue's waiting group and acts on
-// nothing: its requester waits until then.
-func (s *Service) needWarrantSignatures(ctx context.Context, now time.Time) []attnCard {
-	if !s.warrantsOn(s.effectiveFeatures(ctx)) {
-		return nil
-	}
-	n, err := warrantsAwaiting(ctx, s.db(ctx), now)
-	if err != nil {
-		s.logger.Warn("console: warrants for the needs strip", "error", err)
-		return nil
-	}
-	if n == 0 {
-		return nil
-	}
-	return []attnCard{{
-		Kind: needWarrantSignature, Sev: "warn", Icon: "shield-check", Count: n, Blocking: true,
-		Title: plural(n, "warrant waits for your signature", "warrants wait for your signature"),
-		Sub:   "an executor acts only once you sign · or decline it",
-		Href:  warrantsPath + "#awaiting",
-	}}
-}
 
 // ---------------------------------------------------------------------------
 // The queue

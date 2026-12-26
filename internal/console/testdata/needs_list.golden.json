@@ -1,0 +1,164 @@
+{
+  "count": 4,
+  "items": [
+    {
+      "id": "gates:01NIGATE00000000000000000A",
+      "kind": "gates",
+      "thing": "01NIGATE00000000000000000A",
+      "project": "example-ops",
+      "blocks": true,
+      "since": "2026-12-01T03:00:00Z",
+      "asker": {
+        "name": "test"
+      },
+      "title": "Storage maintenance window",
+      "question": {
+        "name": "question",
+        "value": "Saturday night or Sunday morning?",
+        "words": true
+      },
+      "evidence": [
+        {
+          "name": "who",
+          "value": "owner"
+        },
+        {
+          "name": "what",
+          "value": "approve the window"
+        },
+        {
+          "name": "status",
+          "value": "open"
+        },
+        {
+          "name": "plan",
+          "value": "storage"
+        },
+        {
+          "name": "holds_count",
+          "value": "1"
+        },
+        {
+          "name": "holds",
+          "values": [
+            "Resize the volume"
+          ]
+        }
+      ],
+      "decisions": [
+        {
+          "name": "clear",
+          "proof": "hands",
+          "over": "the gate's mark",
+          "takes": [
+            "note"
+          ]
+        }
+      ],
+      "mark": "ae23f5c47378",
+      "hash": "sha256:6a093ea4d6a9263f76124b1de88e1926b2bf58c097556dd00a799d9e1cac1f9e",
+      "screen": "/console/tasks/01NIGATE00000000000000000A",
+      "posts": {
+        "clear": "/console/tasks/01NIGATE00000000000000000A/gate/clear"
+      }
+    },
+    {
+      "id": "plan-approval:01NIPLAN00000000000000000E",
+      "kind": "plan-approval",
+      "thing": "01NIPLAN00000000000000000E",
+      "project": "example-ops",
+      "blocks": true,
+      "since": "2026-12-01T09:00:00Z",
+      "asker": {},
+      "title": "plan:rate-limits",
+      "evidence": [
+        {
+          "name": "plan",
+          "value": "rate-limits"
+        },
+        {
+          "name": "note",
+          "value": "Plan rate-limits"
+        },
+        {
+          "name": "opening",
+          "value": "Limit each key to 60 requests a minute.",
+          "words": true
+        },
+        {
+          "name": "sum",
+          "value": "h"
+        }
+      ],
+      "decisions": [
+        {
+          "name": "approve",
+          "proof": "none"
+        }
+      ],
+      "hash": "sha256:59ce1c18173b66084f38133c6a5bc06e440d84c6081ed535894763a1997b3c66",
+      "screen": "/console/plans/rate-limits?project=example-ops",
+      "posts": {
+        "approve": "/console/plans/rate-limits/approve?project=example-ops"
+      }
+    },
+    {
+      "id": "claims-lapsed:01NILAPSED000000000000000C",
+      "kind": "claims-lapsed",
+      "thing": "01NILAPSED000000000000000C",
+      "project": "example-ops",
+      "blocks": true,
+      "since": "2026-12-01T05:00:00Z",
+      "asker": {
+        "session": "01NISESSION0000000000000AA",
+        "name": "cc/ni-holder"
+      },
+      "title": "Tune the index",
+      "evidence": [
+        {
+          "name": "created",
+          "at": "2026-12-01T04:00:00Z"
+        }
+      ],
+      "decisions": [
+        {
+          "name": "release",
+          "proof": "none"
+        }
+      ],
+      "hash": "sha256:884d2facad14907c79c66f2f076f01f99f30c485cc126fe354089cc88f5f4692",
+      "screen": "/console/tasks/01NILAPSED000000000000000C",
+      "posts": {
+        "release": "/console/tasks/01NILAPSED000000000000000C/release"
+      }
+    },
+    {
+      "id": "claims-unclaimed:01NICLAIMLESS000000000000D",
+      "kind": "claims-unclaimed",
+      "thing": "01NICLAIMLESS000000000000D",
+      "project": "example-ops",
+      "blocks": true,
+      "since": "2026-12-01T07:00:00Z",
+      "asker": {},
+      "title": "Write the runbook",
+      "evidence": [
+        {
+          "name": "created",
+          "at": "2026-12-01T06:00:00Z"
+        }
+      ],
+      "decisions": [
+        {
+          "name": "release",
+          "proof": "none"
+        }
+      ],
+      "hash": "sha256:760f68afc9ce36c2b2deaa2466d6a4ef935ec36c4e3f41bb7e401d5532e89b73",
+      "screen": "/console/tasks/01NICLAIMLESS000000000000D",
+      "posts": {
+        "release": "/console/tasks/01NICLAIMLESS000000000000D/release"
+      }
+    }
+  ]
+}
+

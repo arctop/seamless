@@ -1,0 +1,77 @@
+{
+  "id": "gates:01NIGATE00000000000000000A",
+  "kind": "gates",
+  "thing": "01NIGATE00000000000000000A",
+  "project": "example-ops",
+  "blocks": true,
+  "since": "2026-12-01T03:00:00Z",
+  "asker": {
+    "name": "test"
+  },
+  "title": "Storage maintenance window",
+  "question": {
+    "name": "question",
+    "value": "Saturday night or Sunday morning?",
+    "words": true
+  },
+  "evidence": [
+    {
+      "name": "who",
+      "value": "owner"
+    },
+    {
+      "name": "what",
+      "value": "approve the window"
+    },
+    {
+      "name": "status",
+      "value": "open"
+    },
+    {
+      "name": "plan",
+      "value": "storage"
+    },
+    {
+      "name": "holds_count",
+      "value": "1"
+    },
+    {
+      "name": "holds",
+      "values": [
+        "Resize the volume"
+      ]
+    }
+  ],
+  "decisions": [
+    {
+      "name": "clear",
+      "proof": "hands",
+      "over": "the gate's mark",
+      "takes": [
+        "note"
+      ]
+    }
+  ],
+  "detail": [
+    {
+      "name": "holds",
+      "values": [
+        "Resize the volume"
+      ]
+    },
+    {
+      "name": "chain",
+      "values": [
+        "open Resize the volume"
+      ],
+      "live": true
+    }
+  ],
+  "mark": "ae23f5c47378",
+  "hash": "sha256:6a093ea4d6a9263f76124b1de88e1926b2bf58c097556dd00a799d9e1cac1f9e",
+  "screen": "/console/tasks/01NIGATE00000000000000000A",
+  "posts": {
+    "clear": "/console/tasks/01NIGATE00000000000000000A/gate/clear"
+  }
+}
+

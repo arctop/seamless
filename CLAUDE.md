@@ -107,6 +107,13 @@ internal/ownerneeds/ what waits on the owner: the predicates (GateOpen, Reason,
                    LooseClaim, PlanAwaits) and the count by kind, once for the
                    console's badges and tab title and for the briefing's NEEDS
                    YOU line. A leaf: imports neither the console nor retrieve
+internal/needs/    the one model of what waits on the owner, as items: a stable
+                   id, kind, who asks, since when, whether it blocks, the
+                   evidence, the decisions with the proof each takes, and a
+                   content hash (RFC 8785, the jcs package). URL-free: the
+                   console maps an item to its screen and form (needs_items.go)
+                   and answers GET /console/needs. Reads ownerneeds' predicates;
+                   a test holds its blocking items equal to ownerneeds' count
 internal/retrieve/ briefing assembler, prompt-context matcher, recall (RRF),
                    console search                                          [P2/P4]
 internal/lifecycle/ supersession, archival, provenance                     [P3]

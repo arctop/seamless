@@ -408,6 +408,10 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("GET /console/signin/state", s.auth(s.signInStateJSON))
 
 	handle("GET /console/{$}", s.auth(s.overview))
+	// What waits on the owner, as items (needs_items.go): the list and one
+	// item, in JSON, read like every console page.
+	handle("GET "+needsPath, s.auth(s.needsList))
+	handle("GET "+needsPath+"/{id}", s.auth(s.needsOne))
 	handle("GET /console/now", s.auth(s.nowPage))
 	handle("GET /console/since", s.auth(s.sinceDigest))
 	// Caught up moves the owner's last-seen stamp, the one every browser
@@ -1727,7 +1731,7 @@ func sumValues(m map[string]int) int {
 // what the Overview's matching needs cards count (needs.go: needBadges names
 // each queue's kinds, needTendBadges each housekeeping size's), from the same
 // rows and through the same predicates (ownerGateOpen, looseClaim,
-// planAwaitsApproval, unreviewedMishaps), without building the cards: the
+// ownerneeds.PlanAwaits, unreviewedMishaps), without building the cards: the
 // sidebar is drawn on every page and every live refresh. So the queues add up
 // to the Overview's head. The Tasks badge is the sum of four kinds: the gates
 // waiting on the owner, the lapsed claims, the claimless starts and, under
@@ -1788,7 +1792,7 @@ func (s *Service) ownerQueues(feats config.Features) ownerneeds.Sources {
 }
 
 // ownerGateOpen reports whether t waits on the owner as the Overview's "gates
-// wait on you" item counts it (needOpenGates): ownerneeds.GateOpen, which the
+// wait on you" item counts it (needGateCards): ownerneeds.GateOpen, which the
 // owner's briefings count by too.
 func ownerGateOpen(t core.Task) bool { return ownerneeds.GateOpen(t) }
 
@@ -1801,7 +1805,7 @@ const (
 
 // ownerNeed says why t waits on the owner, once (ownerneeds.Reason): the gate
 // on the owner first, else its loose claim, else "". The strip
-// (needOpenGates, needClaims), the Tasks badge (navCounts) and the Tasks
+// (needGateCards, needClaims), the Tasks badge (navCounts) and the Tasks
 // list's Needs you (taskNeed) all take a task this way, so the head stays the
 // queue badges added up.
 func ownerNeed(t core.Task, now time.Time) string { return ownerneeds.Reason(t, now) }
@@ -1811,10 +1815,6 @@ func ownerNeed(t core.Task, now time.Time) string { return ownerneeds.Reason(t, 
 // progress whose own gate waits on the owner can still name a loose claim
 // here, as Now lists it; what counts takes it as the gate alone (ownerNeed).
 func looseClaim(t core.Task, now time.Time) string { return ownerneeds.LooseClaim(t, now) }
-
-// planAwaitsApproval reports whether a captured plan waits on the owner's
-// approval, as the Overview's plan item counts it (needPlanApprovals).
-func planAwaitsApproval(n core.Note) bool { return ownerneeds.PlanAwaits(n) }
 
 // navCounts are the sidebar badge numbers. Every one but Labs and Trials is a
 // registry badge (screens.go's count maps the names); those two are no
