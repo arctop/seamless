@@ -1471,11 +1471,15 @@ sparks, numbers render at their value). Nothing loops: between events every
 screen holds still, so a console left open draws next to nothing while the
 fleet is idle.</p>
 <h3 id="after-an-upgrade">After an upgrade</h3>
-<p>Every page links its stylesheet and scripts by their version, a digest of the
+<p>Every page links its stylesheets and scripts by their version, a digest of the
 file this build serves (<code>/console/static/console.css?v=...</code>). The browser
 keeps each one until a build changes it, so the first page load after an
-upgrade uses the new stylesheet and scripts, and loads after that fetch none
-of them again. A static file asked for without its version, such as the
+upgrade uses the new stylesheets and scripts, and loads after that fetch none
+of them again. A page links two stylesheets at most: the one every page shares
+and, where the screen has rules of its own, that screen's
+(<code>/console/static/screen-now.css</code>). The icons are one file too
+(<code>/console/static/icons.svg</code>), which a page names once per icon and the
+browser fetches once. A static file asked for without its version, such as the
 worker's import of <code>browserkey.js</code>, is checked with the daemon on each use.</p>
 <p>A tab left open across an upgrade keeps the stylesheet and scripts it loaded
 first while its views update in place. When the daemon now serves different

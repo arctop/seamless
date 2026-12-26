@@ -19,6 +19,8 @@ func cssRules(t *testing.T) []cssRule {
 	t.Helper()
 	cssRulesOnce.Do(func() {
 		css := regexp.MustCompile(`(?s)/\*.*?\*/`).ReplaceAllString(string(consoleCSS), "")
+		// The layer order is a statement, not a rule: it would join the next rule's selector.
+		css = regexp.MustCompile(`@layer [^{;]*;`).ReplaceAllString(css, "")
 		for _, m := range regexp.MustCompile(`([^{}]*)\{([^{}]*)\}`).FindAllStringSubmatch(css, -1) {
 			cssRulesRead = append(cssRulesRead, cssRule{strings.Join(strings.Fields(m[1]), " "), m[2]})
 		}

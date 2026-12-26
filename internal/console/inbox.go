@@ -53,9 +53,6 @@ import (
 	"github.com/arctop/seamless/internal/store"
 )
 
-//go:embed static/screen-home.css
-var screenHomeCSS []byte
-
 //go:embed static/inbox.js
 var inboxJS []byte
 

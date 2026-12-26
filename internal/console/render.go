@@ -22,9 +22,6 @@ import (
 //go:embed templates
 var templateFS embed.FS
 
-//go:embed static/console.css
-var consoleCSS []byte
-
 //go:embed static/interactions.js
 var interactionsJS []byte
 

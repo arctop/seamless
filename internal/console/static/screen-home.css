@@ -1,3 +1,4 @@
+@layer tokens, legacy, kit, screen;
 @layer screen {
 /* Home (templates/inbox.html): the queue, decided in place. The frame is the
    library's (.lib-layout, .lib-rail, .rail-item, .reader-sheet) and the rows
@@ -10,7 +11,6 @@
 .home-new { color: var(--role-wait); font-weight: 600; letter-spacing: 0; text-transform: none; }
 .home-new button { margin-left: 6px; padding: 0; border: 0; color: inherit; background: none; font: inherit; text-decoration: underline; cursor: pointer; }
 .home-row.is-gone .gr-title { color: var(--faint); text-decoration: line-through; }
-.home-row[data-sev="danger"] .gr-icon { color: var(--role-broken); background: var(--role-broken-soft); }
 
 /* The title beside its icon, as the Gardener's sheet draws it. */
 .home-sheet .reader-title { display: flex; align-items: center; gap: 11px; }

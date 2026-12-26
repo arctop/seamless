@@ -668,11 +668,15 @@ fleet is idle.
 
 ### After an upgrade {#after-an-upgrade}
 
-Every page links its stylesheet and scripts by their version, a digest of the
+Every page links its stylesheets and scripts by their version, a digest of the
 file this build serves (`/console/static/console.css?v=...`). The browser
 keeps each one until a build changes it, so the first page load after an
-upgrade uses the new stylesheet and scripts, and loads after that fetch none
-of them again. A static file asked for without its version, such as the
+upgrade uses the new stylesheets and scripts, and loads after that fetch none
+of them again. A page links two stylesheets at most: the one every page shares
+and, where the screen has rules of its own, that screen's
+(`/console/static/screen-now.css`). The icons are one file too
+(`/console/static/icons.svg`), which a page names once per icon and the
+browser fetches once. A static file asked for without its version, such as the
 worker's import of `browserkey.js`, is checked with the daemon on each use.
 
 A tab left open across an upgrade keeps the stylesheet and scripts it loaded

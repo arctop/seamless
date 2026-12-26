@@ -35,25 +35,25 @@ const (
 	// The stylesheets the layout links, so every page loads them before it
 	// can paint. One file today; a stylesheet per screen would leave the
 	// core's share here.
-	budgetShellStylesheetBytes = 801_190
+	budgetShellStylesheetBytes = 591_344
 	// The scripts the layout links on every page (nine of them today), page
 	// scripts such as the sky's and the orrery's left out.
-	budgetShellScriptBytes = 323_753
+	budgetShellScriptBytes = 324_953
 	// The scripts the layout carries inline: sent again with every document,
 	// and never cached.
 	budgetShellInlineScriptBytes = 493
 	// Every .css file under static/.
-	budgetStylesheetBytes = 811_391
+	budgetStylesheetBytes = 818_184
 	// Every .js file under static/, the service worker and the page scripts
 	// included.
-	budgetScriptBytes = 708_595
+	budgetScriptBytes = 709_795
 	// The font files under static/ (.woff2, .woff, .ttf, .otf). They have a
 	// ceiling of their own and count in no other: a face is fetched once,
 	// when text first uses it, and a third of a megabyte that never changes
 	// would hide the stylesheet's and the scripts' growth.
 	budgetFontBytes = 358_772
 	// Everything else under static/: the favicon, a license text.
-	budgetOtherStaticBytes = 927
+	budgetOtherStaticBytes = 22_437
 )
 
 // The pages (TestBudgetPages). Each row is a screen's first response as
@@ -99,26 +99,26 @@ var budgetPageDrift = map[string]int{
 // tree from 00:30 to about 16:00 UTC. The all-time view lists the cap's 200
 // rows at any hour.
 var budgetPages = []budgetPage{
-	{"the bare shell", budgetBareShell, 31_704, 391, 31_706, 391},
-	{"overview", "/console/", 173_777, 1_804, 726_013, 4_966},
-	{"now", "/console/now", 108_029, 1_280, 109_508, 1_301},
-	{"plans", "/console/plans", 121_801, 1_432, 203_582, 2_289},
-	{"tasks", "/console/tasks", 84_306, 973, 113_200, 1_277},
-	{"a task", "/console/tasks/{task}", 36_511, 440, 36_513, 440},
-	{"projects", "/console/projects", 125_615, 1_737, 148_900, 2_011},
-	{"a project", "/console/projects/{project}", 105_328, 1_250, 134_406, 1_589},
-	{"sessions, all time", "/console/sessions?w=all", 513_010, 6_189, 516_159, 6_266},
-	{"memories", "/console/memories", 88_390, 1_073, 105_122, 1_243},
-	{"notes", "/console/notes", 79_224, 1_010, 96_373, 1_189},
-	{"search", "/console/search?q=deploy", 49_937, 612, 221_605, 2_643},
-	{"retrieval", "/console/retrieval", 68_897, 1_007, 166_257, 2_476},
-	{"gardener", "/console/gardener", 41_346, 544, 41_348, 544},
-	{"mishaps", "/console/mishaps", 61_803, 901, 258_954, 3_854},
-	{"diary", "/console/diary?day={day}", 120_964, 1_659, 196_647, 2_759},
-	{"board", "/console/board", 105_823, 1_603, 152_709, 2_340},
-	{"locks", "/console/locks", 32_190, 401, 32_192, 401},
-	{"system", "/console/system", 63_282, 1_048, 63_288, 1_048},
-	{"settings", "/console/settings", 61_236, 678, 61_238, 678},
+	{"the bare shell", budgetBareShell, 21_135, 288, 21_137, 288},
+	{"overview", "/console/", 155_631, 1_645, 707_165, 4_798},
+	{"now", "/console/now", 84_885, 1_101, 86_497, 1_121},
+	{"plans", "/console/plans", 91_809, 1_197, 147_572, 1_894},
+	{"tasks", "/console/tasks", 69_962, 856, 96_229, 1_160},
+	{"a task", "/console/tasks/{task}", 25_551, 341, 25_553, 341},
+	{"projects", "/console/projects", 95_134, 1_505, 112_707, 1_750},
+	{"a project", "/console/projects/{project}", 82_919, 1_060, 110_203, 1_392},
+	{"sessions, all time", "/console/sessions?w=all", 371_096, 5_267, 375_267, 5_353},
+	{"memories", "/console/memories", 74_032, 956, 87_969, 1_124},
+	{"notes", "/console/notes", 63_133, 874, 78_775, 1_069},
+	{"search", "/console/search?q=deploy", 34_085, 467, 142_536, 2_036},
+	{"retrieval", "/console/retrieval", 54_837, 871, 150_553, 2_324},
+	{"gardener", "/console/gardener", 29_506, 422, 29_508, 422},
+	{"mishaps", "/console/mishaps", 49_170, 771, 215_973, 3_365},
+	{"diary", "/console/diary?day={day}", 103_223, 1_491, 158_254, 2_343},
+	{"board", "/console/board", 84_695, 1_375, 126_352, 2_042},
+	{"locks", "/console/locks", 22_330, 301, 22_332, 301},
+	{"system", "/console/system", 52_765, 942, 52_774, 942},
+	{"settings", "/console/settings", 41_764, 528, 41_766, 528},
 }
 
 // Type size (TestBudgetTypeSizes).

@@ -817,6 +817,9 @@ func TestErrorPage_DestinationsFollowTheLevel(t *testing.T) {
 		require.NotNil(t, nav)
 		var out []string
 		for _, m := range hrefs.FindAllStringSubmatch(nav[1], -1) {
+			if strings.HasPrefix(m[1], iconHref) {
+				continue // an icon's glyph, not a link
+			}
 			out = append(out, m[1])
 		}
 		return out

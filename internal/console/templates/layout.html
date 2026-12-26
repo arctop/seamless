@@ -6,7 +6,7 @@
 <meta name="seamless-build" content="{{build}}">
 <title>{{shownTitle .Title}} &middot; Seamless</title>
 <link rel="icon" type="image/svg+xml" href="{{static "favicon.svg"}}">
-<link rel="stylesheet" href="{{static "console.css"}}">
+<link rel="stylesheet" href="{{static "console.css"}}">{{block "styles" .}}{{end}}
 {{/* The two typefaces every page shows above the fold, fetched beside the
      stylesheet instead of after it is read. Each link is the one the
      stylesheet's @font-face names, and crossorigin is how a browser fetches
@@ -315,6 +315,7 @@
 <meta charset="utf-8">
 <meta name="seamless-build" content="{{build}}">
 <title>{{shownTitle .Title}} &middot; Seamless</title>
+{{template "styles" .}}
 </head>
 <body>
 <aside class="sidebar">

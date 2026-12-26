@@ -1,0 +1,694 @@
+/* The rules only Settings uses (templates/settings.html and 10 more), linked by that
+   page beside console.css, which sets the tokens, the layers and every
+   shared part. They moved here from console.css as they stood, in their
+   order, so they are still in the legacy layer; a new rule for this screen
+   goes in @layer screen (AGENTS.md, "Console stylesheets"). */
+@layer tokens, legacy, kit, screen;
+@layer legacy {
+
+/* ===========================================================================
+   SETTINGS CONTROL PLANE
+
+   Settings has three jobs with deliberately different interaction models:
+   runtime values are a read-only instrument panel, briefing injection is an
+   editable recipe, and workspace topology is a bounded registry explorer.
+   =========================================================================== */
+.settings-page { min-width: 0; }
+
+.settings-zone { margin: 0 0 44px; scroll-margin-top: 88px; }
+.registry-panel-head h3 { margin: 0; font-family: var(--font-display); font-size: var(--text-md); line-height: 1.25; }
+.runtime-icon {
+  display: inline-flex; align-items: center; justify-content: center; width: 35px; height: 35px; flex: none;
+  border-radius: var(--radius-md); color: var(--muted); background: var(--surface-2);
+}
+.runtime-icon.brand { color: var(--brand); background: var(--brand-soft); }
+
+.brief-switch { position: relative; width: 32px; height: 18px; border-radius: var(--radius-pill); background: var(--surface-3); transition: background var(--dur-fast) var(--ease-out); }
+.brief-switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 12px; height: 12px; border-radius: 50%; background: var(--surface); box-shadow: var(--shadow-sm); transition: transform var(--dur-fast) var(--ease-out); }
+.brief-actions {
+  position: sticky; bottom: 12px; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  margin-top: 12px; padding: 11px 12px; border: 1px solid var(--border); border-radius: var(--radius-md);
+  background: color-mix(in oklab, var(--surface) 94%, transparent); box-shadow: var(--shadow-md); backdrop-filter: blur(14px);
+}
+.brief-state { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: var(--text-xs); }
+.state-dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 4px var(--ok-soft); }
+.is-dirty .brief-actions { border-color: var(--role-wait-line); }
+.is-dirty .brief-state { color: var(--role-wait); font-weight: 600; }
+
+.registry-head-actions { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; justify-self: end; }
+.registry-overview { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin: -2px 0 12px 60px; }
+.registry-panel + .registry-panel { margin-top: 12px; }
+.registry-panel-head { display: flex; align-items: center; gap: 10px; min-height: 62px; padding: 12px 14px; border-bottom: 1px solid var(--border); background: var(--surface-2); }
+.registry-panel-head > .btn { margin-left: auto; }
+.registry-count { margin-left: auto; padding: 3px 8px; border-radius: var(--radius-pill); color: var(--muted); background: var(--surface); border: 1px solid var(--border); font-family: var(--font-mono); font-size: var(--text-2xs); white-space: nowrap; flex: none; }
+.registry-scroll { max-height: 560px; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.registry-scroll:focus-visible { outline: 3px solid var(--brand-soft); outline-offset: -3px; }
+
+.workspace-panel { --workspace-columns: minmax(220px, .85fr) minmax(320px, 1.4fr) minmax(150px, .55fr); }
+.workspace-columns { display: grid; grid-template-columns: var(--workspace-columns); border-bottom: 1px solid var(--border); background: var(--surface); }
+.workspace-row { display: grid; grid-template-columns: var(--workspace-columns); min-width: 0; border-bottom: 1px solid var(--border); background: var(--surface); transition: background var(--dur-fast) var(--ease-out); }
+.workspace-row:last-child { border-bottom: 0; }
+.workspace-row.is-retired { background: color-mix(in oklab, var(--muted) 4%, var(--surface)); }
+.workspace-cell { min-width: 0; padding: 10px 14px; }
+.workspace-identity-main { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 9px; min-height: 28px; }
+.registry-project-icon { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: var(--radius-sm); color: var(--brand); background: var(--brand-soft); }
+.workspace-project-copy { display: flex; flex-direction: column; min-width: 0; }
+.workspace-project-title { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.workspace-project-copy > small.faint { color: var(--faint); }
+.workspace-identity-main > .copy-btn, .workspace-route > .copy-btn { opacity: 0; }
+.workspace-row:hover .copy-btn, .workspace-row:focus-within .copy-btn, .workspace-route:hover > .copy-btn { opacity: 1; }
+.registry-status { flex: none; padding: 2px 5px; border-radius: var(--radius-pill); font-size: var(--text-xs); font-weight: 600; }
+.registry-status.retired { color: var(--muted); background: var(--surface-3); }
+.workspace-route-list { display: grid; gap: 3px; }
+.workspace-route { display: flex; align-items: center; min-width: 0; gap: 6px; min-height: 28px; }
+.repo-path-icon { display: inline-flex; flex: none; color: var(--faint); }
+.workspace-route > .copy-btn { margin-left: auto; flex: none; }
+.workspace-routes, .workspace-lineage { display: flex; flex-direction: column; justify-content: center; }
+.workspace-empty-mark { display: inline-flex; align-items: center; min-height: 28px; color: var(--faint); font-size: var(--text-sm); }
+.workspace-tags { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; min-height: 28px; }
+.workspace-tag { display: inline-flex; align-items: center; gap: 3px; max-width: 100%; padding: 3px 5px; border-radius: var(--radius-pill); font-size: var(--text-2xs); }
+.workspace-tag.family .mono, .workspace-tag.fenced .mono { color: inherit; }
+a.workspace-tag.fenced:hover { border-color: var(--fence); color: var(--fence-ink); background: color-mix(in oklab, var(--fence) 16%, transparent); }
+.workspace-tag.parent { color: var(--brand); background: var(--brand-soft); }
+.workspace-unbound { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-top: 1px solid var(--role-wait-line); background: var(--role-wait-soft); }
+.workspace-unbound-icon { display: inline-flex; margin-top: 2px; color: var(--role-wait); }
+.workspace-unbound > div { min-width: 0; }
+.workspace-unbound > div > div { display: flex; flex-wrap: wrap; gap: 5px; }
+.registry-empty { padding: 34px 16px; color: var(--muted); font-size: var(--text-sm); font-style: italic; text-align: center; }
+
+@media (max-width: 900px) {
+  .workspace-columns { display: none; }
+  .workspace-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .workspace-cell-label { display: block; margin-bottom: 8px; }
+  .workspace-identity { grid-column: 1 / -1; border-right: 0; border-bottom: 1px solid var(--border); }
+}
+@media (max-width: 720px) {
+  .settings-zone { scroll-margin-top: 78px; }
+  .brief-actions { position: static; align-items: flex-start; flex-direction: column; }
+  .brief-actions .btn-row { width: 100%; }
+  .registry-overview { margin-left: 0; }
+  .workspace-row { grid-template-columns: 1fr; }
+  .workspace-cell { border-right: 0; border-bottom: 1px solid var(--border); }
+  .workspace-cell:last-child { border-bottom: 0; }
+}
+@media (max-width: 520px) {
+  .brief-actions .btn-row { align-items: stretch; flex-direction: column-reverse; }
+  .registry-overview { gap: 5px; }
+  .registry-panel-head { align-items: flex-start; }
+}
+
+/* Momentum unlock notice: the Settings utility-activation table's stored
+   activation timestamp reads as the witnessed "unlocked <date>" note. A
+   static line in the ok tone -- no motion, the date verbatim. */
+.ur-row .mom-unlocked { color: var(--ok); font-variant-numeric: tabular-nums; }
+.settings-layout { display: grid; grid-template-columns: 232px minmax(0, 1fr); align-items: start; gap: 22px; }
+.settings-subnav {
+  position: sticky; top: 14px; display: flex; flex-direction: column; gap: 3px; padding: 6px;
+  border: 1px solid var(--border); border-radius: var(--radius-lg);
+  background: color-mix(in oklab, var(--ink) 3%, var(--surface-solid)); box-shadow: inset 0 1px 0 var(--sheen);
+}
+.settings-subnav-ico { display: inline-flex; flex: none; margin-top: 1px; color: var(--muted); }
+.settings-body { min-width: 0; }
+.settings-section { margin-bottom: 28px; scroll-margin-top: 20px; }
+.settings-section-head {
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 14px;
+  margin-bottom: 14px; padding: 0 2px 13px;
+}
+.settings-section-head::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px;
+  background: linear-gradient(90deg, color-mix(in oklab, var(--brand) 40%, transparent), var(--border) 30%, transparent);
+}
+.settings-section-head h2 {
+  margin: 1px 0 0; font-family: var(--font-serif); font-weight: 560; font-variation-settings: "SOFT" 60, "opsz" 48;
+  font-size: var(--text-xl); letter-spacing: -0.015em; line-height: 1.15;
+}
+.js form:not(.is-dirty) > .settings-savebar { display: none; }
+.settings-savebar { animation: rise-in var(--dur-med) var(--ease-out) both; }
+@media (max-width: 720px) {
+  /* The phone rule above sets save bars static, from when they always showed.
+     A Settings bar shows only while its form is dirty, so it can afford to
+     stick again: a Save below the fold is a change the owner walks away from.
+     Scripted pages only -- without script the bar always shows, in flow. */
+  .js .brief-actions.settings-savebar { position: sticky; bottom: 8px; gap: 8px; padding: 9px 10px; }
+  .js .settings-savebar .btn-row { flex-direction: row; }
+}
+@media (max-width: 1100px) {
+  .settings-layout { grid-template-columns: 200px minmax(0, 1fr); gap: 16px; }
+}
+@media (max-width: 720px) {
+  .settings-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .settings-subnav {
+    position: static; flex-direction: row; gap: 6px; padding: 0 0 4px; overflow-x: auto;
+    border: 0; background: none; box-shadow: none; scrollbar-width: none;
+  }
+  .settings-subnav::-webkit-scrollbar { display: none; }
+  .settings-section-head { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---- Console levels: picker, welcome card, sidebar badge ----------------------
+   The three levels read as three cards, the current one lit. The same cards
+   (pitch only) make the Home welcome card; the sidebar's account row names the
+   level as a small link to the picker. */
+.level-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0 0 22px; }
+.level-card {
+  display: flex; flex-direction: column; gap: 10px; min-width: 0; margin: 0; padding: 14px 15px 15px;
+  border: 1px solid var(--border); border-radius: var(--radius-lg);
+  background: color-mix(in oklab, var(--ink) 3%, var(--surface)); box-shadow: inset 0 1px 0 var(--sheen);
+}
+.level-card.is-current {
+  border-color: color-mix(in oklab, var(--brand) 45%, var(--border));
+  background: linear-gradient(180deg, color-mix(in oklab, var(--brand) 12%, var(--surface)), color-mix(in oklab, var(--brand) 4%, var(--surface)));
+  box-shadow: inset 0 1px 0 var(--sheen), 0 0 0 1px color-mix(in oklab, var(--brand) 20%, transparent), 0 10px 30px color-mix(in oklab, var(--brand) 12%, transparent);
+}
+.level-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.level-card-head h3 { margin: 0; font-family: var(--font-sans); font-weight: 600; font-size: var(--text-md); letter-spacing: -0.01em; }
+.level-card-line { margin: 0; color: var(--ink-2); font-size: var(--text-sm); line-height: 1.45; }
+.level-card-items { flex: 1; font-size: var(--text-xs); color: var(--muted); }
+.level-card-lead { display: block; margin-bottom: 5px; color: var(--faint); font-family: var(--font-sans); font-size: var(--text-xs); letter-spacing: var(--tracking-wide); text-transform: uppercase; font-weight: 600; }
+.level-card-items ul { display: flex; flex-wrap: wrap; gap: 5px; margin: 0; padding: 0; list-style: none; }
+.level-card > .btn { align-self: flex-start; }
+.theme-choice { display: inline-flex; }
+.setup-docs { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 14px 2px 0; font-size: var(--text-xs); }
+
+@media (max-width: 1100px) {
+  .level-cards { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---- Briefing presets (console levels) ---------------------------------------
+   Three one-choice recipes lead the section, Fine-tune below them (UX 38). A
+   preset only fills the form -- the save bar does the saving -- and editing
+   any knob re-marks the match. */
+.brief-presets { margin: 0 0 14px; padding: 0; border: 0; min-width: 0; }
+.brief-presets legend { margin-bottom: 8px; padding: 0; color: var(--faint); font-family: var(--font-sans); font-size: var(--text-xs); letter-spacing: var(--tracking-wide); text-transform: uppercase; font-weight: 600; }
+.brief-preset-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.brief-preset {
+  position: relative; display: flex; flex-direction: column; gap: 5px; min-width: 0; padding: 12px 13px;
+  border: 1px solid var(--border); border-radius: var(--radius-md); cursor: pointer;
+  background: color-mix(in oklab, var(--ink) 3%, var(--surface-solid));
+  transition: border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+}
+.brief-preset:hover { border-color: color-mix(in oklab, var(--brand) 40%, var(--border)); }
+.brief-preset-name { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-family: var(--font-display); font-size: var(--text-base); font-weight: 600; color: var(--ink); }
+.brief-preset-intent { color: var(--ink-2); font-size: var(--text-xs); line-height: 1.45; }
+.brief-preset-summary { margin-top: auto; padding-top: 2px; color: var(--faint); font-family: var(--font-mono); font-size: var(--text-xs); line-height: 1.5; }
+.brief-preset-custom {
+  display: flex; align-items: center; gap: 8px; margin: 10px 0 0; padding: 8px 11px; border-radius: var(--radius-sm);
+  border: 1px dashed var(--role-active-line); color: var(--muted); font-size: var(--text-xs);
+}
+@container briefing (max-width: 520px) {
+  .brief-preset-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---- Settings > Updates ------------------------------------------------------
+   The pieces the Settings sections still share from before UX 36 (which drew
+   Updates anew in its own section, below): a warn-toned error line, a row of
+   single-button forms, a note, and the danger-toned alert. */
+.updates-error { display: inline-flex; align-items: flex-start; gap: 6px; color: var(--role-broken); font-size: var(--text-xs); }
+.updates-note, .updates-alert {
+  display: flex; align-items: flex-start; gap: 8px; margin: 12px 0 0; padding: 10px 12px;
+  border: 1px solid var(--border); border-radius: var(--radius-md);
+  background: color-mix(in oklab, var(--ink) 3%, transparent); color: var(--muted); font-size: var(--text-xs);
+}
+.updates-alert {
+  margin: 0 0 14px; border-color: color-mix(in oklab, var(--danger) 40%, var(--border));
+  background: color-mix(in oklab, var(--danger) 8%, var(--surface-2)); color: var(--ink-2);
+}
+
+/* ---- Settings > Backups ------------------------------------------------------
+   The folder's suggestion chips and live check, the list of backups with what each holds, and a restore's confirm
+   card, steps and result banner. Kinds and states are text badges, not colour
+   alone; rows and command lines wrap at narrow widths; nothing loops (the
+   restart wait runs the shared nav progress bar through .main[aria-busy]). */
+.bk-section > .card, .bk-section > .bk-result { margin: 0 0 14px; }
+.bk-card h2 { justify-content: flex-start; }
+.bk-card h2 .h2-meta { font-family: var(--font-sans); font-size: var(--text-xs); font-weight: 400; }
+.bk-card h2 .h2-meta a { font-weight: 600; }
+.bk-lead { margin: 0 0 6px; color: var(--ink); font-size: var(--text-sm); font-weight: 600; line-height: 1.45; }
+.bk-lead .badge { margin-left: 6px; vertical-align: 1px; }
+.bk-folder { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0 0 12px; color: var(--ink-2); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.bk-folder-problem { margin: -4px 0 12px; }
+.bk-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 0; }
+.bk-foot { margin: 8px 0 0; color: var(--muted); font-size: var(--text-xs); line-height: 1.45; overflow-wrap: anywhere; }
+.bk-empty { margin: 0; color: var(--muted); font-size: var(--text-sm); }
+.bk-wait { margin: 8px 0 0; color: var(--ink-2); font-size: var(--text-sm); }
+
+.bk-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.bk-chip {
+  display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border: 1px solid var(--border);
+  border-radius: var(--radius-pill); background: color-mix(in oklab, var(--ink) 4%, var(--surface));
+  color: var(--ink-2); font: inherit; font-size: var(--text-xs); cursor: pointer;
+}
+.bk-chip:hover { border-color: var(--border-strong); color: var(--ink); }
+.bk-chip:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+.bk-chip.is-current { border-color: color-mix(in oklab, var(--brand) 45%, var(--border)); background: var(--brand-soft); color: var(--brand); }
+.bk-dir-check { margin: 0; color: var(--muted); font-size: var(--text-xs); overflow-wrap: anywhere; }
+.bk-dir-check[data-usable="false"] { color: var(--role-wait); }
+
+.bk-rows { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.bk-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 14px; padding: 11px 12px;
+  border: 1px solid var(--border); border-radius: var(--radius-md); background: color-mix(in oklab, var(--ink) 3%, transparent);
+}
+.bk-row.is-open { border-color: color-mix(in oklab, var(--brand) 45%, var(--border)); background: color-mix(in oklab, var(--brand) 5%, transparent); }
+.bk-row > .bk-confirm { grid-column: 1 / -1; margin: 4px 0 0; }
+.bk-row-main { min-width: 0; }
+.bk-row-when { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; color: var(--ink); font-size: var(--text-sm); font-weight: 600; }
+.bk-row-when small { color: var(--muted); font-size: var(--text-xs); font-weight: 400; }
+.bk-row-main .bk-summary { margin-top: 4px; color: var(--ink-2); font-size: var(--text-xs); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.bk-row-acts { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: flex-end; gap: 6px; }
+.bk-details { grid-column: 1 / -1; color: var(--ink-2); font-size: var(--text-xs); }
+.bk-made, .bk-path { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 0 0 6px; overflow-wrap: anywhere; }
+.bk-table { max-width: 100%; overflow-x: auto; }
+.bk-projects { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.bk-projects th[scope="row"], .bk-projects thead th:first-child { text-align: left; white-space: normal; color: var(--ink-2); font-weight: 600; }
+.bk-projects th[scope="row"] { font-family: var(--font-sans); font-size: var(--text-xs); letter-spacing: 0; text-transform: none; overflow-wrap: anywhere; }
+.bk-projects td.bk-vs { color: var(--muted); }
+.bk-projects tr.is-now th, .bk-projects tr.is-now td { color: var(--muted); font-style: italic; }
+
+.bk-confirm { border-color: color-mix(in oklab, var(--brand) 40%, var(--border)); }
+.bk-confirm:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+.bk-compare { margin: 0 0 12px; color: var(--ink-2); font-size: var(--text-sm); }
+.bk-modes { display: grid; gap: 8px; min-width: 0; margin: 0 0 10px; padding: 0; border: 0; }
+.bk-modes legend { margin: 0 0 6px; padding: 0; color: var(--faint); font-size: var(--text-xs); font-weight: 600; }
+.bk-mode {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 10px; padding: 10px 12px;
+  border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); cursor: pointer;
+}
+.bk-mode small { display: block; margin-top: 2px; color: var(--muted); font-size: var(--text-xs); line-height: 1.45; }
+.bk-gate { display: flex; align-items: flex-start; gap: 8px; margin: 10px 0 0; color: var(--ink-2); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.bk-command { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 8px 0 0; font-size: var(--text-xs); }
+.bk-command-label { color: var(--faint); font-weight: 600; }
+
+.bk-result {
+  padding: 11px 14px; border: 1px solid var(--border); border-radius: var(--radius-md);
+  background: color-mix(in oklab, var(--ink) 3%, var(--surface)); color: var(--ink-2); font-size: var(--text-sm);
+}
+.bk-result-copy { display: flex; align-items: flex-start; gap: 9px; margin: 0; line-height: 1.45; overflow-wrap: anywhere; }
+.bk-result.is-ok .bk-result-copy .ico { color: var(--ok); }
+.bk-result.is-warn .bk-result-copy .ico { color: var(--role-wait); }
+.bk-result.is-danger .bk-result-copy .ico { color: var(--danger); }
+.bk-result .updates-error { margin: 8px 0 0 25px; }
+.bk-kept { display: flex; align-items: flex-start; gap: 7px; margin: 6px 0 0 25px; color: var(--muted); font-size: var(--text-xs); }
+.bk-result .bk-actions { margin-left: 25px; }
+
+@media (max-width: 720px) {
+  .bk-row { grid-template-columns: minmax(0, 1fr); }
+  .bk-row-acts { justify-content: flex-start; }
+  .bk-result .bk-actions, .bk-kept, .bk-result .updates-error { margin-left: 0; }
+}
+
+/* Setting rows: a card of rows, each a label (with an optional sub line and a
+   hint) and its control on the right; a row wraps its control under the
+   label when it runs out of room. */
+.set-rows { display: grid; gap: 8px; }
+.set-row {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; min-width: 0;
+  padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-md);
+  background: color-mix(in oklab, var(--paper) 55%, var(--surface-solid));
+}
+.set-row-label { flex: 1 1 200px; min-width: 0; color: var(--ink); font-size: var(--text-sm); line-height: 1.4; }
+.set-row-control { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
+
+/* A switch in a row: the console's switch (.brief-switch) at the touch size,
+   over a real checkbox (role="switch") that takes the click. */
+.set-switch { position: relative; display: inline-flex; flex: none; cursor: pointer; }
+.set-switch .brief-switch { width: 40px; height: 24px; box-shadow: inset 0 0 0 1px var(--border-strong); }
+.set-switch .brief-switch::after { top: 4px; left: 4px; width: 16px; height: 16px; background: var(--faint); }
+.set-switch > input:checked + .brief-switch { background: var(--brand); box-shadow: none; }
+.set-switch > input:checked + .brief-switch::after { transform: translateX(16px); background: var(--surface-solid); }
+.set-switch > input:focus-visible + .brief-switch { box-shadow: var(--shadow-focus); }
+.set-switch > input:disabled + .brief-switch { opacity: 0.45; }
+.set-switch > input[aria-busy="true"] + .brief-switch { opacity: 0.7; cursor: progress; }
+
+/* A number with its unit. */
+.set-unit {
+  display: inline-flex; align-items: stretch; overflow: hidden;
+  border: 1px solid var(--border-strong); border-radius: var(--radius-sm); font-size: var(--text-sm);
+}
+.set-unit input:focus { outline: none; }
+.set-unit:focus-within { box-shadow: var(--shadow-focus); }
+.set-unit > span { display: inline-flex; align-items: center; padding: 5px 9px; background: var(--surface-2); color: var(--muted); }
+@media (max-width: 720px) {
+  .set-row-control { margin-left: 0; }
+}
+
+/* UX 34: Settings' sub-nav states and one-line heads. A sub-nav row reads
+   icon, label and the section's state chip (settings_sections.go), with a
+   rule after the Basic sections; where the column narrows the chip drops
+   under the label, and on a phone the rows stay one scrolling line of pills
+   that keep their chips. A section's head is its title with a hint, one
+   sentence, and the source chip; a switch the config file decides carries its
+   locked chip beside it. Tokens only. */
+.settings-layout { grid-template-columns: 248px minmax(0, 1fr); }
+.settings-subnav a { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 4px 9px; padding: 8px 10px; }
+.settings-subnav-ico { margin-top: 0; }
+.settings-subnav-label { min-width: 0; font-size: var(--text-sm); font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.settings-subnav-state { justify-self: end; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.settings-subnav-rule { display: block; height: 1px; margin: 5px 10px; background: var(--border); }
+.settings-section-head h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
+.settings-section-head h2 .hint { vertical-align: 0; }
+.settings-section-head > .src-chip { justify-self: end; margin-top: 2px; }
+@media (max-width: 1100px) {
+  .settings-layout { grid-template-columns: 200px minmax(0, 1fr); }
+  .settings-subnav a { grid-template-columns: 16px minmax(0, 1fr); }
+  .settings-subnav-state { grid-column: 2; justify-self: start; }
+}
+@media (max-width: 720px) {
+  .settings-layout { grid-template-columns: minmax(0, 1fr); }
+  .settings-subnav a { display: flex; gap: 6px; padding: 5px 6px 5px 11px; }
+  .settings-subnav-label { font-size: var(--text-xs); white-space: nowrap; overflow-wrap: normal; }
+  .settings-subnav-rule { display: none; }
+  .settings-section-head > .src-chip { justify-self: start; }
+}
+.feature-row:has(> .set-switch > input:checked) .feature-row-ico { background: var(--brand-soft); color: var(--brand); }
+.feature-row > .set-switch { margin-left: auto; }
+
+/* Experience (templates/settings_experience.html): three level cards, as
+   tall as the tallest (the grid stretches them), each with its chips: the
+   screens, the Settings sections it adds (a gear and the section's name),
+   and its finer details behind a "+N details" chip that opens them in a
+   hint. Theme, Keyboard and Sidebar byline are three rows of one card. */
+.level-card-items li.level-card-section { display: inline-flex; align-items: center; gap: 4px; }
+.level-card-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.level-card-items li.level-card-more { padding: 0; border: 0; background: none; }
+.level-card-more .hint-btn {
+  width: auto; height: auto; padding: 2px 9px; border: 1px solid transparent; border-radius: var(--radius-pill);
+  background: var(--brand-soft); color: var(--brand); font: inherit; font-weight: 600; line-height: 1.5; cursor: pointer;
+}
+.level-card-more .hint-btn:hover, .level-card-more .hint:focus-within .hint-btn, .level-card-more .hint.is-pinned .hint-btn {
+  border-color: color-mix(in oklab, var(--brand) 40%, transparent);
+}
+.level-card-more .hint-pop { width: min(320px, calc(100vw - 32px)); }
+.level-card-detail { display: block; }
+.level-card-detail + .level-card-detail { margin-top: 6px; }
+.experience-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-width: 0; padding: 12px 18px; }
+.experience-row-label { flex: 0 0 110px; color: var(--muted); font-size: var(--text-sm); }
+.experience-row-value {
+  display: flex; flex: 1 1 260px; flex-wrap: wrap; align-items: center; gap: 6px 14px; min-width: 0;
+  color: var(--ink-2); font-size: var(--text-sm);
+}
+.experience-row-note { display: inline-flex; align-items: center; gap: 2px; color: var(--faint); font-size: var(--text-xs); }
+.experience-keys { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.experience-row > .btn { margin-left: auto; }
+.experience-row > .btn[hidden] { display: none; }
+/* Sidebar byline: its switch, the words it shows or hides, and the note. With
+   script the switch is the save, so the button goes. */
+.experience-byline-text { cursor: pointer; }
+.js .experience-byline-save { display: none; }
+@media (max-width: 720px) {
+  .experience-row { padding: 12px 14px; }
+  .experience-row-label { flex-basis: 100%; }
+  .experience-row > .btn { margin-left: 0; }
+}
+.up-rows > .set-row { border: 0; border-radius: 0; background: none; padding: 13px 18px; }
+.up-rows > .set-row + .set-row { border-top: 1px solid var(--border); }
+.up-rows .set-row-label .hint { vertical-align: -6px; }
+.up-rows .set-row-control form { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
+.up-rows .set-row-control .btn:disabled { opacity: 0.5; cursor: not-allowed; box-shadow: none; }
+.bk-hero-mark {
+  display: grid; flex: none; place-items: center; width: 46px; height: 46px; border-radius: var(--radius-lg);
+  background: color-mix(in oklab, var(--ink) 6%, transparent); color: var(--muted);
+}
+.bk-hero-mark .ico { width: 22px; height: 22px; }
+.bk-hero.is-ok .bk-hero-mark { background: var(--ok-soft); color: var(--ok); }
+.bk-hero.is-warn .bk-hero-mark { background: var(--role-wait-soft); color: var(--role-wait); }
+.bk-hero.is-danger .bk-hero-mark { background: var(--danger-soft); color: var(--danger); }
+.bk-hero.is-accent .bk-hero-mark { background: var(--brand-soft); color: var(--brand); }
+.bk-hero-copy { display: grid; flex: 1 1 240px; gap: 4px; min-width: 0; }
+.bk-hero-copy p { margin: 0; }
+.bk-hero-title { margin: 0; color: var(--ink); font-family: var(--font-display); font-size: var(--text-xl); font-weight: 600; line-height: 1.25; }
+.bk-hero-title .hint { vertical-align: -3px; }
+.bk-hero-sub { color: var(--muted); font-size: var(--text-xs); line-height: 1.5; overflow-wrap: anywhere; }
+.bk-hero .bk-folder { margin: 2px 0 0; }
+.bk-folder-chip {
+  display: inline-flex; align-items: center; gap: 5px; max-width: 100%; min-width: 0; padding: 1px 2px 1px 8px;
+  border-radius: var(--radius-sm); background: var(--surface-2); color: var(--ink-2); font-size: var(--text-xs);
+}
+.bk-folder-chip > .ico { flex: none; width: 13px; height: 13px; color: var(--faint); }
+.bk-folder-chip .mono { min-width: 0; overflow-wrap: anywhere; }
+.bk-hero-act .btn:disabled { opacity: 0.5; cursor: not-allowed; box-shadow: none; }
+.bk-hero-note { flex: 1 1 100%; margin: 0; }
+.bk-schedule { display: block; margin: 0 0 14px; }
+.bk-schedule-form { margin: 0; }
+.bk-schedule-form > .settings-savebar { margin: 0 12px 12px; }
+.bk-dir-row { align-items: stretch; }
+.bk-dir-row > .set-row-label { flex-basis: 100%; }
+.bk-dir-input {
+  flex: 1 1 100%; box-sizing: border-box; min-width: 0; padding: 7px 10px;
+  border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--paper);
+  color: var(--ink); font-size: var(--text-xs);
+}
+.bk-dir-input:focus { outline: none; box-shadow: var(--shadow-focus); }
+.bk-dir-foot { display: flex; flex: 1 1 100%; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-width: 0; }
+.bk-dir-foot .bk-dir-check { margin-left: auto; }
+.bk-list h2 .hint { vertical-align: -6px; text-transform: none; letter-spacing: 0; }
+
+/* Your setup: one card of rows, the label on the left, the value as chips
+   or a short path with Copy, and the section that changes it at the end. */
+.setup-card { display: grid; margin: 0; padding: 0; }
+.setup-row {
+  display: grid; grid-template-columns: minmax(110px, 160px) minmax(0, 1fr); align-items: center; gap: 4px 14px;
+  padding: 11px 18px;
+}
+.setup-row + .setup-row { border-top: 1px solid var(--border); }
+.setup-row dt { color: var(--muted); font-size: var(--text-sm); }
+.setup-row dd { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; margin: 0; color: var(--ink); font-size: var(--text-sm); }
+.setup-row dd .faint { font-size: var(--text-xs); }
+.setup-row dd .hint { vertical-align: -6px; }
+.setup-path { min-width: 0; font-size: var(--text-xs); overflow-wrap: anywhere; }
+.setup-chip { gap: 4px; }
+.setup-chip-when { color: var(--faint); font-weight: 400; }
+.setup-go { margin-left: auto; font-size: var(--text-xs); white-space: nowrap; }
+@media (max-width: 720px) {
+  .up-rows > .set-row { padding: 12px 14px; }
+  .setup-row { grid-template-columns: minmax(0, 1fr); padding: 10px 14px; }
+  .setup-go { margin-left: 0; }
+}
+
+/* UX 37: Settings > Gardener section. */
+
+/* The section's cards (settings_gardener.html): the agents switch, the kinds
+   that apply by themselves, and the cadence with its tuning folded. Rows are
+   the kit's .set-row; a card stacks them with the kit's gap. */
+.gs-section > .updates-alert, .gs-section > .updates-note { margin: 0 0 12px; }
+.gs-card { display: grid; gap: 8px; margin: 0 0 14px; }
+.gs-card-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 2px 2px 0; }
+.gs-card-head h3 { margin: 0; color: var(--ink); font-size: var(--text-sm); font-weight: 600; }
+.gs-card-head .hint { vertical-align: 0; }
+.gs-count { margin-left: auto; }
+.gs-foot { margin: 0; padding: 0 2px; color: var(--faint); font-size: var(--text-xs); }
+.gs-card .gs-save { justify-self: start; }
+.js .gs-card .gs-save { display: none; }
+.gs-cadence {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 12px 14px;
+  border: 1px solid var(--border); border-radius: var(--radius-md);
+  background: color-mix(in oklab, var(--paper) 55%, var(--surface-solid));
+}
+.gs-cadence-ico { display: inline-flex; flex: none; color: var(--faint); }
+.gs-cadence-ico .ico { width: 16px; height: 16px; }
+.gs-cadence.is-live .gs-cadence-ico { color: var(--ok); }
+.gs-cadence-line { flex: 1 1 200px; min-width: 0; color: var(--ink); font-size: var(--text-sm); }
+.gs-cadence-line strong { font-weight: 600; }
+.gs-cadence-chips { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.gs-tuning { flex: 1 1 100%; min-width: 0; }
+.gs-tuning > summary { width: fit-content; color: var(--muted); font-size: var(--text-xs); cursor: pointer; }
+.gs-tuning > summary:focus-visible { outline: none; border-radius: var(--radius-xs); box-shadow: var(--shadow-focus); }
+.gs-tuning dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 4px 16px; margin: 8px 0 0; }
+.gs-tuning dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; padding: 4px 0; border-bottom: 1px solid var(--border); }
+.gs-tuning dt { color: var(--muted); font-size: var(--text-xs); }
+.gs-tuning dd { margin: 0; color: var(--ink); font-family: var(--font-mono); font-size: var(--text-xs); font-weight: 500; white-space: nowrap; }
+.workspace-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 14px; border-bottom: 1px solid var(--border); background: var(--surface); }
+.workspace-find {
+  display: flex; flex: 1 1 240px; align-items: center; gap: 7px; min-width: 0; max-width: 420px; padding: 0 10px;
+  border: 1px solid var(--border-strong); border-radius: var(--radius-sm); color: var(--faint); background: var(--surface-2);
+}
+.workspace-find:focus-within { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
+.workspace-find .ico { flex: none; width: 14px; height: 14px; }
+.workspace-find input { width: 100%; min-width: 0; padding: 7px 0; border: 0; outline: 0; color: var(--ink); background: transparent; font: inherit; font-size: var(--text-sm); }
+.workspace-toggle { display: inline-flex; align-items: center; gap: 9px; color: var(--ink-2); font-size: var(--text-xs); font-weight: 600; cursor: pointer; }
+.workspace-panel.is-no-family { --workspace-columns: minmax(220px, .85fr) minmax(320px, 1.95fr); }
+@media (max-width: 900px) {
+  .workspace-panel.is-no-family .workspace-row { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 520px) {
+  .workspace-find { flex-basis: 100%; max-width: none; }
+}
+
+/* UX 38: Settings > Briefing beside its preview, and Knowledge engine as
+   three cards. Tokens only. */
+
+/* Briefing (templates/settings_briefing.html). The section is the container
+   its layout asks: at 780 px and wider the form and the preview sit side by
+   side, the preview sticky while the knobs scroll; narrower, the preview
+   follows the form. Without script the preview has nothing to show, so i
+   hides and the form takes the row. */
+.brief-section { container: briefing / inline-size; }
+.briefing-workbench { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 16px; }
+.brief-form { display: flex; flex-direction: column; gap: 14px; min-width: 0; margin: 0; }
+.brief-form > .brief-presets { margin: 0; }
+.brief-form > .brief-actions { margin-top: 0; }
+.brief-form > .brief-actions .btn-row { flex: none; }
+html:not(.js) .brief-preview { display: none; }
+@container briefing (min-width: 780px) {
+  .js .briefing-workbench { grid-template-columns: minmax(0, 1fr) minmax(290px, 0.55fr); gap: 20px; }
+  .brief-preview { position: sticky; top: 14px; }
+  .brief-preview-text { max-height: calc(100vh - 220px); }
+}
+
+/* A preset priced for the preview's project: its estimate replaces the
+   numbers that set it apart. */
+.brief-preset-summary.is-estimate { color: var(--muted); }
+
+/* Fine-tune: the knobs in compact groups, each an icon and a name, each
+   knob a label with its hint and a number whose unit slot says what a 0
+   means (brand-toned while it does). */
+.brief-customize {
+  min-width: 0; border: 1px solid var(--border); border-radius: var(--radius-lg);
+  background: var(--surface); box-shadow: inset 0 1px 0 var(--sheen), var(--shadow-sm);
+}
+.brief-customize > summary {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px;
+  padding: 12px 16px; cursor: pointer; list-style: none; color: var(--ink); font-size: var(--text-sm);
+}
+.brief-customize > summary::-webkit-details-marker { display: none; }
+.brief-customize > summary strong { font-weight: 600; }
+.brief-customize > summary span { color: var(--faint); font-size: var(--text-xs); }
+.brief-customize > summary:focus-visible { outline: none; border-radius: var(--radius-lg); box-shadow: var(--shadow-focus); }
+.brief-customize[open] > summary { border-bottom: 1px solid var(--border); }
+.brief-knobs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 228px), 1fr)); gap: 0 22px; padding: 4px 16px 10px; }
+.brief-set { min-width: 0; padding: 10px 0 2px; }
+.brief-set-h {
+  display: flex; align-items: center; gap: 7px; margin: 0 0 4px; color: var(--muted);
+  font-size: var(--text-2xs); font-weight: 600; letter-spacing: var(--tracking-wide); text-transform: uppercase;
+}
+.brief-set-h .ico { flex: none; width: 13px; height: 13px; }
+.brief-knob {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px;
+  min-height: 38px; padding: 5px 0; border-top: 1px solid var(--border);
+}
+.brief-knob-label { flex: 1 1 96px; min-width: 0; color: var(--ink-2); font-size: var(--text-sm); line-height: 1.35; }
+.brief-knob-label .hint { vertical-align: -6px; }
+.brief-knob .set-unit { flex: none; font-size: var(--text-xs); }
+.brief-knob .set-unit input {
+  width: 3.4em; padding: 4px 6px; font-family: var(--font-mono); font-variant-numeric: tabular-nums;
+  -moz-appearance: textfield; appearance: textfield;
+}
+.brief-knob .set-unit input::-webkit-inner-spin-button, .brief-knob .set-unit input::-webkit-outer-spin-button { margin: 0; -webkit-appearance: none; }
+.brief-knob .set-unit > span { min-width: 4.6em; padding: 4px 7px; white-space: nowrap; transition: color var(--dur-fast) var(--ease-out); }
+.brief-knob .set-unit.is-zero > span { color: var(--brand); }
+.brief-knob .set-seg { flex: none; }
+
+/* The preview: one card, its head naming the project (and "unsaved values"
+   while the form differs from what is saved), the token meter, then the
+   briefing itself. */
+.brief-preview { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.brief-preview-card {
+  min-width: 0; overflow: hidden; border: 1px solid color-mix(in oklab, var(--brand) 22%, var(--border));
+  border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-sm);
+}
+.brief-preview-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+.brief-preview-head > .ico { flex: none; width: 15px; height: 15px; color: var(--brand); }
+.brief-preview-head h3 { margin: 0; color: var(--ink); font-size: var(--text-sm); font-weight: 600; }
+.brief-preview-head select { min-width: 0; max-width: 100%; }
+.brief-preview-dirty { display: none; margin-left: auto; }
+.briefing-workbench:has(.brief-form.is-dirty) .brief-preview-dirty { display: inline-flex; }
+.brief-preview-body { display: flex; flex-direction: column; min-width: 0; transition: opacity var(--dur-fast) var(--ease-out); }
+.brief-preview-body[aria-busy="true"] { opacity: 0.6; }
+.brief-preview-wait, .brief-preview-empty { margin: 0; padding: 12px 14px; color: var(--muted); font-size: var(--text-xs); line-height: 1.45; }
+.brief-preview-note { margin: 0 4px; color: var(--faint); font-size: var(--text-2xs); line-height: 1.45; }
+.brief-preview-meter { display: grid; gap: 6px; padding: 11px 14px 10px; }
+.brief-preview-meter > p:first-child {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 10px;
+  margin: 0; color: var(--ink-2); font-size: var(--text-xs);
+}
+.brief-preview-meter strong { color: var(--ink); font-family: var(--font-mono); font-size: var(--text-sm); }
+.brief-preview-cap { color: var(--faint); }
+.brief-preview-bar { display: block; height: 6px; overflow: hidden; border-radius: var(--radius-pill); background: color-mix(in oklab, var(--ink) 9%, transparent); }
+.brief-preview-bar > i { display: block; height: 100%; border-radius: inherit; background: var(--brand); transition: width var(--dur-med) var(--ease-out); }
+.brief-preview-meter.is-over .brief-preview-bar > i { background: var(--role-broken); }
+.brief-preview-meter.is-capped .brief-preview-bar > i { background: var(--danger); }
+.brief-preview-meter > p.brief-preview-flag { margin: 0; color: var(--role-broken); font-size: var(--text-2xs); line-height: 1.4; }
+.brief-preview-meter.is-capped > p.brief-preview-flag { color: var(--danger); }
+.brief-preview-text {
+  max-height: 460px; margin: 0; padding: 12px 14px 16px; overflow: auto; border-top: 1px solid var(--border);
+  background: var(--surface-2); color: var(--ink-2); font-family: var(--font-mono); font-size: var(--text-xs); line-height: 1.6;
+  white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2;
+}
+.brief-preview-text:focus-visible { outline: none; box-shadow: inset var(--shadow-focus); }
+.brief-preview-error { margin: 12px 14px; }
+
+/* Knowledge engine (templates/settings_engine.html): Recall, Ranking by use
+   and Storage, each a card of the kit's setting rows divided by rules. */
+.eng-card { display: grid; margin: 0 0 14px; padding: 0; }
+.eng-card > * + *, .ur-fold > .set-row { border-top: 1px solid var(--border); }
+.eng-card > .set-row, .ur-fold > .set-row { border-right: 0; border-bottom: 0; border-left: 0; border-radius: 0; background: none; padding: 12px 18px; }
+.eng-card > .set-row:first-child { border-top: 0; }
+.eng-card .set-row-label .hint { vertical-align: -6px; }
+.eng-card .set-row-control form { display: inline-flex; margin: 0; }
+.eng-card .set-row-control .btn:disabled { opacity: 0.5; cursor: not-allowed; box-shadow: none; }
+.eng-recall .set-row-sub .mono, .eng-model { overflow-wrap: anywhere; }
+.eng-recall .set-row-sub .mono { color: var(--ink-2); }
+.eng-model { font-size: var(--text-sm); font-weight: 500; }
+.eng-restart { display: flex; align-items: flex-start; gap: 5px; color: var(--role-wait); }
+.eng-restart .ico { flex: none; width: 13px; height: 13px; margin-top: 2px; }
+.eng-vectors .badge .live-dot { margin-right: 5px; }
+.eng-models { flex: 1 1 100%; min-width: 0; }
+.eng-models > summary { width: fit-content; color: var(--muted); font-size: var(--text-xs); cursor: pointer; }
+.eng-models > summary:focus-visible { outline: none; border-radius: var(--radius-xs); box-shadow: var(--shadow-focus); }
+.eng-models-scroll { margin-top: 8px; overflow-x: auto; }
+.eng-models table { width: 100%; border-collapse: collapse; font-size: var(--text-xs); }
+.eng-models th {
+  padding: 6px 10px; border-bottom: 1px solid var(--border); color: var(--faint); text-align: left;
+  font-size: var(--text-2xs); font-weight: 600; letter-spacing: var(--tracking-wide); text-transform: uppercase;
+}
+.eng-models td { padding: 6px 10px; border-bottom: 1px solid var(--border); color: var(--muted); font-variant-numeric: tabular-nums; }
+.eng-models tr:last-child td { border-bottom: 0; }
+.eng-models td:first-child { color: var(--ink-2); }
+
+/* A card's head: its name, a hint, and its chips on the right. */
+.eng-card-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 12px 18px 10px; }
+.eng-card-head h3 { margin: 0; color: var(--ink); font-size: var(--text-sm); font-weight: 600; }
+.eng-card-head .hint { vertical-align: 0; }
+.eng-chips { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.eng-note { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 10px 18px; background: color-mix(in oklab, var(--role-wait) 6%, transparent); color: var(--muted); font-size: var(--text-xs); line-height: 1.5; }
+.eng-note > .ico { flex: none; width: 14px; height: 14px; margin-top: 1px; color: var(--role-wait); }
+.eng-note strong { color: var(--ink-2); }
+.eng-empty { margin: 0; padding: 12px 18px; color: var(--faint); font-size: var(--text-xs); }
+
+/* Ranking by use: a row per project that ranks, is ready to, or is forced,
+   with a meter of its three readiness gates (full at the threshold, green
+   once met) and its Auto / On / Off; the projects still building fold under
+   one row. A row's Save is for a browser without script. */
+.ur-row .set-row-label > a { font-size: var(--text-sm); }
+.ur-meter { display: inline-flex; flex: none; align-items: flex-end; gap: 3px; height: 18px; }
+.ur-meter > i { display: block; width: 5px; min-height: 3px; border-radius: 2px; background: color-mix(in oklab, var(--ink) 18%, transparent); }
+.ur-meter > i.is-met { background: var(--ok); }
+.js .ur-save { display: none; }
+.ur-fold > summary {
+  display: flex; align-items: center; gap: 8px; padding: 12px 18px; cursor: pointer; list-style: none;
+  color: var(--muted); font-size: var(--text-sm);
+}
+.ur-fold > summary::-webkit-details-marker { display: none; }
+.ur-fold > summary > .ico { flex: none; width: 14px; height: 14px; transition: transform var(--dur-fast) var(--ease-out); }
+.ur-fold[open] > summary > .ico { transform: rotate(90deg); }
+.ur-fold > summary:focus-visible { outline: none; box-shadow: inset var(--shadow-focus); }
+.ur-fold-count { min-width: 0; }
+.ur-fold-show, .ur-fold-hide { margin-left: auto; color: var(--brand); font-size: var(--text-xs); font-weight: 600; white-space: nowrap; }
+.ur-fold-hide, .ur-fold[open] .ur-fold-show { display: none; }
+.ur-fold[open] .ur-fold-hide { display: inline; }
+
+/* Storage: what the daemon read at start, as chips; the path chip copies. */
+.eng-storage-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 13px 18px; }
+.eng-storage-ico { display: inline-flex; color: var(--faint); }
+.eng-storage-ico .ico { width: 14px; height: 14px; }
+.eng-storage-row h3 { margin: 0 4px 0 0; color: var(--ink); font-size: var(--text-sm); font-weight: 600; }
+.eng-chip { max-width: 100%; min-width: 0; gap: 5px; white-space: normal; text-align: left; }
+.eng-chip .copy-btn { flex: none; }
+.eng-chip .mono { min-width: 0; overflow-wrap: anywhere; }
+.eng-storage-row .hint { vertical-align: 0; }
+@media (max-width: 720px) {
+  .eng-card > .set-row, .ur-fold > .set-row, .eng-card-head, .eng-note, .eng-empty, .ur-fold > summary, .eng-storage-row { padding-right: 14px; padding-left: 14px; }
+  .brief-knobs { padding-right: 14px; padding-left: 14px; }
+}
+.feature-row-screens + .set-switch { margin-left: 0; }
+}

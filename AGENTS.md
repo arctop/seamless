@@ -2984,6 +2984,53 @@ kind's name written as text takes the kind's ink (`--k-<kind>-ink`, carried as
 `console.css`'s Touch block are 44px and a field's text is 16px: a new
 standalone control joins that list.
 
+### Console stylesheets
+
+The console's rules are one core file and one file per screen, in four cascade
+layers (`internal/console/kit_styles.go`, `kit_styles_test.go`).
+
+- **Where a screen's styles live.** `static/console.css` is the core, which
+  every page links: the tokens, the base, the shell, the kit, and everything
+  the reading panel can show on any page (the `peek_*` templates and the
+  blocks they share). A rule only one screen uses is in
+  `static/screen-<name>.css`. A rule two screens use stays in the core.
+- **How a screen gets its file.** Create `static/screen-<name>.css` (it is
+  embedded by name, like a `page-*.js`), add its route in `Register`, and link
+  it from the screen's template with a `styles` block, which the layout draws
+  in the head after the core, and the patch layout in its own:
+  `{{define "styles"}}<link rel="stylesheet" href="{{static "screen-now.css"}}">{{end}}`.
+  A load in place that lands on another screen adds the file the document
+  lacks (`navigation.js`, `adoptStyles`), so no script of a screen needs to
+  know about it. There is no build step: the file is served and versioned as
+  it is.
+- **Which layer.** Every file opens with `@layer tokens, legacy, kit, screen;`
+  and every rule stands inside one of them; a later layer wins whatever the
+  selectors weigh. `legacy` is every rule written before the kit, as it stood,
+  the screens' moved rules too. A new rule for one screen goes in that
+  screen's file inside `@layer screen`. A part two screens draw is a kit part:
+  its rules go in the core's `@layer kit` and its markup in
+  `templates/kit_shared.html`, with a comment that says what it is for, its
+  variants and one example. So a rule belongs to the kit when a second screen
+  would otherwise copy it; a screen's layer only places and sizes kit parts,
+  and never redraws one.
+- **What layers change.** A rule outside every layer beats all four: write
+  none (`TestStyles_EveryRuleStandsInALayer`). `!important` turns the order
+  round, so it stays in `legacy` and its count only goes down. `@font-face`,
+  `@property` and `@view-transition` are not ordered by layers and stand
+  outside the blocks, in the core alone.
+- **The guards read every file.** A test that reads "the stylesheet" reads
+  `consoleCSS`, which in a test is every stylesheet in load order
+  (`consoleStyles`): the core alone is `coreCSS`. A guard written against one
+  file would stop seeing a screen the day its rules move.
+- **Icons.** `{{icon "name"}}` draws `<svg class="ico ico-name"><use
+  href=".../icons.svg?v=...#name"/></svg>`: the glyphs are symbols of
+  `static/icons.svg`, one to a line, and a page carries no path. Add a glyph
+  as a line of that file. Style the `.ico` (its size, its color through
+  `color`, its `stroke-width`), never the shapes inside, which no selector
+  reaches through a `<use>` (`TestIcon_NoRuleReachesInsideAnIcon`). A script
+  that draws an icon the server did not (the Interactions client) keeps its
+  own markup.
+
 ## Console budgets
 
 What the console weighs and how it is drawn is held to numbers by tests in

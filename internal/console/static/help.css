@@ -3,6 +3,7 @@
    so no page carries it. The dialog's frame, its head and its Keys tab are the
    console's own (.keys), the tabs its segmented control (.seg), and the
    guide's text its document prose (.prose.doc). */
+@layer tokens, legacy, kit, screen;
 @layer screen {
   /* The dialog */
   .help .keys-head .seg { margin-left: 6px; }

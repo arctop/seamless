@@ -47,6 +47,9 @@ func TestNav_LinkSetChangesWithFeatureState(t *testing.T) {
 		require.NotEmpty(t, nav, "the settings page must render the sidebar")
 		var out []string
 		for _, m := range hrefs.FindAllStringSubmatch(nav, -1) {
+			if strings.HasPrefix(m[1], iconHref) {
+				continue // an icon's glyph, not a link
+			}
 			out = append(out, m[1])
 		}
 		return out

@@ -677,6 +677,25 @@
   // answer's X-Seam-Build header when the caller read one (load); a caller
   // that hands over only the document (the live refresh in layout.html, a
   // page script's own redraw) is compared by the patch's own head.
+  /* A screen's own stylesheet (static/screen-<name>.css) is linked in the
+     head of the page that draws it and of every answer fetched here. A load
+     that lands on another screen adds the ones this document lacks, by file
+     name whatever the version, and a navigation draws once they are read. */
+  function sheetName(link) { return (link.getAttribute('href') || '').split('?')[0]; }
+  function adoptStyles(doc) {
+    var held = {}, waits = [];
+    document.querySelectorAll('head link[rel="stylesheet"]').forEach(function (link) { held[sheetName(link)] = true; });
+    doc.querySelectorAll('head link[rel="stylesheet"]').forEach(function (link) {
+      var name = sheetName(link);
+      if (!name || held[name]) return;
+      held[name] = true;
+      var added = document.importNode(link, true);
+      waits.push(new Promise(function (done) { added.onload = added.onerror = done; setTimeout(done, 1500); }));
+      document.head.appendChild(added);
+    });
+    return Promise.all(waits);
+  }
+
   function patchPage(doc, source, build) {
     var freshMain = doc.querySelector('.main');
     var currentMain = document.querySelector('.main');
@@ -684,6 +703,7 @@
     var currentNav = document.querySelector('nav.nav');
     if (!freshMain || !currentMain || !freshNav || !currentNav) return false;
     noticeBuild(build || buildOf(doc));
+    adoptStyles(doc);
 
     // The answer is what the server says now: the twins follow it (see
     // told). Only a live refresh skips on them, and only a live refresh is
@@ -1009,8 +1029,10 @@
       outcome.error = finalURL.searchParams.get('error') || '';
       var build = response.headers.get(BUILD_HEADER);
       return response.text().then(function (html) {
-        if (seq !== requestSeq) return false;
         var doc = new DOMParser().parseFromString(html, 'text/html');
+        return (seq === requestSeq && doc.querySelector('.sidebar') ? adoptStyles(doc) : Promise.resolve()).then(function () { return doc; });
+      }).then(function (doc) {
+        if (seq !== requestSeq) return false;
         if (!doc.querySelector('.sidebar') || !patchPage(doc, options.source || 'query', build)) {
           throw new Error('invalid console document');
         }

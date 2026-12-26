@@ -17,9 +17,10 @@
 </section>
 {{end}}{{end}}
 
+{{define "styles"}}<link rel="stylesheet" href="{{static "help.css"}}">{{end}}
+
 {{define "content"}}
 {{with .Data}}
-<link rel="stylesheet" href="{{static "help.css"}}">
 <div class="help-page{{if .Contents}} has-contents{{end}}" data-no-panel>
 <header class="mv2-bar">
   <h1>{{icon "book-open"}}Help</h1>
