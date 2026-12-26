@@ -163,6 +163,31 @@ that sets one runs only with a release that knows it. The example file spells
 out the keys whose default has a value and leaves `check`, `auto` and
 `release_signers`, whose default is unset, commented out.
 
+### Retired chat keys {#retired-chat-keys}
+
+Seamless runs no chat model: `llm:` configures embeddings, and nothing else.
+The keys that named a chat model, and those of the two gardener passes that
+asked one, are retired:
+
+- `llm.openai.chat_model` (`SEAMLESS_OPENAI_CHAT_MODEL`) and
+  `llm.ollama.chat_model` (`SEAMLESS_OLLAMA_CHAT_MODEL`)
+- `llm.anthropic.api_key`, `llm.anthropic.base_url` and
+  `llm.anthropic.chat_model` (`SEAMLESS_ANTHROPIC_API_KEY`,
+  `SEAMLESS_ANTHROPIC_BASE_URL`, `SEAMLESS_ANTHROPIC_CHAT_MODEL`)
+- `gardener.digest_days` (`SEAMLESS_GARDENER_DIGEST_DAYS`)
+- `gardener.trigger_mishaps` (`SEAMLESS_GARDENER_TRIGGER_MISHAPS`) and
+  `gardener.trigger_mishap_days` (`SEAMLESS_GARDENER_TRIGGER_MISHAP_DAYS`)
+
+A file that still sets them loads as before. The daemon reads none of them, no
+number they hold can stop it, and the environment variables do nothing.
+`seamlessd doctor` names each one it finds, in the file and in its own
+environment, on its `retired chat keys` row, so you can remove them.
+
+`llm.provider: anthropic` still loads too. Anthropic has no embeddings API, so
+it turns embeddings off: recall and search match words only, and the
+gardener's near-duplicate pass has nothing to compare. Doctor's `llm` row says
+so; set `openai` or `ollama` to turn embeddings on.
+
 ### Scheduled backups {#backups}
 
 The `backup:` block drives [scheduled backups](/guides/data/#backups-in-the-console):

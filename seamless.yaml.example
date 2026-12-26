@@ -369,8 +369,9 @@ search:
   semantic_floor: 0.3
 
 llm:
-  # Primary provider for chat (session digests) and embeddings. OpenAI is the
-  # default and the first-class provider. One of: openai | ollama | anthropic.
+  # The provider Seamless asks for embeddings, which semantic search and the
+  # near-duplicate checks read; it runs no chat model. OpenAI is the default and
+  # the first-class provider. One of: openai | ollama.
   # env: SEAMLESS_LLM_PROVIDER
   provider: "openai"
 
@@ -378,8 +379,6 @@ llm:
     # env: SEAMLESS_OPENAI_API_KEY
     api_key: ""
     base_url: "https://api.openai.com/v1"
-    # Any OpenAI chat model; set to your preferred one.
-    chat_model: "gpt-4o"
     embedding_model: "text-embedding-3-large"
     # Native dimensionality of the embedding model. 0 = auto-detect from the
     # first embedding response (the store records dims per row regardless).
@@ -388,25 +387,15 @@ llm:
 
   ollama:
     base_url: "http://127.0.0.1:11434"
-    chat_model: "llama3.3:latest"
     embedding_model: "qwen3-embedding:8b"
     # 0 = auto-detect; maximum 65536.
     embedding_dims: 0
-
-  anthropic:
-    # env: SEAMLESS_ANTHROPIC_API_KEY
-    api_key: ""
-    # env: SEAMLESS_ANTHROPIC_BASE_URL
-    base_url: "https://api.anthropic.com"
-    chat_model: "claude-sonnet-5"
-    # Anthropic has no embeddings API; when provider=anthropic, embeddings fall
-    # back to OpenAI if its api_key is set, else Ollama.
 
 gardener:
   # Background suggestions. On, each pass looks for duplicates, stale memories,
   # finished plans, knowledge gaps and recurring errors and files proposals;
   # nothing changes until a proposal is applied. Off, no background pass
-  # proposes anything (requests on the console or gardener_request still do).
+  # proposes anything (an agent's gardener_propose still does).
   # Either way the same schedule runs the upkeep: idle sessions are reaped and
   # their claims returned, old tool events pruned, retrieval stats refreshed and
   # proposals whose memory is gone settled. Safe to leave enabled.
@@ -414,8 +403,8 @@ gardener:
   enabled: true
   # Minutes between gardener passes: the upkeep, then, when enabled, the
   # proposal passes (dedup, staleness, stale-stage, dead-weight, stale-copy,
-  # digest, stale-plan, stalled-plan, stale-task, mishap-trigger, memory-wanted,
-  # tool-error, copy-relocate).
+  # stale-plan, stalled-plan, stale-task, memory-wanted, tool-error,
+  # copy-relocate).
   # env: SEAMLESS_GARDENER_INTERVAL_MINUTES
   interval_minutes: 60
   # Cosine similarity at/above which two active memories are proposed for a merge.
@@ -426,9 +415,6 @@ gardener:
   # (dead stages are handled by stale_stage_days below).
   # env: SEAMLESS_GARDENER_STALENESS_DAYS
   staleness_days: 90
-  # Trailing window of completed sessions rolled into a monthly digest proposal.
-  # env: SEAMLESS_GARDENER_DIGEST_DAYS
-  digest_days: 30
   # Age (days) beyond which transport-level Interactions events (tool.call,
   # hook.prompt) are pruned, and so are claim notices delivered that long ago.
   # 0 disables the prune. Domain events and pending notices are never pruned.
@@ -479,17 +465,6 @@ gardener:
   # note marked abandoned. Captured plans are stale_plan_days' business.
   # env: SEAMLESS_GARDENER_STALLED_PLAN_DAYS
   # stalled_plan_days: 30
-  # The mishap-trigger pass, shown at its defaults; 0 in either key disables
-  # it. It runs only while features.tool_rules is on and a chat model is
-  # configured. An active memory without triggers that agents' mishap reports
-  # name at least trigger_mishaps times within trigger_mishap_days days is
-  # proposed for a warn trigger whose pattern the chat model drafts from the
-  # reports. Both keys stay commented out here: a release older than them would
-  # refuse them.
-  # env: SEAMLESS_GARDENER_TRIGGER_MISHAPS
-  # trigger_mishaps: 3
-  # env: SEAMLESS_GARDENER_TRIGGER_MISHAP_DAYS
-  # trigger_mishap_days: 30
 
 capture:
   # Destination ports the capture_url tool may dial, enforced in the dialer on

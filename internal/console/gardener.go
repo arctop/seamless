@@ -20,6 +20,7 @@ import (
 	"github.com/arctop/seamless/internal/approval"
 	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/devices"
+	"github.com/arctop/seamless/internal/features"
 	"github.com/arctop/seamless/internal/gardener"
 	"github.com/arctop/seamless/internal/store"
 )
@@ -99,8 +100,8 @@ type proposalCard struct {
 	Eyebrow     string    `json:"eyebrow"`
 	Icon        string    `json:"icon"`
 	Tone        string    `json:"tone"`
-	Source      string    `json:"source,omitempty"`      // "request" => owner asked for it
-	RequestText string    `json:"requestText,omitempty"` // the owner ask that produced the proposal
+	Source      string    `json:"source,omitempty"`      // "request" => filed by an agent, or asked for by the owner (FiledBy tells)
+	RequestText string    `json:"requestText,omitempty"` // the words it was filed with, or the owner's ask
 	Plan        string    `json:"plan,omitempty"`        // plan slug => part of a reviewed batch (e.g. a split)
 	CreatedAt   time.Time `json:"createdAt"`
 
@@ -108,7 +109,8 @@ type proposalCard struct {
 	// (gardener.PayloadProposedBy), in decider's words: its session's name,
 	// "an agent session" for one this browser may not read, "an agent" when
 	// no session named the call. FiledByHref is that session's page. Both are
-	// empty for a pass's proposal and for one the owner asked for.
+	// empty for a pass's proposal, and for one the owner asked for in words
+	// while the gardener still read those.
 	FiledBy     string `json:"filedBy,omitempty"`
 	FiledByHref string `json:"-"`
 
@@ -658,6 +660,10 @@ type gardenerData struct {
 	// which kinds apply automatically (gardenerContract).
 	Contract gardenerContractView `json:"-"`
 
+	// Unruled names the memories mishap reports keep naming that carry no
+	// tool-time rule; nil with tool-time rules off, or when there are none.
+	Unruled *unruledView `json:"-"`
+
 	// Inbox state for the HTML rail + reader. All json:"-": the CLI reads
 	// Groups/Cards/counts and that shape is fixed.
 	Sections []queueSection `json:"-"`
@@ -678,7 +684,10 @@ type gardenerData struct {
 	// survives a selection change ("" when both are at their defaults).
 	QS         string `json:"-"`
 	TypeFilter string `json:"-"` // "all" | planSectionKey | a queueTaxonomy key
-	SrcFilter  string `json:"-"` // "all" | "you" | "auto"
+	SrcFilter  string `json:"-"` // "all" | "you" (filed by agents) | "auto"
+	// ShowDigests offers the Digests type filter. No pass raises a digest any
+	// more, so it stands only while one still waits, or is the filter asked for.
+	ShowDigests bool `json:"-"`
 	// TotalPending is the size of the whole queue, unfiltered -- what separates
 	// "nothing matches this filter" from "the garden is tidy".
 	TotalPending int `json:"-"`
@@ -710,22 +719,24 @@ func (s *Service) gardenerPageData(w http.ResponseWriter, r *http.Request) (data
 
 	visible := filterCards(all, typeFilter, srcFilter)
 	groups, sections := buildQueue(visible, gardenerQS(typeFilter, srcFilter))
-	// The head counts the queue, whatever the filters show of it: under
-	// "Asked by you" with nothing asked it read "0 pending, 0 background"
-	// while every proposal waited. The rail's sections count what is shown.
-	requested := 0
+	// The head counts the queue, whatever the filters show of it: under a
+	// source with nothing in it it read "0 pending, 0 background" while every
+	// proposal waited. The rail's sections count what is shown.
+	requested, showDigests := 0, typeFilter == "digests"
 	for _, c := range all {
 		if c.Source == "request" {
 			requested++
 		}
+		showDigests = showDigests || c.Kind == store.ProposalDigest
 	}
 	recent, decided := s.recentDecisions(ctx)
 	return gardenerData{
 		Groups:          groups,
 		Cards:           ungroupedRows(sections),
 		Sections:        sections,
-		Status:          s.gardenerStatus(ctx),
+		Status:          s.gardenerStatus(),
 		Contract:        gardenerContract(s.gardenerSwitches(ctx)),
+		Unruled:         s.unruledMemories(ctx),
 		Recent:          recent,
 		Decided:         decided,
 		Hidden:          s.hiddenPatterns(ctx),
@@ -743,7 +754,40 @@ func (s *Service) gardenerPageData(w http.ResponseWriter, r *http.Request) (data
 		QS:              gardenerQS(typeFilter, srcFilter),
 		TypeFilter:      typeFilter,
 		SrcFilter:       srcFilter,
+		ShowDigests:     showDigests,
 	}, all, true
+}
+
+// unruledShown is how many memories the unruled line names before the rest
+// are a number.
+const unruledShown = 3
+
+// unruledView is the line on the memories mishap reports keep naming that
+// carry no tool-time rule (gardener.UnruledMemories): a computed fact to act
+// on, never a proposal and never counted.
+type unruledView struct {
+	Named []gardener.UnruledMemory
+	More  int
+	Days  int
+}
+
+// unruledMemories reads the line through the request's handle, so a locked
+// project's memories and reports are absent. nil while tool-time rules are
+// off, when there are none, and, with a warning, when the read fails.
+func (s *Service) unruledMemories(ctx context.Context) *unruledView {
+	if !features.Enabled(s.effectiveFeatures(ctx), features.ToolRules) {
+		return nil
+	}
+	mems, err := gardener.UnruledMemories(ctx, s.db(ctx), time.Now())
+	if err != nil {
+		s.logger.Warn("console: memories named in mishap reports", "error", err)
+		return nil
+	}
+	if len(mems) == 0 {
+		return nil
+	}
+	n := min(len(mems), unruledShown)
+	return &unruledView{Named: mems[:n], More: len(mems) - n, Days: gardener.UnruledDays}
 }
 
 func (s *Service) gardenerPage(w http.ResponseWriter, r *http.Request) {
@@ -840,8 +884,9 @@ func (s *Service) parseGardenerFilters(w http.ResponseWriter, r *http.Request) (
 	return typeFilter, srcFilter, true
 }
 
-// srcFilterKeys are the accepted ?src values: everything, the proposals the
-// owner asked for, or the ones a background pass found.
+// srcFilterKeys are the accepted ?src values: everything, the proposals an
+// agent filed ("you", its name from when the owner could ask in words, so the
+// ones asked for then are among them), or the ones a background pass found.
 var srcFilterKeys = []string{"all", "you", "auto"}
 
 // groupFilterKeys are the accepted ?group values: everything, the split-plan
@@ -1149,11 +1194,11 @@ func (s *Service) produced(ctx context.Context, result map[string]any) []produce
 }
 
 // gardenerStatus builds the status line from the gardener's bookkeeping.
-func (s *Service) gardenerStatus(ctx context.Context) *gardenerStatusView {
+func (s *Service) gardenerStatus() *gardenerStatusView {
 	if s.cfg.Gardener == nil {
 		return &gardenerStatusView{Empty: "Nothing to review: the garden is tidy.", Tidy: true}
 	}
-	return statusView(s.cfg.Gardener.Status(ctx), time.Now())
+	return statusView(s.cfg.Gardener.Status(), time.Now())
 }
 
 // statusView is the status line for st as of now.
@@ -1196,9 +1241,6 @@ func statusView(st gardener.Status, now time.Time) *gardenerStatusView {
 	}
 	var skipped []string
 	for _, sk := range skips {
-		if chatOnlyPass(sk.Pass) {
-			continue
-		}
 		v.Line = append(v.Line, statusPiece{Text: sk.Pass + " skipped: " + sk.Reason})
 		skipped = append(skipped, sk.Pass)
 	}

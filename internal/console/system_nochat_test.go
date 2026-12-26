@@ -77,13 +77,12 @@ func TestSystemNochat_SceneHasNoOrb(t *testing.T) {
 	require.Contains(t, js, "var BEAMS = [['embeddings', 'provider'], ['updates', 'github']];")
 }
 
-// The Gardener part's readout lists the checks a pass skips. A pass that
-// needs a chat model is not one the owner can turn on, so it is left out
-// there as on the Gardener's status line.
-func TestSystemNochat_GardenerFactsLeaveChatOnlyPassesOut(t *testing.T) {
-	cfg := gardener.Config{Propose: true, DigestDays: 30, TriggerMishaps: 3, TriggerMishapDays: 30}
+// The Gardener part's readout lists the checks a pass skips, and none waits on
+// a chat model, tool-time rules on included.
+func TestSystemNochat_GardenerFactsNameNoChatModel(t *testing.T) {
+	cfg := gardener.Config{Propose: true}
 	cfg.Features.ToolRules = true
-	ctx, _, garden, mux := gdConsole(t, cfg, nil, true)
+	_, _, garden, mux := gdConsole(t, cfg, nil, true)
 
 	labels := func(facts []systemFact) []string {
 		var out []string
@@ -92,11 +91,11 @@ func TestSystemNochat_GardenerFactsLeaveChatOnlyPassesOut(t *testing.T) {
 		}
 		return out
 	}
-	facts := labels(gardenerFacts(ctx, garden, time.Now()))
+	facts := labels(gardenerFacts(garden, time.Now()))
 	require.Contains(t, facts, "Skips dedup: no embeddings")
 	for _, f := range facts {
-		require.NotContains(t, f, gardener.PassDigest)
-		require.NotContains(t, f, gardener.PassMishapTrigger)
+		require.NotContains(t, f, "digest")
+		require.NotContains(t, f, "mishap-trigger")
 		require.NotContains(t, f, "chat")
 	}
 

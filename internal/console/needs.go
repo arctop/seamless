@@ -888,7 +888,7 @@ func (s *Service) needKnowledge(ctx context.Context, in needsInput) []attnCard {
 		if props, err := store.PendingProposals(ctx, s.db(ctx), ""); err != nil {
 			s.logger.Warn("console: pending proposals for the needs strip", "error", err)
 		} else if len(props) > 0 {
-			sub = "oldest " + ago(props[len(props)-1].CreatedAt) + " · merges, retirements, and digests"
+			sub = "oldest " + ago(props[len(props)-1].CreatedAt) + " · merges and retirements"
 			for _, p := range props {
 				for _, id := range proposalMemoryIDs(p) {
 					proposed[id] = true

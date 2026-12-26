@@ -41,7 +41,7 @@ func TestSettingsPage(t *testing.T) {
 	svc, err := New(Config{
 		DB: db, APIKey: testKey, DataDir: "/home/.seamless",
 		Budgets:     config.Budgets{MaxBriefingTokens: 1500, RecallBudgetTokens: 800},
-		GardenerCfg: config.Gardener{Enabled: true, IntervalMinutes: 60, DedupThreshold: 0.88, StalenessDays: 90, DigestDays: 30, SessionIdleMinutes: 45},
+		GardenerCfg: config.Gardener{Enabled: true, IntervalMinutes: 60, DedupThreshold: 0.88, StalenessDays: 90, SessionIdleMinutes: 45},
 		BriefingCfg: config.Defaults().Briefing,
 	})
 	require.NoError(t, err)

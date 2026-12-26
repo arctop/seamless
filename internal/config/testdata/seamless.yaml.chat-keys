@@ -1,0 +1,883 @@
+# Seamless configuration example: every key, at its default. Safe to commit --
+# it holds no secrets.
+#
+# `make install` seeds ~/.config/seamless/seamless.yaml from this file when that
+# config does not exist yet, and never overwrites it afterwards. So fill in your
+# secrets THERE, not here: the installed copy is the live one, and the daemon and
+# hooks read it from any directory.
+#
+# Every key also has a SEAMLESS_* environment override, and env wins over the
+# file. Config file search order: $SEAMLESS_CONFIG, ~/.config/seamless/seamless.yaml,
+# then, for seamlessd only, ./seamless.yaml (gitignored -- the pre-install
+# layout's config). The seam CLI, its hooks and its MCP bridge never read the
+# working directory's file: run them with SEAMLESS_CONFIG=$PWD/seamless.yaml.
+
+# HTTP bind address. Change it here and re-run `make install`: this file is the
+# single source of truth for the bind, and the Makefile reads the port back out
+# of it rather than assuming 8081.
+#
+# An IPv4 address also listens, on the same port, on its interface's IPv6
+# addresses that reach no further, where it has them: ::1 beside 127.0.0.1, a
+# unique local address (fc00::/7, such as a tailnet's fd7a:...) beside a
+# private or tailnet one, never a global IPv6 address beside a private IPv4
+# one. So a dual-stack name is this daemon whichever address a client tries
+# first. A wildcard already listens everywhere; doctor's bind row lists the pair.
+# env: SEAMLESS_ADDR
+addr: "127.0.0.1:8081"
+
+# Data directory: SQLite database + markdown trees (memory/, notes/). A leading
+# ~ is expanded to the home directory.
+# env: SEAMLESS_DATA_DIR
+data_dir: "~/.seamless"
+
+# This install's part in a deployment. `server` (the default) runs the daemon
+# here. `client` runs no daemon at all: serve refuses, there is no database and
+# no corpus on this machine, and every surface -- the seam CLI, the hooks, the
+# MCP registration -- dials server_url instead. A client REQUIRES server_url.
+# env: SEAMLESS_ROLE
+role: "server"
+
+# The base URL clients dial, as a bare scheme://host[:port] with no path, query
+# or fragment. Empty means "derive it from addr", which is what a loopback
+# install wants. Set it when the bind address is not the address clients use: a
+# wildcard bind, a LAN name, a TLS listener. Naming it also adds its host to the
+# Host-header allowlist, which is what arms that guard on a wildcard bind.
+# A wildcard host here is refused at load (0.0.0.0, ::, [::0], ...): that
+# answers "where do I listen", not "where do I dial", so it belongs in addr
+# instead.
+# Give no user in it (https://user:password@host): Seamless uses none, the
+# HTTP client would send it as Basic auth on every request that carries no
+# key, and seamlessd doctor warns. Every message, log line and page shows the
+# address without it, and a Server whose server_url names one mints no
+# pairing code and prints no one-liner (seamlessd client-config refuses too).
+# A client of a peer_auth daemon (see peer_auth below) names its socket here
+# instead -- unix:///absolute/path.sock -- and needs no mcp.api_key: the daemon
+# identifies the calling OS account by the uid the kernel reports.
+# env: SEAMLESS_SERVER_URL
+server_url: ""
+
+# EXTRA Host-header values the daemon answers to, beyond the loopback names, a
+# concrete bind host, and the host of server_url. Requests arriving under any
+# other Host get 421 (the DNS-rebinding guard). Naming even one host turns the
+# guard on for a wildcard bind, which otherwise has no allowlist to apply.
+# env: SEAMLESS_ALLOWED_HOSTS (comma-separated, e.g. "studio.local,192.168.1.10")
+allowed_hosts: []
+
+tls:
+  # PEM certificate chain and private key. Both set -> the daemon serves https
+  # (TLS 1.2 floor) instead of http, and the console session cookie is marked
+  # Secure. One without the other is refused at load: it cannot serve TLS. The
+  # certificate's SANs must cover the host of server_url, which is what
+  # `seamlessd doctor` checks. A leading ~ is expanded.
+  # env: SEAMLESS_TLS_CERT_FILE / SEAMLESS_TLS_KEY_FILE
+  cert_file: ""
+  key_file: ""
+  # CLIENT-side extra root CA: the certificate the `seam` CLI adds to the system
+  # trust store when dialing an https server_url, for a private CA or a
+  # self-signed server. It is the client half of the pair above -- setting
+  # cert_file together with role: client is refused.
+  # env: SEAMLESS_TLS_CA_FILE
+  ca_file: ""
+  # Device pairing has no key of its own: a server that serves other computers
+  # (TLS here, an addr beyond loopback, or a server_url naming another host)
+  # pairs them, each with a one-time code from the console's Devices page or
+  # `seamlessd devices code`. A relay (macOS and Linux clients) presents a
+  # client certificate over its own key, so it needs TLS on this listener; a
+  # key device (Windows, a container, CI) gets a key of its own. A default
+  # loopback install pairs nothing.
+
+mcp:
+  # Static bearer key protecting /api/mcp and the console. On a true first run
+  # (no config file anywhere) `seamlessd serve` generates one into
+  # ~/.config/seamless/seamless.yaml; a file you author yourself needs one set
+  # by hand:
+  #   openssl rand -hex 32
+  # An empty key is reported as a warning by `seamlessd doctor`.
+  # env: SEAMLESS_MCP_API_KEY
+  api_key: ""
+
+budgets:
+  # Hard token budget for the SessionStart briefing.
+  # env: SEAMLESS_MAX_BRIEFING_TOKENS
+  max_briefing_tokens: 1500
+  # Default token budget for a recall search's response (a kind listing, recall
+  # kind=<kind> with no query, is bounded by its limit instead).
+  # env: SEAMLESS_RECALL_BUDGET_TOKENS
+  recall_budget_tokens: 1000
+  # Per-field cap (in runes) on captured Interactions transport events (tool-call
+  # args/result, hook prompt, session findings). 0 = unlimited: content is stored
+  # in full and the tool-event retention prune is the growth control. Set a
+  # positive value only as an opt-in guard against pathological payloads.
+  # env: SEAMLESS_TOOL_EVENT_MAX_CHARS
+  tool_event_max_chars: 0
+
+# Briefing injection tunables: what the SessionStart <seam-briefing> auto-injects.
+# Defaults reproduce the built-in behavior; every knob is also editable live in
+# the console (Settings -> Briefing injection), which stores a runtime override
+# in the database that WINS over this file and env until reset. Constraints and
+# active-plan rollups are never dropped by these knobs (constraint_max_full only
+# shapes how constraints render); a pinned stage is exempt too while its Status
+# header marks a live gate.
+briefing:
+  # Top-ranked constraints rendered as full bullets in the briefing's
+  # Constraints section; the rest collapse into one compact "+N more, equally
+  # binding" line that still names every one. 0 = no tiering (all full).
+  # env: SEAMLESS_BRIEFING_CONSTRAINT_MAX_FULL
+  constraint_max_full: 4
+  # Top-ranked conventions rendered as full bullets in the budget-competing
+  # Conventions section; the rest stay behind the section's count line
+  # ("recall kind=convention"). Starred conventions always render full.
+  # 0 = no tiering, like constraint_max_full.
+  # env: SEAMLESS_BRIEFING_CONVENTION_MAX_FULL
+  convention_max_full: 4
+  # Drop memory-index lines not updated within this many days. 0 = no filter.
+  # env: SEAMLESS_BRIEFING_MEMORY_MAX_AGE_DAYS
+  memory_max_age_days: 0
+  # Cap on memory-index lines before budget packing. 0 = budget-only.
+  # env: SEAMLESS_BRIEFING_MEMORY_MAX_ITEMS
+  memory_max_items: 0
+  # Recent findings injected. 0 hides the section.
+  # env: SEAMLESS_BRIEFING_FINDINGS_COUNT
+  findings_count: 3
+  # Drop findings older than this many days. 0 = no filter.
+  # env: SEAMLESS_BRIEFING_FINDINGS_MAX_AGE_DAYS
+  findings_max_age_days: 0
+  # Ready-task titles listed in the "Ready tasks" section. 0 hides the section.
+  # env: SEAMLESS_BRIEFING_READY_TASKS_SHOWN
+  ready_tasks_shown: 3
+  # Days a captured, unapproved Claude Code plan earns an "awaiting approval"
+  # line. 0 = no age cutoff.
+  # env: SEAMLESS_BRIEFING_PENDING_PLAN_MAX_DAYS
+  pending_plan_max_days: 7
+  # Grace window (days since last update) a stage memory stays pinned when its
+  # Status header is missing or not a live gate (open|in_progress|blocked).
+  # 0 = pin forever.
+  # env: SEAMLESS_BRIEFING_STAGE_UNKNOWN_MAX_AGE_DAYS
+  stage_unknown_max_age_days: 7
+  # Times budgets.max_briefing_tokens = the absolute truncation ceiling. 0 = 2.
+  # env: SEAMLESS_BRIEFING_HARD_CAP_MULTIPLIER
+  hard_cap_multiplier: 2
+  # A child project inherits its shared parent's active memories.
+  # env: SEAMLESS_BRIEFING_INCLUDE_PARENT_MEMORIES
+  include_parent_memories: true
+  # Recent findings from family-member projects. 0 hides the section.
+  # env: SEAMLESS_BRIEFING_SIBLING_FINDINGS_COUNT
+  sibling_findings_count: 2
+  # Fold family members' memories in as a low-priority "Sibling memories"
+  # section (their constraints/stages never cross over). Off by default.
+  # env: SEAMLESS_BRIEFING_INCLUDE_SIBLING_MEMORIES
+  include_sibling_memories: false
+  # Utility's share of the memory-index sort key: (1-w)*recency + w*utility,
+  # where utility is the time-decayed demand score from retrieval_stats.
+  # 0 = pure recency (legacy). Constraints/stages/favorites stay pinned.
+  # env: SEAMLESS_BRIEFING_UTILITY_WEIGHT
+  utility_weight: 0.4
+  # Gate for the briefing's utility re-ordering: auto = per project once the
+  # gardener's readiness latch trips; on = everywhere now; off = never. The
+  # bounded recall/prompt-recall utility boosts are always on.
+  # env: SEAMLESS_BRIEFING_UTILITY_MODE
+  utility_mode: auto
+
+# Optional features. These ship OFF: a fresh installation exposes none of them
+# until you turn one on -- here, via env, or live in the console (Settings ->
+# Features), which stores a runtime override in the database that WINS over this
+# file and env until reset. Turning a feature off hides its console screens, its
+# MCP tools, and its agent-facing mentions; it never deletes stored data, and
+# re-enabling restores every surface. An installation that already holds research
+# data keeps the feature on across the upgrade (a one-time seeded override).
+# Momentum and gamification are not here: they are always on. A file that
+# still names features.momentum or features.gamification loads, the keys switch
+# nothing, and `seamlessd doctor` names them for removal.
+features:
+  # Research labs and trials: the Labs and Trials console screens, the trials
+  # search scope, and the lab_open, trial_record, trial_query MCP tools.
+  # env: SEAMLESS_FEATURES_RESEARCH
+  research: false
+  # Write screening: every agent write to a memory or note is screened for
+  # secrets, injection markers, hidden Unicode, long encoded blobs and URLs
+  # outside screening.url_allowlist. A suspicious write -- and any change to a
+  # constraint, convention, protocol or stage by a session an agent guard
+  # marked as having read outside text, and any supersede or delete of a
+  # constraint -- is held out of briefings, recall and the gardener until you
+  # release it on the console's Held screen; injected memories say whether you
+  # confirmed them or an agent wrote them. Off, writes land exactly as before.
+  # The Home welcome card offers it too. Tunables: the screening block below.
+  # env: SEAMLESS_FEATURES_SCREENING
+  screening: false
+  # Repo locks: locks on a repository's refs (its main branch, or a tag
+  # pattern) that agents declare once and hold while they land changes, so
+  # landings happen one at a time across machines. The Locks console screen,
+  # the locks_list, locks_declare, locks_acquire and locks_release MCP tools,
+  # and seam lock. Off, no lock is deleted.
+  # env: SEAMLESS_FEATURES_REPO_LOCKS
+  repo_locks: false
+  # The Diary: a console screen with one entry per day -- what was worked on,
+  # which agents did it, and what it took in agent time and model tokens, with
+  # short question-and-answer sessions folded away -- and an Open in Diary link
+  # on a Sessions day view. The usage ledger and the event log it reads are
+  # recorded whether it is on or off, so turning it on shows the history at
+  # once. On, it also keeps a live Claude Code session's usage ledger current
+  # from its prompts: read after a prompt is answered, at most once every three
+  # minutes a conversation. The console's toggle applies without a restart.
+  # env: SEAMLESS_FEATURES_DIARY
+  diary: false
+  # Tool-time rules: a memory may carry triggers, patterns over the Bash
+  # commands agents run (frontmatter triggers, or memory_write's and
+  # memory_edit's triggers argument, which exists only while this is on).
+  # Claude Code's PreToolUse hook matches every Bash call against the triggers
+  # in the session's scope: a match shows the agent that memory beside the
+  # command's result, or refuses the command when the trigger says refuse and
+  # you confirmed the memory under write screening (which holds an agent's
+  # write that leaves a refuse trigger until you release it, the release
+  # confirming it; without screening a refuse only warns). seamlessd
+  # install-hooks wires the hook only while this is on, so run it (or let an
+  # update run it) after turning it on or off; doctor warns while the two
+  # disagree. Off, no trigger is deleted.
+  # env: SEAMLESS_FEATURES_TOOL_RULES
+  tool_rules: false
+  # Message board: the board_post, board_read and board_channel MCP tools and
+  # seam board, with which agents' sessions send each other short messages,
+  # directly or in channels they join. A message names its sender as the
+  # transport and the session the call acts as established it, and is never
+  # edited: a correction is a new message that replies to it. The Home welcome
+  # card offers it too. Off, the tools are hidden and seam board says so; no
+  # message is deleted. It replaced tells: a file that still sets
+  # features.tell loads, the key switches nothing, and doctor warns.
+  # env: SEAMLESS_FEATURES_MESSAGE_BOARD
+  message_board: false
+  # Family fences: a family of projects isolated as one unit, with
+  # compartments inside it that keep their own fence, and the family-shaped
+  # entries of peer_auth.restricted (family, compartments, control, open,
+  # open_read, tighten), which reach nothing while this is off. An account whose entry
+  # sets tighten gets the family_change MCP tool, with which it confirms its
+  # family's pure tightenings, never a release, only while this is on. A fence
+  # that exists keeps holding with this off, and turning it off deletes
+  # nothing.
+  # env: SEAMLESS_FEATURES_FAMILY_FENCES
+  family_fences: false
+  # Warrants: structured requests an agent files (warrant_request), you sign
+  # with a passkey or an external SSH signature, and an executor outside
+  # Seamless verifies offline, claims once and carries out (warrant_claim,
+  # warrant_receipt). Seamless never executes an action. It needs peer_auth --
+  # every requester and executor is an OS account the socket names -- and the
+  # warrants block below; with peer_auth off nothing registers. Off, no
+  # warrant is deleted.
+  # env: SEAMLESS_FEATURES_WARRANTS
+  warrants: false
+
+# The write screens behind features.screening (inert while it is off).
+screening:
+  # Hosts a URL in a screened write may point at without a verdict; each entry
+  # covers its subdomains too. Unset or empty turns the URL screen off. A URL
+  # to any other host holds the write for your review.
+  # env: SEAMLESS_SCREENING_URL_ALLOWLIST (comma-separated)
+  # url_allowlist: [example.com, docs.example.org]
+  # The shortest unbroken base64 or hex run that counts as a long encoded blob
+  # (hashes, ids and PEM certificate lines stay below the default).
+  # env: SEAMLESS_SCREENING_BLOB_MIN_LENGTH
+  blob_min_length: 200
+  # How often the drift watch compares every memory and note file with the
+  # hash Seamless last wrote for it. A file changed or planted outside Seamless
+  # stays on disk untouched but is kept out of briefings and prompt recall
+  # until you accept it on the Held screen. 0 turns the watch off.
+  # env: SEAMLESS_SCREENING_DRIFT_INTERVAL
+  drift_interval: 5m
+  # A file whose existence turns lockdown on (another program can create it
+  # during an incident; lockdown only ever narrows what agents receive, and
+  # the console cannot lift a lockdown this file holds). Unset: the Held
+  # screen's switch is the only way in. A leading ~ expands.
+  # env: SEAMLESS_SCREENING_LOCKDOWN_FILE
+  # lockdown_file: /path/to/lockdown.flag
+  # The Unix socket of a metadata feed's consumer: every event's metadata --
+  # kind, time, session, agent process, project (isolated ones as a keyed
+  # hash), item kind, sizes and verdict codes, never arguments, results,
+  # bodies or prompts -- is spooled and delivered there as NDJSON batches over
+  # HTTP. Unset: no feed. A leading ~ expands.
+  # env: SEAMLESS_SCREENING_FEED_SOCKET
+  # feed_socket: /path/to/consumer/ingest.sock
+  # Where the feed spools while its consumer is down (bounded: the oldest
+  # events go first, and are counted). Unset: <data_dir>/feed.
+  # env: SEAMLESS_SCREENING_FEED_SPOOL
+  # feed_spool: /path/to/spool
+
+# Commit records, for an integrity monitor that matches a branch's commits to
+# the tracked work that made them. Off by default, and off is exactly the
+# previous behavior: no argument offered, nothing recorded, no snapshot.
+commits:
+  # Offer the commits argument on session_end and tasks_update: the full ids
+  # (40 or 64 hex digits) of the commits a session made or a task's work
+  # produced, recorded on that session or task.
+  # env: SEAMLESS_COMMITS_RECORD
+  record: false
+  # Where the daemon writes the commit-matching snapshot: one JSON document,
+  # replaced whole on every write (mode 0640; its directory must exist),
+  # listing the sessions live in the window -- name, repository, start and
+  # end -- and the tasks a commit in it may name, each with the commits it
+  # recorded. Identifiers and times only. Unset: no snapshot. A leading ~
+  # expands.
+  # env: SEAMLESS_COMMITS_SNAPSHOT_FILE
+  # snapshot_file: /path/to/outbox/snapshot-seamless_feed.json
+  # How often the snapshot is rewritten (it is also written at start).
+  # env: SEAMLESS_COMMITS_SNAPSHOT_INTERVAL
+  snapshot_interval: 5m
+  # How far back the snapshot reaches: a commit seen earlier is outside it.
+  # env: SEAMLESS_COMMITS_SNAPSHOT_WINDOW
+  snapshot_window: 720h
+
+# The observability console. Presentation only: nothing here changes what your
+# agents receive -- briefings, MCP tools, hooks, recall, and the gardener are
+# identical at every level.
+console:
+  # How much of the console you see. One of: basic | standard | advanced.
+  #   basic    -- the essentials: what your agents remember (Memories, Notes),
+  #               what they did (Sessions), cleanup suggestions (Gardener).
+  #   standard -- adds following the work: Now, Projects, Plans, Tasks.
+  #   advanced -- every screen and knob, including Interactions and Retrieval.
+  # Hidden screens stay reachable by URL (they show a banner), so no link ever
+  # breaks. The console's own picker (Settings -> Experience, or the welcome
+  # card on Home) stores a choice in the database that WINS over this file and
+  # env until reset. A fresh installation starts at basic; an installation that
+  # already recorded sessions before levels existed starts at advanced (a
+  # one-time seeded choice), so an upgrade never hides a screen you were using.
+  # env: SEAMLESS_CONSOLE_LEVEL
+  level: basic
+  # How a browser signs in to the console. One of: key | passkey.
+  #   key     -- the default: the static bearer key (mcp.api_key), traded for a
+  #              cookie at /console/login. seamlessd console-open does it for you.
+  #   passkey -- a passkey you enrolled, in any browser, the server's included,
+  #              so no browser needs the key. The key then signs no browser in;
+  #              the seam CLI keeps sending it. The passkey belongs to the
+  #              relying party under peer_auth.passkeys (or the one derived from
+  #              a TLS server_url, else localhost), with or without peer_auth.
+  #              To add one, open the address `seamlessd approvers add` prints on
+  #              the device that will hold it, then approve the code that page
+  #              shows with `seamlessd approvers approve --code <code>` on this
+  #              machine (as the daemon's account under peer_auth).
+  # Releases up to v0.8.4 refuse the key, so setting it pins this file to a
+  # newer one. File only (no env).
+  # sign_in: key
+
+# Console search (the full page's fused semantic+lexical retrieval). Agent
+# recall is not affected by these knobs.
+search:
+  # Minimum cosine similarity a semantic-only hit needs to appear in results;
+  # hits the keyword leg also matched are exempt. Without a floor the cosine leg
+  # is pure nearest-neighbor, so any query -- including nonsense -- fills the
+  # page to its limit. 0 disables the floor. Useful values depend on the
+  # embedding model; 0.3 suits OpenAI text-embedding-3-*.
+  # env: SEAMLESS_SEARCH_SEMANTIC_FLOOR
+  semantic_floor: 0.3
+
+llm:
+  # Primary provider for chat (session digests) and embeddings. OpenAI is the
+  # default and the first-class provider. One of: openai | ollama | anthropic.
+  # env: SEAMLESS_LLM_PROVIDER
+  provider: "openai"
+
+  openai:
+    # env: SEAMLESS_OPENAI_API_KEY
+    api_key: ""
+    base_url: "https://api.openai.com/v1"
+    # Any OpenAI chat model; set to your preferred one.
+    chat_model: "gpt-4o"
+    embedding_model: "text-embedding-3-large"
+    # Native dimensionality of the embedding model. 0 = auto-detect from the
+    # first embedding response (the store records dims per row regardless).
+    # Maximum: 65536.
+    embedding_dims: 3072
+
+  ollama:
+    base_url: "http://127.0.0.1:11434"
+    chat_model: "llama3.3:latest"
+    embedding_model: "qwen3-embedding:8b"
+    # 0 = auto-detect; maximum 65536.
+    embedding_dims: 0
+
+  anthropic:
+    # env: SEAMLESS_ANTHROPIC_API_KEY
+    api_key: ""
+    # env: SEAMLESS_ANTHROPIC_BASE_URL
+    base_url: "https://api.anthropic.com"
+    chat_model: "claude-sonnet-5"
+    # Anthropic has no embeddings API; when provider=anthropic, embeddings fall
+    # back to OpenAI if its api_key is set, else Ollama.
+
+gardener:
+  # Background suggestions. On, each pass looks for duplicates, stale memories,
+  # finished plans, knowledge gaps and recurring errors and files proposals;
+  # nothing changes until a proposal is applied. Off, no background pass
+  # proposes anything (requests on the console or gardener_request still do).
+  # Either way the same schedule runs the upkeep: idle sessions are reaped and
+  # their claims returned, old tool events pruned, retrieval stats refreshed and
+  # proposals whose memory is gone settled. Safe to leave enabled.
+  # env: SEAMLESS_GARDENER_ENABLED
+  enabled: true
+  # Minutes between gardener passes: the upkeep, then, when enabled, the
+  # proposal passes (dedup, staleness, stale-stage, dead-weight, stale-copy,
+  # digest, stale-plan, stalled-plan, stale-task, mishap-trigger, memory-wanted,
+  # tool-error, copy-relocate).
+  # env: SEAMLESS_GARDENER_INTERVAL_MINUTES
+  interval_minutes: 60
+  # Cosine similarity at/above which two active memories are proposed for a merge.
+  # env: SEAMLESS_GARDENER_DEDUP_THRESHOLD
+  dedup_threshold: 0.88
+  # Days of no activity (no update, injection, or read) before a memory is
+  # proposed for archiving. Constraints and stages are never archived this way
+  # (dead stages are handled by stale_stage_days below).
+  # env: SEAMLESS_GARDENER_STALENESS_DAYS
+  staleness_days: 90
+  # Trailing window of completed sessions rolled into a monthly digest proposal.
+  # env: SEAMLESS_GARDENER_DIGEST_DAYS
+  digest_days: 30
+  # Age (days) beyond which transport-level Interactions events (tool.call,
+  # hook.prompt) are pruned, and so are claim notices delivered that long ago.
+  # 0 disables the prune. Domain events and pending notices are never pruned.
+  # env: SEAMLESS_TOOL_EVENT_RETENTION_DAYS
+  tool_event_retention_days: 30
+  # Days after which a captured Claude Code plan still in draft/presented is
+  # proposed for abandonment (retag plan-status:abandoned). 0 disables the pass.
+  # env: SEAMLESS_GARDENER_STALE_PLAN_DAYS
+  stale_plan_days: 14
+  # Days without an update after which a stage memory that is not a live gate
+  # (Status done, missing, or unrecognized) is proposed for archiving.
+  # 0 disables the pass.
+  # env: SEAMLESS_GARDENER_STALE_STAGE_DAYS
+  stale_stage_days: 14
+  # Minutes of no activity before an active session that holds no live task
+  # claim counts as dead: the reaper expires it and the console stops showing it
+  # as live. One knob drives both, so they never drift. Work that goes quiet for
+  # longer (a long test run, a wait on CI) keeps its session live by holding a
+  # claim, whose lease is at most 4 hours.
+  # Must be positive; omit the key to retain the built-in 45m default.
+  # env: SEAMLESS_GARDENER_SESSION_IDLE_MINUTES
+  session_idle_minutes: 45
+  # Whether agents may resolve proposals: gardener_apply's apply, dismiss and
+  # hide, and the console's Gardener decisions from an agent's process. Unset
+  # means on. false leaves every decision to you, and is final: the console
+  # cannot turn it back on (Settings -> Gardener can turn it off, and wins over
+  # an unset or true value until you reset it there). Both
+  # keys stay commented out here: a release older than them would refuse them.
+  # env: SEAMLESS_GARDENER_AGENTS_MAY_APPLY
+  # agents_may_apply: true
+  # The proposal kinds a pass applies by itself the moment it raises one,
+  # recorded as applied automatically and undoable from the console. Only
+  # memory_wanted, tool_error, abandon_plan and ship_plan may be named; any other
+  # kind is refused at load. Empty (the default) applies nothing by itself. The
+  # console's choice wins over this until you reset it there.
+  # env: SEAMLESS_GARDENER_AUTO_APPLY (comma-separated)
+  # auto_apply: [memory_wanted, tool_error]
+  # The work record's passes, shown at their defaults; 0 disables one. Both
+  # keys stay commented out here: a release older than them would refuse them.
+  # Days an open, ready step (no unfinished blocker, no open gate, not starred)
+  # goes untouched before it is proposed for settling: dropped, or done when
+  # commits recorded on the task or a mapped repo's history name it.
+  # env: SEAMLESS_GARDENER_STALE_TASK_DAYS
+  # stale_task_days: 60
+  # Days a composed plan goes with nothing moving before it is proposed for
+  # settling: a stalled plan (open steps, none claimed, none waiting on people)
+  # has its open steps dropped, an empty one (a plan note and no steps) has its
+  # note marked abandoned. Captured plans are stale_plan_days' business.
+  # env: SEAMLESS_GARDENER_STALLED_PLAN_DAYS
+  # stalled_plan_days: 30
+  # The mishap-trigger pass, shown at its defaults; 0 in either key disables
+  # it. It runs only while features.tool_rules is on and a chat model is
+  # configured. An active memory without triggers that agents' mishap reports
+  # name at least trigger_mishaps times within trigger_mishap_days days is
+  # proposed for a warn trigger whose pattern the chat model drafts from the
+  # reports. Both keys stay commented out here: a release older than them would
+  # refuse them.
+  # env: SEAMLESS_GARDENER_TRIGGER_MISHAPS
+  # trigger_mishaps: 3
+  # env: SEAMLESS_GARDENER_TRIGGER_MISHAP_DAYS
+  # trigger_mishap_days: 30
+
+capture:
+  # Destination ports the capture_url tool may dial, enforced in the dialer on
+  # the initial URL and on every redirect hop (alongside the private-IP and
+  # scheme guards). This is an SSRF control: widen it only for a host you trust,
+  # and never to reach anything on your own network. An empty list or a missing
+  # key means the 80/443 default -- it does NOT mean "any port". Ports outside
+  # 1-65535 are rejected at startup.
+  # env: SEAMLESS_CAPTURE_ALLOWED_PORTS (comma-separated, e.g. "80,443,8080")
+  allowed_ports: [80, 443]
+
+plan_capture:
+  # Capture Claude Code plan-mode activity via the PostToolUse/SubagentStop/
+  # PermissionRequest hooks: plan-file saves upsert cc-plan notes, planning
+  # subagents cache as cc-agent notes, approval flips the plan note's status.
+  # env: SEAMLESS_PLAN_CAPTURE_ENABLED
+  enabled: true
+  # Create an "Implement plan: ..." tracking task when a plan is approved.
+  # env: SEAMLESS_PLAN_CAPTURE_AUTO_TASK
+  auto_task: true
+  # On a session's first captured plan iteration, return related prior plans and
+  # memories to the planning agent as additionalContext.
+  # env: SEAMLESS_PLAN_CAPTURE_INJECT_RELATED
+  inject_related: true
+
+# Update check and automatic updates. The daemon asks GitHub's releases API
+# whether a newer Seamless release exists -- one anonymous request that carries
+# no identifiers -- and tells you when one does. auto, max_defer and min_age
+# decide whether and when it also installs one by itself, which only an install
+# the curl or PowerShell installer made ever does -- and a peer_auth system
+# daemon whose account owns its binary directory (docs: guides/peer-auth,
+# Updates). Homebrew, builds from source, client machines and layouts the
+# daemon cannot vouch for are only told.
+# Set auto, max_defer and min_age here, not in the daemon's environment: any
+# SEAMLESS_* variable besides SEAMLESS_CONFIG there makes the install
+# notify-only, so their env variables below can turn automatic updates off but
+# never on.
+update:
+  # Unset (the default) means on for release builds and off for builds from
+  # source. false means zero update traffic: no request to GitHub at all, and so
+  # no automatic update either. The key is left commented out because seamlessd
+  # releases before v0.7.0 reject config keys they do not know, so setting it
+  # pins this file to v0.7.0 or newer.
+  # env: SEAMLESS_UPDATE_CHECK
+  # check: false
+  # Time between checks, as a Go duration (6h, 90m, 1h30m) from 1h to 720h. A
+  # bare number is refused rather than guessed at: write 6h, not 6.
+  # env: SEAMLESS_UPDATE_CHECK_INTERVAL
+  check_interval: 6h
+  # Whether the daemon installs a newer release by itself. Unset (the default)
+  # means on. false keeps the check and its notices and leaves installing to you
+  # (seamlessd update); a false here or in the environment is final, and the
+  # console cannot turn it back on. Commented out for the same reason as check.
+  # env: SEAMLESS_UPDATE_AUTO
+  # auto: false
+  # How long a pending automatic update waits for a quiet daemon -- no live
+  # agent session, no request in flight -- before it takes the next lull in
+  # requests instead. A Go duration from 1m to 720h.
+  # env: SEAMLESS_UPDATE_MAX_DEFER
+  max_defer: 24h
+  # How long a release must have been out before an automatic update takes it,
+  # so a bad one can be pulled first. A Go duration from 0 (no wait) to 720h.
+  # Installing by hand (seamlessd update) does not wait.
+  # env: SEAMLESS_UPDATE_MIN_AGE
+  min_age: 24h
+  # Pin the keys a release must be signed with: the path of an OpenSSH
+  # allowed_signers file, such as a copy of the repository's release_signers.
+  # With it set, the updater installs a release -- by itself or by hand, and
+  # the release it would roll back to -- only when the release's
+  # checksums.txt.sshsig verifies against a key the file lists, in the
+  # namespace seamless-release; otherwise it refuses and says why. Unset (the
+  # default) pins nothing. An absolute path (a leading ~ expands). Under
+  # peer_auth the file must be root's, through directories only root can
+  # write, so that not even the daemon's account can change it. Releases up to
+  # v0.8.3 reject the key, so setting it pins this file to a newer one.
+  # env: SEAMLESS_UPDATE_RELEASE_SIGNERS
+  # release_signers: /opt/seamless/etc/release_signers
+
+# Scheduled backups. On a schedule, the daemon archives the whole instance --
+# the database, every memory and note, and a list of what each project holds
+# -- into one folder, and keeps the newest few. A run is skipped when nothing
+# changed since the last backup, or when the disk lacks room for it. Set this
+# in the console instead (Settings -> Backups): it also lists the backups in
+# the folder and restores one, and what it saves wins over this file and env
+# until you reset it there.
+# The block is new after v0.8.1 and releases before it refuse config keys they
+# do not know, so it is left commented out here: setting any of it pins this
+# file to a release that knows it.
+# backup:
+#   # Unset (the default) means on for release builds and off for builds from
+#   # source. false turns scheduled backups off; true turns them on for a
+#   # build from source too.
+#   # env: SEAMLESS_BACKUP_AUTO
+#   auto: false
+#   # Time between scheduled backups, as a Go duration from 1h to 720h.
+#   # env: SEAMLESS_BACKUP_EVERY
+#   every: 24h
+#   # How many automatic backups to keep, from 1 to 100. Older automatic ones
+#   # are deleted after the next one is written. Backups you make yourself,
+#   # the safety backup taken before a restore and the updater's pre-update
+#   # backups are never deleted automatically.
+#   # env: SEAMLESS_BACKUP_KEEP
+#   keep: 7
+#   # The folder backups go to: an absolute path (a leading ~ expands), such as
+#   # a synced folder or an external disk. Unset: <data_dir>/backups. The
+#   # safety backup taken before a restore always stays in <data_dir>/backups.
+#   # env: SEAMLESS_BACKUP_DIR
+#   dir: ""
+
+# Peer-user authentication: a Unix socket whose callers the daemon identifies by
+# the uid the kernel reports (never by anything the client sends), and the
+# projects locked behind the owner's approval. Off by default, and off is
+# exactly the behavior of every earlier release. On:
+#   - the TCP bearer key is the owner account: it reaches every project that is
+#     not locked, and so does the owner on the socket;
+#   - a locked project is closed to every owner request -- its name shows, its
+#     content does not, writes are refused -- unless the request rides a socket
+#     connection whose process holds a lease the owner approved; the TCP bearer
+#     key never holds one;
+#   - an account under restricted reaches the open projects that are not locked
+#     (or the narrower set its entry names) and reads -- never writes -- the
+#     global scope; any other uid on the socket is refused (403);
+#   - the console is the owner's alone, and shows a locked project by name and
+#     counts only until it is unlocked in that browser;
+#   - the daemon reads no agent files (transcripts, plan files): seam hook reads
+#     them and sends the findings, token totals, model, plan and subagent
+#     captures, from clients whose server_url is the socket.
+# serve refuses to start unless the boundary would hold on disk too: the daemon
+# runs as its own account (not the owner, not root), data_dir is that account's
+# and 0700, the socket's directory and every directory above the data, the
+# config file and the seamlessd binary are writable by nobody but root and the
+# daemon's account, every named project exists, and every locked project is
+# confidential or sealed. `seamlessd doctor`, run as the daemon's account,
+# reports each of those. See the peer_auth guide in the docs for the deployment
+# and the cutover from an existing install.
+# The block is new after v0.7.4 and releases before it refuse config keys they
+# do not know, so it is left commented out here.
+# peer_auth:
+#   # env: SEAMLESS_PEER_AUTH_ENABLED
+#   enabled: false
+#   # The OS account (user name or numeric uid) the TCP bearer key stands for.
+#   # env: SEAMLESS_PEER_AUTH_OWNER
+#   owner: ""
+#   socket:
+#     # Absolute path. Its directory may be searchable by the accounts that
+#     # connect, and writable by nobody but the daemon's account or root. Not
+#     # inside data_dir, which is 0700.
+#     # env: SEAMLESS_PEER_AUTH_SOCKET_PATH
+#     path: ""
+#     # Octal permission bits. Connecting needs write permission on the socket;
+#     # the kernel still names every peer, so 0666 lets every local account
+#     # knock and refuses the unconfigured ones. Empty means 0666.
+#     # env: SEAMLESS_PEER_AUTH_SOCKET_MODE
+#     mode: "0666"
+#     # Optional group (name or gid) to hand the socket to, with a mode such as
+#     # 0660 to let only that group's members connect at all.
+#     # env: SEAMLESS_PEER_AUTH_SOCKET_GROUP
+#     group: ""
+#   # Force-locked projects: locks only this file can remove. The console can
+#   # set and remove locks of its own with a passkey, but never one listed here.
+#   # Each locked project is closed to every owner request -- its name shows,
+#   # its content does not, writes are refused -- unless the request rides a
+#   # socket connection whose process holds a lease the owner approved; the TCP
+#   # bearer key never holds one. The lock is not the sealed isolation state: a
+#   # locked project is normally confidential. File only (no env). The earlier
+#   # name, locked, still loads.
+#   force_locked: []
+#   # Caps every lease the owner approves on a locked project, and every grant
+#   # to an agent tab (grantable, below), "until this session ends" included.
+#   # At most 24h; unset means 10h. File only (no env).
+#   max_lease: 10h
+#   # The WebAuthn relying party of the owner's approver passkeys (seamlessd
+#   # approvers). Unset: on a TLS install whose server_url names a host, rp_id
+#   # is that host and the origin its https address; otherwise rp_id localhost
+#   # and the console's own address on localhost. rp_id is a host name, never
+#   # an IP; each origin is https, or http on localhost, on rp_id or a
+#   # subdomain. Changing rp_id (or the server_url it came from) later strands
+#   # every passkey enrolled under the old one. File only (no env).
+#   passkeys:
+#     rp_id: ""
+#     origins: []
+#   # Restricted local accounts (user names or numeric uids): a second OS
+#   # account whose agents work beside the owner's. It connects over the socket
+#   # only (the kernel names it; it never holds the bearer key), reads and
+#   # writes every open project that is not locked, and reads the global scope.
+#   # It cannot create projects, files no access requests and holds no leases.
+#   # Its writes are labeled with its name, and a constraint, convention,
+#   # protocol or stage it writes is a proposal until you promote it. Refused
+#   # while peer_auth is disabled, and for the owner. File only (no env).
+#   # An entry may instead shape the account's reach (an earlier release than
+#   # the one that added this refuses the form at load):
+#   #   - account: _example_agent
+#   #     exclude: [example-vault]   # every open, unlocked project but these
+#   #   - account: _example_desk
+#   #     only: [example-desk]       # only these: open projects, or one
+#   #                                # confidential or sealed project alone
+#   # exclude and only never appear together. An exclude naming a project that
+#   # does not exist disables that entry (serve still starts; doctor names it).
+#   # With features.family_fences on, an entry may name a fenced family:
+#   #   - account: _example_worker
+#   #     family: example-co              # its plain members that are not locked
+#   #     compartments: [example-co-vault] # and these compartments of it
+#   #     open: [example-tracker]          # and these open projects outside it
+#   #     exclude: [example-co-docs]       # but never these
+#   #   - account: _example_hub
+#   #     family: example-co
+#   #     grantable: [example-co-vault]    # reached only by your grant to one agent
+#   #                                      # tab (a passkey or seam approve), until
+#   #                                      # that tab's session ends or max_lease; it
+#   #                                      # then writes nowhere. Needs family; never
+#   #                                      # a project compartments, open or
+#   #                                      # open_read names, and never a sealed one
+#   #     converse: [example-co-safe]      # a board conversation you open each time
+#   #                                      # (a passkey or seam approve), with a
+#   #                                      # session of yours there, at most 2h, no
+#   #                                      # release, and nothing else of it; the tab
+#   #                                      # that talked stays confined to it. Needs
+#   #                                      # family; never a project another list
+#   #                                      # names, control and grantable included
+#   #   - account: _example_dispatch
+#   #     family: example-co
+#   #     control: [example-co-vault]      # task metadata only, never content
+#   #     open_read: [example-tracker]     # open projects it reads, never writes
+#   #     tighten: true                    # confirms the family's pure tightenings
+#   #     board_direct: true               # its sessions and any account's name
+#   #                                      # each other on the message board in
+#   #                                      # the family's plain members
+#   # compartments, control, open, open_read, grantable, converse, tighten and
+#   # board_direct need family; family and open_read never appear with only; no
+#   # project is under both compartments and control, nor under open_read and
+#   # any of open, compartments, control and grantable, nor under converse and
+#   # any other list. Each agent tree writes only where
+#   # everything it read is cleared to go; an open_read project takes no write,
+#   # session or message of the account's, a standing flow's included.
+#   restricted: []
+#   # Paired relays whose requests are judged as this socket's: each relay's
+#   # name (as the Devices page shows it) to your uid on that computer
+#   # (owner_uid, never 0), and optionally its restricted accounts there
+#   # (restricted: {<account name>: <uid there>}, labeled <name>@<relay>).
+#   # An account there may instead shape its reach as an entry of restricted
+#   # does (an earlier release than the one that added this refuses the form
+#   # at load):
+#   #   example-laptop:
+#   #     owner_uid: 501
+#   #     restricted:
+#   #       _example_agent: 502
+#   #       _example_desk: {uid: 503, only: [example-desk]}
+#   # Any other uid there is refused, and so is every request of a relay not
+#   # listed. Refused while peer_auth is disabled. File only (no env).
+#   relays: {}
+#   # users is retired: a non-empty users map is refused at load, even while the
+#   # block is disabled. List those projects under force_locked and remove users (the
+#   # peer_auth guide has the steps).
+
+# Project isolation beyond each project's own state (open, confidential or
+# sealed, set on the console's project Overview or with seam project
+# isolation). Off by default, and off is exactly the previous behavior.
+#   requests: the fence judges the agent's conversation (its client session;
+#   under peer_auth its process tree) instead of the session it is bound to,
+#   and a call refused at a confidential or sealed project's fence files a
+#   request the owner may approve: from an open project a move into the project
+#   for good, between confidential projects a grant (read-only, or read and
+#   write as the owner chooses), into a sealed project a move. Once a
+#   conversation holds a fenced project's content it writes only where the
+#   owner's approvals let that content go, never into an open project or the
+#   global scope. Without peer_auth the approval is advisory: seam approve and
+#   the console's Approve commit it with the bearer key, and Approve in the
+#   agent's in-session dialog decides it too, so any process holding the key
+#   can approve. Under peer_auth it takes the same proofs as a locked project's
+#   lease.
+# The block is new after v0.7.4 and releases before it refuse config keys they
+# do not know, so it is left commented out here.
+# isolation:
+#   # env: SEAMLESS_ISOLATION_REQUESTS
+#   requests: false
+
+# Warrants (features.warrants, under peer_auth): who may file warrants, the
+# executors that carry them out, and which actions run unsigned. Every
+# principal is an OS account the peer_auth socket names, so requesters,
+# executors and tiers are refused while peer_auth is disabled. Seamless
+# records warrants, renders them for your signature and stores the proofs;
+# an executor verifies each one offline against keys it pinned (seam warrant
+# verify, and the "Verify a warrant" guide). File only (no env). The block is
+# new in this release and older releases refuse config keys they do not know,
+# so it is left commented out here.
+# warrants:
+#   # Each requester: restricted account (peer_auth.restricted), owner, or
+#   # <account>@<relay> of a relay's restricted account; the catalogs it may
+#   # use, and optionally the only actions (catalog/action) it may ask for.
+#   requesters:
+#     - account: _example_dispatcher
+#       catalogs: [example-code-host]
+#       actions: [example-code-host/create_change]
+#   # Each executor: its own OS account, listed nowhere else (never the owner,
+#   # a restricted account or a requester); its name, the audience its
+#   # warrants carry; the catalogs it declares; the projects (or family
+#   # labels) whose conversations' requests it may see before a signature,
+#   # and run unsigned when automatic; and, optionally, the projects whose
+#   # tasks it reads as metadata only (status, kind, open gate, dependencies,
+#   # approval; never a title or body), for a broker that checks readiness.
+#   executors:
+#     - account: _example_executor
+#       name: example-code-host
+#       catalogs: [example-code-host]
+#       cleared_for: []
+#       control: []
+#     # A guard (optional file_tasks): it files the task a warrant it claimed
+#     # asks for (tasks_file), from the warrant's own params, byte for byte,
+#     # into the projects it lists, each open, unlocked and in no fenced
+#     # family at the request. See the warrants guide, "Filing tasks for a
+#     # requester".
+#     - account: _example_guard
+#       name: guard
+#       catalogs: [outward]
+#       cleared_for: ["family:example-co"]
+#       file_tasks:
+#         actions: [outward/file_task]   # its own catalogs' actions
+#         into: [example-tracker]        # project slugs, never global
+#         proposed: []                   # of into: filed tasks wait for approval
+#         under: ""                      # optional scope catalog/action
+#         label: example-co guard        # one line, at most 40 characters
+#         max_body_bytes: 16384          # at most 65536
+#   # Per catalog/action: automatic (no proof; only where the executor's
+#   # catalog lists automatic), signed (any proof the catalog accepts),
+#   # passkey or sshsig (only that proof). Absent, an action is signed.
+#   tiers:
+#     example-code-host/create_change: automatic
+#   # Per catalog/action, about how long its executor's prechecks take, for
+#   # those that take longer than the 20 seconds a warrant's page waits for
+#   # fresh ones: the page then says so and keeps listening, instead of saying
+#   # that no answer came (10s to 10m). Newer than the rest of this block: a
+#   # release without it refuses the key.
+#   slow_prechecks:
+#     example-code-host/release: 1m
+#   # An allowed_signers file: with it, an SSHSIG proof is checked against it
+#   # (namespace seamless-warrant, flags 0x05) before it is stored.
+#   ssh_signers: ""
+#   max_batch: 20
+#   pending_per_requester: 20
+#   requests_per_hour: 60
+#   default_ttl: 24h
+#   expiring_lead: 6h
+
+# The message board's limits and retention (features.message_board). The
+# limits apply to every post while the board is on; each refused post is
+# recorded as a board.refused event with its reason. Every key is shown at its
+# default. The block is new in this release and older releases refuse config
+# keys they do not know, so it is left commented out here.
+# board:
+#   # Posts one sender session may make within rate_window (a channel post
+#   # counts once, whatever its members).
+#   # env: SEAMLESS_BOARD_RATE_PER_SESSION
+#   rate_per_session: 60
+#   # Posts one principal may make within rate_window: a restricted account's
+#   # sessions together, or every session of your own account together.
+#   # env: SEAMLESS_BOARD_RATE_PER_ACCOUNT
+#   rate_per_account: 300
+#   # The window both rates count in, from 1m to 24h.
+#   # env: SEAMLESS_BOARD_RATE_WINDOW
+#   rate_window: 10m
+#   # The most bytes a text message holds (at most 16384).
+#   # env: SEAMLESS_BOARD_MAX_TEXT_BYTES
+#   max_text_bytes: 4096
+#   # The most bytes a typed message's canonical form holds (at most 1024).
+#   # env: SEAMLESS_BOARD_MAX_TYPED_BYTES
+#   max_typed_bytes: 1024
+#   # The most task and note ids one message points at (at most 16).
+#   # env: SEAMLESS_BOARD_MAX_REFS
+#   max_refs: 16
+#   # The most messages that may wait for one session: a direct post past it
+#   # is refused, and a channel post skips that member, which is told once
+#   # how many posts it missed.
+#   # env: SEAMLESS_BOARD_MAX_PENDING
+#   max_pending: 50
+#   # The most members a channel holds: a join past it is refused.
+#   # env: SEAMLESS_BOARD_MAX_CHANNEL_MEMBERS
+#   max_channel_members: 64
+#   # How long a message is kept: the gardener's upkeep deletes older ones
+#   # that wait for nobody, whether or not the board is on. 0 keeps every
+#   # message; otherwise at least 24h.
+#   # env: SEAMLESS_BOARD_RETENTION
+#   retention: 0
+#   # A board conversation (under peer_auth: two named sessions on two sides
+#   # of a fence, opened by the owner alone) carries at most this many
+#   # messages, both ways together (at most 100000).
+#   # env: SEAMLESS_BOARD_CONVERSATION_MAX_MESSAGES
+#   conversation_max_messages: 200
+#   # ...and at most this many bytes of messages in all (at most 67108864).
+#   # Each message is held to max_text_bytes too.
+#   # env: SEAMLESS_BOARD_CONVERSATION_MAX_BYTES
+#   conversation_max_bytes: 262144

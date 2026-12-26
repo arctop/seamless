@@ -523,12 +523,12 @@ func runServe(args []string) error {
 	// Gardener: propose-only maintenance, exposed to the gardener_apply MCP tool
 	// and run on a schedule that also carries the daemon's upkeep. It gets no
 	// chat client, whatever llm: says: Seamless runs no chat model, so a
-	// provider key means embeddings and nothing else. The passes and tools
-	// that asked one find none: they propose nothing, and the tools refuse.
+	// provider key means embeddings and nothing else. No pass asks for one,
+	// and the two tools that did refuse.
 	gardenCfg := gardener.FromConfig(cfg.Gardener)
 	// The reaper reads a reaped session's transcript only without peer_auth.
 	gardenCfg.PeerAuth = cfg.PeerAuth.Enabled
-	// The mishap-trigger pass runs only while tool-time rules are on: the
+	// A proposed tool-time rule is applied only while the feature is on: the
 	// file/env features, under the console's stored override, read live.
 	gardenCfg.Features = cfg.Features
 	// The message board's retention: 0 (the default) keeps every message.
@@ -868,7 +868,7 @@ func runServe(args []string) error {
 		// it is off.
 		PeerAuth:    peer != nil,
 		Transcripts: transcriptCopies,
-		Deployment:  consoleDeployment(cfg, bind, mcpSrv.NumTools(), garden.CanRequest()),
+		Deployment:  consoleDeployment(cfg, bind, mcpSrv.NumTools()),
 		// The scope warrant renewal pages (WR5); nil without peer_auth.
 		WarrantRenewals: warrantSvc,
 		Logger:          logger,

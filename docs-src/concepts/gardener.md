@@ -115,7 +115,6 @@ and a proposal you undo comes back to you, never to automatic apply.
 |---|---|---|
 | **dedup** | Two memories more similar than `gardener.dedup_threshold` (0.88) | **merge**: one is kept as-is, the other superseded and pointed at it |
 | **staleness** | A memory untouched for `gardener.staleness_days` (90) | **archive**: marked invalid, still readable |
-| **digest** | Enough recent activity over `gardener.digest_days` (30) | a **digest** note summarizing it |
 | **stale-plan** | A captured plan still unapproved after `gardener.stale_plan_days` (14) | settling it deliberately rather than by neglect: **merge_plans** when the capture owns no steps and another composition in the project holds the steps for the same work (fold it in there), **ship_plan** when commits since the capture's git stamp match the plan (the work landed without the approval ceremony), **abandon_plan** otherwise |
 | **stale-stage** | A `stage` memory whose `Status:` header is done, missing, or unrecognized, unchanged for `gardener.stale_stage_days` (14) | **archive**: a stage that gates nothing should not hold a permanent briefing pin |
 | **dead-weight** | A memory briefings injected 20+ times in 30 days without a single recall hit, prompt match, or read | **archive**: exposure without demand means it costs tokens and steers nothing |
@@ -125,7 +124,6 @@ and a proposal you undo comes back to you, never to automatic apply.
 | **copy-relocate** | A stamped memory that cites at least one item, whose stamps and [source references](/concepts/project-isolation/#source-references) all name one other project | **relocate** into that project, the one the copy is about |
 | **stalled-plan** | A composed plan nothing moved in for `gardener.stalled_plan_days` (30): open steps, none claimed, starred or waiting on people; or a plan note with no steps | **settle_plan**: a stalled plan's open steps are dropped (a drop never counts as shipping it); an empty plan's note is marked abandoned, which takes it off the active board |
 | **stale-task** | An open, ready step (no unfinished blocker, no open gate, not starred) untouched for `gardener.stale_task_days` (60) | **stale_task**: dropped, or marked done when commits recorded on the task, or a commit subject in one of this computer's mapped repositories, name it |
-| **mishap-trigger** | Only while [tool-time rules](/concepts/memory/#triggers) are on: an active memory with no trigger that `gardener.trigger_mishaps` (3) mishap reports of the last `gardener.trigger_mishap_days` (30) named | **add_trigger**: one warn trigger whose pattern, and the line the agent is shown when it matches, the chat model drafted from the memory and the reports |
 
 The memory-wanted pass is the one place the gardener asks *for* knowledge
 instead of curating what exists: recurring zero-hit `recall` queries are demand
@@ -157,59 +155,33 @@ or plan moves and goes idle again. The Plans board's **Stalled** group uses the
 same stalled rule with its own seven days. A captured plan nobody approved
 stays the stale-plan pass's, and `0` turns either pass off.
 
-The mishap-trigger pass reads the mishap reports agents file at `session_end`.
-A memory named in report after report is one that did not prevent what it
-warns about: it was in the briefing, or a recall away, and the agent ran the
-command anyway. A [tool-time rule](/concepts/memory/#triggers) puts the memory
-in front of the agent when it runs that command, so the pass asks the chat
-model for one RE2 pattern over the Bash command line, and one line written to
-the agent who runs a matching command (what is wrong with it and what to do
-instead), from the memory and up to ten of the newest reports. It checks the
-pattern before proposing anything: it must be a valid trigger, must match
-neither an empty command nor a bare `ls` or `pwd` (one that did would match
-nearly every command), and must match at least one of the shell commands
-the reports quote in backticks, when they quote any. A quote whose first word
-is one of Seamless's MCP tools (`tasks_update commits=[...]`) is a tool call,
-which the Bash hook never sees, so a pattern that matches only such quotes is
-dropped; `seam call tasks_update ...` runs in the shell and counts. The card
-shows the pattern, the model's line, how often the memory was named and how
-often it reached an agent in the same window, the reports, and
-each quoted command with whether the pattern matches it.
+Every pass is computed. Seamless runs no chat model, so nothing it proposes was
+written by one, and no session's findings or memory's text goes to a provider
+for a proposal.
 
-- Applying adds the trigger with mode `warn`, whatever the proposal says: a
-  `refuse` takes effect only on a memory you confirmed, and stays yours to
-  write. The model's line becomes the trigger's `message`, which the agent
-  sees in place of the memory's description. Undo removes exactly that
-  trigger (its message may have been reworded since) and leaves any other;
-  once that trigger was removed or its pattern or mode changed by another
-  route, Undo refuses and leaves the memory as it is.
-- Applied or undone by you on the console, a memory that read as
-  [owner-confirmed](/guides/write-screening/) stays confirmed; an agent's
-  apply lets the confirmation lapse, as any change does, and its answer says so.
-- A memory that gained a trigger by another route since makes the proposal
-  moot: it is settled as dismissed.
-- A report counts for a memory only when its project may write into the
-  memory's: its own project's always, and an open project's for a global
-  memory or for another project's that is not sealed. A confidential or sealed
-  project's reports never shape, or appear in, a proposal about a memory
-  outside it, and a report from a session bound to no project counts for
-  nothing.
-- At most three proposals and five drafts a run, the most-named memories first.
-  A dismissal holds until a newer report names the memory, and so does a
-  draft that came to nothing usable (or until the daemon restarts); a hide
-  holds for good.
-- A trigger removed with `memory_edit`'s `triggers_clear` holds its memory
-  back as a dismissal made at the removal does: the reports from before it
-  propose nothing, and a newer report, from a session other than the one that
-  removed it, proposes again. That holds for a trigger an applied proposal
-  added too, whose applied proposal otherwise holds the memory for good. A
-  trigger removed by editing the memory's file leaves no record: an applied
-  proposal then keeps holding the memory, and the older reports can propose
-  again for a trigger no proposal added.
+Two kinds of proposal have no pass any more, because a chat model wrote them: a
+**digest** (a month of a project's session findings as a note) and an
+**add_trigger** (a [tool-time rule](/concepts/memory/#triggers) for a memory
+agents' mishap reports kept naming). One that was already waiting can still be
+applied, dismissed, hidden and undone, and the digest notes you kept are
+ordinary notes. Applying an add_trigger works while tool-time rules are on. It
+adds the trigger with mode `warn`, whatever the proposal says, since a `refuse`
+takes effect only on a memory you confirmed and stays yours to write; the
+proposal's line becomes the trigger's `message`. Undo removes exactly that
+trigger. A memory that gained a trigger by another route since makes the
+proposal moot. Applied or undone by you on the console, a memory that read as
+[owner-confirmed](/guides/write-screening/) stays confirmed; an agent's apply
+lets the confirmation lapse, as any change does, and its answer says so.
 
-The pass exists only while tool-time rules are on (off, it neither runs nor
-shows as skipped), and runs only with a chat model; `0` in either key turns it
-off.
+What the reports say is still counted. While tool-time rules are on, the
+Gardener screen names each active memory with no trigger that at least three
+mishap reports of the last 30 days named: a memory named in report after report
+is one that did not prevent what it warns about. A report counts for a memory
+only when its project may write into the memory's, so a confidential or sealed
+project's reports never show through a memory outside it, and a report from a
+session bound to no project counts for nothing. It is a line to read, not a
+proposal: the rule is written by an agent that knows the command, and the
+[Mishaps](/reference/console/#mishaps) screen's impact review suggests one.
 
 Four more proposal types come from an action rather than the timer:
 
@@ -338,7 +310,7 @@ different answers:
   is the one to reach for by default.
 - **Hide forever** blocks the pattern outright. No recurrence gets past it.
 
-For the passes with no recurrence clock (merge, archive, digest, and the
+For the passes with no recurrence clock (merge, archive, and the
 request-driven kinds), a dismissal already lasts until the underlying content
 changes - their key encodes what they propose, so a changed world asks a new
 question rather than repeating the old one. The distinction bites on the error
@@ -369,12 +341,12 @@ whose memory is gone. Then, when `gardener.enabled` is on, the
 **proposal passes** above.
 
 `gardener.enabled: false` turns off only the proposal passes: no background
-pass proposes anything, while the upkeep keeps its schedule and your requests
-still propose. The Gardener screen says which: its status line shows when the
-last pass ran and when the next is due, each pass that was skipped and why
-(dedup without embeddings, digest and mishap-trigger without a chat model, a
-pass the config turns off), and any that failed. **Run a pass now** runs the
-proposal passes without waiting; it is refused while one runs.
+pass proposes anything, while the upkeep keeps its schedule and an agent's
+`gardener_propose` still files. The Gardener screen says which: its status line
+shows when the last pass ran and when the next is due, each pass that was
+skipped and why (dedup without embeddings, a pass the config turns off), and
+any that failed. **Run a pass now** runs the proposal passes without waiting; it
+is refused while one runs.
 
 Everything in this page is tunable - see
 [Configuration](/reference/configuration/).

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -532,31 +533,34 @@ func TestGardenerApplyPlan_AppliesSetupThenMoves(t *testing.T) {
 	require.Empty(t, pending)
 }
 
-// gdBlockingChat stands in for the digest summarizer and holds the pass open
-// until released: entered says the pass reached it.
-type gdBlockingChat struct {
+// gdBlockingEmbedder holds a pass open until released: the dedup pass, the
+// first, asks which model's vectors to compare. entered says the pass reached
+// it. The bound is for a test that fails before it releases.
+type gdBlockingEmbedder struct {
 	entered chan struct{}
 	release chan struct{}
 }
 
-func (c *gdBlockingChat) Model() string { return "gd-blocking-chat" }
-func (c *gdBlockingChat) Complete(ctx context.Context, _, _ string) (string, error) {
+func (e *gdBlockingEmbedder) Model() string {
 	select {
-	case c.entered <- struct{}{}:
+	case e.entered <- struct{}{}:
 	default:
 	}
 	select {
-	case <-c.release:
-	case <-ctx.Done():
-		return "", ctx.Err()
+	case <-e.release:
+	case <-time.After(30 * time.Second):
 	}
-	return "## Digest\n- did the work", nil
+	return "gd-blocking-embedder"
 }
 
-// gdConsole wires a console over a gardener built with cfg and chat; start
+func (e *gdBlockingEmbedder) Embed(context.Context, string) ([]float32, error) {
+	return nil, errors.New("gdBlockingEmbedder embeds nothing")
+}
+
+// gdConsole wires a console over a gardener built with cfg and embedder; start
 // runs the gardener's schedule (its first tick is 20 seconds out, past any
 // test here) for the test's life.
-func gdConsole(t *testing.T, cfg gardener.Config, chat llm.Chat, start bool) (context.Context, *sql.DB, *gardener.Service, *http.ServeMux) {
+func gdConsole(t *testing.T, cfg gardener.Config, embedder llm.Embedder, start bool) (context.Context, *sql.DB, *gardener.Service, *http.ServeMux) {
 	t.Helper()
 	dir := t.TempDir()
 	db, err := storetest.OpenFresh(t, filepath.Join(dir, "seam.db"))
@@ -567,7 +571,7 @@ func gdConsole(t *testing.T, cfg gardener.Config, chat llm.Chat, start bool) (co
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = mgr.Close() })
 	rec := events.NewRecorder(db)
-	garden := gardener.New(db, mgr, nil, chat, rec, cfg, slog.Default())
+	garden := gardener.New(db, mgr, embedder, nil, rec, cfg, slog.Default())
 	if start {
 		runCtx, cancel := context.WithCancel(context.Background())
 		garden.Start(runCtx)
@@ -598,9 +602,7 @@ func gdFlash(t *testing.T, rr *httptest.ResponseRecorder) (param, msg string) {
 func TestGdStatusView_Words(t *testing.T) {
 	now := time.Date(2026, 11, 21, 12, 0, 0, 0, time.UTC)
 	ago12 := time.Now().Add(-12 * time.Minute)
-	// A pass that needs a chat model is skipped by every run and is not the
-	// owner's to fix: the line and the empty text leave it out.
-	skips := []gardener.SkippedPass{{Pass: "dedup", Reason: "no embeddings"}, {Pass: "digest", Reason: "no chat model"}}
+	skips := []gardener.SkippedPass{{Pass: "dedup", Reason: "no embeddings"}}
 	texts := func(v *gardenerStatusView) []string {
 		var out []string
 		for _, p := range v.Line {
@@ -663,8 +665,6 @@ func TestGdGardenerPage_StatusLine(t *testing.T) {
 	_, _, _, onMux := gdConsole(t, gardener.Config{Propose: true, StalePlanDays: 14, StaleStageDays: 14}, nil, true)
 	on := getPeek(t, onMux, "/console/gardener").Body.String()
 	require.Contains(t, on, "dedup skipped: no embeddings")
-	require.NotContains(t, on, "digest skipped")
-	require.NotContains(t, on, "chat model")
 	require.Contains(t, on, `action="/console/gardener/run"`)
 	require.Contains(t, on, "Run a pass now")
 	require.NotContains(t, on, "The garden is tidy.", "no pass has run yet")
@@ -692,26 +692,16 @@ func TestGdGardenerPage_StatusLine(t *testing.T) {
 // ran; the owner's run is recorded as a console write; and with suggestions
 // off it is refused with why.
 func TestGdRunNow_RunsAndRefusesAnOverlap(t *testing.T) {
-	chat := &gdBlockingChat{entered: make(chan struct{}, 1), release: make(chan struct{})}
-	ctx, db, garden, mux := gdConsole(t, gardener.Config{Propose: true, DigestDays: 30}, chat, true)
-	// Two sessions with findings: the digest pass asks the (held) chat model.
-	now := time.Now().UTC()
-	for _, name := range []string{"cc/gd-1", "cc/gd-2"} {
-		id, err := core.NewID()
-		require.NoError(t, err)
-		require.NoError(t, store.CreateSession(ctx, db, core.Session{
-			ID: id, Name: name, ProjectSlug: "example-ops", Status: core.SessionCompleted,
-			Findings: "found " + name, CreatedAt: now, UpdatedAt: now,
-		}))
-	}
+	held := &gdBlockingEmbedder{entered: make(chan struct{}, 1), release: make(chan struct{})}
+	ctx, db, garden, mux := gdConsole(t, gardener.Config{Propose: true}, held, true)
 
 	param, msg := gdFlash(t, post(mux, "/console/gardener/run"))
 	require.Equal(t, "notice", param)
 	require.Equal(t, "A pass has started. Its proposals appear here when it finishes.", msg)
 	select {
-	case <-chat.entered:
+	case <-held.entered:
 	case <-time.After(10 * time.Second):
-		t.Fatal("the pass never reached the digest")
+		t.Fatal("the pass never started")
 	}
 	page := getPeek(t, mux, "/console/gardener").Body.String()
 	require.Contains(t, page, "A pass is running")
@@ -721,13 +711,13 @@ func TestGdRunNow_RunsAndRefusesAnOverlap(t *testing.T) {
 	require.Equal(t, "error", param, "the overlap is refused")
 	require.Equal(t, "A pass is already running. Its proposals appear here when it finishes.", msg)
 
-	close(chat.release)
-	require.Eventually(t, func() bool { return garden.Status(context.Background()).Last != nil }, 10*time.Second, 10*time.Millisecond)
+	close(held.release)
+	require.Eventually(t, func() bool { return garden.Status().Last != nil }, 10*time.Second, 10*time.Millisecond)
 	page = getPeek(t, mux, "/console/gardener").Body.String()
 	require.Contains(t, page, "Last pass just now")
-	digests, err := store.PendingProposals(ctx, db, store.ProposalDigest)
-	require.NoError(t, err)
-	require.Len(t, digests, 1, "the pass ran: the digest is proposed")
+	last := garden.Status().Last
+	require.True(t, last.OK(), "every check ran: %v %s", last.Result.Failed, last.Err)
+	require.Equal(t, gardener.TriggerOwner, last.Trigger)
 	var by string
 	require.NoError(t, db.QueryRowContext(ctx, `SELECT json_extract(payload, '$.by') FROM events
 		WHERE kind = 'gardener.action' AND json_extract(payload, '$.action') = 'run_now'`).Scan(&by))

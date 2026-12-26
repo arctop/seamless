@@ -427,7 +427,7 @@ func generateConfig(_ *Page, _ string) (string, error) {
 
 // configRows walks a config struct in field-declaration order (never map order)
 // emitting one table row per leaf key, recursing into nested config structs to
-// build dotted paths like `llm.openai.chat_model`.
+// build dotted paths like `llm.openai.embedding_model`.
 func configRows(v reflect.Value, prefix string) ([]string, error) {
 	var rows []string
 	t := v.Type()

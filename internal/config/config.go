@@ -95,6 +95,9 @@ type Config struct {
 
 	// sourcePath records which config file was loaded (empty = defaults only).
 	sourcePath string `yaml:"-"`
+	// retiredChat names the RetiredChatKeys the loaded file sets
+	// (RetiredChatKeysSet, config_retired.go).
+	retiredChat []string `yaml:"-"`
 	// fromWorkingDir records that sourcePath is ./seamless.yaml, reached as the
 	// last step of Load's search order (FromWorkingDir).
 	fromWorkingDir bool `yaml:"-"`
@@ -550,12 +553,19 @@ type Search struct {
 	SemanticFloor float64 `yaml:"semantic_floor"`
 }
 
-// LLM configures chat (digests) and embeddings. OpenAI is the default provider.
+// LLM configures embeddings, the only thing Seamless asks a provider for.
+// OpenAI is the default provider.
+//
+// The chat keys here (each chat_model, and all of anthropic) are retired
+// (RetiredChatKeys, config_retired.go): they still parse, and the daemon reads
+// none of them. The benchmark's optional judge (internal/bench), a developer
+// tool the daemon does not link, still builds its chat client from this block,
+// defaults included, until it has a configuration of its own.
 type LLM struct {
 	Provider  string    `yaml:"provider"`
 	OpenAI    OpenAI    `yaml:"openai"`
 	Ollama    Ollama    `yaml:"ollama"`
-	Anthropic Anthropic `yaml:"anthropic"`
+	Anthropic Anthropic `yaml:"anthropic" doc:"retired"`
 }
 
 // EmbeddingModel returns the embedding model the configured provider would
@@ -573,26 +583,28 @@ func (l LLM) EmbeddingModel() string {
 	}
 }
 
-// OpenAI is the first-class provider (chat + embeddings).
+// OpenAI is the first-class provider.
 type OpenAI struct {
 	APIKey         string `yaml:"api_key"`
 	BaseURL        string `yaml:"base_url"`
-	ChatModel      string `yaml:"chat_model"`
+	ChatModel      string `yaml:"chat_model" doc:"retired"`
 	EmbeddingModel string `yaml:"embedding_model"`
 	// EmbeddingDims is the model's native dimensionality; 0 = auto-detect from
 	// the first embedding response.
 	EmbeddingDims int `yaml:"embedding_dims"`
 }
 
-// Ollama is the local provider (chat + embeddings).
+// Ollama is the local provider.
 type Ollama struct {
 	BaseURL        string `yaml:"base_url"`
-	ChatModel      string `yaml:"chat_model"`
+	ChatModel      string `yaml:"chat_model" doc:"retired"`
 	EmbeddingModel string `yaml:"embedding_model"`
 	EmbeddingDims  int    `yaml:"embedding_dims"`
 }
 
-// Anthropic is a chat-only provider (no embeddings API).
+// Anthropic is retired whole: it has no embeddings API, and embeddings are all
+// a provider is for. provider: anthropic still loads, and means no embeddings
+// (llm.NewEmbedder); doctor says so.
 type Anthropic struct {
 	APIKey    string `yaml:"api_key"`
 	BaseURL   string `yaml:"base_url"`
@@ -640,9 +652,6 @@ type Gardener struct {
 	// StalenessDays is the no-activity age (no update, injection, or read) beyond
 	// which an active memory is proposed for archiving.
 	StalenessDays int `yaml:"staleness_days"`
-	// DigestDays is the trailing window of completed sessions rolled into a
-	// monthly digest proposal.
-	DigestDays int `yaml:"digest_days"`
 	// ToolEventRetentionDays is the age beyond which transport-level Interactions
 	// events (tool.call, hook.prompt) are pruned by the gardener, and so are
 	// claim notices delivered that long ago. 0 disables the prune; domain
@@ -691,16 +700,14 @@ type Gardener struct {
 	// note updated in this many days) has its note marked abandoned.
 	StalledPlanDays int `yaml:"stalled_plan_days"`
 
-	// The mishap-trigger pass (tool-time rules): an active memory without
-	// triggers that agents' mishap reports have named at least TriggerMishaps
-	// times in the last TriggerMishapDays days is proposed for a warn
-	// trigger, its pattern drafted by the chat model. It runs only while the
-	// tool_rules feature is on and a chat model is configured; 0 in either
-	// key disables it.
-	TriggerMishaps int `yaml:"trigger_mishaps"`
-	// TriggerMishapDays is the trailing window of mishap reports the
-	// mishap-trigger pass counts.
-	TriggerMishapDays int `yaml:"trigger_mishap_days"`
+	// The keys of the two passes that asked a chat model, digest and
+	// mishap-trigger, retired with them (RetiredChatKeys, config_retired.go).
+	// A file written before still names them, and KnownFields would refuse it,
+	// so they still parse, whatever value they hold; nothing reads them but
+	// doctor, which names them for removal.
+	RetiredDigestDays        any `yaml:"digest_days,omitempty" json:"-" doc:"retired"`
+	RetiredTriggerMishaps    any `yaml:"trigger_mishaps,omitempty" json:"-" doc:"retired"`
+	RetiredTriggerMishapDays any `yaml:"trigger_mishap_days,omitempty" json:"-" doc:"retired"`
 }
 
 // Defaults returns the built-in configuration. File and env values are layered
@@ -760,7 +767,6 @@ func Defaults() Config {
 			IntervalMinutes:        60,
 			DedupThreshold:         0.88,
 			StalenessDays:          90,
-			DigestDays:             30,
 			ToolEventRetentionDays: 30,
 			StalePlanDays:          14,
 			StaleStageDays:         14,
@@ -769,10 +775,6 @@ func Defaults() Config {
 			// The work record's passes (stale-task, stalled-plan).
 			StaleTaskDays:   60,
 			StalledPlanDays: 30,
-
-			// The mishap-trigger pass (runs only with tool_rules on).
-			TriggerMishaps:    3,
-			TriggerMishapDays: 30,
 		},
 		Capture:     Capture{AllowedPorts: defaultAllowedPorts()},
 		PlanCapture: PlanCapture{Enabled: true, AutoTask: true, InjectRelated: true},
@@ -878,6 +880,7 @@ func LoadFrom(path string) (Config, error) {
 			return Config{}, fmt.Errorf("config.Load: parse %s: multiple YAML documents are not allowed", path)
 		}
 		cfg.sourcePath = path
+		cfg.retiredChat = retiredChatKeysIn(data)
 		cfg.PeerAuth.foldLegacyLocked()
 	}
 
@@ -943,7 +946,8 @@ func LoadFrom(path string) (Config, error) {
 // otherwise preserve or erase a value depending on its Go type, making a
 // present value indistinguishable from absence. That includes the optional
 // pointer keys (update.check, update.auto, backup.auto): leaving the key out is how they
-// say "unset", so a null would only be a second spelling of it. Syntax,
+// say "unset", so a null would only be a second spelling of it. A retired chat
+// key is the exception (retiredMayBeNull): nothing reads it. Syntax,
 // duplicate-key, and trailing-document errors are left to the strict concrete
 // decode below so diagnostics stay canonical.
 func explicitNullPath(data []byte) string {
@@ -970,6 +974,9 @@ func nullNodePath(node *yaml.Node, path string) string {
 	case yaml.MappingNode:
 		for i := 0; i+1 < len(node.Content); i += 2 {
 			childPath := path + "." + node.Content[i].Value
+			if retiredMayBeNull(childPath) {
+				continue
+			}
 			if found := nullNodePath(node.Content[i+1], childPath); found != "" {
 				return found
 			}
@@ -1001,7 +1008,7 @@ func (c Config) Validate() error {
 	switch c.LLM.Provider {
 	case ProviderOpenAI, ProviderOllama, ProviderAnthropic:
 	default:
-		return fmt.Errorf("config: unknown llm.provider %q (want openai|ollama|anthropic)", c.LLM.Provider)
+		return fmt.Errorf("config: unknown llm.provider %q (want openai or ollama)", c.LLM.Provider)
 	}
 	if c.Budgets.MaxBriefingTokens <= 0 {
 		return fmt.Errorf("config: budgets.max_briefing_tokens must be > 0")
@@ -1020,9 +1027,6 @@ func (c Config) Validate() error {
 	}
 	if c.Gardener.StalenessDays <= 0 || int64(c.Gardener.StalenessDays) > maxDurationDays {
 		return fmt.Errorf("config: gardener.staleness_days must be in [1, %d]", maxDurationDays)
-	}
-	if c.Gardener.DigestDays <= 0 || int64(c.Gardener.DigestDays) > maxDurationDays {
-		return fmt.Errorf("config: gardener.digest_days must be in [1, %d]", maxDurationDays)
 	}
 	if c.Gardener.ToolEventRetentionDays < 0 {
 		return fmt.Errorf("config: gardener.tool_event_retention_days must be >= 0")
@@ -1053,15 +1057,6 @@ func (c Config) Validate() error {
 	}
 	if int64(c.Gardener.StalledPlanDays) > maxDurationDays {
 		return fmt.Errorf("config: gardener.stalled_plan_days must be <= %d", maxDurationDays)
-	}
-	if c.Gardener.TriggerMishaps < 0 {
-		return fmt.Errorf("config: gardener.trigger_mishaps must be >= 0")
-	}
-	if c.Gardener.TriggerMishapDays < 0 {
-		return fmt.Errorf("config: gardener.trigger_mishap_days must be >= 0")
-	}
-	if int64(c.Gardener.TriggerMishapDays) > maxDurationDays {
-		return fmt.Errorf("config: gardener.trigger_mishap_days must be <= %d", maxDurationDays)
 	}
 	if c.Gardener.SessionIdleMinutes <= 0 || int64(c.Gardener.SessionIdleMinutes) > maxDurationMinutes {
 		return fmt.Errorf("config: gardener.session_idle_minutes must be in [1, %d]", maxDurationMinutes)
@@ -1266,22 +1261,16 @@ func (c *Config) applyEnv() error {
 
 	envStr("SEAMLESS_OPENAI_API_KEY", &c.LLM.OpenAI.APIKey)
 	envStr("SEAMLESS_OPENAI_BASE_URL", &c.LLM.OpenAI.BaseURL)
-	envStr("SEAMLESS_OPENAI_CHAT_MODEL", &c.LLM.OpenAI.ChatModel)
 	envStr("SEAMLESS_OPENAI_EMBEDDING_MODEL", &c.LLM.OpenAI.EmbeddingModel)
 	if err := envInt("SEAMLESS_OPENAI_EMBEDDING_DIMS", &c.LLM.OpenAI.EmbeddingDims); err != nil {
 		return err
 	}
 
 	envStr("SEAMLESS_OLLAMA_BASE_URL", &c.LLM.Ollama.BaseURL)
-	envStr("SEAMLESS_OLLAMA_CHAT_MODEL", &c.LLM.Ollama.ChatModel)
 	envStr("SEAMLESS_OLLAMA_EMBEDDING_MODEL", &c.LLM.Ollama.EmbeddingModel)
 	if err := envInt("SEAMLESS_OLLAMA_EMBEDDING_DIMS", &c.LLM.Ollama.EmbeddingDims); err != nil {
 		return err
 	}
-
-	envStr("SEAMLESS_ANTHROPIC_API_KEY", &c.LLM.Anthropic.APIKey)
-	envStr("SEAMLESS_ANTHROPIC_BASE_URL", &c.LLM.Anthropic.BaseURL)
-	envStr("SEAMLESS_ANTHROPIC_CHAT_MODEL", &c.LLM.Anthropic.ChatModel)
 
 	if err := envBool("SEAMLESS_GARDENER_ENABLED", &c.Gardener.Enabled); err != nil {
 		return err
@@ -1290,9 +1279,6 @@ func (c *Config) applyEnv() error {
 		return err
 	}
 	if err := envInt("SEAMLESS_GARDENER_STALENESS_DAYS", &c.Gardener.StalenessDays); err != nil {
-		return err
-	}
-	if err := envInt("SEAMLESS_GARDENER_DIGEST_DAYS", &c.Gardener.DigestDays); err != nil {
 		return err
 	}
 	if err := envInt("SEAMLESS_TOOL_EVENT_RETENTION_DAYS", &c.Gardener.ToolEventRetentionDays); err != nil {
@@ -1308,12 +1294,6 @@ func (c *Config) applyEnv() error {
 		return err
 	}
 	if err := envInt("SEAMLESS_GARDENER_STALLED_PLAN_DAYS", &c.Gardener.StalledPlanDays); err != nil {
-		return err
-	}
-	if err := envInt("SEAMLESS_GARDENER_TRIGGER_MISHAPS", &c.Gardener.TriggerMishaps); err != nil {
-		return err
-	}
-	if err := envInt("SEAMLESS_GARDENER_TRIGGER_MISHAP_DAYS", &c.Gardener.TriggerMishapDays); err != nil {
 		return err
 	}
 	if err := envInt("SEAMLESS_GARDENER_SESSION_IDLE_MINUTES", &c.Gardener.SessionIdleMinutes); err != nil {

@@ -24,8 +24,8 @@ import (
 //
 // An add_trigger goes moot, past its memory's inactivity, when the memory
 // gained a trigger by another route (a hand edit, an agent's memory_edit):
-// the pass proposes only for a memory that has none, so the proposal no
-// longer stands as raised (mishap_triggers.go).
+// it was raised for a memory that had none, so the proposal no longer stands
+// as raised (add_trigger.go).
 //
 // The work record's kinds go moot when the world they judged moved: a stale
 // task closed, claimed, touched, starred or deleted since (stale_tasks.go), a

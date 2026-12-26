@@ -138,8 +138,8 @@ func (s *Server) handleMemoryEdit(ctx context.Context, req mcp.CallToolRequest) 
 	judge := s.newMemoryJudge(ctx, "memory_edit")
 	var oldBody, newBody string
 	// clearedTriggers is a triggers_clear that removed at least one trigger:
-	// its event says so (store.PayloadTriggersCleared), which the gardener's
-	// mishap-trigger pass reads as a decision on the reports so far.
+	// its event says so (store.PayloadTriggersCleared), so the history shows
+	// that the rule was taken off on purpose.
 	var clearedTriggers bool
 	// MutateMemory hands over the memory as the FILE carries it and writes back
 	// whatever this returns, so the edit mutates `cur` in place. That is what

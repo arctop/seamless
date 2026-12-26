@@ -10,11 +10,11 @@ import (
 	"github.com/arctop/seamless/internal/store"
 )
 
-// knHeadRe reads the Gardener head's count: pending, asked by you, background.
-var knHeadRe = regexp.MustCompile(`<strong>(\d+)</strong>pending<small>(\d+) asked by you &middot; (\d+) background</small>`)
+// knHeadRe reads the Gardener head's count: pending, filed by agents, background.
+var knHeadRe = regexp.MustCompile(`<strong>(\d+)</strong>pending<small>(\d+) filed by agents &middot; (\d+) background</small>`)
 
 // Under a Source filter the head counted what the filter showed: "0 pending,
-// 0 asked by you, 0 background" while every proposal waited. It counts the
+// 0 filed by agents, 0 background" while every proposal waited. It counts the
 // queue under every filter, and the rail counts what is shown.
 func TestKnowGardener_TheHeadCountsTheQueueUnderEveryFilter(t *testing.T) {
 	ctx, db, _, mux := newConsoleWithGardener(t)

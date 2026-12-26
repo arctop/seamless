@@ -51,9 +51,6 @@ type Deployment struct {
 	// screening.feed_socket.
 	CommitsRecord bool
 	FeedSocket    bool
-	// ChatModel is unread and always empty: Seamless builds no chat client,
-	// so no screen names a chat model. It goes with the llm.*.chat_model keys.
-	ChatModel string
 }
 
 // The rings, read from the rim inward, and the services off the deck.
@@ -116,22 +113,14 @@ type systemPart struct {
 	SparkLabel string `json:"sparkLabel,omitempty"`
 }
 
-// chatOnlyPass reports whether a gardener pass needs a chat model. Seamless
-// builds none, so such a pass never runs and nothing the owner sets changes
-// that: the Gardener's status line and this screen's readout name the skipped
-// checks the owner can fix, and leave these out.
-func chatOnlyPass(name string) bool {
-	return name == gardener.PassDigest || name == gardener.PassMishapTrigger
-}
-
 // gardenerFacts are the gardener's last and next pass and the checks a pass
 // skips, as the System readout says them. No counts: a pass spans every
 // project, a locked one included.
-func gardenerFacts(ctx context.Context, g *gardener.Service, now time.Time) []systemFact {
+func gardenerFacts(g *gardener.Service, now time.Time) []systemFact {
 	if g == nil {
 		return nil
 	}
-	st := g.Status(ctx)
+	st := g.Status()
 	var out []systemFact
 	switch {
 	case !st.Proposing:
@@ -152,9 +141,6 @@ func gardenerFacts(ctx context.Context, g *gardener.Service, now time.Time) []sy
 		skips = st.Last.Result.Skipped
 	}
 	for _, sk := range skips {
-		if chatOnlyPass(sk.Pass) {
-			continue
-		}
 		out = append(out, systemFact{"Skips " + sk.Pass, sk.Reason})
 	}
 	if st.Last != nil && len(st.Last.Result.Failed) > 0 {
@@ -640,7 +626,7 @@ func (s *Service) systemData(ctx context.Context, now time.Time) systemData {
 		Hero:       systemStat{Value: countWord(nav.PendingProposals), Label: "proposals waiting for you"},
 		SparkLabel: "Gardener actions per minute",
 		Metrics:    []systemStat{{Label: "Runs every", Value: fmt.Sprint(s.cfg.GardenerCfg.IntervalMinutes), Unit: "min"}},
-		Facts:      gardenerFacts(ctx, s.cfg.Gardener, now),
+		Facts:      gardenerFacts(s.cfg.Gardener, now),
 		Talks:      []string{"memories", "a2a"},
 		Href:       "/console/gardener", HrefLabel: "Open Gardener",
 	}

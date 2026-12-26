@@ -267,8 +267,7 @@ func TestTriggers_AMessageIsWrittenAndRead(t *testing.T) {
 }
 
 // A triggers_clear that removed triggers says so in its memory.written
-// event (store.PayloadTriggersCleared), with the clearing session, which the
-// gardener's mishap-trigger pass reads as a decision on the reports so far.
+// event (store.PayloadTriggersCleared), with the clearing session.
 // A clear on a memory with no trigger removed nothing and says nothing.
 func TestTriggers_AClearIsRecorded(t *testing.T) {
 	ctx := context.Background()
