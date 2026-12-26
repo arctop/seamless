@@ -557,10 +557,8 @@ type Search struct {
 // OpenAI is the default provider.
 //
 // The chat keys here (each chat_model, and all of anthropic) are retired
-// (RetiredChatKeys, config_retired.go): they still parse, and the daemon reads
-// none of them. The benchmark's optional judge (internal/bench), a developer
-// tool the daemon does not link, still builds its chat client from this block,
-// defaults included, until it has a configuration of its own.
+// (RetiredChatKeys, config_retired.go): they still parse, have no default, and
+// nothing asks a provider with them.
 type LLM struct {
 	Provider  string    `yaml:"provider"`
 	OpenAI    OpenAI    `yaml:"openai"`
@@ -585,10 +583,10 @@ func (l LLM) EmbeddingModel() string {
 
 // OpenAI is the first-class provider.
 type OpenAI struct {
-	APIKey         string `yaml:"api_key"`
-	BaseURL        string `yaml:"base_url"`
-	ChatModel      string `yaml:"chat_model" doc:"retired"`
-	EmbeddingModel string `yaml:"embedding_model"`
+	APIKey           string `yaml:"api_key"`
+	BaseURL          string `yaml:"base_url"`
+	RetiredChatModel any    `yaml:"chat_model,omitempty" json:"-" doc:"retired"`
+	EmbeddingModel   string `yaml:"embedding_model"`
 	// EmbeddingDims is the model's native dimensionality; 0 = auto-detect from
 	// the first embedding response.
 	EmbeddingDims int `yaml:"embedding_dims"`
@@ -596,19 +594,20 @@ type OpenAI struct {
 
 // Ollama is the local provider.
 type Ollama struct {
-	BaseURL        string `yaml:"base_url"`
-	ChatModel      string `yaml:"chat_model" doc:"retired"`
-	EmbeddingModel string `yaml:"embedding_model"`
-	EmbeddingDims  int    `yaml:"embedding_dims"`
+	BaseURL          string `yaml:"base_url"`
+	RetiredChatModel any    `yaml:"chat_model,omitempty" json:"-" doc:"retired"`
+	EmbeddingModel   string `yaml:"embedding_model"`
+	EmbeddingDims    int    `yaml:"embedding_dims"`
 }
 
 // Anthropic is retired whole: it has no embeddings API, and embeddings are all
 // a provider is for. provider: anthropic still loads, and means no embeddings
-// (llm.NewEmbedder); doctor says so.
+// (llm.NewEmbedder); doctor says so. The key and the address keep their type for
+// one reader, FileSecrets: a file that still sets them still holds a credential.
 type Anthropic struct {
-	APIKey    string `yaml:"api_key"`
-	BaseURL   string `yaml:"base_url"`
-	ChatModel string `yaml:"chat_model"`
+	APIKey           string `yaml:"api_key"`
+	BaseURL          string `yaml:"base_url"`
+	RetiredChatModel any    `yaml:"chat_model,omitempty" json:"-"`
 }
 
 // Capture configures the SSRF-guarded URL fetch behind the capture_url tool.
@@ -747,19 +746,13 @@ func Defaults() Config {
 			Provider: ProviderOpenAI,
 			OpenAI: OpenAI{
 				BaseURL:        "https://api.openai.com/v1",
-				ChatModel:      "gpt-4o",
 				EmbeddingModel: "text-embedding-3-large",
 				EmbeddingDims:  3072,
 			},
 			Ollama: Ollama{
 				BaseURL:        "http://127.0.0.1:11434",
-				ChatModel:      "llama3.3:latest",
 				EmbeddingModel: "qwen3-embedding:8b",
 				EmbeddingDims:  0,
-			},
-			Anthropic: Anthropic{
-				BaseURL:   "https://api.anthropic.com",
-				ChatModel: "claude-sonnet-5",
 			},
 		},
 		Gardener: Gardener{

@@ -47,7 +47,7 @@ func TestRetiredChatKeysCheck(t *testing.T) {
 	const tail = ": Seamless runs no chat model, so nothing reads these -- remove them"
 
 	_, ok := retiredChatKeysCheck(config.Defaults(), noEnv)
-	require.False(t, ok, "the defaults name none, though they hold values the benchmark's judge reads")
+	require.False(t, ok, "the defaults name none")
 
 	for _, k := range config.RetiredChatKeys {
 		t.Setenv(k.Env, "x")

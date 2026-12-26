@@ -12,12 +12,11 @@ import (
 	"time"
 )
 
-// Every Seamless LLM call is an idempotent POST to an inference API, so a
+// Every Seamless LLM call is an idempotent POST to an embeddings API, so a
 // transient failure (429 throttling, 5xx, transport error) is always safe to
-// replay. retryClient centralizes that policy for all providers, chat and
-// embeddings alike: a small bounded number of attempts with exponential
-// backoff plus jitter, honoring a server Retry-After hint, and aborting
-// promptly on context cancellation.
+// replay. retryClient centralizes that policy for both providers: a small
+// bounded number of attempts with exponential backoff plus jitter, honoring a
+// server Retry-After hint, and aborting promptly on context cancellation.
 
 // retryPolicy bounds the shared retry behavior.
 type retryPolicy struct {
@@ -32,7 +31,7 @@ type retryPolicy struct {
 }
 
 // defaultRetryPolicy keeps retries cheap: at most two replays, sub-10s waits.
-// The per-call timeouts (chatTimeout, embedTimeout) still bound the total.
+// The per-call timeout (embedTimeout) still bounds the total.
 var defaultRetryPolicy = retryPolicy{
 	maxAttempts: 3,
 	baseDelay:   500 * time.Millisecond,
@@ -104,9 +103,9 @@ func doErr(op string, err error) error {
 }
 
 // retryableStatus reports whether a response status is worth replaying:
-// throttling (429) and server-side failures (5xx, which covers Anthropic's
-// 529 overloaded). Every other status -- notably 4xx validation and auth
-// errors -- fails immediately.
+// throttling (429) and server-side failures (5xx, the unregistered codes
+// included). Every other status -- notably 4xx validation and auth errors --
+// fails immediately.
 func retryableStatus(code int) bool {
 	return code == http.StatusTooManyRequests || code >= 500
 }

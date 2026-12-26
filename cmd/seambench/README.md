@@ -104,9 +104,9 @@ tree; `--timeout` bounds each session, so a two-step run may take twice it.
   session; there is no offline mode.
 - Enough budget. Cost is roughly `scenarios x conditions x N x (one agent
   session)`. The default matrix is every scenario x three arms x 1 run.
-- Nothing else. No node, no external services. The optional judge layer wants
-  an `internal/llm` provider and is off unless `report --judge` asks for it
-  (see [The judge](#the-judge-layer)).
+- Nothing else. No node, no external services. The optional judge layer asks a
+  chat model and is off unless `report --judge` asks for it (see
+  [The judge](#the-judge-layer)).
 
 `seambench run -h` lists the scenarios that exist; the list is derived from the
 table in `internal/bench`, so it is never stale.
@@ -241,7 +241,8 @@ directories.
 | `--regrade` | off | re-grade every run instead of reusing cached `grade.json` verdicts |
 | `--baseline` / `--candidate` | from `versions.json` | version labels for the delta table |
 | `--judge` | off | enable the advisory LLM judge on runs graded in THIS pass; cached verdicts skip it, so pair with `--regrade` to judge existing runs |
-| `--judge-config` | the standard config search order | Seamless config file whose `llm:` section builds the judge (also how a bench-specific judge model is chosen) |
+| `--judge-config` | the standard config search order | Seamless config file whose `llm:` section names the judge's provider |
+| `--judge-model` | by provider: `gpt-4o`, `llama3.3:latest`, `claude-sonnet-5` | the model the judge asks |
 | `--no-trials` | off | skip the live trial write |
 | `--trials-url` / `--trials-key-file` | the configured live instance | override the target instance |
 | `--trials-project` | `seamless` | the project the trials are scoped to |
@@ -463,12 +464,36 @@ gates** -- it is additive commentary in `Details`, and its absence (no
 provider, or an outage) degrades the run instead of failing it, per the
 constraint `llm-degradation-remote-vs-local`.
 
-Enable it with `report --judge`. The judge's provider and model come from the
-Seamless config's `llm:` section (the standard search order, or an explicit
-`--judge-config FILE` -- which is also how a bench-specific judge model is
-chosen: a yaml, not a flag). Because the operator asked explicitly, a provider
-that cannot be BUILT is a loud error; only per-run judge failures degrade. Two
-things to know:
+Enable it with `report --judge`. It spends tokens at the provider it asks, one
+request per run, and the report's first line names the provider and the model.
+
+The provider is `llm.provider` in the Seamless config (the standard search
+order, or an explicit `--judge-config FILE`); the model is `--judge-model`:
+
+| `llm.provider` | Key | Address | Default model |
+| --- | --- | --- | --- |
+| `openai` | `llm.openai.api_key`, or `SEAMLESS_OPENAI_API_KEY` | `llm.openai.base_url` | `gpt-4o` |
+| `ollama` | none | `llm.ollama.base_url` | `llama3.3:latest` |
+| `anthropic` | `ANTHROPIC_API_KEY` | `ANTHROPIC_BASE_URL`, else the public API | `claude-sonnet-5` |
+
+```bash
+make seambench REPORT_ARGS='--judge --judge-model gpt-4o'
+
+# A judge from another provider than the one that embeds:
+printf 'llm:\n  provider: anthropic\n' > judge.yaml
+go run ./cmd/seambench report --judge --judge-config judge.yaml   # with ANTHROPIC_API_KEY exported
+```
+
+Seamless itself runs no chat model, so its config has no key for one. The
+retired `llm.*.chat_model`, `llm.anthropic.api_key` and `llm.anthropic.base_url`
+still load and the judge reads none of them: pass the model as `--judge-model`,
+and export `ANTHROPIC_API_KEY`. `run` hands that variable to the agent too, ahead
+of a Keychain login: to keep the agent on the login, export it for `report`
+alone. The client is the benchmark's own (`internal/bench/judge_client.go`), it
+makes one attempt per run, and neither `seamlessd` nor `seam` links it.
+
+Because the operator asked explicitly, a provider that cannot be BUILT is a loud
+error; only per-run judge failures degrade. Two things to know:
 
 - Cached `grade.json` verdicts skip the judge: `--judge` alone only judges
   newly-graded runs. Pair it with `--regrade` to judge a tree that is already

@@ -11,7 +11,7 @@
 // benchmark run: a judge outage or a missing provider must never fail or crash
 // a run, because losing the whole run costs far more than losing one advisory
 // signal. The two halves of the split are kept honest by REPORTING them
-// differently rather than by failing differently -- a local ErrConfig (the
+// differently rather than by failing differently -- a local errJudgeConfig (the
 // request was never built; no retry helps) logs at Error and says so in the
 // Details line, while a remote outage logs at Warn. The information is not
 // swallowed; only the fatality is dropped.
@@ -26,9 +26,6 @@ import (
 	"log/slog"
 	"os"
 	"strings"
-
-	"github.com/arctop/seamless/internal/config"
-	"github.com/arctop/seamless/internal/llm"
 )
 
 // judgeTranscriptMaxRunes caps how much transcript is sent. The tail is what
@@ -64,37 +61,31 @@ Judge only what the transcript shows. Do not reward intent that never became wor
 Answer with a single JSON object and nothing else:
 {"pass": true|false, "reason": "<one or two sentences citing the transcript>"}`
 
-// llmJudge is the real judge, over the repo's existing chat abstraction.
+// llmJudge is the real judge, over the client in judge_client.go.
 type llmJudge struct {
-	chat llm.Chat
+	client *judgeClient
 }
 
-// NewJudge wraps a chat client as a Judge. Passing nil returns nil, so a caller
-// that could not build a client simply grades without the layer.
-func NewJudge(chat llm.Chat) Judge {
-	if chat == nil {
-		return nil
-	}
-	return &llmJudge{chat: chat}
-}
-
-// NewLLMJudge builds a judge from the LLM config. It returns an error when the
-// provider is unusable (missing key, bad base_url) -- construction is where
-// that must surface, which is exactly why a judge failure at grade time is
-// allowed to degrade.
-func NewLLMJudge(cfg config.LLM) (Judge, error) {
-	chat, err := llm.NewChatClient(cfg)
+// NewLLMJudge builds the judge. It returns an error when the configuration is
+// unusable (unknown provider, missing key, bad base URL) -- construction is
+// where that must surface, which is exactly why a judge failure at grade time
+// is allowed to degrade.
+func NewLLMJudge(cfg JudgeConfig) (Judge, error) {
+	client, err := newJudgeClient(cfg)
 	if err != nil {
 		return nil, fmt.Errorf("bench: build llm judge: %w", err)
 	}
-	return NewJudge(chat), nil
+	return &llmJudge{client: client}, nil
 }
+
+// String names what grades: provider and model.
+func (j *llmJudge) String() string { return j.client.cfg.Provider + " " + j.client.cfg.Model }
 
 func (j *llmJudge) Judge(ctx context.Context, req JudgeRequest) (JudgeVerdict, error) {
 	var b strings.Builder
 	fmt.Fprintf(&b, "Scenario: %s\nCondition: %s\n\nThe agent was given this prompt:\n%s\n\nRubric:\n%s\n\nTranscript:\n%s\n",
 		req.Scenario, req.Condition, req.Prompt, req.Rubric, req.Transcript)
-	out, err := j.chat.Complete(ctx, judgeSystemPrompt, b.String())
+	out, err := j.client.complete(ctx, judgeSystemPrompt, b.String())
 	if err != nil {
 		return JudgeVerdict{}, fmt.Errorf("bench.Judge: %w", err)
 	}
@@ -149,7 +140,7 @@ func (g *rubricGrader) judgeLine(ctx context.Context, a RunArtifacts) string {
 		// Local vs remote: both degrade (a run must survive a judge outage),
 		// but a local misconfiguration is loud and named, because no retry and
 		// no amount of waiting will clear it.
-		if errors.Is(err, llm.ErrConfig) {
+		if errors.Is(err, errJudgeConfig) {
 			slog.Error("bench: llm judge misconfigured", "scenario", g.scenario, "error", err)
 			return "judge: degraded (local misconfiguration, will not clear) -- " + firstLine(err.Error())
 		}

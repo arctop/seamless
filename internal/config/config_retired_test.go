@@ -45,6 +45,9 @@ func TestConfigRetired_TheExampleThatOfferedThemStillLoads(t *testing.T) {
 	require.NoError(t, err)
 	want.sourcePath, want.retiredChat = cfg.sourcePath, cfg.retiredChat
 	want.Gardener.RetiredDigestDays = cfg.Gardener.RetiredDigestDays
+	want.LLM.Anthropic = cfg.LLM.Anthropic
+	want.LLM.OpenAI.RetiredChatModel = cfg.LLM.OpenAI.RetiredChatModel
+	want.LLM.Ollama.RetiredChatModel = cfg.LLM.Ollama.RetiredChatModel
 	require.Equal(t, want, cfg, "it configures what today's example does")
 }
 
@@ -77,7 +80,7 @@ llm:
   anthropic:
     api_key:
     base_url: "not a url"
-    chat_model: 7
+    chat_model: {name: claude-old, effort: high}
 gardener:
   digest_days: monthly
   trigger_mishaps: -1
@@ -109,6 +112,18 @@ gardener:
 		require.Empty(t, cfg.RetiredChatKeysSet(), "the file sets none")
 		require.NotContains(t, dumpJSON(t, cfg), "nonsense")
 	})
+}
+
+// The chat settings have no default: a configuration that sets none holds no
+// model, no key and no address of a provider Seamless asks nothing.
+func TestConfigRetired_NoChatSettingHasADefault(t *testing.T) {
+	d := Defaults()
+	require.Zero(t, d.LLM.Anthropic)
+	require.Nil(t, d.LLM.OpenAI.RetiredChatModel)
+	require.Nil(t, d.LLM.Ollama.RetiredChatModel)
+	require.Nil(t, d.Gardener.RetiredDigestDays)
+	require.Nil(t, d.Gardener.RetiredTriggerMishaps)
+	require.Nil(t, d.Gardener.RetiredTriggerMishapDays)
 }
 
 func dumpJSON(t *testing.T, cfg Config) string {

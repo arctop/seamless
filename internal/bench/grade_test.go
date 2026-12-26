@@ -14,7 +14,6 @@ import (
 
 	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/events"
-	"github.com/arctop/seamless/internal/llm"
 	"github.com/arctop/seamless/internal/store"
 )
 
@@ -860,14 +859,14 @@ func TestGrade_JudgeIsAdditiveAndDegrades(t *testing.T) {
 	}{
 		{
 			name:    "provider outage degrades",
-			judge:   &fakeJudge{err: fmt.Errorf("llm.OpenAI.Complete: %w", llm.ErrUnavailable)},
+			judge:   &fakeJudge{err: errors.New("openai answered status 503: overloaded")},
 			want:    "judge: degraded (provider unavailable)",
 			calls:   1,
 			wantRun: true,
 		},
 		{
 			name:    "local misconfiguration degrades loudly",
-			judge:   &fakeJudge{err: fmt.Errorf("llm.OpenAI.Complete: %w", llm.ErrConfig)},
+			judge:   &fakeJudge{err: fmt.Errorf("bench.Judge: %w", errJudgeConfig)},
 			want:    "judge: degraded (local misconfiguration",
 			calls:   1,
 			wantRun: true,
@@ -990,10 +989,6 @@ func TestParseJudgeVerdict(t *testing.T) {
 			require.Equal(t, tt.want, got)
 		})
 	}
-}
-
-func TestNewJudge_NilChatIsNoJudge(t *testing.T) {
-	require.Nil(t, NewJudge(nil))
 }
 
 // ---------------------------------------------------------------------------
