@@ -845,7 +845,7 @@ func pasShowFinish(w io.Writer, p pasPlan) {
 		"     Then lock a project from its Overview (Isolation card); it must be confidential or sealed first.\n",
 		shellcmd.PosixArg(pasConsoleConfig(p)))
 	fmt.Fprintf(w, "  2. Restart your agents (Claude Code, Codex) so their hooks and MCP bridge use the socket.\n")
-	fmt.Fprintf(w, "  3. An outbound firewall (LuLu, Little Snitch) sees %s/seamlessd as a new program: allow it to reach your LLM provider and GitHub.\n", pasBin)
+	fmt.Fprintf(w, "  3. An outbound firewall (LuLu, Little Snitch) sees %s/seamlessd as a new program: allow it to reach GitHub, and your embeddings provider if you set one.\n", pasBin)
 	if p.TLSKey != "" {
 		fmt.Fprintf(w, "  4. Once the new daemon has proved itself, delete the TLS key in your home (%s): the daemon reads its own copy in %s, "+
 			"and whatever renews the certificate now writes there, as root.\n", p.TLSKey, pasTLSDir)

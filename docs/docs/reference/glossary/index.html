@@ -324,8 +324,6 @@ See <a href="../../guides/write-good-memories/">Write memories that get recalled
 was worked on, which agents did it, and what it took in <em>agent time</em> and
 <em>model tokens</em>, composed by stated rules from what Seamless already records.
 Off by default. See <a href="../../reference/console/#diary">Diary</a>.</p>
-<p><strong>Digest</strong> - a note summarizing a Seamless project's recent activity, proposed
-by the gardener.</p>
 <p><strong>Explicit session</strong> - a Seamless session opened by calling <code>session_start</code>.
 Without a <code>name</code>, the call adopts the calling agent's existing ambient session
 rather than opening a second one; a Claude Code or Codex agent that names a
@@ -466,7 +464,8 @@ Seamless</a>.</p>
 <p><strong>Session</strong> - one agent's stretch of work in Seamless. Sessions heartbeat; an
 idle one is reaped and marked <code>expired</code>.</p>
 <p><strong>Split</strong> - dividing one Seamless project into new child projects, creating
-them and a shared parent; planned as a unit by <code>gardener_split</code>.</p>
+them and a shared parent; filed as one operation of <code>gardener_propose</code> and
+reviewed as a unit.</p>
 <p><strong>Stage</strong> - the Seamless memory kind recording where multi-session work stands.
 It is pinned into briefings while its <code>Status:</code> header names a live gate
 (<code>open</code>, <code>in_progress</code> or <code>blocked</code>); <code>done</code> unpins it, and a stage with no

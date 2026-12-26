@@ -571,6 +571,35 @@ computers on its [Devices page](https://thereisnospoon.org/docs/guides/network-i
 client's `seamlessd doctor` compares its own builds with the server's
 (`client.version`).
 
+### The chat model is gone {#no-chat-model}
+
+Releases up to v0.13.1 could ask a chat model for three things: a monthly
+digest of a project's sessions, a cleanup or a split asked for in words, and a
+drafted tool-time rule. Later releases ask none. Seamless calls an embeddings
+model when you set a provider, and no other model. The update needs nothing
+from you:
+
+- **Your config file loads as it is.** The chat keys in it do nothing, and
+  neither do their environment variables. `seamlessd doctor` names the ones it
+  finds, and [the configuration reference](https://thereisnospoon.org/docs/reference/configuration/#retired-chat-keys)
+  lists them all.
+- **An Anthropic key is not used.** `SEAMLESS_ANTHROPIC_API_KEY` is one of the
+  retired variables. The daemon never read a plain `ANTHROPIC_API_KEY`, so one
+  you set for another program changes nothing here. `llm.provider: anthropic`
+  still loads and means no embeddings: set `openai` or `ollama` to have them.
+- **An OpenAI key now means embeddings only**
+  ([what is sent](https://thereisnospoon.org/docs/concepts/security/#outbound)).
+- **`gardener_request` and `gardener_split` are gone.** An agent files the same
+  cleanup or split as exact operations with
+  [`gardener_propose`](https://thereisnospoon.org/docs/concepts/gardener/#asking-for-a-cleanup). A session that
+  was open across the update is told "not found" if it calls either.
+- **What was already filed stays yours to decide.** A waiting digest or drafted
+  rule can still be applied, dismissed and undone, and the digest notes you kept
+  are ordinary notes.
+
+On a client computer, `seam doctor` reports a tool-count mismatch until that
+computer [runs its server's release](#client-computers).
+
 ### Codex hooks after an update {#codex-hooks-after-an-update}
 
 Codex skips a hook whose definition changed until you approve it again. When an

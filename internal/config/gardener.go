@@ -24,8 +24,8 @@ var GardenerAutoApplyKinds = []string{"abandon_plan", "memory_wanted", "tool_err
 func ValidateGardenerAutoApply(key string, kinds []string) error {
 	for _, k := range kinds {
 		if !slices.Contains(GardenerAutoApplyKinds, k) {
-			return fmt.Errorf("config: %s: %q cannot be applied automatically: only kinds that are reversible, "+
-				"need no LLM and only add or retag may be, and every other kind waits for the owner's review: valid values are %s",
+			return fmt.Errorf("config: %s: %q cannot be applied automatically: only kinds that are reversible "+
+				"and only add or retag may be, and every other kind waits for the owner's review: valid values are %s",
 				key, k, strings.Join(GardenerAutoApplyKinds, ", "))
 		}
 	}

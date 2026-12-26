@@ -416,8 +416,8 @@ any of it.
   `Detail["account"]`, whether or not write screening is on; no Screening
   service means the write is refused, never landed. Promote is the held
   queue's Release (console, `seam promote`, TTY only), the owner's alone. It
-  may not star (favorite_set), apply gardener proposals, or plan or file them
-  (gardener_request, gardener_split, gardener_propose). It may not give a project memory the name
+  may not star (favorite_set), apply gardener proposals, or file them
+  (gardener_propose). It may not give a project memory the name
   of a live global briefing-kind memory (the shadow would answer by-name reads).
   One it wrote before such a global rule existed steps aside for the rule
   (`retrieve.ShadowedRule`): memory_read by a bare name, recall's link expansion
@@ -1827,8 +1827,8 @@ docs-src/concepts/memory.md#triggers.
   failure for quietly worse recall for the life of the daemon.
 - Classify at the `do` call sites via `doErr(op, err)`. Never hand-wrap a
   request-build failure as `ErrUnavailable`.
-- `base_url` is validated in `NewEmbedder`/`NewChatClient` (the single
-  construction points) because `url.Parse` accepts a bare host:
+- `base_url` is validated in `NewEmbedder` (the single construction point)
+  because `url.Parse` accepts a bare host:
   `"api.openai.com/v1"` builds a perfectly valid request and only fails inside
   `Do` as an opaque transport error indistinguishable from an outage. That
   validation is why `ErrConfig` should be unreachable at request time -- which
@@ -2276,7 +2276,11 @@ months. Workflow and flags: `cmd/seambench/README.md`. (`make seambench`, not
   MUST NOT gate: gating it would fail a Seamless arm that solved the task while
   the vanilla arm doing the same thing passes, which understates the very uplift
   being measured. The LLM judge never gates; its absence degrades the run
-  (constraint `llm-degradation-remote-vs-local`), it does not fail it.
+  (constraint `llm-degradation-remote-vs-local`), it does not fail it. It holds
+  the one chat client in the repository (`internal/bench/judge_client.go`, used
+  only by `seambench report --judge`). `seamlessd` and `seam` never link
+  `internal/bench` or name a chat endpoint; the test
+  `TestNochat_TheBinariesHoldNoChatClient` holds that.
 - **Only the condition dimension may run concurrently.** The N runs of a cell
   share an arm and re-establish its starting state (git-restore + wipe and
   re-seed) on every run, so overlapping them would reset each other mid-flight;

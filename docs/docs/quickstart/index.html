@@ -340,9 +340,10 @@ your data up every day and keeps the last seven. See
 <a href="https://thereisnospoon.org/install">one file</a>.</p>
 <p>On a true first run - no config file anywhere - the bearer key is generated and
 written to <code>~/.config/seamless/seamless.yaml</code>. Nothing to copy, nothing to
-paste. No LLM key is required either: without one, recall degrades to plain
+paste. No model key is required either: without one, recall runs on plain
 full-text search. Add OpenAI or Ollama in the
-<a href="../reference/configuration/">configuration</a> when you want semantic recall.</p>
+<a href="../reference/configuration/">configuration</a> when you want semantic recall; the
+key pays for embeddings and nothing else, since Seamless runs no chat model.</p>
 <p><code>seamlessd doctor</code> is the checkpoint: it validates the config, reports the
 database and its schema without changing either, and asserts the tool count. If
 it is green, the daemon will start.</p>

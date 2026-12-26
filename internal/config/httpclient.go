@@ -24,7 +24,8 @@ import (
 // DialTimeout bounds how long a client waits to ESTABLISH a connection to the
 // daemon. It is separate from the whole-request deadline because a down daemon
 // must fail fast even on the surfaces where the response may legitimately take
-// minutes (the mcp-proxy bridge, whose tool calls can be LLM-backed).
+// minutes (the mcp-proxy bridge, whose tool calls may wait on the embeddings
+// provider).
 const DialTimeout = 5 * time.Second
 
 // HTTPClient is the one HTTP client constructor for talking to a Seamless
@@ -44,8 +45,9 @@ const DialTimeout = 5 * time.Second
 // every binary that holds the key.
 //
 // timeout is the whole-request deadline; 0 means none (the mcp-proxy bridge,
-// whose tool calls can be LLM-slow, and seam hook, whose one deadline rides on
-// its ctx so a dial retry cannot restart it). DialTimeout applies either way.
+// whose tool calls may wait on the embeddings provider, and seam hook, whose one
+// deadline rides on its ctx so a dial retry cannot restart it). DialTimeout
+// applies either way.
 //
 // A configured-but-unusable tls.ca_file is an ERROR, never a silent fall back to
 // the system pool: the request would then fail at the TLS handshake and look

@@ -181,9 +181,10 @@ Piping a stranger's script into a shell deserves a read first - it is
 
 On a true first run - no config file anywhere - the bearer key is generated and
 written to `~/.config/seamless/seamless.yaml`. Nothing to copy, nothing to
-paste. No LLM key is required either: without one, recall degrades to plain
+paste. No model key is required either: without one, recall runs on plain
 full-text search. Add OpenAI or Ollama in the
-[configuration](/reference/configuration/) when you want semantic recall.
+[configuration](/reference/configuration/) when you want semantic recall; the
+key pays for embeddings and nothing else, since Seamless runs no chat model.
 
 `seamlessd doctor` is the checkpoint: it validates the config, reports the
 database and its schema without changing either, and asserts the tool count. If
@@ -1575,8 +1576,9 @@ What you are accepting when you run this:
   outbound request on an agent's behalf, and its destination ports are restricted
   to `capture.allowed_ports` (80 and 443 by default) - never "any port".
 - **No product telemetry.** Seamless sends no usage or analytics data. The
-  outbound traffic is: calls to a configured OpenAI or Anthropic provider (use
-  Ollama to keep model calls local), URLs an agent explicitly asks
+  outbound traffic is: text to be embedded, once you configure OpenAI (use
+  Ollama to keep it local; [exactly what is sent](/concepts/security/#outbound)),
+  URLs an agent explicitly asks
   `capture_url` to fetch, the GitHub release check and download that an
   explicit `seamlessd update` performs, and - on a release build - the
   [background update check](/updating/#automatic-update-checks): one anonymous
@@ -2227,6 +2229,35 @@ gets the same lines, above the lock's own words. The server's console marks the 
 computers on its [Devices page](/guides/network-install/#devices), and a
 client's `seamlessd doctor` compares its own builds with the server's
 (`client.version`).
+
+### The chat model is gone {#no-chat-model}
+
+Releases up to v0.13.1 could ask a chat model for three things: a monthly
+digest of a project's sessions, a cleanup or a split asked for in words, and a
+drafted tool-time rule. Later releases ask none. Seamless calls an embeddings
+model when you set a provider, and no other model. The update needs nothing
+from you:
+
+- **Your config file loads as it is.** The chat keys in it do nothing, and
+  neither do their environment variables. `seamlessd doctor` names the ones it
+  finds, and [the configuration reference](/reference/configuration/#retired-chat-keys)
+  lists them all.
+- **An Anthropic key is not used.** `SEAMLESS_ANTHROPIC_API_KEY` is one of the
+  retired variables. The daemon never read a plain `ANTHROPIC_API_KEY`, so one
+  you set for another program changes nothing here. `llm.provider: anthropic`
+  still loads and means no embeddings: set `openai` or `ollama` to have them.
+- **An OpenAI key now means embeddings only**
+  ([what is sent](/concepts/security/#outbound)).
+- **`gardener_request` and `gardener_split` are gone.** An agent files the same
+  cleanup or split as exact operations with
+  [`gardener_propose`](/concepts/gardener/#asking-for-a-cleanup). A session that
+  was open across the update is told "not found" if it calls either.
+- **What was already filed stays yours to decide.** A waiting digest or drafted
+  rule can still be applied, dismissed and undone, and the digest notes you kept
+  are ordinary notes.
+
+On a client computer, `seam doctor` reports a tool-count mismatch until that
+computer [runs its server's release](#client-computers).
 
 ### Codex hooks after an update {#codex-hooks-after-an-update}
 
@@ -3918,10 +3949,10 @@ All three are covered in [Recall](/concepts/recall/) and
   every caller presents one static key; a Server's paired computers hold
   credentials of their own, a peer_auth daemon names each caller by its uid
   instead of a key, and the console can sign in with a passkey
-  ([Security and privacy](/concepts/security/)). Apart from the LLM provider
-  you configure, the only requests Seamless makes unprompted are the anonymous
-  [update check](/updating/#automatic-update-checks) against GitHub's release
-  list and, on an install the installer made, the downloads that
+  ([Security and privacy](/concepts/security/)). Apart from the embeddings
+  provider you configure, the only requests Seamless makes unprompted are the
+  anonymous [update check](/updating/#automatic-update-checks) against GitHub's
+  release list and, on an install the installer made, the downloads that
   [install a newer release by itself](/updating/#automatic-updates).
   `update.check: false` turns both off.
 - **Not autonomous.** The gardener proposes; you decide. Nothing rewrites your
@@ -3983,24 +4014,40 @@ Every project starts `open`, and the five layers below start off.
 ## What leaves your computer {#outbound}
 
 Seamless sends no usage data. On its own it makes one kind of request: a
-release build asks GitHub's release list for new versions every six hours,
-anonymously, and an install the installer made downloads the updates it
-installs. `update.check: false` turns all of that off.
+release build asks GitHub's release list for new versions every six hours. The
+request is anonymous: it carries no version, token, host or install id. An
+install the installer made then downloads the updates it installs, also from
+GitHub. `update.check: false` turns all of that off.
 
 Everything else is something you set up or an agent asked for:
 
-- **A model provider, once you add its key.** With OpenAI or Anthropic
-  configured, the text of every memory and note is sent to the provider to be
-  embedded, from every project, fenced and locked ones included, and so is
-  each recall query. The gardener's monthly digests send a project's session
-  findings to the chat model, and `gardener_request` and `gardener_split` call
-  it when an agent invokes them. [Ollama](/reference/configuration/) keeps all
-  of it on your computer. With no provider, recall runs on full-text search
-  alone.
+- **An embeddings provider, once you set one up.** Seamless calls one kind of
+  model, an embedding model, which turns text into numbers for search by
+  meaning. It runs no chat model. With an OpenAI key set, this is what goes to
+  OpenAI, or to the server `llm.openai.base_url` names:
+  - the name, description and body of each memory and note, when it is
+    written, changed or re-embedded, up to its first 8,000 characters. This
+    covers every project, fenced and locked ones included;
+  - what is searched for: each `recall` query, each search on the console's
+    Search page, and the title of a plan Claude Code saves in plan mode;
+  - the name and description of each new memory, to look for one that already
+    says it. With [write screening](#screening) on, this happens before the
+    write is screened;
+  - one fixed test phrase, each time `seamlessd doctor` runs.
+
+  Session findings, tasks and events are never sent. [Ollama](/reference/configuration/)
+  gets the same texts and keeps them on your computer, unless
+  `llm.ollama.base_url` names another one. With no provider, or with embeddings
+  switched off on the console, nothing is sent and search is by words alone.
 - **`capture_url`** fetches only the URLs an agent asks for, on ports 80 and
-  443, and refuses private, loopback and link-local addresses.
-- **Your own computers.** A networked Client talks to your Server.
-- **The Touch ID approver**, if you choose to download it.
+  443 unless `capture.allowed_ports` says otherwise, and refuses private,
+  loopback and link-local addresses.
+- **Your own computers.** A networked Client talks to your Server. A Client
+  that follows its Server's release, and a relay that updates itself, download
+  that release from GitHub. Setting up a Server under its Tailscale name asks
+  Tailscale for the certificate.
+- **The Touch ID approver**, if you choose to install it: the app comes from
+  GitHub, and so do its updates.
 
 The console adds nothing to this list. The daemon serves it whole: its pages,
 stylesheet, scripts and typefaces name no other host, and an image in text an
@@ -4008,7 +4055,8 @@ agent wrote is shown as a link, fetched only if you click it.
 
 Two things are outside Seamless's reach: what it puts in an agent's context
 travels to that agent's model provider with the rest of the conversation, and
-the agent's own client keeps its transcripts.
+the agent's own client keeps its transcripts. Where text needs judgment - a
+summary, a cleanup of old memories - that agent does the work, not Seamless.
 
 ## The five layers {#layers}
 
@@ -4164,8 +4212,8 @@ default.
   into a file, a commit or a pull request.
 - **Hooks fail open.** A daemon that is down never blocks an agent, so a
   session can start without its briefing.
-- **Your model provider.** Text you send for embeddings goes to the provider
-  you configure ([above](#outbound)).
+- **Your embeddings provider.** Text sent to be embedded is in the hands of
+  the provider you configure ([above](#outbound)).
 - **Windows** has no `peer_auth`, relay or Server role.
 
 ## Choosing a setup {#choosing}
@@ -4386,14 +4434,11 @@ page name the skipped entry, and `seamlessd doctor` lists it. A supersede
 copies no trigger to the replacement, and a gardener merge keeps the
 survivor's, so a retired memory's rules stop with it.
 
-The gardener proposes triggers too. While the feature is on, its
-[mishap-trigger pass](/concepts/gardener/#what-it-looks-for) finds a memory
-with no trigger that agents' mishap reports keep naming, has the chat model
-draft one pattern and the line the agent is shown from the memory and the
-reports, and proposes it as an **add_trigger**. Applying it adds that one
-trigger, always as `warn`, with that line as its `message`; Undo removes it.
-Once `triggers_clear` removes a memory's triggers, the reports from before
-the removal propose none for it again; a newer report can.
+Which memory needs a trigger is computed: while the feature is on, the
+[Gardener](/concepts/gardener/#what-it-looks-for) screen names each memory with
+none that agents' mishap reports keep naming. The rule itself is written by an
+agent that knows the command, and the impact review on
+[Mishaps](/reference/console/#mishaps) suggests one.
 
 ## Memory or note?
 
@@ -5614,7 +5659,7 @@ A session that never bound to a project - started in a directory no repository
 maps, or recorded before its project was - is not global knowledge, whatever
 state any project is in. Its findings can be any project's work, so only
 another project-less session reads them: a session bound to a project of any
-state does not, and the gardener digests none of them.
+state does not.
 
 Because a sealed project's world is genuinely smaller, its agents are told so.
 The briefing carries a line stating the mode, on both the main and subagent
@@ -6471,19 +6516,16 @@ every decision is yours:
   process on the peer_auth socket and one from a paired device. Your browser,
   your own terminal and the bearer key keep working.
 
-Filing operations (`gardener_propose`), asking in words (`gardener_request`),
-planning a split (`gardener_split`) and
-**Run a pass now** stay open: they only propose, apart from the kinds you name
-for automatic apply (below), which any pass applies by itself. The switch stops an
-agent's ordinary calls; it is not a wall against an agent set on getting in,
-since whoever holds the bearer key passes. A restricted account is refused
-either way.
+Filing operations (`gardener_propose`) and **Run a pass now** stay open: they
+only propose, apart from the kinds you name for automatic apply (below), which
+any pass applies by itself. The switch stops an agent's ordinary calls; it is
+not a wall against an agent set on getting in, since whoever holds the bearer
+key passes. A restricted account is refused either way.
 
 ### Apply automatically
 
 `gardener.auto_apply` is empty by default. It may name only these four kinds,
-each reversible from the console, built without an LLM, and only adding or
-retagging:
+each reversible from the console and only adding or retagging:
 
 | Kind | Applying it | Undo |
 |---|---|---|
@@ -6599,7 +6641,7 @@ Four more proposal types come from an action rather than the timer:
   project-local choice or layout fact belongs under convention.
 - **split** - one project divided into new child projects. This creates projects
   and a shared parent, so it is planned as a unit, not as a pile of moves. That
-  is why it is a separate tool (`gardener_split`) and not just a reproject to a
+  is why it is an operation of its own (`split`) and not just a reproject to a
   name that does not exist yet.
 - **relocate** - filed when a project is tightened to confidential or sealed
   (see [Project isolation](/concepts/project-isolation/)). Raising a fence does
@@ -6638,13 +6680,16 @@ done, headerless, or unparseable is proposed for archiving once it has sat
 unchanged for `gardener.stale_stage_days`. Both passes respect `[[links]]`: a
 memory another body points at is not proposed.
 
-## Filing a cleanup as exact operations
+## Asking for a cleanup
+
+Ask your agent, in your own words: "fold the two console theme memories
+together". It reads the memories, decides what should change, and files exactly
+that:
 
 ```text
 gardener_propose ops=[{"op": "merge", "keep": "console-theme", "drop": "console-theme-old"}]
 ```
 
-An agent that has read the memories can say exactly what should change.
 `gardener_propose` takes a list of operations - merge, archive, reproject,
 rekind, consolidate, split - checks every one, and files them as the same
 reviewable proposals the timed passes raise, each naming the session that filed
@@ -6655,16 +6700,6 @@ you already decided, is skipped. What comes back is still a proposal: nothing
 changes until it is applied. The [tool
 reference](/reference/mcp/lab-gardener-usage/#gardener_propose) lists what each
 operation takes.
-
-## Asking for it in words
-
-```text
-gardener_request "fold the two console theme memories together"
-```
-
-`gardener_request` takes natural language and turns it into the same reviewable
-proposals as the timed passes. It is a way to *aim* the gardener, not a way to
-bypass the review step - what comes back is still a proposal.
 
 ## Where you review
 
@@ -12281,9 +12316,9 @@ before you created a global rule of that name does not answer either: a read by
 the bare name answers with your rule and names the account's memory, which
 stays readable by id or with `project=<slug>`. A write by that bare name (an
 append, edit, delete, star or supersede) is refused until it says
-`project=<slug>` or `project=global`. It cannot ask the gardener to
-plan or file a change (`gardener_request`, `gardener_split`, `gardener_propose`), and it still sees proposals
-with `gardener_proposals`. A memory or note whose content it changes loses its star.
+`project=<slug>` or `project=global`. It cannot file a change with
+the gardener (`gardener_propose`), and it still sees proposals with
+`gardener_proposals`. A memory or note whose content it changes loses its star.
 
 Sessions belong to the account that started them: a restricted account's agents
 cannot resume, bind to or write findings into your sessions, and yours cannot
@@ -12893,7 +12928,7 @@ so nothing inside needs rewriting. On one volume the move is a rename.
 4. **Write the daemon's config** at `/opt/seamless/etc/seamless.yaml`
    (`root:_seamless 0640`): your old config with `data_dir: /opt/seamless/data`,
    the `peer_auth` block listing the projects to lock, and the same `mcp.api_key`
-   and LLM keys. Check the slugs against your project list now: a misspelled
+   and `llm` block. Check the slugs against your project list now: a misspelled
    entry is refused at startup, and `doctor` names it.
 
    If the daemon serves TLS, its certificate and key move too: the old config
@@ -12938,9 +12973,9 @@ so nothing inside needs rewriting. On one volume the move is a rename.
 **An outbound firewall** on this computer, such as LuLu or Little Snitch, treats
 the binaries at their new paths as new programs, and holds or blocks their
 connections until you allow them. Allow `/opt/seamless/bin/seamlessd` to reach
-your LLM provider (`api.openai.com` by default), GitHub (the update check and
-the releases it installs), and the pages your agents ask `capture_url` to fetch.
-`seam touchid enroll` downloads the Touch ID approver from GitHub, so allow the
+your embeddings provider if you set one (`api.openai.com` for OpenAI), GitHub
+(the update check and the releases it installs), and the pages your agents ask
+`capture_url` to fetch. `seam touchid enroll` downloads the Touch ID approver from GitHub, so allow the
 `seam` you run it with as well. Until you do, those calls fail: `seamlessd
 doctor`'s `embedder` row says the provider is unreachable (`context deadline
 exceeded` while the firewall holds the connection), recall falls back to keyword
@@ -13088,7 +13123,7 @@ A project belongs to at most one fenced family, and a member of one belongs
 to no open family. Its isolation changes only on the Families screen (the role
 change below): the isolation control on its project page refuses a member.
 Parent links stay inside one unit, never across the family's edge and never
-to or from a compartment, and a member is not split by `gardener_split`.
+to or from a compartment, and `gardener_propose` refuses to split a member.
 
 ## Fence a family
 
@@ -18995,7 +19030,7 @@ refuses an agent's apply, dismiss and hide, and `gardener_proposals` says so.
 retag a plan note, each undoable from the console - and a pass then applies a
 new proposal of a named kind by itself, recorded as `auto`.
 
-Its passes:
+Its passes. Each is computed; none asks a model:
 
 | Pass | What it looks for |
 |---|---|
@@ -19003,7 +19038,6 @@ Its passes:
 | staleness | Memories untouched for `gardener.staleness_days`. Proposes an **archive**: marked invalid, still readable. |
 | stale-stage | A `stage` memory whose gate is done, missing, or unparseable, unchanged for `gardener.stale_stage_days`. Proposes an **archive**. |
 | dead-weight | A memory briefings keep injecting with zero recall hits, prompt matches, or reads. Proposes an **archive**. |
-| digest | Enough recent activity to be worth a summary over `gardener.digest_days`. Proposes a **digest** note. |
 | stale-plan | A captured plan still unapproved after `gardener.stale_plan_days`. Proposes settling it: **ship_plan** when commits show the work landed, **merge_plans** when another composition holds its steps, **abandon_plan** otherwise. |
 | stale-copy | A memory with a [provenance stamp](/concepts/project-isolation/#provenance-stamps) whose cited source in another project changed after the memory was written. Proposes an **archive**. |
 | memory-wanted | The same recall query missing across sessions. Proposes a **memory_wanted**: applying opens a task to write the knowledge agents keep searching for. |
@@ -19011,7 +19045,10 @@ Its passes:
 | copy-relocate | A stamped memory whose stamps and source references all name one other project. Proposes a **relocate** into that project. |
 | stalled-plan | A composed plan nothing moved in for `gardener.stalled_plan_days`: open steps none claimed, starred or waiting on people, or a plan note with no steps. Proposes a **settle_plan**: applying drops the open steps, or marks the empty plan's note abandoned. At most three a run. |
 | stale-task | An open, ready step untouched for `gardener.stale_task_days`. Proposes a **stale_task**: applying drops it, or marks it done when commits recorded on the task or a mapped repository's commit subjects name it. At most five a run. |
-| mishap-trigger | Only while [tool-time rules](/reference/hooks/#tool-time-rules) are on, with a chat model: an active memory with no trigger that `gardener.trigger_mishaps` mishap reports of the last `gardener.trigger_mishap_days` days named. Proposes an **add_trigger**: applying adds the drafted pattern to the memory as one `warn` trigger, never `refuse`. At most three a run. |
+
+Two kinds have no pass any more: a **digest** note and an **add_trigger** (one
+`warn` trigger for a memory). One an older release filed can still be listed,
+applied, dismissed and hidden.
 
 A `stale_task` or `settle_plan` whose task or plan was claimed, touched, starred
 or closed since it was raised is moot: `gardener_apply` settles it as dismissed
@@ -21143,8 +21180,8 @@ Client-side checks, each reported `ok` or `FAIL`, exiting non-zero if any failed
 3. **mcp_tools** - `tools/list` returns the tool count this CLI was built to
    expect, minus the tools of any [optional
    feature](/reference/console/#optional-features) that is switched off (the
-   line reads `42 registered, 31 exposed (research, repo_locks, message_board
-   disabled)`), and judged against one more registered tool when the list
+   line reads `<all> registered, <offered> exposed (research, repo_locks,
+   message_board disabled)`), and judged against one more registered tool when the list
    carries `access_request`. A mismatch that feature state does not explain
    means the running daemon is a different build.
    When the feature state cannot be read - the daemon is older than optional
@@ -21499,11 +21536,12 @@ Checks stop early if config or the database cannot be loaded at all.
 |---|---|
 | `binary` | The version that ran. |
 | `config` | Which file it loaded, or that it fell back to defaults + env. A `./seamless.yaml` found as the search's last step is an **info** line: `seam` never reads the working directory's file, so it names the `SEAMLESS_CONFIG=` that would make `seam` read the same one. |
-| `config permissions` | Who can read and rewrite that file. A file that holds a secret (`mcp.api_key`, `llm.openai.api_key`, `llm.anthropic.api_key`, or a `server_url` or `base_url` with a user or password in it), and any `role: server` file, must be owner-only: a **warn** names a file or directory that grants group or other access, or a symlink, with the `chmod` that fixes it. A `role: client` file holding none of them may instead be a **shared client config**: a regular file owned by root or the [pinned daemon account](/guides/peer-auth/#deploy-it-the-daemon-runs-as-its-own-account), writable by no other account, under directories no other account can write (sticky ones aside). That is an **info** line, readable by every account; one that another account could rewrite is a **warn** naming how. A secret-free client file you own yourself keeps the owner-only rule. A [peer_auth](/guides/peer-auth/) daemon's own config is an **info** line here: the `peer_auth` rows hold it to `serve`'s rule instead (root's or the daemon's account's, writable by no other account, not world-readable), which the guide's `root:_seamless` `0640` layout meets. Windows is an **info** line: its ACLs are not checked. |
+| `config permissions` | Who can read and rewrite that file. A file that holds a secret (`mcp.api_key`, `llm.openai.api_key`, a [retired](/reference/configuration/#retired-chat-keys) Anthropic key still in it, or a `server_url` or `base_url` with a user or password in it), and any `role: server` file, must be owner-only: a **warn** names a file or directory that grants group or other access, or a symlink, with the `chmod` that fixes it. A `role: client` file holding none of them may instead be a **shared client config**: a regular file owned by root or the [pinned daemon account](/guides/peer-auth/#deploy-it-the-daemon-runs-as-its-own-account), writable by no other account, under directories no other account can write (sticky ones aside). That is an **info** line, readable by every account; one that another account could rewrite is a **warn** naming how. A secret-free client file you own yourself keeps the owner-only rule. A [peer_auth](/guides/peer-auth/) daemon's own config is an **info** line here: the `peer_auth` rows hold it to `serve`'s rule instead (root's or the daemon's account's, writable by no other account, not world-readable), which the guide's `root:_seamless` `0640` layout meets. Windows is an **info** line: its ACLs are not checked. |
 | `data_dir` | The resolved data directory. |
 | `mcp.api_key` | Set, or a warning that `/api/mcp` will reject everything. |
-| `llm` | The provider, or a warning that its credential is missing. |
+| `llm` | The provider, or a warning that it cannot embed: its credential is missing, or it is `anthropic`, which has no embeddings API. |
 | `embedder` | Probes the embedder with a real embed call. Unreachable, unconfigured, or provider `anthropic` (no embeddings API) is a warning: recall degrades to FTS. |
+| `retired chat keys` | Only while the config file, or the environment doctor runs in, still sets one of the [retired chat keys](/reference/configuration/#retired-chat-keys): an **info** line naming each and where it is set. Nothing reads them, so remove them. |
 | `bind` | Loopback is OK. Non-loopback with TLS is OK with the reminder that the bearer key is still the only authentication; non-loopback *without* TLS is a warning naming what travels in the clear. |
 | `bind.addresses` | Dials the bind and each IPv6 address `serve` listens on beside it, and reads the instance id `/healthz` names at each. One daemon at all of them is OK; another process answering beside it is a **fail** (stop it, and the daemon listens there within 2 seconds), as is one answering there while the daemon is not; nothing answering beside a daemon that answers is a **warn** (it has not listened there yet, and another process can take it: an address that only just appeared is listened on within 2 seconds, one still tentative or dadfailed needs fixing, and a daemon of an earlier release needs a restart). The `server_url.addresses` and passkey rows read the same dial: an address another process answers at is not held, and on a passkey origin a **fail**. No row for a wildcard bind, a bind with nothing beside it, or while nothing answers. |
 | `server_url` | Fetches `/healthz` through the advertised URL. Not answering is **info** (the daemon is often stopped while doctor runs); a `421` is a **fail** naming the Host header it just refused, which means the allowlist and the advertised name disagree. A derived URL says so. A `server_url` that names a user (`https://user:password@host`) is a **warn** instead, and is not fetched: the fetch would send the user and password as Basic auth. Every other row, and serve's log, names the address without its user. |
@@ -21550,7 +21588,7 @@ green. Everything else is absent because it describes a machine
 that is somewhere else - the database, schema version, repo map, remote
 sessions and feature skills all read a local `seam.db` a client does not have
 (opening one would *mint* the database whose absence is what `role: client`
-means); the gardener runs inside the daemon; and the LLM and embedder belong to
+means); the gardener runs inside the daemon; and `llm` and `embedder` belong to
 the server that does the embedding. The `server_url` probe is a **fail** rather
 than info on a client, because a client has no benign "daemon is stopped"
 state: until the server answers there are no briefings, memories, or tools on
@@ -23223,7 +23261,9 @@ asked one, are retired:
 A file that still sets them loads as before. The daemon reads none of them, no
 number they hold can stop it, and the environment variables do nothing.
 `seamlessd doctor` names each one it finds, in the file and in its own
-environment, on its `retired chat keys` row, so you can remove them.
+environment, on its `retired chat keys` row, so you can remove them. What else
+the change means for an older install is in
+[Update](/updating/#no-chat-model).
 
 `llm.provider: anthropic` still loads too. Anthropic has no embeddings API, so
 it turns embeddings off: recall and search match words only, and the
@@ -25275,12 +25315,11 @@ seconds, while an archived, superseded or edited memory stops applying at
 once.
 
 **Where triggers come from.** An agent writes them (`memory_write`,
-`memory_edit`), the owner edits a memory's file, or the gardener proposes one:
-while the feature is on, its [mishap-trigger
-pass](/concepts/gardener/#what-it-looks-for) drafts a warn trigger, with
-its message, for a memory with none that agents' mishap reports keep naming
-(`gardener.trigger_mishaps` reports in `gardener.trigger_mishap_days` days,
-3 and 30 by default), and applying the **add_trigger** proposal adds it.
+`memory_edit`), or the owner edits a memory's file. While the feature is on,
+the [Gardener](/concepts/gardener/#what-it-looks-for) screen names each memory
+with no trigger that at least three mishap reports of the last 30 days named,
+and the impact review on [Mishaps](/reference/console/#mishaps) suggests the
+rule.
 
 ## What rides on the query string
 
@@ -29230,18 +29269,17 @@ and its going-stale card, at Advanced.
 The review queue. Each pending proposal renders as a card showing exactly what it
 would do - the memory to archive and why (whether staleness, a dead stage, or
 dead weight flagged it), the pair to merge with their similarity score, the
-digest or consolidated memory with its body rendered, the reproject's source and
+consolidated memory with its body rendered, the reproject's source and
 destination, the rekind's from and to kinds, the split's children and shared
 parent, and the **knowledge gap**
 card with the queries agents kept searching for in vain - applying that one
-opens a task; nothing is written until someone writes the memory. A
-**tool-time rule** card (only while
-[tool-time rules](/reference/hooks/#tool-time-rules) are on, under Errors &
-gaps) shows the memory agents' mishap reports keep naming, the trigger
-pattern the chat model drafted and what it catches, how often the memory was
-named and reached an agent in the window, the reports, and each command they quote
-with whether the pattern matches it; applying adds the trigger with mode
-`warn`, and Undo removes it.
+opens a task; nothing is written until someone writes the memory. Two cards
+come only from an older release, for no pass files their kind any more: a
+**digest**, with the note it would write, and a **tool-time rule** (under
+Errors & gaps), with the memory, the trigger it would add and the reports
+behind it. Applying a rule needs
+[tool-time rules](/reference/hooks/#tool-time-rules) on and adds the trigger
+with mode `warn`; Undo removes it.
 
 Split batches are grouped by plan and reviewed together, setup card first, with
 **Apply whole plan** and **Dismiss all N**.
@@ -29252,18 +29290,18 @@ Settings switch's own words, or **Some apply automatically**) and which kinds
 apply automatically, with a link to **Settings ›
 Gardener**; the queue
 follows, as a rail of proposals beside the reader. The head counts the whole
-queue (pending, asked by you, background) whatever the filters show, and the
+queue (pending, filed by agents, background) whatever the filters show, and the
 reader's decision bar (Dismiss, Hide forever, Apply) stays at the foot of the
 window while the evidence scrolls. From the Standard level,
 **Type** (All, Split plans, Errors & gaps, Memory cleanup, Plan settlements,
-Task cleanup, Digests: `?group=`) and **Source** (All, Asked by you, Background: `?src=`)
-narrow the rail. The
+Task cleanup, and Digests while one waits: `?group=`) and **Source** (All,
+Filed by agents, Background: `?src=`) narrow the rail. The
 reader says why each proposal was raised in a plain sentence. A merge shows
 both memories side by side - each body, when it last changed, when it was
 last delivered and how often - and **Swap** keeps the other one instead; an
 archive shows the memory's body, who wrote it, when it last changed and when
 it was last delivered. A memory the request may not read is not shown. A rail
-row says **asked by you** or **background**. Each rail section offers
+row says **filed by an agent** or **background**. Each rail section offers
 **Dismiss all N** and, when every proposal in it can be undone and none asks
 to be read first, **Apply all N**. Both ask in the page. Apply all takes
 exactly the rows shown, so a proposal raised after the page rendered is never
@@ -29281,10 +29319,10 @@ below it, so each appears once.
 
 A status line under the head says what the background passes are doing: when
 the last pass ran and when the next one is due, each check a pass skips and why
-(dedup with no embeddings, a pass the config turns off), and any check that failed. The mishap-trigger check
-exists only while tool-time rules are on, so with them off it is neither run
-nor listed. An empty queue reads "Nothing to review: the garden is tidy" only
-after a pass that ran every check; otherwise it says what did not run. **Run a
+(dedup with no embeddings, a pass the config turns off), and any check that
+failed. While tool-time rules are on, a line below it names the memories that
+mishap reports keep naming and that have no rule. An empty queue reads "Nothing
+to review: the garden is tidy" only after a pass that ran every check; otherwise it says what did not run. **Run a
 pass now** starts the passes without waiting for the next one; it is refused
 while a pass runs. With `gardener.enabled: false` the line reads "Suggestions
 are off", no pass is offered, and the upkeep the same schedule carries (idle
@@ -29426,7 +29464,8 @@ sessions, labs, approvals, write screening, updates, commit records, the
 metadata feed, URL capture, the gardener, lifecycle), the **core** that keeps
 knowledge on disk (the database, the file watcher, memory and note files,
 embeddings, the search index, backups, the event log), and
-the **outside** services it calls (the LLM provider, GitHub releases).
+the **outside** services it calls (the embeddings provider, and
+GitHub releases).
 
 - **State is the server's.** Each part is running, quiet (on, with nothing in
   the event log for the last 15 minutes), needs attention, or off. The header
@@ -30553,13 +30592,15 @@ so losing `seam.db` loses them:
 - `projects` - slugs, parent topology, retirement.
 - `gardener_proposals` - pending proposals, one row per kind-and-key
   (merge, consolidate, archive, digest, reproject, rekind, split, relocate,
-  abandon-plan, ship-plan, merge-plans, memory-wanted, tool-error).
+  abandon-plan, ship-plan, merge-plans, memory-wanted, tool-error, stale-task,
+  settle-plan, add-trigger). Nothing files a digest or an add-trigger any more;
+  rows an older release filed stay.
 - `settings` - `repo_project_map`, project families, the runtime briefing
   overrides the console writes, the console's update override (checks and
   automatic updates), the per-scope utility-activation latch with the
   gardener's last count of each scope's demand (the progress Settings shows),
   and the embedder on/off switch.
-- `jobs` - the small queue for embeds and LLM digests.
+- `jobs` - an empty table from the first schema; nothing uses it.
 
 The split is deliberate: durable knowledge is yours in plain markdown, and
 high-churn state that would be miserable as files stays in the database.
@@ -30815,9 +30856,6 @@ was worked on, which agents did it, and what it took in *agent time* and
 *model tokens*, composed by stated rules from what Seamless already records.
 Off by default. See [Diary](/reference/console/#diary).
 
-**Digest** - a note summarizing a Seamless project's recent activity, proposed
-by the gardener.
-
 **Explicit session** - a Seamless session opened by calling `session_start`.
 Without a `name`, the call adopts the calling agent's existing ambient session
 rather than opening a second one; a Claude Code or Codex agent that names a
@@ -30998,7 +31036,8 @@ Seamless](/concepts/networked/).
 idle one is reaped and marked `expired`.
 
 **Split** - dividing one Seamless project into new child projects, creating
-them and a shared parent; planned as a unit by `gardener_split`.
+them and a shared parent; filed as one operation of `gardener_propose` and
+reviewed as a unit.
 
 **Stage** - the Seamless memory kind recording where multi-session work stands.
 It is pinned into briefings while its `Status:` header names a live gate
@@ -31227,12 +31266,12 @@ violation is visible in the import block.
 | `agentproc` | foundation | Names the agent process (`claude` or `codex`) that launched a `seam` process - its nearest non-shell ancestor, as pid plus start time. The SessionStart hook stamps it on the ambient session and the MCP transports send it, which binds a connection to its agent's session. | - |
 | `store` | foundation | SQLite: connection setup, migrations, FTS5, embeddings, and every query. Sessions, tasks (including the dependency-aware ready-queue and lease-based claims), trials, proposals, settings, and the retrieval stats live here. | `core`, `config` |
 | `events` | foundation | The append-only event log - the single write path for the record of what happened - plus SSE fan-out to subscribers. | `core` |
-| `llm` | foundation | Chat and embeddings across OpenAI (default), Ollama, and Anthropic, with the remote/local error taxonomy. | `config` |
+| `llm` | foundation | Embeddings from OpenAI (default) or Ollama, with the remote/local error taxonomy. No chat model. | `config` |
 | `markdown` | foundation | Rendering a body to HTML with raw HTML disabled and a bluemonday UGC policy on the output. | `core` |
 | `files` | domain | The markdown layer: frontmatter parse/render, atomic writes, the watcher, startup reconciliation, and synchronous indexing of what it wrote. | `core`, `llm`, `store`, `validate` |
 | `lifecycle` | domain | Supersession, archival, provenance. The only writer of `invalid_at`/`superseded_by`. | `core`, `files` |
 | `retrieve` | domain | The briefing assembler, the prompt-context matcher, and recall/search (FTS5 + cosine, RRF-fused). | `config`, `core`, `llm`, `plans`, `store` |
-| `gardener` | domain | The timed passes (dedup, staleness, digest, stale-plan, the work record's stalled-plan and stale-task, and tool-time rules' mishap-trigger) and request-driven interpretation. Writes proposals; never mutates a memory, a task or a plan until one is applied. | `config`, `core`, `events`, `features`, `files`, `gitread`, `harvest`, `lifecycle`, `llm`, `plans`, `store` |
+| `gardener` | domain | The timed passes (dedup, staleness, stale-plan and the rest, with the work record's stalled-plan and stale-task), each computed, and the operations an agent files with `gardener_propose`. Writes proposals; never mutates a memory, a task or a plan until one is applied. | `config`, `core`, `events`, `features`, `files`, `gitread`, `harvest`, `lifecycle`, `llm`, `plans`, `store`, `validate` |
 | `plans` | domain | The captured-plan vocabulary: note-slug prefixes, the `plan-status` tag lifecycle, the tracking-task composition. One home so the tag spellings cannot drift. | `core`, `store` |
 | `capture` | domain | SSRF-safe URL fetch: private-IP rejection, a pinned dialer, a port allowlist, redirect validation, a size cap. | - |
 | `archive` | domain | Instance archives: `VACUUM INTO` snapshot + corpus + manifest out, guarded tar extraction and restore-or-merge back in. Never imports `config` - an archive is described by its manifest and the data dir it is handed, not by whichever process is holding it. | `core`, `files`, `llm`, `store`, `validate` |
@@ -31772,8 +31811,9 @@ Two places outside `internal/mcp` also track the surface:
   doctor` reports registered against exposed: it reads the effective feature
   state from `GET /console/settings?format=json` and subtracts the tools of the
   features that are off, derived from the registry rather than from a second
-  number to keep current (`42 registered, 31 exposed (research, repo_locks,
-  message_board disabled)`; `42 tools (expected 42)` when everything is on). With that state
+  number to keep current (`<all> registered, <offered> exposed (research,
+  repo_locks, message_board disabled)`; `<all> tools (expected <all>)` when
+  everything is on). With that state
   unreadable - an
   unreachable endpoint, or a pre-features daemon whose settings JSON carries no
   `featuresConfig` - it judges a **range** instead of a number and says why,
@@ -32134,8 +32174,8 @@ prevent.
 
 ### Why `base_url` is validated at construction
 
-`NewEmbedder` and `NewChatClient` are the single construction points, and both
-validate `base_url` there, because `url.Parse` accepts a bare host:
+`NewEmbedder` is the single construction point, and it validates `base_url`
+there, because `url.Parse` accepts a bare host:
 `"api.openai.com/v1"` parses fine, builds a perfectly valid request, and only
 fails inside `Do` as an opaque transport error - indistinguishable from an
 outage.

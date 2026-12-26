@@ -807,7 +807,7 @@
     { id: 'memories', ring: 'core', a: 314, model: 'crates', hue: 'flow', label: 'Memory files' },
     { id: 'events', ring: 'core', a: 196, r: R_EVENTS, model: 'eventring', hue: 'flow', label: 'Event log', noPad: true, s: 1 },
 
-    { id: 'provider', ring: 'sky', a: 146, r: 43, y: 5.0, model: 'planet', hue: 'match', label: 'LLM provider', noPad: true, s: 1.9 },
+    { id: 'provider', ring: 'sky', a: 146, r: 43, y: 5.0, model: 'planet', hue: 'match', label: 'Embeddings provider', noPad: true, s: 1.9 },
     { id: 'github', ring: 'sky', a: 210, r: 43, y: 5.5, model: 'satellite', hue: 'match', label: 'GitHub releases', noPad: true, s: 1.5 }
   ];
 
@@ -1331,7 +1331,7 @@
         }
       };
     },
-    // LLM provider: a planet off the deck, with a moon or three
+    // The embeddings provider: a planet off the deck, with a moon or three
     planet: function () {
       return {
         h: 2.6, rad: 2.6,
@@ -1855,7 +1855,7 @@
     list.sort(function (a, b) { return a.pri - b.pri || a.s.w - b.s.w; });
     var placed = [];
     // A label hangs above its anchor, so one near an edge would be cut by
-    // the canvas ("LLM provider", high in the sky): each is held inside the
+    // the canvas ("Embeddings provider", high in the sky): each is held inside the
     // view, 4px from its edges.
     var right = W - (self.clipRight || 0);
     list.forEach(function (it) {

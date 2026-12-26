@@ -370,7 +370,7 @@ Checks stop early if config or the database cannot be loaded at all.</p>
 </tr>
 <tr>
 <td><code>config permissions</code></td>
-<td>Who can read and rewrite that file. A file that holds a secret (<code>mcp.api_key</code>, <code>llm.openai.api_key</code>, <code>llm.anthropic.api_key</code>, or a <code>server_url</code> or <code>base_url</code> with a user or password in it), and any <code>role: server</code> file, must be owner-only: a <strong>warn</strong> names a file or directory that grants group or other access, or a symlink, with the <code>chmod</code> that fixes it. A <code>role: client</code> file holding none of them may instead be a <strong>shared client config</strong>: a regular file owned by root or the <a href="../../guides/peer-auth/#deploy-it-the-daemon-runs-as-its-own-account">pinned daemon account</a>, writable by no other account, under directories no other account can write (sticky ones aside). That is an <strong>info</strong> line, readable by every account; one that another account could rewrite is a <strong>warn</strong> naming how. A secret-free client file you own yourself keeps the owner-only rule. A <a href="../../guides/peer-auth/">peer_auth</a> daemon's own config is an <strong>info</strong> line here: the <code>peer_auth</code> rows hold it to <code>serve</code>'s rule instead (root's or the daemon's account's, writable by no other account, not world-readable), which the guide's <code>root:_seamless</code> <code>0640</code> layout meets. Windows is an <strong>info</strong> line: its ACLs are not checked.</td>
+<td>Who can read and rewrite that file. A file that holds a secret (<code>mcp.api_key</code>, <code>llm.openai.api_key</code>, a <a href="../../reference/configuration/#retired-chat-keys">retired</a> Anthropic key still in it, or a <code>server_url</code> or <code>base_url</code> with a user or password in it), and any <code>role: server</code> file, must be owner-only: a <strong>warn</strong> names a file or directory that grants group or other access, or a symlink, with the <code>chmod</code> that fixes it. A <code>role: client</code> file holding none of them may instead be a <strong>shared client config</strong>: a regular file owned by root or the <a href="../../guides/peer-auth/#deploy-it-the-daemon-runs-as-its-own-account">pinned daemon account</a>, writable by no other account, under directories no other account can write (sticky ones aside). That is an <strong>info</strong> line, readable by every account; one that another account could rewrite is a <strong>warn</strong> naming how. A secret-free client file you own yourself keeps the owner-only rule. A <a href="../../guides/peer-auth/">peer_auth</a> daemon's own config is an <strong>info</strong> line here: the <code>peer_auth</code> rows hold it to <code>serve</code>'s rule instead (root's or the daemon's account's, writable by no other account, not world-readable), which the guide's <code>root:_seamless</code> <code>0640</code> layout meets. Windows is an <strong>info</strong> line: its ACLs are not checked.</td>
 </tr>
 <tr>
 <td><code>data_dir</code></td>
@@ -382,11 +382,15 @@ Checks stop early if config or the database cannot be loaded at all.</p>
 </tr>
 <tr>
 <td><code>llm</code></td>
-<td>The provider, or a warning that its credential is missing.</td>
+<td>The provider, or a warning that it cannot embed: its credential is missing, or it is <code>anthropic</code>, which has no embeddings API.</td>
 </tr>
 <tr>
 <td><code>embedder</code></td>
 <td>Probes the embedder with a real embed call. Unreachable, unconfigured, or provider <code>anthropic</code> (no embeddings API) is a warning: recall degrades to FTS.</td>
+</tr>
+<tr>
+<td><code>retired chat keys</code></td>
+<td>Only while the config file, or the environment doctor runs in, still sets one of the <a href="../../reference/configuration/#retired-chat-keys">retired chat keys</a>: an <strong>info</strong> line naming each and where it is set. Nothing reads them, so remove them.</td>
 </tr>
 <tr>
 <td><code>bind</code></td>
@@ -541,7 +545,7 @@ green. Everything else is absent because it describes a machine
 that is somewhere else - the database, schema version, repo map, remote
 sessions and feature skills all read a local <code>seam.db</code> a client does not have
 (opening one would <em>mint</em> the database whose absence is what <code>role: client</code>
-means); the gardener runs inside the daemon; and the LLM and embedder belong to
+means); the gardener runs inside the daemon; and <code>llm</code> and <code>embedder</code> belong to
 the server that does the embedding. The <code>server_url</code> probe is a <strong>fail</strong> rather
 than info on a client, because a client has no benign &quot;daemon is stopped&quot;
 state: until the server answers there are no briefings, memories, or tools on

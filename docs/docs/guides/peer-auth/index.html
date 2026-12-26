@@ -1509,9 +1509,9 @@ before you created a global rule of that name does not answer either: a read by
 the bare name answers with your rule and names the account's memory, which
 stays readable by id or with <code>project=&lt;slug&gt;</code>. A write by that bare name (an
 append, edit, delete, star or supersede) is refused until it says
-<code>project=&lt;slug&gt;</code> or <code>project=global</code>. It cannot ask the gardener to
-plan or file a change (<code>gardener_request</code>, <code>gardener_split</code>, <code>gardener_propose</code>), and it still sees proposals
-with <code>gardener_proposals</code>. A memory or note whose content it changes loses its star.</p>
+<code>project=&lt;slug&gt;</code> or <code>project=global</code>. It cannot file a change with
+the gardener (<code>gardener_propose</code>), and it still sees proposals with
+<code>gardener_proposals</code>. A memory or note whose content it changes loses its star.</p>
 <p>Sessions belong to the account that started them: a restricted account's agents
 cannot resume, bind to or write findings into your sessions, and yours cannot
 act in theirs. Its sessions also have names of their own: every one is stored
@@ -2091,7 +2091,7 @@ copy of the current <code>mcp.api_key</code> for the console.</p>
 <p><strong>Write the daemon's config</strong> at <code>/opt/seamless/etc/seamless.yaml</code>
 (<code>root:_seamless 0640</code>): your old config with <code>data_dir: /opt/seamless/data</code>,
 the <code>peer_auth</code> block listing the projects to lock, and the same <code>mcp.api_key</code>
-and LLM keys. Check the slugs against your project list now: a misspelled
+and <code>llm</code> block. Check the slugs against your project list now: a misspelled
 entry is refused at startup, and <code>doctor</code> names it.</p>
 <p>If the daemon serves TLS, its certificate and key move too: the old config
 points into your home, which the daemon's account cannot read and every
@@ -2150,9 +2150,9 @@ daemon's account (<a href="#restricted-local-accounts">details</a>).</p>
 <p><strong>An outbound firewall</strong> on this computer, such as LuLu or Little Snitch, treats
 the binaries at their new paths as new programs, and holds or blocks their
 connections until you allow them. Allow <code>/opt/seamless/bin/seamlessd</code> to reach
-your LLM provider (<code>api.openai.com</code> by default), GitHub (the update check and
-the releases it installs), and the pages your agents ask <code>capture_url</code> to fetch.
-<code>seam touchid enroll</code> downloads the Touch ID approver from GitHub, so allow the
+your embeddings provider if you set one (<code>api.openai.com</code> for OpenAI), GitHub
+(the update check and the releases it installs), and the pages your agents ask
+<code>capture_url</code> to fetch. <code>seam touchid enroll</code> downloads the Touch ID approver from GitHub, so allow the
 <code>seam</code> you run it with as well. Until you do, those calls fail: <code>seamlessd doctor</code>'s <code>embedder</code> row says the provider is unreachable (<code>context deadline exceeded</code> while the firewall holds the connection), recall falls back to keyword
 search, and the update check fails.</p>
 <h3 id="roll-back">Roll back</h3>

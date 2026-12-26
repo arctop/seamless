@@ -15,7 +15,7 @@ import (
 )
 
 // The owner's rule (Gate A, 2026-11-21): automatic apply may take exactly the
-// four kinds that are reversible, need no LLM and only add or retag. This
+// four kinds that are reversible and only add or retag. This
 // pins config's one list to the store's kind names, to store.ProposalKinds
 // order, and to the undo policy.
 func TestAaAutoSafe_IsTheOwnersFourKinds(t *testing.T) {

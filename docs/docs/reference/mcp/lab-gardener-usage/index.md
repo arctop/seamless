@@ -32,7 +32,7 @@ refuses an agent's apply, dismiss and hide, and `gardener_proposals` says so.
 retag a plan note, each undoable from the console - and a pass then applies a
 new proposal of a named kind by itself, recorded as `auto`.
 
-Its passes:
+Its passes. Each is computed; none asks a model:
 
 | Pass | What it looks for |
 |---|---|
@@ -40,7 +40,6 @@ Its passes:
 | staleness | Memories untouched for `gardener.staleness_days`. Proposes an **archive**: marked invalid, still readable. |
 | stale-stage | A `stage` memory whose gate is done, missing, or unparseable, unchanged for `gardener.stale_stage_days`. Proposes an **archive**. |
 | dead-weight | A memory briefings keep injecting with zero recall hits, prompt matches, or reads. Proposes an **archive**. |
-| digest | Enough recent activity to be worth a summary over `gardener.digest_days`. Proposes a **digest** note. |
 | stale-plan | A captured plan still unapproved after `gardener.stale_plan_days`. Proposes settling it: **ship_plan** when commits show the work landed, **merge_plans** when another composition holds its steps, **abandon_plan** otherwise. |
 | stale-copy | A memory with a [provenance stamp](https://thereisnospoon.org/docs/concepts/project-isolation/#provenance-stamps) whose cited source in another project changed after the memory was written. Proposes an **archive**. |
 | memory-wanted | The same recall query missing across sessions. Proposes a **memory_wanted**: applying opens a task to write the knowledge agents keep searching for. |
@@ -48,7 +47,10 @@ Its passes:
 | copy-relocate | A stamped memory whose stamps and source references all name one other project. Proposes a **relocate** into that project. |
 | stalled-plan | A composed plan nothing moved in for `gardener.stalled_plan_days`: open steps none claimed, starred or waiting on people, or a plan note with no steps. Proposes a **settle_plan**: applying drops the open steps, or marks the empty plan's note abandoned. At most three a run. |
 | stale-task | An open, ready step untouched for `gardener.stale_task_days`. Proposes a **stale_task**: applying drops it, or marks it done when commits recorded on the task or a mapped repository's commit subjects name it. At most five a run. |
-| mishap-trigger | Only while [tool-time rules](https://thereisnospoon.org/docs/reference/hooks/#tool-time-rules) are on, with a chat model: an active memory with no trigger that `gardener.trigger_mishaps` mishap reports of the last `gardener.trigger_mishap_days` days named. Proposes an **add_trigger**: applying adds the drafted pattern to the memory as one `warn` trigger, never `refuse`. At most three a run. |
+
+Two kinds have no pass any more: a **digest** note and an **add_trigger** (one
+`warn` trigger for a memory). One an older release filed can still be listed,
+applied, dismissed and hidden.
 
 A `stale_task` or `settle_plan` whose task or plan was claimed, touched, starred
 or closed since it was raised is moot: `gardener_apply` settles it as dismissed

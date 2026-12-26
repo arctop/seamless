@@ -287,7 +287,7 @@ refuses an agent's apply, dismiss and hide, and <code>gardener_proposals</code> 
 <code>tool_error</code>, <code>abandon_plan</code> and <code>ship_plan</code> - kinds that only open a task or
 retag a plan note, each undoable from the console - and a pass then applies a
 new proposal of a named kind by itself, recorded as <code>auto</code>.</p>
-<p>Its passes:</p>
+<p>Its passes. Each is computed; none asks a model:</p>
 <div class="table-wrap">
 <table>
 <thead>
@@ -312,10 +312,6 @@ new proposal of a named kind by itself, recorded as <code>auto</code>.</p>
 <tr>
 <td>dead-weight</td>
 <td>A memory briefings keep injecting with zero recall hits, prompt matches, or reads. Proposes an <strong>archive</strong>.</td>
-</tr>
-<tr>
-<td>digest</td>
-<td>Enough recent activity to be worth a summary over <code>gardener.digest_days</code>. Proposes a <strong>digest</strong> note.</td>
 </tr>
 <tr>
 <td>stale-plan</td>
@@ -345,13 +341,12 @@ new proposal of a named kind by itself, recorded as <code>auto</code>.</p>
 <td>stale-task</td>
 <td>An open, ready step untouched for <code>gardener.stale_task_days</code>. Proposes a <strong>stale_task</strong>: applying drops it, or marks it done when commits recorded on the task or a mapped repository's commit subjects name it. At most five a run.</td>
 </tr>
-<tr>
-<td>mishap-trigger</td>
-<td>Only while <a href="../../../reference/hooks/#tool-time-rules">tool-time rules</a> are on, with a chat model: an active memory with no trigger that <code>gardener.trigger_mishaps</code> mishap reports of the last <code>gardener.trigger_mishap_days</code> days named. Proposes an <strong>add_trigger</strong>: applying adds the drafted pattern to the memory as one <code>warn</code> trigger, never <code>refuse</code>. At most three a run.</td>
-</tr>
 </tbody>
 </table>
 </div>
+<p>Two kinds have no pass any more: a <strong>digest</strong> note and an <strong>add_trigger</strong> (one
+<code>warn</code> trigger for a memory). One an older release filed can still be listed,
+applied, dismissed and hidden.</p>
 <p>A <code>stale_task</code> or <code>settle_plan</code> whose task or plan was claimed, touched, starred
 or closed since it was raised is moot: <code>gardener_apply</code> settles it as dismissed
 and says why under <code>settled</code>. Each applied close adds one line to the task's

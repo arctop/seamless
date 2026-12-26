@@ -344,7 +344,7 @@ violation is visible in the import block.</p>
 <tr>
 <td><code>llm</code></td>
 <td>foundation</td>
-<td>Chat and embeddings across OpenAI (default), Ollama, and Anthropic, with the remote/local error taxonomy.</td>
+<td>Embeddings from OpenAI (default) or Ollama, with the remote/local error taxonomy. No chat model.</td>
 <td><code>config</code></td>
 </tr>
 <tr>
@@ -374,8 +374,8 @@ violation is visible in the import block.</p>
 <tr>
 <td><code>gardener</code></td>
 <td>domain</td>
-<td>The timed passes (dedup, staleness, digest, stale-plan, the work record's stalled-plan and stale-task, and tool-time rules' mishap-trigger) and request-driven interpretation. Writes proposals; never mutates a memory, a task or a plan until one is applied.</td>
-<td><code>config</code>, <code>core</code>, <code>events</code>, <code>features</code>, <code>files</code>, <code>gitread</code>, <code>harvest</code>, <code>lifecycle</code>, <code>llm</code>, <code>plans</code>, <code>store</code></td>
+<td>The timed passes (dedup, staleness, stale-plan and the rest, with the work record's stalled-plan and stale-task), each computed, and the operations an agent files with <code>gardener_propose</code>. Writes proposals; never mutates a memory, a task or a plan until one is applied.</td>
+<td><code>config</code>, <code>core</code>, <code>events</code>, <code>features</code>, <code>files</code>, <code>gitread</code>, <code>harvest</code>, <code>lifecycle</code>, <code>llm</code>, <code>plans</code>, <code>store</code>, <code>validate</code></td>
 </tr>
 <tr>
 <td><code>plans</code></td>

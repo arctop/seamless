@@ -194,14 +194,11 @@ page name the skipped entry, and `seamlessd doctor` lists it. A supersede
 copies no trigger to the replacement, and a gardener merge keeps the
 survivor's, so a retired memory's rules stop with it.
 
-The gardener proposes triggers too. While the feature is on, its
-[mishap-trigger pass](https://thereisnospoon.org/docs/concepts/gardener/#what-it-looks-for) finds a memory
-with no trigger that agents' mishap reports keep naming, has the chat model
-draft one pattern and the line the agent is shown from the memory and the
-reports, and proposes it as an **add_trigger**. Applying it adds that one
-trigger, always as `warn`, with that line as its `message`; Undo removes it.
-Once `triggers_clear` removes a memory's triggers, the reports from before
-the removal propose none for it again; a newer report can.
+Which memory needs a trigger is computed: while the feature is on, the
+[Gardener](https://thereisnospoon.org/docs/concepts/gardener/#what-it-looks-for) screen names each memory with
+none that agents' mishap reports keep naming. The rule itself is written by an
+agent that knows the command, and the impact review on
+[Mishaps](https://thereisnospoon.org/docs/reference/console/#mishaps) suggests one.
 
 ## Memory or note?
 
