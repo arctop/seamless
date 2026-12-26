@@ -2,6 +2,7 @@ package console
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -92,20 +93,21 @@ func TestWgGardenerReader_WorkRecordCards(t *testing.T) {
 	require.NotContains(t, reader, "Open steps it drops")
 
 	page := getPeek(t, f.mux, "/console/gardener").Body.String()
-	require.Contains(t, page, "Task cleanup")
-	require.Contains(t, page, "Drop stale task")
-	require.Contains(t, page, "Mark stale task done")
-	require.Contains(t, page, "Drop stalled plan&#39;s open steps")
-	require.Contains(t, page, "Retire empty plan")
-	require.Contains(t, page, `href="/console/gardener?group=tasks&amp;src=all"`)
+	require.Contains(t, rvGroup(t, page, "stale-task"), "1 stale task</h2>")
+	require.Contains(t, rvGroup(t, page, "stale-task"), ">Drop</button>")
+	require.Contains(t, rvGroup(t, page, "done-task"), "1 stale task that looks done</h2>")
+	require.Contains(t, rvGroup(t, page, "done-task"), ">Mark done</button>")
+	require.Contains(t, rvGroup(t, page, "stalled-plan"), ">Settle</button>")
+	require.Contains(t, rvGroup(t, page, "empty-plan"), ">Retire</button>")
+	require.Less(t, strings.Index(page, `id="rg-stalled-plan"`), strings.Index(page, `id="rg-stale-task"`), "plans, then tasks")
 
 	tasks := getPeek(t, f.mux, "/console/gardener?group=tasks")
 	require.Equal(t, http.StatusOK, tasks.Code)
-	require.Contains(t, tasks.Body.String(), "Drop stale task")
-	require.NotContains(t, tasks.Body.String(), "Retire empty plan")
+	require.Contains(t, tasks.Body.String(), `id="rg-stale-task"`)
+	require.NotContains(t, tasks.Body.String(), `id="rg-empty-plan"`)
 	plansOnly := getPeek(t, f.mux, "/console/gardener?group=plans").Body.String()
-	require.Contains(t, plansOnly, "Retire empty plan")
-	require.NotContains(t, plansOnly, "Drop stale task")
+	require.Contains(t, plansOnly, `id="rg-empty-plan"`)
+	require.NotContains(t, plansOnly, `id="rg-stale-task"`)
 }
 
 // The one-line summaries name the outcome and the objects.

@@ -343,7 +343,7 @@ func (s *Service) projectIsolationSet(w http.ResponseWriter, r *http.Request) {
 	filed := s.fileIsolationRelocations(ctx, applied.Project)
 	if filed > 0 {
 		msg += " Filed " + plural(filed, "relocation proposal", "relocation proposals") +
-			" in the Gardener inbox."
+			" on Review."
 	}
 	s.recordIsolationEvent(ctx, applied)
 	s.isolationApplied(w, r, applied, msg, filed)

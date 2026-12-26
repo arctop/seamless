@@ -156,7 +156,8 @@ func upgradePlaces(from update.Version) string {
 		return ""
 	}
 	return "The sidebar is by place now: Projects, Plans and Tasks are in Work, Now and Sessions in Agents, " +
-		"Memories, Notes and Gardener in Library, and Settings in System. Home's number is everything that needs you."
+		"Memories, Notes and Review in Library, and Settings in System. Review is the Gardener's screen by its new name. " +
+		"Home's number is everything that needs you."
 }
 
 // navEntry is one rendered sidebar link: a screen's, or a place's own row (a

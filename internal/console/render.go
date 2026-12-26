@@ -701,11 +701,10 @@ func parseTemplates() (pages, fragments map[string]*template.Template, err error
 		if name == "warrants" {
 			files = append(files, "templates/warrant_chain_shared.html")
 		}
-		// The proposed steps' approval panel (proposals.go), beside the
-		// plan's page and the task's.
-		if name == "plans" || name == "tasks" {
-			files = append(files, "templates/proposals_shared.html")
-		}
+		// The proposed steps' approval panel (proposals.go), a held write's
+		// card (held_review.go) and a suggestion on its subject (suggest.go),
+		// beside every page: any may draw the last.
+		files = append(files, "templates/proposals_shared.html")
 		// An item's own page (item_shared.html) and the project switcher
 		// (scope_shared.html), beside the screens that draw them.
 		if name == "memories" || name == "notes" || name == "tasks" || name == "plans" {

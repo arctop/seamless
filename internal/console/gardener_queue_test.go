@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -79,24 +80,24 @@ func TestGardenerScreen_QueueChrome(t *testing.T) {
 
 	body := getPeek(t, mux, "/console/gardener").Body.String()
 	require.Contains(t, body, `class="lib-page gardener-page" data-library="gardener"`)
-	require.Contains(t, body, `class="mv2-bar"`)
+	require.Contains(t, body, `class="mv2-bar rv-bar"`)
 	require.Contains(t, body, `class="lib-layout"`)
 	require.Contains(t, body, `data-base="/console/gardener"`)
 	require.Contains(t, body, "A proposal changes nothing until it is applied.")
 
-	// Sections render by taxonomy key, labeled, with a bulk dismiss each.
-	require.Contains(t, body, `id="rg-errors"`)
-	require.Contains(t, body, `id="rg-digests"`)
-	require.Contains(t, body, `id="rg-plans"`)
-	require.NotContains(t, body, `id="rg-cleanup"`, "the only cleanup proposal was dismissed")
-	require.Contains(t, body, "Errors &amp; gaps")
-	require.Contains(t, body, "Plan settlements")
-	require.Contains(t, body, `class="gardener-dismiss-all"`)
+	// Groups render by reason, counted, with a dismiss each.
+	require.Contains(t, body, `id="rg-tool-error"`)
+	require.Contains(t, body, `id="rg-before"`, "the digest the owner once asked for")
+	require.Contains(t, body, `id="rg-unapproved-plan"`)
+	require.NotContains(t, body, `id="rg-archive"`, "the only cleanup proposal was dismissed")
+	require.Contains(t, body, "1 recurring error</h2>")
+	require.Contains(t, body, "1 plan nobody approved</h2>")
+	require.Contains(t, body, `formaction="/console/gardener/group/dismiss"`)
 
-	// The one-line row summaries carry the concrete objects.
-	require.Contains(t, body, "Fix recurring error")
-	require.Contains(t, body, "tasks_add · 3×")
-	require.Contains(t, body, "Retire stale plan")
+	// A row leads with its subject, and the head carries the verb.
+	require.Contains(t, body, `<span class="rv-subject">tasks_add</span><span class="rv-note">3×</span>`)
+	require.Contains(t, body, ">Open a task</button>")
+	require.Contains(t, body, ">Retire</button>")
 
 	// Recently decided offers the undo.
 	require.Contains(t, body, "Recently decided")
@@ -160,7 +161,7 @@ func TestGardenerDetail_ReaderAndSelection(t *testing.T) {
 	full := getPeek(t, mux, "/console/gardener/"+digest.ID)
 	require.Equal(t, http.StatusOK, full.Code)
 	fullBody := full.Body.String()
-	require.Contains(t, fullBody, `class="rail-item gardener-row tone-ok selected"`)
+	require.Contains(t, fullBody, `class="rail-item rv-row selected" id="ri-`+digest.ID+`"`)
 	require.Contains(t, fullBody, `aria-current="page"`)
 	require.Contains(t, fullBody, "seamless digest 2026-07")
 
@@ -192,25 +193,24 @@ func TestGardenerApply_RedirectsToNextSelection(t *testing.T) {
 	ctx, db, _, mux := newConsoleWithGardener(t)
 	seedQueue(t, ctx, db)
 
-	var data gardenerData
-	getJSON(t, mux, "/console/gardener?format=json", &data)
-	require.Len(t, data.Cards, 4)
-	first, second := data.Cards[0], data.Cards[1]
-
-	// The rail order the page renders is what the form posts back as `next`.
+	// The rail order the page renders (by reason, the work record first:
+	// not the JSON's) is what the form posts back as `next`.
 	page := getPeek(t, mux, "/console/gardener").Body.String()
-	require.Contains(t, page, `<input type="hidden" name="next" value="`+second.ID+`">`)
+	rows := regexp.MustCompile(`class="rail-item rv-row[^"]*" id="ri-([0-9A-Z]+)"`).FindAllStringSubmatch(page, -1)
+	require.Len(t, rows, 4)
+	first, second, third := rows[0][1], rows[1][1], rows[2][1]
+	require.Contains(t, page, `data-auto-url="/console/gardener/`+first+`"`, "the reader opens the rail's first row")
+	require.Contains(t, page, `<input type="hidden" name="next" value="`+second+`">`)
 
-	rr := postForm(mux, "/console/gardener/"+first.ID+"/dismiss", "next="+second.ID)
+	rr := postForm(mux, "/console/gardener/"+first+"/dismiss", "next="+second)
 	require.Equal(t, http.StatusSeeOther, rr.Code)
-	require.True(t, strings.HasPrefix(rr.Header().Get("Location"), "/console/gardener/"+second.ID+"?notice="),
+	require.True(t, strings.HasPrefix(rr.Header().Get("Location"), "/console/gardener/"+second+"?notice="),
 		"a decision advances to the next proposal, got %q", rr.Header().Get("Location"))
 
 	// A `next` that another tab already decided degrades to the bare list,
 	// which auto-selects -- never a redirect that bounces straight back out.
-	require.Equal(t, http.StatusSeeOther, post(mux, "/console/gardener/"+second.ID+"/dismiss").Code)
-	third := data.Cards[2]
-	rr = postForm(mux, "/console/gardener/"+third.ID+"/dismiss", "next="+second.ID)
+	require.Equal(t, http.StatusSeeOther, post(mux, "/console/gardener/"+second+"/dismiss").Code)
+	rr = postForm(mux, "/console/gardener/"+third+"/dismiss", "next="+second)
 	require.Equal(t, http.StatusSeeOther, rr.Code)
 	require.True(t, strings.HasPrefix(rr.Header().Get("Location"), "/console/gardener?notice="),
 		"a stale next falls back to the list, got %q", rr.Header().Get("Location"))

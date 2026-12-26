@@ -201,7 +201,8 @@ run clears the marks again.
 node scripts/console-review/keys-walk.mjs --instances /the/root/instances.json --out /a/folder
 ```
 
-It walks Home, Now, Tasks, Plans, a project's Plans & tasks and the Diary with
+It walks Home, Now, Tasks, Plans, a project's Plans & tasks, the Diary and
+Review (a group decided and taken back with one Undo) with
 keys only (move, read, back, copy, decide, undo), then Help (`?`) and its keys against
 the key registry, the palette's Actions, and the cases in which no key may act
 (typing, a modifier, an editable element, an input method composing). Each
@@ -303,9 +304,10 @@ browser.
   another origin, stops after one page when that page never finishes loading,
   and lists the other origins the pages asked in `summary.txt`.
 - **Never fetch `/console/events`.** It is the event stream and never ends.
-- **A is for reading.** On the Gardener, `a` applies and `x` dismisses
-  the proposal in focus (the rail's selected row or the reader; a first `j`
-  puts the focus there). A `j` then a stray key in a `--steps` run still
+- **A is for reading.** On Review, `a` applies and `x` dismisses
+  the proposal in focus (the rail's selected row or the reader), and on a
+  group in focus they decide the whole group (a first `j` puts the focus on
+  one). A `j` then a stray key in a `--steps` run still
   decides a proposal on the fixture every later capture reads. Do writes on B,
   and tell every reviewer that A is read-only.
 - **One cookie per host, not per port.** All four instances are on

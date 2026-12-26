@@ -127,7 +127,7 @@ func TestGsSection_RendersAtBasic(t *testing.T) {
 		require.Contains(t, auto, `<strong id="gs-auto-`+k+`">`+w[0]+`</strong>`, k)
 		require.Contains(t, auto, `<span class="set-row-sub">`+w[2]+`</span>`, "%s: the Undo sentence under the label", k)
 	}
-	require.Contains(t, auto, `on the <a href="/console/gardener">Gardener screen</a>`)
+	require.Contains(t, auto, `on <a href="/console/gardener">Review</a>`)
 	// The lockdown, screening and fenced-project paragraph moved into the
 	// group's hint.
 	require.Contains(t, auto, "It waits for you instead while lockdown is on, when write screening would hold it, and for a locked or fenced project.</span>")

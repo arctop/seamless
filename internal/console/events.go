@@ -449,7 +449,7 @@ func proposalStateWord(status string) taskWord {
 	switch status {
 	case store.ProposalPending:
 		return taskWord{Key: status, Text: "waiting for review", Tone: "warn",
-			Hint: "Waiting for the owner to apply or dismiss it on the Gardener screen."}
+			Hint: "Waiting for the owner to apply or dismiss it on Review."}
 	case store.ProposalApplied:
 		return taskWord{Key: status, Text: "applied", Tone: "ok"}
 	case store.ProposalHidden:

@@ -151,8 +151,9 @@ func TestLevelGates_Sessions(t *testing.T) {
 	present(t, getPeek(t, mux, "/console/sessions/"+id).Body.String(), "session-scorecard")
 }
 
-// Gardener at Basic: the queue with Apply and Dismiss, and Recently decided
-// stay; the filters, Hide forever and its ledger, and Retarget go.
+// Review at Basic: the queue with Apply and Dismiss, and Recently decided
+// stay; Hide forever and its ledger, and Retarget go. The Type and Source
+// filters are drawn at no level: the groups say both.
 func TestLevelGates_Gardener(t *testing.T) {
 	ctx, db, _, mux := newConsoleWithGardener(t)
 	seeded := seedQueue(t, ctx, db)
@@ -163,14 +164,15 @@ func TestLevelGates_Gardener(t *testing.T) {
 	page := getPeek(t, mux, "/console/gardener").Body.String()
 	absent(t, page, `<span class="mv2-sort-label">Type</span>`, `<span class="mv2-sort-label">Source</span>`,
 		`id="rg-hidden"`)
+	present(t, page, `id="rv-rail"`, `id="rg-recent"`)
 	reader := getPeek(t, mux, "/console/gardener/"+toolErr.ID+"?reader=1").Body.String()
 	absent(t, reader, "/hide")
 	present(t, reader, "/dismiss", "/apply")
 
 	setLevel(t, db, "standard")
 	page = getPeek(t, mux, "/console/gardener").Body.String()
-	present(t, page, `<span class="mv2-sort-label">Type</span>`, `<span class="mv2-sort-label">Source</span>`,
-		`id="rg-hidden"`)
+	absent(t, page, `<span class="mv2-sort-label">Type</span>`, `<span class="mv2-sort-label">Source</span>`)
+	present(t, page, `id="rg-hidden"`)
 	present(t, getPeek(t, mux, "/console/gardener/"+toolErr.ID+"?reader=1").Body.String(), "/hide")
 }
 

@@ -211,7 +211,7 @@ held the same way: an agent's `gardener_apply` of a `rekind`, `reproject` or
 stays pending. **Release** applies it and confirms the memory as the apply
 leaves it; if the memory changed after the apply was held, the release
 confirms nothing, and **Confirm this content** on its page does. Your own
-apply or undo on the Gardener screen is never held: it keeps a confirmation
+apply or undo on the Review screen is never held: it keeps a confirmation
 the memory had, and gives none it did not have.
 
 A memory with a refuse trigger and nothing held for it - one changed before

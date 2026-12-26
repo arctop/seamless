@@ -95,6 +95,12 @@ type heldRow struct {
 	// accounts answers exactly as before.
 	Proposal bool   `json:"proposal,omitempty"`
 	Account  string `json:"account,omitempty"`
+	// Lead is what the write says, which the card opens on (heldLeadOf); nil
+	// for a hold with no text. Back is the page a decision on this card
+	// returns to when that is not the Held screen (Review draws the same
+	// card: held_review.go).
+	Lead *heldLead `json:"-"`
+	Back string    `json:"-"`
 }
 
 // heldDiffLine is one row of a held update's diff.
@@ -262,6 +268,7 @@ func (s *Service) heldRowOf(r *http.Request, h store.HeldWrite, refs map[string]
 		}
 		row.Preview = heldPreview(h)
 		row.Marks, row.Marked = s.heldMarks(row.Preview, h.Reasons)
+		row.Lead = s.heldLeadOf(row.Preview, h.Reasons)
 		s.heldDiff(&row, h)
 	}
 	return row
@@ -577,7 +584,18 @@ func (s *Service) heldUntaint(w http.ResponseWriter, r *http.Request) {
 }
 
 func heldNotice(w http.ResponseWriter, r *http.Request, msg string) {
-	http.Redirect(w, r, withNotice(&url.URL{Path: "/console/held"}, msg), http.StatusSeeOther)
+	http.Redirect(w, r, withNotice(&url.URL{Path: heldBack(r)}, msg), http.StatusSeeOther)
+}
+
+// heldBack is where a decision on a held write lands: the Held screen, or
+// the console page its form named in return= (Review draws the same cards).
+func heldBack(r *http.Request) string {
+	if back, ok := nextAddress(r.PostFormValue("return")); ok {
+		if u, err := url.Parse(back); err == nil && u.Path != "" {
+			return u.Path
+		}
+	}
+	return "/console/held"
 }
 
 func heldFlash(w http.ResponseWriter, r *http.Request, msg string) {
@@ -586,5 +604,5 @@ func heldFlash(w http.ResponseWriter, r *http.Request, msg string) {
 		return
 	}
 	q := url.Values{"error": {msg}}
-	http.Redirect(w, r, "/console/held?"+q.Encode(), http.StatusSeeOther)
+	http.Redirect(w, r, heldBack(r)+"?"+q.Encode(), http.StatusSeeOther)
 }

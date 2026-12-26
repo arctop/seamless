@@ -13,7 +13,7 @@
     <section class="settings-zone settings-section gs-section" id="settings-gardener">
       <header class="settings-section-head">
         <div>
-          <h2>Gardener{{hintFor "Gardener" "The gardener only proposes: a proposal changes nothing until it is applied, on the Gardener screen or by an agent. These switches say who may apply one and which kinds apply by themselves. A change applies at once, with no restart."}}</h2>
+          <h2>Gardener{{hintFor "Gardener" "The gardener only proposes: a proposal changes nothing until it is applied, on Review or by an agent. These switches say who may apply one and which kinds apply by themselves. A change applies at once, with no restart."}}</h2>
           <p>Who may act on its proposals, and which apply by themselves.</p>
         </div>
         {{template "source-chip" (sourceChip .ChipSource .ChipNote "gardener-reset")}}
@@ -51,7 +51,7 @@
           </div>
           {{end}}
         </div>
-        <p class="gs-foot">Every other kind always waits for you on the <a href="/console/gardener">Gardener screen</a>.</p>
+        <p class="gs-foot">Every other kind always waits for you on <a href="/console/gardener">Review</a>.</p>
         <button class="btn small gs-save" type="submit">Save</button>
       </form>
       {{if .Overridden}}<form id="gardener-reset" method="post" action="/console/settings/gardener/reset"></form>{{end}}

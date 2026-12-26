@@ -38,8 +38,11 @@ func TestGardenerPasses_TheRequestedCountSaysWhoFiled(t *testing.T) {
 	found := file("pa-found", nil)
 
 	page := getPeek(t, f.mux, "/console/gardener").Body.String()
-	require.Contains(t, page, `<strong>3</strong>pending<small>2 filed by agents &middot; 1 background</small>`)
-	require.Regexp(t, `href="/console/gardener\?group=all&amp;src=you" title="[^"]*gardener_propose[^"]*">Filed by agents</a>`, page)
+	require.Contains(t, page, `<strong>3</strong>waiting`)
+	require.Contains(t, rvGroup(t, page, reasonFiled), "1 filed by an agent</h2>")
+	require.Contains(t, rvGroup(t, page, reasonFiled), `id="ri-`+agents.ID+`"`, "what an agent filed is a group of its own")
+	require.Contains(t, rvGroup(t, page, reasonBefore), `id="ri-`+asked.ID+`"`, "what the owner once asked for in words is from before")
+	require.Contains(t, rvGroup(t, page, "archive"), `id="ri-`+found.ID+`"`)
 	head := page[:strings.Index(page, `class="lib-layout"`)]
 	require.NotContains(t, strings.ToLower(head), "asked by you", "the head and the filters no longer say the owner asks")
 
@@ -47,7 +50,7 @@ func TestGardenerPasses_TheRequestedCountSaysWhoFiled(t *testing.T) {
 	require.Contains(t, filtered, `id="ri-`+agents.ID+`"`)
 	require.Contains(t, filtered, `id="ri-`+asked.ID+`"`)
 	require.NotContains(t, filtered, `id="ri-`+found.ID+`"`)
-	require.Contains(t, getPeek(t, f.mux, "/console/gardener/"+asked.ID).Body.String(), `<span class="kind">asked by you</span>`,
+	require.Contains(t, getPeek(t, f.mux, "/console/gardener/"+asked.ID).Body.String(), `<span class="fact">asked by you</span>`,
 		"the owner's own ask keeps its words on its card")
 
 	var model struct {
@@ -65,10 +68,8 @@ func TestGardenerPasses_TheRequestedCountSaysWhoFiled(t *testing.T) {
 // their way out.
 func TestGardenerPasses_OldKindsStayWhileTheyWait(t *testing.T) {
 	f := gtConsole(t)
-	const link = `>Digests</a>`
 	gtQueue(t, f)
-	require.NotContains(t, getPeek(t, f.mux, "/console/gardener").Body.String(), link)
-	require.Contains(t, getPeek(t, f.mux, "/console/gardener?group=digests").Body.String(), link)
+	require.Equal(t, 200, getPeek(t, f.mux, "/console/gardener?group=digests").Code, "the address still narrows to digests")
 
 	p, err := store.CreateProposal(f.ctx, f.db, store.ProposalDigest, map[string]any{
 		"key": "digest:example-ops:2026-11", "project": "example-ops", "month": "2026-11", "session_count": 2,
@@ -77,7 +78,7 @@ func TestGardenerPasses_OldKindsStayWhileTheyWait(t *testing.T) {
 	require.NoError(t, err)
 	rule := mtTriggerProposal(t, f, gtMemory(t, f, "example-ops", "no-make-install", "never", "", time.Now().UTC()), "example-ops")
 	page := getPeek(t, f.mux, "/console/gardener").Body.String()
-	require.Contains(t, page, link)
+	require.Contains(t, rvGroup(t, page, reasonBefore), `id="ri-`+p.ID+`"`, "a waiting digest is from before")
 	for _, id := range []string{p.ID, rule.ID} {
 		require.Contains(t, page, `id="ri-`+id+`"`)
 		reader := getPeek(t, f.mux, "/console/gardener/"+id+"?reader=1").Body.String()

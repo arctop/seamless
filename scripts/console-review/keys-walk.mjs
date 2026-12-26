@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The keyboard walk: the sidebar's places, then each daily screen with keys
-// only (move, read, back, copy, decide, undo), Help's three tabs and its keys against the key
+// only (move, read, back, copy, decide, undo), Review decided by group, Help's three tabs and its keys against the key
 // registry, the palette's
 // Actions, and the registry's refusals (typing, a modifier, an editable
 // element, an input method composing). It is a batch of steps for shot.mjs:
@@ -145,7 +145,7 @@ function jobs(out) {
         check('Places: Enter on Work opens its first screen', 'location.pathname === "/console/projects" && P.open() === "Work" && P.current() === "Projects"', 'location.pathname'),
         check('Places: the lists of the others are in the page, hidden', '[...document.querySelectorAll(".nav-list")].filter(l => l.hidden).length === document.querySelectorAll(".nav-list").length - 1'),
         { press: 'Meta+k', after: 600 },
-        check('Palette: a screen says the place it is in', '[...document.querySelectorAll("#cmdk-list .cmdk-opt")].some(o => /Gardener/.test(o.textContent) && /Library/.test(o.textContent))'),
+        check('Palette: a screen says the place it is in', '[...document.querySelectorAll("#cmdk-list .cmdk-opt")].some(o => /Review/.test(o.textContent) && /Library/.test(o.textContent))'),
         { type: 'System' }, { wait: 700 },
         check('Palette: a place is found by its name, after the screen of that name', '(t => /^System.*System/.test(t[0]) && /opens Settings/.test(t[1]))([...document.querySelectorAll("#cmdk-list .cmdk-opt")].map(o => o.textContent.trim()))', 'document.querySelector("#cmdk-list .cmdk-opt").textContent'),
         shot('places-palette'),
@@ -298,7 +298,7 @@ function jobs(out) {
         { eval: `(() => { const l = SeamKeys.list(); const want = l.here.concat(l.rest).map(k => k.keys.join(' ') + '=' + k.label).sort(); const got = [...document.querySelectorAll('#keys-list section[data-keys] [data-key]')].map(d => d.dataset.key + '=' + d.querySelector('dd').textContent).sort(); return W.ok('Sheet: it lists exactly what the registry holds (' + want.length + ' keys)', want.length > 20 && JSON.stringify(want) === JSON.stringify(got), got.length + ' rows'); })()` },
         check('Sheet: Go to lists the letters place by place', '[...document.querySelectorAll("#keys-goto h4")].map(h => h.textContent).join(" ") === [...document.querySelectorAll("nav.nav .nav-list")].map(l => l.getAttribute("aria-label")).join(" ") && document.querySelectorAll("#keys-goto [data-key], #keys-goto dt").length === document.querySelectorAll("nav.nav a[data-key]").length'),
         check('Sheet: this page\'s keys come first', 'document.querySelector("#keys-list section").querySelector("h3").textContent === "On this page" && document.querySelector("#keys-list section [data-key=\\"j ArrowDown\\"]")'),
-        check('Sheet: the Gardener\'s keys are listed while the level shows the Gardener', '[...document.querySelectorAll("#keys-list h3")].some(h => h.textContent === "Gardener") === !!document.querySelector("nav.nav a[href=\\"/console/gardener\\"]")'),
+        check('Sheet: Review\'s keys are listed while the level shows Review', '[...document.querySelectorAll("#keys-list h3")].some(h => h.textContent === "Review") === !!document.querySelector("nav.nav a[href=\\"/console/gardener\\"]")'),
         shot('sheet'),
         { key: 'j' },
         check('Sheet: a page key does nothing while it is open', 'SeamKeys.top() === "sheet"'),
@@ -330,6 +330,44 @@ function jobs(out) {
         // g then a letter still goes; Home opens on the briefing (j is its first row).
         { keys: 'g o', after: 2000 },
         { eval: '(location.pathname === "/console/" && document.activeElement.id === "home-brief-title" ? "ok   " : "FAIL ") + "g o goes to Home, with the focus on the briefing -- " + location.pathname + " " + document.activeElement.id' },
+      ],
+    },
+    {
+      // Review, decided by group with keys only. A group is a row: j and k
+      // step the groups, Right goes into one and Left comes out, Enter reads
+      // a proposal in the pane. a on a group presses its decision, which
+      // asks first when it takes several; the toast's Undo (z) takes the
+      // whole group back.
+      url: '/console/gardener', name: 'review', steps: [
+        { eval: INIT },
+        stash('n', 'document.querySelector(".mv2-count strong").textContent'),
+        { keys: 'j' }, stash('g1', 'W.rid()'),
+        check('Review: j puts the focus ring on the first group', '/^rg-/.test(W.s.g1) && W.ring()', 'W.rid()'),
+        { keys: 'j' }, stash('g2', 'W.rid()'),
+        check('Review: j moves to the next group, not into the first', '/^rg-/.test(W.s.g2) && W.s.g2 !== W.s.g1 && W.ring()', 'W.rid()'),
+        { key: 'ArrowRight', after: 400 }, stash('r1', 'W.rid()'),
+        check('Review: Right goes into the group, onto its first proposal', '/^ri-/.test(W.s.r1) && W.row().parentElement.closest("[data-row]").id === W.s.g2 && W.ring()', 'W.rid()'),
+        { key: 'Enter', after: 1500 },
+        check('Review: Enter reads the proposal in the pane, in place', 'location.pathname === "/console/gardener/" + W.s.r1.slice(3) && W.rid() === W.s.r1 && !!document.querySelector("#lib-reader button[data-reader-key=a]")', 'location.pathname'),
+        check('Review: its subject is the pane\'s title', 'document.querySelector("#lib-reader .reader-title").textContent.trim() === W.row().querySelector(".rv-subject").textContent.trim()', 'document.querySelector("#lib-reader .reader-title").textContent.trim()'),
+        check('Review: Apply and Dismiss are in sight under the evidence', '(() => { const b = document.querySelector("#lib-reader button[data-reader-key=a]").getBoundingClientRect(); return b.top > 0 && b.bottom <= innerHeight; })()', 'Math.round(document.querySelector("#lib-reader button[data-reader-key=a]").getBoundingClientRect().bottom) + " of " + innerHeight'),
+        { key: 'ArrowLeft', after: 400 },
+        check('Review: Left comes back out to the group', 'W.rid() === W.s.g2 && W.ring()', 'W.rid()'),
+        shot('review-ring'),
+        stash('size', 'W.row().querySelectorAll("a[data-row]").length'),
+        stash('words', 'W.row().querySelector("button[data-row-key=a]").textContent.trim()'),
+        check('Review: the group\'s head carries a decision over several', 'W.s.size > 1 && / all \\d+| each of \\d+/.test(W.s.words)', 'W.s.words + ", " + W.s.size + " rows"'),
+        { key: 'a', after: 500 },
+        check('Review: a on a group asks first, in the page, and decides nothing', '!!W.row().querySelector("button[data-armed]") && !W.toast() && document.querySelector(".mv2-count strong").textContent === W.s.n', 'document.querySelector(".confirm-note") && document.querySelector(".confirm-note").textContent'),
+        shot('review-asks'),
+        { key: 'a', after: 3000 },
+        check('Review: a second a applies the group, and the toast offers one Undo', '/^Applied /.test(W.toast()) && W.undo() && +document.querySelector(".mv2-count strong").textContent === W.s.n - W.s.size && !document.getElementById(W.s.g2)', 'W.toast() + " | " + document.querySelector(".mv2-count strong").textContent + " waiting"'),
+        check('Review: the focus is on a row again', '!!W.row() && W.ring()', 'W.rid() + " " + W.ae().tagName'),
+        shot('review-applied'),
+        // The answer's notice is up for 2.6 s: read it while it shows.
+        { key: 'z', after: 1500 },
+        check('Review: z takes the whole group back', '/^Restored /.test(W.toast()) && document.querySelector(".mv2-count strong").textContent === W.s.n && document.getElementById(W.s.g2).querySelectorAll("a[data-row]").length === W.s.size', 'W.toast() + " | " + document.querySelector(".mv2-count strong").textContent + " waiting"'),
+        shot('review-undone'),
       ],
     },
     {

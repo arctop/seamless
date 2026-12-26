@@ -342,7 +342,7 @@
        Unknown (see isolationGlobalProvenance) prints neither. */}}
   {{if .Provenance.Known}}
   {{if .Provenance.Count}}
-  <p class="iso-confirm-line">{{.Provenance.Count}} global memor{{if eq .Provenance.Count 1}}y{{else}}ies{{end}} originated in this project&rsquo;s sessions, so relocation proposals will be filed in the <a href="/console/gardener">Gardener inbox</a>.</p>
+  <p class="iso-confirm-line">{{.Provenance.Count}} global memor{{if eq .Provenance.Count 1}}y{{else}}ies{{end}} originated in this project&rsquo;s sessions, so relocation proposals will be filed on <a href="/console/gardener">Review</a>.</p>
   {{else}}
   <p class="iso-confirm-line muted">No global memories originated in this project&rsquo;s sessions, so there is nothing to relocate.</p>
   {{end}}

@@ -150,7 +150,6 @@ func TestQueryControls_AreWiredAcrossConsole(t *testing.T) {
 		"notes":     2,
 		"plans":     1,
 		"trials":    2,
-		"gardener":  2,
 		"settings":  1,
 		"diary":     5,
 	}

@@ -68,10 +68,11 @@ func TestMtGardenerReader_AddTriggerCard(t *testing.T) {
 	require.NotContains(t, reader, "data-confirm=", "undoable: no confirm")
 
 	page := getPeek(t, f.mux, "/console/gardener").Body.String()
-	require.Contains(t, page, "Add a warn trigger")
-	require.Contains(t, page, "no-make-install · example-ops · 3 mishap reports")
+	require.Contains(t, page, "1 memory mishap reports keep naming</h2>")
+	require.Contains(t, page, `<span class="rv-subject">no-make-install</span><span class="rv-note">3 mishap reports</span>`)
+	require.Contains(t, page, ">Add a rule</button>")
 	errs := getPeek(t, f.mux, "/console/gardener?group=errors").Body.String()
-	require.Contains(t, errs, "Add a warn trigger")
+	require.Contains(t, errs, "1 memory mishap reports keep naming</h2>")
 }
 
 // A report from a locked project names it in the payload, so the filtered

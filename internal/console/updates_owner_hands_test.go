@@ -424,6 +424,7 @@ func TestUpdates_TheConditionalOwnerHandsRoutes(t *testing.T) {
 	require.Equal(t, []string{
 		"/console/gardener/group/dismiss",
 		"/console/gardener/group/apply",
+		"/console/gardener/group/undo",
 		"/console/gardener/plan/{slug}/apply",
 		"/console/gardener/{id}/apply",
 		"/console/gardener/{id}/dismiss",

@@ -70,8 +70,8 @@ func TestProposalPresentation_CoversCanonicalKinds(t *testing.T) {
 func TestGardenerPage_PolishContracts(t *testing.T) {
 	source, err := templateFS.ReadFile("templates/gardener.html")
 	require.NoError(t, err)
-	require.Contains(t, string(source), `class="gardener-contract-copy"`,
-		"the contract explanation must wrap independently of its badge")
+	require.Contains(t, string(source), `{{hintFor "who may apply a proposal" .Contract.Copy}}`,
+		"the contract's sentence is one hover away, on the head's own line")
 
 	_, mux := newConsole(t)
 	css := getPeek(t, mux, "/console/static/console.css").Body.String()
@@ -168,7 +168,6 @@ func TestGardenerPage_CardsDismissApply(t *testing.T) {
 	require.NotContains(t, body, "gardener-ask")
 	require.NotContains(t, body, "chat model")
 	require.Contains(t, body, `id="gardener-review-title"`)
-	require.Contains(t, body, "found by a background pass")
 	require.Contains(t, body, "Dismiss suggestion")
 	require.Contains(t, body, "Apply change")
 	require.Contains(t, body, `data-base="/console/gardener"`, "the queue uses the shared library reader")
@@ -755,8 +754,11 @@ func TestGdConsoleDecisions_AreTheOwners(t *testing.T) {
 	seeded := seedQueue(t, ctx, db)
 	toolErr, archive := seeded[store.ProposalToolError], seeded[store.ProposalArchive]
 
+	// (A group of one asks nothing, so the sentence is read from the template.)
 	page := getPeek(t, mux, "/console/gardener").Body.String()
-	require.Contains(t, page, "each can be restored from the decision history.")
+	source, err := templateFS.ReadFile("templates/gardener.html")
+	require.NoError(t, err)
+	require.Contains(t, string(source), "each can be restored from the decision history.")
 	require.NotContains(t, page, "They can be restored from Recently decided.")
 
 	require.Equal(t, http.StatusSeeOther, post(mux, "/console/gardener/"+toolErr.ID+"/apply").Code)

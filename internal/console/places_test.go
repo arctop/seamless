@@ -183,7 +183,7 @@ func TestPlaces_ThePagesPlaceIsOpen(t *testing.T) {
 		{"/console/tasks", "work", "Tasks"},
 		{"/console/sessions", "agents", "Sessions"},
 		{"/console/mishaps", "agents", "Mishaps"},
-		{"/console/gardener", "library", "Gardener"},
+		{"/console/gardener", "library", "Review"},
 		{"/console/context", "library", "Context"},
 		{"/console/search?q=x", "library", ""},
 		{"/console/settings", "system", "Settings"},
@@ -390,7 +390,7 @@ func TestPlaces_TheUpgradeSaysWhereTheScreensWent(t *testing.T) {
 	for _, part := range []struct{ place, screens string }{
 		{"work", "Projects, Plans and Tasks are in Work"},
 		{"agents", "Now and Sessions in Agents"},
-		{"library", "Memories, Notes and Gardener in Library"},
+		{"library", "Memories, Notes and Review in Library"},
 		{"system", "Settings in System"},
 	} {
 		require.Contains(t, says, part.screens)

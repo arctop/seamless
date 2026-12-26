@@ -3,6 +3,7 @@ package console
 import (
 	"encoding/json"
 	"net/http"
+	"os"
 	"regexp"
 	"strings"
 	"testing"
@@ -29,7 +30,7 @@ func TestNochatGardener_NoComposer(t *testing.T) {
 		} {
 			require.NotContains(t, page, gone, path)
 		}
-		require.Contains(t, page, `class="gardener-tools"`, "%s: the contract line stays", path)
+		require.Contains(t, page, `id="gardener-contract"`, "%s: who may apply stays in the head", path)
 	}
 }
 
@@ -48,10 +49,13 @@ func TestNochatGardener_ComposerStylesAndScriptAreGone(t *testing.T) {
 	require.NotRegexp(t, regexp.MustCompile(`(?m)^\.field\b`), css, "the composer's textarea was the one .field")
 	for _, kept := range []string{
 		".gardener-request-origin {", ".gardener-retarget select {", ".gardener-retarget select:hover {",
-		".gardener-retarget select:focus-visible {", ".gardener-tools {", ".gardener-tools .gardener-contract {",
+		".gardener-retarget select:focus-visible {",
 	} {
 		require.Contains(t, css, kept)
 	}
+	review, err := os.ReadFile("static/screen-review.css")
+	require.NoError(t, err)
+	require.Contains(t, string(review), ".gardener-contract {", "who may apply is Review's own rule now")
 
 	src, err := templateFS.ReadFile("templates/gardener.html")
 	require.NoError(t, err)
@@ -169,26 +173,28 @@ func TestNochatGardener_FiledByNamesTheAgent(t *testing.T) {
 	}
 
 	page := reader(bySession)
-	require.Contains(t, row(page, bySession), `<span class="gardener-src-chip" title="Filed by cc/nochat-filer">filed by an agent</span>`)
-	require.Contains(t, page, `<span class="kind">filed by <a href="/console/sessions/`+sessID+`" data-peek>cc/nochat-filer</a></span>`)
+	// Its group says who filed it, once, for every row under it.
+	require.Contains(t, page, `id="rg-filed"`)
+	require.Contains(t, page, "3 filed by agents")
+	require.NotContains(t, row(page, bySession), "gardener-src-chip")
+	require.Contains(t, page, `<span class="fact">filed by <a href="/console/sessions/`+sessID+`" data-peek>cc/nochat-filer</a></span>`)
 	require.Contains(t, page, `<blockquote class="gardener-request-origin"><span>Filed with</span><p>&ldquo;retire nochat-by-session&rdquo;</p></blockquote>`)
 	require.Contains(t, page, "An agent asked for it to be archived.")
 	require.NotContains(t, page, "You asked for it to be archived.")
 
 	page = reader(byAgent)
-	require.Contains(t, row(page, byAgent), `title="Filed by an agent">filed by an agent</span>`)
-	require.Contains(t, page, `<span class="kind">filed by an agent</span>`, "no session named the call: no link")
+	require.Contains(t, page, `<span class="fact">filed by an agent</span>`, "no session named the call: no link")
 
 	page = reader(byGone)
-	require.Contains(t, row(page, byGone), `title="Filed by an agent session">filed by an agent</span>`)
-	require.Contains(t, page, `<span class="kind">filed by an agent session</span>`, "a session this console cannot show is not named")
+	require.Contains(t, page, `<span class="fact">filed by an agent session</span>`, "a session this console cannot show is not named")
 	require.NotContains(t, page, "cc/nochat-no-such-session")
 
 	// The owner's own ask carries none of it. Its own words are another
 	// step's to choose, so only the absence is held here.
 	page = reader(byOwner)
 	require.NotContains(t, strings.ToLower(row(page, byOwner)), "filed by")
-	require.NotContains(t, page, `<span class="kind">filed by`)
+	require.NotContains(t, page, `<span class="fact">filed by`)
+	require.Contains(t, page, `<span class="fact">asked by you</span>`)
 	require.NotContains(t, page, "<span>Filed with</span>")
 	require.Contains(t, page, "You asked for it to be archived.")
 

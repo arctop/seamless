@@ -53,8 +53,9 @@ nothing, and their rows say so.
 | Unhide a pattern | `POST /console/gardener/{id}/unhide` | Lifts a forever block. The proposal stays resolved; the gardener may propose the pattern again the next time it recurs. |
 | Retarget a reproject proposal | `POST /console/gardener/{id}/retarget` | Rewrites a **pending** reproject's destination project before it is applied, and records a `gardener.action` event with the destination before and after. Reproject proposals only. |
 | Apply a whole plan batch | `POST /console/gardener/plan/{slug}/apply` | Applies every pending proposal in a plan, split setup first so the child projects exist before the memories move. Best-effort: it applies what it can, reports how many landed, and leaves the rest pending. |
-| Dismiss a whole rail group | `POST /console/gardener/group/dismiss` | Dismisses every pending proposal in one rail section or split plan, one at a time, so each keeps its own event and stays individually undoable. `src=you` or `src=auto` narrows a section to the rows the Source filter shows. |
-| Apply a whole rail section | `POST /console/gardener/group/apply` | Applies the proposals one rail section shows (`group=`, and one `id=` for each proposal shown), one at a time, so each keeps its own event and its own Undo in the decision history. A proposal raised after the page rendered is never applied unseen, and one decided meanwhile is skipped and counted. Offered only on a section whose every proposal can be undone and none of which asks to be read first (it touches a project fenced since it was raised, or moves a stamped memory into a less fenced project); a batch holding any other is refused before anything is applied. A consolidation or a split never takes part. Past that check it is best-effort: it applies what it can, reports how many landed, and leaves the rest pending. |
+| Dismiss a Review group | `POST /console/gardener/group/dismiss` | Dismisses the proposals a group on [Review](#gardener) shows, named one `id=` each: those and no others, one at a time, so each keeps its own event and stays individually undoable. A proposal raised after the page rendered is never dismissed unseen, and one decided meanwhile is skipped and counted. With `group=` every id must sit in that section, or the batch is refused (400) before anything is dismissed. The answer offers one **Undo** for the group. Without an `id=` it dismisses every pending proposal of one section (`group=`; `src=you` or `src=auto` narrows it to the proposals asked for or the ones a pass found) or of one split plan (`plan=`). |
+| Apply a Review group | `POST /console/gardener/group/apply` | Applies the proposals a group on [Review](#gardener) shows (`group=` names their section, and one `id=` each proposal shown; `reason=` only words the answer), one at a time, so each keeps its own event and its own Undo in the decision history. A proposal raised after the page rendered is never applied unseen, and one decided meanwhile is skipped and counted. Offered only on a group whose every proposal can be undone and none of which asks to be read first (it touches a project fenced since it was raised, or moves a stamped memory into a less fenced project); a batch holding any other is refused before anything is applied, and the answer names it and says why. A consolidation or a split never takes part. Past that check it is best-effort: it applies what it can, reports how many landed, and leaves the rest pending. The answer offers one **Undo** for what landed. |
+| Undo a group's decision | `POST /console/gardener/group/undo` | Returns the proposals a group apply or a group dismiss just resolved to the queue, named one `id=` each (at most 200; past that, undo each from the decision history). Each goes through the single undo, one at a time, so each inverse keeps its own check and its own event: one the world moved past since (the memory was archived again by hand, the task was picked up) stays decided, whole, and the answer says how many came back, how many did not, and the first reason. An id that names no proposal refuses the batch (404) before anything is restored. |
 | Swap which memory a merge keeps | `POST /console/gardener/{id}/swap` | Rewrites a **pending** merge so it keeps the other memory (`keep=` names it, one of the two) and retires the one it kept. Nothing changes until the merge is applied. Records a `gardener.action` event. Merge proposals only. |
 | Undo a decision | `POST /console/gardener/{id}/undo` | Returns a resolved proposal to the queue from the toast's **Undo** right after the decision, from **Recently decided** or from the **decision history**, inverting whatever its apply did, for the kinds whose apply can be inverted. |
 | Run a gardener pass now | `POST /console/gardener/run` | Runs the background proposal passes now instead of at the next pass, in the background. Like every pass they only propose, except that a new proposal of a kind you turned on under **Apply by themselves** (`gardener.auto_apply`, off by default) is applied by the pass that raised it. Refused while a pass runs, while `gardener.enabled` is false, and where the gardener's schedule is not running on this server. |
@@ -409,7 +410,7 @@ is a place while that [optional feature](#optional-features) is on.
 | **Library** | [Memories](#memories) | `g` `m` | Basic | |
 |  | [Notes](#notes) | `g` `e` | Basic | |
 |  | [Knowledge sky](#knowledge-sky) | `g` `q` | Basic | |
-|  | [Gardener](#gardener) | `g` `g` | Basic | |
+|  | [Review](#gardener) | `g` `g` | Basic | |
 |  | [Held writes](#held) | `g` `h` | Basic | write screening is on, or restricted accounts are configured |
 |  | [Retrieval](#retrieval) | `g` `r` | Advanced | |
 |  | [Labs](#labs) | `g` `l` | Standard | research is on |
@@ -448,7 +449,7 @@ A number beside a row is one of three kinds:
 | Kind | Row | Shows |
 |---|---|---|
 | **Need you** | Home | A pill while something waits on you, and nothing at zero: **Waiting on you** and **Loose ends** added up, the number in [Home](#home)'s head. It is the only counted badge in the sidebar, whichever screen the thing belongs to. |
-| **To tend** | Mishaps (reports since you last marked them reviewed), Gardener (proposals waiting for review) | A plain number while there is something to tend, and nothing at zero: the size of a housekeeping queue that no agent waits on, on the screen's own row while its place is open. It is never part of Home's count. |
+| **To tend** | Mishaps (reports since you last marked them reviewed), Review (proposals waiting for a decision) | A plain number while there is something to tend, and nothing at zero: the size of a housekeeping queue that no agent waits on, on the screen's own row while its place is open. It is never part of Home's count. |
 | **Live** | Agents | The agents live right now, dimmed at zero. |
 
 The other rows carry no number: their totals are at the head of each
@@ -605,7 +606,7 @@ Notes lists.
 |---|---|
 | `Cmd/Ctrl+K` | Search or jump to a section. The palette's **Actions** are the keys that would act now, by name: on the row in focus (**Mark as handled: ...**, **Copy the id ...**) and on the page |
 | `/` | Focus this screen's filter; open the palette where there is none. `Esc` leaves the filter again, back to the row the focus came from |
-| `g` then a key | Go to a section (pressing `g` shows every key it can take, until your next key, `Esc` or a click): `a` Access requests, `k` Approvers, `o` Home, `n` Now, `i` Interactions, `f` Mishaps, `d` Diary, `w` Projects, `p` Plans, `t` Tasks, `s` Sessions, `b` Locks, `j` Board, `m` Memories, `e` Notes, `q` Knowledge sky, `r` Retrieval, `g` Gardener, `h` Held, `l` Labs, `x` Trials, `u` Warrants, `y` System, `v` Privacy, `z` Families, `c` Devices, `,` Settings. Where the screen you land on has a row that waits on you, the focus starts on it |
+| `g` then a key | Go to a section (pressing `g` shows every key it can take, until your next key, `Esc` or a click): `a` Access requests, `k` Approvers, `o` Home, `n` Now, `i` Interactions, `f` Mishaps, `d` Diary, `w` Projects, `p` Plans, `t` Tasks, `s` Sessions, `b` Locks, `j` Board, `m` Memories, `e` Notes, `q` Knowledge sky, `r` Retrieval, `g` Review, `h` Held, `l` Labs, `x` Trials, `u` Warrants, `y` System, `v` Privacy, `z` Families, `c` Devices, `,` Settings. Where the screen you land on has a row that waits on you, the focus starts on it |
 | `j` / `k` | The next / previous row of a list. From a row, `Down` / `Up` do the same; with no row in focus they scroll the page |
 | `]` / `[` | The first row of the next / previous group (a lane, a fold, a section of the list) |
 | `Home` / `End` | From a row: the first / last row |
@@ -620,10 +621,10 @@ Notes lists.
 | `z` | Press the button of the notice while it shows: **Undo**, **Try again**, **Copy again** |
 | `p` | Open the project switcher on a screen that has one |
 | `t`, `Left` / `Right` | On the Diary: today, the day before / after |
-| `a` / `x` | On the Gardener: apply / dismiss the proposal in focus, only while its row in the queue or the reader holds the focus (`j` or `k`, or choosing the row, puts it there). With the focus anywhere else the keys do nothing. An apply that cannot be undone asks in the page first; press `a` again to confirm |
+| `a` / `x` | On [Review](#gardener): with a group in focus, the group's decision / dismiss the group, each of which asks in the page first when the group holds more than one (`a` or `x` again confirms); with a proposal's row or the reader in focus, apply / dismiss that proposal. `j` and `k` step the groups, `Right` goes into a group's proposals and `Left` back out. With the focus anywhere else the keys do nothing. An apply that cannot be undone asks in the page first; press `a` again to confirm. `z` presses the notice's **Undo**, which takes a whole group back |
 | `a` / `x` | On [Home](#home): decide / refuse the item the pane shows, only while its row in the queue or the pane holds the focus. With the focus anywhere else the keys do nothing. On a gate with an empty answer `a` first puts the caret in the answer; a decision no route takes back asks in the page first, and `a` again confirms. A decision that takes your passkey or an approver's key opens its own page |
 | `n`, `Esc` | On [Home](#home): put the caret in the answer of the gate shown / leave the answer, back to its row; what you typed stays. `Esc` from the row or the pane goes back to the briefing |
-| `j` / `k` | In a library rail (Home, Gardener, Labs, Trials): the next / previous item. On [an item's own page](#item-page): the next / previous item of the list it is in |
+| `j` / `k` | In a library rail (Home, Review, Labs, Trials): the next / previous item. On [an item's own page](#item-page): the next / previous item of the list it is in |
 | `\` | Collapse or expand the sidebar |
 | `?` | [Help](#help): what this screen is for, the words, and these keys, this page's first. `?` again closes it |
 | `Esc` / `k` / `j` | In the [reading panel](#read-in-place): close it, back to the row / the previous / the next item of the list it was opened from |
@@ -732,7 +733,7 @@ your phone and your laptop agree.
 Claude Code or Codex and wants to know it works: the work the agents follow
 (Projects, Plans, Tasks), what they did (Sessions) and what went wrong
 (Mishaps), what they remember (Memories, Notes), cleanup suggestions to accept
-or decline (Gardener), and what reached them (the Knowledge sky, with one line
+or decline (Review), and what reached them (the Knowledge sky, with one line
 for the last day) - plus the Experience, Features, Your setup, Updates,
 Backups and Gardener settings. [Home](#home) is the same screen at every level:
 what waits on you, and at its foot one line that says which agent clients are
@@ -806,7 +807,7 @@ What each level shows, generated from the console's own registries:
 | **Memories** | shown | shown | shown |
 | **Notes** | shown | shown | shown |
 | **Knowledge sky** | shown | shown | shown |
-| **Gardener** | shown | shown | shown |
+| **Review** | shown | shown | shown |
 | **Held writes** - while the screening feature is on | shown | shown | shown |
 | **Retrieval** | - | - | shown |
 | **Labs** - while the research feature is on | - | shown | shown |
@@ -846,10 +847,9 @@ What each level shows, generated from the console's own registries:
 | **Knowledge sky: the observation window** | - | shown | shown |
 | **Knowledge sky: the vitals** | - | shown | shown |
 | **Knowledge sky: the memories that reached agents most** | - | shown | shown |
-| **Gardener: the Type and Source filters** | - | shown | shown |
-| **Gardener: the Hidden forever list** | - | shown | shown |
-| **Gardener: Retarget on a proposal** | - | shown | shown |
-| **Gardener: Hide forever on a proposal** | - | shown | shown |
+| **Review: the Hidden forever list** | - | shown | shown |
+| **Review: Retarget on a proposal** | - | shown | shown |
+| **Review: Hide forever on a proposal** | - | shown | shown |
 | **Search: the Updated window** | - | shown | shown |
 | **Search: the Sort control** | - | shown | shown |
 | **Settings › Features: the source chip** | - | shown | shown |
@@ -869,7 +869,7 @@ Every route answers in the shape the caller asked for:
 - **An HTML fragment** for entity details when the caller passes `?peek=1` - the
   [reading panel](#read-in-place) (or the Diary's or Interactions' pane) loads
   it without a page navigation - or `?reader=1`, the richer
-  reader fragment the screens that keep a rail and a reader (Gardener, Labs,
+  reader fragment the screens that keep a rail and a reader (Review, Labs,
   Trials) swap in place. A memory, a note, a task and a plan answer `?reader=1` too.
 
 The event page composes its full page from the same `detail-body` block its
@@ -2937,8 +2937,8 @@ tasks tab at the plan when it has a workspace. A plan whose steps exist with
 no note tagged `plan:<slug>` in its project still opens: its page says it has
 no narrative note yet, and has nothing to star. Every plan
 link the console renders names its project (the board, the project tab, the
-plan's page, Home, Now, the Diary, Search, a task's own page, notes and the
-Gardener); a slug that is a plan in more than one project, opened without `?project=`,
+plan's page, Home, Now, the Diary, Search, a task's own page, notes and
+Review); a slug that is a plan in more than one project, opened without `?project=`,
 answers a chooser naming each project's plan (with `?format=json`, a 409 that
 names them), never one page holding both. A plan's source reads "captured from
 plan mode" (a Claude Code capture, with its plan file, iteration and agent
@@ -3281,64 +3281,89 @@ Five zones below it:
 Reachable from the [Knowledge sky](#knowledge-sky)'s reach, times-reached and
 sessions-reached vitals and from [Home](#home)'s stale line, at Advanced.
 
-## Gardener
+## Review {#gardener}
 
 `/console/gardener`
 
-The review queue. Each pending proposal renders as a card showing exactly what it
-would do - the memory to archive and why (whether staleness, a dead stage, or
-dead weight flagged it), the pair to merge with their similarity score, the
-consolidated memory with its body rendered, the reproject's source and
-destination, the rekind's from and to kinds, the split's children and shared
-parent, and the **knowledge gap**
-card with the queries agents kept searching for in vain - applying that one
-opens a task; nothing is written until someone writes the memory. Two cards
-come only from an older release, for no pass files their kind any more: a
-**digest**, with the note it would write, and a **tool-time rule** (under
-Errors & gaps), with the memory, the trigger it would add and the reports
-behind it. Applying a rule needs
+The gardener's queue, in the Library: every proposal that waits for a decision,
+grouped by why it was raised and, inside a group, by project. A group's head
+counts its proposals in the reason's own words - **30 finished stages**, **103
+quiet for 90 days**, **1 duplicate**, **3 stalled plans**, **5 stale tasks** -
+and carries the decision for all of them: **Archive all 30**, **Drop all 5**,
+**Merge**. Plans come first, then tasks, then errors and gaps, then memory
+cleanup; a split plan's batch, the proposals agents filed with
+`gardener_propose` (**N filed by agents**) and what waits from an older release
+(**From before**) come last. A row's first line is its subject - the memory,
+the task, the plan - and the verb is its group's. A group of more than five
+keeps its rows folded under **Each of the N, by project** until you open it or
+read one of them.
+
+**Deciding a group.** The group's button names the proposals the group shows,
+so one raised after the page rendered is never decided unseen. The server
+decides those and no others, skips one decided meanwhile and says how many,
+and the notice's **Undo** takes the whole group back (`z` presses it). A group
+of more than one asks in the page first. The decision is offered only where
+every proposal in the group can be undone and none asks to be read first (it
+touches a project fenced since it was raised, or moves a stamped memory into a
+less fenced project); otherwise the head reads **row by row**, says why, and
+each is decided in the reader. Every group has **Dismiss all N**, with the same
+one Undo. Each proposal still lands in the decision history with its own Undo.
+The two groups whose rows are of several kinds, filed by agents and From
+before, are dismissed as a group and applied row by row, each row saying its
+own verb; a consolidation or a split never applies in a group. A split plan's
+batch is reviewed together, setup card first, with **Apply whole plan** and
+**Dismiss all N**.
+
+**From before.** A **digest**, with the note it would write, and a proposal you
+asked for in words come only from an older release, for nothing raises them any
+more; so does a consolidation, a re-kind, a move to another project or a split
+that no agent filed. Whatever of these still waits stays appliable under **From
+before**, with the confirm its kind always had. A **tool-time rule** (under
+recurring errors and gaps) is of an older release too, with the memory, the
+trigger it would add and the reports behind it. Applying a rule needs
 [tool-time rules](https://thereisnospoon.org/docs/reference/hooks/#tool-time-rules) on and adds the trigger
 with mode `warn`; Undo removes it.
 
-Split batches are grouped by plan and reviewed together, setup card first, with
-**Apply whole plan** and **Dismiss all N**.
+**Held writes come first.** While the [Held writes](#held) screen is offered,
+the page opens with the writes that wait for you, each as the card that screen
+draws: what the write says, then what it would change, then the raw file,
+folded, with **Release** and **Discard** and their confirms. Hidden characters
+and anything shaped like a secret are shown in what the write says exactly as
+in the raw file. **Turn lockdown on** is in the section's head, while write
+screening is on. A decision made here comes back here. The corpus review,
+drift and the session marks stay on Held writes.
 
-Under the head and its status line (below), one line says who may apply a
-proposal (its chip reads **Agents may apply** or **Only you apply**, the
-Settings switch's own words, or **Some apply automatically**) and which kinds
-apply automatically, with a link to **Settings ›
-Gardener**; the queue
-follows, as a rail of proposals beside the reader. The head counts the whole
-queue (pending, filed by agents, background) whatever the filters show, and the
-reader's decision bar (Dismiss, Hide forever, Apply) stays at the foot of the
-window while the evidence scrolls. From the Standard level,
-**Type** (All, Split plans, Errors & gaps, Memory cleanup, Plan settlements,
-Task cleanup, and Digests while one waits: `?group=`) and **Source** (All,
-Filed by agents, Background: `?src=`) narrow the rail. The
-reader says why each proposal was raised in a plain sentence. A merge shows
-both memories side by side - each body, when it last changed, when it was
-last delivered and how often - and **Swap** keeps the other one instead; an
-archive shows the memory's body, who wrote it, when it last changed and when
-it was last delivered. A memory the request may not read is not shown. A rail
-row says **filed by an agent**; one a background pass found, as most are, says
-nothing (a screen reader reads **background**, and the reader names it). Each
-rail section offers **Dismiss all N** and, when every proposal in it can be
-undone and none asks to be read first, **Apply all N**. Both ask in the page.
-Apply all takes exactly the rows shown, so a proposal raised after the page
-rendered is never applied unseen; Dismiss all takes the section as the Source
-filter narrows it.
-Each proposal lands in the decision history with its own Undo. A section
-holding a consolidation never offers Apply all. On the Gardener `a` applies
-the proposal in focus and `x` dismisses it, only while its row or the reader
-holds the focus; the toast names what was decided and offers **Undo** for
-eight seconds, and the focus moves to the next proposal.
+The head is one line: how many wait, and the status line (below). Beside it a
+chip says who may apply a proposal (**Agents may apply** or **Only you apply**,
+the Settings switch's own words, or **Some apply automatically**); its hint
+says which kinds apply automatically, and **Settings › Gardener** is where both
+are chosen. The count is the whole queue, whatever a link narrowed the rail to:
+`?group=` (a section's key) and `?src=` (`you`, `auto`) still narrow it, and
+the page draws no controls for them.
+
+Choosing a row reads it beside the rail: the title is its subject, and the
+reader says why the proposal was raised in a plain sentence and shows exactly
+what it would do - the memory to archive, the pair to merge with their
+similarity score, the consolidated memory with its body rendered, the
+reproject's source and destination, the rekind's from and to kinds, the split's
+children and shared parent, and the **knowledge gap** with the queries agents
+kept searching for in vain (applying that one opens a task; nothing is written
+until someone writes the memory). A merge shows both memories side by side -
+each body, when it last changed, when it was last delivered and how often - and
+**Swap** keeps the other one instead; an archive shows the memory's body, who
+wrote it, when it last changed and when it was last delivered. A memory the
+request may not read is not shown. The reader's decision bar (Dismiss, Hide
+forever, Apply) stays at the foot of the window while the evidence scrolls.
+With a proposal's row or the reader in focus `a` applies it and `x` dismisses
+it; the toast names what was decided and offers **Undo** for eight seconds, and
+the focus moves to the next proposal.
 
 The decision history opens with **Applied automatically**: every proposal
 automatic apply applied that is still applied, uncapped, each with its Undo
 (`/console/gardener/decisions#gardener-auto`). Every other decision is paged
 below it, so each appears once.
 
-A status line under the head says what the background passes are doing: when
+The status line in the head says what the background passes are doing: when
 the last pass ran and when the next one is due, each check a pass skips and why
 (dedup with no embeddings, a pass the config turns off), and any check that
 failed. While tool-time rules are on, a line below it names the memories that
@@ -3405,24 +3430,25 @@ kind's color (a secret red, an injection marker orange, hidden text violet,
 hidden characters pink, an unlisted link indigo, an encoded blob teal, a
 binding-rule policy olive - a refuse trigger's hold, `trigger.refuse`, among
 them - a restricted account's proposal blue); the card's
-edge takes its most serious reason's color. Below that is the write exactly
-as an agent would read it: every hidden character spelled out as `[U+XXXX]`,
-and secrets redacted, so the page can be reviewed and captured without the
+edge takes its most serious reason's color. Below that the card leads with
+**What the write says**: its description, then its body as text. **The raw
+file, as an agent would read it** follows, folded, frontmatter included. Both
+are one treated text: every hidden character spelled out as `[U+XXXX]`, and
+secrets redacted, so the page can be reviewed and captured without the
 credential it holds. What each reason matched is marked in the text in that
 reason's color (hover a mark for its reason), and where matches overlap - an
 override phrase inside a hidden comment - the marks nest, so none hides
 another. The Review and Changed outside Seamless cards mark their findings
 the same way.
 
-A held update of an existing memory or note opens on **What releasing
-changes** instead: a line diff of the write against the file as it stands
+A held update of an existing memory or note then shows **What releasing
+changes**, open: a line diff of the write against the file as it stands
 now, each removed line marked `-` and each added line `+`, unchanged lines
 beyond three either side of a change folded into a count, with the same
 treatment and marks. The diff covers the whole file, frontmatter included, so
 a held change of a memory's [triggers](https://thereisnospoon.org/docs/concepts/memory/#triggers) shows the
-trigger lines it removes and adds. The whole write follows, folded. A write
-that matches the current file line for line says so. A held new item shows
-its text alone.
+trigger lines it removes and adds. A write that matches the current file line
+for line says so.
 
 - **Release** lands it through the files layer as the agent wrote it, and the
   memory reads `[owner-confirmed]` in briefings from then on; a refuse trigger
@@ -3433,6 +3459,10 @@ its text alone.
   When the target changed after the write was held, only **Discard** is
   offered: a release would silently undo that later change.
 - **Discard** lands nothing and erases the held text.
+
+The same cards lead the [Review](#gardener) screen, where a write can be released or
+discarded without leaving the queue, and lockdown turned on from the section's
+head.
 
 At the top, **Lockdown** says whether lockdown is on and what holds it, with
 the switch; a lockdown the configured lockdown file holds says so, and only
@@ -4185,8 +4215,7 @@ Elsewhere:
 `/console/settings?s=gardener`
 
 Who may act on the gardener's proposals, and which apply by themselves: a
-Basic section, beside the [Gardener](#gardener) screen, whose sentence about
-who may decide links here. Its source chip says **Config file** (the file, the
+Basic section, beside the [Review](#gardener) screen, whose head links here. Its source chip says **Config file** (the file, the
 environment, or the default) or **Set here**, whose **Reset** hands both
 switches back to the config file; the chip's hint says where each one comes
 from. Both switches save the moment you flip them, with **Undo** in the toast
@@ -4195,7 +4224,7 @@ with no restart.
 
 - **Agents may apply proposals**, on by default (`gardener.agents_may_apply`).
   Off, only you decide: `gardener_apply` refuses an agent's apply, dismiss and
-  hide, and so do the Gardener screen's decisions from an agent's process or a
+  hide, and so do the Review screen's decisions from an agent's process or a
   paired device. `agents_may_apply: false` in the config file or environment
   is final: the switch is disabled, with a **Config file decides** chip beside
   it.
@@ -4219,7 +4248,7 @@ The section's sub-nav state says what the gardener may change without you:
 **Agents may apply**, **Only you apply** (agents may not), **2 of 4
 automatic**, **Suggestions off**, or **Unreadable** (amber) while the stored
 switches cannot be read. Who may apply has one name wherever a chip says it:
-here, on the [Gardener](#gardener) screen's own line, and on **Your setup**.
+here, in the [Review](#gardener) screen's head, and on **Your setup**.
 An old link to the switches' place in Knowledge
 engine (`?s=engine#settings-gardener`) opens this section. **Your setup**
 shows both as chips, with a link to this section.
@@ -4361,7 +4390,7 @@ the trial, the session, the plan, or the gardener proposal. A gardener event
 also names what its proposal is about - the memory it would archive, the two
 it would merge, the plan it would settle - and its title says so: "proposed
 archiving a memory:" and the memory's name. A pending proposal links to it on
-the Gardener screen, a decided one to the decision history. Everything
+the Review screen, a decided one to the decision history. Everything
 resolves through what this console reads: an item it cannot read - deleted, or
 in a locked project - is shown by its kind and id alone, never named. Times
 read in this browser's own clock, and the page's title is the event's

@@ -94,7 +94,7 @@ func TestGardenerReader_WarnsBeforeAStampedMoveIntoALessFencedProject(t *testing
 	require.Contains(t, reader, "every item it cites lies in example-legal")
 	require.Contains(t, reader, "example-legal:"+carried.ID)
 	queue := getHTMLBody(t, mux, "/console/gardener")
-	require.Contains(t, queue, "Relocate stamped copy")
+	require.Contains(t, queue, "1 stamped copy to move</h2>")
 	require.Contains(t, queue, "Moves a stamped memory into example-legal (confidential), less fenced than example-sealed (sealed)")
 
 	// A request's reproject of a stamped memory into an open project names
@@ -187,7 +187,7 @@ func TestGardenerReader_StaleCopyArchive(t *testing.T) {
 	require.NotContains(t, note, "example-legal", "the sources' projects are the premise, not news")
 
 	queue := getHTMLBody(t, mux, "/console/gardener")
-	require.Contains(t, queue, "Archive stale copy")
+	require.Contains(t, queue, "1 stale copy</h2>", "its group says what it is, and the row leads with the copy's name")
 
 	// The CLI's JSON shape is the archive card's, unchanged.
 	rr := getPeek(t, mux, "/console/gardener/"+p.ID+"?format=json")
