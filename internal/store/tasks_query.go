@@ -39,7 +39,8 @@ func ReadyTasksForPlan(ctx context.Context, db *sql.DB, project, plan string) ([
 }
 
 // AllReadyTasks returns the ready tasks across every project (see ReadyTasks for
-// the readiness rule), oldest-created first. It backs the console Tasks page.
+// the readiness rule), oldest-created first. It backs the console's ready lane,
+// which orders them its own way (internal/console/ready.go).
 func AllReadyTasks(ctx context.Context, db *sql.DB) ([]core.Task, error) {
 	rows, err := queueTasks(ctx, db, sqlReady("t"), oldestFirst, queueScope{all: true})
 	if err != nil {
