@@ -72,7 +72,7 @@ type judged struct {
 // nothing landed and that the hold is the owner's to resolve, so an agent
 // neither reports a write that did not happen nor rephrases its way past it.
 const heldMessage = "Held for the owner's review: this write is stored but kept out of briefings, recall and the " +
-	"gardener until the owner releases it on the console's Held screen. Nothing in the corpus changed. Do not " +
+	"gardener until the owner releases it on the console's Held writes screen. Nothing in the corpus changed. Do not " +
 	"retry or rephrase it to get past the hold; tell the user it is waiting for their review."
 
 // heldResult is the tool answer for a held write: a success result (the

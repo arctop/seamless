@@ -774,7 +774,7 @@ func TestFeatureCards_ScreeningLineWithRestrictedAccounts(t *testing.T) {
 		restricted bool
 		want       string
 	}{
-		{"no restricted accounts", false, "Turning this off hides " + marks + ", and the Held screen."},
+		{"no restricted accounts", false, "Turning this off hides " + marks + ", and the Held writes screen."},
 		{"restricted accounts keep the Held screen", true, "Turning this off hides " + marks + ", and the Held writes screen's screening parts " +
 			"(lockdown, the corpus review, drift, session marks, and the writes screening held). " +
 			"The Held writes screen stays, for restricted accounts' proposals."},
@@ -805,7 +805,7 @@ func TestFeatureCards_ScreeningLineWithRestrictedAccounts(t *testing.T) {
 	require.Equal(t, featureCards(config.Features{}, navCounts{Held: 2}), featureCardsFor(config.Features{}, navCounts{Held: 2}, false))
 	f, ok := features.Get(features.Screening)
 	require.True(t, ok)
-	require.Equal(t, "Turning this off hides "+marks+", and the Held screen.", featureWhenOff(f))
+	require.Equal(t, "Turning this off hides "+marks+", and the Held writes screen.", featureWhenOff(f))
 }
 
 // The surfaces mechanism: a feature whose surfaces live inside existing pages

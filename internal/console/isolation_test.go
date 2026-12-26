@@ -414,7 +414,7 @@ func TestProjectIsolation_TightenFilesRelocationProposals(t *testing.T) {
 	require.Contains(t, reader, "written by a session bound to acme, which is now confidential")
 	require.Contains(t, reader, "Traced by provenance")
 	require.Contains(t, reader, "cc/acme1")
-	require.Contains(t, reader, "can be undone from Recently decided",
+	require.Contains(t, reader, "you can undo that from Recently decided",
 		"a relocate is a move, so the gate promises the undo rather than a confirm")
 	require.NotContains(t, reader, "cannot be undone from the console")
 

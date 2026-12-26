@@ -301,7 +301,7 @@ func featureHides(f features.Feature, toolNames, keepsHeld bool) string {
 	if len(navIDs) > 0 {
 		screens := make([]string, 0, len(navIDs))
 		for _, id := range navIDs {
-			screens = append(screens, titleWord(id))
+			screens = append(screens, screenLabel(id))
 		}
 		noun := "screens"
 		if len(screens) == 1 {
