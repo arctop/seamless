@@ -2,6 +2,7 @@ package llm
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
@@ -199,4 +200,37 @@ func TestRetryContextCancellationStopsRetries(t *testing.T) {
 	require.ErrorIs(t, err, context.Canceled)
 	require.Less(t, time.Since(start), 5*time.Second, "must not sit out the 10s backoff")
 	require.Equal(t, int32(1), calls.Load(), "no attempt after cancellation")
+}
+
+// A redirect is not followed: the text to embed goes to the configured
+// address alone, and the error names the setting to correct.
+func TestEmbed_FollowsNoRedirect(t *testing.T) {
+	for _, status := range []int{http.StatusMovedPermanently, http.StatusFound, http.StatusTemporaryRedirect, http.StatusPermanentRedirect} {
+		for _, tc := range []struct {
+			name, setting string
+			embedder      func(base string) Embedder
+		}{
+			{"openai", "llm.openai.base_url", func(base string) Embedder { return NewOpenAIEmbedder("key", base, "m", 0) }},
+			{"ollama", "llm.ollama.base_url", func(base string) Embedder { return NewOllamaEmbedder(base, "m") }},
+		} {
+			t.Run(fmt.Sprintf("%s %d", tc.name, status), func(t *testing.T) {
+				var elsewhere, configured atomic.Int32
+				target := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { elsewhere.Add(1) }))
+				defer target.Close()
+				srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					configured.Add(1)
+					http.Redirect(w, r, target.URL+"/v2", status)
+				}))
+				defer srv.Close()
+
+				_, err := tc.embedder(srv.URL).Embed(context.Background(), "a private sentence")
+				require.ErrorIs(t, err, ErrUnavailable, "recall goes on with words alone")
+				require.NotErrorIs(t, err, ErrConfig)
+				require.ErrorContains(t, err, tc.setting)
+				require.ErrorContains(t, err, target.URL+"/v2")
+				require.Zero(t, elsewhere.Load(), "the text is not sent on")
+				require.EqualValues(t, 1, configured.Load(), "and a redirect is not retried")
+			})
+		}
+	}
 }
