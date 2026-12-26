@@ -2,20 +2,23 @@
 {{with .Data}}
 <div class="sys-page">
   <header class="mv2-bar sys-bar">
-    <h1>{{icon "orbit"}}System</h1>{{about "Every part of Seamless on this server, drawn as one base. A part moves only while it works, and light runs along a trace only while data does. Pick a part for its readout."}}
+    <h1>{{icon "orbit"}}System</h1>{{about "Every part of Seamless on this server: whether it runs, what it did in the last day, and how to turn on what is off. Open a part for the rest. The 3D view draws the same parts as one base, and moves only while they work."}}
     <div class="sys-tally" role="group" aria-label="Show parts by state">
       <button type="button" data-tally="on" aria-pressed="false"><span class="sys-sw on"></span><strong>{{index .Tally "on"}}</strong> running</button>
       <button type="button" data-tally="idle" aria-pressed="false"><span class="sys-sw idle"></span><strong>{{index .Tally "idle"}}</strong> quiet</button>
       <button type="button" data-tally="warn" aria-pressed="false"><span class="sys-sw warn"></span><strong>{{index .Tally "warn"}}</strong> need attention</button>
       <button type="button" data-tally="off" aria-pressed="false"><span class="sys-sw off"></span><strong>{{index .Tally "off"}}</strong> off</button>
     </div>
+    {{/* The 3D view is a choice this browser remembers: the scripts block
+         below shows the button, and asks for the scene's script and data only
+         once it is on. */}}
+    <button class="sys-tool" type="button" id="sys-3d" aria-pressed="false" aria-controls="sys-stage" hidden>{{icon "orbit"}}3D view</button>
   </header>
 
-  {{/* The stage is this page's script's own: the canvas, the labels pinned to
-       the parts, and the readout. data-live-skip keeps any morph off it, and
-       the page opts out of the live refresh altogether (scripts block): the
-       script refreshes the numbers itself. */}}
-  <section class="sys-stage" id="sys-stage" data-live-skip aria-label="The parts of Seamless, in 3D">
+  {{/* The stage is the scene script's own: the canvas, the labels pinned to
+       the parts, and the readout. data-live-skip keeps the live morph off it,
+       its shown or hidden state included; the list below is the morph's. */}}
+  <section class="sys-stage" id="sys-stage" data-live-skip data-scene="{{static "orrery.js"}}" aria-label="The parts of Seamless, in 3D" hidden>
     <canvas id="sys-canvas" tabindex="0" aria-label="The system deck. Drag to turn, scroll to zoom, arrow keys to orbit, Escape to reset. Every part also has a button below the view."></canvas>
     <div class="sys-captions" id="sys-captions" aria-hidden="true"></div>
     <div class="sys-labels" id="sys-labels"></div>
@@ -24,30 +27,105 @@
       <button class="sys-tool" type="button" id="sys-calm" aria-pressed="false" title="No motion: parts change state without animating">{{icon "eye-off"}}Still</button>
     </div>
     <p class="sys-hint">Drag to turn &middot; right-drag to pan &middot; scroll to zoom &middot; click a part</p>
-    <div class="sys-nogl" id="sys-nogl" hidden><p>This browser can&rsquo;t draw the 3D view. Every part is listed below with the same readouts.</p></div>
+    <div class="sys-nogl" id="sys-nogl" hidden><p>This browser can&rsquo;t draw the 3D view. Every part is listed below with the same details.</p></div>
     <aside class="sys-readout" id="sys-readout" aria-hidden="true" aria-live="polite" aria-label="Part details">
       <div class="sys-ro-scroll" id="sys-ro-body"></div>
     </aside>
   </section>
+  <script>try { if (localStorage.getItem('seamless-system-view') === '3d') document.getElementById('sys-stage').hidden = false; } catch (e) {}</script>
 
-  <div class="sys-index" aria-label="Every part, by ring">
+  {{/* Every part, by ring, with its details inside: the page, script or not.
+       A link to #part-<id> opens the part it names (the browser opens the
+       details around a target). */}}
+  <div class="sys-index">
     {{range $ring := $.Data.Rings}}
-    <section class="sys-ring">
+    <section class="sys-ring" id="ring-{{$ring}}">
       <h2><span>{{if eq $ring "doors"}}Doors{{else if eq $ring "work"}}Work{{else if eq $ring "core"}}Core{{else}}Outside{{end}}</span><span>{{$.Data.RingOn $ring}} of {{len ($.Data.RingParts $ring)}} on</span></h2>
       <p>{{if eq $ring "doors"}}Where your agents and you come in.{{else if eq $ring "work"}}What Seamless does with what comes in.{{else if eq $ring "core"}}Where knowledge is kept on disk.{{else}}Services on the internet it calls.{{end}}</p>
       <ul>
         {{range $.Data.RingParts $ring}}
-        <li><button type="button" data-pick="{{.ID}}" aria-current="false"><span class="sys-sw {{if eq .State "absent"}}off{{else}}{{.State}}{{end}}"></span><span>{{.Label}}</span><span class="sys-st">{{.StateWord}}</span></button></li>
+        <li id="row-{{.ID}}" data-state="{{.Swatch}}"><details><summary data-pick="{{.ID}}"><span class="sys-sw {{.Swatch}}"></span><span class="sys-nm">{{.Label}}</span><span class="sys-line">{{.HeroLine}}</span><span class="sys-st">{{.StateWord}}</span></summary>
+          <div class="sys-more" id="part-{{.ID}}">
+            <p class="sys-body">{{.What}}</p>
+            {{with .Metrics}}<dl class="sys-metrics">{{range .}}<div class="sys-metric"><dt>{{.Label}}</dt><dd>{{.Value}}{{with .Unit}}<small> {{.}}</small>{{end}}</dd></div>{{end}}</dl>{{end}}
+            {{with .TurnOn}}<div class="sys-turnon"><h3>Turn it on</h3><p>{{.Text}}</p>{{with .Code}}<pre class="sys-code">{{.}}</pre>{{end}}</div>{{end}}
+            {{with .Facts}}<dl class="sys-facts">{{range .}}<dt>{{.Label}}</dt><dd>{{.Value}}</dd>{{end}}</dl>{{end}}
+            {{with $.Data.WorksWith .}}<p class="sys-chips"><span>Works with</span>{{range .}}<a class="sys-chip" href="#part-{{.ID}}"><span class="sys-sw {{.Swatch}}"></span>{{.Label}}</a>{{end}}</p>{{end}}
+            {{if .Href}}<a class="sys-go" href="{{.Href}}">{{or .HrefLabel "Open"}} &rarr;</a>{{end}}
+          </div></details></li>
         {{end}}
       </ul>
     </section>
     {{end}}
   </div>
-  <script type="application/json" id="sys-data">{{.}}</script>
 </div>
 {{end}}
 {{end}}
 {{define "scripts"}}
-<script>window.SEAM_NO_LIVE_REFRESH = true;</script>
-<script src="{{static "orrery.js"}}"></script>
+<script>
+(function () {
+  'use strict';
+  /* What the list needs a script for, and the choice of the 3D view. A count in
+     the title bar shows the parts in that state alone. The 3D view is off until
+     the owner turns it on; the choice is kept in this browser, and the scene's
+     script (static/orrery.js) and its data are asked for only then. The live
+     morph draws the list again from the server's markup, so what this sets in
+     it is set again after every morph; the stage is out of the morph. */
+  var KEY = 'seamless-system-view';
+  var stage = document.getElementById('sys-stage');
+  if (!stage) return;
+  var only = '', asked = false;
+  function sync() {
+    var b = document.getElementById('sys-3d');
+    if (b) { b.hidden = false; b.setAttribute('aria-pressed', stage.hidden ? 'false' : 'true'); }
+    document.querySelectorAll('[data-tally]').forEach(function (t) {
+      t.setAttribute('aria-pressed', only && t.getAttribute('data-tally') === only ? 'true' : 'false');
+    });
+    document.querySelectorAll('.sys-ring').forEach(function (ring) {
+      var shown = 0;
+      ring.querySelectorAll('li').forEach(function (li) {
+        li.hidden = !!only && li.getAttribute('data-state') !== only;
+        if (!li.hidden) shown++;
+      });
+      ring.hidden = !shown;
+    });
+  }
+  function failed() {
+    stage.classList.add('no-gl');
+    var note = document.getElementById('sys-nogl');
+    note.hidden = false;
+    note.textContent = 'The 3D view did not load. Reload the page to try again; every part is listed below.';
+  }
+  function ask() {
+    if (asked || stage.hidden) return;
+    asked = true;
+    var code = document.createElement('script');
+    var loaded = new Promise(function (ok, no) { code.onload = ok; code.onerror = no; });
+    code.src = stage.getAttribute('data-scene');
+    document.head.appendChild(code);
+    var parts = fetch('/console/system?format=json', { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+      .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); });
+    Promise.all([parts, loaded]).then(function (got) { window.SeamlessScene.mount(got[0]); }).catch(failed);
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('#sys-3d, [data-tally]');
+    if (!b) return;
+    if (b.id === 'sys-3d') {
+      stage.hidden = !stage.hidden;
+      try { localStorage.setItem(KEY, stage.hidden ? 'list' : '3d'); } catch (err) {}
+      ask();
+    } else {
+      only = only === b.getAttribute('data-tally') ? '' : b.getAttribute('data-tally');
+    }
+    sync();
+  });
+  document.addEventListener('seam:content-updated', sync);
+  sync();
+  ask();
+  /* A link from before the list was the page names a part alone (#database):
+     the scene picks it, and without the scene it is the part's row. */
+  var want = location.hash.slice(1);
+  if (stage.hidden && document.getElementById('part-' + want)) location.replace('#part-' + want);
+})();
+</script>
 {{end}}

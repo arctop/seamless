@@ -487,17 +487,18 @@
   /* ---- Arrival: reveal, count-up, and the panel flashlight ------------------ */
 
   // html.reveal is set before first paint (layout.html), on the first page a
-  // tab shows only, so that page settles in section by section and counts its
-  // numbers up; every later page in the tab simply appears. It comes off once
-  // the sequence has played, so a live morph that inserts a node later never
-  // replays it.
+  // tab shows only: that page settles into place and counts its numbers up
+  // within 250 ms, every word legible from the first frame. It comes off
+  // after that, so a live morph that inserts a node later never replays it.
   var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  setTimeout(function () { root.classList.remove('reveal'); }, 1100);
+  requestAnimationFrame(function () {
+    setTimeout(function () { root.classList.remove('reveal'); }, 300);
+  });
 
   // Headline numbers count up from zero on arrival: "24%", "~297", "1,284".
   // Only a whole number with an optional prefix/suffix is animated; anything
-  // else (an em dash, "no data") is left exactly as the server wrote it.
-  var COUNTED = '.ov2-vital-num > strong, .now-tape-cell > strong, .project-summary-copy > strong, .mv2-count > strong, .stat .value';
+  // else (an em dash, "no data"), and a title's own count, stays as written.
+  var COUNTED = '.ov2-vital-num > strong, .now-tape-cell > strong, .project-summary-copy > strong, .stat .value';
   function countUp() {
     if (calm) return;
     document.querySelectorAll(COUNTED).forEach(function (el) {
@@ -508,11 +509,10 @@
       if (!isFinite(end) || end < 2) return;
       var comma = m[2].indexOf(',') !== -1;
       var t0 = null;
-      var dur = Math.min(1100, 520 + end * 2);
       function fmt(n) { var s = String(n); return comma ? s.replace(/\B(?=(\d{3})+(?!\d))/g, ',') : s; }
       function frame(t) {
         if (t0 === null) t0 = t;
-        var p = Math.min(1, (t - t0) / dur);
+        var p = Math.min(1, (t - t0) / 200);
         var eased = 1 - Math.pow(1 - p, 4);
         el.textContent = m[1] + fmt(Math.round(end * eased)) + m[3];
         if (p < 1) requestAnimationFrame(frame);

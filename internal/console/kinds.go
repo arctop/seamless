@@ -33,13 +33,19 @@ func kindGloss(kind string) string { return kindGlossary[core.MemoryKind(kind)] 
 // (console.css's .mem-kind). The word carries the kind; the dot is for the eye
 // that runs down a list, so no kind is a filled chip a status could be mistaken
 // for. A kind core does not know keeps its word and a gray dot.
-func memKind(kind any) template.HTML {
+func memKind(kind any) template.HTML { return drawKind(kind, kindGloss(fmt.Sprint(kind))) }
+
+// memKindRow is memKind without the tooltip, for a list of hundreds of rows:
+// on Retrieval the same few glossary lines, once a row, were 17 KB of the page.
+func memKindRow(kind any) template.HTML { return drawKind(kind, "") }
+
+func drawKind(kind any, gloss string) template.HTML {
 	k := fmt.Sprint(kind)
 	if k == "" {
 		return ""
 	}
 	esc, title := template.HTMLEscapeString(k), ""
-	if gloss := kindGloss(k); gloss != "" {
+	if gloss != "" {
 		title = ` title="` + template.HTMLEscapeString(gloss) + `"`
 	}
 	return template.HTML(`<span class="mem-kind" data-memory-kind="` + esc + `"` + title + `>` + esc + `</span>`) // #nosec G203 -- every part is escaped above

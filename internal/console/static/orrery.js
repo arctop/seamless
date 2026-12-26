@@ -774,14 +774,16 @@
   var PAD = 0.36; // the top of a hex pad, where a structure stands
 
   // Every part: id, ring, angle (deg, 0 = facing the default camera), radius,
-  // model recipe, hue token, scale. Labels are the owner-facing names.
+  // model recipe, hue token, scale. Labels are the owner-facing names. A hue
+  // says which ring a part is in: the doors are ink, never coral, which counts
+  // what the owner acts on now.
   var PARTS = [
-    { id: 'mcp', ring: 'doors', a: 0, model: 'comm', hue: 'pop', label: 'MCP' },
-    { id: 'hooks', ring: 'doors', a: 60, model: 'gantry', hue: 'pop', label: 'Hooks' },
-    { id: 'socket', ring: 'doors', a: 120, model: 'airlock', hue: 'pop', label: 'Socket' },
-    { id: 'listener', ring: 'doors', a: 180, model: 'gate', hue: 'pop', label: 'Listener' },
-    { id: 'console', ring: 'doors', a: 240, model: 'tower', hue: 'pop', label: 'Console' },
-    { id: 'a2a', ring: 'doors', a: 300, model: 'relay', hue: 'pop', label: 'A2A' },
+    { id: 'mcp', ring: 'doors', a: 0, model: 'comm', hue: 'ink', label: 'MCP' },
+    { id: 'hooks', ring: 'doors', a: 60, model: 'gantry', hue: 'ink', label: 'Hooks' },
+    { id: 'socket', ring: 'doors', a: 120, model: 'airlock', hue: 'ink', label: 'Socket' },
+    { id: 'listener', ring: 'doors', a: 180, model: 'gate', hue: 'ink', label: 'Listener' },
+    { id: 'console', ring: 'doors', a: 240, model: 'tower', hue: 'ink', label: 'Console' },
+    { id: 'a2a', ring: 'doors', a: 300, model: 'relay', hue: 'ink', label: 'A2A' },
 
     { id: 'retrieval', ring: 'work', a: 0, model: 'refractor', hue: 'brand', label: 'Retrieval' },
     { id: 'tasks', ring: 'work', a: 30, model: 'yard', hue: 'violet', label: 'Tasks & plans' },
@@ -860,7 +862,7 @@
       surface: t('--surface-solid', '#0d1018'), s2: t('--surface-2', '#131725'), s3: t('--surface-3', '#1a1f30'),
       border: t('--border-strong', 'rgba(150,160,255,.19)'),
       ink: t('--ink', '#eceefb'), ink2: t('--ink-2', '#c1c6de'), muted: t('--muted', '#9097b3'),
-      brand: t('--brand', '#8e96ff'), violet: t('--violet', '#b99bff'), pop: t('--pop', '#ff8a66'), flow: t('--flow', '#5fe3f6'),
+      brand: t('--brand', '#8e96ff'), violet: t('--violet', '#b99bff'), flow: t('--flow', '#5fe3f6'),
       live: t('--live', '#4fdc9e'), warn: t('--warn', '#f7c065'), danger: t('--danger', '#ff7486'), match: t('--match', '#ffd166'),
       kinds: ['--k-constraint', '--k-convention', '--k-gotcha', '--k-decision', '--k-reference', '--k-runbook', '--k-protocol', '--k-stage']
         .map(function (k) { return t(k, '#8e96ff'); })
@@ -1873,27 +1875,25 @@
   root.SeamlessScene = { Scene: Scene, PARTS: PARTS, LINKS: LINKS, CAPTIONS: CAPTIONS };
 })(window);
 
-/* The System screen's controller: it mounts the scene on the page's canvas,
-   feeds it the server's parts (the JSON in #sys-data), and turns the live
-   stream into motion. Every recorded event the layout re-dispatches as
-   seam:event lights the path its data took (data.chains); nothing moves
-   otherwise. The numbers refresh from /console/system?format=json while the
-   page is visible, and the layout's live morph is off for this page
-   (window.SEAM_NO_LIVE_REFRESH, set in the template): the canvas, its labels
-   and the readout are this script's.
+/* The System screen's controller, SeamlessScene.mount(data): it mounts the
+   scene on the page's canvas, feeds it the server's parts (data, which is
+   /console/system?format=json), and turns the live stream into motion. The
+   page's own script (templates/system.html) loads this file and calls it once
+   the owner has turned the 3D view on, and never before. Every recorded event
+   the layout re-dispatches as seam:event lights the path its data took
+   (data.chains); nothing moves otherwise. The scene's numbers refresh from the
+   same address while it is in view. The canvas, its labels and the readout are
+   this script's (the stage is data-live-skip); the list of parts under it is
+   the server's, drawn again by the layout's live morph as on any page.
 
    Frame pacing keeps the GPU idle: the display's rate while the owner drives
    the camera, 30 fps while work animates, and no frames at all otherwise --
    or when the tab is hidden or the view is scrolled away. The canvas keeps
    to a pixel budget, so a 5K or 6K display is not asked for every pixel. */
-(function () {
+window.SeamlessScene.mount = function (data) {
   'use strict';
   var O = window.Orrery, S = window.SeamlessScene;
   var stage = document.getElementById('sys-stage');
-  var dataEl = document.getElementById('sys-data');
-  if (!stage || !dataEl || !O || !S) return;
-  var data;
-  try { data = JSON.parse(dataEl.textContent); } catch (e) { return; }
 
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
   var canvas = document.getElementById('sys-canvas');
@@ -1926,14 +1926,12 @@
     scene.setData(stateMap());
   } catch (e) {
     // No 3D here (no WebGL2, or it failed to start): the stage collapses to
-    // its note, and to a part's readout once one is picked, and the parts
-    // list below is the page. Nothing that only steers the view is left.
-    scene = null;
+    // its note, and the parts list below is the page, with every part's
+    // details in it. Nothing that only steers the view is left.
     stage.classList.add('no-gl');
-    stage.setAttribute('aria-label', 'Part details');
-    var nogl = document.getElementById('sys-nogl');
-    if (nogl) nogl.hidden = false;
-    [canvas, labels, caps, stage.querySelector('.sys-tools'), stage.querySelector('.sys-hint')].forEach(function (el) { if (el) el.hidden = true; });
+    document.getElementById('sys-nogl').hidden = false;
+    [canvas, labels, caps, readout, stage.querySelector('.sys-tools'), stage.querySelector('.sys-hint')].forEach(function (el) { if (el) el.hidden = true; });
+    return;
   }
 
   /* ---- readout ------------------------------------------------------ */
@@ -1941,7 +1939,7 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function stateWord(s) { return s === 'on' ? 'Running' : s === 'idle' ? 'Quiet' : s === 'warn' ? 'Needs attention' : s === 'absent' ? 'Not in this build' : 'Off'; }
   function sw(s) { return s === 'absent' ? 'off' : s; }
-  var HUE = { doors: 'var(--pop)', work: 'var(--brand)', core: 'var(--flow)', sky: 'var(--match)' };
+  var HUE = { doors: 'var(--ink-2)', work: 'var(--brand)', core: 'var(--flow)', sky: 'var(--match)' };
 
   function sparkSVG(h) {
     var n = h.length, W = 300, H = 60, max = 4;
@@ -1957,16 +1955,21 @@
   }
 
   var shown = null;
+  // mark says in the list which part the scene shows; the live morph strips it.
+  function mark() {
+    document.querySelectorAll('[data-pick]').forEach(function (b) { b.setAttribute('aria-current', b.getAttribute('data-pick') === shown ? 'true' : 'false'); });
+  }
+  document.addEventListener('seam:content-updated', mark);
   var X = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
   function showReadout(id) {
-    document.querySelectorAll('[data-pick]').forEach(function (b) { b.setAttribute('aria-current', b.getAttribute('data-pick') === id ? 'true' : 'false'); });
-    if (!id || !byId[id]) {
-      readout.classList.remove('open'); readout.setAttribute('aria-hidden', 'true'); shown = null; setShift();
+    shown = id && byId[id] ? id : null;
+    mark();
+    if (!shown) {
+      readout.classList.remove('open'); readout.setAttribute('aria-hidden', 'true'); setShift();
       if (location.hash) history.replaceState(null, '', location.pathname + location.search);
       return;
     }
     var p = byId[id];
-    shown = id;
     var h = '<div class="sys-ro-top"><p class="sys-ro-ring">' + esc(RINGS[p.ring]) + ' &middot; ' + esc(BLURB[p.ring]) + '</p>' +
       '<button class="sys-ro-close" type="button" data-ro-close aria-label="Close">' + X + '</button></div>';
     h += '<div><h2 class="sys-ro-name">' + esc(p.label) + '</h2><p class="sys-ro-role">' + esc(p.role) + '</p><p class="sys-ro-state"><span class="sys-pill ' + p.state + '">' + stateWord(p.state) + '</span></p></div>';
@@ -2012,18 +2015,18 @@
     else if (t.hasAttribute('data-jump')) pick(t.getAttribute('data-jump'), true);
   });
   document.addEventListener('click', function (e) {
+    // A row of the list opens its details, and the scene shows the part too.
     var b = e.target.closest && e.target.closest('[data-pick]');
-    if (!b) return;
+    if (!b || stage.hidden || b.parentNode.open) return; // the press that closes a row only closes it
     pick(b.getAttribute('data-pick'), true);
     stage.scrollIntoView({ behavior: reduce && reduce.matches ? 'auto' : 'smooth', block: 'center' });
   });
 
   function pick(id, fly) {
-    if (scene) scene.select(id, fly); else showReadout(id);
+    scene.select(id, fly);
     kick();
   }
   function setShift() {
-    if (!scene) return;
     var wide = stage.clientWidth > 760 && readout.classList.contains('open');
     scene.cam.shift = wide ? (readout.offsetWidth + 24) / stage.clientWidth : 0;
     scene.clipRight = wide ? readout.offsetWidth + 24 : 0;
@@ -2033,18 +2036,18 @@
 
   /* ---- tally filter --------------------------------------------------- */
 
-  document.querySelectorAll('[data-tally]').forEach(function (b) {
-    b.addEventListener('click', function () {
-      var s = b.getAttribute('data-tally'), on = b.getAttribute('aria-pressed') !== 'true';
-      document.querySelectorAll('[data-tally]').forEach(function (x) { x.setAttribute('aria-pressed', 'false'); });
-      b.setAttribute('aria-pressed', on ? 'true' : 'false');
-      stage.classList.toggle('dim', on);
-      document.querySelectorAll('.orr-label').forEach(function (l) {
-        var p = byId[l.getAttribute('data-part')];
-        l.classList.toggle('is-match', on && !!p && sw(p.state) === s);
-      });
+  // The page's own script presses and releases the counts and filters the
+  // list; the deck lights the labels of the one that is pressed.
+  function light() {
+    var b = document.querySelector('[data-tally][aria-pressed="true"]'), s = b && b.getAttribute('data-tally');
+    stage.classList.toggle('dim', !!b);
+    labels.querySelectorAll('.orr-label').forEach(function (l) {
+      var p = byId[l.getAttribute('data-part')];
+      l.classList.toggle('is-match', !!b && !!p && sw(p.state) === s);
     });
-  });
+  }
+  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-tally]')) light(); });
+  light();
 
   /* ---- camera controls -------------------------------------------------- */
 
@@ -2056,95 +2059,93 @@
     var r = Math.sqrt(c.goal.target[0] * c.goal.target[0] + c.goal.target[2] * c.goal.target[2]);
     if (r > 40) c.goal.target = O.mulS(c.goal.target, 40 / r);
   }
-  if (scene) {
-    canvas.addEventListener('pointerdown', function (e) {
-      canvas.setPointerCapture(e.pointerId);
-      driving = true;
-      ptrs[e.pointerId] = { x: e.clientX, y: e.clientY };
+  canvas.addEventListener('pointerdown', function (e) {
+    canvas.setPointerCapture(e.pointerId);
+    driving = true;
+    ptrs[e.pointerId] = { x: e.clientX, y: e.clientY };
+    var ids = Object.keys(ptrs);
+    if (ids.length === 2) {
+      var a = ptrs[ids[0]], b = ptrs[ids[1]];
+      pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), dist: scene.cam.goal.dist };
+      drag = null;
+    } else {
+      drag = { x: e.clientX, y: e.clientY, moved: 0, pan: e.button === 2 || e.shiftKey };
+      scene.cam.fly = null;
+    }
+    kick();
+  });
+  canvas.addEventListener('pointermove', function (e) {
+    if (ptrs[e.pointerId]) ptrs[e.pointerId] = { x: e.clientX, y: e.clientY };
+    if (pinch) {
       var ids = Object.keys(ptrs);
       if (ids.length === 2) {
-        var a = ptrs[ids[0]], b = ptrs[ids[1]];
-        pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), dist: scene.cam.goal.dist };
-        drag = null;
-      } else {
-        drag = { x: e.clientX, y: e.clientY, moved: 0, pan: e.button === 2 || e.shiftKey };
-        scene.cam.fly = null;
+        var a = ptrs[ids[0]], b = ptrs[ids[1]], d = Math.hypot(a.x - b.x, a.y - b.y);
+        scene.cam.goal.dist = O.clamp(pinch.dist * pinch.d / Math.max(20, d), scene.cam.minD, scene.cam.maxD);
+        kick();
       }
-      kick();
-    });
-    canvas.addEventListener('pointermove', function (e) {
-      if (ptrs[e.pointerId]) ptrs[e.pointerId] = { x: e.clientX, y: e.clientY };
-      if (pinch) {
-        var ids = Object.keys(ptrs);
-        if (ids.length === 2) {
-          var a = ptrs[ids[0]], b = ptrs[ids[1]], d = Math.hypot(a.x - b.x, a.y - b.y);
-          scene.cam.goal.dist = O.clamp(pinch.dist * pinch.d / Math.max(20, d), scene.cam.minD, scene.cam.maxD);
-          kick();
-        }
-        return;
+      return;
+    }
+    if (!drag) {
+      if (e.pointerType === 'mouse') {
+        var hv = scene.pick(e.offsetX, e.offsetY);
+        if (hv !== scene.hover) { scene.hover = hv; hoverPart(hv); kick(); }
       }
-      if (!drag) {
-        if (e.pointerType === 'mouse') {
-          var hv = scene.pick(e.offsetX, e.offsetY);
-          if (hv !== scene.hover) { scene.hover = hv; hoverPart(hv); kick(); }
-        }
-        return;
-      }
-      var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-      drag.moved += Math.abs(dx) + Math.abs(dy);
-      drag.x = e.clientX; drag.y = e.clientY;
-      if (drag.moved > 4) canvas.classList.add('dragging');
-      if (drag.pan) pan(dx, dy);
-      else {
-        scene.cam.goal.yaw -= dx * 0.0055;
-        scene.cam.goal.pitch = O.clamp(scene.cam.goal.pitch + dy * 0.004, 0.1, 1.38);
-      }
-      kick();
-    });
-    var up = function (e) {
-      delete ptrs[e.pointerId];
-      if (pinch && Object.keys(ptrs).length < 2) { pinch = null; return; }
-      if (drag && drag.moved <= 4) {
-        var id = scene.pick(e.offsetX, e.offsetY);
-        pick(id, !!id);
-      }
-      drag = null;
-      driving = false;
-      canvas.classList.remove('dragging');
-      kick();
-    };
-    canvas.addEventListener('pointerup', up);
-    canvas.addEventListener('pointercancel', function (e) { delete ptrs[e.pointerId]; drag = null; pinch = null; driving = false; canvas.classList.remove('dragging'); });
-    canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-    canvas.addEventListener('wheel', function (e) {
-      e.preventDefault();
-      var c = scene.cam;
-      c.fly = null;
-      c.goal.dist = O.clamp(c.goal.dist * Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.0013)), c.minD, c.maxD);
-      kick();
-    }, { passive: false });
-    canvas.addEventListener('keydown', function (e) {
-      var c = scene.cam, k = e.key;
-      if (k === 'ArrowLeft') c.goal.yaw += 0.12;
-      else if (k === 'ArrowRight') c.goal.yaw -= 0.12;
-      else if (k === 'ArrowUp') c.goal.pitch = O.clamp(c.goal.pitch + 0.08, 0.1, 1.38);
-      else if (k === 'ArrowDown') c.goal.pitch = O.clamp(c.goal.pitch - 0.08, 0.1, 1.38);
-      else if (k === '+' || k === '=') c.goal.dist = O.clamp(c.goal.dist * 0.85, c.minD, c.maxD);
-      else if (k === '-' || k === '_') c.goal.dist = O.clamp(c.goal.dist / 0.85, c.minD, c.maxD);
-      else if (k === 'Escape') { pick(null); scene.home(); }
-      else return;
-      e.preventDefault();
-      kick();
-    });
-  }
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && shown) { pick(null); if (scene) scene.home(); } });
-  if (homeBtn) homeBtn.addEventListener('click', function () { pick(null); if (scene) scene.home(); kick(); });
+      return;
+    }
+    var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    drag.moved += Math.abs(dx) + Math.abs(dy);
+    drag.x = e.clientX; drag.y = e.clientY;
+    if (drag.moved > 4) canvas.classList.add('dragging');
+    if (drag.pan) pan(dx, dy);
+    else {
+      scene.cam.goal.yaw -= dx * 0.0055;
+      scene.cam.goal.pitch = O.clamp(scene.cam.goal.pitch + dy * 0.004, 0.1, 1.38);
+    }
+    kick();
+  });
+  var up = function (e) {
+    delete ptrs[e.pointerId];
+    if (pinch && Object.keys(ptrs).length < 2) { pinch = null; return; }
+    if (drag && drag.moved <= 4) {
+      var id = scene.pick(e.offsetX, e.offsetY);
+      pick(id, !!id);
+    }
+    drag = null;
+    driving = false;
+    canvas.classList.remove('dragging');
+    kick();
+  };
+  canvas.addEventListener('pointerup', up);
+  canvas.addEventListener('pointercancel', function (e) { delete ptrs[e.pointerId]; drag = null; pinch = null; driving = false; canvas.classList.remove('dragging'); });
+  canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  canvas.addEventListener('wheel', function (e) {
+    e.preventDefault();
+    var c = scene.cam;
+    c.fly = null;
+    c.goal.dist = O.clamp(c.goal.dist * Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.0013)), c.minD, c.maxD);
+    kick();
+  }, { passive: false });
+  canvas.addEventListener('keydown', function (e) {
+    var c = scene.cam, k = e.key;
+    if (k === 'ArrowLeft') c.goal.yaw += 0.12;
+    else if (k === 'ArrowRight') c.goal.yaw -= 0.12;
+    else if (k === 'ArrowUp') c.goal.pitch = O.clamp(c.goal.pitch + 0.08, 0.1, 1.38);
+    else if (k === 'ArrowDown') c.goal.pitch = O.clamp(c.goal.pitch - 0.08, 0.1, 1.38);
+    else if (k === '+' || k === '=') c.goal.dist = O.clamp(c.goal.dist * 0.85, c.minD, c.maxD);
+    else if (k === '-' || k === '_') c.goal.dist = O.clamp(c.goal.dist / 0.85, c.minD, c.maxD);
+    else if (k === 'Escape') { pick(null); scene.home(); }
+    else return;
+    e.preventDefault();
+    kick();
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && shown && !stage.hidden) { pick(null); scene.home(); } });
+  if (homeBtn) homeBtn.addEventListener('click', function () { pick(null); scene.home(); kick(); });
   if (calmBtn) {
-    calmBtn.setAttribute('aria-pressed', scene && scene.calm ? 'true' : 'false');
+    calmBtn.setAttribute('aria-pressed', scene.calm ? 'true' : 'false');
     calmBtn.addEventListener('click', function () {
       var on = calmBtn.getAttribute('aria-pressed') !== 'true';
       calmBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
-      if (scene) { scene.calm = on; kick(); }
+      scene.calm = on; kick();
     });
   }
 
@@ -2152,7 +2153,6 @@
 
   var capEls = S.CAPTIONS.map(function (c) { var d = document.createElement('div'); d.className = 'sys-cap'; d.textContent = c[0]; caps.appendChild(d); return d; });
   function placeCaptions() {
-    if (!scene) return;
     var m = scene.cam.matrices(), W = canvas.clientWidth, H = canvas.clientHeight, a = scene.cam.yaw - 0.42;
     S.CAPTIONS.forEach(function (c, i) {
       var s = O.project(m, [Math.sin(a) * c[1], i === 2 ? 0.36 : 0.05, Math.cos(a) * c[1]], W, H);
@@ -2164,11 +2164,11 @@
 
   /* ---- frame pacing -------------------------------------------------------- */
 
-  var raf = 0, timer = 0, visible = !document.hidden, lastDraw = 0;
+  var raf = 0, timer = 0, inView = true, visible = !document.hidden, lastDraw = 0;
   var PIXELS = 3.6e6;
   function size() {
-    if (!scene) return;
     var w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w || !h) return; // the view is put away
     var dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(PIXELS / Math.max(1, w * h))));
     setShift();
     // a resize clears the canvas: redraw now, never leave it blank until the next tick
@@ -2181,7 +2181,7 @@
   }
   function loop(now) {
     raf = 0;
-    if (!scene || !visible) return;
+    if (!visible) return;
     var fps = fpsNow();
     if (fps >= 60 || now - lastDraw >= 1000 / Math.max(fps, 1) - 4) {
       lastDraw = now;
@@ -2191,39 +2191,36 @@
     schedule();
   }
   function schedule() {
-    if (raf || timer || !scene || !visible) return;
+    if (raf || timer || !visible) return;
     var fps = fpsNow();
     if (!fps) return; // still: nothing to draw until the next change
     if (fps >= 60) { raf = requestAnimationFrame(loop); return; }
     timer = setTimeout(function () { timer = 0; raf = requestAnimationFrame(loop); }, Math.max(0, 1000 / fps - (performance.now() - lastDraw) - 4));
   }
   function kick() {
-    if (!scene || !visible) return;
+    if (!visible) return;
     scene.dirty = true;
     if (timer) { clearTimeout(timer); timer = 0; }
     if (!raf) raf = requestAnimationFrame(loop);
   }
-  if (scene) {
-    new ResizeObserver(function () { size(); kick(); }).observe(stage);
-    if ('IntersectionObserver' in window) {
-      new IntersectionObserver(function (es) { visible = es[0].isIntersecting && !document.hidden; kick(); }).observe(stage);
-    }
-    document.addEventListener('visibilitychange', function () { visible = !document.hidden; if (visible) refresh(); kick(); });
-    window.addEventListener('pagehide', function () { visible = false; scene.r.release(); });
-    new MutationObserver(function () { scene.theme(); kick(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-    if (window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () { scene.theme(); kick(); });
-    if (reduce) reduce.addEventListener('change', function () { scene.calm = reduce.matches; if (calmBtn) calmBtn.setAttribute('aria-pressed', reduce.matches ? 'true' : 'false'); kick(); });
-    size();
-    kick();
+  new ResizeObserver(function () { size(); kick(); }).observe(stage);
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(function (es) { inView = es[0].isIntersecting; visible = inView && !document.hidden; kick(); }).observe(stage);
   }
+  document.addEventListener('visibilitychange', function () { visible = inView && !document.hidden; if (visible) refresh(); kick(); });
+  window.addEventListener('pagehide', function () { visible = false; scene.r.release(); });
+  new MutationObserver(function () { scene.theme(); kick(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  if (window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () { scene.theme(); kick(); });
+  if (reduce) reduce.addEventListener('change', function () { scene.calm = reduce.matches; if (calmBtn) calmBtn.setAttribute('aria-pressed', reduce.matches ? 'true' : 'false'); kick(); });
+  size();
+  kick();
   var want = (location.hash || '').replace(/^#/, '');
-  if (want && byId[want]) { if (!scene || scene.calm) pick(want, true); else setTimeout(function () { pick(want, true); }, 250); }
+  if (want && byId[want]) { if (scene.calm) pick(want, true); else setTimeout(function () { pick(want, true); }, 250); }
 
   /* ---- live: real events light the path their data took ------------------ */
 
   function play(kind) {
     var chain = data.chains[kind];
-    if (!scene) return;
     if (live(byId.events)) scene.pulse('events', { strength: 0.35, to: '__none' });
     if (!chain) return;
     var hops = chain.hops.filter(function (id) { return live(byId[id]); });
@@ -2261,17 +2258,8 @@
       .then(function (d) {
         if (!d || !d.parts) return;
         data = d; index(d);
-        if (scene) scene.setData(stateMap());
-        document.querySelectorAll('[data-tally]').forEach(function (b) {
-          var n = b.querySelector('strong');
-          if (n && d.tally) n.textContent = d.tally[b.getAttribute('data-tally')] || 0;
-        });
-        document.querySelectorAll('[data-pick]').forEach(function (b) {
-          var p = byId[b.getAttribute('data-pick')], st = b.querySelector('.sys-st'), dot = b.querySelector('.sys-sw');
-          if (!p) return;
-          if (st) st.textContent = stateWord(p.state);
-          if (dot) dot.className = 'sys-sw ' + sw(p.state);
-        });
+        scene.setData(stateMap());
+        light();
         refreshShown();
         kick();
       })
@@ -2279,4 +2267,4 @@
       .finally(function () { busy = false; });
   }
   setInterval(function () { if (visible) refresh(); }, 30000);
-})();
+};

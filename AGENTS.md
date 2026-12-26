@@ -2832,7 +2832,8 @@ and only goes down.
 | Page weight | `TestBudgetPages` | Each screen's first response, in bytes of HTML and in elements, over the review fixture (`demoseed -review`). The same rows hold the owner's scale (`demoseed -review -scale`), which takes too long to seed for the suite and is run by hand: `BUDGET_FIXTURE=scale go test -run TestBudgetPages -count=1 ./internal/console/`, when a step claims a win at scale and before a console release. |
 | Type size | `TestBudgetTypeSizes` | New text is 12px or larger and takes its size from the type scale (`var(--text-xs)` and up). The sizes under the floor are counted per value and the table takes no new row; sizes written out instead of taken from the scale are counted; and no template or script sets a font size. |
 | Color | `TestBudgetColorMix` | `color-mix()` outside the token definitions (the custom properties `:root` and the themes define), as distinct expressions and as uses. A rule takes a color token; a mix that is needed is defined once, on `:root`. |
-| Motion | `TestMotion_NothingLoopsUnlessItSaysWhy`, `TestBudgetMotionLoopsOnlyShrink` | Nothing animates without end unless the allowlist names it and why. The allowlist takes no new entry: an idle console draws nothing. |
+| Motion | `TestMotion_NothingLoopsUnlessItSaysWhy`, `TestBudgetMotionLoopsOnlyShrink` | Nothing animates without end. The allowlist is empty and takes no new entry: an idle console draws nothing. |
+| Entrance | `TestMotionEntrance_EverythingOnLoadEndsInTime` | What plays as a page loads ends within 250 ms, delays included, and no word fades in. Longer motion names the event it answers in `motionOnEvent`. |
 | No other origin | `TestConsoleRequestsNoOtherOrigin` | No template or static file names a URL of another origin: the console loads nothing from a third party. |
 
 - **Measuring.** `BUDGET_REPORT=1 go test -run TestBudget -count=1 -v

@@ -179,7 +179,7 @@
           {{range $index, $memory := .TopInjected}}
           <li>
             <span class="retrieval-memory-rank">{{add $index 1}}</span>
-            <div class="retrieval-memory-copy"><a href="/console/memories/{{$memory.ID}}" data-peek>{{$memory.Name}}</a><span>{{memKind $memory.Kind}}{{if $memory.Project}}<a href="/console/projects/{{$memory.Project}}" data-peek>{{$memory.Project}}</a>{{else}}global{{end}}</span></div>
+            <div class="retrieval-memory-copy"><a href="/console/memories/{{$memory.ID}}" data-peek>{{$memory.Name}}</a><span>{{memKindRow $memory.Kind}}{{if $memory.Project}}<a href="/console/projects/{{$memory.Project}}" data-peek>{{$memory.Project}}</a>{{else}}global{{end}}</span></div>
             <div class="retrieval-memory-metrics"><strong>{{$memory.Injects}}</strong><span>reached</span><strong>{{$memory.Sessions}}</strong><span>sessions</span></div>
           </li>
           {{end}}
@@ -198,7 +198,7 @@
           {{range .Stale}}
           <div class="retrieval-stale-row">
             <span class="retrieval-stale-mark"></span>
-            <div class="retrieval-memory-copy"><a href="/console/memories/{{.ID}}" data-peek>{{.Name}}</a><span>{{memKind .Kind}}{{if .Project}}<a href="/console/projects/{{.Project}}" data-peek>{{.Project}}</a>{{else}}global{{end}}{{with .Proposal}}<a class="retrieval-proposal" href="{{.Href}}" title="Waiting in the gardener: {{.Label}}">{{icon "sprout"}}proposal waiting</a>{{end}}</span></div>
+            <div class="retrieval-memory-copy"><a href="/console/memories/{{.ID}}" data-peek>{{.Name}}</a><span>{{memKindRow .Kind}}{{if .Project}}<a href="/console/projects/{{.Project}}" data-peek>{{.Project}}</a>{{else}}global{{end}}{{with .Proposal}}<a class="retrieval-proposal" href="{{.Href}}" title="Waiting in the gardener: {{.Label}}">{{icon "sprout"}}proposal waiting</a>{{end}}</span></div>
             <span class="retrieval-stale-when">updated {{agoTime .Updated}}</span>
           </div>
           {{end}}
@@ -287,7 +287,7 @@
         {{range .DeadWeight}}
         <div class="retrieval-stale-row">
           <span class="retrieval-stale-mark"></span>
-          <div class="retrieval-memory-copy"><a href="/console/memories/{{.ID}}" data-peek>{{.Name}}</a><span>{{memKind .Kind}}{{if .Project}}<a href="/console/projects/{{.Project}}" data-peek>{{.Project}}</a>{{else}}global{{end}}{{with .Proposal}}<a class="retrieval-proposal" href="{{.Href}}" title="Waiting in the gardener: {{.Label}}">{{icon "sprout"}}proposal waiting</a>{{end}}</span></div>
+          <div class="retrieval-memory-copy"><a href="/console/memories/{{.ID}}" data-peek>{{.Name}}</a><span>{{memKindRow .Kind}}{{if .Project}}<a href="/console/projects/{{.Project}}" data-peek>{{.Project}}</a>{{else}}global{{end}}{{with .Proposal}}<a class="retrieval-proposal" href="{{.Href}}" title="Waiting in the gardener: {{.Label}}">{{icon "sprout"}}proposal waiting</a>{{end}}</span></div>
           <div class="retrieval-memory-metrics"><strong>{{.Injects}}</strong><span>briefed</span></div>
           <span class="retrieval-stale-when">updated {{agoTime .Updated}}</span>
         </div>

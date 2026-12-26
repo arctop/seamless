@@ -349,6 +349,7 @@ var funcs = template.FuncMap{
 	"mayContain":     core.MayContainLine,
 	"isoPill":        isolationPill,
 	"memKind":        memKind,
+	"memKindRow":     memKindRow,
 	"evtTone":        evtTone,
 	"evtIcon":        evtIcon,
 	"evtSev":         evtSev,

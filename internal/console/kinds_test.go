@@ -89,6 +89,7 @@ func TestLibKindMarkupIsOnePart(t *testing.T) {
 	require.Equal(t, `<span class="mem-kind" data-memory-kind="gotcha" title="`+kindGloss("gotcha")+`">gotcha</span>`, string(memKind(core.KindGotcha)))
 	require.Equal(t, `<span class="mem-kind" data-memory-kind="&lt;b&gt;">&lt;b&gt;</span>`, string(memKind("<b>")), "a kind core does not know keeps its word, escaped")
 	require.Empty(t, memKind(""), "a memory with no kind draws nothing")
+	require.Equal(t, `<span class="mem-kind" data-memory-kind="gotcha">gotcha</span>`, string(memKindRow(core.KindGotcha)), "a dense list's row: the word and the dot, no tooltip")
 
 	db, mgr, mux := newConsoleWithFiles(t)
 	_, err := store.EnsureProject(t.Context(), db, "pay", "pay")

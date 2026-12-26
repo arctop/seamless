@@ -3510,16 +3510,19 @@
       var left = Math.floor((exp - now) / 1000);
       if (left <= 0) {
         var gone = Math.floor(-left / 60);
-        v.textContent = gone < 1 ? 'lapsed <age>' : gone < 60 ? 'lapsed ' + gone + 'm ago' :
+        var ago = gone < 1 ? 'lapsed <age>' : gone < 60 ? 'lapsed ' + gone + 'm ago' :
           gone < 1440 ? 'lapsed ' + Math.floor(gone / 60) + 'h ago' : 'lapsed ' + Math.floor(gone / 1440) + 'd ago';
+        if (v.textContent !== ago) v.textContent = ago;
         el.classList.add('lease-lapsed');
         el.classList.remove('lease-warn');
         return;
       }
       
       
-      if (left >= 3600) v.textContent = Math.floor(left / 3600) + 'h ' + Math.floor((left % 3600) / 60) + 'm left';
-      else v.textContent = left < 60 ? '<1m left' : Math.floor(left / 60) + 'm left';
+      
+      var words = left >= 3600 ? Math.floor(left / 3600) + 'h ' + Math.floor((left % 3600) / 60) + 'm left' :
+        left < 60 ? '<1m left' : Math.floor(left / 60) + 'm left';
+      if (v.textContent !== words) v.textContent = words;
       el.classList.remove('lease-lapsed');
       el.classList.toggle('lease-warn', left < 300);
     });
@@ -5253,16 +5256,19 @@
       var left = Math.floor((exp - now) / 1000);
       if (left <= 0) {
         var gone = Math.floor(-left / 60);
-        v.textContent = gone < 1 ? 'lapsed <age>' : gone < 60 ? 'lapsed ' + gone + 'm ago' :
+        var ago = gone < 1 ? 'lapsed <age>' : gone < 60 ? 'lapsed ' + gone + 'm ago' :
           gone < 1440 ? 'lapsed ' + Math.floor(gone / 60) + 'h ago' : 'lapsed ' + Math.floor(gone / 1440) + 'd ago';
+        if (v.textContent !== ago) v.textContent = ago;
         el.classList.add('lease-lapsed');
         el.classList.remove('lease-warn');
         return;
       }
       
       
-      if (left >= 3600) v.textContent = Math.floor(left / 3600) + 'h ' + Math.floor((left % 3600) / 60) + 'm left';
-      else v.textContent = left < 60 ? '<1m left' : Math.floor(left / 60) + 'm left';
+      
+      var words = left >= 3600 ? Math.floor(left / 3600) + 'h ' + Math.floor((left % 3600) / 60) + 'm left' :
+        left < 60 ? '<1m left' : Math.floor(left / 60) + 'm left';
+      if (v.textContent !== words) v.textContent = words;
       el.classList.remove('lease-lapsed');
       el.classList.toggle('lease-warn', left < 300);
     });

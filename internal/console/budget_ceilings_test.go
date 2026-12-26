@@ -35,25 +35,25 @@ const (
 	// The stylesheets the layout links, so every page loads them before it
 	// can paint. One file today; a stylesheet per screen would leave the
 	// core's share here.
-	budgetShellStylesheetBytes = 805_012
+	budgetShellStylesheetBytes = 803_297
 	// The scripts the layout links on every page (nine of them today), page
 	// scripts such as the sky's and the orrery's left out.
-	budgetShellScriptBytes = 267_427
+	budgetShellScriptBytes = 267_382
 	// The scripts the layout carries inline: sent again with every document,
 	// and never cached.
 	budgetShellInlineScriptBytes = 18_678
 	// Every .css file under static/.
-	budgetStylesheetBytes = 805_012
+	budgetStylesheetBytes = 803_297
 	// Every .js file under static/, the service worker and the page scripts
 	// included.
-	budgetScriptBytes = 507_550
+	budgetScriptBytes = 507_027
 	// The font files under static/ (.woff2, .woff, .ttf, .otf). They have a
 	// ceiling of their own and count in no other: a face is fetched once,
 	// when text first uses it, and a third of a megabyte that never changes
 	// would hide the stylesheet's and the scripts' growth.
 	budgetFontBytes = 358_772
 	// Everything else under static/: the favicon, a license text.
-	budgetOtherStaticBytes = 1_155
+	budgetOtherStaticBytes = 927
 )
 
 // The pages (TestBudgetPages). Each row is a screen's first response as
@@ -111,13 +111,13 @@ var budgetPages = []budgetPage{
 	{"memories", "/console/memories", 104_959, 1_143, 121_331, 1_307},
 	{"notes", "/console/notes", 96_429, 1_070, 114_520, 1_259},
 	{"search", "/console/search?q=deploy", 68_068, 682, 239_737, 2_713},
-	{"retrieval", "/console/retrieval", 86_129, 1_098, 175_917, 2_568},
+	{"retrieval", "/console/retrieval", 86_129, 1_098, 184_736, 2_568},
 	{"gardener", "/console/gardener", 61_862, 623, 61_864, 623},
 	{"mishaps", "/console/mishaps", 79_650, 959, 276_763, 3_926},
 	{"diary", "/console/diary?day={day}", 136_865, 1_708, 210_255, 2_807},
 	{"board", "/console/board", 124_451, 1_673, 171_278, 2_408},
 	{"locks", "/console/locks", 50_557, 471, 50_559, 471},
-	{"system", "/console/system", 76_842, 651, 76_855, 651},
+	{"system", "/console/system", 84_315, 1_121, 84_327, 1_121},
 	{"settings", "/console/settings", 87_539, 724, 87_541, 724},
 }
 
@@ -149,7 +149,7 @@ var budgetSmallType = map[string]int{
 	"8.5px":           2,
 	"9.5px":           3,
 	"9px":             21,
-	"var(--text-2xs)": 338,
+	"var(--text-2xs)": 337,
 }
 
 // Color (TestBudgetColorMix): color-mix() outside the token definitions, which
@@ -157,37 +157,22 @@ var budgetSmallType = map[string]int{
 // color token; a mix that is needed is defined once, as a token on :root.
 const (
 	// How many different color-mix() expressions the rules write.
-	budgetColorMixExpressions = 320
+	budgetColorMixExpressions = 318
 	// How many times the rules write one.
-	budgetColorMixUses = 542
+	budgetColorMixUses = 539
 )
 
 // budgetMotionLoops is the motion allowlist
 // (TestMotion_NothingLoopsUnlessItSaysWhy): each rule that may animate without
-// end, by its selector, and why. An idle console draws nothing, so a loop is
-// an exception, and this list only shrinks: it takes no new entry
-// (TestBudgetMotionLoopsOnlyShrink holds its length to budgetMotionLoopCount).
-var budgetMotionLoops = map[string]string{
-	// Loading indicators: they run only while something is in flight.
-	`body:has(.main[aria-busy="true"]) .nav-progress`: "a page load is in flight",
-	`.cmdk.loading .cmdk-input-row svg`:               "the palette is waiting on a search",
-	// Other screens' ambient loops, older than this rule. Each should become
-	// event-driven motion the way the Overview's did; none is on every page.
-	`.step.doing .dot`:    "project detail: the plan step in progress",
-	`.mom-cal-ember .ico`: "sessions: the momentum streak ember",
-	`.mom-cal-cell.today`: "sessions: today's momentum cell",
-	`.now-hot.on .ico`:    "now: the hot agent's icon",
-	`.area-head-halo`:     "project detail and retrieval: the area chart's newest point",
-	`.sess-state.live`:    "sessions: a live session's heartbeat",
-	`.ix-empty::after`:    "interactions: the empty stream listening",
-	`.ls-star`:            "login: the observatory's stars",
-	`.login-sky-svg`:      "login: the observatory's drift",
-	`.now-agent[data-fresh="hot"]::before, .now-agent[data-fresh="warm"]::before`: "now: light orbiting an agent mid-flight",
-	`.ix-empty .empty-ico::before, .ix-empty .empty-ico::after`:                   "interactions: the empty stream listening",
-}
+// end, by its selector, and why. It is empty since plan:console-next G10: what
+// a loop used to say (a live session, the step in progress, a hot agent,
+// today's cell, a page in flight) is a still mark now, a ring for an event, or
+// a bar that fills once and holds. An idle console draws nothing, so the list
+// takes no new entry (TestBudgetMotionLoopsOnlyShrink holds its length to
+// budgetMotionLoopCount).
+var budgetMotionLoops = map[string]string{}
 
 // budgetMotionLoopCount is how many entries budgetMotionLoops has. It is
 // written out so that an entry added to the list is a number raised here,
-// which a review sees: it only goes down, as the loops become motion that
-// plays once or answers an event.
-const budgetMotionLoopCount = 13
+// which a review sees: it only goes down, and it is down.
+const budgetMotionLoopCount = 0
