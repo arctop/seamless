@@ -44,6 +44,7 @@ var swapPages = map[string]bool{
 	"projects":      true,
 	"projectdetail": true,
 	"diary":         true,
+	"gardener":      true, // Review
 }
 
 // swapPath is an address a link may be swapped to, and the optional feature
@@ -64,6 +65,7 @@ var swapPaths = []swapPath{
 	{Path: "/console/projects"}, {Path: "/console/projects/*"},
 	{Path: "/console/diary", Feature: features.Diary},
 	{Path: "/console/sessions"}, {Path: "/console/sessions/*"},
+	{Path: "/console/gardener"}, {Path: "/console/gardener/*"},
 }
 
 // swapHeader marks the fetch of a view to swap in.

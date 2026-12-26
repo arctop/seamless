@@ -1,4 +1,4 @@
-(function () {
+SeamConsole.page('page-proposals.js', function (main, life) {
   // Under peer_auth: one passkey over the batch's hash. Begin and finish post
   // the selection with each step's content hash; the daemon reads each step
   // again and refuses a hash that moved.
@@ -23,8 +23,7 @@
       buttons.forEach(function (b) { b.disabled = true; });
       // A refresh must not redraw the panel under a ceremony; a new build's
       // reload already waits for one (passkey.js busy, build.js).
-      var held = window.SEAM_NO_LIVE_REFRESH;
-      window.SEAM_NO_LIVE_REFRESH = true;
+      var free = life.set('SEAM_NO_LIVE_REFRESH', true);
       say('Follow your browser\'s prompt.');
       var id = '';
       pk.post(form.getAttribute('data-passkey-begin'), params()).then(function (begun) {
@@ -34,17 +33,17 @@
         return pk.post(form.getAttribute('data-passkey-finish'), params({ id: id, response: JSON.stringify(pk.toJSON(cred)) }));
       }).then(function (done) {
         say(done.message || 'Approved.');
-        if (window.SeamConsole && window.SeamConsole.load) {
+        if (life.live()) {
           return window.SeamConsole.load(location.href, { history: 'replace', source: 'query' });
         }
       }).catch(function (err) {
         say(pk.refusal(err));
       }).finally(function () {
-        window.SEAM_NO_LIVE_REFRESH = held;
+        free();
         buttons.forEach(function (b) { b.disabled = false; });
       });
     });
   }
   enhance();
-  document.addEventListener('seam:content-updated', enhance);
-})();
+  life.on(document, 'seam:content-updated', enhance);
+});

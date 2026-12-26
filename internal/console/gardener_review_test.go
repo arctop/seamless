@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"os"
 	"regexp"
 	"strconv"
 	"strings"
@@ -443,18 +442,4 @@ func TestReview_HeadReaderAndBadge(t *testing.T) {
 	n, err := store.CountPendingProposals(f.ctx, f.db)
 	require.NoError(t, err)
 	require.Contains(t, page, `<span class="count" data-badge="tend" title="Proposals waiting for your review">`+strconv.Itoa(n)+`</span>`)
-}
-
-// The page script is one function, so the instant shell can wrap it in one
-// place: no statement stands outside it.
-func TestReview_PageScriptIsOneFunction(t *testing.T) {
-	src, err := os.ReadFile("static/page-gardener.js")
-	require.NoError(t, err)
-	code := regexp.MustCompile(`(?s)/\*.*?\*/`).ReplaceAllString(string(src), "")
-	code = strings.TrimSpace(code)
-	require.True(t, strings.HasPrefix(code, "(function () {"), code)
-	require.True(t, strings.HasSuffix(code, "})();"), code)
-	require.Equal(t, 1, strings.Count(code, "(function"))
-	require.NotContains(t, code, "addEventListener")
-	require.NotContains(t, code, "return;")
 }

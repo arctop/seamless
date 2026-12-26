@@ -14,7 +14,7 @@ import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { LIVE_PORT, LOCK_NAME, Refusal, checkDataDir, checkInside, checkPort, checkRecord, checkRoot, checkTarget, physical } from './guard.mjs';
-import { INSTANCES, WORKTREE, daemonEnv, down, featureSwitches, layout, parseFlags, readState, written } from './instances.mjs';
+import { INSTANCES, WORKTREE, daemonEnv, down, featureSwitches, layout, parseFlags, readState, statePath, up, written } from './instances.mjs';
 import { MODES, PAGES, fill, firstItem, jobFor } from './pages.mjs';
 import { address, checkJob, chromeArgs, parseArgs, resolveChrome, target } from './shot.mjs';
 import { judge, sweepFiles } from './sweep.mjs';
@@ -316,6 +316,20 @@ test('up refuses a data dir that is not empty, a root it already used, and a roo
   assert.equal(r.status, 2, r.stderr);
   assert.match(r.stderr, /inside the repository/);
   assert.equal(existsSync(inRepo), false);
+});
+
+test('up copies only from a root that was seeded and never served', async () => {
+  const from = scratch();
+  const root = path.join(scratch(), 'set');
+  await assert.rejects(up({ root, from, port: 18093 }), (err) => err instanceof Refusal && /fill the root with `seed` first/.test(err.message));
+  const instances = INSTANCES.map((spec, i) => layout(from, spec, 18093 + i, 'review-key'));
+  const record = { version: 1, root: from, bin: path.join(from, 'bin', 'seamlessd'), seeder: path.join(from, 'bin', 'demoseed'), build: { worktree: WORKTREE }, created_at: 'then', instances };
+  writeFileSync(statePath(from), JSON.stringify(record));
+  await assert.rejects(up({ root, from, port: 18093 }), (err) => err instanceof Refusal && /was never seeded there/.test(err.message));
+  for (const inst of instances) mkdirSync(inst.data, { recursive: true });
+  writeFileSync(path.join(instances[0].data, LOCK_NAME), '1');
+  await assert.rejects(up({ root, from, port: 18093 }), (err) => err instanceof Refusal && /instance A was served there/.test(err.message));
+  assert.equal(existsSync(root), false, 'nothing was written');
 });
 
 test('down signals no process that is not the daemon it started', async () => {

@@ -7,6 +7,8 @@
 //
 // --instances  the record instances.mjs wrote (A the owner's scale, D the Diary)
 // --out        where the batch (swap-walk.json) and the log (swap-walk.log) go
+// --slice i/n  one part of the walk: its jobs hold nothing for each other, so
+//              n parts may run at once, each with an --out of its own
 // The browser is shot.mjs's: SEAMLESS_REVIEW_CHROME, see README.md.
 //
 // Four parts, each printed as lines that start with ok or FAIL:
@@ -36,15 +38,19 @@ import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROUNDS = 20;
 const WARM = 10; // rounds before the first reading: the browser's own caches fill up over the first few
-const SETTLE_MS = 100; // the step's bar: a press to a settled frame, on localhost
+let SETTLE_MS = 100; // the step's bar: a press to a settled frame, on localhost, on a machine with nothing else to do (--settle)
 
 function args(argv) {
   const out = {};
   for (let i = 0; i < argv.length; i += 2) {
     const k = argv[i];
-    if (!['--instances', '--out'].includes(k) || argv[i + 1] === undefined) return null;
+    if (!['--instances', '--out', '--settle', '--slice'].includes(k) || argv[i + 1] === undefined) return null;
     out[k.slice(2)] = argv[i + 1];
   }
+  const part = /^([1-9]\d*)\/([1-9]\d*)$/.exec(out.slice ?? '1/1');
+  if (!part || Number(part[1]) > Number(part[2])) return null;
+  out.part = [Number(part[1]) - 1, Number(part[2])];
+  if (out.settle !== undefined && !/^[1-9]\d*$/.test(out.settle)) return null;
   return out.instances && out.out && path.isAbsolute(out.instances) && path.isAbsolute(out.out) ? out : null;
 }
 
@@ -72,13 +78,17 @@ const hop = (href) => [
 ];
 
 // A leak pair: from a screen to another and back, ROUNDS times. there and
-// back are steps; the counters are read after the first round and the last.
+// back are steps; the counters are read after the warm rounds, halfway and
+// after the last round.
 function leakSteps(title, there, back) {
   const steps = [mark, say(`'leaks: ' + ${JSON.stringify(title)}`)];
   for (let i = 0; i < WARM; i++) steps.push(...there, ...back);
   steps.push({ wait: 1300 }, { counters: 'first' });
-  for (let i = 0; i < ROUNDS; i++) steps.push(...there, ...back);
-  steps.push({ wait: 1300 }, { counters: 'last' }, check(`leaks: ${title}: the document was kept through every round`, KEPT));
+  for (const label of ['mid', 'last']) {
+    for (let i = 0; i < ROUNDS / 2; i++) steps.push(...there, ...back);
+    steps.push({ wait: 1300 }, { counters: label });
+  }
+  steps.push( check(`leaks: ${title}: the document was kept through every round`, KEPT));
   return steps;
 }
 const press = (href) => [seen, { click: nav(href), after: 0 }, landed];
@@ -107,7 +117,7 @@ function jobs(out) {
     { url: '/console/', name: 'timing', probe: true, wait: 1500, steps: round },
 
     // ---- leaks: each opted-in screen, in and out ------------------------------
-    ...['/console/now', '/console/plans', '/console/tasks', '/console/sessions', '/console/projects', '/console/diary'].map((to) => (
+    ...['/console/now', '/console/plans', '/console/tasks', '/console/sessions', '/console/projects', '/console/diary', '/console/gardener'].map((to) => (
       { url: '/console/', name: 'leaks ' + to, probe: true, wait: 1500, steps: leakSteps(`/console/ <-> ${to}`, open(to), press('/console/')) })),
     { url: '/console/now', name: 'leaks home', probe: true, wait: 1500, steps: leakSteps('/console/now <-> /console/', press('/console/'), press('/console/now')) },
     { url: '/console/projects', name: 'leaks project', probe: true, wait: 1500, steps: [
@@ -222,12 +232,13 @@ function jobs(out) {
 
 const a = args(process.argv.slice(2));
 if (!a) {
-  console.error('usage: node swap-walk.mjs --instances /abs/root/instances.json --out /abs/folder');
+  console.error('usage: node swap-walk.mjs --instances /abs/root/instances.json --out /abs/folder [--settle ms] [--slice i/n]');
   process.exit(2);
 }
+if (a.settle) SETTLE_MS = Number(a.settle);
 mkdirSync(a.out, { recursive: true });
 const batch = path.join(a.out, 'swap-walk.json');
-writeFileSync(batch, JSON.stringify(jobs(a.out), null, 1));
+writeFileSync(batch, JSON.stringify(jobs(a.out).filter((_, i) => i % a.part[1] === a.part[0]), null, 1));
 const run = spawnSync(process.execPath, [path.join(HERE, 'shot.mjs'), '--instances', a.instances, '--batch', batch], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 const log = (run.stdout || '') + (run.stderr || '');
 writeFileSync(path.join(a.out, 'swap-walk.log'), log);
@@ -242,8 +253,15 @@ writeFileSync(path.join(a.out, 'swap-walk.log'), log);
 // leak a swap could not do.
 const HELD = ['timeouts', 'intervals', 'observers', 'listeners', 'browserListeners', 'detached'];
 const WITH_THE_VIEW = ['timeouts', 'browserListeners', 'detached'];
+// Nodes outside the document are the browser's to collect when it likes: their
+// count wanders a little, and jumps by thousands when the browser keeps or
+// drops one parsed page more. A jump falls in one half of the rounds; a view
+// that is held is held every round. So nodes leak when both halves grew, each
+// by five a round or more, far under what one held view weighs.
+const A_ROUND = { detached: 5 };
 const said = [];
 let first = null;
+let mid = null;
 let title = '';
 for (const l of log.split('\n')) {
   if (l.startsWith('eval => "')) {
@@ -252,15 +270,22 @@ for (const l of log.split('\n')) {
     else if (text.startsWith('ok   ') || text.startsWith('FAIL ')) said.push(text);
   } else if (l.startsWith('counters first => ')) {
     first = JSON.parse(l.slice('counters first => '.length));
-  } else if (l.startsWith('counters last => ') && first) {
+  } else if (l.startsWith('counters mid => ')) {
+    mid = JSON.parse(l.slice('counters mid => '.length));
+  } else if (l.startsWith('counters last => ') && first && mid) {
     const last = JSON.parse(l.slice('counters last => '.length));
     const frames = last.frames - first.frames;
-    const leaked = (k) => (frames && WITH_THE_VIEW.includes(k) ? last[k] - first[k] >= ROUNDS : last[k] !== first[k]);
-    const moved = HELD.filter(leaked).map((k) => `${k} ${first[k]} -> ${last[k]}`);
+    const half = (ROUNDS / 2) * A_ROUND.detached;
+    const leaked = (k) => {
+      if (k === 'detached') return mid[k] - first[k] >= half && last[k] - mid[k] >= half;
+      return frames && WITH_THE_VIEW.includes(k) ? last[k] - first[k] >= ROUNDS : last[k] !== first[k];
+    };
+    const moved = HELD.filter(leaked).map((k) => `${k} ${first[k]} -> ${mid[k]} -> ${last[k]}`);
     const drift = HELD.filter((k) => last[k] !== first[k] && !leaked(k)).map((k) => `${k} ${first[k]} -> ${last[k]}`);
     const swapped = last.swaps - first.swaps === 2 * ROUNDS;
     said.push(`${moved.length || !swapped ? 'FAIL ' : 'ok   '}${title}: after ${ROUNDS} rounds (${last.swaps} swaps${swapped ? '' : ', the views were loaded, not swapped'}) ${moved.length ? moved.join(', ') : HELD.map((k) => `${k} ${last[k]}`).join(', ')}${drift.length ? ` (the stream carried ${frames} frame(s) between the readings and the view was redrawn: ${drift.join(', ')})` : ''}`);
     first = null;
+    mid = null;
   } else if (/ failed: /.test(l) || (/^errors on /.test(l) && !/^errors on \/console\/projects: error: Failed to load resource: the server responded with a status of 404/.test(l)) || /^FAILED /.test(l)) {
     said.push(l);
   }

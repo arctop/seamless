@@ -11,9 +11,11 @@
 // that map. The rows go in through the store, files, screening and events
 // calls the real surfaces use, each with its backdated time.
 //
-// Live claims carry three-hour leases, inside core.MaxClaimLease, so the live
-// sessions and the lapsed claim beside them hold for about two hours after
-// the seed; a claimless, blocked or gated task holds until someone moves it.
+// Live claims carry three-hour leases, inside core.MaxClaimLease, and the
+// console fleet's own claims, minutes long in its own seed, are lengthened to
+// match (fleetClaims), so the live sessions and the lapsed claim beside them
+// hold for about two hours after the seed; a claimless, blocked or gated task
+// holds until someone moves it.
 
 package demokit
 
@@ -198,7 +200,7 @@ type reviewSeeder struct {
 
 func (r *reviewSeeder) seed() error {
 	for _, step := range []func() error{
-		r.projects, r.liveSessions, r.opsSessions, r.memories, r.quiet,
+		r.projects, r.fleetClaims, r.liveSessions, r.opsSessions, r.memories, r.quiet,
 		r.offPlanTasks, r.plans, r.mishaps, r.mishapInsight, r.heldWrite, r.lockRequest, r.ledgerItem,
 	} {
 		if err := step(); err != nil {
@@ -399,6 +401,17 @@ const (
 	rLiveLapsed  = "live-lapsed"   // a storage step, and the lapsed off-plan claim
 	rRestricted  = "restricted"    // the restricted account's session that asked for the lock
 )
+
+// fleetClaims lengthens the leases the console fleet's seed leaves to run out
+// within a quarter of an hour: a review reads the same page an hour later, and
+// a claim that lapses under it is one more item on Home.
+func (r *reviewSeeder) fleetClaims() error { return r.s.lengthenClaims() }
+
+func (s *Seeder) lengthenClaims() error {
+	_, err := s.db.ExecContext(s.ctx, `UPDATE tasks SET lease_expires_at = ? WHERE lease_expires_at > ?`,
+		core.FormatTime(s.now.Add(2*time.Hour)), core.FormatTime(s.now))
+	return err
+}
 
 func (r *reviewSeeder) liveSessions() error {
 	for _, l := range []struct {

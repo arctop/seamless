@@ -120,4 +120,7 @@
     assert: assert, busy: busy, create: create, creationOptions: creationOptions, instance: instance, post: post, refusal: refusal,
     requestOptions: requestOptions, supported: supported, toJSON: toJSON, waitForRestart: waitForRestart
   };
+  // A library: it holds nothing for a view, so a page that links it can be
+  // swapped in and out (navigation.js). The standalone pages have no console.
+  if (window.SeamConsole && window.SeamConsole.page) window.SeamConsole.page('passkey.js', function () {});
 })();
