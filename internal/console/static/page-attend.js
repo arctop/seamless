@@ -1,0 +1,1 @@
+window.SeamAttend = (function (asked, src) { return function () { if (window.SeamAttention) { window.SeamAttention(); return; } if (asked) return; asked = true; var s = document.createElement('script'); s.src = src; s.onerror = function () { asked = false; }; document.head.appendChild(s); }; })(false, document.currentScript.getAttribute('data-attention'));

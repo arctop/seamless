@@ -289,7 +289,7 @@ func TestScreenEvents_ServedPagesNameTheirQuietGroupsOnMain(t *testing.T) {
 
 	// The shell's script is the same on every page.
 	script := func(body string) string {
-		return lvBetween(t, body, "  var n = 0;", "if (pill) pill.onclick = function () { apply(true); };")
+		return lvBetween(t, cspInlined(t, body), "  var n = 0;", "if (pill) pill.onclick = function () { apply(true); };")
 	}
 	locks, overview := get("/console/locks", false), get("/console/", false)
 	require.Equal(t, script(overview), script(locks), "the live script differs from page to page")

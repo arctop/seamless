@@ -48,7 +48,7 @@ func TestChToastsLinkWhatWaitsOnTheOwner(t *testing.T) {
 
 	// Served as written.
 	_, mux := newConsole(t)
-	page := getPeek(t, mux, "/console/").Body.String()
+	page := cspInlined(t, getPeek(t, mux, "/console/").Body.String())
 	for _, line := range want {
 		require.Contains(t, page, line)
 	}

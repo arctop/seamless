@@ -2593,6 +2593,27 @@ renders every image as a link to its address, never an `<img>`, and its
 sanitizer empties any `src` (`image.go`, whose tests hold both), so opening an
 item fetches nothing the text names.
 
+A page gets its script from a file, never from its template. Every console
+answer carries a Content-Security-Policy (`security.go`: `cspPolicy`, each
+directive with its reason; report-only for one release, three directives
+enforced) that runs script files of this origin alone: no inline block, no
+nonce, no hash, no `eval`, no `<style>` block, no event-handler attribute. A
+page's own code is `static/page-<name>.js` (`csp_pages.go` embeds every file
+of that name; add its route in `console.go`), linked with
+`<script src="{{static "page-<name>.js"}}"></script>` at the place where it
+must run: in the page's `scripts` block, or earlier when it must act before
+paint. A value the code needs travels as markup: a `data-` attribute on the
+element it works on (or on its own tag, read through `document.currentScript`),
+or a `<script type="application/json">` block, which a browser never runs. A
+branch of the template becomes a file the template links or does not. There
+is no nonce because a document's HTML is used again after it was served: the
+in-place loads and the live refresh morph a later answer into it, and the
+back-forward cache shows it again. Rules a script builds go into a constructed
+sheet (`sky.js`), and a style attribute is allowed (`style-src-attr`).
+`csp_test.go` holds the policy word for word, the headers on every answer, and
+the templates, the served pages and the scripts to it; a test that reads a
+script beside its markup reads the page through `cspInlined`.
+
 Chart color does one job per chart (`internal/console/charts_marks.go`). A
 series -- an agent -- wears a slot the caller picks once for the whole span it
 shows (`assignSlots`: the span's five busiest, in order), never its position
@@ -2880,7 +2901,7 @@ and only goes down.
 
 | Budget | Test | What it holds |
 | --- | --- | --- |
-| Static weight | `TestBudgetStaticWeight` | The bytes every page loads (the stylesheets and scripts the layout links, and its inline scripts), and the bytes under `static/` by kind: stylesheets, scripts, fonts, the rest. Fonts have a ceiling of their own and count in no other. |
+| Static weight | `TestBudgetStaticWeight` | The bytes every page loads (the stylesheets and scripts the layout links, its page scripts among them), and the bytes under `static/` by kind: stylesheets, scripts, fonts, the rest. Fonts have a ceiling of their own and count in no other. |
 | Page weight | `TestBudgetPages` | Each screen's first response, in bytes of HTML and in elements, over the review fixture (`demoseed -review`). The same rows hold the owner's scale (`demoseed -review -scale`), which takes too long to seed for the suite and is run by hand: `BUDGET_FIXTURE=scale go test -run TestBudgetPages -count=1 ./internal/console/`, when a step claims a win at scale and before a console release. |
 | Type size | `TestBudgetTypeSizes`, `TestType_*` | Text is 12px or larger and takes its size from the type scale (`var(--text-xs)` and up), which has eight: 12, 13, 14, 16, 22, 32, 36 and 52. No size is written out and none is under the floor; no template or script sets a font size. Weights are 400, 600 and 700, with 500 for Plex Mono and 560 for Fraunces. A label (a column head, an eyebrow) is the one text in capitals; a state, a kind or a control is a word in sentence case. Plex Mono is for ids, slugs, paths, commands and counts. |
 | Color | `TestBudgetColorMix` | `color-mix()` outside the token definitions (the custom properties `:root` and the themes define), as distinct expressions and as uses. A rule takes a color token; a mix that is needed is defined once, on `:root`. |

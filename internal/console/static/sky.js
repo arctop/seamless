@@ -33,21 +33,20 @@
   var stars = [], byId = {}, wedges = [], known = null, listed = [];
   var geo = { c: 300, core: 38, rim: 262 };
 
-  function sheet(id) {
-    var el = document.getElementById(id);
-    if (!el) {
-      el = document.createElement('style');
-      el.id = id;
-      document.head.appendChild(el);
-    }
-    return el;
+  /* The filter's and the light's rules are built here, so they go into
+     constructed sheets: the console's policy allows no style block
+     (security.go), and rules written through the CSSOM are not one. */
+  function sheet() {
+    var css = new CSSStyleSheet();
+    document.adoptedStyleSheets = document.adoptedStyleSheets.concat([css]);
+    return { css: css, text: '' };
   }
-  var filterSheet = sheet('sky-filter-state');
-  var lightSheet = sheet('sky-light-state');
+  var filterSheet = sheet();
+  var lightSheet = sheet();
   // A rewritten sheet is re-parsed and re-matched against the whole chart, so
   // unchanged rules are not written again: moving from star to star inside one
   // wedge used to rewrite the same light on every move.
-  function setSheet(el, text) { if (el.textContent !== text) el.textContent = text; }
+  function setSheet(el, text) { if (el.text !== text) { el.text = text; el.css.replaceSync(text); } }
 
   function sky() { return document.getElementById('sky'); }
   function part(sel) { var r = sky(); return r ? r.querySelector(sel) : null; }

@@ -21,7 +21,7 @@ func TestLayout_TheEventStreamLetsTheBackForwardCacheGo(t *testing.T) {
 	} {
 		src, err := templateFS.ReadFile(name)
 		require.NoError(t, err)
-		s := string(src)
+		s := cspInlined(t, string(src))
 		require.Equal(t, 1, strings.Count(s, "new EventSource("), "%s: one stream", name)
 		require.Contains(t, s, "function connect() {\n    if (streaming()) return;\n    if (es) es.close();\n    es = "+open, name)
 		require.Contains(t, s, "  function letGo() {\n    if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }\n    if (!es) return;\n    es.close(); es = null;", name)
@@ -36,7 +36,7 @@ func TestLayout_TheEventStreamLetsTheBackForwardCacheGo(t *testing.T) {
 func TestLayout_APeekKeepsTheClickedItemInPlace(t *testing.T) {
 	src, err := templateFS.ReadFile("templates/layout.html")
 	require.NoError(t, err)
-	s := string(src)
+	s := cspInlined(t, string(src))
 	keep := strings.Index(s, "var keep = p.hidden ? anchorOf(lastTrigger) : null;")
 	open := strings.Index(s, "s.classList.add('detail-open');\n      restore(keep);")
 	require.Positive(t, keep, "the clicked item's place is noted while the pane is still closed")

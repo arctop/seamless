@@ -323,6 +323,10 @@ function keyDesc(k) {
   return { key: ch, code: isLetter ? `Key${upper}` : '', vk: upper.charCodeAt(0), text: ch };
 }
 
+// What the console's report-only policy would have refused. The browser does not log such a report where this tool
+// reads errors, so each page says it itself; an enforced refusal is logged by the browser.
+const CSP_REPORTS = `addEventListener('securitypolicyviolation',(e)=>{if(e.disposition==='report')console.error('policy (report only) would refuse '+e.effectiveDirective+': '+e.blockedURI+' '+(e.sourceFile||'')+':'+e.lineNumber);});`;
+
 const METRICS_JS = `(() => {
   const nav = performance.getEntriesByType('navigation')[0] || {};
   const res = performance.getEntriesByType('resource');
@@ -448,7 +452,7 @@ async function runJob(browser, job, record) {
     await S('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: dpr, mobile });
     if (mobile) await S('Emulation.setTouchEmulationEnabled', { enabled: true });
     await S('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: theme }, ...(job.reducedMotion ? [{ name: 'prefers-reduced-motion', value: 'reduce' }] : [])] });
-    await S('Page.addScriptToEvaluateOnNewDocument', { source: `try{localStorage.setItem('seamless-theme',${JSON.stringify(theme)});${job.collapsed ? "localStorage.setItem('seamless-sidebar','collapsed');" : ''}window.confirm=()=>true;}catch(e){}` });
+    await S('Page.addScriptToEvaluateOnNewDocument', { source: `try{localStorage.setItem('seamless-theme',${JSON.stringify(theme)});${job.collapsed ? "localStorage.setItem('seamless-sidebar','collapsed');" : ''}window.confirm=()=>true;}catch(e){}${CSP_REPORTS}` });
     const goto = async (url) => {
       const full = target(base, url);
       entry.status = null;

@@ -561,7 +561,7 @@ func TestPvbPlans_SourceInWords(t *testing.T) {
 func TestPvbDossierReturnsToItsRow(t *testing.T) {
 	shared, err := templateFS.ReadFile("templates/plan_shared.html")
 	require.NoError(t, err)
-	js := string(shared)
+	js := cspInlined(t, string(shared))
 	require.Contains(t, js, `var row = box.closest('details.step');`)
 	require.Contains(t, js, `(scope && scope.getAttribute('data-return')) || (location.pathname + '?tab=tasks')`)
 	require.Contains(t, js, `encodeURIComponent(back + (row && row.id ? '#' + row.id : ''))`)

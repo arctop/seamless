@@ -963,6 +963,14 @@ validated against an open-redirect (an off-site or absolute candidate becomes
 <code>interactions.js</code>, <code>search.js</code>, <code>favicon.svg</code> and the rest under
 <code>/console/static/</code>) and the service worker at <code>/console/sw.js</code>. Everything else
 requires the key.</p>
+<p>Every answer, public or not, carries the same headers: <code>nosniff</code>, a refusal to
+be framed, no referrer, and the console's
+<a href="../../concepts/security/#outbound">Content-Security-Policy</a>. No page holds a
+script of its own: each links script files under <code>/console/static/</code>, and what
+a script needs from its page it reads from the page's markup. The policy
+names no host, so it is the same on <code>127.0.0.1</code>, behind a proxy and under a
+tailnet name. It reports only for one release, in the browser's own console,
+and is enforced from the next.</p>
 <p>A browser sends its cookies to every port of the same host, so a program that
 can open your browser on another local port receives the console cookie too.
 Today that adds nothing to what reading the key gives such a program. A

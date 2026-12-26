@@ -74,7 +74,7 @@ func TestSettingsPage(t *testing.T) {
 		req.Header.Set("Authorization", "Bearer "+testKey)
 		rr := do(mux, req)
 		require.Equal(t, http.StatusOK, rr.Code, s)
-		page := rr.Body.String()
+		page := cspInlined(t, rr.Body.String())
 		require.Contains(t, page, `class="settings-page" data-settings data-section="`+s+`"`)
 		require.Contains(t, page, `aria-label="Settings sections"`)
 		require.Contains(t, page, `window.SEAM_NO_LIVE_REFRESH = true`)

@@ -55,7 +55,7 @@ func TestNochatGardener_ComposerStylesAndScriptAreGone(t *testing.T) {
 
 	src, err := templateFS.ReadFile("templates/gardener.html")
 	require.NoError(t, err)
-	tpl := string(src)
+	tpl := cspInlined(t, string(src))
 	for _, gone := range []string{"req-form", "req-text", "split-form", "split-instruction", "enhanceGardener", "CanRequest", "SplitReq"} {
 		require.NotContains(t, tpl, gone)
 	}

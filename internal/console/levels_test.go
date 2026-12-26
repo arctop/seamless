@@ -740,9 +740,9 @@ func TestSidebar_NamesTheServer(t *testing.T) {
 
 	layout, err := templateFS.ReadFile("templates/layout.html")
 	require.NoError(t, err)
-	require.Contains(t, string(layout), "window.SeamTheme = { set: set, choice: choice, effective: effective };",
+	require.Contains(t, cspInlined(t, string(layout)), "window.SeamTheme = { set: set, choice: choice, effective: effective };",
 		"one theme setter, shared by the sidebar toggle and Settings > Experience")
-	require.Contains(t, string(layout), "'seam:theme'")
+	require.Contains(t, cspInlined(t, string(layout)), "'seam:theme'")
 }
 
 // The level POSTs ride the console's write guard: a cookie write must prove

@@ -90,6 +90,25 @@ The console adds nothing to this list. The daemon serves it whole: its pages,
 stylesheet, scripts and typefaces name no other host, and an image in text an
 agent wrote is shown as a link, fetched only if you click it.
 
+Every answer of the console also says so to the browser, in a
+`Content-Security-Policy` header: a page may run only the console's own script
+files (no script written into a page, no `eval`), use only its own stylesheet,
+typefaces and images, and send requests and forms only to the console itself.
+The console draws text that agents wrote in the same place where you approve
+access, warrants and devices. Its sanitizer keeps that text from becoming
+markup that runs, and the policy is the second line behind it: a script that
+got through is not one of the console's files, so the browser does not run it.
+
+For one release the policy **reports only**: it is sent as
+`Content-Security-Policy-Report-Only`, so the browser writes what it would
+have refused into its own console (the developer tools) and refuses nothing.
+No report is sent anywhere, not even to Seamless. Three rules are enforced
+already, because they forbid things the console has none of: nothing may show
+the console in a frame, and a page may hold no `<base>` and no plugin content.
+The release after enforces the whole policy. If your browser's console shows
+a Content-Security-Policy report on a Seamless page, with no browser extension
+at work on it, that is a bug worth [reporting](#report).
+
 Two things are outside Seamless's reach: what it puts in an agent's context
 travels to that agent's model provider with the rest of the conversation, and
 the agent's own client keeps its transcripts. Where text needs judgment - a

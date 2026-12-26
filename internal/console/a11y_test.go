@@ -428,7 +428,7 @@ func TestA11yDailyScreens(t *testing.T) {
 		require.NoError(t, err)
 		for _, want := range []string{`e.target.closest('#tabs [role="tab"]')`, "e.key === 'ArrowRight'", "e.key === 'ArrowLeft'",
 			"e.key === 'Home'", "e.key === 'End'", "if (e.key === ' ') { e.preventDefault(); tab.click(); return; }", "to.focus();"} {
-			require.Contains(t, string(source), want)
+			require.Contains(t, cspInlined(t, string(source)), want)
 		}
 	})
 

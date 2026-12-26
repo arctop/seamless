@@ -840,7 +840,7 @@ func TestNdOwnerNext(t *testing.T) {
 func TestNdSky_FoldsAndSitsBelowTheGrid(t *testing.T) {
 	c := ndNew(t, "advanced", config.Features{})
 	writeMemory(t, c.mgr, core.KindGotcha, "example-ops", "nd-star", "a star")
-	body := getHTMLBody(t, c.mux, "/console/")
+	body := cspInlined(t, getHTMLBody(t, c.mux, "/console/"))
 	require.Contains(t, body, `<button type="button" class="sky-fold" data-sky-fold aria-expanded="true" aria-controls="sky-body"`)
 	require.Contains(t, body, `<div class="sky-body" id="sky-body">`)
 	require.Less(t, strings.Index(body, `class="ov2-grid"`), strings.Index(body, `id="sky"`), "the sky is below the grid")

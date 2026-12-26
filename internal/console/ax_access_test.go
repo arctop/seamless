@@ -415,7 +415,7 @@ func TestAxRequestPageUsesThePasskeyScript(t *testing.T) {
 	f := newAccessFixture(t)
 	f.enrollPasskey(t)
 	id, _ := f.file(t)
-	page := axHTML(t, f.mux, "/console/access/"+id)
+	page := cspInlined(t, axHTML(t, f.mux, "/console/access/"+id))
 	require.Regexp(t, regexp.MustCompile(`<script src="/console/static/passkey\.js\?v=[0-9a-f]+"></script>`), page)
 	for _, copied := range []string{"function b64urlToBuf", "function bufToB64url", "function requestOptions", "parseRequestOptionsFromJSON"} {
 		require.NotContains(t, page, copied)

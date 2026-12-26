@@ -767,7 +767,7 @@ func TestUpdateBanner_DismissalIsPerBrowserByVersion(t *testing.T) {
 func TestLayout_ToastsANewRelease(t *testing.T) {
 	layout, err := templateFS.ReadFile("templates/layout.html")
 	require.NoError(t, err)
-	src := string(layout)
+	src := cspInlined(t, string(layout))
 	require.Contains(t, src, "if (k === 'update.available' && d.summary) tell({ text: d.summary });")
 	require.Contains(t, src, "if (k === 'memory.first_reuse' && d.summary) tell({ text: d.summary });")
 	require.Contains(t, src, "if (manual === true && toast && toast.hidden) tell({ text: 'Updated' });", "Updated takes no other line's place")

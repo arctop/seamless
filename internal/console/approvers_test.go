@@ -330,7 +330,7 @@ func TestApprovers_SaysEachPasskeyNeedsItsOwnAuthenticator(t *testing.T) {
 	req.Host = "localhost:8081"
 	rr := do(mux, req)
 	require.Equal(t, http.StatusOK, rr.Code)
-	body := rr.Body.String()
+	body := cspInlined(t, rr.Body.String())
 	require.Contains(t, body, "Each passkey needs its own authenticator")
 	require.Contains(t, body, `choose a different authenticator in your browser\'s prompt`)
 }

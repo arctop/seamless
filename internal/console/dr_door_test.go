@@ -285,7 +285,7 @@ func TestDrUnlockDoor_TerminalSteps(t *testing.T) {
 	// The script fills them from the begin's answer and waits in place.
 	src, err := templateFS.ReadFile("templates/unlock.html")
 	require.NoError(t, err)
-	js := string(src)
+	js := cspInlined(t, string(src))
 	for _, s := range []string{"begun.code", "begun.command", "begun.pending_until", "'data-copy', begun.command",
 		"window.SeamConsole.load(location.href", "seam:content-updated"} {
 		require.Contains(t, js, s)

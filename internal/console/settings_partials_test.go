@@ -23,7 +23,7 @@ func settingsPageSource(t *testing.T) string {
 		b.Write(src)
 		b.WriteByte('\n')
 	}
-	return b.String()
+	return cspInlined(t, b.String())
 }
 
 // Every partial render.go parses with the page exists and defines the

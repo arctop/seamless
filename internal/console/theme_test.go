@@ -102,7 +102,7 @@ func TestBrandClass_WordmarkRulesStayOnTheWordmark(t *testing.T) {
 	// match left the visible sidebar orb dark.
 	layout, err := templateFS.ReadFile("templates/layout.html")
 	require.NoError(t, err)
-	require.Contains(t, string(layout), `document.querySelectorAll('a.brand .dot')`)
+	require.Contains(t, cspInlined(t, string(layout)), `document.querySelectorAll('a.brand .dot')`)
 }
 
 // System (no stored choice) follows the OS: a page carries no data-theme until
@@ -157,7 +157,7 @@ func TestTheme_SystemFollowsTheOS(t *testing.T) {
 	for _, name := range []string{"layout.html", "login.html"} {
 		raw, err := templateFS.ReadFile("templates/" + name)
 		require.NoError(t, err)
-		src := string(raw)
+		src := cspInlined(t, string(raw))
 		require.Contains(t, src, `if(t==='dark'||t==='light')`, name)
 		require.NotContains(t, src, `||'dark'`, "%s: no default theme", name)
 		require.NotContains(t, src, `setAttribute('data-theme','dark')`, "%s: no forced dark", name)

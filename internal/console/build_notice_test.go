@@ -148,8 +148,8 @@ func TestBuild_NavigationComparesRevealsAndAnnounces(t *testing.T) {
 
 	layout, err := templateFS.ReadFile("templates/layout.html")
 	require.NoError(t, err)
-	require.Contains(t, string(layout), "window.SeamConsole.patchPage(doc, 'live')", "the live refresh morphs through patchPage, so its patch's head is compared")
-	require.Contains(t, string(layout), `es.addEventListener('build', function (ev) {
+	require.Contains(t, cspInlined(t, string(layout)), "window.SeamConsole.patchPage(doc, 'live')", "the live refresh morphs through patchPage, so its patch's head is compared")
+	require.Contains(t, cspInlined(t, string(layout)), `es.addEventListener('build', function (ev) {
       if (window.SeamConsole && window.SeamConsole.noticeBuild) window.SeamConsole.noticeBuild(ev.data);
     });`, "every stream the layout opens hands its build over, on every page")
 
@@ -227,7 +227,7 @@ func TestBuild_ReloadsOnceWhenNothingIsInProgress(t *testing.T) {
 	for _, e := range entries {
 		src, err := templateFS.ReadFile("templates/" + e.Name())
 		require.NoError(t, err)
-		require.Equal(t, held[e.Name()], strings.Contains(string(src), "window.SEAM_NO_BUILD_RELOAD = true;"), e.Name())
+		require.Equal(t, held[e.Name()], strings.Contains(cspInlined(t, string(src)), "window.SEAM_NO_BUILD_RELOAD = true;"), e.Name())
 	}
 }
 
@@ -250,7 +250,7 @@ func TestBuild_PasskeyCeremoniesHoldTheReload(t *testing.T) {
 func TestBuild_UpdatesSectionFollowsTheUpdate(t *testing.T) {
 	src, err := templateFS.ReadFile("templates/settings.html")
 	require.NoError(t, err)
-	page := string(src)
+	page := cspInlined(t, string(src))
 	for _, want := range []string{
 		"function applying() { return !!document.querySelector('#updates [data-update-applying]'); }",
 		"return window.SeamConsole.patchPage(doc, 'updates', res.headers.get('X-Seam-Build'));",

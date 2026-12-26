@@ -127,7 +127,7 @@ func TestSwReembedProgressFollowsThePass(t *testing.T) {
 
 	_, err = mgr.StartReembed(ctx)
 	require.NoError(t, err)
-	page := getHTMLBody(t, mux, "/console/settings?s=engine")
+	page := cspInlined(t, getHTMLBody(t, mux, "/console/settings?s=engine"))
 	require.Contains(t, page, `<div class="set-row eng-vectors" data-vectors-card data-reembed-running>`)
 	require.Contains(t, page, "re-embedding 0/1")
 	require.Contains(t, page, "The count follows the pass while this page is open.")

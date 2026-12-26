@@ -310,7 +310,7 @@ func TestPpBoardSwitcherLockedProject(t *testing.T) {
 func TestPpDossierOpenFullSkipsThePanel(t *testing.T) {
 	shared, err := templateFS.ReadFile("templates/plan_shared.html")
 	require.NoError(t, err)
-	js := string(shared)
+	js := cspInlined(t, string(shared))
 	at := strings.Index(js, `open.className = 'dossier-open';`)
 	require.GreaterOrEqual(t, at, 0)
 	require.Contains(t, js[at:at+200], `open.setAttribute('data-no-panel', '');`)

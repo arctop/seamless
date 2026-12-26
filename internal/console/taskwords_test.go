@@ -287,7 +287,7 @@ func TestRwShellLocalizesTimeTitles(t *testing.T) {
 func TestRwCopyInsideARowCancelsItsDefault(t *testing.T) {
 	layout, err := templateFS.ReadFile("templates/layout.html")
 	require.NoError(t, err)
-	src := string(layout)
+	src := cspInlined(t, string(layout))
 	at := strings.Index(src, ".copy-btn[data-copy]') : null;")
 	require.Greater(t, at, 0, "the shared copy handler")
 	handler := src[at : at+300]

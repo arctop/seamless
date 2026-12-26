@@ -63,6 +63,8 @@ A page counts as captured when its document answered the expected status (200;
 written. The command exits 1 when a page was not, so read `summary.txt` first.
 The `notfound` page always counts one console error: the browser logs the 404
 it was asked for.
+What the console's Content-Security-Policy would refuse counts as one too, while
+the policy only reports: `policy (report only) would refuse <directive>`.
 
 Options, passed as `REVIEW_ARGS='...'` to make or straight to `sweep.mjs`:
 
