@@ -151,6 +151,35 @@ func TestIndexSessionFTS_FindingsOnly(t *testing.T) {
 	require.False(t, found, "the no-summary sentinel must not be indexed")
 }
 
+// A session created with its findings (a seed, an import) is searchable from
+// the start, as one that gets them at its end is.
+func TestIndexSessionFTS_CreatedWithFindings(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	now := time.Now().UTC()
+	create := func(id, findings string) {
+		require.NoError(t, CreateSession(ctx, db, core.Session{
+			ID: id, Name: "cc/" + id, ProjectSlug: "seam", Status: core.SessionCompleted,
+			Findings: findings, CreatedAt: now, UpdatedAt: now,
+		}))
+	}
+	create("01WHOLE", "the watcher misses a rename across volumes")
+	create("01SILENT", core.FindingNoSummary)
+
+	hits, err := FTSSearch(ctx, db, "rename across volumes", []string{core.ItemKindSession}, nil, 5)
+	require.NoError(t, err)
+	require.Len(t, hits, 1)
+	require.Equal(t, "01WHOLE", hits[0].ItemID)
+	kind, project, title, _, _, body, found := ftsRow(t, db, "01WHOLE")
+	require.True(t, found)
+	require.Equal(t, core.ItemKindSession, kind)
+	require.Equal(t, "seam", project)
+	require.Equal(t, "cc/01WHOLE", title)
+	require.Equal(t, "the watcher misses a rename across volumes", body)
+	_, _, _, _, _, _, found = ftsRow(t, db, "01SILENT")
+	require.False(t, found, "the no-summary sentinel must not be indexed")
+}
+
 // Codex has no SessionEnd, so the Stop hook's targeted findings write is the
 // only path those sessions' findings ever take into the corpus.
 func TestIndexSessionFTS_AmbientFindingsPath(t *testing.T) {
