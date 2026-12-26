@@ -37,7 +37,7 @@ import { createWriteStream, existsSync, mkdirSync, mkdtempSync, readFileSync, st
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Refusal, checkPort, physical } from './guard.mjs';
+import { Refusal, checkInside, checkPort, physical } from './guard.mjs';
 import { describe, down, parseFlags, readState, running, statePath, up } from './instances.mjs';
 import { MODES, PAGES, fill, firstItem, jobFor } from './pages.mjs';
 import { resolveChrome } from './shot.mjs';
@@ -151,6 +151,16 @@ export function judge(page, job, entry) {
   return '';
 }
 
+// sweepFiles lists every file a sweep writes, or reads back, under dir. A root is swept more
+// than once (--keep), so each is held inside it again before each run.
+export function sweepFiles(dir, modes, pages) {
+  const files = ['pages.json', 'summary.json', 'summary.txt', 'jobs-probe.json', 'report-probe.json', 'log-probe.txt'];
+  for (const mode of modes) files.push(`jobs-${mode}.json`, `report-${mode}.json`, `log-${mode}.txt`);
+  for (const mode of Object.keys(MODES)) files.push(`result-${mode}.json`); // the summary reads every mode's
+  const shots = [[path.join(dir, 'probe'), modes.slice(0, 1), pages.slice(0, 1)], [dir, modes, pages]].flatMap(([to, ms, ps]) => ms.flatMap((mode) => ps.map((page) => jobFor(page, page.url, mode, to))));
+  return [...files.map((f) => path.join(dir, f)), ...shots.flatMap((job) => [job.out, job.full, job.metrics, job.text])];
+}
+
 function summarize(dir, state, extra) {
   const modes = {};
   for (const mode of Object.keys(MODES)) {
@@ -214,6 +224,7 @@ async function main(argv) {
   try {
     if (interrupted) throw new Error('interrupted');
     const dir = path.join(state.root, 'sweep');
+    checkInside(state.root, sweepFiles(dir, modes, pages));
     mkdirSync(dir, { recursive: true });
     const resolved = await resolve(pages, state);
     writeFileSync(path.join(dir, 'pages.json'), JSON.stringify(resolved.map(({ page, url }) => ({ name: page.name, on: page.on, url })), null, 1) + '\n');

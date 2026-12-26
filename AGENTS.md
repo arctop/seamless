@@ -2772,7 +2772,9 @@ submit button `data-confirm="<what happens>"` (and `data-confirm-label`, the
 armed button's word, "Confirm" when absent), and `shell.js` arms it on the
 first press and posts on the second. Without script the form posts on the
 first press, so a route behind a confirm must still be safe to call. No
-template calls `confirm()` (`TestSwNoNativeConfirm`).
+template calls `confirm()` (`TestSwNoNativeConfirm`). The second press posts
+only the form, address and fields the first one armed: a refresh that changes
+them disarms the button, so a row with a confirm carries a stable id.
 
 A decision follows one contract (`internal/console/follow.go`). One that can
 be taken back takes no confirm: its handler names what was decided in the
@@ -2787,9 +2789,17 @@ a decision can be taken back is its domain's judgement, never the console's
 the holder and nothing claims for a session again). After a decision the
 focus goes to the row that took the decided row's place, never to `body`
 (`library.js`), and a decision key acts only on the row in focus
-(`rowHasFocus`). There is one toast, `SeamConsole.flash(message, tone,
-action)`: no script under `static/` writes `#live-toast` itself
-(`decide_contract_test.go`).
+(`rowHasFocus`). There is one toast and one owner of it, `navigation.js`: an
+owner's act calls `SeamConsole.flash(message, tone, action)`, which shows at
+once, and an event calls `SeamConsole.tell({text, href, label})`, which waits
+while a toast is up, so it never takes an Undo away. No other script and no
+template writes `#live-toast` (`decide_contract_test.go`,
+`toast_owner_test.go`).
+
+A live morph moves a keyed element that changed its place and never builds it
+again (`morph_moves_test.go`): what is typed in it, open in it or in focus goes
+along. So an id names one thing for as long as it is on the page, and a
+question that changed gets a new one.
 
 
 An item link reads in place: a plain click on a link to a memory, note, task,

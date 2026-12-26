@@ -115,7 +115,7 @@
   /* ---- Toasts ----------------------------------------------------------------- */
 
   // One toast a kind, one after the other, in the page's own toast
-  // (layout.html, seam:ask). It waits for the page to be in sight and for the
+  // (navigation.js, tell). It waits for the page to be in sight and for the
   // toast that is up: Undo must not be lost to news. A kind that has nothing
   // left waiting by then is not said.
   var due = [];
@@ -126,7 +126,7 @@
     due = due.filter(function (kind) { return shell.news[0].needs[kind] > 0; });
     if (!due.length) return;
     if (!document.querySelector('#live-toast:not([hidden])')) {
-      document.dispatchEvent(new CustomEvent('seam:ask', { detail: ASKS[due.shift()] }));
+      shell.tell(ASKS[due.shift()]);
     }
     next = setTimeout(toasts, 1000);
   }
@@ -226,11 +226,11 @@
     Object.keys(notes).forEach(function (kind) { notes[kind].close(); });
     notes = {};
   }
-  // The screen that acts opens in this tab, unless a field here holds words
-  // not sent yet: then it opens in one of its own.
+  // The screen that acts opens in this tab, unless a field here, or in the
+  // reading panel, holds words not sent yet: then it opens in one of its own.
   function act(href) {
     if (location.pathname === href) return;
-    var typed = Array.prototype.some.call(document.querySelectorAll('.main textarea, .main input'), function (field) {
+    var typed = Array.prototype.some.call(document.querySelectorAll(':is(.main, #read-panel) :is(textarea, input)'), function (field) {
       return field.value !== field.defaultValue;
     });
     if (typed) window.open(href);
@@ -272,7 +272,11 @@
 
   /* ---- In and out of sight --------------------------------------------------- */
 
+  // A page goes out of sight after its pagehide, and must not ask for the lock
+  // again then: with one, the browser does not keep it for Back.
+  var left = false;
   function sight() {
+    if (left) return;
     row();
     if (document.hidden) { stand(); return; }
     leave();
@@ -280,8 +284,8 @@
     toasts();
   }
   document.addEventListener('visibilitychange', sight);
-  window.addEventListener('pagehide', leave);
-  window.addEventListener('pageshow', function (event) { if (event.persisted) sight(); });
+  window.addEventListener('pagehide', function () { left = true; leave(); });
+  window.addEventListener('pageshow', function (event) { left = false; if (event.persisted) sight(); });
   window.SeamAttention = attention;
   attention();
   sight();

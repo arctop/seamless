@@ -272,8 +272,10 @@
     var ta = document.createElement('textarea');
     ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.top = '-1000px';
     document.body.appendChild(ta); ta.select();
-    try { document.execCommand('copy'); } catch (e) {}
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) {}
     document.body.removeChild(ta);
+    return ok;
   }
   document.addEventListener('click', function (e) {
     var btn = e.target.closest ? e.target.closest('.copy-btn[data-copy]') : null;
@@ -281,8 +283,8 @@
     e.preventDefault();
     var text = btn.getAttribute('data-copy');
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(function () { flash(btn); }, function () { fallbackCopy(text); flash(btn); });
-    } else { fallbackCopy(text); flash(btn); }
+      navigator.clipboard.writeText(text).then(function () { flash(btn); }, function () { if (fallbackCopy(text)) flash(btn); });
+    } else if (fallbackCopy(text)) { flash(btn); }
   });
 
   function hintAt(el) { return el && el.closest ? el.closest('.hint') : null; }

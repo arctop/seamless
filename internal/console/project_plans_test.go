@@ -355,7 +355,7 @@ func TestProjectWorkspace_FoldsDoneRunsAndCompletedPlans(t *testing.T) {
 	seed("older", "wrapped up", core.TaskDone)
 
 	body := getHTMLBody(t, mux, "/console/projects/seamless?tab=tasks")
-	require.Contains(t, body, `<details class="step-run" id="run-`, "three closed steps fold away")
+	require.Contains(t, body, `<details class="step-run" id="run-plan-`, "three closed steps fold away, under an id of the card's and the column's: the fold stays open when its first step changes")
 	require.Contains(t, body, "3 completed steps")
 	require.Contains(t, body, first, "the folded rows are still rendered inside")
 	require.Less(t, strings.Index(body, open), strings.Index(body, `<details class="step-run"`),

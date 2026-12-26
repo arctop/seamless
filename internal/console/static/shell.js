@@ -884,11 +884,20 @@
   // (navigation.js) and a form's own listeners never see an unconfirmed post.
   // Without script the form posts on the first press, so a route behind a
   // confirm must still be safe to call.
-  var armedBtn = null, armedNote = null, armedLabel = '', armedTimer = 0;
+  // A refresh may put the button in another row, so what is armed is its form
+  // with that address and those fields (aimOf): the second press posts that or
+  // nothing, and a refresh that changed it disarms the button.
+  var armedBtn = null, armedNote = null, armedLabel = '', armedTimer = 0, armedForm = null, armedAim = '';
+  function aimOf(btn) {
+    return JSON.stringify([btn.form && btn.form.action, btn.getAttribute('formaction'), btn.value, btn.form ? formValues(btn.form) : 0]);
+  }
+  function stillArmed() {
+    return armedBtn.isConnected && armedBtn.hasAttribute('data-armed') && armedBtn.form === armedForm && aimOf(armedBtn) === armedAim;
+  }
   function disarm() {
     if (!armedBtn) return;
     clearTimeout(armedTimer);
-    armedBtn.innerHTML = armedLabel;
+    if (armedBtn.hasAttribute('data-armed')) armedBtn.innerHTML = armedLabel;
     armedBtn.removeAttribute('data-armed');
     armedBtn.removeAttribute('aria-describedby');
     if (armedNote && armedNote.parentNode) armedNote.parentNode.removeChild(armedNote);
@@ -907,17 +916,23 @@
     btn.insertAdjacentElement('afterend', note);
     btn.setAttribute('aria-describedby', note.id);
     armedBtn = btn;
+    armedForm = btn.form;
+    armedAim = aimOf(btn);
     armedNote = note;
     armedTimer = setTimeout(disarm, 6000);
   }
   document.addEventListener('submit', function (e) {
     var btn = e.submitter;
     if (!btn || !btn.hasAttribute || !btn.hasAttribute('data-confirm')) return;
-    if (btn === armedBtn) { disarm(); return; }
+    var armed = btn === armedBtn;
+    var same = armed && stillArmed();
+    if (armed) disarm();
+    if (same) return;
     e.preventDefault();
     e.stopPropagation();
-    arm(btn);
+    if (!armed) arm(btn);
   }, true);
+  document.addEventListener('seam:content-updated', function () { if (armedBtn && !stillArmed()) disarm(); });
   document.addEventListener('click', function (e) {
     if (!armedBtn) return;
     var hit = e.target && e.target.closest ? e.target.closest('button[data-armed]') : null;
@@ -1221,7 +1236,7 @@
     });
     var form = liveForm(save.form);
     if (d.ok) {
-      say(save.words(save.to), 'ok', save.undoing ? null : {
+      if (!d.undrawn) say(save.words(save.to), 'ok', save.undoing ? null : {
         label: 'Undo', run: function () { replay(save, save.to, save.from, true); }
       });
     } else {
@@ -1443,12 +1458,14 @@
     paint();
   }
 
+  // With no row in focus: the task the panel shows, else the one whose page
+  // this is. A plan lists many tasks and is none of them.
   function focusedChip() {
     var at = document.activeElement;
     var row = at && at.closest ? at.closest(ROW) : null;
     if (row) return row.querySelector(CHIP);
-    if (window.SeamPanel && window.SeamPanel.isOpen()) return document.querySelector('#read-panel ' + CHIP);
-    return document.querySelector('.item-page ' + CHIP);
+    var open = window.SeamPanel && window.SeamPanel.isOpen();
+    return document.querySelector((open ? '#read-panel-body:not([aria-busy]) > [data-work-row] ' : '.item-page[data-item="task"] ') + CHIP);
   }
   // copyFocused presses the focused row's chip; false when no task is in focus.
   function copyFocused() {

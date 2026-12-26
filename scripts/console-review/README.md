@@ -124,7 +124,9 @@ A root is used once. `up` refuses, before it builds or writes anything:
   default), and a port something already listens on;
 - a root inside the repository, a root at or below a Seamless data dir, a home
   folder, and a root it has used before;
-- a data dir that resolves outside the root (a link out of it counts);
+- a data dir, or any other file it writes, that resolves outside the root (a
+  link out of it counts, one that leads to nothing yet too), and a config or a
+  log that is there already: `up` makes its files new and writes over none;
 - a data dir that holds a daemon's lock (`seamlessd.lock`: a daemon never
   deletes it, so it marks a dir that is or was served);
 - a data dir that is not empty.
@@ -132,7 +134,9 @@ A root is used once. `up` refuses, before it builds or writes anything:
 `down` signals only the process ids `up` recorded, and each one only while it
 is still that daemon: the root's own binary, serving, and named by the lock in
 that instance's data dir. A process id the system has since reused is left
-alone.
+alone. The record itself is read with care, by `down`, `status` and a later
+sweep of the same root: one that names another root, a binary or a data dir
+outside its own, or an address the tool would not open, is refused.
 
 ## The browser tool
 
@@ -158,7 +162,17 @@ evaluation and element captures before the shot. `--batch` runs many pages in
 one browser. A mistyped option is refused, not ignored.
 
 It opens only this computer's loopback addresses, never port 8081, and never
-`/console/events`.
+`/console/events`. That holds for the address you give, before anything
+starts, and inside the browser for wherever a redirect, a link or a step
+leads: a document outside these rules is stopped before it is asked for, and
+the job fails and says where it was led. For port 8081 the browser has no
+address at all, so nothing on a page reaches it either.
+
+The tool talks to the browser over a pipe that only the two of them hold
+(`--remote-debugging-pipe`), and so does the sweep, which runs it. There is no
+debugging port: any process on the computer could attach to one with no
+credential, for as long as a sweep runs, and read this account's files through
+the browser. Never start a review's browser with `--remote-debugging-port`.
 
 "Since you caught up" on the Overview, and the **new** marks on Plans, a
 project's tab and Tasks, count from one stamp the server keeps, which only
@@ -304,4 +318,5 @@ node --test --test-timeout=120000 scripts/console-review/review.test.mjs
 
 Always with the file named and a timeout. They start no browser and no daemon
 and build nothing; they hold the refusals above, the clean environment, the
-job list and the tool's option checks.
+job list, the tool's option checks and, with a stand-in for the browser, the
+pipe and what a page gets that leads outside the rules.

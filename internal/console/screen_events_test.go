@@ -316,7 +316,7 @@ func TestScreenEvents_TheLiveScriptSkipsQuietGroups(t *testing.T) {
 	lvInOrder(t, onmessage,
 		"var d = JSON.parse(ev.data), k = d.kind;",
 		"document.dispatchEvent(new CustomEvent('seam:event', { detail: d }));", // every event still reaches the ambient layer
-		"if (Object.prototype.hasOwnProperty.call(ASKS, k)) askToast(ASKS[k]);", // and its toast
+		"if (Object.prototype.hasOwnProperty.call(ASKS, k)) tell(ASKS[k]);",     // and its toast
 		"if (window.SEAM_NO_LIVE_REFRESH) return;",
 		"if (watch && !watch.shows(d)) return;",
 		"n++; schedule();")

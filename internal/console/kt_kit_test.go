@@ -544,7 +544,7 @@ func TestKtAutosave_PostsThroughTheSharedPath(t *testing.T) {
 	require.Contains(t, nav, "history: autosave ? 'replace' : 'push', source: 'mutation', outcome: outcome",
 		"the post stays on load(): X-Seam-Follow and the follow GET")
 	require.Contains(t, nav, "document.dispatchEvent(new CustomEvent('seam:submitted', {")
-	require.Contains(t, nav, "detail: { form: form, ok: landed === true && !outcome.error, error: outcome.error || '' }")
+	require.Contains(t, nav, "detail: { form: form, ok: landed === true && !outcome.error, error: outcome.error || '', undrawn: !!outcome.undrawn }")
 	require.Contains(t, nav, "outcome.error = finalURL.searchParams.get('error') || '';",
 		"a save the server refused (?error=) is a failed one")
 
@@ -561,14 +561,14 @@ func TestKtAutosave_PostsThroughTheSharedPath(t *testing.T) {
 // stays while the pointer or focus is on it and goes soon after focus leaves.
 func TestKtFlash_ActionButton(t *testing.T) {
 	nav := string(navigationJS)
-	require.Contains(t, nav, "function flash(message, tone, action) {")
+	require.Contains(t, nav, "function flash(message, tone, action, event) {")
 	require.Contains(t, nav, "if (action && action.label && typeof action.run === 'function') {", "the action is optional")
 	require.Contains(t, nav, "button.type = 'button';")
 	require.Contains(t, nav, "button.className = 'toast-action';")
 	require.Contains(t, nav, "button.textContent = action.label;", "the label is text, never markup")
 	require.Contains(t, nav, "if (toast.matches(':hover, :focus-within')) { holdToast(toast, TOAST_LINGER_MS); return; }")
 	require.Contains(t, nav, "toast.addEventListener('focusout', function (event) {")
-	require.Contains(t, nav, "holdToast(toast, button ? ACTION_MS : TOAST_MS);")
+	require.Contains(t, nav, "holdToast(toast, button || (event && event.href) ? ACTION_MS : TOAST_MS);")
 	require.Contains(t, nav, "flash: flash,")
 	// The toast element is layout.html's, unchanged: role=status, polite.
 	layout, err := templateFS.ReadFile("templates/layout.html")

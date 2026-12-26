@@ -18,7 +18,9 @@
 //   --on     A|D|B|E                        the instance of that record to open (default A)
 //   --base   http://127.0.0.1:8093          or name an instance by hand: its address ...
 //   --key    <its key>                      ... and its key. Port 8081 and hosts other than this computer's
-//                                           loopback are refused.
+//                                           loopback are refused. The browser is held to the same: wherever a
+//                                           redirect, a page or a step leads, it opens no document outside these
+//                                           rules (the job then fails and says so), and nothing on port 8081.
 // What to capture (flags, or keys of a batch job):
 //   --url    /console/...                   path to open
 //   --out    /abs/file.png                  screenshot of the viewport after the steps
@@ -60,7 +62,7 @@ import { accessSync, constants, existsSync, mkdirSync, mkdtempSync, readFileSync
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Refusal, checkTarget } from './guard.mjs';
+import { LIVE_PORT, Refusal, checkTarget } from './guard.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -76,6 +78,7 @@ const JOB_OPTIONS = {
 const RUN_OPTIONS = { chrome: 'string', instances: 'string', batch: 'string', report: 'string' };
 const STEP_KINDS = ['click', 'hover', 'focus', 'type', 'key', 'keys', 'press', 'wait', 'eval', 'scroll', 'goto', 'shot', 'shotEl'];
 const LOAD_TIMEOUT_MS = 20000;
+const START_TIMEOUT_MS = 10000;
 
 // parseArgs reads the command line into the run's options and one job.
 export function parseArgs(argv) {
@@ -208,11 +211,17 @@ export function resolveChrome(given, env = process.env) {
 // software rendering where there is no GPU, which a headless shell otherwise
 // refuses or will refuse; the tool opens only this computer's own pages
 // (guard.mjs), which is the trusted content that flag is meant for.
+// The tool drives the browser over a pipe it alone holds, never over a
+// debugging port: any process on the computer could attach to a port, with no
+// credential, and read this account's files through the browser.
+// --host-resolver-rules leaves the live port with no address, for every kind
+// of request and whatever leads there.
 export function chromeArgs(binary, profile) {
   const shell = path.basename(binary).startsWith('chrome-headless-shell');
   return [
     ...(shell ? [] : ['--headless=new']),
-    '--remote-debugging-port=0', `--user-data-dir=${profile}`,
+    '--remote-debugging-pipe', `--user-data-dir=${profile}`,
+    `--host-resolver-rules=MAP *:${LIVE_PORT} ~NOTFOUND`,
     '--no-first-run', '--no-default-browser-check', '--hide-scrollbars',
     '--disable-background-networking', '--disable-component-update', '--disable-sync',
     '--enable-unsafe-swiftshader',
@@ -236,24 +245,24 @@ const FONT_CSS = [
 
 async function launch(binary) {
   const profile = mkdtempSync(path.join(tmpdir(), 'cdp-shot-'));
-  const proc = spawn(binary, chromeArgs(binary, profile), { stdio: 'ignore' });
-  let spawnError = null;
-  proc.once('error', (e) => { spawnError = e; });
-  const portFile = path.join(profile, 'DevToolsActivePort');
-  for (let i = 0; i < 100 && !existsSync(portFile) && !spawnError && proc.exitCode === null; i++) await sleep(100);
-  if (!existsSync(portFile)) {
-    try { proc.kill(); } catch (e) { /* gone */ }
-    try { rmSync(profile, { recursive: true, force: true }); } catch (e) { /* leave it */ }
-    throw new Error(`the browser did not start (${binary})${spawnError ? `: ${spawnError.message}` : ''}`);
-  }
-  const [port, wsPath] = readFileSync(portFile, 'utf8').trim().split('\n');
-  const ws = new WebSocket(`ws://127.0.0.1:${port}${wsPath}`);
-  await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
+  // The browser reads commands on its descriptor 3 and answers on 4, one JSON
+  // message after the other, each ended by a zero byte.
+  const proc = spawn(binary, chromeArgs(binary, profile), { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
+  const [toBrowser, fromBrowser] = [proc.stdio[3], proc.stdio[4]];
   let id = 0;
   const pending = new Map();
   const listeners = new Set();
-  ws.onmessage = (ev) => {
-    const m = JSON.parse(ev.data);
+  let gone = null; // why the browser no longer answers
+  const lost = (why) => {
+    gone = gone || new Error(why);
+    for (const { rej } of pending.values()) rej(gone);
+    pending.clear();
+  };
+  proc.once('error', (e) => lost(e.message));
+  proc.once('exit', (code, signal) => lost(`the browser ended (${signal || `exit ${code}`})`));
+  toBrowser.on('error', (e) => lost(`the browser's pipe closed: ${e.message}`));
+  const take = (text) => {
+    const m = JSON.parse(text);
     if (m.id && pending.has(m.id)) {
       const { res, rej } = pending.get(m.id);
       pending.delete(m.id);
@@ -262,10 +271,19 @@ async function launch(binary) {
       for (const l of listeners) l(m);
     }
   };
+  let parts = []; // the message under way: a capture comes in many chunks
+  fromBrowser.on('data', (chunk) => {
+    for (let end; (end = chunk.indexOf(0)) >= 0; chunk = chunk.subarray(end + 1)) {
+      take(Buffer.concat([...parts, chunk.subarray(0, end)]).toString('utf8'));
+      parts = [];
+    }
+    if (chunk.length) parts.push(chunk);
+  });
   const send = (method, params = {}, sessionId) => new Promise((res, rej) => {
+    if (gone) { rej(gone); return; }
     const mid = ++id;
     pending.set(mid, { res, rej });
-    ws.send(JSON.stringify({ id: mid, method, params, sessionId }));
+    toBrowser.write(JSON.stringify({ id: mid, method, params, sessionId }) + '\0');
   });
   let closed = false;
   const close = async () => {
@@ -280,6 +298,13 @@ async function launch(binary) {
   const killNow = () => { try { proc.kill('SIGKILL'); } catch (e) { /* gone */ } try { rmSync(profile, { recursive: true, force: true }); } catch (e) { /* leave it */ } };
   process.once('exit', () => { if (!closed) killNow(); });
   for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(sig, () => { killNow(); process.exit(130); });
+  try {
+    await Promise.race([send('Browser.getVersion'), sleep(START_TIMEOUT_MS).then(() => { throw new Error(`no answer in ${START_TIMEOUT_MS / 1000} s`); })]);
+  } catch (e) {
+    closed = true;
+    killNow();
+    throw new Error(`the browser did not start (${binary}): ${e.message}`);
+  }
   return { send, listeners, close, pid: proc.pid };
 }
 
@@ -383,6 +408,18 @@ async function runJob(browser, job, record) {
     if (m.method === 'Network.requestWillBeSent' && /^https?:/.test(m.params.request.url)) asked.add(new URL(m.params.request.url).origin);
     if (m.method === 'Fetch.requestPaused') {
       const { requestId, request } = m.params;
+      if (m.params.resourceType === 'Document') {
+        // A document is opened only where a job may point: a redirect, a link
+        // or a script that leads anywhere else is stopped here.
+        try {
+          if (/^https?:/.test(request.url)) checkTarget(request.url, 'the page led to');
+          send('Fetch.continueRequest', { requestId }, sessionId).catch(() => {});
+        } catch (e) {
+          entry.refused = e.message;
+          send('Fetch.failRequest', { requestId, errorReason: 'BlockedByClient' }, sessionId).catch(() => {});
+        }
+        return;
+      }
       const cors = [{ name: 'Access-Control-Allow-Origin', value: '*' }];
       if (fonts === 'block') { send('Fetch.failRequest', { requestId, errorReason: 'ConnectionRefused' }, sessionId).catch(() => {}); return; }
       if (request.url.startsWith('https://fonts.googleapis.com/')) {
@@ -403,7 +440,7 @@ async function runJob(browser, job, record) {
   try {
     await S('Page.enable'); await S('Runtime.enable'); await S('Log.enable'); await S('Network.enable');
     mainFrame = (await S('Page.getFrameTree')).frameTree.frame.id;
-    if (fonts !== 'raw') await S('Fetch.enable', { patterns: [{ urlPattern: 'https://fonts.googleapis.com/*' }, { urlPattern: 'https://fonts.gstatic.com/*' }] });
+    await S('Fetch.enable', { patterns: [{ urlPattern: '*', resourceType: 'Document' }, ...(fonts === 'raw' ? [] : [{ urlPattern: 'https://fonts.googleapis.com/*' }, { urlPattern: 'https://fonts.gstatic.com/*' }])] });
     // One browser runs every job, and a cookie is kept per host, not per port: set this job's own, or
     // clear the last job's so a --noauth page is really signed out.
     if (cookie) await S('Network.setCookie', { name: 'seamless_console', value: cookie, url: base });
@@ -417,7 +454,7 @@ async function runJob(browser, job, record) {
       entry.status = null;
       const done = new Promise((res) => { loaded = res; });
       const nav = await S('Page.navigate', { url: full });
-      if (nav.errorText) { loaded = null; throw new Error(`${full} did not open: ${nav.errorText}`); }
+      if (nav.errorText) { loaded = null; throw new Error(entry.refused || `${full} did not open: ${nav.errorText}`); }
       const fired = await Promise.race([done.then(() => true), sleep(LOAD_TIMEOUT_MS).then(() => false)]);
       loaded = null;
       if (!fired) {
@@ -493,6 +530,7 @@ async function runJob(browser, job, record) {
       await shot(job.full);
     }
     if (errors.length) console.log(`errors on ${job.url}: ${errors.slice(0, 5).join(' | ')}`);
+    if (entry.refused) throw new Error(entry.refused);
     entry.pageErrors = errors.length;
     entry.otherOrigins = otherOrigins();
     return entry;
@@ -503,7 +541,7 @@ async function runJob(browser, job, record) {
 }
 
 async function main(argv) {
-  if (Number(process.versions.node.split('.')[0]) < 22) throw new Refusal(`Node 22 or later is needed (this is ${process.versions.node}): the tool uses Node's own WebSocket`);
+  if (Number(process.versions.node.split('.')[0]) < 22) throw new Refusal(`Node 22 or later is needed (this is ${process.versions.node}): nothing older was tried`);
   const { run, job } = parseArgs(argv);
   let jobs;
   if (run.batch) {

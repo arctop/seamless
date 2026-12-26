@@ -199,8 +199,6 @@
   var busy = false;     
   var again = false;    
   var debounce = null;
-  var toastTimer = null;
-  var toastHold = 0;    
 
   
   var watch = window.SeamConsole && window.SeamConsole.watch();
@@ -219,45 +217,13 @@
   
   
   
-  var ASK_MS = 8000;
-  function flashToast(msg, ask) {
-    if (!toast) return;
-    toast.textContent = msg; toast.hidden = false;
-    toast.classList.remove('error');
-    if (ask && location.pathname !== ask.href) {
-      var a = document.createElement('a');
-      a.href = ask.href; a.textContent = ask.label;
-      toast.appendChild(document.createTextNode(' '));
-      toast.appendChild(a);
-    }
-    toast.classList.remove('show'); void toast.offsetWidth; toast.classList.add('show'); 
-    holdToast(ask ? ASK_MS : 2600);
-  }
-  function holdToast(ms) {
-    if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () {
-      if (toast.matches(':hover, :focus-within')) { holdToast(1500); return; }
-      toast.classList.remove('show');
-      setTimeout(function () { if (!toast.classList.contains('show')) toast.hidden = true; }, 300);
-    }, ms);
-  }
-  
-  
-  
-  function eventToast(msg) { flashToast(msg); toastHold = Date.now() + 2600; }
+  function tell(event) { if (window.SeamConsole) window.SeamConsole.tell(event); }
   
   
   
   var ASKS = {
     'agent.mishap': { text: 'An agent reported a mishap.', href: '/console/mishaps', label: 'Review mishaps' }
   };
-  function askToast(ask) { flashToast(ask.text, ask); toastHold = Date.now() + ASK_MS; }
-  document.addEventListener('seam:ask', function (e) { askToast(e.detail); });
-  
-  
-  
-  
-  function actionToastUp() { return !!(toast && !toast.hidden && toast.classList.contains('show') && toast.textContent !== 'Updated'); }
 
   
   
@@ -277,11 +243,15 @@
     
     var headers = { 'X-Seam-Live': '1' };
     if (window.SeamConsole) window.SeamConsole.heldViews(headers);
+    var view = location.pathname + location.search;
     var stop = window.AbortController ? new AbortController() : null;
     var limit = stop ? setTimeout(function () { stop.abort(); }, LIVE_TIMEOUT) : null;
     fetch(location.href, { credentials: 'same-origin', headers: headers, signal: stop ? stop.signal : undefined })
       .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.text(); })
       .then(function (html) {
+        
+        
+        if (location.pathname + location.search !== view) { again = true; return; }
         var doc = new DOMParser().parseFromString(html, 'text/html');
         if (!doc.querySelector('.sidebar')) {
           
@@ -291,7 +261,7 @@
         if (!window.SeamConsole || !window.SeamConsole.patchPage(doc, 'live')) throw new Error('invalid console document');
         setLive(connected); 
         n = 0; pending = false; hidePill();
-        if (manual === true && Date.now() >= toastHold && !actionToastUp()) flashToast('Updated');
+        if (manual === true && toast && toast.hidden) tell({ text: 'Updated' }); 
         
         
         setTimeout(function () {
@@ -356,12 +326,12 @@
         if ((k === 'tool.call' || k === 'hook.prompt') && !window.SEAM_LIVE_ALL_KINDS) return;
         
         
-        if (k === 'memory.first_reuse' && d.summary) eventToast(d.summary);
+        if (k === 'memory.first_reuse' && d.summary) tell({ text: d.summary });
         
         
         
-        if (k === 'update.available' && d.summary) eventToast(d.summary);
-        if (Object.prototype.hasOwnProperty.call(ASKS, k)) askToast(ASKS[k]);
+        if (k === 'update.available' && d.summary) tell({ text: d.summary });
+        if (Object.prototype.hasOwnProperty.call(ASKS, k)) tell(ASKS[k]);
       } catch (e) {}
       
       
@@ -639,7 +609,11 @@
       btn.setAttribute('aria-label', btn.seamCopyLabel || 'Copy');
     }, 1100);
   }
+  
+  
   function fallbackCopy(text) {
+    var ok = false;
+    var at = document.activeElement;
     var ta = document.createElement('textarea');
     ta.value = text;
     ta.setAttribute('readonly', '');
@@ -648,8 +622,10 @@
     ta.style.opacity = '0';
     document.body.appendChild(ta);
     ta.select();
-    try { document.execCommand('copy'); } catch (e) {}
+    try { ok = document.execCommand('copy'); } catch (e) {}
     document.body.removeChild(ta);
+    if (at && at.focus) at.focus({ preventScroll: true });
+    return ok;
   }
   document.addEventListener('click', function (e) {
     var btn = e.target.closest ? e.target.closest('.copy-btn[data-copy]') : null;
@@ -660,12 +636,12 @@
     if (rows && rows.holds(btn)) return;
     var text = btn.getAttribute('data-copy');
     var done = function () { flash(btn); if (rows) rows.copied(btn); };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text); done(); });
-    } else {
-      fallbackCopy(text);
-      done();
-    }
+    var fallback = function () {
+      if (fallbackCopy(text)) done();
+      else if (window.SeamConsole) window.SeamConsole.flash('Could not copy. The clipboard is unchanged.', 'error');
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback);
+    else fallback();
   });
 })();
 </script>
@@ -1138,8 +1114,6 @@
   var busy = false;     
   var again = false;    
   var debounce = null;
-  var toastTimer = null;
-  var toastHold = 0;    
 
   
   var watch = window.SeamConsole && window.SeamConsole.watch();
@@ -1158,45 +1132,13 @@
   
   
   
-  var ASK_MS = 8000;
-  function flashToast(msg, ask) {
-    if (!toast) return;
-    toast.textContent = msg; toast.hidden = false;
-    toast.classList.remove('error');
-    if (ask && location.pathname !== ask.href) {
-      var a = document.createElement('a');
-      a.href = ask.href; a.textContent = ask.label;
-      toast.appendChild(document.createTextNode(' '));
-      toast.appendChild(a);
-    }
-    toast.classList.remove('show'); void toast.offsetWidth; toast.classList.add('show'); 
-    holdToast(ask ? ASK_MS : 2600);
-  }
-  function holdToast(ms) {
-    if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () {
-      if (toast.matches(':hover, :focus-within')) { holdToast(1500); return; }
-      toast.classList.remove('show');
-      setTimeout(function () { if (!toast.classList.contains('show')) toast.hidden = true; }, 300);
-    }, ms);
-  }
-  
-  
-  
-  function eventToast(msg) { flashToast(msg); toastHold = Date.now() + 2600; }
+  function tell(event) { if (window.SeamConsole) window.SeamConsole.tell(event); }
   
   
   
   var ASKS = {
     'agent.mishap': { text: 'An agent reported a mishap.', href: '/console/mishaps', label: 'Review mishaps' }
   };
-  function askToast(ask) { flashToast(ask.text, ask); toastHold = Date.now() + ASK_MS; }
-  document.addEventListener('seam:ask', function (e) { askToast(e.detail); });
-  
-  
-  
-  
-  function actionToastUp() { return !!(toast && !toast.hidden && toast.classList.contains('show') && toast.textContent !== 'Updated'); }
 
   
   
@@ -1216,11 +1158,15 @@
     
     var headers = { 'X-Seam-Live': '1' };
     if (window.SeamConsole) window.SeamConsole.heldViews(headers);
+    var view = location.pathname + location.search;
     var stop = window.AbortController ? new AbortController() : null;
     var limit = stop ? setTimeout(function () { stop.abort(); }, LIVE_TIMEOUT) : null;
     fetch(location.href, { credentials: 'same-origin', headers: headers, signal: stop ? stop.signal : undefined })
       .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.text(); })
       .then(function (html) {
+        
+        
+        if (location.pathname + location.search !== view) { again = true; return; }
         var doc = new DOMParser().parseFromString(html, 'text/html');
         if (!doc.querySelector('.sidebar')) {
           
@@ -1230,7 +1176,7 @@
         if (!window.SeamConsole || !window.SeamConsole.patchPage(doc, 'live')) throw new Error('invalid console document');
         setLive(connected); 
         n = 0; pending = false; hidePill();
-        if (manual === true && Date.now() >= toastHold && !actionToastUp()) flashToast('Updated');
+        if (manual === true && toast && toast.hidden) tell({ text: 'Updated' }); 
         
         
         setTimeout(function () {
@@ -1295,12 +1241,12 @@
         if ((k === 'tool.call' || k === 'hook.prompt') && !window.SEAM_LIVE_ALL_KINDS) return;
         
         
-        if (k === 'memory.first_reuse' && d.summary) eventToast(d.summary);
+        if (k === 'memory.first_reuse' && d.summary) tell({ text: d.summary });
         
         
         
-        if (k === 'update.available' && d.summary) eventToast(d.summary);
-        if (Object.prototype.hasOwnProperty.call(ASKS, k)) askToast(ASKS[k]);
+        if (k === 'update.available' && d.summary) tell({ text: d.summary });
+        if (Object.prototype.hasOwnProperty.call(ASKS, k)) tell(ASKS[k]);
       } catch (e) {}
       
       
@@ -1578,7 +1524,11 @@
       btn.setAttribute('aria-label', btn.seamCopyLabel || 'Copy');
     }, 1100);
   }
+  
+  
   function fallbackCopy(text) {
+    var ok = false;
+    var at = document.activeElement;
     var ta = document.createElement('textarea');
     ta.value = text;
     ta.setAttribute('readonly', '');
@@ -1587,8 +1537,10 @@
     ta.style.opacity = '0';
     document.body.appendChild(ta);
     ta.select();
-    try { document.execCommand('copy'); } catch (e) {}
+    try { ok = document.execCommand('copy'); } catch (e) {}
     document.body.removeChild(ta);
+    if (at && at.focus) at.focus({ preventScroll: true });
+    return ok;
   }
   document.addEventListener('click', function (e) {
     var btn = e.target.closest ? e.target.closest('.copy-btn[data-copy]') : null;
@@ -1599,12 +1551,12 @@
     if (rows && rows.holds(btn)) return;
     var text = btn.getAttribute('data-copy');
     var done = function () { flash(btn); if (rows) rows.copied(btn); };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text); done(); });
-    } else {
-      fallbackCopy(text);
-      done();
-    }
+    var fallback = function () {
+      if (fallbackCopy(text)) done();
+      else if (window.SeamConsole) window.SeamConsole.flash('Could not copy. The clipboard is unchanged.', 'error');
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback);
+    else fallback();
   });
 })();
 </script>
@@ -2007,8 +1959,6 @@
   var busy = false;     
   var again = false;    
   var debounce = null;
-  var toastTimer = null;
-  var toastHold = 0;    
 
   
   var watch = window.SeamConsole && window.SeamConsole.watch();
@@ -2027,45 +1977,13 @@
   
   
   
-  var ASK_MS = 8000;
-  function flashToast(msg, ask) {
-    if (!toast) return;
-    toast.textContent = msg; toast.hidden = false;
-    toast.classList.remove('error');
-    if (ask && location.pathname !== ask.href) {
-      var a = document.createElement('a');
-      a.href = ask.href; a.textContent = ask.label;
-      toast.appendChild(document.createTextNode(' '));
-      toast.appendChild(a);
-    }
-    toast.classList.remove('show'); void toast.offsetWidth; toast.classList.add('show'); 
-    holdToast(ask ? ASK_MS : 2600);
-  }
-  function holdToast(ms) {
-    if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () {
-      if (toast.matches(':hover, :focus-within')) { holdToast(1500); return; }
-      toast.classList.remove('show');
-      setTimeout(function () { if (!toast.classList.contains('show')) toast.hidden = true; }, 300);
-    }, ms);
-  }
-  
-  
-  
-  function eventToast(msg) { flashToast(msg); toastHold = Date.now() + 2600; }
+  function tell(event) { if (window.SeamConsole) window.SeamConsole.tell(event); }
   
   
   
   var ASKS = {
     'agent.mishap': { text: 'An agent reported a mishap.', href: '/console/mishaps', label: 'Review mishaps' }
   };
-  function askToast(ask) { flashToast(ask.text, ask); toastHold = Date.now() + ASK_MS; }
-  document.addEventListener('seam:ask', function (e) { askToast(e.detail); });
-  
-  
-  
-  
-  function actionToastUp() { return !!(toast && !toast.hidden && toast.classList.contains('show') && toast.textContent !== 'Updated'); }
 
   
   
@@ -2085,11 +2003,15 @@
     
     var headers = { 'X-Seam-Live': '1' };
     if (window.SeamConsole) window.SeamConsole.heldViews(headers);
+    var view = location.pathname + location.search;
     var stop = window.AbortController ? new AbortController() : null;
     var limit = stop ? setTimeout(function () { stop.abort(); }, LIVE_TIMEOUT) : null;
     fetch(location.href, { credentials: 'same-origin', headers: headers, signal: stop ? stop.signal : undefined })
       .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.text(); })
       .then(function (html) {
+        
+        
+        if (location.pathname + location.search !== view) { again = true; return; }
         var doc = new DOMParser().parseFromString(html, 'text/html');
         if (!doc.querySelector('.sidebar')) {
           
@@ -2099,7 +2021,7 @@
         if (!window.SeamConsole || !window.SeamConsole.patchPage(doc, 'live')) throw new Error('invalid console document');
         setLive(connected); 
         n = 0; pending = false; hidePill();
-        if (manual === true && Date.now() >= toastHold && !actionToastUp()) flashToast('Updated');
+        if (manual === true && toast && toast.hidden) tell({ text: 'Updated' }); 
         
         
         setTimeout(function () {
@@ -2164,12 +2086,12 @@
         if ((k === 'tool.call' || k === 'hook.prompt') && !window.SEAM_LIVE_ALL_KINDS) return;
         
         
-        if (k === 'memory.first_reuse' && d.summary) eventToast(d.summary);
+        if (k === 'memory.first_reuse' && d.summary) tell({ text: d.summary });
         
         
         
-        if (k === 'update.available' && d.summary) eventToast(d.summary);
-        if (Object.prototype.hasOwnProperty.call(ASKS, k)) askToast(ASKS[k]);
+        if (k === 'update.available' && d.summary) tell({ text: d.summary });
+        if (Object.prototype.hasOwnProperty.call(ASKS, k)) tell(ASKS[k]);
       } catch (e) {}
       
       
@@ -2447,7 +2369,11 @@
       btn.setAttribute('aria-label', btn.seamCopyLabel || 'Copy');
     }, 1100);
   }
+  
+  
   function fallbackCopy(text) {
+    var ok = false;
+    var at = document.activeElement;
     var ta = document.createElement('textarea');
     ta.value = text;
     ta.setAttribute('readonly', '');
@@ -2456,8 +2382,10 @@
     ta.style.opacity = '0';
     document.body.appendChild(ta);
     ta.select();
-    try { document.execCommand('copy'); } catch (e) {}
+    try { ok = document.execCommand('copy'); } catch (e) {}
     document.body.removeChild(ta);
+    if (at && at.focus) at.focus({ preventScroll: true });
+    return ok;
   }
   document.addEventListener('click', function (e) {
     var btn = e.target.closest ? e.target.closest('.copy-btn[data-copy]') : null;
@@ -2468,12 +2396,12 @@
     if (rows && rows.holds(btn)) return;
     var text = btn.getAttribute('data-copy');
     var done = function () { flash(btn); if (rows) rows.copied(btn); };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text); done(); });
-    } else {
-      fallbackCopy(text);
-      done();
-    }
+    var fallback = function () {
+      if (fallbackCopy(text)) done();
+      else if (window.SeamConsole) window.SeamConsole.flash('Could not copy. The clipboard is unchanged.', 'error');
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback);
+    else fallback();
   });
 })();
 </script>
@@ -2921,8 +2849,6 @@
   var busy = false;     
   var again = false;    
   var debounce = null;
-  var toastTimer = null;
-  var toastHold = 0;    
 
   
   var watch = window.SeamConsole && window.SeamConsole.watch();
@@ -2941,45 +2867,13 @@
   
   
   
-  var ASK_MS = 8000;
-  function flashToast(msg, ask) {
-    if (!toast) return;
-    toast.textContent = msg; toast.hidden = false;
-    toast.classList.remove('error');
-    if (ask && location.pathname !== ask.href) {
-      var a = document.createElement('a');
-      a.href = ask.href; a.textContent = ask.label;
-      toast.appendChild(document.createTextNode(' '));
-      toast.appendChild(a);
-    }
-    toast.classList.remove('show'); void toast.offsetWidth; toast.classList.add('show'); 
-    holdToast(ask ? ASK_MS : 2600);
-  }
-  function holdToast(ms) {
-    if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () {
-      if (toast.matches(':hover, :focus-within')) { holdToast(1500); return; }
-      toast.classList.remove('show');
-      setTimeout(function () { if (!toast.classList.contains('show')) toast.hidden = true; }, 300);
-    }, ms);
-  }
-  
-  
-  
-  function eventToast(msg) { flashToast(msg); toastHold = Date.now() + 2600; }
+  function tell(event) { if (window.SeamConsole) window.SeamConsole.tell(event); }
   
   
   
   var ASKS = {
     'agent.mishap': { text: 'An agent reported a mishap.', href: '/console/mishaps', label: 'Review mishaps' }
   };
-  function askToast(ask) { flashToast(ask.text, ask); toastHold = Date.now() + ASK_MS; }
-  document.addEventListener('seam:ask', function (e) { askToast(e.detail); });
-  
-  
-  
-  
-  function actionToastUp() { return !!(toast && !toast.hidden && toast.classList.contains('show') && toast.textContent !== 'Updated'); }
 
   
   
@@ -2999,11 +2893,15 @@
     
     var headers = { 'X-Seam-Live': '1' };
     if (window.SeamConsole) window.SeamConsole.heldViews(headers);
+    var view = location.pathname + location.search;
     var stop = window.AbortController ? new AbortController() : null;
     var limit = stop ? setTimeout(function () { stop.abort(); }, LIVE_TIMEOUT) : null;
     fetch(location.href, { credentials: 'same-origin', headers: headers, signal: stop ? stop.signal : undefined })
       .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.text(); })
       .then(function (html) {
+        
+        
+        if (location.pathname + location.search !== view) { again = true; return; }
         var doc = new DOMParser().parseFromString(html, 'text/html');
         if (!doc.querySelector('.sidebar')) {
           
@@ -3013,7 +2911,7 @@
         if (!window.SeamConsole || !window.SeamConsole.patchPage(doc, 'live')) throw new Error('invalid console document');
         setLive(connected); 
         n = 0; pending = false; hidePill();
-        if (manual === true && Date.now() >= toastHold && !actionToastUp()) flashToast('Updated');
+        if (manual === true && toast && toast.hidden) tell({ text: 'Updated' }); 
         
         
         setTimeout(function () {
@@ -3078,12 +2976,12 @@
         if ((k === 'tool.call' || k === 'hook.prompt') && !window.SEAM_LIVE_ALL_KINDS) return;
         
         
-        if (k === 'memory.first_reuse' && d.summary) eventToast(d.summary);
+        if (k === 'memory.first_reuse' && d.summary) tell({ text: d.summary });
         
         
         
-        if (k === 'update.available' && d.summary) eventToast(d.summary);
-        if (Object.prototype.hasOwnProperty.call(ASKS, k)) askToast(ASKS[k]);
+        if (k === 'update.available' && d.summary) tell({ text: d.summary });
+        if (Object.prototype.hasOwnProperty.call(ASKS, k)) tell(ASKS[k]);
       } catch (e) {}
       
       
@@ -3361,7 +3259,11 @@
       btn.setAttribute('aria-label', btn.seamCopyLabel || 'Copy');
     }, 1100);
   }
+  
+  
   function fallbackCopy(text) {
+    var ok = false;
+    var at = document.activeElement;
     var ta = document.createElement('textarea');
     ta.value = text;
     ta.setAttribute('readonly', '');
@@ -3370,8 +3272,10 @@
     ta.style.opacity = '0';
     document.body.appendChild(ta);
     ta.select();
-    try { document.execCommand('copy'); } catch (e) {}
+    try { ok = document.execCommand('copy'); } catch (e) {}
     document.body.removeChild(ta);
+    if (at && at.focus) at.focus({ preventScroll: true });
+    return ok;
   }
   document.addEventListener('click', function (e) {
     var btn = e.target.closest ? e.target.closest('.copy-btn[data-copy]') : null;
@@ -3382,12 +3286,12 @@
     if (rows && rows.holds(btn)) return;
     var text = btn.getAttribute('data-copy');
     var done = function () { flash(btn); if (rows) rows.copied(btn); };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text); done(); });
-    } else {
-      fallbackCopy(text);
-      done();
-    }
+    var fallback = function () {
+      if (fallbackCopy(text)) done();
+      else if (window.SeamConsole) window.SeamConsole.flash('Could not copy. The clipboard is unchanged.', 'error');
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback);
+    else fallback();
   });
 })();
 </script>
@@ -4666,8 +4570,6 @@
   var busy = false;     
   var again = false;    
   var debounce = null;
-  var toastTimer = null;
-  var toastHold = 0;    
 
   
   var watch = window.SeamConsole && window.SeamConsole.watch();
@@ -4686,45 +4588,13 @@
   
   
   
-  var ASK_MS = 8000;
-  function flashToast(msg, ask) {
-    if (!toast) return;
-    toast.textContent = msg; toast.hidden = false;
-    toast.classList.remove('error');
-    if (ask && location.pathname !== ask.href) {
-      var a = document.createElement('a');
-      a.href = ask.href; a.textContent = ask.label;
-      toast.appendChild(document.createTextNode(' '));
-      toast.appendChild(a);
-    }
-    toast.classList.remove('show'); void toast.offsetWidth; toast.classList.add('show'); 
-    holdToast(ask ? ASK_MS : 2600);
-  }
-  function holdToast(ms) {
-    if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () {
-      if (toast.matches(':hover, :focus-within')) { holdToast(1500); return; }
-      toast.classList.remove('show');
-      setTimeout(function () { if (!toast.classList.contains('show')) toast.hidden = true; }, 300);
-    }, ms);
-  }
-  
-  
-  
-  function eventToast(msg) { flashToast(msg); toastHold = Date.now() + 2600; }
+  function tell(event) { if (window.SeamConsole) window.SeamConsole.tell(event); }
   
   
   
   var ASKS = {
     'agent.mishap': { text: 'An agent reported a mishap.', href: '/console/mishaps', label: 'Review mishaps' }
   };
-  function askToast(ask) { flashToast(ask.text, ask); toastHold = Date.now() + ASK_MS; }
-  document.addEventListener('seam:ask', function (e) { askToast(e.detail); });
-  
-  
-  
-  
-  function actionToastUp() { return !!(toast && !toast.hidden && toast.classList.contains('show') && toast.textContent !== 'Updated'); }
 
   
   
@@ -4744,11 +4614,15 @@
     
     var headers = { 'X-Seam-Live': '1' };
     if (window.SeamConsole) window.SeamConsole.heldViews(headers);
+    var view = location.pathname + location.search;
     var stop = window.AbortController ? new AbortController() : null;
     var limit = stop ? setTimeout(function () { stop.abort(); }, LIVE_TIMEOUT) : null;
     fetch(location.href, { credentials: 'same-origin', headers: headers, signal: stop ? stop.signal : undefined })
       .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.text(); })
       .then(function (html) {
+        
+        
+        if (location.pathname + location.search !== view) { again = true; return; }
         var doc = new DOMParser().parseFromString(html, 'text/html');
         if (!doc.querySelector('.sidebar')) {
           
@@ -4758,7 +4632,7 @@
         if (!window.SeamConsole || !window.SeamConsole.patchPage(doc, 'live')) throw new Error('invalid console document');
         setLive(connected); 
         n = 0; pending = false; hidePill();
-        if (manual === true && Date.now() >= toastHold && !actionToastUp()) flashToast('Updated');
+        if (manual === true && toast && toast.hidden) tell({ text: 'Updated' }); 
         
         
         setTimeout(function () {
@@ -4823,12 +4697,12 @@
         if ((k === 'tool.call' || k === 'hook.prompt') && !window.SEAM_LIVE_ALL_KINDS) return;
         
         
-        if (k === 'memory.first_reuse' && d.summary) eventToast(d.summary);
+        if (k === 'memory.first_reuse' && d.summary) tell({ text: d.summary });
         
         
         
-        if (k === 'update.available' && d.summary) eventToast(d.summary);
-        if (Object.prototype.hasOwnProperty.call(ASKS, k)) askToast(ASKS[k]);
+        if (k === 'update.available' && d.summary) tell({ text: d.summary });
+        if (Object.prototype.hasOwnProperty.call(ASKS, k)) tell(ASKS[k]);
       } catch (e) {}
       
       
@@ -5106,7 +4980,11 @@
       btn.setAttribute('aria-label', btn.seamCopyLabel || 'Copy');
     }, 1100);
   }
+  
+  
   function fallbackCopy(text) {
+    var ok = false;
+    var at = document.activeElement;
     var ta = document.createElement('textarea');
     ta.value = text;
     ta.setAttribute('readonly', '');
@@ -5115,8 +4993,10 @@
     ta.style.opacity = '0';
     document.body.appendChild(ta);
     ta.select();
-    try { document.execCommand('copy'); } catch (e) {}
+    try { ok = document.execCommand('copy'); } catch (e) {}
     document.body.removeChild(ta);
+    if (at && at.focus) at.focus({ preventScroll: true });
+    return ok;
   }
   document.addEventListener('click', function (e) {
     var btn = e.target.closest ? e.target.closest('.copy-btn[data-copy]') : null;
@@ -5127,12 +5007,12 @@
     if (rows && rows.holds(btn)) return;
     var text = btn.getAttribute('data-copy');
     var done = function () { flash(btn); if (rows) rows.copied(btn); };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text); done(); });
-    } else {
-      fallbackCopy(text);
-      done();
-    }
+    var fallback = function () {
+      if (fallbackCopy(text)) done();
+      else if (window.SeamConsole) window.SeamConsole.flash('Could not copy. The clipboard is unchanged.', 'error');
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback);
+    else fallback();
   });
 })();
 </script>
@@ -5526,8 +5406,6 @@
   var busy = false;     
   var again = false;    
   var debounce = null;
-  var toastTimer = null;
-  var toastHold = 0;    
 
   
   var watch = window.SeamConsole && window.SeamConsole.watch();
@@ -5546,45 +5424,13 @@
   
   
   
-  var ASK_MS = 8000;
-  function flashToast(msg, ask) {
-    if (!toast) return;
-    toast.textContent = msg; toast.hidden = false;
-    toast.classList.remove('error');
-    if (ask && location.pathname !== ask.href) {
-      var a = document.createElement('a');
-      a.href = ask.href; a.textContent = ask.label;
-      toast.appendChild(document.createTextNode(' '));
-      toast.appendChild(a);
-    }
-    toast.classList.remove('show'); void toast.offsetWidth; toast.classList.add('show'); 
-    holdToast(ask ? ASK_MS : 2600);
-  }
-  function holdToast(ms) {
-    if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () {
-      if (toast.matches(':hover, :focus-within')) { holdToast(1500); return; }
-      toast.classList.remove('show');
-      setTimeout(function () { if (!toast.classList.contains('show')) toast.hidden = true; }, 300);
-    }, ms);
-  }
-  
-  
-  
-  function eventToast(msg) { flashToast(msg); toastHold = Date.now() + 2600; }
+  function tell(event) { if (window.SeamConsole) window.SeamConsole.tell(event); }
   
   
   
   var ASKS = {
     'agent.mishap': { text: 'An agent reported a mishap.', href: '/console/mishaps', label: 'Review mishaps' }
   };
-  function askToast(ask) { flashToast(ask.text, ask); toastHold = Date.now() + ASK_MS; }
-  document.addEventListener('seam:ask', function (e) { askToast(e.detail); });
-  
-  
-  
-  
-  function actionToastUp() { return !!(toast && !toast.hidden && toast.classList.contains('show') && toast.textContent !== 'Updated'); }
 
   
   
@@ -5604,11 +5450,15 @@
     
     var headers = { 'X-Seam-Live': '1' };
     if (window.SeamConsole) window.SeamConsole.heldViews(headers);
+    var view = location.pathname + location.search;
     var stop = window.AbortController ? new AbortController() : null;
     var limit = stop ? setTimeout(function () { stop.abort(); }, LIVE_TIMEOUT) : null;
     fetch(location.href, { credentials: 'same-origin', headers: headers, signal: stop ? stop.signal : undefined })
       .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.text(); })
       .then(function (html) {
+        
+        
+        if (location.pathname + location.search !== view) { again = true; return; }
         var doc = new DOMParser().parseFromString(html, 'text/html');
         if (!doc.querySelector('.sidebar')) {
           
@@ -5618,7 +5468,7 @@
         if (!window.SeamConsole || !window.SeamConsole.patchPage(doc, 'live')) throw new Error('invalid console document');
         setLive(connected); 
         n = 0; pending = false; hidePill();
-        if (manual === true && Date.now() >= toastHold && !actionToastUp()) flashToast('Updated');
+        if (manual === true && toast && toast.hidden) tell({ text: 'Updated' }); 
         
         
         setTimeout(function () {
@@ -5683,12 +5533,12 @@
         if ((k === 'tool.call' || k === 'hook.prompt') && !window.SEAM_LIVE_ALL_KINDS) return;
         
         
-        if (k === 'memory.first_reuse' && d.summary) eventToast(d.summary);
+        if (k === 'memory.first_reuse' && d.summary) tell({ text: d.summary });
         
         
         
-        if (k === 'update.available' && d.summary) eventToast(d.summary);
-        if (Object.prototype.hasOwnProperty.call(ASKS, k)) askToast(ASKS[k]);
+        if (k === 'update.available' && d.summary) tell({ text: d.summary });
+        if (Object.prototype.hasOwnProperty.call(ASKS, k)) tell(ASKS[k]);
       } catch (e) {}
       
       
@@ -5966,7 +5816,11 @@
       btn.setAttribute('aria-label', btn.seamCopyLabel || 'Copy');
     }, 1100);
   }
+  
+  
   function fallbackCopy(text) {
+    var ok = false;
+    var at = document.activeElement;
     var ta = document.createElement('textarea');
     ta.value = text;
     ta.setAttribute('readonly', '');
@@ -5975,8 +5829,10 @@
     ta.style.opacity = '0';
     document.body.appendChild(ta);
     ta.select();
-    try { document.execCommand('copy'); } catch (e) {}
+    try { ok = document.execCommand('copy'); } catch (e) {}
     document.body.removeChild(ta);
+    if (at && at.focus) at.focus({ preventScroll: true });
+    return ok;
   }
   document.addEventListener('click', function (e) {
     var btn = e.target.closest ? e.target.closest('.copy-btn[data-copy]') : null;
@@ -5987,12 +5843,12 @@
     if (rows && rows.holds(btn)) return;
     var text = btn.getAttribute('data-copy');
     var done = function () { flash(btn); if (rows) rows.copied(btn); };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text); done(); });
-    } else {
-      fallbackCopy(text);
-      done();
-    }
+    var fallback = function () {
+      if (fallbackCopy(text)) done();
+      else if (window.SeamConsole) window.SeamConsole.flash('Could not copy. The clipboard is unchanged.', 'error');
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback);
+    else fallback();
   });
 })();
 </script>
@@ -6652,8 +6508,6 @@ window.SEAM_NO_LIVE_REFRESH = true;
   var busy = false;     
   var again = false;    
   var debounce = null;
-  var toastTimer = null;
-  var toastHold = 0;    
 
   
   var watch = window.SeamConsole && window.SeamConsole.watch();
@@ -6672,45 +6526,13 @@ window.SEAM_NO_LIVE_REFRESH = true;
   
   
   
-  var ASK_MS = 8000;
-  function flashToast(msg, ask) {
-    if (!toast) return;
-    toast.textContent = msg; toast.hidden = false;
-    toast.classList.remove('error');
-    if (ask && location.pathname !== ask.href) {
-      var a = document.createElement('a');
-      a.href = ask.href; a.textContent = ask.label;
-      toast.appendChild(document.createTextNode(' '));
-      toast.appendChild(a);
-    }
-    toast.classList.remove('show'); void toast.offsetWidth; toast.classList.add('show'); 
-    holdToast(ask ? ASK_MS : 2600);
-  }
-  function holdToast(ms) {
-    if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () {
-      if (toast.matches(':hover, :focus-within')) { holdToast(1500); return; }
-      toast.classList.remove('show');
-      setTimeout(function () { if (!toast.classList.contains('show')) toast.hidden = true; }, 300);
-    }, ms);
-  }
-  
-  
-  
-  function eventToast(msg) { flashToast(msg); toastHold = Date.now() + 2600; }
+  function tell(event) { if (window.SeamConsole) window.SeamConsole.tell(event); }
   
   
   
   var ASKS = {
     'agent.mishap': { text: 'An agent reported a mishap.', href: '/console/mishaps', label: 'Review mishaps' }
   };
-  function askToast(ask) { flashToast(ask.text, ask); toastHold = Date.now() + ASK_MS; }
-  document.addEventListener('seam:ask', function (e) { askToast(e.detail); });
-  
-  
-  
-  
-  function actionToastUp() { return !!(toast && !toast.hidden && toast.classList.contains('show') && toast.textContent !== 'Updated'); }
 
   
   
@@ -6730,11 +6552,15 @@ window.SEAM_NO_LIVE_REFRESH = true;
     
     var headers = { 'X-Seam-Live': '1' };
     if (window.SeamConsole) window.SeamConsole.heldViews(headers);
+    var view = location.pathname + location.search;
     var stop = window.AbortController ? new AbortController() : null;
     var limit = stop ? setTimeout(function () { stop.abort(); }, LIVE_TIMEOUT) : null;
     fetch(location.href, { credentials: 'same-origin', headers: headers, signal: stop ? stop.signal : undefined })
       .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.text(); })
       .then(function (html) {
+        
+        
+        if (location.pathname + location.search !== view) { again = true; return; }
         var doc = new DOMParser().parseFromString(html, 'text/html');
         if (!doc.querySelector('.sidebar')) {
           
@@ -6744,7 +6570,7 @@ window.SEAM_NO_LIVE_REFRESH = true;
         if (!window.SeamConsole || !window.SeamConsole.patchPage(doc, 'live')) throw new Error('invalid console document');
         setLive(connected); 
         n = 0; pending = false; hidePill();
-        if (manual === true && Date.now() >= toastHold && !actionToastUp()) flashToast('Updated');
+        if (manual === true && toast && toast.hidden) tell({ text: 'Updated' }); 
         
         
         setTimeout(function () {
@@ -6809,12 +6635,12 @@ window.SEAM_NO_LIVE_REFRESH = true;
         if ((k === 'tool.call' || k === 'hook.prompt') && !window.SEAM_LIVE_ALL_KINDS) return;
         
         
-        if (k === 'memory.first_reuse' && d.summary) eventToast(d.summary);
+        if (k === 'memory.first_reuse' && d.summary) tell({ text: d.summary });
         
         
         
-        if (k === 'update.available' && d.summary) eventToast(d.summary);
-        if (Object.prototype.hasOwnProperty.call(ASKS, k)) askToast(ASKS[k]);
+        if (k === 'update.available' && d.summary) tell({ text: d.summary });
+        if (Object.prototype.hasOwnProperty.call(ASKS, k)) tell(ASKS[k]);
       } catch (e) {}
       
       
@@ -7092,7 +6918,11 @@ window.SEAM_NO_LIVE_REFRESH = true;
       btn.setAttribute('aria-label', btn.seamCopyLabel || 'Copy');
     }, 1100);
   }
+  
+  
   function fallbackCopy(text) {
+    var ok = false;
+    var at = document.activeElement;
     var ta = document.createElement('textarea');
     ta.value = text;
     ta.setAttribute('readonly', '');
@@ -7101,8 +6931,10 @@ window.SEAM_NO_LIVE_REFRESH = true;
     ta.style.opacity = '0';
     document.body.appendChild(ta);
     ta.select();
-    try { document.execCommand('copy'); } catch (e) {}
+    try { ok = document.execCommand('copy'); } catch (e) {}
     document.body.removeChild(ta);
+    if (at && at.focus) at.focus({ preventScroll: true });
+    return ok;
   }
   document.addEventListener('click', function (e) {
     var btn = e.target.closest ? e.target.closest('.copy-btn[data-copy]') : null;
@@ -7113,12 +6945,12 @@ window.SEAM_NO_LIVE_REFRESH = true;
     if (rows && rows.holds(btn)) return;
     var text = btn.getAttribute('data-copy');
     var done = function () { flash(btn); if (rows) rows.copied(btn); };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text); done(); });
-    } else {
-      fallbackCopy(text);
-      done();
-    }
+    var fallback = function () {
+      if (fallbackCopy(text)) done();
+      else if (window.SeamConsole) window.SeamConsole.flash('Could not copy. The clipboard is unchanged.', 'error');
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback);
+    else fallback();
   });
 })();
 </script>
