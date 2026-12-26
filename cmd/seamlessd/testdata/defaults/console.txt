@@ -7991,31 +7991,31 @@ Wave one is the staging ... </div>
           
           <li>
             <span class="retrieval-memory-rank">1</span>
-            <div class="retrieval-memory-copy"><a href="/console/memories/<id:2>" data-peek>example-deploy-gate</a><span><span class="mem-kind" data-memory-kind="constraint" title="A rule any agent must follow, whatever the task. Briefings never drop it.">constraint</span><a href="/console/projects/example-open-alpha" data-peek>example-open-alpha</a></span></div>
+            <div class="retrieval-memory-copy"><a href="/console/memories/<id:2>" data-peek>example-deploy-gate</a><span><span class="mem-kind" data-memory-kind="constraint">constraint</span><a href="/console/projects/example-open-alpha" data-peek>example-open-alpha</a></span></div>
             <div class="retrieval-memory-metrics"><strong>7</strong><span>reached</span><strong>2</strong><span>sessions</span></div>
           </li>
           
           <li>
             <span class="retrieval-memory-rank">2</span>
-            <div class="retrieval-memory-copy"><a href="/console/memories/<id:6>" data-peek>example-style-reference</a><span><span class="mem-kind" data-memory-kind="reference" title="A pointer to something outside Seamless, and what is there.">reference</span>global</span></div>
+            <div class="retrieval-memory-copy"><a href="/console/memories/<id:6>" data-peek>example-style-reference</a><span><span class="mem-kind" data-memory-kind="reference">reference</span>global</span></div>
             <div class="retrieval-memory-metrics"><strong>7</strong><span>reached</span><strong>4</strong><span>sessions</span></div>
           </li>
           
           <li>
             <span class="retrieval-memory-rank">3</span>
-            <div class="retrieval-memory-copy"><a href="/console/memories/<id:3>" data-peek>example-layout-convention</a><span><span class="mem-kind" data-memory-kind="convention" title="A project&#39;s own choice or layout fact: naming, branding, where things live.">convention</span><a href="/console/projects/example-open-alpha" data-peek>example-open-alpha</a></span></div>
+            <div class="retrieval-memory-copy"><a href="/console/memories/<id:3>" data-peek>example-layout-convention</a><span><span class="mem-kind" data-memory-kind="convention">convention</span><a href="/console/projects/example-open-alpha" data-peek>example-open-alpha</a></span></div>
             <div class="retrieval-memory-metrics"><strong>4</strong><span>reached</span><strong>2</strong><span>sessions</span></div>
           </li>
           
           <li>
             <span class="retrieval-memory-rank">4</span>
-            <div class="retrieval-memory-copy"><a href="/console/memories/<id:4>" data-peek>example-migration-stage</a><span><span class="mem-kind" data-memory-kind="stage" title="Where a piece of work across sessions stands: its status and what it waits on.">stage</span><a href="/console/projects/example-open-alpha" data-peek>example-open-alpha</a></span></div>
+            <div class="retrieval-memory-copy"><a href="/console/memories/<id:4>" data-peek>example-migration-stage</a><span><span class="mem-kind" data-memory-kind="stage">stage</span><a href="/console/projects/example-open-alpha" data-peek>example-open-alpha</a></span></div>
             <div class="retrieval-memory-metrics"><strong>4</strong><span>reached</span><strong>2</strong><span>sessions</span></div>
           </li>
           
           <li>
             <span class="retrieval-memory-rank">5</span>
-            <div class="retrieval-memory-copy"><a href="/console/memories/<id:21>" data-peek>example-confidential-gotcha</a><span><span class="mem-kind" data-memory-kind="gotcha" title="A trap and how to avoid it, led by its symptom.">gotcha</span><a href="/console/projects/example-confidential" data-peek>example-confidential</a></span></div>
+            <div class="retrieval-memory-copy"><a href="/console/memories/<id:21>" data-peek>example-confidential-gotcha</a><span><span class="mem-kind" data-memory-kind="gotcha">gotcha</span><a href="/console/projects/example-confidential" data-peek>example-confidential</a></span></div>
             <div class="retrieval-memory-metrics"><strong>3</strong><span>reached</span><strong>2</strong><span>sessions</span></div>
           </li>
           
