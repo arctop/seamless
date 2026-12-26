@@ -35,18 +35,18 @@ const (
 	// The stylesheets the layout links, so every page loads them before it
 	// can paint. One file today; a stylesheet per screen would leave the
 	// core's share here.
-	budgetShellStylesheetBytes = 590_261
+	budgetShellStylesheetBytes = 588_218
 	// The scripts the layout links on every page (nine of them today), page
 	// scripts such as the sky's and the orrery's left out.
-	budgetShellScriptBytes = 322_623
+	budgetShellScriptBytes = 350_172
 	// The scripts the layout carries inline: sent again with every document,
 	// and never cached.
 	budgetShellInlineScriptBytes = 493
 	// Every .css file under static/.
-	budgetStylesheetBytes = 812_501
+	budgetStylesheetBytes = 812_339
 	// Every .js file under static/, the service worker and the page scripts
 	// included.
-	budgetScriptBytes = 714_209
+	budgetScriptBytes = 742_253
 	// The font files under static/ (.woff2, .woff, .ttf, .otf). They have a
 	// ceiling of their own and count in no other: a face is fetched once,
 	// when text first uses it, and a third of a megabyte that never changes
@@ -99,27 +99,27 @@ var budgetPageDrift = map[string]int{
 // tree from 00:30 to about 16:00 UTC. The all-time view lists the cap's 200
 // rows at any hour.
 var budgetPages = []budgetPage{
-	{"the bare shell", budgetBareShell, 21_747, 301, 21_749, 301},
-	{"home", "/console/", 46_458, 600, 47_309, 610},
-	{"the Knowledge sky", "/console/sky", 44_680, 621, 60_247, 807},
-	{"now", "/console/now", 87_628, 1_137, 91_595, 1_178},
-	{"plans", "/console/plans", 93_864, 1_210, 151_524, 1_907},
-	{"tasks", "/console/tasks", 71_862, 882, 97_108, 1_174},
-	{"a task", "/console/tasks/{task}", 26_186, 354, 26_188, 354},
-	{"projects", "/console/projects", 95_767, 1_518, 113_339, 1_763},
-	{"a project", "/console/projects/{project}", 84_141, 1_073, 111_557, 1_405},
-	{"sessions, all time", "/console/sessions?w=all", 371_729, 5_280, 376_167, 5_368},
-	{"memories", "/console/memories", 74_662, 969, 88_593, 1_137},
-	{"notes", "/console/notes", 63_767, 887, 79_410, 1_082},
-	{"search", "/console/search?q=deploy", 34_720, 480, 143_171, 2_049},
-	{"retrieval", "/console/retrieval", 55_029, 873, 150_774, 2_327},
-	{"gardener", "/console/gardener", 30_141, 435, 30_143, 435},
-	{"mishaps", "/console/mishaps", 49_633, 783, 216_597, 3_378},
-	{"diary", "/console/diary?day={day}", 103_523, 1_500, 157_500, 2_331},
-	{"board", "/console/board", 85_330, 1_388, 126_930, 2_053},
-	{"locks", "/console/locks", 22_965, 314, 22_967, 314},
-	{"system", "/console/system", 53_400, 955, 53_412, 955},
-	{"settings", "/console/settings", 42_442, 541, 42_444, 541},
+	{"the bare shell", budgetBareShell, 22_198, 302, 22_200, 302},
+	{"home", "/console/", 46_953, 602, 47_805, 612},
+	{"the Knowledge sky", "/console/sky", 45_149, 622, 60_709, 808},
+	{"now", "/console/now", 88_124, 1_139, 92_088, 1_180},
+	{"plans", "/console/plans", 94_358, 1_212, 152_020, 1_909},
+	{"tasks", "/console/tasks", 72_357, 884, 97_604, 1_176},
+	{"a task", "/console/tasks/{task}", 26_681, 356, 26_683, 356},
+	{"projects", "/console/projects", 96_265, 1_520, 113_838, 1_765},
+	{"a project", "/console/projects/{project}", 84_644, 1_075, 112_060, 1_407},
+	{"sessions, all time", "/console/sessions?w=all", 372_227, 5_282, 376_664, 5_370},
+	{"memories", "/console/memories", 75_113, 970, 89_045, 1_138},
+	{"notes", "/console/notes", 64_218, 888, 79_862, 1_083},
+	{"search", "/console/search?q=deploy", 35_171, 481, 143_622, 2_050},
+	{"retrieval", "/console/retrieval", 55_467, 874, 151_212, 2_328},
+	{"gardener", "/console/gardener", 30_634, 419, 30_637, 419},
+	{"mishaps", "/console/mishaps", 50_084, 784, 217_050, 3_379},
+	{"diary", "/console/diary?day={day}", 103_892, 1_501, 158_014, 2_336},
+	{"board", "/console/board", 85_781, 1_389, 127_381, 2_054},
+	{"locks", "/console/locks", 23_416, 315, 23_418, 315},
+	{"system", "/console/system", 53_851, 956, 53_863, 956},
+	{"settings", "/console/settings", 42_871, 542, 42_873, 542},
 }
 
 // Type size (TestBudgetTypeSizes).
@@ -149,9 +149,9 @@ var budgetSmallType = map[string]int{}
 // color token; a mix that is needed is defined once, as a token on :root.
 const (
 	// How many different color-mix() expressions the rules write.
-	budgetColorMixExpressions = 314
+	budgetColorMixExpressions = 313
 	// How many times the rules write one.
-	budgetColorMixUses = 524
+	budgetColorMixUses = 522
 )
 
 // budgetMotionLoops is the motion allowlist

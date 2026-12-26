@@ -159,12 +159,12 @@ func swapFaults(name, body string) []string {
 // links in a branch only. The variant of the page that links one is loaded
 // whole (navigation.js refuses an answer that links a script without a life,
 // and starts no swap from a document that loaded one), and every other
-// variant is swapped. Each entry is a script still to be given a life: the
-// table only shrinks.
-var swapWholeVariants = map[string][]string{
-	"plans": {"passkey.js", "page-proposals.js"}, // a plan's page that shows a proposal to decide
-	"tasks": {"passkey.js", "page-proposals.js"}, // a task's page with an approval to give
-}
+// variant is swapped. There is none now.
+var swapWholeVariants = map[string][]string{}
+
+// swapLibraries are the files that register only to say that they hold
+// nothing for a view: a set of functions other scripts call.
+var swapLibraries = map[string]bool{"passkey.js": true}
 
 // Every script an opted-in page always links has a life: a page with one
 // that has none could never be swapped, and cannot be listed. One linked in
@@ -202,7 +202,13 @@ func TestSwap_ScriptsWithALifeHoldNothingBare(t *testing.T) {
 	require.NotEmpty(t, swapScripts())
 	require.NotContains(t, swapScripts(), "navigation.js", "the loader is no page script")
 	for _, name := range swapScripts() {
-		require.Empty(t, swapFaults(name, string(staticFiles[name].body)))
+		body := string(staticFiles[name].body)
+		if swapLibraries[name] {
+			require.Contains(t, body, "window.SeamConsole.page('"+name+"', function () {});")
+			require.NotRegexp(t, `addEventListener|setInterval|new EventSource|SeamKeys`, body, "%s is a library: it starts nothing", name)
+			continue
+		}
+		require.Empty(t, swapFaults(name, body))
 	}
 
 	// The guard catches what it is for.
@@ -252,7 +258,8 @@ func TestSwap_ServedPagesSayWhatMayBeSwapped(t *testing.T) {
 	want := map[string]string{homePath: "inbox", "/console/now": "now", "/console/plans": "plans", "/console/tasks": "tasks",
 		"/console/projects": "projects", "/console/diary": "diary", "/console/sessions": "sessions",
 		homeItemsPath + "/*": "inbox", "/console/plans/*": "plans", "/console/tasks/*": "tasks",
-		"/console/projects/*": "projectdetail", "/console/sessions/*": "session"}
+		"/console/projects/*": "projectdetail", "/console/sessions/*": "session",
+		"/console/gardener": "gardener", "/console/gardener/*": "gardener"}
 	require.Len(t, swapPaths, len(want), "every listed address says here which page draws it")
 	drawn := map[string]bool{}
 	for _, listed := range swapPaths {

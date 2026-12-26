@@ -3,7 +3,8 @@
 // throwaway instances a console review looks at, serve each one with a clean
 // environment, and stop them again.
 //
-//   node scripts/console-review/instances.mjs up     --root DIR [--port N]
+//   node scripts/console-review/instances.mjs up     --root DIR [--port N] [--from DIR]
+//   node scripts/console-review/instances.mjs seed   --root DIR
 //   node scripts/console-review/instances.mjs status --root DIR
 //   node scripts/console-review/instances.mjs down   --root DIR
 //
@@ -11,6 +12,9 @@
 //                record (instances.json) all go under it. Used once: a new
 //                set of instances takes a new root.
 //   --port N     the first of four ports in a row (default 8093): A, D, B, E.
+//   --from DIR   a root that `seed` filled (built and seeded, never served):
+//                its binaries and data are copied instead of made again, so
+//                several sets at once cost one seeding.
 //
 // The instances:
 //   A  the owner's scale   demoseed -review -scale   every screen and feature on
@@ -30,7 +34,7 @@
 // Node 22 or later, built-ins only. macOS and Linux. See README.md.
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, constants, cpSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -240,10 +244,32 @@ function build(state, log) {
   run(go, ['build', '-o', state.seeder, './cmd/demoseed'], { cwd: state.build.worktree, env, stdio: 'inherit' }, 'go build ./cmd/demoseed');
 }
 
-function seed(state, inst, log) {
+// seeded reads the record `seed` left under dir, for --from. Its data must
+// never have been served: a daemon writes to what it serves, and a copy of a
+// database in use is not a copy of its content.
+function seeded(dir) {
+  const from = readState(physical(dir));
+  if (!from) throw new Refusal(`--from ${dir}: ${statePath(physical(dir))} does not exist: fill the root with \`seed\` first`);
+  for (const inst of from.instances) {
+    if (inst.pid || existsSync(path.join(inst.data, LOCK_NAME))) throw new Refusal(`--from ${dir}: instance ${inst.letter} was served there; copy from a root that only \`seed\` filled`);
+    if (inst.seed && !existsSync(inst.data)) throw new Refusal(`--from ${dir}: instance ${inst.letter} was never seeded there`);
+  }
+  return from;
+}
+
+// copyTree copies a file or folder, sharing its blocks where the disk can.
+const copyTree = (from, to) => cpSync(from, to, { recursive: true, errorOnExist: true, force: false, mode: constants.COPYFILE_FICLONE });
+
+function seed(state, inst, log, from) {
   mkdirSync(inst.home, { recursive: true, mode: 0o700 });
   mkdirSync(inst.tmp, { recursive: true, mode: 0o700 });
   writeFileSync(inst.config, '', { mode: 0o600, flag: 'wx' });
+  if (from && inst.seed) {
+    const was = from.instances.find((i) => i.letter === inst.letter);
+    copyTree(was.data, inst.data);
+    copyTree(was.seedLog, inst.seedLog); // the page list reads its summary
+    return;
+  }
   if (!inst.seed) {
     mkdirSync(inst.data, { recursive: true, mode: 0o700 });
     return;
@@ -303,6 +329,8 @@ async function serve(state, inst, switches, log) {
 
 // up builds, seeds and serves the four instances under opts.root and returns
 // the record it wrote there. Every refusal comes before the first write.
+// opts.from copies another root's binaries and data; opts.serve false stops
+// after the seeding (the `seed` command).
 export async function up(opts = {}) {
   const log = opts.log || console.log;
   const worktree = opts.worktree || WORKTREE;
@@ -315,6 +343,7 @@ export async function up(opts = {}) {
   if (existsSync(statePath(root))) {
     throw new Refusal(`${statePath(root)} exists: instances were already started under this root. Stop them with \`down\`, and give a new root for a new set`);
   }
+  const from = opts.from ? seeded(opts.from) : null;
   const instances = INSTANCES.map((spec, i) => layout(root, spec, ports[i], `review-${randomBytes(18).toString('hex')}`));
   for (const inst of instances) checkDataDir(root, inst.data);
   const state = {
@@ -322,7 +351,7 @@ export async function up(opts = {}) {
     root,
     bin: path.join(root, 'bin', 'seamlessd'),
     seeder: path.join(root, 'bin', 'demoseed'),
-    build: buildInfo(worktree),
+    build: from ? from.build : buildInfo(worktree),
     created_at: new Date().toISOString(),
     instances,
   };
@@ -332,7 +361,7 @@ export async function up(opts = {}) {
   for (const p of instances.flatMap((i) => [i.config, i.log, i.seedLog])) {
     if (p && existsSync(p)) throw new Refusal(`${p} exists: a root is used once. Give a new one`);
   }
-  for (const port of ports) {
+  for (const port of opts.serve === false ? [] : ports) {
     if (!(await portFree(port))) throw new Refusal(`port ${port} is in use: give another --port (four in a row are needed)`);
   }
   const switches = featureSwitches(worktree);
@@ -340,10 +369,12 @@ export async function up(opts = {}) {
   mkdirSync(root, { recursive: true, mode: 0o700 });
   if (state.build.behind) log(`note: this tree is ${state.build.behind} commits behind its origin/main ref; a review reads what is on origin (fetch, then build a worktree of origin/main)`);
   if (state.build.dirty) log('note: this tree has uncommitted changes; the record says so');
-  build(state, log);
+  if (from) for (const bin of ['bin', 'seeder']) copyTree(from[bin], state[bin]);
+  else build(state, log);
   writeState(state);
   try {
-    for (const inst of instances) seed(state, inst, log);
+    for (const inst of instances) seed(state, inst, log, from);
+    if (opts.serve === false) return state;
     for (const inst of instances) await serve(state, inst, switches, log);
   } catch (err) {
     await down({ root, log });
@@ -409,11 +440,16 @@ export function describe(state) {
 
 async function main(argv) {
   const [command, ...rest] = argv;
-  const { flags, rest: extra } = parseFlags(rest, { root: 'value', port: 'value' });
+  const { flags, rest: extra } = parseFlags(rest, { root: 'value', port: 'value', from: 'value' });
   if (extra.length) throw new Refusal(`unexpected argument ${extra[0]}`);
+  if (flags.from !== undefined && command !== 'up') throw new Refusal(`${command} does not take --from`);
   switch (command) {
+    case 'seed':
+      if (flags.port !== undefined) throw new Refusal('seed takes --root only');
+      await up({ root: flags.root, serve: false });
+      return;
     case 'up': {
-      const state = await up({ root: flags.root, port: flags.port });
+      const state = await up({ root: flags.root, port: flags.port, from: flags.from });
       console.log(describe(state));
       return;
     }
@@ -430,7 +466,7 @@ async function main(argv) {
       return;
     }
     default:
-      throw new Refusal(`usage: instances.mjs up|down|status --root DIR [--port N]  (got ${command === undefined ? 'no command' : JSON.stringify(command)})`);
+      throw new Refusal(`usage: instances.mjs up|seed|down|status --root DIR [--port N] [--from DIR]  (got ${command === undefined ? 'no command' : JSON.stringify(command)})`);
   }
 }
 

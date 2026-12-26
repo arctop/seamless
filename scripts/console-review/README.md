@@ -91,10 +91,15 @@ stopped at the end, also when a page failed or the run was interrupted
 ## The instances
 
 ```bash
-node scripts/console-review/instances.mjs up     --root DIR [--port N]
+node scripts/console-review/instances.mjs up     --root DIR [--port N] [--from DIR]
+node scripts/console-review/instances.mjs seed   --root DIR
 node scripts/console-review/instances.mjs status --root DIR
 node scripts/console-review/instances.mjs down   --root DIR
 ```
+
+Several sets at once (a set for each walk) need one seeding: `seed` builds and
+seeds a root and serves nothing, and `up --from` that root copies its binaries
+and data. A root that was served is refused as a source.
 
 | | Seeded with | Served as |
 | --- | --- | --- |
@@ -244,14 +249,20 @@ and it ends E's path for good: once per root.
 node scripts/console-review/swap-walk.mjs --instances /the/root/instances.json --out /a/folder
 ```
 
+A press must settle within 100 ms, on a machine with nothing else to do;
+`--settle 1500` lets the other checks run beside a busy one. `--slice 1/3`
+runs a third of the walk: the parts hold nothing for each other, so three may
+run at once on one instance, each with an `--out` of its own.
+
 It presses real links with the tool's probe on (`--probe`: counts of timers,
 observers, listeners on the document and the window, event streams, and the
 time from a press to the settled frame). Four parts: the owner's round with
 each hop's time (on a build without the shell it prints the same figures and
 judges nothing, which is how the figures before and after are taken); each
 opted-in screen swapped in and out twenty times, with the counts after the
-last round held to the counts after the first, the browser's own counts of
-listeners and of nodes outside the document among them; what must not be
+last round held to the counts after the first, the browser's own count of
+listeners among them, while nodes outside the document must not grow in both
+halves of the rounds; what must not be
 swapped and what a swap must keep (a modified click, a screen that is not
 opted in, Back and Forward with the scroll and the row in focus, a page's
 flags, one stream, a failed fetch, another build); and two screens with a

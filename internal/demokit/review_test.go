@@ -431,11 +431,13 @@ func TestSeedReview(t *testing.T) {
 
 // TestSeedReview_DefaultSeedUnchanged pins the default seed: its summary at
 // the fixed anchor is the one the base printed, and a review seed holds every
-// row the default seed writes, unchanged.
+// row the default seed writes, unchanged but for the leases it lengthens
+// (lengthenClaims).
 func TestSeedReview_DefaultSeedUnchanged(t *testing.T) {
 	fleet := reviewNew(t)
 	fleet.consoleFleet()
 	require.Equal(t, reviewFleetSummary, fleet.fleetSummary())
+	require.NoError(t, fleet.lengthenClaims())
 
 	review, fx := reviewSeedAt(t)
 	require.True(t, strings.HasPrefix(fx.Summary(), "seeded: "))

@@ -234,7 +234,7 @@ func TestBuild_ReloadsOnceWhenNothingIsInProgress(t *testing.T) {
 	for _, e := range entries {
 		src, err := templateFS.ReadFile("templates/" + e.Name())
 		require.NoError(t, err)
-		require.Equal(t, held[e.Name()], strings.Contains(cspInlined(t, string(src)), "window.SEAM_NO_BUILD_RELOAD = true;"), e.Name())
+		require.Equal(t, held[e.Name()], heldBuild(cspInlined(t, string(src))), e.Name())
 	}
 }
 
@@ -290,4 +290,10 @@ func TestBuild_StandalonePagesHaveNothingToCompare(t *testing.T) {
 	}
 	js := string(navigationJS)
 	require.Contains(t, js, "if (finalURL.pathname === '/console/login') {\n        location.assign(finalURL.href);", "a load that lands on the login page navigates to it")
+}
+
+// heldBuild reports whether a page's scripts hold the reload a new build asks
+// for, by hand or through the script's life.
+func heldBuild(body string) bool {
+	return strings.Contains(body, "window.SEAM_NO_BUILD_RELOAD = true;") || strings.Contains(body, "life.set('SEAM_NO_BUILD_RELOAD', true);")
 }

@@ -63,7 +63,7 @@ func TestNochatGardener_ComposerStylesAndScriptAreGone(t *testing.T) {
 	for _, gone := range []string{"req-form", "req-text", "split-form", "split-instruction", "enhanceGardener", "CanRequest", "SplitReq"} {
 		require.NotContains(t, tpl, gone)
 	}
-	require.Contains(t, tpl, "window.SEAM_NO_LIVE_REFRESH = true;", "a review in progress still holds the page")
+	require.Contains(t, tpl, "life.set('SEAM_NO_LIVE_REFRESH', true);", "a review in progress still holds the page")
 }
 
 // The status line names every check a pass skips, each one the owner's to fix,
