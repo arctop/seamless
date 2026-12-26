@@ -881,7 +881,8 @@ off by default):
   earns a latched stage -- seedling, sprouting, established, deep-rooted --
   from real thresholds over age, memories, event volume, and reach. Stages
   never regress, and the pill's tooltip states exactly what the next stage
-  asks for. A project the latch sees for the first time is recorded at the
+  asks for. On the board the pill stands for the stages off the common one: an
+  established project's row draws none (a screen reader still reads it). A project the latch sees for the first time is recorded at the
   stage it already holds, with no crossing in the ledger: only a step up the
   latch watched happen is one.
 - **The plan-shipped settle** on Plans: the task transition that closes a
@@ -1766,7 +1767,7 @@ bar, and a `?tab=` link still opens them, under the level note.
 
 | Tab | Shows |
 |---|---|
-| Plans & tasks | One card per plan. Its head is titled by the plan's narrative note (by its slug when it has none), with `plan:<slug>` beside it to copy, the status in words (draft, awaiting approval, approved), a **narrative** link to the note, and a line that counts the steps by their [status words](#tasks) ("2/6 done · 1 in progress · 1 blocked · 2 waiting on owner"). **stalled 10d** marks a plan with open steps, none in progress, that nothing moved for 7 days. Under the head the plan [says what can start](#plans). A captured plan that is a draft or awaits approval, or is approved with no steps yet, is a card too, with no steps; **Approve**, on a capture that awaits it, lands back on its card. Then each plan's steps [in columns](#plans), **Now**, **Next**, **Then** and **Done**: each step's word, claiming session, lease countdown, and blocking dependency. A step a gate holds is *waiting*: it says who must act and what must happen ("waits on owner: approve the window") and is never claimable, and a gate's row is marked **Gate** and says what it holds ("holds 2 steps"). A row whose own gate is open shows the gate's question under it and, while the gate waits on you, takes your answer beside **Mark as handled**, as [a row of the Tasks list](#tasks) does; the page stays where you were reading. The completed plans fold below the cards; past the first 20, **N older** opens Plans for the project. Then **Off-plan tasks**: every task of the project outside a plan, once, grouped *In progress* (holder and lease), *Ready*, *Blocked* (the first blocker named and linked), *Waiting on people* (who must act, and what must happen), *Gates* (what each one holds: every unfinished task that waits for it, through the whole chain) and, folded, the ten most recently closed, whose **all closed** opens the Tasks screen on the project's closed tasks. Its line ("8 open: 5 in plans, 3 off-plan") counts what the tab lists, the number on the tab's pill. Every row, a step or an off-plan task, expands into the task's dossier in place and carries [the id chip](#tasks), which copies its task's whole id, and each plan's head copies `plan:<slug>`. A task in progress that no live claim holds carries a strip under its row: **claim lapsed** offers *release claim*, which lands back on the row, **unclaimed** (marked in progress with no claim at all) opens the task under its row. |
+| Plans & tasks | One card per plan. Its head is titled by the plan's narrative note (by its slug when it has none), with `plan:<slug>` beside it to copy, the status in words (draft, awaiting approval, approved), a **narrative** link to the note, and a line that counts the steps by their [status words](#tasks) ("2/6 done · 1 in progress · 1 blocked · 2 waiting on owner"). **stalled 10d** marks a plan with open steps, none in progress, that nothing moved for 7 days. Under the head the plan [says what can start](#plans). A captured plan that is a draft or awaits approval, or is approved with no steps yet, is a card too, with no steps; **Approve**, on a capture that awaits it, lands back on its card. Then each plan's steps [in columns](#plans), **Now**, **Next**, **Then** and **Done**: each step's word, claiming session, lease countdown, and blocking dependency. A step a gate holds is *waiting*: it says who must act and what must happen ("waits on owner: approve the window") and is never claimable, and a gate's row has a square mark and says what it holds ("holds 2 steps"). A row whose own gate is open shows the gate's question under it and, while the gate waits on you, takes your answer beside **Mark as handled**, as [a row of the Tasks list](#tasks) does; the page stays where you were reading. The completed plans fold below the cards; past the first 20, **N older** opens Plans for the project. Then **Off-plan tasks**: every task of the project outside a plan, once, grouped *In progress* (holder and lease), *Ready*, *Blocked* (the first blocker named and linked), *Waiting on people* (who must act, and what must happen), *Gates* (what each one holds: every unfinished task that waits for it, through the whole chain) and, folded, the ten most recently closed, whose **all closed** opens the Tasks screen on the project's closed tasks. Its line ("8 open: 5 in plans, 3 off-plan") counts what the tab lists, the number on the tab's pill. Every row, a step or an off-plan task, expands into the task's dossier in place and carries [the id chip](#tasks), which copies its task's whole id, and each plan's head copies `plan:<slug>`. A task in progress that no live claim holds carries a strip under its row: **claim lapsed** offers *release claim*, which lands back on the row, **unclaimed** (marked in progress with no claim at all) opens the task under its row. |
 | Overview | The project's metrics, memory kinds, injection trend, its Isolation card, and its own recent events. |
 | Sessions | The project's sessions counted by state (live, idle, completed, expired), the newest 60 of them, and a link to all of them on the Sessions screen. Each row is titled as the Sessions screen titles it (the task a live session holds, else its first prompt), with its name under it, and a live session names each task it holds by title, linked to the task. |
 | Memories | The project's memories with a lineage cell - provenance session, or a supersession pointer - plus the memories it *inherits* from a parent that a strict per-slug count excludes. |
@@ -2875,20 +2876,20 @@ Reachable from the Projects board.
 
 The circulation report: is stored knowledge actually reaching agents, and at
 what cost? The hero pairs the **reach ring** (distinct active memories that
-reached an agent, over all active memories) with the window's volume and cost -
-times reached, sessions reached, and **estimated tokens that reached agents**. Everything
-follows the selectable observation window except where a panel says otherwise.
+reached an agent, over all active memories) with what the window cost:
+**estimated tokens that reached agents**. Everything follows the selectable
+observation window except where a panel says otherwise.
 
 Five zones below it:
 
-1. **Delivery path** - the funnel as a flow: times reached → distinct memories →
-   sessions reached, ending in the knowledge-base coverage meter (how many
-   active memories are still waiting to surface).
+1. **How context moved** - the funnel as a flow: times reached → distinct
+   memories → sessions reached, the first and the last with their change
+   against the prior window.
 2. **Circulation pattern** - the injection trend chart and the traffic-by-kind
    mix.
-3. **Project coverage** - reach per project (the global scope first), each row with
+3. **Where knowledge reached** - reach per project (the global scope first), each row with
    its own reach rate and injection count.
-4. **Knowledge pressure** - the most-injected memories against **quiet
+4. **What is hot, and what is quiet** - the most-injected memories against **quiet
    knowledge**: active memories not updated, injected, or read within
    `gardener.staleness_days` (90 days by default), the horizon the gardener's
    staleness pass proposes archives by, and the label says the configured
@@ -2898,7 +2899,7 @@ Five zones below it:
    to that proposal: **proposal waiting**. The staleness pass never proposes
    archiving a constraint, a stage, or a memory another memory links to, so
    such a row can stand without one.
-5. **Loop health** - handed versus asked for: is what briefings hand over also what agents
+5. **Handed versus asked for** - is what briefings hand over also what agents
    ask for? **Asked-for rate** is the share of briefed memories that an agent also asked for
    (a recall hit, a prompt match or a read); **waste share** is the share of the tokens handed to agents that went to memories
    no agent asked for, judged against a fixed trailing 30 days whatever
@@ -2959,11 +2960,13 @@ both memories side by side - each body, when it last changed, when it was
 last delivered and how often - and **Swap** keeps the other one instead; an
 archive shows the memory's body, who wrote it, when it last changed and when
 it was last delivered. A memory the request may not read is not shown. A rail
-row says **filed by an agent** or **background**. Each rail section offers
-**Dismiss all N** and, when every proposal in it can be undone and none asks
-to be read first, **Apply all N**. Both ask in the page. Apply all takes
-exactly the rows shown, so a proposal raised after the page rendered is never
-applied unseen; Dismiss all takes the section as the Source filter narrows it.
+row says **filed by an agent**; one a background pass found, as most are, says
+nothing (a screen reader reads **background**, and the reader names it). Each
+rail section offers **Dismiss all N** and, when every proposal in it can be
+undone and none asks to be read first, **Apply all N**. Both ask in the page.
+Apply all takes exactly the rows shown, so a proposal raised after the page
+rendered is never applied unseen; Dismiss all takes the section as the Source
+filter narrows it.
 Each proposal lands in the decision history with its own Undo. A section
 holding a consolidation never offers Apply all. On the Gardener `a` applies
 the proposal in focus and `x` dismisses it, only while its row or the reader

@@ -663,7 +663,7 @@ func TestA11yCSS_ForcedColorsTouchAndTheDrawer(t *testing.T) {
 	// Touch.
 	touch := lvBody(t, css, "@media (pointer: coarse) {")
 	require.Contains(t, touch, "input, select, textarea { min-width: 0; font-size: var(--text-lg) !important; }", "a field's text is 16px or more: a size token, never a literal")
-	require.Regexp(t, `--text-lg:\s*17px`, css)
+	require.Regexp(t, `--text-lg:\s*16px`, css)
 	floor := touch[strings.Index(touch, ".btn,"):]
 	floor = floor[:strings.Index(floor, "}")]
 	for _, control := range []string{".btn", ".ract", ".menu-btn", ".seg a", ".seg button", ".tabs a", ".nav a", ".side-search", ".mobile-act",

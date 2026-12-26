@@ -4293,7 +4293,6 @@
 <section class="ops-stage sessions-stage" aria-label="Session map">
   <header class="ops-stage-head">
     <div class="ops-stage-title">
-      <span class="ops-stage-eyebrow">Session map</span>
       <strong>6 runs in this view</strong>
     </div>
     <div class="ops-stage-meta"><span class="status-key live"><span class="live-dot"></span>1 live</span><span class="status-key done">5 completed</span><span class="status-key expired">0 expired</span></div>
@@ -7817,9 +7816,7 @@ Wave one is the staging ... </div>
       <div class="judged-row"><span class="delta" data-good="yes"><span aria-hidden="true">&uarr;</span>83pt</span><span class="band ok">at or above 55% target</span></div>
       <small>24h observation window &middot; vs prior 24h &middot; +7 new &middot; &minus;1 retired</small>
     </div>
-    <div class="retrieval-instrument-metrics" aria-label="Retrieval volume and cost">
-      <div><div class="judged-row"><strong>53</strong><span class="delta" data-good="neutral">new</span></div><span>times a memory reached an agent</span><div class="judged-band"><span class="band">vs prior 24h</span></div></div>
-      <div><div class="judged-row"><strong>5</strong><span class="delta" data-good="neutral">new</span></div><span>sessions reached</span><div class="judged-band"><span class="band">vs prior 24h</span></div></div>
+    <div class="retrieval-instrument-metrics" aria-label="Retrieval cost">
       <div><div class="judged-row"><strong>~1.1k</strong><span class="delta" data-good="neutral">new</span></div><span>est. tokens reached agents</span><div class="judged-band"><span class="band">vs prior 24h</span></div></div>
     </div>
   </section>
@@ -7828,18 +7825,16 @@ Wave one is the staging ... </div>
     <header class="retrieval-zone-head">
       <div class="retrieval-zone-index">01</div>
       <div>
-        <div class="retrieval-zone-kicker">Delivery path</div>
         <h2 id="retrieval-delivery-title">How context moved</h2>
         <p>Volume narrows into distinct knowledge, then lands in agent sessions.</p>
       </div>
-      <span class="retrieval-zone-meta">24h</span>
     </header>
 
     <article class="retrieval-flow-panel">
       <ol class="retrieval-flow" aria-label="Retrieval delivery path">
         <li class="injections">
           <div class="retrieval-flow-top"><span class="retrieval-flow-icon"><svg class="ico ico-arrow-down-to-line" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17V3"/><path d="m6 11 6 6 6-6"/><path d="M19 21H5"/></svg></span><small>01</small></div>
-          <strong>53</strong>
+          <div class="judged-row"><strong>53</strong><span class="delta" data-good="neutral">new</span></div>
           <h3>Times reached</h3>
           <p>Each time one memory reached one agent during the window.</p>
         </li>
@@ -7851,19 +7846,11 @@ Wave one is the staging ... </div>
         </li>
         <li class="sessions">
           <div class="retrieval-flow-top"><span class="retrieval-flow-icon"><svg class="ico ico-terminal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg></span><small>03</small></div>
-          <strong>5</strong>
+          <div class="judged-row"><strong>5</strong><span class="delta" data-good="neutral">new</span></div>
           <h3>Sessions reached</h3>
           <p>Agent sessions that received retrieved memory.</p>
         </li>
       </ol>
-      <div class="retrieval-coverage">
-        <div class="retrieval-coverage-copy">
-          <span>Knowledge-base coverage</span>
-          <strong>83%</strong><small>1 active memory is still waiting to surface</small>
-        </div>
-        <div class="retrieval-coverage-meter" role="img" aria-label="5 of 6 active memories reached an agent"><span style="width:83%"></span></div>
-        <div class="retrieval-coverage-end"><strong>6</strong><span>active total</span></div>
-      </div>
     </article>
   </section>
 
@@ -7871,18 +7858,16 @@ Wave one is the staging ... </div>
     <header class="retrieval-zone-head">
       <div class="retrieval-zone-index">02</div>
       <div>
-        <div class="retrieval-zone-kicker">Windowed behavior</div>
         <h2 id="retrieval-pattern-title">Circulation pattern</h2>
         <p>Read the rhythm of retrieval over time and the kinds of memory carrying it.</p>
       </div>
-      <span class="retrieval-zone-meta">reached 53 times</span>
     </header>
 
     <div class="retrieval-analysis-grid">
       <article class="retrieval-panel retrieval-trend-panel">
         <header class="retrieval-panel-head">
           <span class="retrieval-panel-icon brand"><svg class="ico ico-activity" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></span>
-          <div><span>When memories reached agents</span><h3>Context traffic</h3></div>
+          <div><h3>Context traffic</h3></div>
           <small>Peak bucket <strong>53</strong></small>
         </header>
         <div class="retrieval-chart"><div class="area" data-hover="{&#34;w&#34;:560,&#34;h&#34;:150,&#34;top&#34;:14,&#34;bot&#34;:142,&#34;pts&#34;:[{&#34;x&#34;:12,&#34;y&#34;:142,&#34;label&#34;:&#34;<hh>:00&#34;,&#34;value&#34;:&#34;0 times reached&#34;},{&#34;x&#34;:34.33333333333333,&#34;y&#34;:142,&#34;label&#34;:&#34;<hh>:00&#34;,&#34;value&#34;:&#34;0 times reached&#34;},{&#34;x&#34;:56.666666666666664,&#34;y&#34;:142,&#34;label&#34;:&#34;<hh>:00&#34;,&#34;value&#34;:&#34;0 times reached&#34;},{&#34;x&#34;:79,&#34;y&#34;:142,&#34;label&#34;:&#34;<hh>:00&#34;,&#34;value&#34;:&#34;0 times reached&#34;},{&#34;x&#34;:101.33333333333333,&#34;y&#34;:142,&#34;label&#34;:&#34;<hh>:00&#34;,&#34;value&#34;:&#34;0 times reached&#34;},{&#34;x&#34;:123.66666666666667,&#34;y&#34;:142,&#34;label&#34;:&#34;<hh>:00&#34;,&#34;value&#34;:&#34;0 times reached&#34;},{&#34;x&#34;:146,&#34;y&#34;:142,&#34;label&#34;:&#34;<hh>:00&#34;,&#34;value&#34;:&#34;0 times reached&#34;},{&#34;x&#34;:168.33333333333334,&#34;y&#34;:142,&#34;label&#34;:&#34;<hh>:00&#34;,&#34;value&#34;:&#34;0 times reached&#34;},{&#34;x&#34;:190.66666666666666,&#34;y&#34;:142,&#34;label&#34;:&#34;<hh>:00&#34;,&#34;value&#34;:&#34;0 times reached&#34;},{&#34;x&#34;:213,&#34;y&#34;:142,&#34;label&#34;:&#34;<hh>:00&#34;,&#34;value&#34;:&#34;0 times reached&#34;},{&#34;x&#34;:235.33333333333334,&#34;y&#34;:142,&#34;label&#34;:&#34;<hh>:00&#34;,&#34;value&#34;:&#34;0 times reached&#34;},{&#34;x&#34;:257.66666666666663,&#34;y&#34;:142,&#34;label&#34;:&#34;<hh>:00&#34;,&#34;value&#34;:&#34;0 times reached&#34;},{&#34;x&#34;:280,&#34;y&#34;:142,&#34;label&#34;:&#34;<hh>:00&#34;,&#34;value&#34;:&#34;0 times reached&#34;},{&#34;x&#34;:302.3333333333333,&#34;y&#34;:142,&#34;label&#34;:&#34;<hh>:00&#34;,&#34;value&#34;:&#34;0 times reached&#34;},{&#34;x&#34;:324.6666666666667,&#34;y&#34;:142,&#34;label&#34;:&#34;<hh>:00&#34;,&#34;value&#34;:&#34;0 times reached&#34;},{&#34;x&#34;:347,&#34;y&#34;:142,&#34;label&#34;:&#34;<hh>:00&#34;,&#34;value&#34;:&#34;0 times reached&#34;},{&#34;x&#34;:369.3333333333333,&#34;y&#34;:142,&#34;label&#34;:&#34;<hh>:00&#34;,&#34;value&#34;:&#34;0 times reached&#34;},{&#34;x&#34;:391.6666666666667,&#34;y&#34;:142,&#34;label&#34;:&#34;<hh>:00&#34;,&#34;value&#34;:&#34;0 times reached&#34;},{&#34;x&#34;:414,&#34;y&#34;:142,&#34;label&#34;:&#34;<hh>:00&#34;,&#34;value&#34;:&#34;0 times reached&#34;},{&#34;x&#34;:436.3333333333333,&#34;y&#34;:142,&#34;label&#34;:&#34;<hh>:00&#34;,&#34;value&#34;:&#34;0 times reached&#34;},{&#34;x&#34;:458.6666666666667,&#34;y&#34;:142,&#34;label&#34;:&#34;<hh>:00&#34;,&#34;value&#34;:&#34;0 times reached&#34;},{&#34;x&#34;:481,&#34;y&#34;:142,&#34;label&#34;:&#34;<hh>:00&#34;,&#34;value&#34;:&#34;0 times reached&#34;},{&#34;x&#34;:503.3333333333333,&#34;y&#34;:142,&#34;label&#34;:&#34;<hh>:00&#34;,&#34;value&#34;:&#34;0 times reached&#34;},{&#34;x&#34;:525.6666666666667,&#34;y&#34;:142,&#34;label&#34;:&#34;<hh>:00&#34;,&#34;value&#34;:&#34;0 times reached&#34;},{&#34;x&#34;:548,&#34;y&#34;:14,&#34;label&#34;:&#34;<hh>:00&#34;,&#34;value&#34;:&#34;53 times reached&#34;}]}"><svg viewBox="0 0 560 150" class="area-svg" style="color:var(--brand)" role="img" aria-label="Memories reaching agents across 25 periods; peak 53 at <hh>:00" tabindex="0"><defs><linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="currentColor" stop-opacity="0.34"/><stop offset="100%" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs><line x1="12" x2="548" y1="46.0" y2="46.0" stroke="var(--border)" stroke-width="1" stroke-dasharray="2 5" vector-effect="non-scaling-stroke"/><line x1="12" x2="548" y1="78.0" y2="78.0" stroke="var(--border)" stroke-width="1" stroke-dasharray="2 5" vector-effect="non-scaling-stroke"/><line x1="12" x2="548" y1="110.0" y2="110.0" stroke="var(--border)" stroke-width="1" stroke-dasharray="2 5" vector-effect="non-scaling-stroke"/><line x1="12" x2="548" y1="142.0" y2="142.0" stroke="var(--border)" stroke-width="1" stroke-dasharray="2 5" vector-effect="non-scaling-stroke"/><path class="area-fill" d="M12.0 142.0 L34.3 142.0 L56.7 142.0 L79.0 142.0 L101.3 142.0 L123.7 142.0 L146.0 142.0 L168.3 142.0 L190.7 142.0 L213.0 142.0 L235.3 142.0 L257.7 142.0 L280.0 142.0 L302.3 142.0 L324.7 142.0 L347.0 142.0 L369.3 142.0 L391.7 142.0 L414.0 142.0 L436.3 142.0 L458.7 142.0 L481.0 142.0 L503.3 142.0 L525.7 142.0 L548.0 14.0 L548.0 142.0 L12.0 142.0 Z" fill="url(#areaGrad)"/><path class="area-line" d="M12.0 142.0 L34.3 142.0 L56.7 142.0 L79.0 142.0 L101.3 142.0 L123.7 142.0 L146.0 142.0 L168.3 142.0 L190.7 142.0 L213.0 142.0 L235.3 142.0 L257.7 142.0 L280.0 142.0 L302.3 142.0 L324.7 142.0 L347.0 142.0 L369.3 142.0 L391.7 142.0 L414.0 142.0 L436.3 142.0 L458.7 142.0 L481.0 142.0 L503.3 142.0 L525.7 142.0 L548.0 14.0 " fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" pathLength="1"/><g class="area-head"><circle class="area-head-halo" cx="548.0" cy="14.0" r="4" fill="currentColor"/><circle cx="548.0" cy="14.0" r="3.5" fill="currentColor" stroke="var(--surface-solid)" stroke-width="2" vector-effect="non-scaling-stroke"/></g><g class="area-peak"><line x1="548.0" x2="548.0" y1="14.0" y2="142.0" stroke="var(--pop)" stroke-width="1.5" stroke-dasharray="2 3" vector-effect="non-scaling-stroke"/><circle cx="548.0" cy="14.0" r="4" fill="var(--pop)" stroke="var(--surface-solid)" stroke-width="2.5" vector-effect="non-scaling-stroke"/></g></svg><div class="area-ticks"><span><hh>:00</span><span><hh>:00</span><span><hh>:00</span></div></div></div>
@@ -7891,7 +7876,7 @@ Wave one is the staging ... </div>
       <article class="retrieval-panel retrieval-kind-panel">
         <header class="retrieval-panel-head">
           <span class="retrieval-panel-icon pop"><svg class="ico ico-database" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/></svg></span>
-          <div><span>Memory mix</span><h3>Traffic by kind</h3></div>
+          <div><h3>Traffic by kind</h3></div>
           <small>times reached &middot; distinct memory</small>
         </header>
         <div class="kindbars"><div class="kindbar"><span class="mem-kind" data-memory-kind="constraint" title="A rule any agent must follow, whatever the task. Briefings never drop it.">constraint</span><div class="bars"><div class="track"><span class="inj" style="width:100%"></span></div></div><span class="nums">7 &middot; 1 mem</span></div><div class="kindbar"><span class="mem-kind" data-memory-kind="reference" title="A pointer to something outside Seamless, and what is there.">reference</span><div class="bars"><div class="track"><span class="inj" style="width:100%"></span></div></div><span class="nums">7 &middot; 1 mem</span></div><div class="kindbar"><span class="mem-kind" data-memory-kind="convention" title="A project&#39;s own choice or layout fact: naming, branding, where things live.">convention</span><div class="bars"><div class="track"><span class="inj" style="width:57%"></span></div></div><span class="nums">4 &middot; 1 mem</span></div><div class="kindbar"><span class="mem-kind" data-memory-kind="stage" title="Where a piece of work across sessions stands: its status and what it waits on.">stage</span><div class="bars"><div class="track"><span class="inj" style="width:57%"></span></div></div><span class="nums">4 &middot; 1 mem</span></div><div class="kindbar"><span class="mem-kind" data-memory-kind="gotcha" title="A trap and how to avoid it, led by its symptom.">gotcha</span><div class="bars"><div class="track"><span class="inj" style="width:43%"></span></div></div><span class="nums">3 &middot; 1 mem</span></div></div><div class="kindbar-legend"><span><i style="background:var(--brand)"></i> times reached</span><span class="kb-note">&middot; distinct memories that reached an agent</span></div>
@@ -7903,7 +7888,6 @@ Wave one is the staging ... </div>
     <header class="retrieval-zone-head">
       <div class="retrieval-zone-index">03</div>
       <div>
-        <div class="retrieval-zone-kicker">Project coverage</div>
         <h2 id="retrieval-scopes-title">Where knowledge reached</h2>
         <p>Compare the memories of each project that reached an agent with its active knowledge base.</p>
       </div>
@@ -7972,7 +7956,6 @@ Wave one is the staging ... </div>
     <header class="retrieval-zone-head">
       <div class="retrieval-zone-index">04</div>
       <div>
-        <div class="retrieval-zone-kicker">Knowledge pressure</div>
         <h2 id="retrieval-pressure-title">What is hot, and what is quiet</h2>
         <p>Frequent retrieval reveals trusted context; long silence marks knowledge worth reviewing.</p>
       </div>
@@ -7983,7 +7966,7 @@ Wave one is the staging ... </div>
       <article class="retrieval-panel retrieval-hot-panel">
         <header class="retrieval-panel-head">
           <span class="retrieval-panel-icon pop"><svg class="ico ico-brain" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/><path d="M15 13a4.5 4.5 0 0 1-3-4 4.5 4.5 0 0 1-3 4"/></svg></span>
-          <div><span>24h</span><h3>Reached agents most</h3></div>
+          <div><h3>Reached agents most</h3></div>
           <small>5 memories</small>
         </header>
         
@@ -7991,7 +7974,7 @@ Wave one is the staging ... </div>
           
           <li>
             <span class="retrieval-memory-rank">1</span>
-            <div class="retrieval-memory-copy"><a href="/console/memories/<id:2>" data-peek>example-deploy-gate</a><span><span class="mem-kind" data-memory-kind="constraint">constraint</span><a href="/console/projects/example-open-alpha" data-peek>example-open-alpha</a></span></div>
+            <div class="retrieval-memory-copy"><a href="/console/memories/<id:2>" data-peek>example-deploy-gate</a><span><span class="mem-kind" data-memory-kind="constraint">constraint</span><a class="mono" href="/console/projects/example-open-alpha" data-peek>example-open-alpha</a></span></div>
             <div class="retrieval-memory-metrics"><strong>7</strong><span>reached</span><strong>2</strong><span>sessions</span></div>
           </li>
           
@@ -8003,19 +7986,19 @@ Wave one is the staging ... </div>
           
           <li>
             <span class="retrieval-memory-rank">3</span>
-            <div class="retrieval-memory-copy"><a href="/console/memories/<id:3>" data-peek>example-layout-convention</a><span><span class="mem-kind" data-memory-kind="convention">convention</span><a href="/console/projects/example-open-alpha" data-peek>example-open-alpha</a></span></div>
+            <div class="retrieval-memory-copy"><a href="/console/memories/<id:3>" data-peek>example-layout-convention</a><span><span class="mem-kind" data-memory-kind="convention">convention</span><a class="mono" href="/console/projects/example-open-alpha" data-peek>example-open-alpha</a></span></div>
             <div class="retrieval-memory-metrics"><strong>4</strong><span>reached</span><strong>2</strong><span>sessions</span></div>
           </li>
           
           <li>
             <span class="retrieval-memory-rank">4</span>
-            <div class="retrieval-memory-copy"><a href="/console/memories/<id:4>" data-peek>example-migration-stage</a><span><span class="mem-kind" data-memory-kind="stage">stage</span><a href="/console/projects/example-open-alpha" data-peek>example-open-alpha</a></span></div>
+            <div class="retrieval-memory-copy"><a href="/console/memories/<id:4>" data-peek>example-migration-stage</a><span><span class="mem-kind" data-memory-kind="stage">stage</span><a class="mono" href="/console/projects/example-open-alpha" data-peek>example-open-alpha</a></span></div>
             <div class="retrieval-memory-metrics"><strong>4</strong><span>reached</span><strong>2</strong><span>sessions</span></div>
           </li>
           
           <li>
             <span class="retrieval-memory-rank">5</span>
-            <div class="retrieval-memory-copy"><a href="/console/memories/<id:21>" data-peek>example-confidential-gotcha</a><span><span class="mem-kind" data-memory-kind="gotcha">gotcha</span><a href="/console/projects/example-confidential" data-peek>example-confidential</a></span></div>
+            <div class="retrieval-memory-copy"><a href="/console/memories/<id:21>" data-peek>example-confidential-gotcha</a><span><span class="mem-kind" data-memory-kind="gotcha">gotcha</span><a class="mono" href="/console/projects/example-confidential" data-peek>example-confidential</a></span></div>
             <div class="retrieval-memory-metrics"><strong>3</strong><span>reached</span><strong>2</strong><span>sessions</span></div>
           </li>
           
@@ -8026,7 +8009,7 @@ Wave one is the staging ... </div>
       <article class="retrieval-panel retrieval-stale-panel healthy">
         <header class="retrieval-panel-head">
           <span class="retrieval-panel-icon ok"><svg class="ico ico-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>
-          <div><span>All-time hygiene</span><h3>Knowledge is current</h3></div>
+          <div><h3>Knowledge is current</h3></div>
           <small>0 stale</small>
         </header>
         
@@ -8040,18 +8023,16 @@ Wave one is the staging ... </div>
     <header class="retrieval-zone-head">
       <div class="retrieval-zone-index">05</div>
       <div>
-        <div class="retrieval-zone-kicker">Loop health</div>
         <h2 id="retrieval-loop-title">Handed versus asked for</h2>
         <p>Briefings hand context over; an agent asks for it with a recall hit, a prompt match or an explicit read. Healthy retrieval hands over what gets asked for.</p>
       </div>
-      <span class="retrieval-zone-meta">24h</span>
     </header>
 
     <div class="retrieval-loop-grid">
       <article class="retrieval-panel retrieval-loop-stat">
         <header class="retrieval-panel-head">
           <span class="retrieval-panel-icon brand"><svg class="ico ico-trending-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg></span>
-          <div><span>24h</span><h3>Asked-for rate</h3></div>
+          <div><h3>Asked-for rate</h3></div>
         </header>
         <div class="retrieval-loop-value"><strong>100%</strong><div class="judged-band"><span class="band ok">at or above 50% target</span></div></div>
         <p>5 of 5 briefed memories were also asked for. Rising = briefings carry what agents want.</p>
@@ -8060,7 +8041,7 @@ Wave one is the staging ... </div>
       <article class="retrieval-panel retrieval-loop-stat">
         <header class="retrieval-panel-head">
           <span class="retrieval-panel-icon pop"><svg class="ico ico-gauge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg></span>
-          <div><span>vs 30d asked for</span><h3>Waste share</h3></div>
+          <div><h3>Waste share</h3></div>
         </header>
         <div class="retrieval-loop-value"><strong>0%</strong><div class="judged-band"><span class="band ok">within 35% ceiling</span></div></div>
         <p>Share of the tokens handed to agents that went to memories no agent asked for in 30 days. Falling = less irrelevant context.</p>
@@ -8069,7 +8050,7 @@ Wave one is the staging ... </div>
       <article class="retrieval-panel retrieval-loop-stat">
         <header class="retrieval-panel-head">
           <span class="retrieval-panel-icon warn"><svg class="ico ico-triangle-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span>
-          <div><span>24h</span><h3>Recall-miss rate</h3></div>
+          <div><h3>Recall-miss rate</h3></div>
         </header>
         <div class="retrieval-loop-value"><strong>50%</strong><div class="judged-band"><span class="band warn">above 40% ceiling</span></div></div>
         <p>1 prompts matched nothing vs 1 that matched. Falling = the knowledge base covers what gets asked.</p>
@@ -8078,7 +8059,7 @@ Wave one is the staging ... </div>
       <article class="retrieval-panel retrieval-loop-stat">
         <header class="retrieval-panel-head">
           <span class="retrieval-panel-icon pop"><svg class="ico ico-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span>
-          <div><span>24h</span><h3>Agent search misses</h3></div>
+          <div><h3>Agent search misses</h3></div>
         </header>
         <div class="retrieval-loop-value"><strong>1</strong></div>
         <p>Recall calls that found nothing. Recurring misses become the gardener's memory-wanted proposals.</p>
