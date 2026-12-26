@@ -320,8 +320,9 @@ covers every project, fenced and locked ones included;</li>
 <li>what is searched for: each <code>recall</code> query, each search on the console's
 Search page, and the title of a plan Claude Code saves in plan mode;</li>
 <li>the name and description of each new memory, to look for one that already
-says it. With <a href="#screening">write screening</a> on, this happens before the
-write is screened;</li>
+says it. With <a href="#screening">write screening</a> on, a memory whose text the
+screens hold is not looked up, and nothing of it is sent before you release
+it;</li>
 <li>one fixed test phrase, each time <code>seamlessd doctor</code> runs.</li>
 </ul>
 <p>Session findings, tasks and events are never sent. <a href="../../reference/configuration/">Ollama</a>

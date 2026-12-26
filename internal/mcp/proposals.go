@@ -42,7 +42,7 @@ var errNoProposalQueue = errors.New("this write is a proposal (a restricted acco
 // the owner decides, and rephrasing will not get past it.
 const proposalMessage = "Proposed: a restricted account's constraint, convention, protocol or stage waits for the " +
 	"owner's promotion. Nothing in the corpus changed; the owner promotes or discards it (the console's Held " +
-	"screen, or `seam promote <id>`). Do not retry or rephrase it to get past the proposal."
+	"writes screen, or `seam promote <id>`). Do not retry or rephrase it to get past the proposal."
 
 // memoryJudge is one memory write call's admission state: whether write
 // screening judges it, which restricted account makes it, and the verdict
