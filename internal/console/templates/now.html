@@ -261,15 +261,17 @@ window.SEAM_LIVE_ALL_KINDS = true; // the Now page IS the transport pulse: refre
       if (isNaN(exp) || !v) return;
       var left = Math.floor((exp - now) / 1000);
       if (left <= 0) {
-        v.textContent = 'lapsed';
+        if (v.textContent !== 'lapsed') v.textContent = 'lapsed';
         el.classList.add('lease-lapsed');
         el.classList.remove('lease-warn');
         return;
       }
       // Words, as every other lease in the console reads (render.go
       // leaseLeft): "42m left", never "42:07", which reads as a clock time.
-      if (left >= 3600) v.textContent = Math.floor(left / 3600) + 'h ' + Math.floor((left % 3600) / 60) + 'm left';
-      else v.textContent = left < 60 ? '<1m left' : Math.floor(left / 60) + 'm left';
+      // Written only when it changes: the same words set again repaint the row.
+      var words = left >= 3600 ? Math.floor(left / 3600) + 'h ' + Math.floor((left % 3600) / 60) + 'm left' :
+        left < 60 ? '<1m left' : Math.floor(left / 60) + 'm left';
+      if (v.textContent !== words) v.textContent = words;
       el.classList.remove('lease-lapsed');
       el.classList.toggle('lease-warn', left < 300);
     });

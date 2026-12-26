@@ -32,18 +32,20 @@ func TestChEntrancePlaysOncePerTab(t *testing.T) {
 	shell := string(shellJS)
 	require.Contains(t, shell, "if (root.classList.contains('reveal')) countUp();", "the count-up plays with the entrance only")
 	require.Contains(t, lvBody(t, shell, "function countUp() {"), "if (calm) return;", "reduced motion: numbers render at their value")
-	require.Contains(t, shell, "setTimeout(function () { root.classList.remove('reveal'); }, 1100);")
+	// It is taken off once the entrance (250 ms at most, motion_entrance_test.go)
+	// has played, counted from the first frame the page draws.
+	require.Regexp(t, regexp.MustCompile(`requestAnimationFrame\(function \(\) \{\s*setTimeout\(function \(\) \{ root\.classList\.remove\('reveal'\); \}, 300\);\s*\}\);`), shell)
+	require.Equal(t, 1, strings.Count(shell, "classList.remove('reveal')"), "one timer takes it off")
 	require.NotContains(t, shell, "classList.add('reveal')", "shell.js only ever removes it")
 	require.NotContains(t, string(navigationJS), "'reveal'", "an in-place load never replays it")
 
-	// Every rule that plays the entrance on a page's view (the rise, the sky's
-	// stars) hangs off html.reveal, and the global reduced-motion rule still
-	// cuts every animation short. (The rise also plays where an owner opens
-	// something, the phone filters and the settings save bar, and on the
-	// login page, which is not drawn in this layout.)
+	// Every rule that plays the entrance on a page's view (the settling, the
+	// sky's stars) hangs off html.reveal, and the global reduced-motion rule
+	// still cuts every animation short. (The rise plays only where an owner
+	// opens something, the phone filters and the settings save bar.)
 	var rises int
 	for _, r := range cssRules(t) {
-		if !strings.Contains(r.body, "rise-in") && !strings.Contains(r.body, "sky-rise") {
+		if !strings.Contains(r.body, "rise-in") && !strings.Contains(r.body, "settle-in") && !strings.Contains(r.body, "sky-rise") {
 			continue
 		}
 		for _, sel := range strings.Split(r.selector, ",") {
@@ -54,7 +56,7 @@ func TestChEntrancePlaysOncePerTab(t *testing.T) {
 			}
 		}
 	}
-	require.GreaterOrEqual(t, rises, 2)
+	require.Equal(t, 2, rises, "the page settles and the sky lights")
 	require.Regexp(t, regexp.MustCompile(`@media \(prefers-reduced-motion: reduce\) \{\s*\*, \*::before, \*::after \{ animation-duration: 0\.001ms !important;`), string(consoleCSS))
 
 	// The page as served: the mark is the browser's, never the server's.

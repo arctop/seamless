@@ -26882,15 +26882,16 @@ cyan for context reaching an agent, green for knowledge written, red for
 something wrong, indigo for everything else. Each event also rings the daemon's
 dot in the sidebar and the page's live dots once, and the sky behind the pages
 brightens with the recent event rate and settles when the fleet is idle; the
-dot dims while the live stream is down. Headline numbers count up when a page
-opens; agents working right now carry a slow orbit of light on the Now screen.
-The page settling in and the count-up play once per browser tab, on the first
-page it shows; later pages in that tab appear at once.
+dot dims while the live stream is down. An agent working right now has a lit
+corner on its card on the Now screen, and a live session a green dot in a ring.
+On the first page a browser tab shows, the page settles into place and headline
+numbers count up, all within a quarter of a second and with every word legible
+from the first frame; later pages in that tab appear at once.
 
 All of it is decoration over data the page already states: nothing here changes
 a number, and `prefers-reduced-motion` stills every part of it (the Seam sends no
-sparks, numbers render at their value). Between events the sky and the sidebar
-hold still, so a console left open on the Overview draws nothing while the
+sparks, numbers render at their value). Nothing loops: between events every
+screen holds still, so a console left open draws next to nothing while the
 fleet is idle.
 
 ### After an upgrade {#after-an-upgrade}
@@ -27205,7 +27206,7 @@ off by default):
   witnessed.
 
 Motion keeps one register: every animation plays once -- on a live arrival or
-on first render -- and nothing loops except the existing pulse idioms. A moment
+on first render -- and nothing loops. A moment
 already on screen when the page loads renders plain; only a new arrival over
 the live feed animates. `prefers-reduced-motion` stills all of it, and the
 shipped-plan settle is the ceiling: no confetti and no toasts, which belong to
@@ -29418,7 +29419,7 @@ instead ([Filing tasks for a requester](/guides/warrants/#filing-tasks)).
 
 `/console/system`
 
-Every part of Seamless on this server, drawn as one 3D base: the **doors**
+Every part of Seamless on this server, as a list: the **doors**
 where agents and you come in (MCP, hooks, the peer_auth socket, the listener,
 the console, A2A), the **work** the daemon does (retrieval, tasks and plans,
 sessions, labs, approvals, write screening, updates, commit records, the
@@ -29428,25 +29429,28 @@ embeddings, the search index, backups, the event log), and
 the **outside** services it calls (the LLM provider, GitHub releases).
 
 - **State is the server's.** Each part is running, quiet (on, with nothing in
-  the event log for the last 15 minutes), needs attention, or off - drawn gray,
-  with what turning it on takes. The header counts each state; click a count
-  to light only those parts.
-- **Motion is evidence.** A part moves only while it works, and light runs
-  along a trace only along the path a recorded event's data took: a memory
-  write runs from MCP through the memory files, the watcher and the database
-  to the search index, and on to embeddings and the provider. With nothing
-  recorded the view is still and draws no frames.
-- **Pick a part** - on the deck or in the list under it - for its readout: what
-  it does, its numbers for the last 24 hours, events per minute for the last 30,
-  its settings, the parts it works with, and the screen that holds more.
-  `#<part>` on the URL opens one directly.
-- **Light on the GPU.** It draws only while something changes, never while the
-  tab is hidden or the view is scrolled away, keeps to a pixel budget on very
-  large displays, and asks for the low-power GPU. **Still** (and the system's
-  reduced-motion setting) keeps everything in place.
-- **Without WebGL** the deck is not drawn: the page says so in one line, the
-  list of parts below is the page, and picking a part opens its readout above
-  the list.
+  the event log for the last 15 minutes), needs attention, or off. The header
+  counts each state; click a count to show only those parts, and again to show
+  them all.
+- **Open a part** for what it does, its numbers, its settings, what turning it
+  on takes when it is off, the parts it works with, and the screen that holds
+  more. `#<part>` on the URL opens one directly. The list works without
+  scripts, and follows the live stream like any screen.
+- **3D view** in the header draws the same parts as structures on one base,
+  above the list. It is off until you turn it on, this browser remembers your
+  choice, and nothing of the view is loaded before that. Pick a part on the
+  deck or in the list for its readout, which adds its events per minute for
+  the last 30 minutes.
+- **Motion in the 3D view is evidence.** A part moves only while it works, and
+  light runs along a trace only along the path a recorded event's data took: a
+  memory write runs from MCP through the memory files, the watcher and the
+  database to the search index, and on to embeddings and the provider. With
+  nothing recorded the view is still and draws no frames, and it draws none
+  while the tab is hidden or the view is scrolled away. It keeps to a pixel
+  budget on very large displays and asks for the low-power GPU. **Still** (and
+  the system's reduced-motion setting) keeps everything in place.
+- **Without WebGL** the 3D view cannot be drawn: turned on, it says so in one
+  line, and the list stays as it is.
 
 It is a Standard screen: Basic installs reach it by URL.
 

@@ -40,11 +40,11 @@ func chCSSBlocks(t *testing.T, query string) []string {
 	return out
 }
 
-// Without WebGL the System page draws no deck: the stage collapses to its
-// one-line note (and to a part's readout once one is picked from the list),
-// and nothing is left that steers a view the browser cannot draw: no Reset
-// view, no Still, no hint, no labels, no canvas. The parts list keeps every
-// part's button and the readout, so the page still answers everything.
+// Without WebGL the 3D view, once chosen, draws no deck: the stage collapses
+// to its one-line note, and nothing is left that steers a view the browser
+// cannot draw: no Reset view, no Still, no hint, no labels, no canvas, no
+// readout. The parts list is the page there as it is everywhere, with every
+// part's details in it, so the page still answers everything.
 func TestChSystemWithoutWebGLIsItsList(t *testing.T) {
 	src, err := os.ReadFile(filepath.Join("static", "orrery.js"))
 	require.NoError(t, err)
@@ -52,32 +52,33 @@ func TestChSystemWithoutWebGLIsItsList(t *testing.T) {
 	fallback := lvBetween(t, js, "    scene = new S.Scene(canvas, labels,", "  /* ---- readout")
 	lvInOrder(t, fallback,
 		"} catch (e) {",
-		"scene = null;",
 		"stage.classList.add('no-gl');",
-		"if (nogl) nogl.hidden = false;",
-		"[canvas, labels, caps, stage.querySelector('.sys-tools'), stage.querySelector('.sys-hint')].forEach(function (el) { if (el) el.hidden = true; });")
-	require.Contains(t, js, "if (scene) scene.select(id, fly); else showReadout(id);", "a part picked from the list opens its readout without a scene")
+		"document.getElementById('sys-nogl').hidden = false;",
+		"[canvas, labels, caps, readout, stage.querySelector('.sys-tools'), stage.querySelector('.sys-hint')].forEach(function (el) { if (el) el.hidden = true; });",
+		"return;")
 
 	css := string(consoleCSS)
 	for _, rule := range []string{
 		".sys-stage.no-gl { height: auto; min-height: 0; overflow: visible;",
 		".sys-stage.no-gl canvas, .sys-stage.no-gl .sys-tools, .sys-stage.no-gl .sys-hint,\n.sys-stage.no-gl .sys-labels, .sys-stage.no-gl .sys-captions { display: none; }",
 		".sys-stage.no-gl .sys-nogl { position: static;",
-		".sys-stage.no-gl .sys-readout { position: static; display: none;",
-		".sys-stage.no-gl .sys-readout.open { display: flex; }",
 	} {
 		require.Contains(t, css, rule)
 	}
+	require.NotContains(t, css, ".sys-stage.no-gl .sys-readout", "the readout is the deck's: without one the list has the details")
 	// The phone rule that gives the stage 70% of the viewport is less
 	// specific than the collapse, which wins at every width.
 	require.Contains(t, strings.Join(chCSSBlocks(t, "(max-width: 760px)"), "\n"), ".sys-stage { height: 70vh; min-height: 420px; }")
 
 	_, mux := newConsole(t)
 	page := getPeek(t, mux, "/console/system").Body.String()
-	require.Contains(t, page, `<div class="sys-nogl" id="sys-nogl" hidden><p>This browser can&rsquo;t draw the 3D view. Every part is listed below with the same readouts.</p></div>`)
+	require.Contains(t, page, `<div class="sys-nogl" id="sys-nogl" hidden><p>This browser can&rsquo;t draw the 3D view. Every part is listed below with the same details.</p></div>`)
 	require.Contains(t, page, `id="sys-home"`)
 	require.Contains(t, page, `id="sys-calm"`)
-	require.Contains(t, page, `data-pick="database"`)
+	for _, p := range systemJSON(t, mux).Parts {
+		require.Contains(t, page, `<summary data-pick="`+p.ID+`">`, "%s has a row", p.ID)
+		require.Contains(t, page, `<div class="sys-more" id="part-`+p.ID+`">`, "%s has its details in the list, deck or not", p.ID)
+	}
 }
 
 // On a phone the Overview's four vitals sit two by two, not stacked one per

@@ -851,9 +851,9 @@ func TestSeriesStripes_WearTheSlotsColor(t *testing.T) {
 // stroke-dasharray, which repaints every frame of the sweep.
 func TestChartMarks_MotionIsEntryOnly(t *testing.T) {
 	css := string(consoleCSS)
-	require.Contains(t, css, "animation: chart-ring-in var(--t, 1ms) var(--ease-out) var(--d, 0ms) backwards;")
-	require.Contains(t, css, ".chart-ring-segs { animation: chart-ring-turn .72s var(--ease-out) backwards; }")
-	require.Contains(t, css, "animation: chart-rise .55s var(--ease-out) var(--d, 0ms) backwards;")
+	require.Contains(t, css, "animation: chart-ring-in calc(var(--t, 1ms) / 3) var(--ease-out) calc(var(--d, 0ms) / 3) backwards;")
+	require.Contains(t, css, ".chart-ring-segs { animation: chart-ring-turn .24s var(--ease-out) backwards; }")
+	require.Contains(t, css, "animation: chart-rise .14s var(--ease-out) calc(var(--d, 0ms) / 3) backwards;")
 	require.Contains(t, css, ".chart-ring-seg, .chart-ring-segs, .chart-col, .chart-cap { animation: none; }")
 	require.Contains(t, string(ringChart(ringSpec{Unit: unitTokens, Slices: []ringSlice{{Name: "a", Slot: 1, Value: 3}, {Name: "b", Slot: 2, Value: 1}}})),
 		fmt.Sprintf(`<g class="chart-ring-segs" style="transform-origin:%gpx %gpx">`, ringBox/2, ringBox/2), "the ring turns about its center")

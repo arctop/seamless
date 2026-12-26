@@ -1,9 +1,11 @@
 package console
 
-// The System screen: every part of the daemon drawn as a structure on one 3D
-// deck (static/orrery.js), each with the state and the numbers this server
-// knows about it. The server owns every state, word and number; the script
-// owns the picture and the motion.
+// The System screen: every part of the daemon, each with the state and the
+// numbers this server knows about it. The page is the list of parts
+// (templates/system.html), whole without a script. The owner may turn on the
+// 3D view, which draws the same parts as structures on one deck
+// (static/orrery.js); until then a browser asks for none of it. The server owns
+// every state, word and number; the script owns the picture and the motion.
 //
 // Motion follows the event log. A structure animates only when an event says
 // it worked, and light runs along a trace only along the path that event's
@@ -87,7 +89,7 @@ type systemHow struct {
 	Code string `json:"code,omitempty"`
 }
 
-// systemPart is one structure on the deck and its readout.
+// systemPart is one part: its row in the list, and its structure on the deck.
 type systemPart struct {
 	ID        string       `json:"id"`
 	Label     string       `json:"label"`
@@ -148,6 +150,41 @@ func gardenerFacts(g *gardener.Service, now time.Time) []systemFact {
 	}
 	return out
 }
+
+// Swatch is the state's mark in the list and the title bar's counts: a part
+// this build does not have counts, and is drawn, as one that is off.
+func (p systemPart) Swatch() string {
+	if p.State == partAbsent {
+		return partOff
+	}
+	return p.State
+}
+
+// HeroLine is the part's main figure on its row of the list: "100 tool calls
+// in the last 24 hours", "1 write held for you". A figure that is a word
+// stands before what it is about ("Ready: answers at /api/a2a"), and one that
+// only says the state again is left to the state.
+func (p systemPart) HeroLine() string {
+	v, label := p.Hero.Value, p.Hero.Label
+	switch {
+	case v == "" || v == p.StateWord():
+		return label
+	case v == "1":
+		return v + " " + oneOf.Replace(label)
+	case p.Hero.Unit == "%":
+		return v + "% " + label
+	case strings.ContainsAny(v, "0123456789"): // a count, a size, a version
+		return strings.TrimSpace(v+" "+p.Hero.Unit) + " " + label
+	}
+	return v + ": " + label
+}
+
+// oneOf turns the labels the figures carry, written for a number of things,
+// into the words for one of them.
+var oneOf = strings.NewReplacer("briefings and prompt matches", "briefing or prompt match",
+	"memories", "memory", "deliveries", "delivery", "calls", "call", "requests", "request", "tasks", "task",
+	"agents", "agent", "labs", "lab", "proposals", "proposal", "files", "file", "notes", "note",
+	"events", "event", "writes", "write", "archives", "archive", "items", "item")
 
 // StateWord is the state as the readout says it.
 func (p systemPart) StateWord() string { return partStateWord(p.State) }
@@ -258,6 +295,17 @@ func (d systemData) RingParts(ring string) []systemPart {
 	for _, p := range d.Parts {
 		if p.Ring == ring {
 			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// WorksWith lists the parts p works with, for the links in its details.
+func (d systemData) WorksWith(p systemPart) []systemPart {
+	var out []systemPart
+	for _, id := range p.Talks {
+		if i := slices.IndexFunc(d.Parts, func(q systemPart) bool { return q.ID == id }); i >= 0 {
+			out = append(out, d.Parts[i])
 		}
 	}
 	return out

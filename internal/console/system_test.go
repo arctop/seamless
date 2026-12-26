@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strings"
 	"testing"
 	"time"
 
@@ -85,16 +86,22 @@ func TestSystem_ChainsNameRealParts(t *testing.T) {
 	}
 }
 
+// The list is the page and the shared live refresh keeps it; the 3D view's
+// stage is its script's own, and nothing of the view (its script, its data) is
+// part of the page: a browser asks for it once the owner turns the view on.
 func TestSystem_PageOwnsItsLiveness(t *testing.T) {
 	_, mux := newConsole(t)
 	rec := getPeek(t, mux, "/console/system")
 	require.Equal(t, http.StatusOK, rec.Code)
 	body := rec.Body.String()
 	require.Contains(t, body, `id="sys-stage" data-live-skip`, "the morph never touches the canvas")
-	require.Contains(t, body, "window.SEAM_NO_LIVE_REFRESH = true", "the page refreshes its own numbers")
-	require.Contains(t, body, `<script src="`+staticLink(t, "orrery.js")+`"></script>`)
-	require.Contains(t, body, `<script type="application/json" id="sys-data">`)
-	require.Contains(t, body, `data-pick="database"`, "every part has a button, with or without WebGL")
+	require.NotContains(t, body, "SEAM_NO_LIVE_REFRESH = true", "the shared live refresh keeps the list")
+	require.Equal(t, 1, strings.Count(body, staticLink(t, "orrery.js")), "the scene's script is named once")
+	require.Contains(t, body, ` data-live-skip data-scene="`+staticLink(t, "orrery.js")+`" aria-label="The parts of Seamless, in 3D" hidden>`, "where the page's script finds it, on a stage that starts put away")
+	require.NotContains(t, body, `type="application/json"`, "and its data is not in the page")
+	for _, p := range systemJSON(t, mux).Parts {
+		require.Contains(t, body, `data-pick="`+p.ID+`"`, "every part has a row, with or without WebGL")
+	}
 
 	js := getPeek(t, mux, "/console/static/orrery.js")
 	require.Equal(t, http.StatusOK, js.Code)
