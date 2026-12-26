@@ -119,7 +119,9 @@
 {{/* The actions a task's own page, its peek and a row of the Tasks list
      share: each a form back to the surface's Next (task-next), called with
      anything that has the task's ID, Next and Kind. Release claim asks in
-     the page first; Mark done is undone by Reopen, so it does not. A row's
+     the page first, here and on the Overview's card (needs.go), in the same
+     words: a release cannot be taken back (the decision contract,
+     follow.go). Mark done is undone by Reopen, so it does not. A row's
      Mark as handled sits with its gate's question (work-gate). */}}
 {{define "task-act-done"}}<form method="post" action="/console/tasks/{{.ID}}/status">
     {{- template "task-next" .}}<input type="hidden" name="to" value="done">

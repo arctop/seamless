@@ -1270,7 +1270,9 @@
      progress with no live claim stands until a live claim holds it.
    - copying an id that already carries the mark shows the mark first and
      copies nothing; a second press, or the toast's button, copies it again.
-     Nothing is handed out twice by accident.
+     Nothing is handed out twice by accident. The toast is the console's one
+     (SeamConsole.flash, navigation.js), and the second press counts for as
+     long as that toast offers its action.
 
    The mark is drawn in the span after the chip (.id-trail), which the live
    morph leaves alone (data-live-skip) and this block fills again after
@@ -1281,7 +1283,11 @@
   var KEY = 'seamless-copied-ids';
   var KEEP_MS = 7 * 24 * 60 * 60 * 1000; // a mark older than a week says nothing
   var KEEP_N = 200;
-  var AGAIN_MS = 8000;  // how long a second press copies again
+  // How long a second press copies again: as long as the toast offers it.
+  function againMs() {
+    var flash = window.SeamConsole && window.SeamConsole.flash;
+    return (flash && flash.ACTION_MS) || 8000;
+  }
   var TICK_MS = 30000;  // the mark's "3m ago" keeps time while one shows
   var CHIP = '.copy-btn[data-work-id]';
   var ROW = '[data-work-row], details.step';
@@ -1366,14 +1372,14 @@
     var mark = readMarks()[id];
     if (!mark || !stands(mark, chip.getAttribute('data-claim'))) return false;
     if (again.id === id && Date.now() < again.until) return false;
-    again = { id: id, until: Date.now() + AGAIN_MS };
+    again = { id: id, until: Date.now() + againMs() };
     say('Already ' + markWords(mark) + ': ' + titleOf(chip) + '. Press again to copy it again.', {
       label: 'Copy again',
       run: function () {
         var now = null;
         document.querySelectorAll(CHIP).forEach(function (c) { if (!now && c.getAttribute('data-copy') === id) now = c; });
         if (!now) return;
-        again = { id: id, until: Date.now() + AGAIN_MS };
+        again = { id: id, until: Date.now() + againMs() };
         now.click();
       }
     });

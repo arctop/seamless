@@ -54,7 +54,9 @@
    Actions inside the panel (Mark done, star, archive...) post through
    fetch with X-Seam-Follow (console-mutation-follow-contract): the answer's
    notice or error shows as a toast, the panel draws the item again, and an
-   item that is gone (a deleted note) closes the panel. The page behind
+   item that is gone (a deleted note) closes the panel. A decision whose
+   answer names its undo (X-Seam-Undo, follow.go) gets Undo in that toast,
+   posted the same way, and the focus stays in the panel. The page behind
    follows through its own live refresh, never through the panel. */
 (function () {
   'use strict';
@@ -107,7 +109,12 @@
     var tag = el.tagName;
     return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || !!el.isContentEditable;
   }
-  function shown(el) { return !!(el && el.getClientRects && el.getClientRects().length); }
+  // A closed fold's rows still report boxes where the browser only skips
+  // drawing them (content-visibility), so ask checkVisibility where it is.
+  function shown(el) {
+    if (!el || !el.getClientRects) return false;
+    return el.checkVisibility ? el.checkVisibility() : !!el.getClientRects().length;
+  }
 
   // Something else holds Esc, j and k this instant: the palette or the
   // shortcut sheet over the panel, the phone drawer, a g-chord waiting for
@@ -305,8 +312,11 @@
         if (!answer || mine !== seq || current !== href) return answer;
         if (again && answer.status === 404) return answer;
         var top = b.scrollTop;
+        // A redraw takes the focused control away: the focus stays in the panel.
+        var held = b.contains(document.activeElement);
         b.innerHTML = answer.text;
         b.scrollTop = again ? top : 0;
+        if (held) { try { panel().focus({ preventScroll: true }); } catch (e) {} }
         if (window.IX && window.IX.enhance) { try { window.IX.enhance(b); } catch (e) {} }
         where(b, href);
         return answer;
@@ -411,6 +421,11 @@
     if (inflight) { try { inflight.abort(); } catch (e) {} inflight = null; }
     seq++;
     var back = focusTarget(opener());
+    // A decision took the opener's row away: the row that took its place.
+    var i;
+    if (!shown(back)) back = null;
+    for (i = index + 1; !back && index >= 0 && i < list.length; i++) back = focusTarget(findInPage(list[i]));
+    for (i = index - 1; !back && i >= 0; i--) back = focusTarget(findInPage(list[i]));
     var hadFocus = !!(p && (p.contains(document.activeElement) || document.activeElement === document.body));
     if (p) p.hidden = true;
     if (s) s.hidden = true;
@@ -532,25 +547,20 @@
   // navigation.js posts only the forms inside .main; the panel posts its own,
   // the same way, and draws the item again instead of the page.
   var posting = false;
-  document.addEventListener('submit', function (e) {
-    var form = e.target;
-    if (e.defaultPrevented || !form || !inPanel(form)) return;
-    var submitter = e.submitter;
-    var method = (submitter && submitter.hasAttribute('formmethod') ? submitter.formMethod : form.method || 'get').toLowerCase();
-    if (method !== 'post') return;
-    e.preventDefault();
-    if (posting) { if (window.SeamConsole) window.SeamConsole.flash('Another update is still in progress.', 'error'); return; }
-    var action = submitter && submitter.hasAttribute('formaction') ? submitter.formAction : form.action;
-    var target;
-    try { target = new URL(action || location.href, location.href); } catch (err) { return; }
-    if (target.origin !== location.origin) return;
-    var data;
-    try { data = new FormData(form, submitter); } catch (err) {
-      data = new FormData(form);
-      if (submitter && submitter.name) data.append(submitter.name, submitter.value);
-    }
-    var payload = new URLSearchParams();
-    data.forEach(function (value, key) { if (typeof value === 'string') payload.append(key, value); });
+  function say(message, tone, action) {
+    if (window.SeamConsole) window.SeamConsole.flash(message, tone, action);
+  }
+  // undoOf is the toast's Undo for a decision whose answer named one.
+  function undoOf(raw) {
+    if (!raw) return null;
+    var undo;
+    try { undo = new URL(raw, location.href); } catch (e) { return null; }
+    if (undo.origin !== location.origin || undo.pathname.indexOf('/console/') !== 0) return null;
+    return { label: 'Undo', run: function () { post(new URL(undo.pathname, location.href), new URLSearchParams(undo.search), true); } };
+  }
+  // post sends payload and draws the item again; an Undo's answer offers none.
+  function post(target, payload, undoing) {
+    if (posting) { say('Another update is still in progress.', 'error'); return; }
     var acted = current;
     posting = true;
     fetch(target.href, { method: 'POST', body: payload, credentials: 'same-origin', headers: { Accept: 'text/html', 'X-Seam-Follow': '1' } })
@@ -566,18 +576,37 @@
         }
         var notice = landed && landed.searchParams.get('notice');
         var problem = landed && landed.searchParams.get('error');
-        if (window.SeamConsole && (notice || problem)) window.SeamConsole.flash(problem || notice, problem ? 'error' : 'ok');
-        if (!isOpen() || current !== acted) return null;
+        if (notice || problem) say(problem || notice, problem ? 'error' : 'ok', problem || undoing ? null : undoOf(r.headers.get('X-Seam-Undo')));
+        if (!isOpen() || !acted || current !== acted) return null;
         // The item drawn again; one that is gone closes the panel.
         return load(acted, true).then(function (answer) {
           if (answer && answer.status === 404 && current === acted) close();
         });
       })
       .catch(function (error) {
-        var said = error && error.message;
-        if (window.SeamConsole) window.SeamConsole.flash(said || 'Could not apply that. The item is unchanged.', 'error');
+        say((error && error.message) || 'Could not apply that. The item is unchanged.', 'error');
       })
       .finally(function () { posting = false; });
+  }
+  document.addEventListener('submit', function (e) {
+    var form = e.target;
+    if (e.defaultPrevented || !form || !inPanel(form)) return;
+    var submitter = e.submitter;
+    var method = (submitter && submitter.hasAttribute('formmethod') ? submitter.formMethod : form.method || 'get').toLowerCase();
+    if (method !== 'post') return;
+    e.preventDefault();
+    var action = submitter && submitter.hasAttribute('formaction') ? submitter.formAction : form.action;
+    var target;
+    try { target = new URL(action || location.href, location.href); } catch (err) { return; }
+    if (target.origin !== location.origin) return;
+    var data;
+    try { data = new FormData(form, submitter); } catch (err) {
+      data = new FormData(form);
+      if (submitter && submitter.name) data.append(submitter.name, submitter.value);
+    }
+    var payload = new URLSearchParams();
+    data.forEach(function (value, key) { if (typeof value === 'string') payload.append(key, value); });
+    post(target, payload, false);
   });
 
   /* ---- History and the page around it --------------------------------------- */

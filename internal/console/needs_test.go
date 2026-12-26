@@ -306,7 +306,7 @@ func TestNdStrip_OrdersWhatNeedsYou(t *testing.T) {
 	require.Equal(t, "claim lapsed 20m ago · claimed by cc/nd-gone", lapsedItem.Sub)
 	require.Equal(t, "danger", lapsedItem.Sev, "an item wears its group's tone")
 	require.Equal(t, "/console/tasks/"+s.lapsedID+"/release", lapsedItem.Action.Post)
-	require.Empty(t, lapsedItem.Action.Confirm, "no live holder to interrupt: no confirm, Now's rule")
+	require.Equal(t, "Release it", lapsedItem.Action.ConfirmLabel, "a release cannot be taken back: the card asks first, as the Tasks row does")
 	claimless := ndItem(t, ov.Attention, needUnclaimed)
 	require.Equal(t, "in progress with no claim", claimless.Sub)
 	require.Equal(t, "/console/tasks/"+s.claimlessID+"/release", claimless.Action.Post)

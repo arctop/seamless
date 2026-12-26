@@ -2649,6 +2649,23 @@ first press and posts on the second. Without script the form posts on the
 first press, so a route behind a confirm must still be safe to call. No
 template calls `confirm()` (`TestSwNoNativeConfirm`).
 
+A decision follows one contract (`internal/console/follow.go`). One that can
+be taken back takes no confirm: its handler names what was decided in the
+notice and calls `offerUndo` with the POST that takes it back, a route
+registered through `post()`. The in-place clients read that from the answer
+(`X-Seam-Undo`; `navigation.js`, and `panel.js` in the reading panel) and the
+toast offers Undo for as long as a toast with an action stays; a request
+without script gets no header, and its notice says where the undo is. Whether
+a decision can be taken back is its domain's judgement, never the console's
+(`gardener.CanUndoResolution`). One that cannot be taken back carries
+`data-confirm` on every screen that draws it (Release claim: the store tells
+the holder and nothing claims for a session again). After a decision the
+focus goes to the row that took the decided row's place, never to `body`
+(`library.js`), and a decision key acts only on the row in focus
+(`rowHasFocus`). There is one toast, `SeamConsole.flash(message, tone,
+action)`: no script under `static/` writes `#live-toast` itself
+(`decide_contract_test.go`).
+
 
 An item link reads in place: a plain click on a link to a memory, note, task,
 plan, session, event or trial opens its `?peek=1` fragment in one panel over

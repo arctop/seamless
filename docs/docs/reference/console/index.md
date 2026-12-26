@@ -34,7 +34,7 @@ nothing, and their rows say so.
 | Restore a memory | `POST /console/memories/{id}/restore` | Routes through `lifecycle.Restore`, under the file's lock: an archived memory, or a superseded one that nothing active replaced, comes back into briefings, recall and the indexes, and the line its retirement added to the body comes off. Refused (409), with nothing written, while a memory that replaced it is still active (the answer names that memory when you can read it), and while [Held](#held) holds it: with write screening on, its file is quarantined or the review flagged it, and, whenever the held queue is served, an agent's change to it waits there. An active memory is left as it is. Records `memory.written` with `restored`. Returns to the memory's own page `next=` names, its filters kept. |
 | Confirm a memory's content | `POST /console/held/memories/{id}/confirm` | Only with [write screening](#held) on: **Confirm this content** on a memory's own page, offered while [tool-time rules](#optional-features) are on too for an active memory with a refuse trigger whose content you have not confirmed. `digest=` the fingerprint of the content the page showed. Under the file's lock, stamps the memory owner-confirmed as it reads now (`owner_confirmations.via` `page`) and marks it safe, as **Mark safe** does, so its refuse triggers refuse; records `corpus.confirmed` with `via: page`. Refused (409, nothing recorded) when the memory changed after the page showed it, is no longer active, or is quarantined as changed outside Seamless (**Accept** on Held confirms that). Refused from an agent's process and from a paired device. Returns to the memory's own page `next=` names. |
 | Delete a note | `POST /console/notes/{id}/delete` | What `notes_delete` does, under the file's lock: the note's file and its index rows go for good, and `note.written` records it with `deleted`. A plan's narrative (the note a `plan:<slug>` composition leads with) also needs `narrative=<slug>` for each plan it narrates, the box beside **Delete**; without it the delete is refused (409), since a form posts on its first press without script. Refused too while [Held](#held) holds the note: its file is quarantined, or an agent's change to it waits there. Returns to the Notes list `next=` names, its filters kept. |
-| Force-release a task claim | `POST /console/tasks/{id}/release` | The owner override, **Release claim** on a task in progress, which asks in the page first on a task's own page, the reading panel and the Tasks list (a lapsed claim's strip on a plan card, Now's loose ends and the Overview's card for one lapsed or claimless claim release at once: no live holder is interrupted): takes the task's claim from whoever holds it, live or lapsed, and tells the holder, or reopens a task marked in progress with no claim at all, so any agent may claim it. Records `task.transition` with `released` and `by: console`. A task no longer in progress has nothing to release: the page says so (a JSON caller gets 409). Not reachable from the agent MCP tools. |
+| Force-release a task claim | `POST /console/tasks/{id}/release` | The owner override, **Release claim** on a task in progress, which asks in the page first on a task's own page, the reading panel, the Tasks list and the Overview's card for a lapsed or claimless claim, since a release cannot be taken back (a lapsed claim's strip on a plan card and Now's loose ends still release at once): takes the task's claim from whoever holds it, live or lapsed, and tells the holder, or reopens a task marked in progress with no claim at all, so any agent may claim it. Records `task.transition` with `released` and `by: console`. A task no longer in progress has nothing to release: the page says so (a JSON caller gets 409). Not reachable from the agent MCP tools. |
 | Mark a task done, drop it, or reopen it | `POST /console/tasks/{id}/status` | **Mark done**, **Drop** (which asks in the page first) or **Reopen** on a task: `to=done`, `dropped` or `open`, through the update `tasks_update status=` makes, so a closed task unblocks the tasks that depend on it, and the last step of a plan closed as done settles the plan as an agent's close does. Records `task.transition` with `by: console`. Refused, naming the holder, while a live claim holds the task: release the claim first. Reopen is for a done or dropped task (one in progress reopens through **Release claim**); a move to the status the task has writes nothing. |
 | Mark a gate as handled | `POST /console/tasks/{id}/gate/clear` | **Mark as handled** on a task whose own gate is open, with an optional one-line `note=`: clears the gate as `tasks_update gate_clear` does, recording the owner as who cleared it and the note. A step's gate clears, and the step goes ahead once nothing else blocks it; a gate closes as done, which unblocks the tasks waiting on it. Records `task.transition` with `gate: cleared` and `by: console`. Refused (409) on a task with no gate, and refused while a live claim holds a gate (a step's gate clears over its holder's claim, which stays), from an agent's process on the peer_auth socket, and from a paired device; a gate already handled writes nothing. |
 | Say what a task waits on | `POST /console/tasks/{id}/gate` | **Waits on someone** on an open or in-progress task whose own gate is not open: `who=` and `what=` (one line each), with optional `decision=` and `ready_when=`. Sets the task's gate as `tasks_update gate_who` and `gate_what` do, so a ready step leaves the ready queue and waits on people until its gate is marked as handled; a gate already cleared opens again. Records `task.transition` with `gate: set` and `by: console`. Refused, naming the holder, while a live claim holds the task, and on a closed task; setting the gate the task already has writes nothing. |
@@ -48,7 +48,7 @@ nothing, and their rows say so.
 | Star / unstar an entity | `POST /console/favorites/{kind}/{id}` | Toggles the same starred flag the `favorite_set` MCP tool sets: a starred memory pins into briefings and gets a post-fusion recall boost. For memories and notes the star lives in frontmatter; it never bumps `updated`. A plan's star is its narrative note's, in the project `?project=` names (`global` for the global scope); without it, the slug's earliest note in any project. |
 | Ask the gardener for proposals | `POST /console/gardener/request` | Interprets a natural-language maintenance request into **pending proposals**. It never mutates a memory. |
 | Plan a project split | `POST /console/gardener/split` | Interprets a split request into a plan batch of **pending proposals** (one split setup plus one reproject per memory). Also never mutates a memory. |
-| Apply one proposal | `POST /console/gardener/{id}/apply` | Carries out that proposal's effect. While agents may not apply proposals (Settings, Gardener), this and every other Gardener decision - dismiss, hide, unhide, retarget, undo, dismissing a group, applying a plan - refuse (403) a request from an agent's process on the peer_auth socket and one from a paired device; your browser, your own terminal and the bearer key keep working. |
+| Apply one proposal | `POST /console/gardener/{id}/apply` | Carries out that proposal's effect. The answer names the proposal, and where the decision can be taken back the toast offers **Undo** for eight seconds (the same holds for dismiss and hide). While agents may not apply proposals (Settings, Gardener), this and every other Gardener decision - dismiss, hide, unhide, retarget, undo, dismissing a group, applying a plan - refuse (403) a request from an agent's process on the peer_auth socket and one from a paired device; your browser, your own terminal and the bearer key keep working. |
 | Dismiss a proposal | `POST /console/gardener/{id}/dismiss` | Drops it without acting. The pattern is raised again if new evidence for it arrives after the decision. |
 | Hide a proposal forever | `POST /console/gardener/{id}/hide` | Drops it without acting and blocks the pattern permanently - no recurrence re-raises it. Listed under **Hidden forever**. |
 | Unhide a pattern | `POST /console/gardener/{id}/unhide` | Lifts a forever block. The proposal stays resolved; the gardener may propose the pattern again the next time it recurs. |
@@ -57,7 +57,7 @@ nothing, and their rows say so.
 | Dismiss a whole rail group | `POST /console/gardener/group/dismiss` | Dismisses every pending proposal in one rail section or split plan, one at a time, so each keeps its own event and stays individually undoable. `src=you` or `src=auto` narrows a section to the rows the Source filter shows. |
 | Apply a whole rail section | `POST /console/gardener/group/apply` | Applies the proposals one rail section shows (`group=`, and one `id=` for each proposal shown), one at a time, so each keeps its own event and its own Undo in the decision history. A proposal raised after the page rendered is never applied unseen, and one decided meanwhile is skipped and counted. Offered only on a section whose every proposal can be undone and none of which asks to be read first (it touches a project fenced since it was raised, or moves a stamped memory into a less fenced project); a batch holding any other is refused before anything is applied. A consolidation or a split never takes part. Past that check it is best-effort: it applies what it can, reports how many landed, and leaves the rest pending. |
 | Swap which memory a merge keeps | `POST /console/gardener/{id}/swap` | Rewrites a **pending** merge so it keeps the other memory (`keep=` names it, one of the two) and retires the one it kept. Nothing changes until the merge is applied. Records a `gardener.action` event. Merge proposals only. |
-| Undo a decision | `POST /console/gardener/{id}/undo` | Returns a resolved proposal to the queue from **Recently decided** or the **decision history**, inverting whatever its apply did, for the kinds whose apply can be inverted. |
+| Undo a decision | `POST /console/gardener/{id}/undo` | Returns a resolved proposal to the queue from the toast's **Undo** right after the decision, from **Recently decided** or from the **decision history**, inverting whatever its apply did, for the kinds whose apply can be inverted. |
 | Run a gardener pass now | `POST /console/gardener/run` | Runs the background proposal passes now instead of at the next pass, in the background. Like every pass they only propose, except that a new proposal of a kind you turned on under **Apply by themselves** (`gardener.auto_apply`, off by default) is applied by the pass that raised it. Refused while a pass runs, while `gardener.enabled` is false, and where the gardener's schedule is not running on this server. |
 | Release a held write | `POST /console/held/{id}/release` | [Write screening](#held): lands a held agent write exactly as the agent sent it, and marks the memory owner-confirmed. Refused when its target changed after it was held. |
 | Discard a held write | `POST /console/held/{id}/discard` | Lands nothing and erases the held text; the row stays as the record. |
@@ -214,6 +214,16 @@ never repeats the action. With script, a success notice surfaces as a toast and
 both parameters are stripped from the address bar, so a later live refresh never
 replays a message about an action that already happened; an error also stays on
 the page as a banner.
+
+Decisions follow one contract. A decision that can be taken back asks nothing:
+its notice names what was decided, and the toast offers **Undo** for eight
+seconds (the answer names the undo, itself one of the write actions above, in
+a response header only the console's own script reads; without script the
+notice says where the undo is). A decision that cannot be taken back asks in
+the page first: the button turns into a second one to press. After a decision
+the keyboard focus moves with the work, to the row that took the decided
+one's place, never to the top of the page. A decision key acts only on the
+row that holds the focus.
 
 ## Signing in
 
@@ -491,13 +501,13 @@ without closing the palette.
 | Keys | Does |
 |---|---|
 | `Cmd/Ctrl+K` | Search or jump to a section |
-| `/` | Focus this screen's filter; open the palette where there is none |
+| `/` | Focus this screen's filter; open the palette where there is none. `Esc` leaves the filter again, back to the row the focus came from |
 | `g` then a key | Go to a section (pressing `g` shows every key it can take, until your next key, `Esc` or a click): `a` Access requests, `k` Approvers, `o` Overview, `n` Now, `i` Interactions, `f` Mishaps, `d` Diary, `w` Projects, `p` Plans, `t` Tasks, `s` Sessions, `b` Locks, `j` Board, `m` Memories, `e` Notes, `r` Retrieval, `g` Gardener, `h` Held, `l` Labs, `x` Trials, `u` Warrants, `y` System, `v` Privacy, `z` Families, `c` Devices, `,` Settings |
 | `j` / `k` | Next / previous item in a library rail (Gardener, Labs, Trials), the Memories list, the Notes list or the Tasks list, or, on [an item's own page](#item-page), in the list it is in |
 | `Enter` | On the Memories, Notes or Tasks list, open the focused row's own page |
 | `c` | Copy the whole id of the task in focus: the row that holds the focus on the Tasks list, on a plan card, in the Overview's Work in motion or on Now; else the task the [reading panel](#read-in-place) shows; else the task whose own page is open. See [the id chip](#tasks) |
 | `p` | Open the project switcher on Memories, Notes, Tasks and Plans |
-| `a` / `x` | On the Gardener: apply / dismiss the open proposal. An apply that cannot be undone asks in the page first; press `a` again to confirm |
+| `a` / `x` | On the Gardener: apply / dismiss the proposal in focus, only while its row in the queue or the reader holds the focus (`j` or `k`, or choosing the row, puts it there). With the focus anywhere else the keys do nothing. An apply that cannot be undone asks in the page first; press `a` again to confirm |
 | `[` | Collapse or expand the sidebar |
 | `?` | The shortcut sheet |
 | `Esc` / `k` / `j` | In the [reading panel](#read-in-place): close it / the previous / the next item of the list it was opened from |
@@ -854,7 +864,8 @@ then whether stored knowledge is reaching your agents. Top to bottom:
     claim. Each thing is a card of its own, the lapsed claims first, and
     the step that settles it is on its card however many wait beside it:
     **Mark as handled** for a gate, **Approve** for a plan or a lock
-    declaration, **Release claim** for a lapsed or claimless claim. The
+    declaration, **Release claim** for a lapsed or claimless claim (it
+    asks in the page first: a release cannot be taken back). The
     first three of a kind are cards; one more card counts the rest and
     opens their list (for lapsed and claimless claims, the Tasks list at the
     first of them). A gate that asks a question shows it in the asking
@@ -2821,7 +2832,9 @@ exactly the rows shown, so a proposal raised after the page rendered is never
 applied unseen; Dismiss all takes the section as the Source filter narrows it.
 Each proposal lands in the decision history with its own Undo. A section
 holding a consolidation never offers Apply all. On the Gardener `a` applies
-the open proposal and `x` dismisses it.
+the proposal in focus and `x` dismisses it, only while its row or the reader
+holds the focus; the toast names what was decided and offers **Undo** for
+eight seconds, and the focus moves to the next proposal.
 
 The decision history opens with **Applied automatically**: every proposal
 automatic apply applied that is still applied, uncapped, each with its Undo

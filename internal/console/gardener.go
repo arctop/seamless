@@ -2122,10 +2122,10 @@ func (s *Service) gardenerApply(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if settled := payloadStr(res, "settled"); settled != "" {
-		gardenerRedirect(w, r, next, "notice", "Settled the proposal: "+settled+".")
+		s.gardenerDecided(w, r, id, next, "Settled", whySentence(settled)+".")
 		return
 	}
-	gardenerRedirect(w, r, next, "notice", "Applied the proposal.")
+	s.gardenerDecided(w, r, id, next, "Applied", "")
 }
 
 func (s *Service) gardenerDismiss(w http.ResponseWriter, r *http.Request) {
@@ -2143,7 +2143,7 @@ func (s *Service) gardenerDismiss(w http.ResponseWriter, r *http.Request) {
 		gardenerRedirect(w, r, id, "error", err.Error())
 		return
 	}
-	gardenerRedirect(w, r, next, "notice", "Dismissed the proposal. Undo it from Recently decided.")
+	s.gardenerDecided(w, r, id, next, "Dismissed", "")
 }
 
 // gardenerHide is the strong rejection: the proposal is resolved like a
@@ -2165,7 +2165,7 @@ func (s *Service) gardenerHide(w http.ResponseWriter, r *http.Request) {
 		gardenerRedirect(w, r, id, "error", err.Error())
 		return
 	}
-	gardenerRedirect(w, r, next, "notice", "Hidden for good. Lift it from Hidden forever, or undo it from Recently decided.")
+	s.gardenerDecided(w, r, id, next, "Hidden for good", "Lift it from Hidden forever.")
 }
 
 // gardenerUnhide lifts a forever block without returning its proposal to the
@@ -2206,7 +2206,49 @@ func (s *Service) gardenerUndo(w http.ResponseWriter, r *http.Request) {
 		gardenerRedirect(w, r, "", "error", err.Error())
 		return
 	}
-	gardenerRedirect(w, r, id, "notice", "Restored the proposal to the queue.")
+	p, ok, err := store.ProposalByID(r.Context(), s.db(r.Context()), id)
+	gardenerRedirect(w, r, id, "notice", "Restored to the queue: "+s.proposalName(r.Context(), p, err == nil && ok)+".")
+}
+
+// gardenerDecided answers a decision that landed on proposal id, the
+// decision contract's way (follow.go): back to the queue at sel, with a
+// notice that says what was done (did) and names the proposal, then note
+// when the decision has one. Where the decision can be taken back, the
+// answer offers its Undo, POST /console/gardener/{id}/undo: the in-place
+// client draws it as the toast's button, and a page without script reads
+// where the undo is instead. Whether it can is gardener.CanUndoResolution's
+// to say, over the proposal as it stands now: an apply settled as moot is a
+// dismissal, and reopens like one.
+func (s *Service) gardenerDecided(w http.ResponseWriter, r *http.Request, id, sel, did, note string) {
+	ctx := r.Context()
+	p, ok, err := store.ProposalByID(ctx, s.db(ctx), id)
+	known := err == nil && ok
+	msg := did + ": " + s.proposalName(ctx, p, known) + "."
+	if note != "" {
+		msg += " " + note
+	}
+	if known && p.Status != store.ProposalPending && gardener.CanUndoResolution(p.Status, p.Kind) {
+		if followed(r) {
+			offerUndo(w, r, "/console/gardener/"+url.PathEscape(id)+"/undo", nil)
+		} else {
+			msg += " Undo it from Recently decided."
+		}
+	}
+	gardenerRedirect(w, r, sel, "notice", msg)
+}
+
+// proposalName names a proposal in a notice: its one-line summary, as its
+// row in the rail and in Recently decided reads (rowSummary). known says the
+// request's handle read p; one it could not read is "the proposal".
+func (s *Service) proposalName(ctx context.Context, p store.Proposal, known bool) string {
+	if !known {
+		return "the proposal"
+	}
+	title, detail := rowSummary(p.Kind, s.toProposalCard(ctx, p))
+	if detail == "" {
+		return title
+	}
+	return title + ", " + detail
 }
 
 // gardenerGroupDismiss closes every pending proposal in one rail group -- a

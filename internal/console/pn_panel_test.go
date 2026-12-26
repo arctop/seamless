@@ -282,7 +282,9 @@ func TestPnTheItemPageNamesTheWayBack(t *testing.T) {
 }
 
 // Actions inside the panel post their own form (navigation.js posts only the
-// ones inside .main) under the follow contract, and draw the item again.
+// ones inside .main) under the follow contract, and draw the item again. A
+// decision whose answer names its undo gets Undo in the toast, posted the
+// same way (the decision contract, follow.go); an Undo's answer offers none.
 func TestPnActionsInsideThePanel(t *testing.T) {
 	js := pnJS()
 	body, capture := pnListener(t, js, "document.addEventListener('submit', function (e) {")
@@ -292,11 +294,19 @@ func TestPnActionsInsideThePanel(t *testing.T) {
 		"if (method !== 'post') return;",
 		"e.preventDefault();",
 		"if (target.origin !== location.origin) return;",
+		"post(target, payload, false);")
+	post := lvBody(t, js, "function post(target, payload, undoing) {")
+	lvInOrder(t, post,
 		"headers: { Accept: 'text/html', 'X-Seam-Follow': '1' }",
 		"var named = r.headers.get('X-Seam-Location');",
-		"window.SeamConsole.flash(problem || notice, problem ? 'error' : 'ok');",
+		"say(problem || notice, problem ? 'error' : 'ok', problem || undoing ? null : undoOf(r.headers.get('X-Seam-Undo')));",
 		"return load(acted, true).then(function (answer) {",
 		"if (answer && answer.status === 404 && current === acted) close();")
+	undo := lvBody(t, js, "function undoOf(raw) {")
+	lvInOrder(t, undo,
+		"if (undo.origin !== location.origin || undo.pathname.indexOf('/console/') !== 0) return null;",
+		"post(new URL(undo.pathname, location.href), new URLSearchParams(undo.search), true);")
+	body += post + undo
 	require.NotContains(t, body, "patchPage", "the page behind is never morphed by the panel")
 	require.NotContains(t, body, "SeamConsole.load", "nor loaded")
 	require.Contains(t, string(navigationJS), "method === 'post' && !!form.closest('.main')", "navigation.js leaves the panel's forms to it")

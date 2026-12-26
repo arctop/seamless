@@ -217,11 +217,11 @@ browser.
   another origin, stops after one page when that page never finishes loading,
   and lists the other origins the pages asked in `summary.txt`.
 - **Never fetch `/console/events`.** It is the event stream and never ends.
-- **A is for reading.** On the Gardener, `a` applies the open proposal and `x`
-  dismisses it with the focus anywhere on the page, and each press brings up
-  the next proposal. One stray key in a `--steps` run decides a proposal on
-  the fixture every later capture reads. Do writes on B, and tell every
-  reviewer that A is read-only.
+- **A is for reading.** On the Gardener, `a` applies and `x` dismisses
+  the proposal in focus (the rail's selected row or the reader; a first `j`
+  puts the focus there). A `j` then a stray key in a `--steps` run still
+  decides a proposal on the fixture every later capture reads. Do writes on B,
+  and tell every reviewer that A is read-only.
 - **One cookie per host, not per port.** All four instances are on
   `127.0.0.1`, each with its own key, so a browser signed in to one sends that
   cookie to the others and is signed out there. The tool sets the right cookie
