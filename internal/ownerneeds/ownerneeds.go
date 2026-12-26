@@ -9,8 +9,13 @@
 // Blocking: an agent or a plan waits on the owner for it. A count carries
 // kinds and numbers, never a name, a title or a project.
 //
+// The items themselves (who asks, the evidence, the decisions and the proof
+// each takes, a content hash) are internal/needs, which reads these
+// predicates and is held equal to this count: a count runs on every page and
+// never builds evidence.
+//
 // It is a leaf of the domain layer: it imports neither the console nor
-// internal/retrieve, which both read it.
+// internal/retrieve, which both read it, nor internal/needs.
 package ownerneeds
 
 import (

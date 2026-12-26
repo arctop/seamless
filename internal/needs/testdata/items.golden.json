@@ -1,0 +1,725 @@
+[
+  {
+    "id": "access:01ACCESS",
+    "kind": "access",
+    "thing": "01ACCESS",
+    "project": "example-finance",
+    "blocks": true,
+    "since": "2026-12-26T11:57:00Z",
+    "asker": {
+      "session": "01SESSA",
+      "name": "cc/1a2b",
+      "program": "claude"
+    },
+    "title": "example-finance",
+    "evidence": [
+      {
+        "name": "request",
+        "value": "lock"
+      },
+      {
+        "name": "project",
+        "value": "example-finance"
+      },
+      {
+        "name": "lease",
+        "value": "1h0m0s"
+      },
+      {
+        "name": "repo",
+        "value": "example/app"
+      },
+      {
+        "name": "model",
+        "value": "example-model"
+      },
+      {
+        "name": "expires",
+        "at": "2026-12-26T12:07:00Z"
+      },
+      {
+        "name": "reason",
+        "value": "I need the invoices to reconcile the March ledger.",
+        "words": true
+      },
+      {
+        "name": "sum",
+        "value": "sha256:bd2afdff097bc71ef95af698ab9c762d5382fa9a1509f2318ce038838b4487dd"
+      }
+    ],
+    "decisions": [
+      {
+        "name": "approve",
+        "proof": "approver-key",
+        "over": "the request's digest",
+        "takes": [
+          "duration",
+          "access"
+        ]
+      },
+      {
+        "name": "deny",
+        "proof": "hands"
+      }
+    ],
+    "hash": "sha256:9f8cb18828e7b23d39020db16e089ba11880b71870aaf58d03299f7925af22a8"
+  },
+  {
+    "id": "access:01GRANT",
+    "kind": "access",
+    "thing": "01GRANT",
+    "project": "example-finance",
+    "blocks": true,
+    "since": "2026-12-26T11:58:00Z",
+    "asker": {
+      "session": "01SESSB",
+      "account": "_example_agent"
+    },
+    "title": "example-finance",
+    "evidence": [
+      {
+        "name": "request",
+        "value": "grant"
+      },
+      {
+        "name": "project",
+        "value": "example-finance"
+      },
+      {
+        "name": "from_project",
+        "value": "example-ops"
+      },
+      {
+        "name": "access",
+        "value": "read"
+      },
+      {
+        "name": "lease",
+        "value": "4h0m0s"
+      },
+      {
+        "name": "expires",
+        "at": "2026-12-26T12:08:00Z"
+      },
+      {
+        "name": "sum",
+        "value": "sha256:c3ce66eadf94996679682260fed940854958b8d2fbfc6d15cc52298710ee0d1e"
+      }
+    ],
+    "decisions": [
+      {
+        "name": "approve",
+        "proof": "approver-key",
+        "over": "the request's digest",
+        "takes": [
+          "duration",
+          "access"
+        ]
+      },
+      {
+        "name": "deny",
+        "proof": "hands"
+      }
+    ],
+    "hash": "sha256:7552c21c456f584057fb3f98257fc3e4814ba2a18a7813963449c220f55bdf52"
+  },
+  {
+    "id": "held:01HELD",
+    "kind": "held",
+    "thing": "01HELD",
+    "project": "example-ops",
+    "blocks": true,
+    "since": "2026-12-26T11:30:00Z",
+    "asker": {
+      "session": "01SESSA",
+      "name": "cc/1a2b",
+      "account": "_example_agent"
+    },
+    "title": "deploy-freeze",
+    "evidence": [
+      {
+        "name": "op",
+        "value": "write"
+      },
+      {
+        "name": "tool",
+        "value": "memory_write"
+      },
+      {
+        "name": "item_kind",
+        "value": "memory"
+      },
+      {
+        "name": "name",
+        "value": "deploy-freeze"
+      },
+      {
+        "name": "memory_kind",
+        "value": "constraint"
+      },
+      {
+        "name": "reasons",
+        "values": [
+          "account.restricted"
+        ]
+      },
+      {
+        "name": "proposal",
+        "value": "yes"
+      },
+      {
+        "name": "content",
+        "value": "Never deploy on a Friday.",
+        "words": true
+      },
+      {
+        "name": "sum",
+        "value": "sha256:6882f37068f6d6c5a3c51bc6be6f4d97ccdbb7a136d9bd4e7fdbdaa97fbe7b6f"
+      }
+    ],
+    "decisions": [
+      {
+        "name": "release",
+        "proof": "hands"
+      },
+      {
+        "name": "discard",
+        "proof": "hands"
+      }
+    ],
+    "hash": "sha256:65abc0d5931cde2c37e79fd1d32a305d52b76dc2e3fd1d1439d4f997f4e8842f"
+  },
+  {
+    "id": "lock-declarations:01LOCK",
+    "kind": "lock-declarations",
+    "thing": "01LOCK",
+    "blocks": true,
+    "since": "2026-12-26T11:15:00Z",
+    "asker": {
+      "session": "01SESSB",
+      "account": "_example_agent"
+    },
+    "title": "LOCK main",
+    "evidence": [
+      {
+        "name": "lock",
+        "value": "repo"
+      },
+      {
+        "name": "name",
+        "value": "main"
+      },
+      {
+        "name": "refs",
+        "values": [
+          "refs/heads/main"
+        ]
+      },
+      {
+        "name": "sum",
+        "value": "sha256:c390038a95761f15bfbc7689eee9058bbd926c3ed062b163763f1fd107006631"
+      }
+    ],
+    "decisions": [
+      {
+        "name": "approve",
+        "proof": "hands"
+      },
+      {
+        "name": "discard",
+        "proof": "hands"
+      }
+    ],
+    "hash": "sha256:5e1fc28c518c39db67891a6d2c3455926c3009cc2f9fbaf6e8acfc3f264643b3"
+  },
+  {
+    "id": "gates:01GATE",
+    "kind": "gates",
+    "thing": "01GATE",
+    "project": "example-ops",
+    "blocks": true,
+    "since": "2026-12-26T10:00:00Z",
+    "asker": {
+      "name": "cc/1a2b"
+    },
+    "title": "Storage maintenance window",
+    "question": {
+      "name": "question",
+      "value": "Saturday night or Sunday morning?",
+      "words": true,
+      "sum": "sha256:1484bd5e62b807b1424a77f9cbfb1c9ec4921bf4c13f675971be90933c25bc6e"
+    },
+    "evidence": [
+      {
+        "name": "who",
+        "value": "owner"
+      },
+      {
+        "name": "what",
+        "value": "approve the storage maintenance window"
+      },
+      {
+        "name": "status",
+        "value": "open"
+      },
+      {
+        "name": "plan",
+        "value": "storage"
+      },
+      {
+        "name": "holds_count",
+        "value": "2"
+      },
+      {
+        "name": "holds",
+        "values": [
+          "Resize the volume",
+          "Move the archive"
+        ]
+      }
+    ],
+    "decisions": [
+      {
+        "name": "clear",
+        "proof": "hands",
+        "over": "the gate's mark",
+        "takes": [
+          "note"
+        ]
+      }
+    ],
+    "mark": "830fdc523beb",
+    "hash": "sha256:56bd6ab60d3c00678d3339d556d5d577fe6dd3cdff3df5f01aa0bf77dce80e97"
+  },
+  {
+    "id": "gates:01STEP",
+    "kind": "gates",
+    "thing": "01STEP",
+    "project": "example-ops",
+    "blocks": true,
+    "since": "2026-12-26T11:00:00Z",
+    "asker": {
+      "session": "01SESSA",
+      "name": "cc/1a2b"
+    },
+    "title": "Rotate the backup key",
+    "evidence": [
+      {
+        "name": "who",
+        "value": "owner"
+      },
+      {
+        "name": "what",
+        "value": "say which key"
+      },
+      {
+        "name": "status",
+        "value": "in_progress"
+      },
+      {
+        "name": "claim",
+        "value": "live"
+      }
+    ],
+    "decisions": [
+      {
+        "name": "clear",
+        "proof": "hands",
+        "over": "the gate's mark",
+        "takes": [
+          "note"
+        ]
+      }
+    ],
+    "mark": "385c12c91fbf",
+    "hash": "sha256:cbcbc0e3ef7ba13a130a24879b45de5b85628e53df5c9fcef8c17e5064bdc4e4"
+  },
+  {
+    "id": "step-approval:01PROP",
+    "kind": "step-approval",
+    "thing": "01PROP",
+    "project": "example-ops",
+    "blocks": true,
+    "since": "2026-12-26T11:45:00Z",
+    "asker": {
+      "name": "cx/9f",
+      "account": "_example_dispatch"
+    },
+    "title": "Add a retention policy",
+    "evidence": [
+      {
+        "name": "plan",
+        "value": "storage"
+      },
+      {
+        "name": "depends_on",
+        "values": [
+          "01GATE"
+        ]
+      },
+      {
+        "name": "content_hash",
+        "value": "sha256:5ed1ace96d71f5d4aec7388680fda70085b77fb02a75e4fc4fb5d08ababe04a8"
+      },
+      {
+        "name": "body",
+        "value": "Keep 30 days. Drop the rest.",
+        "words": true,
+        "sum": "sha256:728f7814e7b2575f304cc176466eadbc15c446c949e98407d5e0fccc2ef21656"
+      }
+    ],
+    "decisions": [
+      {
+        "name": "approve",
+        "proof": "passkey",
+        "over": "the batch's hash"
+      }
+    ],
+    "hash": "sha256:72a1268ca3f80a9c8e0441f7f6b75c989d67b633c7edff5f37bebc6f00f70521"
+  },
+  {
+    "id": "warrant-signature:01WARRANT",
+    "kind": "warrant-signature",
+    "thing": "01WARRANT",
+    "project": "example-ops",
+    "blocks": true,
+    "since": "2026-12-26T11:51:00Z",
+    "asker": {
+      "session": "01SESSB",
+      "account": "_example_agent"
+    },
+    "title": "deploy",
+    "evidence": [
+      {
+        "name": "warrant",
+        "value": "action"
+      },
+      {
+        "name": "catalog",
+        "value": "example-deploy"
+      },
+      {
+        "name": "action",
+        "value": "deploy"
+      },
+      {
+        "name": "executor",
+        "value": "example-deploy"
+      },
+      {
+        "name": "tier",
+        "value": "signed"
+      },
+      {
+        "name": "expires",
+        "at": "2026-12-26T12:51:00Z"
+      },
+      {
+        "name": "held",
+        "values": [
+          "example-finance"
+        ]
+      },
+      {
+        "name": "warrant_hash",
+        "value": "abababababababababababababababababababababababababababababababab"
+      },
+      {
+        "name": "mission",
+        "value": "ship the fix",
+        "words": true
+      }
+    ],
+    "decisions": [
+      {
+        "name": "sign",
+        "proof": "passkey",
+        "over": "the warrant's hash",
+        "also": "an attached SSH signature"
+      },
+      {
+        "name": "decline",
+        "proof": "hands"
+      }
+    ],
+    "hash": "sha256:168f899b7dbae11898b3abc78aaa0a3e50402e015d23fe4ad7570c11174295d3"
+  },
+  {
+    "id": "plan-approval:01PLAN",
+    "kind": "plan-approval",
+    "thing": "01PLAN",
+    "project": "example-ops",
+    "blocks": true,
+    "since": "2026-12-26T11:10:00Z",
+    "asker": {},
+    "title": "plan:rate-limits",
+    "evidence": [
+      {
+        "name": "plan",
+        "value": "rate-limits"
+      },
+      {
+        "name": "note",
+        "value": "Plan rate-limits"
+      },
+      {
+        "name": "opening",
+        "value": "Limit each key to 60 requests a minute.",
+        "words": true
+      },
+      {
+        "name": "sum",
+        "value": "c0ffee"
+      }
+    ],
+    "decisions": [
+      {
+        "name": "approve",
+        "proof": "none"
+      }
+    ],
+    "hash": "sha256:edc426c0fbe6301cf03766bab4045ecf58abd90e857ffcc522be72d24688c6c5"
+  },
+  {
+    "id": "claims-lapsed:01LAPSED",
+    "kind": "claims-lapsed",
+    "thing": "01LAPSED",
+    "project": "example-ops",
+    "blocks": true,
+    "since": "2026-12-26T11:55:00Z",
+    "asker": {
+      "session": "01SESSA",
+      "name": "cc/1a2b"
+    },
+    "title": "Tune the index",
+    "evidence": [
+      {
+        "name": "plan",
+        "value": "storage"
+      },
+      {
+        "name": "created",
+        "at": "2026-12-26T07:00:00Z"
+      }
+    ],
+    "decisions": [
+      {
+        "name": "release",
+        "proof": "none"
+      }
+    ],
+    "hash": "sha256:00428d281d23632359a90175c2998ff627af7f8b38f6a9819cae78a63b2b083a"
+  },
+  {
+    "id": "claims-unclaimed:01CLAIMLESS",
+    "kind": "claims-unclaimed",
+    "thing": "01CLAIMLESS",
+    "project": "example-ops",
+    "blocks": true,
+    "since": "2026-12-26T10:50:00Z",
+    "asker": {},
+    "title": "Write the runbook",
+    "evidence": [
+      {
+        "name": "created",
+        "at": "2026-12-26T05:20:00Z"
+      }
+    ],
+    "decisions": [
+      {
+        "name": "release",
+        "proof": "none"
+      }
+    ],
+    "hash": "sha256:293bcf2a0d3ce5c1ca80a759e7cbeec9e11ab52f654152c6727f3edd43d5ee0f"
+  },
+  {
+    "id": "board-conversation:01CONV",
+    "kind": "board-conversation",
+    "thing": "01CONV",
+    "project": "example-finance",
+    "blocks": false,
+    "since": "2026-12-26T11:59:00Z",
+    "asker": {
+      "session": "01SESSA",
+      "name": "cc/1a2b",
+      "account": "_example_agent"
+    },
+    "title": "example-finance",
+    "evidence": [
+      {
+        "name": "project",
+        "value": "example-finance"
+      },
+      {
+        "name": "requester_home",
+        "value": "example-ops"
+      },
+      {
+        "name": "duration",
+        "value": "1h"
+      },
+      {
+        "name": "suggested",
+        "value": "01SESSB"
+      },
+      {
+        "name": "expires",
+        "at": "2026-12-26T12:09:00Z"
+      },
+      {
+        "name": "reason",
+        "value": "Ask finance which ledger is final.",
+        "words": true
+      },
+      {
+        "name": "sum",
+        "value": "sha256:f1d51ea99a979e929c45da1e4131f7995d2a01d766eac6a76e43ceb84d831205"
+      }
+    ],
+    "decisions": [
+      {
+        "name": "open",
+        "proof": "passkey",
+        "over": "the hash of the choices made",
+        "takes": [
+          "counterpart",
+          "duration",
+          "release"
+        ]
+      },
+      {
+        "name": "deny",
+        "proof": "hands"
+      }
+    ],
+    "hash": "sha256:d6d59c51703895d7e062014eed76caa4b3875dd2ec470929fdf034e257279089"
+  },
+  {
+    "id": "device-pairing:01DEVICE",
+    "kind": "device-pairing",
+    "thing": "01DEVICE",
+    "blocks": false,
+    "since": "2026-12-26T11:58:00Z",
+    "asker": {},
+    "title": "example-laptop",
+    "evidence": [
+      {
+        "name": "device",
+        "value": "relay"
+      },
+      {
+        "name": "name",
+        "value": "example-laptop"
+      },
+      {
+        "name": "fingerprint",
+        "value": "AAAA-BBBB-CCCC-DDDD"
+      },
+      {
+        "name": "expires",
+        "at": "2026-12-26T12:08:00Z"
+      }
+    ],
+    "decisions": [
+      {
+        "name": "approve",
+        "proof": "passkey"
+      },
+      {
+        "name": "deny",
+        "proof": "hands"
+      }
+    ],
+    "hash": "sha256:50c194964412bece55ee2223a2682ba248883271f65f4231725301b37f5cc2b9"
+  },
+  {
+    "id": "device-pairing:01INPLACE",
+    "kind": "device-pairing",
+    "thing": "01INPLACE",
+    "blocks": false,
+    "since": "2026-12-25T21:00:00Z",
+    "asker": {},
+    "title": "example-desk",
+    "evidence": [
+      {
+        "name": "device",
+        "value": "relay"
+      },
+      {
+        "name": "name",
+        "value": "example-desk"
+      },
+      {
+        "name": "fingerprint",
+        "value": "EEEE-FFFF-0000-1111"
+      },
+      {
+        "name": "in_place",
+        "value": "yes"
+      }
+    ],
+    "decisions": [
+      {
+        "name": "approve",
+        "proof": "passkey"
+      },
+      {
+        "name": "deny",
+        "proof": "hands"
+      }
+    ],
+    "hash": "sha256:429a8e4ea57511d1446af43cb59025b32451c1a19d9a290311e8de14169d6919"
+  },
+  {
+    "id": "mishaps:review",
+    "kind": "mishaps",
+    "thing": "review",
+    "blocks": false,
+    "since": "2026-12-25T12:00:00Z",
+    "asker": {},
+    "title": "",
+    "evidence": [
+      {
+        "name": "count",
+        "value": "31"
+      },
+      {
+        "name": "reviewed",
+        "at": "2026-12-25T12:00:00Z"
+      }
+    ],
+    "decisions": [
+      {
+        "name": "mark-reviewed",
+        "proof": "hands"
+      }
+    ],
+    "hash": "sha256:16c51598e1727db9ee94a198ec444bb3b42b87bedc1373d2343150c728793095"
+  },
+  {
+    "id": "proposals:review",
+    "kind": "proposals",
+    "thing": "review",
+    "blocks": false,
+    "asker": {},
+    "title": "",
+    "evidence": [
+      {
+        "name": "count",
+        "value": "4"
+      }
+    ],
+    "decisions": [
+      {
+        "name": "apply",
+        "proof": "hands"
+      },
+      {
+        "name": "dismiss",
+        "proof": "hands"
+      }
+    ],
+    "hash": "sha256:18f6f505c0fae8e809d785413266214e2780f06a3d4b6ea9a7acfcdbacc15588"
+  }
+]

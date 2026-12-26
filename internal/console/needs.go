@@ -22,6 +22,11 @@ package console
 // proposals, what automatic apply applied, memories going stale, and last
 // momentum's finish lines, the only positive entries.
 //
+// What waits on the owner is one model, internal/needs: an item per waiting
+// thing, with its evidence, its decisions and the proof each takes. The
+// blocking cards here are views of those items (needsFor), with the screen
+// and the form this console answers each on (needs_items.go).
+//
 // A card is one sentence (Title), a count and a link (Href). A group that
 // can name its things hands each one a card of its own (Items), with its own
 // action (Action) posting to the route the thing's own screen posts to, with
@@ -45,8 +50,7 @@ import (
 
 	"github.com/arctop/seamless/internal/approval"
 	"github.com/arctop/seamless/internal/core"
-	"github.com/arctop/seamless/internal/features"
-	"github.com/arctop/seamless/internal/plans"
+	"github.com/arctop/seamless/internal/needs"
 	"github.com/arctop/seamless/internal/store"
 )
 
@@ -214,22 +218,32 @@ type needsInput struct {
 	offer                  linkOffer
 }
 
-// needsFor builds the model in its order, sorts each card into its lane
-// (needBadges) and marks each card's link, its items' too.
+// needsFor builds the strip's cards in their order, sorts each card into its
+// lane (needBadges) and marks each card's link, its items' too. What an agent
+// or a plan waits on the owner for comes from the one model of it
+// (internal/needs, needsModel): each blocking card is a view of that kind's
+// items, with the screen and the form this console answers them on. The
+// claims are drawn from Now's loose ends, which the Overview already read
+// and which the same predicate sorts (ownerneeds.LooseClaim); the housekeeping
+// lines are this console's own.
 func (s *Service) needsFor(ctx context.Context, in needsInput) []attnCard {
-	feats := s.effectiveFeatures(ctx)
+	model := s.needsModel(ctx, in.now, false)
 	var out []attnCard
-	out = append(out, s.needAccessRequests(ctx, in.now)...)
-	out = append(out, s.needHeldWrites(ctx)...)
-	if features.Enabled(feats, features.RepoLocks) {
-		out = append(out, s.needLockDeclarations(ctx, in.next)...)
+	out = append(out, needAccessCards(model.Of(needs.Access))...)
+	out = append(out, needHeldCards(len(model.Of(needs.Held)))...)
+	out = append(out, needLockCards(model.Of(needs.Locks), in.next)...)
+	gates := model.Of(needs.Gates)
+	out = append(out, needGateCards(gates, model.Others, in.next)...)
+	out = append(out, needProposedCards(model.Of(needs.Proposed))...)
+	out = append(out, needWarrantCards(len(model.Of(needs.Warrants)))...)
+	out = append(out, needPlanCards(model.Of(needs.Plans), in.next)...)
+	gated := map[string]bool{}
+	for _, it := range gates {
+		gated[it.Thing] = true
 	}
-	gates, gated := s.needOpenGates(ctx, in.now, in.next)
-	out = append(out, gates...)
-	out = append(out, s.needProposedSteps(ctx)...)
-	out = append(out, s.needWarrantSignatures(ctx, in.now)...)
-	out = append(out, s.needPlanApprovals(ctx, in.next)...)
 	out = append(out, needClaims(in.work.Loose, gated, in.next)...)
+	out = append(out, needConversationCards(model.Of(needs.Conversation))...)
+	out = append(out, needDeviceCards(model.Of(needs.Device))...)
 	out = append(out, s.needMishapReview(ctx)...)
 	out = append(out, s.needUpdate(in.now)...)
 	out = append(out, s.needBackup(in.now)...)
@@ -373,62 +387,37 @@ func overviewNext(r *http.Request) string {
 	return safeNext(u.RequestURI()) + "#" + needsAnchor
 }
 
-// needAccessRequests is the pending access requests, while a project is
-// locked (peer_auth) or read grants are on. Approving one is a passkey
-// ceremony on its own page, so each request links there and acts on nothing.
-func (s *Service) needAccessRequests(ctx context.Context, now time.Time) []attnCard {
-	if s.cfg.Approvals == nil && !s.grantsOn(ctx) {
-		return nil
-	}
-	pending, err := store.PendingAccessApprovals(ctx, s.db(ctx), now)
-	if err != nil {
-		s.logger.Warn("console: access requests for the needs strip", "error", err)
-		return nil
-	}
-	if len(pending) == 0 {
+// needAccessCards is the pending access requests, while a project is locked
+// (peer_auth) or read grants are on. Approving one is a ceremony on its own
+// page, so each request links there and acts on nothing.
+func needAccessCards(items []needs.Item) []attnCard {
+	if len(items) == 0 {
 		return nil
 	}
 	var projects []string
-	items := make([]attnCard, 0, len(pending))
-	for _, a := range pending {
-		if !slices.Contains(projects, a.Project) {
-			projects = append(projects, a.Project)
+	cards := make([]attnCard, 0, len(items))
+	for _, it := range items {
+		if !slices.Contains(projects, it.Project) {
+			projects = append(projects, it.Project)
 		}
-		items = append(items, attnCard{
-			ID: a.ID, Title: "Access request for " + cmp.Or(a.Project, "the global scope"),
-			Sub:  "asked " + agoPhrase(a.RequestedAt) + " · approve or deny it on its page",
-			Href: "/console/access/" + url.PathEscape(a.ID),
+		cards = append(cards, attnCard{
+			ID: it.Thing, Title: "Access request for " + cmp.Or(it.Project, "the global scope"),
+			Sub:  "asked " + agoPhrase(it.Since) + " · approve or deny it on its page",
+			Href: needScreen(it),
 		})
 	}
 	return []attnCard{itemized(attnCard{
 		Kind: needAccess, Sev: "warn", Icon: "lock",
-		Title: plural(len(pending), "access request waits for you", "access requests wait for you"),
-		Sub:   "for " + approval.JoinAnd(projects) + " · oldest " + agoPhrase(pending[0].RequestedAt),
+		Title: plural(len(items), "access request waits for you", "access requests wait for you"),
+		Sub:   "for " + approval.JoinAnd(projects) + " · oldest " + agoPhrase(items[0].Since),
 		Href:  "/console/access",
-	}, items)}
+	}, cards)}
 }
 
-// needHeldWrites is the writes held for the owner: every held write while
+// needHeldCards is the n writes held for the owner: every held write while
 // write screening is on, the restricted accounts' proposals while it is off
 // and they wait there. Releasing one is read first on the Held screen.
-func (s *Service) needHeldWrites(ctx context.Context) []attnCard {
-	n := 0
-	switch s.heldModeFor(s.effectiveFeatures(ctx)) {
-	case heldScreening:
-		held, err := store.CountPendingHolds(ctx, s.db(ctx))
-		if err != nil {
-			s.logger.Warn("console: held writes for the needs strip", "error", err)
-			return nil
-		}
-		n = held
-	case heldProposals:
-		held, err := s.pendingProposals(ctx)
-		if err != nil {
-			s.logger.Warn("console: held proposals for the needs strip", "error", err)
-			return nil
-		}
-		n = len(held)
-	}
+func needHeldCards(n int) []attnCard {
 	if n == 0 {
 		return nil
 	}
@@ -443,110 +432,68 @@ func (s *Service) needHeldWrites(ctx context.Context) []attnCard {
 	}}
 }
 
-// needLockDeclarations is the restricted accounts' lock declarations waiting
-// for the owner (the repo-locks feature), each approved on its own card.
-func (s *Service) needLockDeclarations(ctx context.Context, next string) []attnCard {
-	locks, err := store.ListRepoLocks(ctx, s.db(ctx))
-	if err != nil {
-		s.logger.Warn("console: lock declarations for the needs strip", "error", err)
+// needHeldWrites is the held writes' card alone, from the model's held
+// items.
+func (s *Service) needHeldWrites(ctx context.Context) []attnCard {
+	src := needs.Sources{}
+	queues := s.ownerQueues(s.effectiveFeatures(ctx))
+	src.Held, src.Proposals = queues.Held, queues.Proposals
+	return needHeldCards(len(s.needsReader(ctx, time.Now().UTC()).List(ctx, src).Of(needs.Held)))
+}
+
+// needLockCards is the restricted accounts' lock declarations waiting for
+// the owner (the repo-locks feature), each approved on its own card.
+func needLockCards(items []needs.Item, next string) []attnCard {
+	if len(items) == 0 {
 		return nil
 	}
-	var items []attnCard
-	for _, l := range locks {
-		if l.State != core.RepoLockRequested {
-			continue
-		}
+	cards := make([]attnCard, 0, len(items))
+	for _, it := range items {
 		sub := "declared "
-		if l.Account != "" {
-			sub += "by " + l.Account + " "
+		if it.Asker.Account != "" {
+			sub += "by " + it.Asker.Account + " "
 		}
-		items = append(items, attnCard{
-			ID: l.ID, Title: l.Title(), Sub: sub + agoPhrase(l.CreatedAt),
-			Href: "/console/locks/" + url.PathEscape(l.ID),
+		cards = append(cards, attnCard{
+			ID: it.Thing, Title: it.Title, Sub: sub + agoPhrase(it.Since),
+			Href: needScreen(it),
 			Action: &needAction{
-				Label: "Approve", Icon: "check", Post: "/console/locks/" + url.PathEscape(l.ID) + "/approve",
+				Label: "Approve", Icon: "check", Post: needPost(it, needs.Approve),
 				Fields: []needField{{"next", next}},
 				Title:  "Make the declaration an active lock, which agents may then hold",
 			},
 		})
-	}
-	if len(items) == 0 {
-		return nil
 	}
 	return []attnCard{itemized(attnCard{
 		Kind: needLocks, Sev: "warn", Icon: "git-branch",
 		Title: plural(len(items), "lock declaration waits for you", "lock declarations wait for you"),
 		Sub:   "approve or discard each on Repo locks",
 		Href:  "/console/locks",
-	}, items)}
+	}, cards)}
 }
 
-// needOpenGates is the open gates: the gates and the steps whose own gate is
-// open, that wait on the owner, each a card of its own (gateItem), the one
-// that has waited longest first; then those waiting on anyone else, named,
-// as one line that opens the one gate, or the Tasks list's Waiting on
+// needGateCards is the open gates: the gates and the steps whose own gate is
+// open, that wait on the owner, each a card of its own (gateCard), the one
+// that has waited longest first; then those waiting on anyone else (others),
+// named, as one line that opens the one gate, or the Tasks list's Waiting on
 // others with plan steps shown, where the owner can still mark any of them
 // as handled. A step that waits only because a gate blocks it is counted
 // through that gate.
 //
 // A step in progress whose own gate waits on the owner is among them
 // (ownerGateOpen): the agent that needs an answer gates the step it holds,
-// keeps its claim and waits. held names those steps, so needClaims does not
-// count one again as a lapsed or claimless claim (ownerNeed's rule).
-func (s *Service) needOpenGates(ctx context.Context, now time.Time, next string) (cards []attnCard, held map[string]bool) {
-	db := s.db(ctx)
-	gates, err := store.AllGateTasks(ctx, db)
-	if err != nil {
-		s.logger.Warn("console: gates for the needs strip", "error", err)
-		return nil, nil
-	}
-	gated, err := store.AllGatedTasks(ctx, db)
-	if err != nil {
-		s.logger.Warn("console: gated steps for the needs strip", "error", err)
-		return nil, nil
-	}
-	started, err := store.AllTasksByStatus(ctx, db, core.TaskInProgress)
-	if err != nil {
-		s.logger.Warn("console: steps in progress for the needs strip", "error", err)
-		return nil, nil
-	}
-	var mine, others []core.Task
-	for _, b := range slices.Concat(gates, gated) {
-		t := b.Task
-		// A gate is open until it closes; a step waits on its own gate only
-		// while that gate is open.
-		if !t.IsGate() && !t.Gate.Open() {
-			continue
-		}
-		if ownerGateOpen(t) {
-			mine = append(mine, t)
-		} else {
-			others = append(others, t)
-		}
-	}
-	held = map[string]bool{}
-	for _, t := range started {
-		// The gates in progress are among gates already.
-		if !t.IsGate() && ownerGateOpen(t) {
-			mine = append(mine, t)
-			held[t.ID] = true
-		}
-	}
+// keeps its claim and waits. needsFor names those steps to needClaims, which
+// does not count one again as a lapsed or claimless claim (ownerNeed's rule).
+func needGateCards(mine []needs.Item, others []core.Task, next string) []attnCard {
+	var cards []attnCard
 	if len(mine) > 0 {
-		slices.SortStableFunc(mine, func(a, b core.Task) int { return a.CreatedAt.Compare(b.CreatedAt) })
-		namer := s.sessionNamer(ctx)
 		items := make([]attnCard, 0, len(mine))
-		for _, t := range mine {
-			holder := shortID(t.ClaimedBy)
-			if l := holderLink(t.ClaimedBy, namer); l != nil && l.ID != "" {
-				holder = l.Name
-			}
-			items = append(items, gateItem(t, now, holder, next))
+		for _, it := range mine {
+			items = append(items, gateCard(it, next))
 		}
 		cards = append(cards, itemized(attnCard{
 			Kind: needGates, Sev: "warn", Icon: "flag",
 			Title: plural(len(mine), "gate waits on you", "gates wait on you"),
-			Sub:   "oldest: " + shownTitle(mine[0].Title) + " · " + agoPhrase(mine[0].CreatedAt),
+			Sub:   "oldest: " + shownTitle(mine[0].Title) + " · " + agoPhrase(mine[0].Since),
 			Href:  "/console/tasks",
 		}, items))
 	}
@@ -563,54 +510,56 @@ func (s *Service) needOpenGates(ctx context.Context, now time.Time, next string)
 		}
 		cards = append(cards, card)
 	}
-	return cards, held
+	return cards
 }
 
-// gateItem is one gate waiting on the owner, as a card: the task, what it
-// waits for, who holds it while it is in progress (holder, the claim's
-// session as it is named), and Mark as handled. A gate that asks a question
-// (its Decision) is drawn as that question, with a field for the answer
-// beside the action; the answer posts as the gate's note, which the waiting
-// agent reads. A gate that asks none keeps the one-click action.
+// gateCard is one gate waiting on the owner, as a card: the task, what it
+// waits for, who holds it while it is in progress (the claim's session as it
+// is named), and Mark as handled. A gate that asks a question (its Decision)
+// is drawn as that question, with a field for the answer beside the action;
+// the answer posts as the gate's note, which the waiting agent reads. A gate
+// that asks none keeps the one-click action.
 //
-// The form names the gate it shows (mark), so an answer never clears a gate
-// that asks something else by the time it arrives (taskGateClear).
-func gateItem(t core.Task, now time.Time, holder, next string) attnCard {
-	mark := store.GateMark(t.Gate)
-	item := attnCard{
-		ID: t.ID, Title: shownTitle(t.Title), Sub: "waits on you",
-		Href:     "/console/tasks/" + url.PathEscape(t.ID),
-		Question: strings.Join(strings.Fields(t.Gate.Decision), " "),
+// The form names the gate it shows (the item's mark), so an answer never
+// clears a gate that asks something else by the time it arrives
+// (taskGateClear).
+func gateCard(it needs.Item, next string) attnCard {
+	card := attnCard{
+		ID: it.Thing, Title: shownTitle(it.Title), Sub: "waits on you",
+		Href: needScreen(it),
 		Action: &needAction{
-			Label: "Mark as handled", Icon: "check", Post: "/console/tasks/" + url.PathEscape(t.ID) + "/gate/clear",
-			Fields: []needField{{"next", next}, {"mark", mark}},
+			Label: "Mark as handled", Icon: "check", Post: needPost(it, needs.Clear),
+			Fields: []needField{{"next", next}, {"mark", it.Mark}},
 			Title:  "The gate is cleared: what waits on it goes ahead once nothing else blocks it",
 		},
 	}
-	if t.Gate.What != "" {
-		item.Sub += ": " + t.Gate.What
+	if it.Question != nil {
+		card.Question = it.Question.Value
+	}
+	if what := it.Value("what"); what != "" {
+		card.Sub += ": " + what
 	}
 	// A step in progress says what became of its claim: a live holder is
 	// waiting for this answer; a lapsed or absent claim is the next thing
 	// to settle once the gate is cleared.
-	switch {
-	case t.Status != core.TaskInProgress || t.IsGate():
-	case t.ClaimLive(now):
-		item.Sub += " · claimed by " + holder
-	case t.ClaimedBy != "":
-		item.Sub += " · claim lapsed, was " + holder
-	default:
-		item.Sub += " · in progress with no claim"
+	holder := cmp.Or(it.Asker.Name, shortID(it.Asker.Session))
+	switch it.Value("claim") {
+	case "live":
+		card.Sub += " · claimed by " + holder
+	case "lapsed":
+		card.Sub += " · claim lapsed, was " + holder
+	case "none":
+		card.Sub += " · in progress with no claim"
 	}
-	if item.Question != "" {
-		item.Action.Answer = &needAnswer{
-			Name: "note", Mark: mark, Max: gateAnswerMax,
-			Label:       "Your answer to: " + item.Question,
+	if card.Question != "" {
+		card.Action.Answer = &needAnswer{
+			Name: "note", Mark: it.Mark, Max: gateAnswerMax,
+			Label:       "Your answer to: " + card.Question,
 			Placeholder: "Your answer: the agent reads it",
 		}
-		item.Action.Title = "The gate is cleared with your answer as its note, and what waits on it goes ahead once nothing else blocks it"
+		card.Action.Title = "The gate is cleared with your answer as its note, and what waits on it goes ahead once nothing else blocks it"
 	}
-	return item
+	return card
 }
 
 // gateHoldersNamed is how many holders the others card names before it
@@ -654,34 +603,26 @@ func gateHolders(gates []core.Task) string {
 	return approval.JoinAnd(names)
 }
 
-// needPlanApprovals is the captured Claude Code plans presented and awaiting
-// the owner's approval (the board's count: plan-status presented), each
-// approved on its own card.
-func (s *Service) needPlanApprovals(ctx context.Context, next string) []attnCard {
-	captures, err := store.NotesByTag(ctx, s.db(ctx), "", plans.TagPlan)
-	if err != nil {
-		s.logger.Warn("console: plans awaiting approval for the needs strip", "error", err)
+// needPlanCards is the captured Claude Code plans presented and awaiting the
+// owner's approval (the board's count: plan-status presented), each approved
+// on its own card.
+func needPlanCards(items []needs.Item, next string) []attnCard {
+	if len(items) == 0 {
 		return nil
 	}
-	var (
-		items []attnCard
-		slugs []string
-	)
-	for _, n := range captures {
-		if !planAwaitsApproval(n) {
-			continue
-		}
-		slug := plans.SlugFromTags(n.Tags)
-		slugs = append(slugs, "plan:"+slug)
+	var slugs []string
+	cards := make([]attnCard, 0, len(items))
+	for _, it := range items {
+		slugs = append(slugs, it.Title)
 		sub := "awaits your approval"
-		if n.Project != "" {
-			sub += " · in " + n.Project
+		if it.Project != "" {
+			sub += " · in " + it.Project
 		}
-		items = append(items, attnCard{
-			ID: n.ID, Title: "plan:" + slug, Sub: sub + " · presented " + agoPhrase(n.Updated),
-			Href: planHref(n.Project, slug),
+		cards = append(cards, attnCard{
+			ID: it.Thing, Title: it.Title, Sub: sub + " · presented " + agoPhrase(it.Since),
+			Href: needScreen(it),
 			Action: &needAction{
-				Label: "Approve", Icon: "check", Post: planApproveHref(n.Project, slug),
+				Label: "Approve", Icon: "check", Post: needPost(it, needs.Approve),
 				Fields: []needField{{"next", next}},
 				Title:  "Approve the plan, as Claude Code's approval would, and create its tracking task",
 				// No route takes an approval back, so it asks first (the decision contract, follow.go).
@@ -690,15 +631,12 @@ func (s *Service) needPlanApprovals(ctx context.Context, next string) []attnCard
 			},
 		})
 	}
-	if len(items) == 0 {
-		return nil
-	}
 	return []attnCard{itemized(attnCard{
 		Kind: needPlans, Sev: "warn", Icon: "map",
 		Title: plural(len(items), "plan awaits your approval", "plans await your approval"),
 		Sub:   approval.JoinAnd(slugs),
 		Href:  "/console/plans",
-	}, items)}
+	}, cards)}
 }
 
 // needClaims is the in-progress work no live agent carries, from Now's loose
@@ -711,7 +649,7 @@ func (s *Service) needPlanApprovals(ctx context.Context, next string) []attnCard
 // The rest of a group is on the Tasks list, which every level offers and
 // where Needs you holds each with its Release claim: the group's link lands
 // there on the first of its claims (claimsAt), not at the list's top. A step
-// whose own gate waits on the owner (gated, from needOpenGates) is a gate
+// whose own gate waits on the owner (gated, the model's gate items) is a gate
 // item and no claim here: it is counted once.
 func needClaims(loose []nowLooseVM, gated map[string]bool, next string) []attnCard {
 	var lapsed, claimless []attnCard

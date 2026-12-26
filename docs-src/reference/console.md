@@ -1035,11 +1035,97 @@ active.
 needs-you list, each item with its `Kind` (a stable key: `access`, `held`,
 `lock-declarations`, `gates`, `gates-others`, `step-approval`,
 `warrant-signature`, `plan-approval`, `claims-lapsed`, `claims-unclaimed`,
+`board-conversation`, `device-pairing`,
 `mishaps`, `updates`, `backups`,
 `proposals`, `auto-applied`, `stale`, `finish-line`), `Count`, `Title`,
 `Sub`, `Href`, `Blocking` when an agent is blocked on it, and its `Action`
 (the route it posts and its fields) when one step settles it; `Motion` is
 Work in motion; `Live`, `LiveTotal` and `LiveMore` are the live strip.
+
+### What waits on you, as items {#needs-items}
+
+The strip is drawn from one model of everything that waits on you, and the
+same model answers as JSON on two reads of its own:
+
+- `GET /console/needs` answers `count` (how many items block an agent or a
+  plan: the number in the strip's head and the sidebar's queues added up) and
+  `items`.
+- `GET /console/needs/{id}` answers one item, the same as the list's and
+  with the same `hash`, and its `detail`; or 404 when nothing waits under
+  that id, or nothing you may read.
+
+Both are read like every console page: signed in, and through your own view,
+so a locked project's gates, claims, plans and held writes are absent from the
+list, not blanked. They answer JSON to a caller that asks for it
+(`?format=json`, or an `Accept` header that wants JSON); a browser that asks
+for a page is sent to the strip, or to the item's own screen.
+
+An item has:
+
+| Field | What it is |
+| --- | --- |
+| `id` | Stable: the kind, a colon, and the thing's own id (`gates:<task id>`). |
+| `kind`, `thing`, `project` | The kind's key (the list above, without the status lines), the thing's id, and its project when it has one. |
+| `blocks` | Whether an agent or a plan waits on you for it. A requested board conversation, a device pairing and the two reviews (`mishaps`, `proposals`) are items that are not counted. |
+| `since` | When it began to wait. |
+| `asker` | Who asks: `session`, its `name` when your view shows that session, the restricted `account`, and the `program` where the daemon read one. |
+| `title`, `question` | The thing's name, and for a gate the question it asks. |
+| `evidence` | What the decision is made on, as named lines: a `value`, a list of `values` or a time `at`. A line with `words: true` is the requester's own words (a reason, a body, a mission): plain text on one line, at most 600 characters, with `cut: true` when it was longer and `altered: true` when hidden characters were dropped from it. Show it as theirs. A line that shows anything but the stored value byte for byte carries `sum`, the digest of the stored value. A line named `sum` (or `content_hash`, `warrant_hash`) is the digest of the whole stored thing the decision acts on. |
+| `detail` | On the one-item read only: lines read for that item alone (below). |
+| `decisions` | What you can decide, each with the `proof` its route takes today: `none` (any holder of the key or the cookie), `hands` (refused from an agent's process and from a paired device), `passkey`, or `approver-key` (a passkey, or the approver app's key). `over` names what a proof binds, `also` another proof the route takes, `takes` what you choose or write with it. |
+| `mark` | A gate's mark: post it as `mark=` with **Mark as handled**. |
+| `hash` | `sha256:` and the hex SHA-256 of the item's canonical form (RFC 8785): everything above but `detail`, and nothing else. It moves when anything shown moves, and when what a decision acts on moves though the item shows less of it (the digests are in it); not as time passes. Nothing checks it yet. |
+| `screen` | The console page that answers the item. |
+| `posts` | For each decision one POST settles, its route. A passkey decision has none: it is a ceremony on the item's screen. |
+
+Without peer_auth a proposed task's approval takes your hands and a confirm;
+under it, your passkey. An access request that is no lock's takes no proof in
+the advisory tier. A gardener proposal takes your hands only while agents are
+barred from applying.
+
+A decision covers the whole thing, so the hash does too. What it covers
+beyond the lines shown, and what stays outside it:
+
+| Kind | Covered through a digest | Outside the hash |
+| --- | --- | --- |
+| `access` | The stored request: what was asked and for whom, the process, session, directory and repository, its challenge, what it carries. | What the daemon reads when you decide: the project's isolation, the warnings, the choices offered. They are `detail`, read live. |
+| `held` | Everything a release writes: the operation, the item, the base it was made on, the whole content (description and tags are in it), the path and what it supersedes. | The file as it stands now. |
+| `lock-declarations` | The whole declaration, with every alias and every project that may hold the lock. | Nothing a declaration awaiting approval has. |
+| `gates` | Who, what and the question in full (also the `mark`), and the name of every task the gate holds. | The task's body; the tasks further down the chain. |
+| `step-approval` | The task's content hash. | Nothing an approval acts on. |
+| `warrant-signature` | The warrant's canonical bytes. | The catalog those bytes name by its hash. |
+| `plan-approval` | The note's file, header and body, by its stored content hash. | The plan's steps and its other notes. |
+| `claims-lapsed`, `claims-unclaimed` | Nothing more: the one decision opens the task. | The task's body and the holder's session. |
+| `board-conversation` | The request's own members, with its challenge and the requester's process. | What you choose while approving. |
+| `device-pairing` | Nothing more: the key's fingerprint is shown. | The pairing code. |
+| `mishaps`, `proposals` | Nothing more: a count. | The entries. |
+
+A held write's content is shown as the held page shows it, with what looks
+like a secret blanked; the digests are of what is stored.
+
+`detail`, on the one-item read, is read for that item alone. Each line is
+either bound, a function of something the hash covers through a digest, or
+marked `live: true`: read now, shown, and bound by nothing. A whole text is
+given as stored, lines kept, up to 16 KiB (`cut: true` past that).
+
+| Kind | Bound | Live |
+| --- | --- | --- |
+| `access` | | The daemon's account of the request as the access page shows it: `digest`, `isolation`, `program`, `agent`, `pid`, `uid`, `session`, `cwd`, `from`, `access_choices`, `warnings` and what it carries. |
+| `held` | `text`: the whole write, secrets blanked and hidden characters spelled out. | `diff`: the write against the file it would replace, a line each led by `+`, `-` or a space, unchanged runs folded (`@@ N unchanged`), at most 400 lines. |
+| `lock-declarations` | `aliases`, `projects`: who may hold it. | |
+| `gates` | `holds`: every task it holds directly. | `chain`: every unfinished task further down, each with its status. |
+| `step-approval` | `text`: the whole body. | |
+| `warrant-signature` | From the canonical bytes: `target`, `params`, `objects`, `preconditions`, `scope`, `chain`, `renews`, `attachments`, `issued`, `nonce`, `principal`, `justification`. | |
+| `plan-approval` | `body`: the note's body, while the file is what the content hash names (else live). | `steps`: the plan's steps by status. |
+| `claims-lapsed`, `claims-unclaimed` | | `lease_expires`, `holder_status`, `holder_seen` (the holder's session, last written), `holder_last_event`, `last_transition`. |
+
+The other kinds have no detail. The list takes the same number of statements
+whatever waits; one item takes the list's and at most three more, and for a
+held write or a plan one file read.
+
+A requested [board conversation](#board) and a [device](#devices) waiting for
+your passkey are each one line under **To tend**. They are requests, not
+messages: the Board keeps no badge.
 
 ### Since you caught up
 

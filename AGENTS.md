@@ -42,6 +42,9 @@ cmd/seamlessd, cmd/seam, cmd/seambench, cmd/demoseed, cmd/docsgen
 `ownerneeds` is a leaf of the domain layer: it imports `store`, `config`,
   `core`, `features`, `plans` and `screening`; `console` and `retrieve` import
   it, and it imports neither.
+`needs` is a domain package over `ownerneeds`: it adds `jcs`, `events` and
+  the public `warrant` package to those imports, the console imports it, and
+  it imports no API surface.
 `devices` imports `store`, `events`, `config`, `access`, `core` and `update`;
   `approval` and the API surfaces import it. `relay` imports `devices`,
   `access`, `config`, `files`, `shellcmd` and `update`; only `cmd/seamlessd`
@@ -2740,12 +2743,48 @@ a time: a read that fails costs its kind, never the page. A new badge names its 
 (`TestSbBadges_EveryBadgeHasAKindAndAField`), and
 `TestSbQueues_EqualTheNeedsModel` holds the two surfaces equal. The Warrants
 badge, a peer_auth screen outside the registry, counts the Overview's
-`warrant-signature` item through `warrantsAwaiting` (over
+`warrant-signature` items (over
 `store.WarrantsAwaitingSignature` and its predicate
 `store.Warrant.AwaitsSignature`), held equal by
 `TestWr6Needs_TheBadgeEqualsTheItem`; the owner briefing's `WARRANTS` line
 (`internal/retrieve/warrants.go`) counts the same read through the caller's
 view.
+
+What waits on the owner is one model, `internal/needs`: each waiting thing is
+an `Item` with a stable id (kind, a colon, the thing's id), who asks, since
+when, whether it blocks, the evidence, the decisions with the proof each
+route takes today (`DecisionsFor`: none, the owner's hands, a passkey, the
+approver key) and a content hash over what it shows and, by digest, the
+whole stored thing a decision acts on (`Seal`, RFC 8785 through `jcs`; a
+gate's item also carries `store.GateMark`, which a clearing already
+enforces). A fact that shows less than the stored value carries its digest
+(`Fact.Sum`; `Cut` and `Altered` say why), and a kind whose decision writes
+or grants more than its evidence names carries a `sum` fact (`heldSum`,
+`accessSum`, `lockSum`, `conversationSum`, a plan note's content hash): the
+comment above them in `reader.go` says, kind by kind, what the hash covers
+and what stays outside, and a new stored member a decision acts on goes
+into its sum. `Reader.One` builds one item with the list's hash and its
+`Detail`, read for it alone; a detail fact is bound (a function of what the
+hash covers through a digest, checked where the thing is read again) or
+`Live`, and `ndDetail` in `detail_test.go` is the table of which. What comes
+from outside the database (the approval service's facts, the held diff, a
+note's file) reaches `needs` through `Outside`, which the console fills
+(`needsOutside`). `List` takes a fixed number of statements and never reads
+`Outside`. The count stays `ownerneeds.Reader.Count`, which builds no
+evidence because every page reads it; `needs` reads the same rows through the
+same predicates, and `TestList_TheCountIsTheBlockingItems` holds the count
+equal to the blocking items over every kind. The package names things and
+decisions, never an address: `internal/console/needs_items.go` maps an item to
+its screen (`needScreen`) and a decision to its route (`needPost`), the strip's
+blocking cards are views of the items (`needsFor`), and `GET /console/needs`
+and `GET /console/needs/{id}` answer them as JSON through the request's handle.
+A new kind is added in `needs` with its evidence and its row in `DecisionsFor`,
+then its screen and route, then its row in `needs_proof_test.go`, which holds
+every proof to how `console.go` registers the route; a kind that counts also
+goes into `ownerneeds.Kinds` and `needBadges`. A requested board conversation
+and a device pairing are items that do not count (the Board keeps no badge),
+and an agent's own words are a `Fact` with `Words` set: plain text, one line,
+bounded.
 
 The queue badges added up are the one number for what waits on the owner, and
 it is said in four more places, each from that count and none with one of its
