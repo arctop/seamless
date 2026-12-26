@@ -1143,7 +1143,7 @@ func (s *Service) produced(ctx context.Context, result map[string]any) []produce
 // gardenerStatus builds the status line from the gardener's bookkeeping.
 func (s *Service) gardenerStatus(ctx context.Context) *gardenerStatusView {
 	if s.cfg.Gardener == nil {
-		return &gardenerStatusView{Empty: "The garden is tidy. Nothing is waiting on you.", Tidy: true}
+		return &gardenerStatusView{Empty: "Nothing to review: the garden is tidy.", Tidy: true}
 	}
 	return statusView(s.cfg.Gardener.Status(ctx), time.Now())
 }
@@ -1162,7 +1162,7 @@ func statusView(st gardener.Status, now time.Time) *gardenerStatusView {
 			"returned, old tool events are pruned, retrieval stats are refreshed, and proposals whose memory is gone " +
 			"are settled. Requests you make here still propose. Set enabled: true under gardener: and restart the " +
 			"daemon to turn suggestions on."
-		v.Empty = "Nothing is waiting on you. Background suggestions are off, so only requests bring proposals here."
+		v.Empty = "Nothing to review. Background suggestions are off."
 		return v
 	}
 	switch {
@@ -1189,7 +1189,7 @@ func statusView(st gardener.Status, now time.Time) *gardenerStatusView {
 	var skipped []string
 	for _, sk := range skips {
 		v.Line = append(v.Line, statusPiece{Text: sk.Pass + " skipped: " + sk.Reason})
-		skipped = append(skipped, sk.Pass+" ("+sk.Reason+")")
+		skipped = append(skipped, sk.Pass)
 	}
 	var failed []string
 	if st.Last != nil {
@@ -1204,18 +1204,18 @@ func statusView(st gardener.Status, now time.Time) *gardenerStatusView {
 	v.CanRun = st.Running == nil
 	switch {
 	case st.Running != nil:
-		v.Empty = "Nothing is waiting on you yet: a pass is running now."
+		v.Empty = "Nothing to review yet: a pass is running now."
 	case st.Last == nil:
-		v.Empty = "Nothing is waiting on you yet: no background pass has run since the daemon started."
+		v.Empty = "Nothing to review yet: no background pass has run since the daemon started."
 	case st.Last.Err != "":
-		v.Empty = "Nothing is waiting on you, but the last pass could not start."
+		v.Empty = "Nothing to review, but the last pass could not start."
 	case len(failed) > 0:
-		v.Empty = "Nothing is waiting on you, but the last pass did not finish every check: " +
+		v.Empty = "Nothing to review, but the last pass did not finish every check: " +
 			approval.JoinAnd(failed) + " failed."
 	case len(skipped) > 0:
-		v.Empty = "Nothing is waiting on you, though some checks did not run: " + approval.JoinAnd(skipped) + "."
+		v.Empty = "Nothing to review, though some checks did not run: " + approval.JoinAnd(skipped) + "."
 	default:
-		v.Empty, v.Tidy = "The garden is tidy. Nothing is waiting on you.", true
+		v.Empty, v.Tidy = "Nothing to review: the garden is tidy.", true
 	}
 	return v
 }
@@ -1978,7 +1978,7 @@ func proposalWhy(kind string, p map[string]any, c proposalCard) string {
 			why := fmt.Sprintf("Agents' mishap reports named this memory %s in the last %s",
 				plural(v.ReportCount, "time", "times"), plural(v.WindowDays, "day", "days"))
 			if v.Surfaced > 0 {
-				why += fmt.Sprintf(", though briefings and recall surfaced it %s in that time",
+				why += fmt.Sprintf(", though it reached an agent %s in that time",
 					plural(v.Surfaced, "time", "times"))
 			}
 			return why + "."

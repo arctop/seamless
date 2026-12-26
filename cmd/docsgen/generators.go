@@ -31,6 +31,7 @@ var generators = map[string]generator{
 	"mcp-tools":      generateMCPTools,
 	"config":         generateConfig,
 	"console-levels": generateConsoleLevels,
+	"console-words":  generateConsoleWords,
 }
 
 func generate(name string, p *Page, srcDir string) (string, error) {
@@ -324,6 +325,68 @@ func generateConsoleLevels(_ *Page, _ string) (string, error) {
 		b.WriteString("\n")
 	}
 	return strings.TrimRight(b.String(), "\n") + "\n", nil
+}
+
+// ---------------------------------------------------------------------------
+// console-words
+
+// wordAnchorPrefix opens the anchor of a canon word's entry, so a link to
+// /reference/glossary/#word-claim-lapsed lands on it whatever else the page
+// holds.
+const wordAnchorPrefix = "word-"
+
+// generateConsoleWords renders the console's vocabulary from its canon
+// (console.Words, internal/console/words.go): each name a label says, what it
+// means, how a label reads, and the names it replaced. The same table draws
+// the hint behind the word in the console and feeds the test that keeps a
+// retired name out of a label, so the glossary cannot say a word the console
+// stopped saying.
+func generateConsoleWords(_ *Page, _ string) (string, error) {
+	words := console.Words()
+	if len(words) == 0 {
+		return "", fmt.Errorf("console.Words has no entry")
+	}
+	var b strings.Builder
+	for _, w := range words {
+		if strings.TrimSpace(w.Say) == "" || strings.TrimSpace(w.Means) == "" {
+			return "", fmt.Errorf("console.Words: an entry lacks its word or its sentence (%q)", w.Say)
+		}
+		fmt.Fprintf(&b, "### %s {#%s}\n\n%s\n\n", escapeText(titleCase(w.Say)), wordAnchor(w.Say), escapeText(w.Means))
+		if len(w.Examples) > 0 {
+			quoted := make([]string, len(w.Examples))
+			for i, e := range w.Examples {
+				quoted[i] = "\"" + escapeText(e) + "\""
+			}
+			fmt.Fprintf(&b, "On screen: %s.\n\n", strings.Join(quoted, ", "))
+		}
+		if len(w.Retired) > 0 {
+			retired := make([]string, len(w.Retired))
+			for i, r := range w.Retired {
+				retired[i] = escapeText(r)
+			}
+			fmt.Fprintf(&b, "Earlier names, which labels no longer say: %s.\n\n", strings.Join(retired, ", "))
+		}
+	}
+	return strings.TrimRight(b.String(), "\n") + "\n", nil
+}
+
+// wordAnchor is a canon word's anchor: its letters and digits in lower case,
+// the runs between them a hyphen ("claim lapsed" -> "word-claim-lapsed").
+func wordAnchor(say string) string {
+	var b strings.Builder
+	gap := false
+	for _, r := range strings.ToLower(say) {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
+			if gap && b.Len() > 0 {
+				b.WriteByte('-')
+			}
+			gap = false
+			b.WriteRune(r)
+			continue
+		}
+		gap = true
+	}
+	return wordAnchorPrefix + b.String()
 }
 
 // titleCase upper-cases a level key's first letter ("basic" -> "Basic").

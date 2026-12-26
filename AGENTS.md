@@ -1505,7 +1505,7 @@ behavior). Guide: docs-src/guides/write-screening.md.
   `memory.released` and `memory.discarded` hold verdict and reason codes, ids,
   kinds and sizes; never a body, a description, or the matched substring.
 - **Clearing a taint mark is the owner's.** The session-taint hook only sets
-  it; only the console's Held screen clears it. Do not add an MCP or hook path
+  it; only the console's Held writes screen clears it. Do not add an MCP or hook path
   that clears one.
 - **Provenance names a session only inside the memory's own scope**
   (`retrieve.MemoryProvenance`): a global memory written from a project must
@@ -2523,7 +2523,7 @@ The writes are the owner's overrides and curation actions:
 - the gardener: ask for proposals, plan a split, apply, dismiss, hide,
   unhide, retarget, swap or undo a proposal, apply a split plan whole,
   dismiss a section, apply a section of undoable proposals, run a pass now;
-- with write screening on (Held): release or discard a held write, clear a
+- with write screening on (Held writes): release or discard a held write, clear a
   session's mark, switch lockdown, re-run the review, mark a flagged item
   safe, accept a file changed outside Seamless;
 - repo locks: force-release a lock, approve or discard a declaration;
@@ -2611,6 +2611,19 @@ lapsed, unclaimed, done or dropped, each with one tone; `taskBadge` and
 (a `<time data-clock="title">` whose UTC title shell.js turns into the
 browser's local time); a task claim is a claim, never a lock.
 
+The console's words are one table, `internal/console/words.go`: one name for
+each idea a label says, its sentence, and the names it replaced. A label
+that explains a canon word draws it with `{{term "reached"}}` (the word as
+the kit's hint, so no script of its own); the docs glossary's "Words the
+console uses" is generated from the table (`cmd/docsgen`, `console-words`);
+and `words_test.go` refuses a retired name in a template's shown text, in a
+Go string of the package and, for the names the table marks, in `docs-src/`.
+Labels only: keys, routes, event kinds, tool names and the CLI keep their
+words. A list with nothing in it draws the shared empty state
+(`templates/empty_shared.html`; `emptyStates` and `emptyFor` in `kit.go`):
+what appears here and how it gets here, a prompt for the agent where one
+helps, and never the name of the tool that fills it.
+
 What a gate holds and what a task unblocks are counted through the whole
 chain, by one pass over one read, never a query per row
 (`internal/plans/graph.go`, `internal/console/plan_graph.go`).
@@ -2628,7 +2641,7 @@ dependency between them". `TestPgQueries_OneReadAndNonePerRow` and
 
 A sidebar number is one of three kinds, never a total (`screens.go`'s
 `badgeKind`), and only the first asks. A queue (Access requests, Plans,
-Tasks, Locks, Warrants, Held) is something an agent or a plan waits on the
+Tasks, Repo locks, Warrants, Held writes) is something an agent or a plan waits on the
 owner for: a pill drawn only while non-zero, which lights the collapsed
 rail's dot and the phone bar's menu button. A tend (Gardener, Mishaps) is
 housekeeping: its own number on its own row, drawn quietly only while

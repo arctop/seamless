@@ -895,7 +895,7 @@ func (s *Service) screeningPart(ctx context.Context, feats config.Features, stat
 	if held > 0 {
 		p.State = partWarn
 	}
-	p.Href, p.HrefLabel = "/console/held", "Open Held"
+	p.Href, p.HrefLabel = "/console/held", "Open Held writes"
 	return p
 }
 

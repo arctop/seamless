@@ -256,7 +256,7 @@ func TestSessionsPage_DayFilter(t *testing.T) {
 
 // The ?retained filter (the Overview's Knowledge continuity vital links here
 // with retained=no) applies GetSessionCoverage's covered-ness test row by row:
-// a session retained knowledge when it has non-empty findings or wrote a
+// a session kept knowledge when it has non-empty findings or wrote a
 // memory, note, or trial. A present-but-uninterpretable value is a loud 400.
 func TestSessionsPage_RetainedFilter(t *testing.T) {
 	db, mux := newConsole(t)

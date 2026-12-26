@@ -252,10 +252,7 @@
     </section>
   </div>
   {{else}}
-  <div class="empty dotgrid">
-    <span class="empty-ico">{{icon "sprout"}}</span>
-    <div>{{.Status.Empty}} {{if .Status.Proposing}}Background passes bring drift here, or you can aim the gardener with a request above.{{else}}You can aim the gardener with a request above.{{end}}</div>
-  </div>
+  {{template "empty" (gardenerEmpty .Status .Contract.Auto .CanRequest)}}
   {{end}}
 </div><!-- .lib-page -->
 {{end}}
@@ -460,7 +457,7 @@
   <a class="gardener-ev-name" href="/console/memories/{{.ID}}" data-peek>{{.Name}}</a>
   <dl class="gardener-ev-facts">
     <div><dt>Last updated</dt><dd>{{timeAs .Updated (agoPhrase .Updated)}}</dd></div>
-    <div><dt>Last delivered</dt><dd>{{if .LastInjected}}{{timeAs .LastInjected (agoPhrase .LastInjected)}}{{else}}never{{end}}</dd></div>
+    <div><dt>Last reached an agent</dt><dd>{{if .LastInjected}}{{timeAs .LastInjected (agoPhrase .LastInjected)}}{{else}}never{{end}}</dd></div>
     <div><dt>Delivered</dt><dd>{{.Delivered}}</dd></div>
     <div><dt>Written by</dt><dd>{{if .SourceHref}}<a href="{{.SourceHref}}" data-peek>{{.Source}}</a>{{else if .Source}}{{.Source}}{{else}}not recorded{{end}}{{with .Model}} <small>{{.}}</small>{{end}}</dd></div>
     {{if ne .Status "active"}}<div><dt>Now</dt><dd class="t-warn">{{.Status}}</dd></div>{{end}}
@@ -484,9 +481,9 @@
   {{/* A stale copy's sources, by reference only: the gardener never reads
        their content, and neither does this card. */}}
   <div class="proposal-query-list"><span>Sources that changed</span><div>{{range .StaleSources}}<em><a href="/console/projects/{{.Project}}" data-peek>{{.Ref}}</a>{{if .Kind}} &middot; {{.Kind}}{{end}}{{if not .Changed.IsZero}} &middot; changed {{agoTime .Changed}}{{end}}</em>{{end}}</div></div>
-  <div class="proposal-assurance">{{icon "archive"}} History stays readable; active indexes and briefings stop surfacing the stale copy. Dismiss to keep it as it is.</div>
+  <div class="proposal-assurance">{{icon "archive"}} History stays readable; active indexes and briefings stop carrying the stale copy. Dismiss to keep it as it is.</div>
   {{else}}
-  <div class="proposal-assurance">{{icon "archive"}} History stays readable; active indexes and briefings stop surfacing it.</div>
+  <div class="proposal-assurance">{{icon "archive"}} History stays readable; active indexes and briefings stop carrying it.</div>
   {{end}}
 {{else if eq .Kind "merge"}}
   <div class="proposal-compare">
@@ -674,7 +671,7 @@
     <div class="proposal-object-tags"><span class="badge warn">{{.Mode}}</span></div>
   </div>
   {{if .PatternWhy}}<div class="proposal-reason"><span>What the agent is shown</span><p>{{.PatternWhy}}{{if .Model}} <small>Drafted by {{.Model}}.</small>{{end}}</p></div>{{end}}
-  <div class="proposal-signal">Named in {{.ReportCount}} mishap report{{if ne .ReportCount 1}}s{{end}} in the last {{.WindowDays}} day{{if ne .WindowDays 1}}s{{end}}; briefings and recall surfaced it {{.Surfaced}} time{{if ne .Surfaced 1}}s{{end}} in that time.</div>
+  <div class="proposal-signal">Named in {{.ReportCount}} mishap report{{if ne .ReportCount 1}}s{{end}} in the last {{.WindowDays}} day{{if ne .WindowDays 1}}s{{end}}; it reached an agent {{.Surfaced}} time{{if ne .Surfaced 1}}s{{end}} in that time.</div>
   {{if .Reports}}<div class="proposal-query-list"><span>Reports that named it</span><div>{{range .Reports}}<em data-trigger-report>{{with .Day}}{{.}} &middot; {{end}}{{if .Project}}{{.Project}}{{else}}global{{end}} &middot; {{.Said}}</em>{{end}}</div></div>{{end}}
   {{if .Commands}}<div class="proposal-query-list"><span>Commands they quote</span><div>{{range .Commands}}<em data-trigger-command{{if .Matches}} data-matches{{end}}>{{.Command}} &middot; {{if .Matches}}matches{{else}}does not match{{end}}</em>{{end}}</div></div>{{end}}
   {{if and .Model (not .PatternWhy)}}<div class="proposal-signal">Drafted by {{.Model}}.</div>{{end}}

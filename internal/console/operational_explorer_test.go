@@ -45,9 +45,9 @@ func TestProjectsExplorer_ExposesReachWindow(t *testing.T) {
 	require.Contains(t, body, "Reach window")
 	require.Contains(t, body, `href="/console/projects?group=activity&amp;sort=recent&amp;q=&amp;w=24h"`)
 	require.Contains(t, body, `href="/console/projects?group=activity&amp;sort=recent&amp;q=&amp;w=all"`)
-	require.Contains(t, body, "Reach = active memories surfaced")
+	require.Contains(t, body, "</span> = active memories that reached an agent")
 	require.Contains(t, body, `class="project-summary-grid"`)
-	require.Contains(t, body, "Knowledge reach", "portfolio reach moved into the summary grid")
+	require.Contains(t, body, "Memory reach", "portfolio reach moved into the summary grid")
 }
 
 func TestProjectsExplorer_AtlasIsResponsive(t *testing.T) {

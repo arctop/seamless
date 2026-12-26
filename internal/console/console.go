@@ -1539,33 +1539,33 @@ func overviewVitals(d overviewData, report store.RetrievalReport, covTrend []sto
 	if d.ActiveMemories > 0 {
 		reach.Value = strconv.Itoa(d.ReachRate) + "%"
 		reach.Delta = pointDelta(d.ReachRate, prior.ReachRate, hasPrior, riseGood)
-		reach.Sub = fmt.Sprintf("%d of %d active memories surfaced", d.MemoriesSurfaced, d.ActiveMemories)
+		reach.Sub = fmt.Sprintf("%d of %d active memories reached an agent", d.MemoriesSurfaced, d.ActiveMemories)
 		reach.Band = floorBand(d.ReachRate, reachTargetPct, true)
-		reach.Spark = spark{Points: report.SurfacedTrend, Label: "Distinct memories surfaced per period"}
+		reach.Spark = spark{Points: report.SurfacedTrend, Label: "Distinct memories that reached an agent per period"}
 	}
 
-	continuity := vital{Label: "Knowledge continuity", Icon: "brain", Sub: "no session started in this window",
-		Href: "/console/sessions?w=" + win.Key + "&retained=no", HrefTitle: "Sessions that retained nothing"}
+	continuity := vital{Label: "Knowledge kept", Icon: "brain", Sub: "no session started in this window",
+		Href: "/console/sessions?w=" + win.Key + "&retained=no", HrefTitle: "Sessions that kept nothing"}
 	if d.CovTotal > 0 {
 		continuity.Value = strconv.Itoa(d.Coverage) + "%"
 		continuity.Delta = pointDelta(d.Coverage, prior.Coverage, hasPrior && prior.CovTotal > 0, riseGood)
-		continuity.Sub = fmt.Sprintf("%d of the %s started retained knowledge", d.Covered, plural(d.CovTotal, "session", "sessions"))
+		continuity.Sub = fmt.Sprintf("%d of the %s started kept knowledge", d.Covered, plural(d.CovTotal, "session", "sessions"))
 		continuity.Band = floorBand(d.Coverage, continuityTargetPct, true)
 		// A rate plots against 100, never against its own peak.
-		continuity.Spark = spark{Points: coverageRateSeries(covTrend), Tone: "ok", Max: 100, Label: "Share of sessions retaining knowledge per period"}
+		continuity.Spark = spark{Points: coverageRateSeries(covTrend), Tone: "ok", Max: 100, Label: "Share of sessions that kept knowledge per period"}
 	}
 
-	injections := vital{Label: "Context injections", Icon: "arrow-down-to-line", Sub: "no context injected in this window",
+	injections := vital{Label: "Times reached", Icon: "arrow-down-to-line", Sub: "no memory reached an agent in this window",
 		Href: "/console/retrieval?w=" + win.Key + "#retrieval-delivery-title", HrefTitle: "Delivery path in Retrieval"}
 	if d.Injections > 0 {
 		injections.Value = compactNum(d.Injections)
 		injections.Delta = volumeDelta(d.Injections, prior.Injections, hasPrior, noJudgment)
-		injections.Sub = "~" + compactNum(d.InjectedTokens) + " est. tokens injected"
+		injections.Sub = "~" + compactNum(d.InjectedTokens) + " est. tokens reached agents"
 		injections.Band = note
-		injections.Spark = spark{Points: report.Trend, Label: "Injections per period"}
+		injections.Spark = spark{Points: report.Trend, Label: "Times a memory reached an agent per period"}
 	}
 
-	reached := vital{Label: "Sessions reached", Icon: "terminal", Sub: "no session received shared context yet",
+	reached := vital{Label: "Sessions reached", Icon: "terminal", Sub: "no memory reached a session yet",
 		Href: "/console/retrieval?w=" + win.Key, HrefTitle: "Sessions reached in Retrieval"}
 	if d.SessionsReached > 0 {
 		reached.Value = compactNum(d.SessionsReached)
@@ -1574,9 +1574,9 @@ func overviewVitals(d overviewData, report store.RetrievalReport, covTrend []sto
 		// (it said "of 3973 recorded", an all-time total beside a window's
 		// count). A session reached by an injection is active then, so the
 		// part never outgrows the whole; if it ever did, no denominator.
-		reached.Sub = "received shared context"
+		reached.Sub = "got at least one memory"
 		if d.SessInWindow >= d.SessionsReached {
-			reached.Sub = fmt.Sprintf("of %s received shared context", plural(d.SessInWindow, "session in this window", "sessions in this window"))
+			reached.Sub = fmt.Sprintf("of %s got at least one memory", plural(d.SessInWindow, "session in this window", "sessions in this window"))
 		}
 		reached.Band = note
 		reached.Spark = spark{Points: report.SessionTrend, Label: "Distinct sessions reached per period"}

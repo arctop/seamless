@@ -240,7 +240,7 @@ func TestTkLiveClaim_ShowsTheHolderAndNoSilentClose(t *testing.T) {
 		body := getHTMLBody(t, mux, path)
 		held := between(t, body, "data-held-live", "<p", "</p>")
 		require.Contains(t, held, `<a class="mono" href="/console/sessions/`+sess+`">cc/tk-holder</a>`, path)
-		require.Contains(t, held, "holds a live claim on this task", path)
+		require.Contains(t, held, "has a live claim on this task", path)
 		require.Contains(t, held, "lease live, ", path)
 		require.Contains(t, body, `data-task-act="release"`, path)
 		require.NotContains(t, body, `data-task-act="done"`, "%s: no close over the holder's head", path)
@@ -250,10 +250,10 @@ func TestTkLiveClaim_ShowsTheHolderAndNoSilentClose(t *testing.T) {
 	for _, to := range []string{"done", "dropped"} {
 		_, param, msg := tkFlash(t, tkPost(t, mux, "/console/tasks/"+id+"/status", url.Values{"to": {to}}, false))
 		require.Equal(t, "error", param, to)
-		require.Equal(t, "cc/tk-holder holds a live claim on this task: release the claim first, then close it.", msg, to)
+		require.Equal(t, "cc/tk-holder has a live claim on this task: release the claim first, then close it.", msg, to)
 		rr := tkPost(t, mux, "/console/tasks/"+id+"/status", url.Values{"to": {to}}, true)
 		require.Equal(t, http.StatusConflict, rr.Code, to)
-		require.Contains(t, rr.Body.String(), "cc/tk-holder holds a live claim", to)
+		require.Contains(t, rr.Body.String(), "cc/tk-holder has a live claim", to)
 	}
 	got := tkTaskByID(t, db, id)
 	require.Equal(t, core.TaskInProgress, got.Status, "nothing closed it")

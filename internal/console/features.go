@@ -83,6 +83,8 @@ type featureOffData struct {
 	Error string `json:"error"`
 	// SettingsHref is where the owner turns the feature back on.
 	SettingsHref string `json:"settingsHref"`
+	// Kept is what the feature still holds ("12 trials kept"), "" when nothing (featureOffKept).
+	Kept string `json:"kept,omitempty"`
 }
 
 // featureOffMessage is the one sentence every disabled surface says, in the
@@ -112,13 +114,14 @@ func (s *Service) featureOff(w http.ResponseWriter, r *http.Request, key feature
 		label, blurb = f.Label, f.Blurb
 	}
 	if r.URL.Query().Get("peek") == "1" {
+		e := featureOffEmpty(string(key), label, "/console/settings?s=features", s.featureOffKept(r.Context(), key))
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		fmt.Fprintf(w,
-			`<article class="peek-entity"><div class="peek-head"><span class="badge">off</span></div>`+
-				`<h2 class="peek-title">%s is switched off</h2>`+
-				`<p class="peek-desc">Nothing was deleted: the data is preserved and returns as soon as the feature is on.</p>`+
-				`<p class="peek-note"><a href="/console/settings?s=features">Turn it back on in Settings</a></p></article>`,
-			template.HTMLEscapeString(label))
+			`<article class="peek-entity" data-feature-off="%s"><div class="peek-head"><span class="badge">off</span></div>`+
+				`<h2 class="peek-title">%s</h2><p class="peek-desc">%s</p>`+
+				`<p class="peek-note"><a href="%s">%s</a></p></article>`,
+			template.HTMLEscapeString(string(key)), template.HTMLEscapeString(e.What), template.HTMLEscapeString(e.How),
+			template.HTMLEscapeString(e.Link.Href), template.HTMLEscapeString(e.Link.Label))
 		return
 	}
 	s.render(w, r, "feature_off", pageData{
@@ -127,6 +130,7 @@ func (s *Service) featureOff(w http.ResponseWriter, r *http.Request, key feature
 		Data: featureOffData{
 			Key: string(key), Label: label, Blurb: blurb, Error: msg,
 			SettingsHref: "/console/settings?s=features",
+			Kept:         s.featureOffKept(r.Context(), key),
 		},
 	})
 }
@@ -269,12 +273,12 @@ const heldScreenNav = "held"
 // heldScreeningParts names what the Held screen loses while screening is off
 // but restricted accounts keep it for their proposals (heldProposals): every
 // part held_proposals.go leaves behind the feature.
-const heldScreeningParts = "the Held screen's screening parts (lockdown, the corpus review, drift, session marks, " +
+const heldScreeningParts = "the Held writes screen's screening parts (lockdown, the corpus review, drift, session marks, " +
 	"and the writes screening held)"
 
 // heldStaysForProposals ends the screening card's line while restricted
 // accounts are configured: the screen itself outlives the switch.
-const heldStaysForProposals = " The Held screen stays, for restricted accounts' proposals."
+const heldStaysForProposals = " The Held writes screen stays, for restricted accounts' proposals."
 
 // featureHides builds the "what disappears" sentence, naming the agent tools
 // when toolNames is set (WhenOff) and counting them otherwise (WhenOffPlain:

@@ -476,7 +476,7 @@ func TestBkGateSet_MovesAReadyTaskToWaitingOnPeople(t *testing.T) {
 	require.NotContains(t, getHTMLBody(t, mux, "/console/tasks/"+held), "data-task-wait", "a live claim holds it")
 	_, param, msg = tkFlash(t, tkPost(t, mux, "/console/tasks/"+held+"/gate", url.Values{"who": {"owner"}, "what": {"x"}}, false))
 	require.Equal(t, "error", param)
-	require.Equal(t, "cc/bk-holder holds a live claim on this task: release the claim first, then say what it waits on.", msg)
+	require.Equal(t, "cc/bk-holder has a live claim on this task: release the claim first, then say what it waits on.", msg)
 	require.Equal(t, http.StatusConflict, tkPost(t, mux, "/console/tasks/"+held+"/gate", url.Values{"who": {"owner"}, "what": {"x"}}, true).Code)
 	require.False(t, tkTaskByID(t, db, held).Gate.Set())
 	require.Empty(t, tkTransitions(t, db, held))

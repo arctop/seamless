@@ -14,8 +14,8 @@
   </h2>
   {{with .Lead}}<p class="peek-desc">{{.}}</p>{{end}}
   <div class="mv2-facts">
-    <span class="mv2-fact-hi" title="Time-decayed demand score in [0,1): recall hits, prompt matches, explicit reads.{{with .UtilityParts}} Breakdown: read {{printf "%.1f" .Read}} &middot; recall {{printf "%.1f" .Recall}} &middot; prompt {{printf "%.1f" .Prompt}}{{end}}">{{printf "%.2f" .Utility}}<span>utility</span></span>
-    <span class="mv2-fact-hi"{{if .SurfacedTone}} data-tone="{{.SurfacedTone}}"{{end}} title="{{if .LastInjected}}Last entered agent context {{ts .LastInjected}}{{else}}Has never entered an agent context{{end}}">{{if .LastInjected}}{{.SurfacedAge}}<span>since surfaced</span>{{else}}never<span>surfaced</span>{{end}}</span>
+    <span class="mv2-fact-hi" title="How much agents asked for this memory lately, as a score in [0,1) that fades with time: recall hits, prompt matches, explicit reads.{{with .UtilityParts}} Breakdown: read {{printf "%.1f" .Read}} &middot; recall {{printf "%.1f" .Recall}} &middot; prompt {{printf "%.1f" .Prompt}}{{end}}">{{printf "%.2f" .Utility}}<span>asked-for score</span></span>
+    <span class="mv2-fact-hi"{{if .SurfacedTone}} data-tone="{{.SurfacedTone}}"{{end}} title="{{if .LastInjected}}Last entered agent context {{ts .LastInjected}}{{else}}Has never entered an agent context{{end}}">{{if .LastInjected}}{{.SurfacedAge}}<span>since reached</span>{{else}}never<span>reached</span>{{end}}</span>
   </div>
   {{template "detail-body" .}}
 </article>
@@ -33,9 +33,9 @@
   <dl class="peek-kv">
     <dt>Project</dt><dd>{{if .Project}}<a href="/console/projects/{{.Project}}" data-peek>{{.Project}}</a>{{else}}global{{end}}</dd>
     {{if .Tags}}<dt>Tags</dt><dd class="peek-tags">{{range .Tags}}<span class="badge">{{.}}</span> {{end}}</dd>{{end}}
-    <dt title="How many times this memory entered an agent's context: briefings, prompt-matched recall, recall answers">Surfaced</dt><dd>{{if .Injects}}{{.Injects}}&times;{{if .LastInjected}} <span class="muted">&middot; last {{ago .LastInjected}}</span>{{end}}{{else}}never{{end}}</dd>
-    <dt title="Explicit memory_read lookups. Near-zero by design: a briefing already carries the body (see Surfaced), so agents rarely read a memory again that they already have.">Read</dt><dd>{{.Reads}}{{if .LastRead}} <span class="muted">&middot; last {{ago .LastRead}}</span>{{end}}</dd>
-    {{if .Utility}}<dt title="Time-decayed demand score in [0,1): recall hits, prompt matches, explicit reads. Feeds briefing ordering and recall ranking.">Utility</dt><dd>{{printf "%.2f" .Utility}}{{with .UtilityParts}} <span class="muted">&middot; read {{printf "%.1f" .Read}} &middot; recall {{printf "%.1f" .Recall}} &middot; prompt {{printf "%.1f" .Prompt}}</span>{{end}}</dd>{{end}}
+    <dt>{{term "reached" "Reached"}}</dt><dd>{{if .Injects}}{{.Injects}}&times;{{if .LastInjected}} <span class="muted">&middot; last {{ago .LastInjected}}</span>{{end}}{{else}}never{{end}}</dd>
+    <dt title="Explicit memory_read lookups. Near-zero by design: a briefing already carries the body (see Reached), so agents rarely read a memory again that they already have.">Read</dt><dd>{{.Reads}}{{if .LastRead}} <span class="muted">&middot; last {{ago .LastRead}}</span>{{end}}</dd>
+    {{if .Utility}}<dt title="How much agents asked for this memory lately, as a score in [0,1) that fades with time: recall hits, prompt matches, explicit reads. Feeds briefing ordering and recall ranking.">Asked-for score</dt><dd>{{printf "%.2f" .Utility}}{{with .UtilityParts}} <span class="muted">&middot; read {{printf "%.1f" .Read}} &middot; recall {{printf "%.1f" .Recall}} &middot; prompt {{printf "%.1f" .Prompt}}</span>{{end}}</dd>{{end}}
     {{if .Source}}<dt>Source</dt><dd>{{if .SourceID}}<a href="/console/sessions/{{.SourceID}}" data-peek>{{.Source}}</a>{{else}}{{.Source}}{{end}}</dd>{{end}}
     {{if .Model}}<dt title="Model that produced this content">Model</dt><dd class="mono">{{.Model}}</dd>{{end}}
     {{if .ReplacedByID}}<dt>Superseded by</dt><dd><a href="/console/memories/{{.ReplacedByID}}" data-peek>{{.ReplacedBy}}</a></dd>{{end}}

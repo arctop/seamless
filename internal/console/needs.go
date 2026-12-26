@@ -431,7 +431,7 @@ func (s *Service) needHeldWrites(ctx context.Context) []attnCard {
 		sub = "read it, then release or discard it"
 	}
 	return []attnCard{{
-		Kind: needHeld, Sev: "warn", Icon: "lock", Count: n,
+		Kind: needHeld, Sev: "warn", Icon: "pause", Count: n,
 		Title: plural(n, "write held for your review", "writes held for your review"),
 		Sub:   sub, Href: "/console/held",
 	}}
@@ -470,7 +470,7 @@ func (s *Service) needLockDeclarations(ctx context.Context, next string) []attnC
 	return []attnCard{itemized(attnCard{
 		Kind: needLocks, Sev: "warn", Icon: "git-branch",
 		Title: plural(len(items), "lock declaration waits for you", "lock declarations wait for you"),
-		Sub:   "approve or discard each on Locks",
+		Sub:   "approve or discard each on Repo locks",
 		Href:  "/console/locks",
 	}, items)}
 }
@@ -586,7 +586,7 @@ func gateItem(t core.Task, now time.Time, holder, next string) attnCard {
 	switch {
 	case t.Status != core.TaskInProgress || t.IsGate():
 	case t.ClaimLive(now):
-		item.Sub += " · held by " + holder
+		item.Sub += " · claimed by " + holder
 	case t.ClaimedBy != "":
 		item.Sub += " · claim lapsed, was " + holder
 	default:
@@ -905,7 +905,7 @@ func (s *Service) needKnowledge(ctx context.Context, in needsInput) []attnCard {
 		out = append(out, attnCard{
 			Kind: needStale, Sev: "info", Icon: "timer", Count: in.staleUnseen,
 			Title: plural(in.staleUnseen, "memory going stale", "memories going stale"),
-			Sub:   "no update, injection, or read in " + strconv.Itoa(in.staleDays) + "d · " + s.staleNext(ctx, in, proposed),
+			Sub:   "not updated, not read and reached no agent in " + strconv.Itoa(in.staleDays) + "d · " + s.staleNext(ctx, in, proposed),
 			Href:  "/console/retrieval#retrieval-pressure-title",
 		})
 	}

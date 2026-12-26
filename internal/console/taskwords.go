@@ -95,7 +95,7 @@ func wordFor(f taskFacts) taskWord {
 	case core.TaskInProgress:
 		switch {
 		case f.StatusOnly, f.Live:
-			return taskWord{Key: wordInProgress, Text: "in progress", Tone: "accent", Hint: "Held by a live claim."}
+			return taskWord{Key: wordInProgress, Text: "in progress", Tone: "accent", Hint: "Claimed by an agent session."}
 		case f.Gate || len(f.WaitsOn) > 0:
 			return waitingWord(f.WaitsOn)
 		case f.Holder:

@@ -880,13 +880,13 @@ func (s *Service) offPlanRows(ctx context.Context, off offPlanTasks, pc planStep
 	var vm offPlanVM
 	for _, g := range []offPlanGroup{
 		{Key: "in-progress", Label: "In progress", Rows: inProgress, Note: notHeldNote(inProgress),
-			Hint: "Marked in progress. Only a live claim holds a task: each row says whether one does."},
+			Hint: "Marked in progress. Only a claimed task has an agent on it: each row says whether it is claimed."},
 		{Key: "ready", Label: "Ready", Rows: ready,
-			Hint: "Nothing unfinished before it and no open gate: an agent can claim it now."},
+			Hint: "Nothing unfinished before it and no gate waiting: an agent can claim it now."},
 		{Key: "blocked", Label: "Blocked", Rows: blocked,
 			Hint: "Waits on unfinished work before it."},
 		{Key: "waiting", Label: "Waiting on people", Rows: rows(blockedTasksOf(off.waiting)),
-			Hint: "Its own gate is open, or a gate it depends on is: who must act, and what must happen."},
+			Hint: "It waits on a person, by its own gate or one it depends on: who must act, and what must happen."},
 		{Key: "gates", Label: "Gates", Rows: gates,
 			Hint: "What a person, or an event outside Seamless, must do before the tasks that depend on it go ahead. Nobody claims a gate."},
 	} {

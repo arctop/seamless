@@ -95,7 +95,7 @@ func TestGardenerSummary_CoversEveryProposalKind(t *testing.T) {
 		"an applied proposal says what it did, not \"applied archiving a memory\"")
 	require.Equal(t, "merged duplicate memories", gardenerSummary(map[string]any{"action": "apply", "kind": "merge"}))
 	require.Equal(t, "proposed archiving a memory", gardenerSummary(map[string]any{"action": "propose", "kind": "archive"}))
-	require.Equal(t, "armed utility ranking for orbital", gardenerSummary(map[string]any{"action": "utility_armed", "project": "orbital"}))
+	require.Equal(t, "armed ranking by use for orbital", gardenerSummary(map[string]any{"action": "utility_armed", "project": "orbital"}))
 	require.Equal(t, "dismissed a proposal", gardenerSummary(map[string]any{"action": "dismiss"}))
 	require.Equal(t, "settled a moot proposal: memory seamless/x is already inactive",
 		gardenerSummary(map[string]any{"action": "settle", "reason": "memory seamless/x is already inactive"}))

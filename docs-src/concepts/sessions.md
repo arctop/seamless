@@ -499,7 +499,7 @@ release that does not know a newer type counts that type's reports as untyped.
 The [Mishaps](/reference/console/#mishaps) screen and
 [`seam mishaps`](/reference/cli-seam/#seam_mishaps) count reports by hazard,
 by type and by the memories they named (the screen also over time and by
-project), with how many times each of those memories surfaced
+project), with how many times each of those memories reached
 to agents in the same window.
 
 Hazard rates a kind of mishap; what one report actually cost is its impact:

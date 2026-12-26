@@ -1,0 +1,14 @@
+{{/* empty is the shared empty state (kit.go's emptyState): that nothing is
+     here yet, what appears here and how it gets here, and optionally a prompt
+     for the agent with Copy and a link. The Copy button is the console's one
+     copy control (.copy-btn, layout.html) in the box Settings > Features
+     draws its prompt in: this part adds no script. */}}
+{{define "empty"}}{{with .}}<div class="{{if .Panel}}ov2-panel-empty{{else}}empty dotgrid{{end}} blank" data-empty="{{.ID}}">
+  <span class="empty-ico">{{icon .Icon}}</span>
+  <div class="blank-body">
+    {{if .Title}}<h1 class="blank-what">{{.What}}</h1>{{else}}<p class="blank-what">{{.What}}</p>{{end}}
+    {{with .How}}<p>{{.}}</p>{{end}}
+    {{with .Prompt}}<div class="blank-ask"><span>Ask an agent:</span><div class="feature-prompt-box"><pre class="feature-prompt-text">{{.}}</pre><button type="button" class="copy-btn feature-prompt-copy" data-copy="{{.}}" aria-label="Copy the prompt" title="Copy the prompt">{{icon "copy"}}{{icon "check"}}<span>Copy</span></button></div></div>{{end}}
+    {{with .Link}}<a class="{{if .Primary}}btn primary{{else}}blank-link{{end}}" href="{{.Href}}">{{.Label}}{{if not .Primary}} {{icon "arrow-right"}}{{end}}</a>{{end}}
+  </div>
+</div>{{end}}{{end}}

@@ -1203,7 +1203,7 @@ under the relay's name, with their paths on that computer
 <a href="../../reference/cli-seamlessd/#another-computers-clone">another computer's clone</a>),
 and a session it starts in one is recorded in that project.
 Its writes carry the label <code>_example_agent@example-laptop</code>, the account and the
-host, and its constraints, conventions, protocols and stages wait on the Held
+host, and its constraints, conventions, protocols and stages wait on the Held writes
 screen for you. Root and your own uid there are never restricted, and the relay
 never forwards its own account.</p>
 <p>A relay also names the program of every process it forwards, so the server
@@ -1492,7 +1492,7 @@ description or task body counts as yours.</p>
 steers every session's briefing, so one from a restricted account does not land
 on its own. When the account writes one, or edits, appends to, supersedes,
 overwrites or deletes one (yours or its own), the write waits on the console's
-Held screen as a proposal, &quot;proposed by account _example_agent&quot;, and nothing in
+Held writes screen as a proposal, &quot;proposed by account _example_agent&quot;, and nothing in
 the corpus changes. It is in no briefing or recall, the account's own included,
 until you promote it:</p>
 <div class="code-block" data-lang="bash"><pre class="chroma"><code><span class="line"><span class="cl">seam proposals              <span class="c1"># pending proposals, newest first</span>
@@ -1640,7 +1640,7 @@ until.</li>
 <li><strong>A restricted account sees and holds a lock only through a listed project
 it may write.</strong> The listed projects are yours to set: your declaration lists
 them, or an account's waiting declaration does once you approve it on the
-console's Locks page, and declaring the lock again with <code>projects</code>
+console's Repo locks page, and declaring the lock again with <code>projects</code>
 (<code>seam lock declare --projects</code>) adds the ones you name. Nothing the account says
 about its checkout, or in its own declaration, widens them. It is judged on every request, as its reach is. A relay's restricted
 account is judged the same way, within the reach its entry there gives it.</li>
@@ -1649,8 +1649,8 @@ acquire or a release by id or by checkout, or a declaration of the same
 repository, is refused in the words a missing lock gets.</li>
 <li><strong>A restricted holder has bounds.</strong> Its lease has the same 4-hour ceiling as
 every hold, it waits its turn in the lock's queue, you can force-release its
-hold on the Locks page, and every acquire and release it makes is recorded
-with its account, which the Locks page shows beside its session.</li>
+hold on the Repo locks page, and every acquire and release it makes is recorded
+with its account, which the Repo locks page shows beside its session.</li>
 <li><strong>A restricted reader sees a lock's label, refs, state and times.</strong> It sees
 the holding (or next waiting) session's name only for its own sessions, and
 &quot;another session&quot; otherwise. It sees no repository identity (alias) at all.</li>

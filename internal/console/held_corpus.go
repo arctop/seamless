@@ -182,7 +182,7 @@ func (s *Service) heldLockdown(w http.ResponseWriter, r *http.Request) {
 	}
 	switch {
 	case on:
-		heldNotice(w, r, "Lockdown on: only memories you confirmed or the review marked safe are injected, and changes to binding rules wait for you.")
+		heldNotice(w, r, "Lockdown on: only memories you confirmed or the review marked safe reach agents, and changes to binding rules wait for you.")
 	case st.File:
 		heldNotice(w, r, "Your switch is off, but lockdown stays on while the lockdown file exists.")
 	default:

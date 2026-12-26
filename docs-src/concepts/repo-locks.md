@@ -19,7 +19,7 @@ Repo locks are an [optional feature](/reference/console/#optional-features),
 off by default. Turn them on in the console under **Settings → Features**
 (**Repo locks**), or in the configuration file with `features.repo_locks:
 true`, or with `SEAMLESS_FEATURES_REPO_LOCKS=true`. While the feature is off,
-the five `locks_*` tools are neither listed nor callable, the Locks screen is
+the five `locks_*` tools are neither listed nor callable, the Repo locks screen is
 gone, and `seam lock` says the feature is off. Turning it off deletes no lock.
 
 ## A lock belongs to a repository
@@ -70,7 +70,7 @@ and no declaration removes a project. This holds for host locks too.
 
 A declaration from a [restricted account](/guides/peer-auth/) waits for the
 owner: it is stored as requested, nobody can hold it, and the owner approves
-or discards it on the console's Locks page. It must list a project the account
+or discards it on the console's Repo locks page. It must list a project the account
 may write, or the account could not see its own lock. Everyone else declares
 directly.
 
@@ -94,7 +94,7 @@ does, with the same compare-and-set:
   out; at the moment it expires, another session may take the lock, and the
   answer says it took over a lapsed hold.
 - **Release** lets the lock go; only the holder may.
-- **Force-release** is the owner's override, on the console's Locks page (or
+- **Force-release** is the owner's override, on the console's Repo locks page (or
   `seam lock release --force`): it ends any hold, live or lapsed.
 - **A hold keeps its session live.** While its lease is live, the idle reaper
   does not end the session holding it, however quiet its landing goes, as with
@@ -137,7 +137,7 @@ and asks again every few seconds until the lock is the session's:
 `seam lock acquire --wait` is made for an agent harness's background mode: it
 prints its place on stderr when the place changes, and exits 0 once the
 session holds the lock, so the agent is re-invoked then. `seam lock list` and
-the console's Locks page show each lock's queue: how many sessions wait, and
+the console's Repo locks page show each lock's queue: how many sessions wait, and
 which is next (named where the reader may see that session).
 
 ## The landing queue {#the-landing-queue}

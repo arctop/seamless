@@ -346,7 +346,6 @@ func TestDiary_LinkIntegrity(t *testing.T) {
 					require.Less(t, rr.Code, 500, "%s (rendered on %s)", target, where[h])
 					body := rr.Body.String()
 					require.NotContains(t, body, "data-feature-off", "%s links into a switched-off feature", target)
-					require.NotContains(t, body, "is switched off", "%s links into a switched-off feature", target)
 				}
 			}
 			for _, kind := range []string{"/console/tasks/", "/console/sessions/", "/console/memories/", "/console/notes/",

@@ -18,7 +18,7 @@ func TestRetrievalCirculationReport_RendersNarrativeAndWindowState(t *testing.T)
 	require.Contains(t, body, `class="mv2-bar"`)
 	require.Contains(t, body, `class="retrieval-instrument"`)
 	require.Contains(t, body, "Window reach")
-	require.Contains(t, body, "est. tokens injected")
+	require.Contains(t, body, "est. tokens reached agents")
 	require.Contains(t, body, `class="on" aria-current="page" href="/console/retrieval?w=7d"`)
 
 	for _, id := range []string{

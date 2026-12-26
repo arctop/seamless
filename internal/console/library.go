@@ -226,7 +226,7 @@ type libView struct {
 
 // libOrderHints name a flat rail's order, by sort key.
 var libOrderHints = map[string]string{
-	"recent": "Newest first", "reach": "Most surfaced first", "utility": "Highest utility first",
+	"recent": "Newest first", "reach": "Most reached first", "utility": "Most asked for first",
 	"favorites": "Starred first",
 }
 

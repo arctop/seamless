@@ -263,7 +263,7 @@ func (s *Service) memoryConfirm(w http.ResponseWriter, r *http.Request) {
 		return
 	case errors.Is(err, screening.ErrInQuarantine):
 		libRefuse(w, r, back, &libRefusal{msg: "Not confirmed: " + idx.Name +
-			" changed outside Seamless. Accept it on the Held screen, which confirms it."})
+			" changed outside Seamless. Accept it on the Held writes screen, which confirms it."})
 		return
 	case errors.Is(err, screening.ErrNotCorpus):
 		s.notFound(w, r, "No memory file for "+id+".")

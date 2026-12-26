@@ -143,7 +143,7 @@ func TestSnSessionsList_LiveRowsReadDifferently(t *testing.T) {
 	page = html.UnescapeString(page)
 	require.Contains(t, page, `<a class="sess-headline" href="/console/sessions/`+holder.ID+`" data-peek>Fix the watcher race</a>`)
 	require.Contains(t, page, `<a class="sess-headline is-prompt" href="/console/sessions/`+asker.ID+`" data-peek>Add a retry to the uploader</a>`)
-	require.Contains(t, page, `<span class="mono">cc/7c31a9e2</span> · holds this task`, "the name is the second line")
+	require.Contains(t, page, `<span class="mono">cc/7c31a9e2</span> · has claimed this task`, "the name is the second line")
 	require.Contains(t, page, `<span class="mono">cc/7c31a9e4</span> · its first prompt`)
 	require.Contains(t, page, `<a href="/console/sessions/`+quiet.ID+`" data-peek>cc/7c31a9e5</a>`, "no headline: the name stays the title")
 	require.Equal(t, 1, strings.Count(page, "Work in progress: no findings yet"), "only the untitled live row says it")

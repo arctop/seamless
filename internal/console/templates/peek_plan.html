@@ -23,7 +23,7 @@
           {{range .Tasks}}
           <tr class="row-link" data-href="/console/tasks/{{.ID}}" data-peek data-work-row>
             <td><a href="/console/tasks/{{.ID}}" data-peek>{{shownTitle .Title}}</a> {{template "work-id" .Work}}</td>
-            <td>{{taskBadge .Word}}{{if or .Holder .Waits}}<div class="desc">{{with .Holder}}held by {{.}}{{end}}{{range .Waits}} waits on {{.Who}}: {{.What}}{{end}}</div>{{end}}</td>
+            <td>{{taskBadge .Word}}{{if or .Holder .Waits}}<div class="desc">{{with .Holder}}claimed by {{.}}{{end}}{{range .Waits}} waits on {{.Who}}: {{.What}}{{end}}</div>{{end}}</td>
           </tr>
           {{end}}
         </tbody>

@@ -394,7 +394,7 @@ func (s *Service) mishapMemoryVerdicts(ctx context.Context, q mishapsQuery, data
 			mc.Advice = "Agents read it and made the mistake anyway: a tool-time trigger on it warns at the moment of the command."
 		case mc.Surfaced < mc.Count:
 			mc.Verdict, mc.VerdictLabel = mishapMemoryNotReaching, "Not reaching agents"
-			mc.Advice = "It surfaced fewer times than the reports that named it: sharpen its description, or widen its scope, so briefings and recall bring it up."
+			mc.Advice = "It reached agents fewer times than the reports that named it: sharpen its description, or widen its scope, so briefings and recall bring it up."
 		}
 		if mc.Name != "" {
 			name := mc.Name

@@ -202,7 +202,7 @@ func (s *Service) heldPage(w http.ResponseWriter, r *http.Request) {
 		data.Tainted = append(data.Tainted, taintRow{SessionID: t.SessionID, Name: t.Name, Project: t.Project,
 			Status: string(t.Status), Reason: t.Reason, Since: t.TaintedAt})
 	}
-	s.render(w, r, "held", pageData{Title: "Held", Active: "held", Data: data})
+	s.render(w, r, "held", pageData{Title: "Held writes", Active: "held", Data: data})
 }
 
 func resolvedAt(h store.HeldWrite) time.Time {

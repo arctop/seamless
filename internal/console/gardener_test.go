@@ -625,7 +625,7 @@ func TestGdStatusView_Words(t *testing.T) {
 	require.Equal(t, []string{"Last pass 12m ago", "next in 48m",
 		"dedup skipped: no embeddings", "digest skipped: no chat model"}, texts(ran))
 	require.False(t, ran.Tidy, "a skipped check is no finding")
-	require.Equal(t, "Nothing is waiting on you, though some checks did not run: dedup (no embeddings) and digest (no chat model).", ran.Empty)
+	require.Equal(t, "Nothing to review, though some checks did not run: dedup and digest.", ran.Empty)
 
 	failed := *last
 	failed.Result = gardener.PassResult{Failed: []string{"staleness"}}
@@ -636,7 +636,7 @@ func TestGdStatusView_Words(t *testing.T) {
 
 	tidy := statusView(gardener.Status{Proposing: true, Interval: time.Hour, Last: &gardener.Run{Finished: ago12}}, now)
 	require.True(t, tidy.Tidy)
-	require.Equal(t, "The garden is tidy. Nothing is waiting on you.", tidy.Empty)
+	require.Equal(t, "Nothing to review: the garden is tidy.", tidy.Empty)
 
 	running := statusView(gardener.Status{Proposing: true, Interval: time.Hour,
 		Running: &gardener.Run{Started: ago12}, Last: &gardener.Run{Finished: ago12}}, now)
@@ -654,7 +654,7 @@ func TestGdGardenerPage_StatusLine(t *testing.T) {
 	require.Contains(t, off, "gardener.enabled is false in the config")
 	require.Contains(t, off, "Upkeep still runs every 60 minutes")
 	require.NotContains(t, off, `action="/console/gardener/run"`)
-	require.Contains(t, off, "Background suggestions are off, so only requests bring proposals here.")
+	require.Contains(t, off, "Nothing to review. Background suggestions are off.")
 
 	_, _, _, onMux := gdConsole(t, gardener.Config{Propose: true, StalePlanDays: 14, StaleStageDays: 14}, nil, true)
 	on := getPeek(t, onMux, "/console/gardener").Body.String()

@@ -414,10 +414,10 @@ func TestOverview_SessionCountsAreOneSet(t *testing.T) {
 	require.Contains(t, body, `<a class="ov2-observed" href="/console/sessions?w=24h"`)
 	require.Contains(t, body, "<strong>3</strong>sessions</a>")
 	require.NotContains(t, body, "sessions active", "all three ended: none is active")
-	require.Contains(t, body, "1 of the 2 sessions started retained knowledge")
+	require.Contains(t, body, "1 of the 2 sessions started kept knowledge")
 	require.NotContains(t, body, "recorded</p>")
 
 	data.SessionsReached, data.SessInWindow = 2, 3
 	vitals := overviewVitals(data, store.RetrievalReport{}, nil, store.WindowVitals{}, false, store.RetrievalWindow{Key: "24h"})
-	require.Equal(t, "of 3 sessions in this window received shared context", vitals[3].Sub)
+	require.Equal(t, "of 3 sessions in this window got at least one memory", vitals[3].Sub)
 }

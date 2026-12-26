@@ -109,22 +109,22 @@ func TestLevelGates_Memories(t *testing.T) {
 
 	setLevel(t, db, "basic")
 	list := getPeek(t, mux, "/console/memories").Body.String()
-	absent(t, list, "sort=reach", "sort=utility", "never surfaced", "surfaced=never")
+	absent(t, list, "sort=reach", "sort=utility", "never reached", "surfaced=never")
 	present(t, list, "sort=recent", "sort=name", "sort=favorites")
 	reader := getPeek(t, mux, "/console/memories/"+mem.ID+"?reader=1").Body.String()
-	absent(t, reader, "<span>utility</span>")
-	present(t, reader, "never<span>surfaced</span>")
+	absent(t, reader, "<span>asked-for score</span>")
+	present(t, reader, "never<span>reached</span>")
 	rr := getPeek(t, mux, "/console/memories?sort=utility")
 	require.Equal(t, http.StatusOK, rr.Code, "a hidden sort still works by URL")
-	require.Contains(t, rr.Body.String(), `aria-label="Sort: Utility"`)
+	require.Contains(t, rr.Body.String(), `aria-label="Sort: Asked for"`)
 	rr = getPeek(t, mux, "/console/memories?surfaced=never")
 	require.Equal(t, http.StatusOK, rr.Code, "a hidden filter still works by URL")
 	require.Contains(t, rr.Body.String(), "of 1 active")
 
 	setLevel(t, db, "standard")
 	list = getPeek(t, mux, "/console/memories").Body.String()
-	present(t, list, "sort=reach", "sort=utility", "never surfaced", "surfaced=never")
-	present(t, getPeek(t, mux, "/console/memories/"+mem.ID+"?reader=1").Body.String(), "<span>utility</span>")
+	present(t, list, "sort=reach", "sort=utility", "never reached", "surfaced=never")
+	present(t, getPeek(t, mux, "/console/memories/"+mem.ID+"?reader=1").Body.String(), "<span>asked-for score</span>")
 }
 
 // Sessions at Basic: search, Status, and Updated stay; Retained and Sort go,
@@ -138,7 +138,7 @@ func TestLevelGates_Sessions(t *testing.T) {
 	}))
 
 	list := getPeek(t, mux, "/console/sessions").Body.String()
-	absent(t, list, `<span class="mv2-sort-label">Retained</span>`, `class="menu sort-menu"`)
+	absent(t, list, `<span class="mv2-sort-label"><span class="hint term">`, `class="menu sort-menu"`)
 	present(t, list, `<span class="mv2-sort-label">Status</span>`, `<span class="mv2-sort-label">Updated</span>`, `name="q"`)
 	absent(t, getPeek(t, mux, "/console/sessions/"+id).Body.String(), "session-scorecard")
 	require.Equal(t, http.StatusOK, getPeek(t, mux, "/console/sessions?retained=no&sort=name").Code,
@@ -146,7 +146,7 @@ func TestLevelGates_Sessions(t *testing.T) {
 
 	setLevel(t, db, "standard")
 	present(t, getPeek(t, mux, "/console/sessions").Body.String(),
-		`<span class="mv2-sort-label">Retained</span>`, `class="menu sort-menu"`)
+		`<span class="mv2-sort-label"><span class="hint term">`, `class="menu sort-menu"`)
 	present(t, getPeek(t, mux, "/console/sessions/"+id).Body.String(), "session-scorecard")
 }
 

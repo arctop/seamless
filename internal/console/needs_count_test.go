@@ -631,7 +631,7 @@ func TestNcHeldGate_CountsWhileAnAgentHoldsItsStep(t *testing.T) {
 		ids = append(ids, item.ID)
 	}
 	require.Equal(t, []string{held, lapsed, claimless}, ids, "the one that has waited longest first")
-	require.Equal(t, "waits on you: pick the cutover night · held by cc/nc-live", gates.Items[0].Sub, "it says who holds it")
+	require.Equal(t, "waits on you: pick the cutover night · claimed by cc/nc-live", gates.Items[0].Sub, "it says who holds it")
 	require.Equal(t, "Tuesday or Thursday night?", gates.Items[0].Question)
 	require.Equal(t, "note", gates.Items[0].Action.Answer.Name)
 	require.Equal(t, "waits on you: approve the rotation · claim lapsed, was cc/nc-gone", gates.Items[1].Sub)
@@ -754,7 +754,7 @@ func TestNcStale_SaysWhatTheGardenerAlreadyProposes(t *testing.T) {
 		return ndCard(t, ov.Attention, needStale)
 	}
 	require.Equal(t, 3, stale().Count)
-	require.Equal(t, "no update, injection, or read in 90d · consider retiring", stale().Sub)
+	require.Equal(t, "not updated, not read and reached no agent in 90d · consider retiring", stale().Sub)
 
 	ctx := context.Background()
 	_, err := store.CreateProposal(ctx, db, store.ProposalArchive, map[string]any{"key": "nc-a", "id": a.ID})
@@ -762,13 +762,13 @@ func TestNcStale_SaysWhatTheGardenerAlreadyProposes(t *testing.T) {
 	card := stale()
 	require.Equal(t, 3, card.Count, "the count stays Retrieval's rows")
 	require.Equal(t, "3 memories going stale", card.Title)
-	require.Equal(t, "no update, injection, or read in 90d · 1 already has a gardener proposal", card.Sub)
+	require.Equal(t, "not updated, not read and reached no agent in 90d · 1 already has a gardener proposal", card.Sub)
 
 	// A merge names both of its sides.
 	_, err = store.CreateProposal(ctx, db, store.ProposalMerge, map[string]any{"key": "nc-m",
 		"keep": map[string]any{"id": b.ID}, "drop": map[string]any{"id": a.ID}})
 	require.NoError(t, err)
-	require.Equal(t, "no update, injection, or read in 90d · 2 already have a gardener proposal", stale().Sub, "a memory two proposals name is one")
+	require.Equal(t, "not updated, not read and reached no agent in 90d · 2 already have a gardener proposal", stale().Sub, "a memory two proposals name is one")
 
 	var ret retrievalData
 	getJSON(t, mux, "/console/retrieval?format=json", &ret)
@@ -783,7 +783,7 @@ func TestNcStale_SaysWhatTheGardenerAlreadyProposes(t *testing.T) {
 
 	_, err = store.CreateProposal(ctx, db, store.ProposalArchive, map[string]any{"key": "nc-c", "id": c.ID})
 	require.NoError(t, err)
-	require.Equal(t, "no update, injection, or read in 90d · a gardener proposal already waits for each", stale().Sub)
+	require.Equal(t, "not updated, not read and reached no agent in 90d · a gardener proposal already waits for each", stale().Sub)
 }
 
 // Each access request is a card of its own that opens its own page (the

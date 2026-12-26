@@ -62,8 +62,8 @@ func TestAreaChart_HoverPointsTrackTheDrawnLine(t *testing.T) {
 			"hover point %d is not on the drawn line", i)
 	}
 	// The value text is the tooltip's headline -- the client only positions it.
-	require.Equal(t, "1 injection", hov.Pts[0].Value)
-	require.Equal(t, "9 injections", hov.Pts[1].Value)
+	require.Equal(t, "1 time reached", hov.Pts[0].Value)
+	require.Equal(t, "9 times reached", hov.Pts[1].Value)
 	// The crosshair spans the plot, top gridline to baseline.
 	require.Less(t, hov.Top, hov.Bot)
 	require.Contains(t, svgTag(t, got, `<path class="area-fill"`), fmt.Sprintf("%.1f", hov.Bot))
@@ -81,20 +81,20 @@ func TestCoverageTrend_HoverDistinguishesQuietFromUncovered(t *testing.T) {
 	require.Len(t, hov.Pts, 3)
 
 	require.Equal(t, "80% covered", hov.Pts[0].Value)
-	require.Equal(t, "4 of 5 sessions retained knowledge", hov.Pts[0].Sub)
+	require.Equal(t, "4 of 5 sessions kept knowledge", hov.Pts[0].Sub)
 
 	require.Equal(t, "No sessions", hov.Pts[1].Value)
 	require.Empty(t, hov.Pts[1].Sub, "a quiet bucket has no coverage to report")
 
 	require.Equal(t, "0% covered", hov.Pts[2].Value)
-	require.Equal(t, "0 of 1 session retained knowledge", hov.Pts[2].Sub)
+	require.Equal(t, "0 of 1 session kept knowledge", hov.Pts[2].Sub)
 }
 
 // The payload is hand-written into an attribute, so its escaping is the chart's
 // job: a label carrying a quote must not be able to close data-hover early.
 func TestHoverAttr_EscapesIntoTheAttribute(t *testing.T) {
 	const nasty = `"><script>`
-	got := hoverAttr(560, 150, 14, 142, []hoverPoint{{X: 1, Y: 2, Label: nasty, Value: "1 injection"}})
+	got := hoverAttr(560, 150, 14, 142, []hoverPoint{{X: 1, Y: 2, Label: nasty, Value: "1 time reached"}})
 
 	body := strings.TrimSuffix(strings.TrimPrefix(got, ` data-hover="`), `"`)
 	for _, c := range []string{`"`, "<", ">"} {

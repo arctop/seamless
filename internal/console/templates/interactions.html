@@ -1,7 +1,7 @@
 {{define "content"}}
 <div class="ops-page" data-ops="interactions">
 <header class="mv2-bar">
-  <h1>{{icon "activity"}}Interactions</h1>{{about "Watch new prompts, tool calls, injections, session changes, and plan activity arrive at the top of a clean live stream."}}
+  <h1>{{icon "activity"}}Interactions</h1>{{about "Watch new prompts, tool calls, context reaching agents, session changes, and plan activity arrive at the top of a clean live stream."}}
   <span class="mv2-count ix-total" aria-live="polite">
     <strong id="ix-count">0</strong>events in view<small class="live" id="ix-live"><span class="live-dot"></span>streaming now</small>
   </span>
@@ -14,7 +14,7 @@
       <button class="ix-seg active" type="button" data-cat="all">All</button>
       <button class="ix-seg err" type="button" data-cat="__err__"><span class="dot err"></span>Errors</button>
       <button class="ix-seg" type="button" data-cat="tool"><span class="dot tool"></span>Tools</button>
-      <button class="ix-seg" type="button" data-cat="inject"><span class="dot inject"></span>Injections</button>
+      <button class="ix-seg" type="button" data-cat="inject"><span class="dot inject"></span>Reached the agent</button>
       <button class="ix-seg" type="button" data-cat="prompt"><span class="dot prompt"></span>Prompts</button>
       <button class="ix-seg" type="button" data-cat="session"><span class="dot session"></span>Sessions</button>
       <button class="ix-seg" type="button" data-cat="plan"><span class="dot plan"></span>Plans</button>

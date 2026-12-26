@@ -761,10 +761,10 @@ func taskBits(inProgress, ready, blocked, waiting int) []projectBit {
 		n               int
 		key, text, hint string
 	}{
-		{inProgress, wordInProgress, "in progress", "Held by a live claim"},
+		{inProgress, wordInProgress, "in progress", "Claimed by an agent"},
 		{ready, wordReady, "ready", "Nothing unfinished before it: an agent can claim it now"},
 		{blocked, wordBlocked, "blocked", "Waits on unfinished work before it"},
-		{waiting, wordWaiting, "waiting on people", "A gate, or a step an open gate holds"},
+		{waiting, wordWaiting, "waiting on people", "A gate, or a step a waiting gate holds"},
 	} {
 		if b.n > 0 {
 			bits = append(bits, projectBit{Key: b.key, Text: fmt.Sprintf("%d %s", b.n, b.text), Hint: b.hint})
@@ -778,7 +778,7 @@ func taskBits(inProgress, ready, blocked, waiting int) []projectBit {
 func projectNeeds(vm projectRowVM) []projectBit {
 	var bits []projectBit
 	if vm.Lapsed > 0 {
-		bits = append(bits, projectBit{Key: wordLapsed, Tone: "danger", Text: plural(vm.Lapsed, "lapsed claim", "lapsed claims"),
+		bits = append(bits, projectBit{Key: wordLapsed, Tone: "danger", Text: plural(vm.Lapsed, "claim lapsed", "claims lapsed"),
 			Hint: "In progress, but its holder's lease ran out: any agent can claim it"})
 	}
 	if vm.Unclaimed > 0 {
@@ -786,7 +786,7 @@ func projectNeeds(vm projectRowVM) []projectBit {
 			Hint: "Marked in progress without a claim: any agent can claim it"})
 	}
 	if vm.GatesOpen > 0 {
-		bits = append(bits, projectBit{Key: "gate", Tone: "warn", Text: plural(vm.GatesOpen, "open gate", "open gates"),
+		bits = append(bits, projectBit{Key: "gate", Tone: "warn", Text: plural(vm.GatesOpen, "gate waiting", "gates waiting"),
 			Hint: "Waits on a person, or an event outside Seamless"})
 	}
 	if vm.PlansAwaiting > 0 {
@@ -807,7 +807,7 @@ func boardTaskLine(d projectsData) string {
 		parts = append(parts, b.Text)
 	}
 	if d.Lapsed > 0 {
-		parts = append(parts, plural(d.Lapsed, "lapsed claim", "lapsed claims"))
+		parts = append(parts, plural(d.Lapsed, "claim lapsed", "claims lapsed"))
 	}
 	if d.Unclaimed > 0 {
 		parts = append(parts, plural(d.Unclaimed, "unclaimed", "unclaimed"))
@@ -847,7 +847,7 @@ func familyNote(parentMemories, children int) string {
 	if children == 0 {
 		return ""
 	}
-	return fmt.Sprintf("parent injects %s into %s",
+	return fmt.Sprintf("parent hands %s to %s",
 		plural(parentMemories, "memory", "memories"), plural(children, "child", "children"))
 }
 

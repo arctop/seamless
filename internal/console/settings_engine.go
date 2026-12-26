@@ -76,7 +76,7 @@ func (r utilityProjectRow) Counts() string {
 	if r.RecentEvents == 0 && r.AgeDays == 0 {
 		return "no use yet"
 	}
-	return plural(r.RecentEvents, "use", "uses") + " · " +
+	return "asked for " + plural(r.RecentEvents, "time", "times") + " · " +
 		plural(r.RecentMemories, "memory", "memories") + " · " + plural(r.AgeDays, "day", "days")
 }
 
@@ -486,7 +486,7 @@ func (s *Service) settingsUtilityForce(w http.ResponseWriter, r *http.Request) {
 	}
 	// Back to the row the change was made on: it is there whether the change
 	// keeps it listed or folds it with the projects still building.
-	settingsBack(w, r, "engine", "notice", fmt.Sprintf("Utility ranking for %s set to %s.", scope, force),
+	settingsBack(w, r, "engine", "notice", fmt.Sprintf("Ranking by use for %s set to %s.", scope, force),
 		utilityProjectRow{Project: project}.Anchor())
 }
 

@@ -631,7 +631,7 @@ func TestRwPlansReader_StepsWordAndCopy(t *testing.T) {
 		require.Contains(t, near, `data-word="`+word+`"`, "peek: step %s reads %s", id, word)
 	}
 	held := peek[strings.Index(peek, `href="/console/tasks/`+f.held+`"`):]
-	require.Contains(t, held[:strings.Index(held, "</tr>")], "held by "+f.sessName, "the peek names the holder")
+	require.Contains(t, held[:strings.Index(held, "</tr>")], "claimed by "+f.sessName, "the peek names the holder")
 	gated := peek[strings.Index(peek, `href="/console/tasks/`+f.gated+`"`):]
 	require.Contains(t, gated[:strings.Index(gated, "</tr>")], "waits on owner: sign off", "and the gate a step waits on")
 

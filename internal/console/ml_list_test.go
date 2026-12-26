@@ -463,7 +463,7 @@ func TestMlListOpensNothingByItself(t *testing.T) {
 
 	// No memory at all: the page says where they come from.
 	_, _, empty := newConsoleWithFiles(t)
-	require.Contains(t, getHTMLBody(t, empty, "/console/memories"), "No active memories yet")
+	require.Contains(t, getHTMLBody(t, empty, "/console/memories"), "No memories yet.")
 }
 
 // The list's own parameters are as strict as the library's: a value the page

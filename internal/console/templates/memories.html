@@ -31,7 +31,7 @@
   {{template "project-switcher" .Scope}}
   <div class="lib-flags" data-seam-query>
     <a class="lib-flag{{if .FavLink.On}} on{{end}}" href="{{.FavLink.Href}}" title="{{if .FavLink.On}}Show every memory again{{else}}Show only starred memories{{end}}">{{icon "star"}}Starred{{with .FavLink.Count}}<span class="n">{{.}}</span>{{end}}</a>
-    {{if $.Level.AtLeast "standard"}}<a class="lib-flag{{if .NeverLink.On}} on{{end}}" href="{{.NeverLink.Href}}" title="{{if .NeverLink.On}}Show every memory again{{else}}Show only memories that have never reached an agent's context{{end}}">{{icon "eye-off"}}Never surfaced{{with .NeverLink.Count}}<span class="n">{{.}}</span>{{end}}</a>{{end}}
+    {{if $.Level.AtLeast "standard"}}<a class="lib-flag{{if .NeverLink.On}} on{{end}}" href="{{.NeverLink.Href}}" title="{{if .NeverLink.On}}Show every memory again{{else}}Show only memories that have never reached an agent's context{{end}}">{{icon "eye-off"}}Never reached{{with .NeverLink.Count}}<span class="n">{{.}}</span>{{end}}</a>{{end}}
     {{- if or .StaleLink.On .StaleLink.Count}}
     <a class="lib-flag{{if .StaleLink.On}} on{{end}}" href="{{.StaleLink.Href}}" title="{{if .StaleLink.On}}Show every memory again{{else}}Show only memories going stale: {{.StaleLink.Title}}{{end}}">{{icon "timer"}}{{.StaleLink.Label}}{{with .StaleLink.Count}}<span class="n">{{.}}</span>{{end}}</a>{{end}}
   </div>
@@ -41,8 +41,8 @@
       <a class="{{if eq .Sort "recent"}}on{{end}}" href="{{index .Sorts "recent"}}">Recent</a>
       <a class="{{if eq .Sort "name"}}on{{end}}" href="{{index .Sorts "name"}}" title="A to Z">Name</a>
       {{if $.Level.AtLeast "standard"}}
-      <a class="{{if eq .Sort "reach"}}on{{end}}" href="{{index .Sorts "reach"}}" title="How often each memory surfaced to an agent">Reach</a>
-      <a class="{{if eq .Sort "utility"}}on{{end}}" href="{{index .Sorts "utility"}}" title="Time-decayed demand score: recall hits, prompt matches, explicit reads">Utility</a>
+      <a class="{{if eq .Sort "reach"}}on{{end}}" href="{{index .Sorts "reach"}}" title="How often each memory reached an agent">Reach</a>
+      <a class="{{if eq .Sort "utility"}}on{{end}}" href="{{index .Sorts "utility"}}" title="How much agents asked for each memory lately: recall hits, prompt matches, explicit reads">Asked for</a>
       {{end}}
       <a class="{{if eq .Sort "favorites"}}on{{end}}" href="{{index .Sorts "favorites"}}">Starred</a>
     </div>
@@ -80,7 +80,7 @@
       {{- end}}
       <span class="ml-when">{{agoTime .Updated}}</span>
       {{- if $.Level.AtLeast "standard"}}
-      <span class="ml-reach">{{if .Injects}}surfaced {{.Injects}}&times;{{else}}never surfaced{{end}}</span>
+      <span class="ml-reach">{{if .Injects}}reached {{.Injects}}&times;{{else}}never reached{{end}}</span>
       {{- end}}
     </a>
     {{- end}}
@@ -108,7 +108,7 @@
 </section>
 <p class="ml-keys" aria-hidden="true"><span><kbd>j</kbd> <kbd>k</kbd> move</span><span><kbd>Enter</kbd> opens the memory</span><span><kbd>/</kbd> filters</span><span><kbd>p</kbd> picks a project</span></p>
 {{else}}
-<div class="empty dotgrid"><span class="empty-ico">{{icon "brain"}}</span><div>No active memories yet. Durable knowledge agents write with memory_write shows up here.</div></div>
+{{template "empty" (emptyFor "memories")}}
 {{end}}
 </div><!-- .lib-page -->
 {{end}}
@@ -149,8 +149,8 @@
       {{template "memory-utility" .}}
       {{template "memory-surfaced-chip" .}}
       <span class="mv2-facts-rest">
-        {{if .Injects}}<span title="How many times this memory entered an agent's context: briefings, prompt-matched recall, recall answers">surfaced {{.Injects}}&times;</span>{{end}}
-        <span title="Explicit memory_read lookups. Near-zero by design: a briefing already carries the body (counted under surfaced), so agents rarely read a memory again that they already have.">read {{.Reads}}&times;</span>
+        {{if .Injects}}<span title="How many times this memory entered an agent's context: briefings, prompt-matched recall, recall answers">reached {{.Injects}}&times;</span>{{end}}
+        <span title="Explicit memory_read lookups. Near-zero by design: a briefing already carries the body (counted under reached), so agents rarely read a memory again that they already have.">read {{.Reads}}&times;</span>
         {{if .Source}}<span>source {{if .SourceID}}<a href="/console/sessions/{{.SourceID}}">{{.Source}}</a>{{else}}{{.Source}}{{end}}</span>{{end}}
         <span>updated {{agoTime .Updated}}</span>
         <span>created {{agoTime .Created}}</span>
@@ -158,7 +158,7 @@
     </div>
     {{with .SurfacedTo}}
     <div class="lib-surfaced-to" id="surfaced-to">
-      <span class="lib-surfaced-k">Surfaced to</span>
+      <span class="lib-surfaced-k">Reached</span>
       {{range .Latest}}{{template "memory-surfaced-session" .}} {{end}}
       {{if .More}}<details class="lib-surfaced-all"><summary>all {{.Total}}</summary><span class="lib-surfaced-more">{{range .More}}{{template "memory-surfaced-session" .}} {{end}}{{if .Earlier}}<span class="faint">and {{.Earlier}} earlier</span>{{end}}</span></details>{{else if .Earlier}}<span class="faint">and {{.Earlier}} earlier</span>{{end}}
     </div>
@@ -191,7 +191,7 @@
 </article>
 {{end}}
 
-{{define "memory-surfaced-session"}}{{if .ID}}<a class="mono" href="/console/sessions/{{.ID}}" title="Surfaced {{.Times}}&times;, last {{ts .Last}}">{{.Name}}</a>{{else}}<span class="faint" title="Surfaced {{.Times}}&times; outside any session, last {{ts .Last}}">no session</span>{{end}}{{end}}
+{{define "memory-surfaced-session"}}{{if .ID}}<a class="mono" href="/console/sessions/{{.ID}}" title="Reached this session {{.Times}}&times;, last {{ts .Last}}">{{.Name}}</a>{{else}}<span class="faint" title="Reached an agent {{.Times}}&times; outside any session, last {{ts .Last}}">no session</span>{{end}}{{end}}
 
 {{/* The inactive banner of the reader and of the memory's own page: what it
      is, what replaced it, and Restore while it can be restored. */}}
@@ -201,7 +201,7 @@
     <div><strong>This memory is {{.Status}}.</strong>
       {{- with .Restore.Live}} It is historical; continue with <a href="/console/memories/{{.ID}}{{$.QS}}">{{.Name}}</a>, the active memory that replaced it. It can be restored once that one is no longer active.
       {{- else}}{{if .ReplacedByID}} <a href="/console/memories/{{.ReplacedByID}}{{.QS}}">{{.ReplacedBy}}</a> replaced it and is no longer active either.{{end}} It no longer reaches agents: briefings and recall leave it out, and its history stays readable here.{{end}}
-      {{- with .Restore.Blocked}} <span class="reader-status-held">{{.}}{{if $.Restore.ToHeld}} <a href="/console/held">Open Held</a>{{end}}</span>{{end}}</div>
+      {{- with .Restore.Blocked}} <span class="reader-status-held">{{.}}{{if $.Restore.ToHeld}} <a href="/console/held">Open Held writes</a>{{end}}</span>{{end}}</div>
     {{if .Restore.Offered}}
     <form class="reader-status-act" method="post" action="/console/memories/{{.ID}}/restore">
       <input type="hidden" name="next" value="/console/memories/{{.ID}}{{.QS}}">
@@ -213,11 +213,11 @@
 
 {{/* How long since the memory last surfaced, toned by the staleness horizon
      (surfacedStaleness), in the reader and on the memory's page. */}}
-{{define "memory-surfaced-chip"}}<span class="mv2-fact-hi"{{if .SurfacedTone}} data-tone="{{.SurfacedTone}}"{{end}} title="{{if .LastInjected}}Last entered agent context {{ts .LastInjected}}{{else}}Has never entered an agent context{{end}}">{{if .LastInjected}}{{.SurfacedAge}}<span>since surfaced</span>{{else}}never<span>surfaced</span>{{end}}</span>{{end}}
+{{define "memory-surfaced-chip"}}<span class="mv2-fact-hi"{{if .SurfacedTone}} data-tone="{{.SurfacedTone}}"{{end}} title="{{if .LastInjected}}Last entered agent context {{ts .LastInjected}}{{else}}Has never entered an agent context{{end}}">{{if .LastInjected}}{{.SurfacedAge}}<span>since reached</span>{{else}}never<span>reached</span>{{end}}</span>{{end}}
 
 {{/* The utility score, a Standard-level fact (screens.go's surface "the
      utility score in the reader"), in the reader and on the memory's page. */}}
-{{define "memory-utility"}}{{if $.Level.AtLeast "standard"}}<span class="mv2-fact-hi" title="Time-decayed demand score in [0,1): recall hits, prompt matches, explicit reads. Feeds briefing ordering and recall ranking.{{with .UtilityParts}} Breakdown: read {{printf "%.1f" .Read}} &middot; recall {{printf "%.1f" .Recall}} &middot; prompt {{printf "%.1f" .Prompt}}{{end}}">{{printf "%.2f" .Utility}}<span>utility</span></span>{{end}}{{end}}
+{{define "memory-utility"}}{{if $.Level.AtLeast "standard"}}<span class="mv2-fact-hi" title="How much agents asked for this memory lately, as a score in [0,1) that fades with time: recall hits, prompt matches, explicit reads. Feeds briefing ordering and recall ranking.{{with .UtilityParts}} Breakdown: read {{printf "%.1f" .Read}} &middot; recall {{printf "%.1f" .Recall}} &middot; prompt {{printf "%.1f" .Prompt}}{{end}}">{{printf "%.2f" .Utility}}<span>asked-for score</span></span>{{end}}{{end}}
 
 {{/* A memory's own page: the blocks item_shared.html's item-frame asks the
      Memories screen for (itempage.go's memoryItem). Every action returns to
@@ -267,18 +267,18 @@
 
 {{define "item-side"}}{{with .Memory}}{{$m := .}}
       <section class="item-card" data-item-card="in-use">
-        <h2 class="item-card-hd">In use</h2>
+        <h2 class="item-card-hd">Reached agents</h2>
         {{- if .MishapReports}}
         <p class="item-card-sub item-in-use-mishaps" data-in-use="mishaps"><a href="/console/mishaps?tab=reports&amp;q={{.Name}}" title="The mishap reports that named this memory by its exact name: one many reports name is not preventing its mishap">named in {{.MishapReports}} mishap {{if eq .MishapReports 1}}report{{else}}reports{{end}}</a></p>
         {{- end}}
         <div class="item-stats">
           {{- if .Injects}}
-          <span class="item-stat" title="How many times this memory entered an agent's context: briefings, prompt-matched recall, recall answers"><strong>{{.Injects}}&times;</strong><span>surfaced to agents</span></span>
+          <span class="item-stat"><strong>{{.Injects}}&times;</strong>{{term "reached" "reached agents"}}</span>
           {{- end}}
           {{template "memory-surfaced-chip" .}}
           {{template "memory-utility" .}}
         </div>
-        <p class="item-card-sub"><span title="Explicit memory_read lookups. Near-zero by design: a briefing already carries the body (counted under surfaced), so agents rarely read a memory again that they already have.">read {{.Reads}}&times;</span>{{if .LastInjected}} &middot; last surfaced {{agoTime .LastInjected}}{{end}}</p>
+        <p class="item-card-sub"><span title="Explicit memory_read lookups. Near-zero by design: a briefing already carries the body (counted under reached), so agents rarely read a memory again that they already have.">read {{.Reads}}&times;</span>{{if .LastInjected}} &middot; last reached {{agoTime .LastInjected}}{{end}}</p>
         {{- if .RuleMatches}}
         <p class="item-card-sub" data-rule-matches><span title="How many times one of this memory's triggers matched an agent's Bash command (rule.matched events)">matched {{.RuleMatches}} {{if eq .RuleMatches 1}}time{{else}}times{{end}}</span></p>
         {{- end}}

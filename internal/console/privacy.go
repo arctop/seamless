@@ -354,7 +354,7 @@ func privacySteps(d privacyData) []privacyStep {
 			Text: "Make projects other agents shouldn't read confidential: the Isolation control on a project's Overview tab, or:", Code: "seam project isolation <slug> confidential --yes"})
 	}
 	if d.Screening {
-		out = append(out, privacyStep{State: "done", Title: "Write screening is on", Sub: "held writes wait on the Held screen",
+		out = append(out, privacyStep{State: "done", Title: "Write screening is on", Sub: "held writes wait on the Held writes screen",
 			Text: "Suspicious writes wait for you, and files changed outside Seamless are quarantined until you accept them."})
 	} else {
 		out = append(out, privacyStep{State: "todo", Title: "Turn on write screening", Sub: "holds suspicious writes, quarantines files edited outside Seamless",
@@ -384,7 +384,7 @@ func privacySteps(d privacyData) []privacyStep {
 	switch {
 	case len(d.Restricted) > 0:
 		out = append(out, privacyStep{State: "done", Title: "Unattended agents have a restricted account", Sub: strings.Join(d.Restricted, ", "),
-			Text: "Their constraints and conventions arrive as proposals on the Held screen for you to promote."})
+			Text: "Their constraints and conventions arrive as proposals on the Held writes screen for you to promote."})
 	case d.Dedicated():
 		out = append(out, privacyStep{State: "todo", Title: "Give unattended agents a restricted account", Sub: "they reach only open, unlocked projects",
 			Text: "List the account under peer_auth.restricted and install its hooks as that account.", Code: "peer_auth:\n  restricted: [_example_agent]",

@@ -331,9 +331,9 @@ func eventSummary(e core.Event) string {
 		return ruleMatchedSummary(p)
 	case core.EventInjected:
 		if hook := payloadStr(p, "hook"); hook != "" {
-			return hook + " injection"
+			return hook + ": context reached the agent"
 		}
-		return "context injected"
+		return "context reached the agent"
 	case core.EventGardenerAction:
 		return gardenerSummary(p)
 	case core.EventToolCall:
@@ -673,9 +673,9 @@ func gardenerSummary(p map[string]any) string {
 		return "swapped which memory a merge keeps"
 	case "utility_armed":
 		if proj := payloadStr(p, "project"); proj != "" {
-			return "armed utility ranking for " + proj
+			return "armed ranking by use for " + proj
 		}
-		return "armed utility ranking"
+		return "armed ranking by use"
 	case "digest_note":
 		return "wrote digest " + shownTitle(payloadStr(p, "title"))
 	case "undo_digest_note":

@@ -372,7 +372,7 @@ func TestLibFiltersCombine(t *testing.T) {
 	require.Contains(t, main, `href="/console/memories?fav=1&amp;kind=constraint&amp;project=pay" title="`+kindGloss("constraint")+`"><i class="kdot" data-kind="constraint"></i>constraint<span class="n">1</span>`,
 		"the constraint chip counts what choosing it would show")
 	require.Contains(t, main, `href="/console/memories?fav=1&amp;kind=gotcha&amp;project=web">web<span class="n">1</span>`)
-	require.Contains(t, main, `Never surfaced<span class="n">1</span>`)
+	require.Contains(t, main, `Never reached<span class="n">1</span>`)
 
 	for query, want := range map[string]string{
 		"kind=bogus":     `invalid kind "bogus": valid values are constraint, convention`,
@@ -523,9 +523,9 @@ func TestLibTextFilterMatchesProject(t *testing.T) {
 	require.Contains(t, notes, "<strong>1</strong>of 2 notes")
 }
 
-// One word for what reaches an agent's context on these pages: "surfaced",
-// the word the console docs define (reach, the knowledge sky). Never
-// "injected" or "delivered"; a memory that never surfaced says so.
+// One word for what reaches an agent's context on these pages: "reached",
+// the canon's word (words.go). Never "surfaced", "injected" or "delivered"; a
+// memory that never reached an agent says so.
 func TestLibOneWordForSurfacing(t *testing.T) {
 	db, mgr, mux := newConsoleWithFiles(t)
 	now := time.Now().UTC()
@@ -537,8 +537,8 @@ func TestLibOneWordForSurfacing(t *testing.T) {
 	words := func(where, markup string) {
 		t.Helper()
 		lower := strings.ToLower(markup)
-		require.Contains(t, lower, "surfaced", where)
-		for _, other := range []string{"inject", "deliver"} {
+		require.Contains(t, lower, "reached", where)
+		for _, other := range []string{"surfaced to", "since surfaced", "never surfaced", "inject", "deliver"} {
 			require.NotContains(t, lower, other, "%s: one word for what reaches an agent", where)
 		}
 	}
@@ -552,13 +552,13 @@ func TestLibOneWordForSurfacing(t *testing.T) {
 	}
 
 	quietReader := getPeek(t, mux, "/console/memories/"+quiet.ID+"?reader=1").Body.String()
-	require.Contains(t, quietReader, "never<span>surfaced</span>", "a memory that never surfaced says so")
+	require.Contains(t, quietReader, "never<span>reached</span>", "a memory that never reached an agent says so")
 	require.NotContains(t, quietReader, "never<span>since")
 	require.NotContains(t, quietReader, "Surfaced to")
 	seenReader := getPeek(t, mux, "/console/memories/"+seen.ID+"?reader=1").Body.String()
-	require.Contains(t, seenReader, "<span>since surfaced</span>")
-	require.Contains(t, seenReader, "surfaced 1&times;")
-	require.Contains(t, seenReader, `<span class="lib-surfaced-k">Surfaced to</span>`)
+	require.Contains(t, seenReader, "<span>since reached</span>")
+	require.Contains(t, seenReader, "reached 1&times;")
+	require.Contains(t, seenReader, `<span class="lib-surfaced-k">Reached</span>`)
 	require.Contains(t, seenReader, `<a class="mono" href="/console/sessions/S1"`)
 	require.Contains(t, seenReader, `>cc/pay00001</a>`)
 	require.NotContains(t, seenReader, "<summary>all", "one session needs no list behind a fold")

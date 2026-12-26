@@ -60,7 +60,7 @@ Plans:
 ```
 
 This is deliberate. A plan that was designed, presented, and then forgotten is
-the most expensive kind of lost work - the thinking already happened. Surfacing
+the most expensive kind of lost work - the thinking already happened. Showing
 it costs one briefing line and makes the decision explicit: pick it up, or
 abandon it on purpose.
 

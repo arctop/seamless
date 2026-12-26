@@ -45,7 +45,7 @@ func TestOverview_IsAStatusPageNotAPitch(t *testing.T) {
 	}
 
 	// The four vitals are labeled and judged.
-	for _, label := range []string{"Memory reach", "Knowledge continuity", "Context injections", "Sessions reached"} {
+	for _, label := range []string{"Memory reach", "Knowledge kept", "Times reached", "Sessions reached"} {
 		require.Contains(t, body, label)
 	}
 
@@ -259,7 +259,7 @@ func TestOverview_BasicHomeIsHealthFirst(t *testing.T) {
 
 	for _, gone := range []string{
 		`class="ov2-vitals"`, `class="ov2-window-tabs"`, `class="ov2-observed"`,
-		`aria-label="Recently active projects"`, `class="ov2-rail"`, "Most reused knowledge",
+		`aria-label="Recently active projects"`, `class="ov2-rail"`, "Reached agents most",
 		`class="ov-health quiet"`,
 	} {
 		require.NotContains(t, body, gone, "basic Home hides %s", gone)
@@ -275,7 +275,7 @@ func TestOverview_AdvancedKeepsTheAnalyticsAndAQuietHealthLine(t *testing.T) {
 	body := getPeek(t, mux, "/console/?w=7d").Body.String()
 	for _, want := range []string{
 		`class="ov2-vitals"`, `class="ov2-window-tabs"`, `class="ov2-observed"`,
-		`aria-label="Recently active projects"`, `class="ov2-rail"`, "Most reused knowledge",
+		`aria-label="Recently active projects"`, `class="ov2-rail"`, "Reached agents most",
 		`<footer class="ov-health quiet" aria-label="Is it working">`,
 	} {
 		require.Contains(t, body, want)

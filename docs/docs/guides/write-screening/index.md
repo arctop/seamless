@@ -24,7 +24,7 @@ these things:
    [tool-time rules](https://thereisnospoon.org/docs/reference/hooks/#tool-time-rules) on, a change that
    leaves a memory with a refuse trigger are kept out of the corpus - out of
    briefings, recall, prompt injection and the gardener - until you release
-   them on the console's **Held** screen.
+   them on the console's **Held writes** screen.
 3. **Marks provenance** on what agents read: every injected memory line says
    whether you confirmed its content or an agent wrote it, and in which
    session.
@@ -168,9 +168,9 @@ in the corpus changed and the owner decides. It is a success answer, not an
 error an agent would retry. `memory_read` and `notes_read` keep serving the
 corpus as it stands - the held text reaches no agent.
 
-## Review on the Held screen
+## Review on the Held writes screen {#review-on-the-held-screen}
 
-**Held** (in the sidebar while the feature is on, at every console level)
+**Held writes** (in the sidebar while the feature is on, at every console level)
 lists each waiting write with what it would do, who wrote it, the reason codes
 in plain words, and the text exactly as an agent would read it: every hidden
 character is spelled out (`[U+200B]`), and secrets are redacted, so the screen
@@ -198,7 +198,7 @@ under peer_auth, your promotion of a [restricted account's
 proposal](https://thereisnospoon.org/docs/guides/peer-auth/#restricted-local-accounts), which the same Held
 queue serves), so with write screening off a refuse trigger only ever warns.
 With it on, an agent's write that leaves a refuse trigger is held
-(`trigger.refuse`), with the change - triggers included - on the Held
+(`trigger.refuse`), with the change - triggers included - on the Held writes
 screen: **Release** lands it and confirms it, and the rule refuses from then
 on; **Discard** leaves the memory as it was, still confirmed if it was.
 Without the hold, the change would land and lapse your confirmation
@@ -206,7 +206,7 @@ silently, and the rule would go on only warning.
 
 A memory's kind and project are part of what you confirm, so the gardener is
 held the same way: an agent's `gardener_apply` of a `rekind`, `reproject` or
-`relocate` on a memory with a refuse trigger waits on Held, and the proposal
+`relocate` on a memory with a refuse trigger waits on Held writes, and the proposal
 stays pending. **Release** applies it and confirms the memory as the apply
 leaves it; if the memory changed after the apply was held, the release
 confirms nothing, and **Confirm this content** on its page does. Your own
@@ -217,7 +217,7 @@ A memory with a refuse trigger and nothing held for it - one changed before
 these writes were held, or while this feature was off - reads unconfirmed. Its
 console page offers **Confirm this content**: it confirms the memory exactly as
 the page shows it, and refuses if the memory changed since the page was drawn,
-or if it is quarantined as changed outside Seamless (**Accept** on Held is the
+or if it is quarantined as changed outside Seamless (**Accept** on Held writes is the
 way out of that, and confirms it too).
 
 ## The outside-text mark
@@ -249,7 +249,7 @@ the "session tainted" warning. A process outside the agent's process tree
 finds no such session, as with every other hook.
 
 Setting the mark only lowers trust, so a session's own hook may set it.
-Clearing it is yours: the Held screen lists every marked session with a
+Clearing it is yours: the Held writes screen lists every marked session with a
 **Clear mark** button, and nothing else - no endpoint, flag or MCP tool -
 clears one. A new session starts unmarked.
 
@@ -290,7 +290,7 @@ gets a verdict:
   fingerprint of what the item says (its kind, scope, name, description and
   body), and holds only while it still says exactly that: an agent's later
   change lapses it on its own. A star or a tag change does not.
-- **flagged** - a holding code fired. The Held screen lists flagged items
+- **flagged** - a holding code fired. The Held writes screen lists flagged items
   under **Review**, each with its codes, the sessions it was already injected
   into, and its text as an agent reads it, so you can decide.
 
@@ -325,7 +325,7 @@ quarantined memory is screened against nothing, so the drifted text cannot
 ride in as if it were already there, and the quarantine stays until you act.
 A missing file is reported and nothing is restored.
 
-The Held screen lists quarantined files under **Changed outside Seamless**,
+The Held writes screen lists quarantined files under **Changed outside Seamless**,
 with their codes, the sessions they reached before they changed, and their
 text as an agent reads it. **Accept** records the file as it stands, lifts the
 quarantine and, for a memory, stamps it owner-confirmed. If it should not
@@ -353,7 +353,7 @@ only ever narrows what agents receive. While it is on:
 
 Two things turn it on, and either keeps it on:
 
-- the switch on the Held screen (`lockdown.changed`, source `console`);
+- the switch on the Held writes screen (`lockdown.changed`, source `console`);
 - the file `screening.lockdown_file` existing. Another program - a security
   monitor during an incident - can create it. The console cannot lift a
   lockdown the file holds; it lifts when the file goes. A file that exists but

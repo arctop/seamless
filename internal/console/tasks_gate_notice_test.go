@@ -68,7 +68,7 @@ func TestTkMarkAsHandled_AHeldStepsGateTellsItsHolder(t *testing.T) {
 	gate := gnHeldGatedStep(t, db, "sessB", core.TaskKindGate)
 	rr := tkPost(t, mux, "/console/tasks/"+gate+"/gate/clear", nil, true)
 	require.Equal(t, http.StatusConflict, rr.Code)
-	require.Contains(t, rr.Body.String(), "holds a live claim on this task")
+	require.Contains(t, rr.Body.String(), "has a live claim on this task")
 	require.True(t, tkTaskByID(t, db, gate).Gate.Open())
 	none, err := store.PendingClaimNotices(ctx, db, "sessB")
 	require.NoError(t, err)

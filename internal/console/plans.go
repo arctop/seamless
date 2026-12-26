@@ -78,9 +78,9 @@ const (
 // their head line and load their steps when opened (planTimelineVM.Lazy).
 var planGroupDefs = []planGroupVM{
 	{Key: planStateNeeds, ID: "pg-needs", Label: "Needs you", Open: true,
-		Hint: "A captured plan you can approve, a step waiting on people (a gate), or a step in progress that no live claim holds."},
+		Hint: "A captured plan you can approve, a step waiting on people (a gate), or a step in progress that nobody has claimed."},
 	{Key: planStateInProgress, ID: "pg-inprogress", Label: "In progress", Open: true,
-		Hint: "A live claim holds a step."},
+		Hint: "An agent has claimed a step."},
 	{Key: planStateStalled, ID: "pg-stalled", Label: "Stalled",
 		Hint: "Open steps, none in progress, and nothing moved for 7 days."},
 	{Key: planStateReady, ID: "pg-ready", Label: "Ready",

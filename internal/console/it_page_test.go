@@ -464,11 +464,11 @@ func TestItMemoryPageKeepsTheLevelGate(t *testing.T) {
 	_, mgr, _, mux := itFixture(t, "basic")
 	m := writeMemory(t, mgr, core.KindGotcha, "example-ops", "basic-mem", "basic")
 	frame := itFrame(t, getHTMLBody(t, mux, "/console/memories/"+m.ID))
-	require.NotContains(t, frame, "<span>utility</span>")
-	require.Contains(t, frame, "never<span>surfaced</span>")
+	require.NotContains(t, frame, "<span>asked-for score</span>")
+	require.Contains(t, frame, "never<span>reached</span>")
 	_, mgr, _, mux = itFixture(t, "standard")
 	m = writeMemory(t, mgr, core.KindGotcha, "example-ops", "std-mem", "std")
-	require.Contains(t, itFrame(t, getHTMLBody(t, mux, "/console/memories/"+m.ID)), "<span>utility</span>")
+	require.Contains(t, itFrame(t, getHTMLBody(t, mux, "/console/memories/"+m.ID)), "<span>asked-for score</span>")
 }
 
 // A locked project's item is refused as it always was, and its items are

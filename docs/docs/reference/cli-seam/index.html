@@ -702,7 +702,7 @@ second declaration from any project or machine reports the existing lock, its
 refs unchanged. <code>--name</code> defaults to <code>main</code>, <code>--refs</code> (comma-separated full ref
 names or one-<code>*</code> patterns) to <code>refs/heads/&lt;name&gt;</code>, and <code>--projects</code> to the
 project the checkout maps to. A restricted account's declaration waits for the
-owner's approval on the console's Locks page. <code>--host-lock NAME</code> declares a
+owner's approval on the console's Repo locks page. <code>--host-lock NAME</code> declares a
 host lock on this machine instead, with <code>--slots N</code> sessions holding it at once
 (1 by default, at most 64), and no refs; <code>--projects</code> then lists only the
 projects you name.</p>
@@ -1348,7 +1348,7 @@ names the socket, and which Touch ID keys the daemon has enrolled.</p>
 <p>A <a href="../../guides/peer-auth/#restricted-local-accounts">restricted local account</a>
 (<code>peer_auth.restricted</code>) cannot change a constraint, convention, protocol or
 stage on its own: each such change waits as a <strong>proposal</strong> on the console's
-Held screen, out of every briefing, recall and gardener pass, until you promote
+Held writes screen, out of every briefing, recall and gardener pass, until you promote
 it. These commands are yours, over the console's JSON endpoints with the bearer
 key; the account has no console, so it cannot run them. A proposal is named by
 its full id or a unique prefix of it.</p>
@@ -1653,8 +1653,8 @@ scope and window; with <code>--days</code>, once the reports reach back far enou
 total and each hazard also say how many the window of the same length before
 it held (<code>(was 4)</code>). It reads <code>/console/mishaps?format=json</code>; <code>--json</code> prints
 that answer as-is, the reports over time and by project included.
-Each memory's line reads &quot;named in 3 reports, surfaced 41 times&quot;: the reports
-that named it, and the times it surfaced to agents in the window. All time,
+Each memory's line reads <code>named in 3 reports, surfaced 41 times</code>: the reports
+that named it, and the times it reached agents in the window. All time,
 that is the retrieval statistics as of their last rebuild, the count the
 memory's console page shows; with <code>--days</code>, it is counted from the event log.
 A report relayed for a subagent ends with who it is for,

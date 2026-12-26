@@ -246,7 +246,7 @@ writes the status to stderr and nothing to stdout, which a client reads as
 continue too.
 
 Nothing clears a mark through a hook, a flag or an MCP tool: only the owner,
-on the console's Held screen.
+on the console's Held writes screen.
 
 ## Claim notices {#claim-notices}
 

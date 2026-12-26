@@ -152,12 +152,12 @@ func frProjects(t *testing.T, lvl string) *http.ServeMux {
 // answer by URL, and a JSON caller reads the same at every level.
 func TestFirstrunProjects_LevelsOnlyRemoveReachAndTheWayIntoContext(t *testing.T) {
 	reach := []string{
-		"Knowledge reach", "below 55% target", "Reach window", "sort=coverage", "Reach = active memories surfaced",
-		"% reach</span>", "reach &middot; 2 mem", "1 of 2 active memories surfaced", ", reach ", "how often that knowledge comes back",
+		"Memory reach", "below 55% target", "Reach window", "sort=coverage", " = active memories that reached an agent",
+		"% reach</span>", "reach &middot; 2 mem", "1 of 2 active memories reached an agent", ", reach ", "how often that knowledge comes back",
 	}
 	kept := []string{
 		`class="project-summary-grid"`, "Agents live", "Open tasks", "Plans moving", "Knowledge base",
-		"<strong>Shared context:</strong> 1 memory, 0 notes", `<article id="p-example-ops"`, "sort=name", "sort=favorites",
+		"<strong>Global scope:</strong> 1 memory, 0 notes", `<article id="p-example-ops"`, "sort=name", "sort=favorites",
 		"then what each project knows",
 	}
 	const contextLink = `href="/console/context"`
