@@ -1302,7 +1302,7 @@ func presenceStrip(p presenceSpec) template.HTML {
 // Stat tile -- the number is the chart
 // ---------------------------------------------------------------------------
 
-// tileSpec is one headline number: the Overview's vital tile, for a volume.
+// tileSpec is one headline number: the Knowledge sky's vital tile, for a volume.
 type tileSpec struct {
 	Label  string // sentence case, no trailing colon; a tile without one renders nothing
 	Value  string // the formatted figure (chartUnit.figure); empty shows an em dash
@@ -1314,7 +1314,7 @@ type tileSpec struct {
 	Title  string // optional tooltip: what the figures count
 }
 
-// statTile renders a stat tile in the Overview vitals' markup and classes, so
+// statTile renders a stat tile in the vitals' markup and classes (sky.html), so
 // it reads as one of them: label, value, the delta chip and the sparkline.
 // With an accepted Anchor the tile is a link down the page; without one it is
 // a plain tile that does not lift on hover.

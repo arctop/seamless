@@ -448,8 +448,8 @@ func TestNwNow_EachLooseEndSaysItsStateOnce(t *testing.T) {
 	require.NotContains(t, q, "release claim", "a live claim is not released without a confirm")
 }
 
-// The Now wire's rows carry the one stream severity (evtSev), as the Overview
-// ledger's do, so the wire's injection chips wear the flow tint the stylesheet
+// The Now wire's rows carry the one stream severity (evtSev), as every
+// other stream's do, so the wire's injection chips wear the flow tint the stylesheet
 // gives .now-evt[data-sev="inject"].
 func TestFd_NowWireRowsCarryTheSharedSeverityCode(t *testing.T) {
 	db, mux := newConsole(t)

@@ -455,8 +455,8 @@ func (q taskQuery) href(path string) string { return path + q.QS() }
 
 // readyTasksHref is the Tasks list of every task claimable now, plan steps
 // included, in a project ("" for every project, "global" for the global
-// scope): what the Overview's Ready next and Now's Up next count, where
-// each sends the ones it has no room to list.
+// scope): what Now's Up next counts, where it
+// sends the ones it has no room to list.
 func readyTasksHref(project string) string {
 	return taskQuery{Project: project, Steps: true, ReadyAll: true, Sort: taskSortOldest}.href("/console/tasks")
 }
@@ -921,8 +921,8 @@ func (r taskListRow) MoreBlockers() int { return max(0, len(r.Blockers)-1) }
 
 // workRow is a task as every list that shows one draws its id and its gate
 // (task_shared.html's work-id and work-gate): a row of the Tasks list, a
-// plan's step on a plan card and on a project's tab, a row of the Overview's
-// Work in motion, a claim or a row on Now, and the task's peek. Each of those
+// plan's step on a plan card and on a project's tab, a claim
+// or a row on Now, and the task's peek. Each of those
 // models answers Work.
 type workRow struct {
 	ID, Title string
@@ -1074,17 +1074,6 @@ func (l nowLooseVM) Work() workRow {
 
 // Work is a ready task on Now as a work row.
 func (r nowReadyVM) Work() workRow { return workRow{ID: r.ID, Title: r.Title, Claim: claimOpen} }
-
-// Work is a row of the Overview's Work in motion as a work row: a loose end
-// carries its word, a ready task none. The row shows no gate: the Overview's
-// Needs you cards answer those.
-func (m motionTask) Work() workRow {
-	w := workRow{ID: m.ID, Title: m.Title, Claim: claimOpen}
-	if m.Word != nil {
-		w.Claim = claimOf(string(core.TaskInProgress), false, m.Word.Key == wordInProgress)
-	}
-	return w
-}
 
 // Work is the task's peek and its own page as a work row: c copies its id
 // there too. Its gate is drawn by task-gate, with every line it has.
@@ -1691,15 +1680,13 @@ func releaseNext(raw, taskID string) string {
 // default, but the actions also live on surfaces that own their own view --
 // the project workspace's step dossier, which posts its own URL -- and
 // redirecting those to the library would morph the workspace into it.
-// safeNext refuses anything off-console; a refused next falls back to the
-// task rather than dumping the owner on the console root. A flash the next
+// nextAddress refuses anything off-console; a refused next falls back to the
+// task rather than dumping the owner on Home. A flash the next
 // already carried is dropped, and a fragment stays last.
 func taskNext(raw, taskID, param, msg string) string {
 	dest := "/console/tasks/" + taskID
-	if raw = strings.TrimSpace(raw); raw != "" {
-		if next := safeNext(raw); next != "/console/" {
-			dest = next
-		}
+	if next, ok := nextAddress(raw); ok {
+		dest = next
 	}
 	dest, frag, hasFrag := strings.Cut(dest, "#")
 	path, query, _ := strings.Cut(dest, "?")

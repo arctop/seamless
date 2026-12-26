@@ -22,7 +22,7 @@ type eventRow struct {
 	SessionID string    `json:"sessionId,omitempty"`
 	ItemID    string    `json:"itemId,omitempty"`
 	// ItemIDs are the memories an injection surfaced (capped), so a live client
-	// can point at exactly what reached an agent -- the Overview's sky flares
+	// can point at exactly what reached an agent -- the Knowledge sky flares
 	// those stars. Only injections carry them.
 	ItemIDs []string `json:"itemIds,omitempty"`
 	Summary string   `json:"summary"`
@@ -49,7 +49,7 @@ func (s *Service) recentEvents(ctx context.Context, limit int) ([]eventRow, erro
 }
 
 // recentMishaps returns the latest agent-reported mishaps as recurrence-review
-// rows for the overview rail, newest first. Each row is attributed to the
+// rows, newest first. Each row is attributed to the
 // reporting session's harness and model so the report traces to the exact task.
 func (s *Service) recentMishaps(ctx context.Context, limit int) ([]mishapRow, error) {
 	if s.cfg.Events == nil {
@@ -88,8 +88,8 @@ func mishapTypeOf(p map[string]any) core.MishapType {
 	return ""
 }
 
-// ledgerExcludedKinds is the exclusion set for the business ledgers (the
-// Overview feed, the Now wire, the project workspace's recent list):
+// ledgerExcludedKinds is the exclusion set for the business ledgers (the Now
+// wire, the project workspace's recent list):
 // transport-level Interactions noise -- tool.call and hook.prompt live on the
 // Interactions screen instead -- and memory.screened, which rides beside every
 // write while write screening is on: telemetry for a monitor, not news for

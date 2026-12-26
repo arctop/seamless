@@ -30,10 +30,10 @@ func snAt(t *testing.T, page string) string {
 
 // Caught up marks what the page showed. The page holds its updates back while
 // the owner types in it, so what is recorded meanwhile is not on it: pressed
-// there, on the Overview, on Home and on Plans, the press leaves that new, and says
+// there, on Home and on Plans, the press leaves that new, and says
 // so; the next page, drawn with it, marks it.
 func TestSinceCaughtUp_LeavesNewWhatThePageDidNotShow(t *testing.T) {
-	for _, path := range []string{"/console/", homePath, "/console/plans"} {
+	for _, path := range []string{homePath, "/console/plans"} {
 		t.Run(path, func(t *testing.T) {
 			db, mux := newConsole(t)
 			now := time.Now().UTC()
@@ -92,7 +92,8 @@ func TestSinceCaughtUp_LeavesNewWhatThePageDidNotShow(t *testing.T) {
 // a caller that shows none, marks everything up to the press, as before.
 func TestSinceCaughtUp_FromAnEmptyPageAndFromAnOldOne(t *testing.T) {
 	db, mux := newConsole(t)
-	snSetStamp(t, db, time.Now().UTC().Add(-time.Hour)) // the Overview offers the press
+	snSetStamp(t, db, time.Now().UTC().Add(-time.Hour))
+	opTask(t, db, "example-ops", "a task no event tells of", nil) // so that Home has something to say, and the press
 	at := snAt(t, getHTMLBody(t, mux, "/console/"))
 	require.Equal(t, core.FormatTime(time.Unix(0, 0)), at)
 	first := time.Now().UTC()

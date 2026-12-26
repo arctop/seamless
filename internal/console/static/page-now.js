@@ -29,8 +29,7 @@ window.SEAM_LIVE_ALL_KINDS = true; // the Now page IS the transport pulse: refre
 })();
 (function () {
   'use strict';
-  /* Plans rail chevrons -- same contract as the Overview attention rail: all
-     state lives in the scroll position or is recomputed by sync(); listeners
+  /* Plans rail chevrons: all state lives in the scroll position or is recomputed by sync(); listeners
      are delegated because the live morph can replace the rail's nodes. */
   function parts() {
     var rail = document.querySelector('[data-now-rail]');

@@ -59,7 +59,7 @@ func TestFirstrunLevelReset_SameLevelNeverSaysSwitched(t *testing.T) {
 }
 
 // "semantic recall off" says why in the owner's words, one sentence per
-// cause, and the embedder's own error string never reaches the Overview.
+// cause, and the embedder's own error string never reaches Home.
 func TestFirstrunHealth_RecallOffSaysItInTheOwnersWords(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -78,7 +78,7 @@ func TestFirstrunHealth_RecallOffSaysItInTheOwnersWords(t *testing.T) {
 			body := getPeek(t, mux, "/console/").Body.String()
 			require.Contains(t, body, `href="/console/settings?s=setup" title="`+tc.want+`"`, "%s at %s", tc.name, lvl)
 			require.Contains(t, body, "semantic recall off", "%s at %s", tc.name, lvl)
-			require.NotContains(t, body, tc.emb.Reason, "%s at %s: the program's reason stays off the Overview", tc.name, lvl)
+			require.NotContains(t, body, tc.emb.Reason, "%s at %s: the program's reason stays off Home", tc.name, lvl)
 			require.NotContains(t, body, "llm.NewEmbedder", "%s at %s", tc.name, lvl)
 		}
 	}

@@ -158,8 +158,9 @@ Open the console to watch it happen:
 seamlessd console-open                               # opens pre-authenticated
 ```
 
-It starts with the essentials; the card on its Home lets you pick how much of it
-you want to see.
+It opens on **Home**, which lists what waits on you and lets you decide it
+there. It starts with the essentials; the card on Home lets you pick how much of
+it you want to see.
 
 ## Next steps
 

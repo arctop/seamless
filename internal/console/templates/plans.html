@@ -245,8 +245,8 @@
             {{- else}}No step.{{end}}</dd></div>
           <div data-plan-line="since"><dt>Since you caught up</dt><dd>
             {{- if .Since}}{{template "plan-since" .Since}}
-            {{- else if .SinceAt.IsZero}}Not counted yet: press Caught up on the Overview, and this line says what moves after it.
-            {{- else if not .SinceFresh}}You last caught up {{timeAs .SinceAt (agoPhrase .SinceAt)}}, too long ago to count from: press Caught up on the Overview, and this line says what moves after it.
+            {{- else if .SinceAt.IsZero}}Not counted yet: press Caught up on Home, and this line says what moves after it.
+            {{- else if not .SinceFresh}}You last caught up {{timeAs .SinceAt (agoPhrase .SinceAt)}}, too long ago to count from: press Caught up on Home, and this line says what moves after it.
             {{- else}}Nothing moved. You caught up {{timeAs .SinceAt (agoPhrase .SinceAt)}}.{{end}}</dd></div>
         </dl>
 {{- end}}

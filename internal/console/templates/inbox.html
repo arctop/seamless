@@ -5,7 +5,8 @@
      library.js (?reader=1). A row is a real link with a stable id, so it
      works without script and a live refresh keeps it and its focus. Every
      decision is a form to the route the item's own screen posts to; the
-     three home_ fields ride along (fromHome). The screen's own styles are
+     three home_ fields ride along (fromHome). What stands around the queue
+     is home_shared.html's. The screen's own styles are
      static/screen-home.css and its script static/inbox.js. */}}
 {{define "content"}}
 {{with .Data}}
@@ -15,6 +16,7 @@
     {{if .Count}}<span class="mv2-count" title="{{.CountTip}}" aria-label="{{.Count}} waiting on you"><strong>{{.Count}}</strong>{{if eq .Count 1}}waits{{else}}wait{{end}} on you</span>{{else}}<span class="mv2-count">Nothing waits on you</span>{{end}}
     <span class="mv2-spacer"></span>
   </header>
+  {{template "home-welcome" .Frame.Welcome}}
   {{if .Empty}}
   {{template "empty" .Empty}}
   {{else}}
@@ -58,11 +60,12 @@
         </div>
       </div>
     </nav>
-    <section class="lib-reader" id="lib-reader" data-base="/console/inbox" aria-live="polite" aria-label="Item">
+    <section class="lib-reader" id="lib-reader" data-base="/console/inbox" data-rest="{{.Home}}" aria-live="polite" aria-label="Item">
       {{if .Selected}}{{template "home-reader" .Selected}}{{else}}{{template "home-brief" .Brief}}{{end}}
     </section>
   </div>
   {{end}}
+  {{template "home-health" .Frame.Health}}
 </div>
 {{end}}
 {{end}}
@@ -172,12 +175,12 @@
   </footer>
   {{else if .Tend}}
   <header class="reader-head">
-    <div class="reader-eyebrow"><span class="kind">housekeeping</span><span class="badge">not counted</span></div>
+    <div class="reader-eyebrow"><span class="kind">{{.Row.Label}}</span><span class="badge">not counted</span></div>
     <h2 class="reader-title"><span class="gardener-sheet-icon">{{icon .Row.Icon}}</span>{{.Row.Title}}</h2>
   </header>
   {{with .Row.Sub}}<p class="home-note">{{.}}</p>{{end}}
   <footer class="home-actions">
-    <span class="home-actions-note">No agent waits on this: tend it when there is time.</span>
+    <span class="home-actions-note">{{.Note}}</span>
     <div class="home-buttons">
       {{if .Linked}}<a class="btn primary" href="{{.Screen}}" data-no-panel data-reader-key="a" aria-keyshortcuts="a">{{icon "arrow-right"}} {{.ScreenLabel}}</a>{{else}}<span class="home-actions-note">Its screen is above this console level.</span>{{end}}
     </div>

@@ -39,7 +39,6 @@ func TestKitEmpty_TheListsTeach(t *testing.T) {
 		says       []string
 		prompt     string
 	}{
-		{"/console/", "activity", []string{"Nothing has happened yet.", "The first line appears when an agent starts a session."}, ""},
 		{"/console/projects", "projects", []string{"No projects yet.", "the first time an agent starts in a git repository", "names it after the folder"}, ""},
 		{"/console/sessions", "sessions", []string{"No sessions yet.", "Each time Claude Code or Codex starts, its session appears here."}, ""},
 		{"/console/memories", "memories", []string{"No memories yet.", "one thing your agents should keep knowing: a rule, a decision, a trap."},
@@ -66,8 +65,8 @@ func TestKitEmpty_TheListsTeach(t *testing.T) {
 			require.NotContains(t, block, tool, "%s: an empty state teaches, it does not name internals", tc.path)
 		}
 	}
-	// The Overview's is its panel's own line, not a panel inside a panel.
-	require.Contains(t, getHTMLBody(t, mux, "/console/"), `<div class="ov2-panel-empty blank" data-empty="activity">`)
+	// The Knowledge sky teaches with Memories' own block: one list, two views.
+	kitEmptyBlock(t, getHTMLBody(t, mux, skyPath), "memories")
 	// Mishaps draws no row of zero levels before the first report.
 	mishaps := getHTMLBody(t, mux, "/console/mishaps")
 	require.NotContains(t, mishaps, `class="ms-tiles"`, "five zero tiles say nothing")

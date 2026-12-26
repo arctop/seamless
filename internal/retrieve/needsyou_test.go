@@ -65,7 +65,7 @@ func nyBriefing(t *testing.T, svc *Service, ctx context.Context) string {
 }
 
 func TestBriefing_NeedsYouLine(t *testing.T) {
-	const app = "\nNEEDS YOU: 2 answers, 1 lapsed claim -- the owner answers at /console/#needs\n"
+	const app = "\nNEEDS YOU: 2 answers, 1 lapsed claim -- the owner answers at /console/\n"
 	owner := func(t *testing.T, db *sql.DB) context.Context { return wbPeer(t, db, wbPolicy(t, true), 501) }
 	cases := []struct {
 		name    string
@@ -80,10 +80,10 @@ func TestBriefing_NeedsYouLine(t *testing.T) {
 			}, want: app},
 		{name: "the_same_project_unlocked_counts", waiting: true,
 			ctx:  func(t *testing.T, db *sql.DB) context.Context { return wbPeer(t, db, wbPolicy(t, false), 501) },
-			want: "\nNEEDS YOU: 4 answers, 2 lapsed claims -- the owner answers at /console/#needs\n"},
+			want: "\nNEEDS YOU: 4 answers, 2 lapsed claims -- the owner answers at /console/\n"},
 		{name: "without_peer_auth_every_session_is_the_owners", waiting: true,
 			ctx:  func(*testing.T, *sql.DB) context.Context { return context.Background() },
-			want: "\nNEEDS YOU: 4 answers, 2 lapsed claims -- the owner answers at /console/#needs\n"},
+			want: "\nNEEDS YOU: 4 answers, 2 lapsed claims -- the owner answers at /console/\n"},
 		{name: "nothing_waits", ctx: owner},
 		{name: "restricted_account_never", waiting: true,
 			ctx: func(t *testing.T, db *sql.DB) context.Context { return wbPeer(t, db, wbPolicy(t, true), 502) }},
@@ -133,7 +133,7 @@ func TestBriefing_NeedsYouLeavesTheWarrantsToTheirLine(t *testing.T) {
 	nyWaits(t, db, wbApp)
 	b = nyBriefing(t, svc, owner)
 	require.Contains(t, b, "\nWARRANTS: 2 awaiting your signature -- /console/warrants\n"+
-		"\nNEEDS YOU: 2 answers, 1 lapsed claim -- the owner answers at /console/#needs\n")
+		"\nNEEDS YOU: 2 answers, 1 lapsed claim -- the owner answers at /console/\n")
 	counts, _ := ownerneeds.Reader{DB: db, Now: time.Now(), Visible: func(p string) bool { return p != wbLocked }}.Count(
 		context.Background(), ownerneeds.Sources{Warrants: true})
 	require.Equal(t, 2+2+1, counts.Total(ownerneeds.Kinds...), "one count, in two lines")
@@ -210,7 +210,7 @@ func TestBriefing_NeedsYouAloneIsABriefing(t *testing.T) {
 	svc := wbService(db, false, false)
 	require.Empty(t, nyBriefing(t, svc, context.Background()))
 	nyTask(t, db, core.Task{ProjectSlug: "elsewhere", Title: "gate", Kind: core.TaskKindGate, Gate: core.TaskGate{Who: "owner", What: "sign"}})
-	require.Contains(t, nyBriefing(t, svc, context.Background()), "\nNEEDS YOU: 1 answer -- the owner answers at /console/#needs\n")
+	require.Contains(t, nyBriefing(t, svc, context.Background()), "\nNEEDS YOU: 1 answer -- the owner answers at /console/\n")
 }
 
 // A failed read costs the line and never the briefing, and says so in the

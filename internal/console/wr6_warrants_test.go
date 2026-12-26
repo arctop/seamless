@@ -111,13 +111,13 @@ func TestWr6Feature_TogglesCleanlyBothWays(t *testing.T) {
 	wr6Switch(t, r, false)
 	page = r.page("/console/")
 	require.NotContains(t, page, `href="/console/warrants"`)
-	require.NotContains(t, ndKinds(wr6Overview(t, r).Attention), needWarrantSignature)
+	require.Empty(t, ndOf(wr6Home(t, r), needWarrantSignature))
 	require.Contains(t, r.page(warrantsPath), `data-feature-off="warrants"`)
 	require.Equal(t, store.WarrantRequested, r.warrant(res.ID).State, "turning it off deletes and decides nothing")
 
 	wr6Switch(t, r, true)
 	require.Contains(t, r.page(warrantsPath), `href="/console/warrants/`+res.ID+`"`)
-	require.Equal(t, 1, ndCard(t, wr6Overview(t, r).Attention, needWarrantSignature).Count)
+	require.Len(t, ndOf(wr6Home(t, r), needWarrantSignature), 1)
 }
 
 // wr6Row is the warrants row of Settings -> Features, up to its switch.

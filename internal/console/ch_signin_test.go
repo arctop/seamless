@@ -55,7 +55,7 @@ func TestChSignInKeepsTheWholeDeepLink(t *testing.T) {
 	require.Equal(t, http.StatusOK, page.Code)
 
 	// Still only console addresses: a next that leaves the console, escaped or
-	// not, signs in to the Overview.
+	// not, signs in to Home.
 	for _, next := range []string{"https://example.com/console/", "//example.com/console/", "/console//example.com"} {
 		form := url.Values{"key": {testKey}, "next": {next}}
 		req := httptest.NewRequest(http.MethodPost, "/console/login", strings.NewReader(form.Encode()))

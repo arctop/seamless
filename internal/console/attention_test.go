@@ -91,7 +91,7 @@ var atQueueRe = regexp.MustCompile(`<span class="count"[^>]*data-badge="queue"[^
 
 // One count: the kinds of the frame add up to the sidebar's queue badges,
 // which the title and the icon show (navigation.js's waitingNow), and to the
-// Overview's head. The request a hidden tab makes answers the bytes the
+// Home's head. The request a hidden tab makes answers the bytes the
 // stream carries, from one function, and ends.
 func TestAttention_OneCount(t *testing.T) {
 	c := ndNew(t, "advanced", ndAllOn)
@@ -108,9 +108,9 @@ func TestAttention_OneCount(t *testing.T) {
 		require.Len(t, m[1], 1)
 	}
 	require.Equal(t, atSum(frame.Needs), drawn, "the sidebar")
-	require.Equal(t, drawn, ncRead(t, c.mux).NeedsTotal, "the Overview's head")
+	require.Equal(t, drawn, ndRead(t, c.mux).Count, "Home's head")
 	require.True(t, frame.Waiting)
-	require.Contains(t, page, "<title>Overview &middot; Seamless</title>", "a page names itself alone: the count is the browser's to add")
+	require.Contains(t, page, "<title>Home &middot; Seamless</title>", "a page names itself alone: the count is the browser's to add")
 
 	srv := httptest.NewServer(c.mux)
 	t.Cleanup(srv.Close)

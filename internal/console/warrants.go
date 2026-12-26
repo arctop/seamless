@@ -125,7 +125,7 @@ func (s *Service) warrantRoute(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-// needWarrantSignature is the Overview's item kind for the warrants waiting
+// needWarrantSignature is Home's item kind for the warrants waiting
 // for the owner's signature (needs.go's kinds).
 const needWarrantSignature = "warrant-signature"
 

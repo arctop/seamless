@@ -21,7 +21,7 @@ import (
 	"github.com/arctop/seamless/internal/store"
 )
 
-// FF6: proposed tasks in the plan view, the task rails and the Overview. A
+// FF6: proposed tasks in the plan view, the task rails and Home. A
 // proposed step shows on its plan's page and its own page, marked proposed,
 // with its project, title, body, dependencies and content hash; a batch is
 // approved with one passkey over its batch hash under peer_auth, or a confirm
@@ -94,17 +94,12 @@ func fpEvents(t *testing.T, db *sql.DB) []core.Event {
 	return evs
 }
 
-// fpNeed is the Overview's step-approval item, nil without one.
-func fpNeed(t *testing.T, get func(path string, v any)) *attnCard {
+// fpNeed is Home's rows for the proposed tasks.
+func fpNeed(t *testing.T, get func(path string, v any)) []homeRow {
 	t.Helper()
-	var ov struct{ Attention []attnCard }
-	get("/console/?format=json", &ov)
-	for _, c := range ov.Attention {
-		if c.Kind == needStepApproval {
-			return &c
-		}
-	}
-	return nil
+	var d homeData
+	get(homePath+"?format=json", &d)
+	return ndOf(d, needStepApproval)
 }
 
 // The plan's page lists its proposed steps -- each with its project, title,
@@ -289,39 +284,26 @@ func TestFF6Proposals_AMovedHashRefusesTheBatch(t *testing.T) {
 	require.True(t, strings.HasSuffix(rr.Header().Get("Location"), "#proposals"))
 }
 
-// While family fences are on, the Overview's step-approval item counts every
-// proposed task, and the Tasks badge counts what the needs items it sums
-// count; one plan's proposals link to its panel, several to the Tasks list.
+// While family fences are on, every proposed task is a row of Home, and the
+// Tasks badge counts what the rows it sums count.
 func TestFF6Proposals_NeedsItemAndBadge(t *testing.T) {
 	db, mux := newConsoleFeatures(t, config.Features{FamilyFences: true})
 	f := fpSeed(t, db, fpProject)
 	get := func(path string, v any) { getJSON(t, mux, path, v) }
 
-	card := fpNeed(t, get)
-	require.NotNil(t, card)
-	require.Equal(t, 3, card.Count)
-	require.Equal(t, "/console/tasks#tl-g-proposed", card.Href)
-	require.True(t, card.Blocking)
-	ov := ndRead(t, mux)
-	need := func(kind string) int {
-		for _, c := range ov.Attention {
-			if c.Kind == kind {
-				return c.Count
-			}
-		}
-		return 0
+	rows := fpNeed(t, get)
+	require.Len(t, rows, 3)
+	for _, row := range rows {
+		require.True(t, row.Blocking)
 	}
-	badges := sbBadges(t, sbPage(t, mux, "/console/"))
-	require.Equal(t, need(needGates)+need(needLapsed)+need(needUnclaimed)+need(needStepApproval), badges["/console/tasks"].Count)
+	d := ndRead(t, mux)
+	badges := sbBadges(t, sbPage(t, mux, homePath))
+	require.Equal(t, len(ndOf(d, needGates))+len(ndOf(d, needLapsed))+len(ndOf(d, needUnclaimed))+len(rows), badges["/console/tasks"].Count)
 	require.Equal(t, 3, badges["/console/tasks"].Count)
 
-	// One plan's alone: the item links to its panel.
 	_, err := db.Exec(`UPDATE tasks SET approval_state = '' WHERE id = ?`, f.loose)
 	require.NoError(t, err)
-	card = fpNeed(t, get)
-	require.NotNil(t, card)
-	require.Equal(t, 2, card.Count)
-	require.Equal(t, planHref(fpProject, fpPlan)+"#proposals", card.Href)
+	require.Len(t, fpNeed(t, get), 2)
 }
 
 // Switched off, the proposed steps still show, marked proposed, with nothing
@@ -336,7 +318,7 @@ func TestFF6Proposals_OffShowsThemReadOnly(t *testing.T) {
 	require.Contains(t, page, "data-approval-off")
 	require.NotContains(t, page, `id="proposals-form"`)
 	require.NotContains(t, page, `name="only"`)
-	require.Nil(t, fpNeed(t, func(path string, v any) { getJSON(t, mux, path, v) }))
+	require.Empty(t, fpNeed(t, func(path string, v any) { getJSON(t, mux, path, v) }))
 	require.Zero(t, sbBadges(t, sbPage(t, mux, "/console/"))["/console/tasks"].Count)
 
 	for _, path := range []string{approveAction, approveAction + "/begin", approveAction + "/finish"} {
@@ -373,9 +355,7 @@ func TestFF6Proposals_UnderPeerAuthABatchTakesOnePasskey(t *testing.T) {
 		require.NoError(t, json.Unmarshal(rr.Body.Bytes(), v))
 	}
 
-	card := fpNeed(t, getBrowser)
-	require.NotNil(t, card)
-	require.Equal(t, 3, card.Count, "the locked project's proposal is not counted on this browser")
+	require.Len(t, fpNeed(t, getBrowser), 3, "the locked project's proposal is not counted on this browser")
 	form := fpForm(t, lc.db, f.one, f.two)
 	rr := ffPost(t, lc.mux, approveAction, form, browser)
 	require.Equal(t, http.StatusConflict, rr.Code, rr.Body.String())

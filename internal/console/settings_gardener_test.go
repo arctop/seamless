@@ -383,46 +383,42 @@ func aaAutoApplied(t *testing.T, db *sql.DB, project string, at time.Time) strin
 	return p.ID
 }
 
-// aaAttention reads the Overview's attention cards as JSON.
-func aaAttention(t *testing.T, mux http.Handler, req *http.Request) []attnCard {
+// aaAutoLine is Home's automatic-apply line, nil when there is none.
+func aaAutoLine(t *testing.T, mux http.Handler, req *http.Request) *homeRow {
 	t.Helper()
 	req.Header.Set("Accept", "application/json")
 	rr := httptest.NewRecorder()
 	mux.ServeHTTP(rr, req)
 	require.Equal(t, http.StatusOK, rr.Code, rr.Body.String())
-	var data struct{ Attention []attnCard }
-	require.NoError(t, json.Unmarshal(rr.Body.Bytes(), &data))
-	return data.Attention
-}
-
-// aaAutoCard is the automatic-apply card among cards, nil when absent.
-func aaAutoCard(cards []attnCard) *attnCard {
-	for i := range cards {
-		if cards[i].Href == "/console/gardener/decisions#gardener-auto" {
-			return &cards[i]
-		}
+	var d homeData
+	require.NoError(t, json.Unmarshal(rr.Body.Bytes(), &d))
+	rows := ndOf(d, needAutoApplied)
+	if len(rows) == 0 {
+		return nil
 	}
-	return nil
+	require.Len(t, rows, 1)
+	return &rows[0]
 }
 
-// The Overview counts what automatic apply applied since the owner's last
-// decision on the Gardener; nothing applied, no card. Looking writes nothing.
-func TestAaOverview_AutoAppliedCard(t *testing.T) {
+// Home counts what automatic apply applied since the owner's last
+// decision on the Gardener; nothing applied, no line. Looking writes nothing.
+func TestAaHome_AutoAppliedLine(t *testing.T) {
 	c := newAaConsole(t, config.Gardener{})
-	overview := func() *attnCard {
-		return aaAutoCard(aaAttention(t, c.mux, authedReq(httptest.NewRequest(http.MethodGet, "/console/", nil))))
+	line := func() *homeRow {
+		return aaAutoLine(t, c.mux, authedReq(httptest.NewRequest(http.MethodGet, homePath, nil)))
 	}
-	require.Nil(t, overview(), "automatic apply off: no card")
+	require.Nil(t, line(), "automatic apply off: no line")
 
 	now := time.Now().UTC()
 	aaAutoApplied(t, c.db, "", now.Add(-2*time.Hour))
 	undone := aaAutoApplied(t, c.db, "", now.Add(-time.Hour))
-	card := overview()
-	require.NotNil(t, card)
-	require.Equal(t, "2 proposals applied automatically", card.Title)
-	require.Equal(t, "info", card.Sev)
-	require.Equal(t, "review or undo them in the decision history", card.Sub)
-	require.NotNil(t, overview(), "looking changes nothing")
+	row := line()
+	require.NotNil(t, row)
+	require.Equal(t, "2 proposals applied automatically", row.Title)
+	require.Equal(t, "info", row.Sev)
+	require.Equal(t, "review or undo them in the decision history", row.Sub)
+	require.Equal(t, "/console/gardener/decisions#gardener-auto", ndPane(t, c.mux, *row).Screen)
+	require.NotNil(t, line(), "looking changes nothing")
 
 	// A switches change is made on Settings, and Run a pass now is recorded
 	// after the pass it ran: neither is looking at what was applied.
@@ -432,30 +428,30 @@ func TestAaOverview_AutoAppliedCard(t *testing.T) {
 			Payload: map[string]any{"action": action, "by": "console"}})
 		require.NoError(t, err)
 	}
-	require.NotNil(t, overview())
+	require.NotNil(t, line())
 
 	// An undone apply leaves the count; the owner's decision on the Gardener
 	// is when they last looked.
 	require.NoError(t, store.ReopenProposal(context.Background(), c.db, undone))
-	require.Equal(t, "1 proposal applied automatically", overview().Title)
+	require.Equal(t, "1 proposal applied automatically", line().Title)
 	require.Equal(t, http.StatusSeeOther, postForm(c.mux, "/console/gardener/"+undone+"/dismiss", "").Code)
-	require.Nil(t, overview(), "nothing applied since the owner's last decision")
+	require.Nil(t, line(), "nothing applied since the owner's last decision")
 
 	aaAutoApplied(t, c.db, "", time.Now().UTC().Add(time.Minute))
-	card = overview()
-	require.NotNil(t, card)
-	require.Equal(t, "1 proposal applied automatically", card.Title)
-	require.Equal(t, "since your last Gardener decision · review or undo them", card.Sub)
+	row = line()
+	require.NotNil(t, row)
+	require.Equal(t, "1 proposal applied automatically", row.Title)
+	require.Equal(t, "since your last Gardener decision · review or undo them", row.Sub)
 }
 
-// The card reads through the request's handle: a locked project's automatic
+// The line reads through the request's handle: a locked project's automatic
 // applies are not counted for a browser that holds nothing open on it.
-func TestAaOverview_AutoAppliedCardLeavesOutALockedProject(t *testing.T) {
+func TestAaHome_AutoAppliedLineLeavesOutALockedProject(t *testing.T) {
 	lc := newLockedConsole(t)
 	now := time.Now().UTC()
 	aaAutoApplied(t, lc.db, lockedSlug, now.Add(-time.Hour))
 	aaAutoApplied(t, lc.db, openSlug, now.Add(-time.Hour))
-	card := aaAutoCard(aaAttention(t, lc.mux, lc.browser(http.MethodGet, "/console/", "", nil)))
-	require.NotNil(t, card)
-	require.Equal(t, "1 proposal applied automatically", card.Title, "the locked project's apply is not counted")
+	row := aaAutoLine(t, lc.mux, lc.browser(http.MethodGet, homePath, "", nil))
+	require.NotNil(t, row)
+	require.Equal(t, "1 proposal applied automatically", row.Title, "the locked project's apply is not counted")
 }

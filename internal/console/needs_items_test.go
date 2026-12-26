@@ -55,18 +55,17 @@ func niKinds(items []niItem) map[string]int {
 }
 
 // The list route answers the model: every kind the fixture seeds is an item
-// with its screen, its count is the Overview's head, and one item on a GET of
+// with its screen, its count is Home's head, and one item on a GET of
 // its own is the item the list holds.
-func TestNiList_IsTheModelTheStripDraws(t *testing.T) {
+func TestNiList_IsTheModelHomeDraws(t *testing.T) {
 	c := ndNew(t, "advanced", ndAllOn)
 	s := ndFixture(t, c)
 
 	l := niRead(t, c.mux)
 	require.Equal(t, map[string]int{needs.Held: 1, needs.Locks: 1, needs.Gates: 1, needs.Plans: 1, needs.Lapsed: 1,
 		needs.Unclaimed: 1, needs.Mishaps: 1, needs.Proposals: 1}, niKinds(l.Items))
-	ov := ncRead(t, c.mux)
 	require.Equal(t, 6, l.Count)
-	require.Equal(t, ov.NeedsTotal, l.Count, "the list's count is the head")
+	require.Equal(t, ndRead(t, c.mux).Count, l.Count, "the list's count is the head")
 
 	blocking := 0
 	for _, it := range l.Items {
@@ -122,15 +121,15 @@ func niItemOf(t *testing.T, l niList, id string) niItem {
 	return niItem{}
 }
 
-// The routes are JSON's: a browser that asks for a page is sent to the
-// strip, or to the item's own screen. Signed out, they are the console's
+// The routes are JSON's: a browser that asks for a page is sent to Home, or
+// to the item's own screen. Signed out, they are the console's
 // sign-in like every page.
 func TestNiRoutes_ABrowserIsSentToTheScreen(t *testing.T) {
 	c := ndNew(t, "advanced", ndAllOn)
 	s := ndFixture(t, c)
 	rr := getPeek(t, c.mux, needsPath)
 	require.Equal(t, http.StatusSeeOther, rr.Code)
-	require.Equal(t, "/console/#needs", rr.Header().Get("Location"))
+	require.Equal(t, homePath, rr.Header().Get("Location"))
 	rr = getPeek(t, c.mux, needsPath+"/"+needs.ItemID(needs.Gates, s.gateID))
 	require.Equal(t, http.StatusSeeOther, rr.Code)
 	require.Equal(t, "/console/tasks/"+s.gateID, rr.Header().Get("Location"))
@@ -199,11 +198,9 @@ func TestNiList_GoldenJSON(t *testing.T) {
 	require.Equal(t, string(want), one.String(), "one item's JSON moved: NEEDS_GOLDEN=write rewrites %s once the change is meant", golden)
 }
 
-// One model, three surfaces: what the strip draws under Waiting on you, what
-// the sidebar's queues count and what the list's blocking items are agree,
-// kind by kind; the claims the strip draws from Now's loose ends are the
-// model's claim items.
-func TestNiStrip_IsAViewOfTheModel(t *testing.T) {
+// One model, three surfaces: what Home lists, what the sidebar's queues count
+// and what the list's blocking items are agree, item by item.
+func TestNiHome_IsAViewOfTheModel(t *testing.T) {
 	c := ndNew(t, "advanced", ndAllOn)
 	ndFixture(t, c)
 	lease := time.Now().UTC().Add(time.Hour)
@@ -212,53 +209,37 @@ func TestNiStrip_IsAViewOfTheModel(t *testing.T) {
 		ClaimedBy: holder, LeaseExpiresAt: &lease, Gate: core.TaskGate{Who: "owner", What: "say which key", Decision: "Old or new?"}})
 
 	l := niRead(t, c.mux)
-	ov := ncRead(t, c.mux)
+	d := ndRead(t, c.mux)
 	fromItems := map[string]int{}
-	things := map[string][]string{}
+	var items, rows []string
 	for _, it := range l.Items {
 		if it.Blocks {
 			fromItems[it.Kind]++
-			things[it.Kind] = append(things[it.Kind], it.Thing)
+			items = append(items, it.ID)
 		}
 	}
-	fromCards := map[string]int{}
-	for _, card := range ov.Attention {
-		if !card.Blocking {
-			continue
-		}
-		fromCards[card.Kind] += card.Count
-		var ids []string
-		for _, item := range card.Items {
-			ids = append(ids, item.ID)
-		}
-		if len(card.Items) == card.Count {
-			require.ElementsMatch(t, things[card.Kind], ids, "%s: the cards are the items", card.Kind)
+	for _, row := range ndRows(d) {
+		if row.Blocking {
+			rows = append(rows, row.ID)
 		}
 	}
-	require.Equal(t, fromItems, fromCards)
-	require.Equal(t, l.Count, ov.NeedsTotal)
+	require.ElementsMatch(t, items, rows, "the rows are the items")
+	require.Equal(t, l.Count, d.Count)
 
 	svc := needsCounts(t, c)
 	require.Equal(t, ownerneeds.Counts(fromItems), svc, "and the count every page reads")
 
-	// The held step is a gate item, once: its card carries the question, the
+	// The held step is a gate item, once: its pane carries the question, the
 	// mark and who waits, as the item says them.
 	it := niItemOf(t, l, needs.ItemID(needs.Gates, held))
 	require.Equal(t, "live", it.Value("claim"))
 	require.Equal(t, "cc/ni-waits", it.Asker.Name)
-	var card attnCard
-	for _, item := range ndCard(t, ov.Attention, needGates).Items {
-		if item.ID == held {
-			card = item
-		}
-	}
-	require.Equal(t, "waits on you: say which key · claimed by cc/ni-waits", card.Sub)
-	require.Equal(t, "Old or new?", card.Question)
-	require.Equal(t, it.Mark, card.Action.Answer.Mark)
-	require.Equal(t, it.Posts[needs.Clear], card.Action.Post)
-	require.Equal(t, it.Screen, card.Href)
+	page := sbPage(t, c.mux, homeItemHref(it.ID))
+	require.Contains(t, page, "Old or new?")
+	require.Contains(t, page, "cc/ni-waits")
+	require.Equal(t, it.Mark, hmFormTo(t, page, it.Posts[needs.Clear]).Fields.Get("mark"))
 	for _, kind := range []string{needs.Lapsed, needs.Unclaimed} {
-		require.NotContains(t, things[kind], held, "a gate, and never also a claim")
+		require.NotContains(t, rows, needs.ItemID(kind, held), "a gate, and never also a claim")
 	}
 }
 
@@ -270,40 +251,27 @@ func needsCounts(t *testing.T, c *ndConsole) ownerneeds.Counts {
 	return got
 }
 
-// The two kinds that had no card are drawn: a requested board conversation
-// and a device pairing, each one line under To tend. They are requests with
-// a decision and no count: the head does not count them, and the Board keeps
-// no badge.
-func TestNiCards_TheTwoKindsThatHadNone(t *testing.T) {
+// The two kinds nothing counts are rows of the Waiting lane: a requested
+// board conversation and a device pairing are requests with a decision and no
+// count. The head does not count them, and the Board keeps no badge.
+func TestNiHome_TheTwoKindsNothingCounts(t *testing.T) {
 	since := time.Now().Add(-3 * time.Minute)
-	conv := needs.Item{ID: "board-conversation:01C", Kind: needs.Conversation, Thing: "01C", Project: "example-finance", Since: since}
-	one := needConversationCards([]needs.Item{conv})
-	require.Len(t, one, 1)
-	require.Equal(t, attnCard{Kind: needConversations, Sev: "warn", Icon: "message-square", Count: 1, ID: "01C",
-		Title: "1 board conversation requested",
-		Sub:   "into example-finance · asked 3m ago · open or deny it on its page",
-		Href:  "/console/board/conversations/01C"}, one[0])
-	two := needConversationCards([]needs.Item{conv, conv})
-	require.Equal(t, 2, two[0].Count)
-	require.Equal(t, "/console/board", two[0].Href)
-	require.Empty(t, needConversationCards(nil))
-
-	dev := needDeviceCards([]needs.Item{{Kind: needs.Device, Thing: "01D", Title: "example-laptop"}, {Kind: needs.Device, Thing: "01E", Title: "example-desk"}})
-	require.Equal(t, []attnCard{{Kind: needDevices, Sev: "warn", Icon: "link", Count: 2,
-		Title: "2 devices wait for your approval",
-		Sub:   "example-laptop and example-desk · approve with your passkey, or deny, on Devices",
-		Href:  "/console/devices"}}, dev)
-	require.Empty(t, needDeviceCards(nil))
-
-	for _, kind := range []string{needConversations, needDevices} {
-		require.Equal(t, laneTend, needLane(kind), "%s is a line, not a counted card", kind)
-		_, counted := needBadges[kind]
-		require.False(t, counted, "%s has no badge", kind)
-		_, tended := needTendBadges[kind]
-		require.False(t, tended, kind)
+	rows := homeRows([]needs.Item{
+		{ID: needs.ItemID(needs.Conversation, "01C"), Kind: needs.Conversation, Thing: "01C", Project: "example-finance", Since: since},
+		{ID: needs.ItemID(needs.Device, "01D"), Kind: needs.Device, Thing: "01D", Title: "example-laptop", Since: since.Add(time.Minute)},
+	})
+	require.Len(t, rows, 2)
+	require.Equal(t, "A conversation into example-finance", rows[0].Title)
+	require.Equal(t, "example-laptop", rows[1].Title)
+	for _, row := range rows {
+		require.Equal(t, homeLaneWaiting, homeKinds[row.Kind].Lane)
+		require.True(t, row.NotCounted, row.Kind)
+		require.False(t, row.Blocking, row.Kind)
+		_, counted := needBadges[row.Kind]
+		require.False(t, counted, "%s has no badge", row.Kind)
+		_, tended := needTendBadges[row.Kind]
+		require.False(t, tended, row.Kind)
 	}
-	n, _ := needsTotal([]attnCard{one[0], dev[0]})
-	require.Zero(t, n, "neither is in the head")
 	for _, sc := range screens {
 		if sc.ID == "board" {
 			require.Empty(t, sc.Badge, "the Board keeps no badge")
@@ -318,7 +286,7 @@ func TestNiMap_EveryKindHasAScreen(t *testing.T) {
 		for _, kind := range needs.Kinds {
 			it := needs.Item{Kind: kind, Thing: "01THING", Project: "example-ops", Decisions: needs.DecisionsFor(kind, "", tier),
 				Evidence: []needs.Fact{{Name: "plan", Value: "storage"}}}
-			require.NotEqual(t, "/console/", needScreen(it), "%s has a screen of its own", kind)
+			require.NotEqual(t, homePath, needScreen(it), "%s has a screen of its own", kind)
 			for _, d := range it.Decisions {
 				post := needPost(it, d.Name)
 				if d.Proof == needs.ProofPasskey {
@@ -330,7 +298,7 @@ func TestNiMap_EveryKindHasAScreen(t *testing.T) {
 			}
 		}
 	}
-	require.Equal(t, "/console/", needScreen(needs.Item{Kind: "no-such-kind"}))
+	require.Equal(t, homePath, needScreen(needs.Item{Kind: "no-such-kind"}))
 }
 
 // No query per item: the list takes the same statements for three gates,
@@ -442,8 +410,7 @@ func TestNiList_ALockedProjectIsAbsent(t *testing.T) {
 
 	// The count the sidebar draws for the same request agrees.
 	_, body := lc.get(t, "/console/", "")
-	number, _, _ := ncHead(t, body)
-	require.Equal(t, "1", number)
+	require.Equal(t, 1, ncHead(t, body))
 }
 
 // niAgent dresses a request as a process an agent started, on the peer_auth

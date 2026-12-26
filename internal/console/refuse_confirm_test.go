@@ -66,9 +66,7 @@ func TestRefuseHold_HeldEntryShowsTheTriggersChange(t *testing.T) {
 		"the diff shows the trigger releasing replaces")
 	require.Contains(t, data.Pending[0].Diff, heldDiffLine{Op: "add", Text: `      command: \bmake\s+install\b`})
 	require.Contains(t, data.Pending[0].Diff, heldDiffLine{Op: "add", Text: `      message: run make build instead`})
-	need := f.cs.needHeldWrites(ctx)
-	require.Len(t, need, 1)
-	require.Equal(t, 1, need[0].Count, "it waits on the owner as any held write does")
+	require.Len(t, ndOf(ndRead(t, f.mux), needHeld), 1, "it waits on the owner as any held write does")
 
 	rr := postForm(f.mux, "/console/held/"+h.ID+"/release", "")
 	require.Equal(t, http.StatusSeeOther, rr.Code)

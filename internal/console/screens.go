@@ -34,6 +34,9 @@ type screen struct {
 	Icon string
 	// Href is where the screen lives.
 	Href string
+	// Items is where the screen's items live when that is not below Href:
+	// Home's, whose own address every console path begins with.
+	Items string
 	// Group is the sidebar section heading; empty for the entries pinned below
 	// the groups (Settings) and for screens with no nav row.
 	Group string
@@ -82,12 +85,12 @@ const (
 	// drawn as a pill while it is non-zero and not at all at zero. Any queue
 	// the sidebar shows lights the collapsed rail's dot on its entry and the
 	// phone bar's menu button (navSections.Waiting). A queue counts kinds of
-	// the needs model's needBadges, the ones the Overview's head counts.
+	// the needs model's needBadges, the ones Home's head counts.
 	badgeQueue badgeKind = "queue"
 	// badgeTend is housekeeping the owner tends when there is time (the
 	// gardener's proposals, the mishaps to review): its own size on its own
 	// row, drawn quietly while it is non-zero and not at all at zero. It is
-	// never an attention mark and never part of the Overview's count
+	// never an attention mark and never part of Home's count
 	// (needTendBadges).
 	badgeTend badgeKind = "tend"
 	// badgePulse is a live reading (the agents live now): drawn quietly at
@@ -112,9 +115,13 @@ const (
 
 // screens is the ordered registry: the sidebar order at every level.
 var screens = []screen{
-	{ID: "overview", Label: "Overview", Icon: "layout-dashboard", Href: "/console/", Group: groupLive, Key: "o",
-		Purpose: "The check-in page: what needs you, the work in motion and who is doing it. Below that, whether stored knowledge reaches your agents, and what just happened.",
-		Doc:     "reference/console#overview", Words: []string{"waits on you", "claim lapsed", "Gate", "Session", "reached"},
+	// Home (inbox.go): the console's first screen, everything that waits on
+	// the owner, decided in place. The same screen at every level. It has no
+	// badge: its count is the queues' badges added up, and they are on the
+	// rows below it.
+	{ID: homeScreenID, Label: "Home", Icon: "inbox", Href: homePath, Items: homeItemsPath, Group: groupLive, Key: "o",
+		Purpose: "Everything that waits on you, one item a row: read what it asks, then decide it here. Loose ends and housekeeping follow, and what you decided last.",
+		Doc:     "reference/console#home", Words: []string{"waits on you", "Gate", "Held write", "Claim", "claim lapsed"},
 		Min: levelBasic, NavRow: true},
 	{ID: "now", Label: "Now", Icon: "radar", Href: "/console/now", Group: groupLive, Key: "n",
 		Purpose: "Every live agent across every project, with the claims it holds. Around them: what they just produced, the loose ends nobody is carrying, and the work ready to pick up next.",
@@ -124,8 +131,8 @@ var screens = []screen{
 		Purpose: "A live stream of prompts, tool calls, context reaching agents, session changes and plan activity. The newest arrives at the top.",
 		Doc:     "reference/console#interactions", Words: []string{"Session", "reached", "asked for"},
 		Min: levelAdvanced, NavRow: true},
-	// The Mishaps screen (mishaps.go): Basic, like the Overview's mishap
-	// line, with the size of what there is to tend: the reports since the
+	// The Mishaps screen (mishaps.go): Basic, like Home's mishap line,
+	// with the size of what there is to tend: the reports since the
 	// owner last marked them reviewed -- the line's own count
 	// (unreviewedMishaps). No agent waits on a review.
 	{ID: "mishaps", Label: "Mishaps", Icon: "triangle-alert", Href: mishapsPath, Group: groupLive, Key: "f",
@@ -184,6 +191,13 @@ var screens = []screen{
 		Purpose: "Long-form work kept for later: research, meeting context, plans and other artifacts.",
 		Doc:     "reference/console#notes", Words: []string{"Note", "Memory", "Plan"},
 		Min: levelBasic, NavRow: true, Scope: "notes"},
+	// The Knowledge sky (sky_page.go): the vitals and the star chart. Basic,
+	// because the chart was on the first screen at every level; the vitals
+	// are gated in the page (surfaces).
+	{ID: skyScreenID, Label: "Knowledge sky", Icon: "sparkles", Href: skyPath, Group: groupKnowledge, Key: "q",
+		Purpose: "Whether stored knowledge reaches your agents: every active memory as a star, placed by when it last reached one. The higher levels add how much reached them and what sessions kept, over a window you choose.",
+		Doc:     "reference/console#knowledge-sky", Words: []string{"Memory", "Kind", "reached", "reach", "asked for", "kept"},
+		Min: levelBasic, NavRow: true},
 	{ID: "retrieval", Label: "Retrieval", Icon: "brain", Href: "/console/retrieval", Group: groupKnowledge, Key: "r",
 		Purpose: "Which knowledge reached agent sessions, what that context cost, and which of it is going quiet.",
 		Doc:     "reference/console#retrieval", Words: []string{"reached", "reach", "asked for", "Briefing", "Recall"},
@@ -220,13 +234,6 @@ var screens = []screen{
 		Doc:     "reference/console#settings", Words: []string{"Briefing", "Backup", "Gardener"},
 		Min: levelBasic, NavRow: true, Class: "nav-settings"},
 	// Real pages with no sidebar row.
-	// Home (inbox.go): everything that waits on the owner, decided in place.
-	// It has no row yet: the Overview's Needs you and the palette lead to it
-	// until step I5 makes it the console's first screen.
-	{ID: homeScreenID, Label: "Home", Icon: "inbox", Href: homePath,
-		Purpose: "Everything that waits on you, one item a row: read what it asks, then decide it here. Loose ends and housekeeping follow, and what you decided last.",
-		Doc:     "reference/console#home", Words: []string{"Gate", "Held write", "Claim"},
-		Min: levelBasic},
 	{ID: "search", Label: "Search", Icon: "search", Href: "/console/search",
 		Purpose: "Everything the console can link to, in one query, with every filter and sort.",
 		Doc:     "reference/console#search", Words: []string{"Recall", "Memory", "Note"},
@@ -301,8 +308,8 @@ func beforeTail(visible, extra []screen) []screen {
 // waits for the owner, the Warrants screen, the
 // Families screen (familiesNav says when), the Devices screen on a server
 // that pairs devices, and the access screens while a project is locked or
-// read grants are on. The sidebar is drawn from it (withChrome), and the
-// Overview offers a link only into a screen on it (linkOffer).
+// read grants are on. The sidebar is drawn from it (withChrome), and Home
+// and the Knowledge sky offer a link only into a screen on it (linkOffer).
 func (s *Service) offeredScreens(ctx context.Context, feats config.Features, lvl level) []screen {
 	visible := s.withWaitingLocks(ctx, s.withProposalScreen(visibleScreens(feats, lvl), feats, lvl), feats, lvl)
 	work := withWarrantsScreen(visible, s.warrantsOn(feats))
@@ -314,7 +321,7 @@ func (s *Service) offeredScreens(ctx context.Context, feats config.Features, lvl
 // withWaitingLocks offers Repo locks below its level, at its registry place,
 // while a declaration waits for the owner: an agent is stopped until it is
 // approved, so the owner reaches it at every level, and the badge that counts
-// it is there for the Overview's head and the tab to agree with. At any other
+// it is there for Home's head and the tab to agree with. At any other
 // time, and at a level that shows the screen anyway, it is visible itself.
 // A failed read costs the row, never the page.
 func (s *Service) withWaitingLocks(ctx context.Context, visible []screen, feats config.Features, lvl level) []screen {
@@ -352,7 +359,13 @@ type linkOffer struct {
 
 // linkOfferFor is the request's linkOffer.
 func (s *Service) linkOfferFor(ctx context.Context) linkOffer {
-	lvl := s.consoleLevel(ctx).Level
+	return s.linkOfferAt(ctx, s.consoleLevel(ctx).Level)
+}
+
+// linkOfferAt is the linkOffer of a console at lvl. A JSON answer that names
+// an address takes the highest level's: levels hide, and never change what a
+// client reads.
+func (s *Service) linkOfferAt(ctx context.Context, lvl level) linkOffer {
 	return linkOffer{visible: s.offeredScreens(ctx, s.effectiveFeatures(ctx), lvl), lvl: lvl}
 }
 
@@ -556,7 +569,8 @@ type surface struct {
 	Where string
 	// Template is the file whose gate hides it (the guard's key).
 	Template string
-	// Label is the owner-facing phrase, read after Where: "Overview: the vitals".
+	// Label is the owner-facing phrase, read after Where: "Knowledge sky: the
+	// vitals".
 	Label string
 	// Min is the lowest level that shows it.
 	Min level
@@ -564,9 +578,6 @@ type surface struct {
 
 // surfaces is the in-page gate registry, grouped by page in sidebar order.
 var surfaces = []surface{
-	{Where: "Overview", Template: "overview.html", Label: "the observation window", Min: levelStandard},
-	{Where: "Overview", Template: "overview.html", Label: "the vitals", Min: levelStandard},
-	{Where: "Overview", Template: "overview.html", Label: "the projects table and the knowledge rail", Min: levelStandard},
 	{Where: "Projects", Template: "projects.html", Label: "reach, the Reach sort and the Reach window", Min: levelStandard},
 	{Where: "Projects", Template: "projects.html", Label: "the links to the Context screen", Min: levelAdvanced},
 	{Where: "Sessions", Template: "sessions.html", Label: "the Kept filter", Min: levelStandard},
@@ -575,6 +586,9 @@ var surfaces = []surface{
 	{Where: "Memories", Template: "memories.html", Label: "the Reach and Asked for sorts", Min: levelStandard},
 	{Where: "Memories", Template: "memories.html", Label: "the Never reached filter", Min: levelStandard},
 	{Where: "Memories", Template: "memories.html", Label: "the asked-for score in the reader", Min: levelStandard},
+	{Where: "Knowledge sky", Template: "sky.html", Label: "the observation window", Min: levelStandard},
+	{Where: "Knowledge sky", Template: "sky.html", Label: "the vitals", Min: levelStandard},
+	{Where: "Knowledge sky", Template: "sky.html", Label: "the memories that reached agents most", Min: levelStandard},
 	{Where: "Gardener", Template: "gardener.html", Label: "the Type and Source filters", Min: levelStandard},
 	{Where: "Gardener", Template: "gardener.html", Label: "the Hidden forever list", Min: levelStandard},
 	{Where: "Gardener", Template: "gardener.html", Label: "Retarget on a proposal", Min: levelStandard},

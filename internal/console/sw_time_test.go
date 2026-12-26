@@ -21,8 +21,8 @@ import (
 // swTimeTemplates are the templates this sweep converted (memories.html and
 // notes.html are the item page's, tasks' the task screens').
 var swTimeTemplates = []string{
-	"gardener", "held", "labs", "mishaps", "overview", "peek_memory", "peek_note", "peek_project",
-	"peek_session", "peek_trial", "retrieval", "session", "sessions", "settings", "settings_backups", "trials",
+	"gardener", "held", "home_shared", "inbox", "labs", "mishaps", "peek_memory", "peek_note", "peek_project",
+	"peek_session", "peek_trial", "retrieval", "session", "sessions", "settings", "settings_backups", "sky", "trials",
 }
 
 func TestSwTimeTitlesAreLocal(t *testing.T) {

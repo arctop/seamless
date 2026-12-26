@@ -59,6 +59,8 @@
   }
   document.addEventListener('focusin', syncKeyHint);
   document.addEventListener('focusout', function () { setTimeout(syncKeyHint, 0); });
+  // Where the reader's items live (data-base). Where the pane at rest has an
+  // address outside it (Home's briefing at /console/), data-rest names it.
   function basePath() {
     var el = readerEl();
     return el ? el.getAttribute('data-base') || '' : '';
@@ -269,7 +271,7 @@
     // the shared navigation client owns it. Reader-only history stays cheap.
     if (window.SeamConsole && window.SeamConsole.needsView(location.href)) return;
     var base = basePath();
-    if (base && location.pathname.indexOf(base) === 0) load(location.pathname + location.search, false);
+    if (base && (location.pathname.indexOf(base) === 0 || location.pathname === readerEl().getAttribute('data-rest'))) load(location.pathname + location.search, false);
   });
 
   // An action posted from a list lands on its row's #anchor (navigation.js
@@ -300,10 +302,10 @@
   // falls to the body. So a focus that fell goes, in this order: on a screen
   // with a rail, to the row the reader now shows; to the decided row's own
   // place, where the row is still there; to the row that took its place in
-  // its list (the next gate, the next card: keptPlace); to the row the
+  // its list (the next gate: keptPlace); to the row the
   // landing names; to the page. A form that saves at once keeps shell.js's
   // rule, and the reading panel posts its own forms (panel.js).
-  var ROW = '[data-row], [data-work-row], [data-need]';
+  var ROW = '[data-row], [data-work-row]';
   var FOCUS = '[data-row][tabindex], a[data-list-row], a[href], summary, button:not([disabled]), input:not([type="hidden"]):not([disabled])';
   var decided = null;     // where the decision in flight was posted from
   var keptPlace = false;

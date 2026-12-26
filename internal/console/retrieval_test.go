@@ -276,11 +276,10 @@ func stRecord(t *testing.T, db *sql.DB, m core.Memory, at time.Time, read bool) 
 	require.NoError(t, err)
 }
 
-// stOverview is the part of the Overview's JSON answer about staleness.
-type stOverview struct {
+// stSky is the part of the Knowledge sky's JSON answer about staleness.
+type stSky struct {
 	StaleDays   int
 	StaleUnseen int
-	Attention   []attnCard
 }
 
 var stChipRe = regexp.MustCompile(`<span class="mv2-fact-hi"(?: data-tone="(\w+)")? title="[^"]*">([^<]*)<span>since reached</span>`)
@@ -294,9 +293,9 @@ func stChipTone(t *testing.T, mux *http.ServeMux, id string) (age, tone string) 
 }
 
 // "Stale" means one thing: the configured gardener.staleness_days. Retrieval's
-// list and its label, the Overview's count and its labels, the knowledge sky's
-// stale ring and the memory reader's chip all follow the setting, and the
-// card counts exactly the rows the list shows.
+// list and its label, Home's line, the Knowledge sky's readout and stale ring
+// and the memory reader's chip all follow the setting, and each count is
+// exactly the rows the list shows.
 func TestStStaleness_FollowsTheConfiguredHorizon(t *testing.T) {
 	now := time.Now().UTC()
 	daysAgo := func(n int) time.Time { return now.AddDate(0, 0, -n) }
@@ -340,24 +339,18 @@ func TestStStaleness_FollowsTheConfiguredHorizon(t *testing.T) {
 			page := getHTMLBody(t, mux, "/console/retrieval")
 			require.Contains(t, page, fmt.Sprintf("stale = not updated, not read and reached no agent in %dd</span>", tc.days))
 
-			var ov stOverview
-			getJSON(t, mux, "/console/?format=json", &ov)
-			require.Equal(t, tc.days, ov.StaleDays)
-			require.Equal(t, len(tc.stale), ov.StaleUnseen, "the card counts the rows Retrieval lists")
-			var card *attnCard
-			for i := range ov.Attention {
-				if ov.Attention[i].Icon == "timer" {
-					card = &ov.Attention[i]
-				}
-			}
-			require.NotNil(t, card)
-			require.Equal(t, plural(len(tc.stale), "memory going stale", "memories going stale"), card.Title)
-			require.Equal(t, fmt.Sprintf("not updated, not read and reached no agent in %dd · consider retiring", tc.days), card.Sub)
+			var sk stSky
+			getJSON(t, mux, skyPath+"?format=json", &sk)
+			require.Equal(t, tc.days, sk.StaleDays)
+			require.Equal(t, len(tc.stale), sk.StaleUnseen, "the count is the rows Retrieval lists")
+			line := ndLine(t, ndRead(t, mux), needStale)
+			require.Equal(t, plural(len(tc.stale), "memory going stale", "memories going stale"), line.Title)
+			require.Equal(t, fmt.Sprintf("not updated, not read and reached no agent in %dd · consider retiring", tc.days), line.Sub)
 
-			home := getHTMLBody(t, mux, "/console/")
-			require.Contains(t, home, fmt.Sprintf("<strong>%d</strong> going stale</span><small>not updated, not read and reached no agent in %d days</small>",
+			sky := getHTMLBody(t, mux, skyPath+"?chart=1")
+			require.Contains(t, sky, fmt.Sprintf("<strong>%d</strong> going stale</span><small>not updated, not read and reached no agent in %d days</small>",
 				len(tc.stale), tc.days), "the sky's readout")
-			require.Contains(t, home, fmt.Sprintf("Over %d days ago", tc.days), "the sky's stale ring")
+			require.Contains(t, sky, fmt.Sprintf("Over %d days ago", tc.days), "the sky's stale ring")
 
 			for name, tone := range tc.chipTones {
 				_, got := stChipTone(t, mux, byName[name].ID)
@@ -373,9 +366,9 @@ func TestStStaleness_UnsetFallsBackToTheDefault(t *testing.T) {
 	var ret retrievalData
 	getJSON(t, mux, "/console/retrieval?format=json", &ret)
 	require.Equal(t, config.Defaults().Gardener.StalenessDays, ret.StaleDays)
-	var ov stOverview
-	getJSON(t, mux, "/console/?format=json", &ov)
-	require.Equal(t, config.Defaults().Gardener.StalenessDays, ov.StaleDays)
+	var sk stSky
+	getJSON(t, mux, skyPath+"?format=json", &sk)
+	require.Equal(t, config.Defaults().Gardener.StalenessDays, sk.StaleDays)
 }
 
 // A stale or dead-weight row links to its memory and, when the gardener
@@ -461,7 +454,7 @@ func TestStProposalMemoryIDs_ByKind(t *testing.T) {
 }
 
 // Under a lock, a locked project's stale memories are absent from Retrieval's
-// list and from the Overview's count, read through the request's handle, and
+// list and from the counts of Home and the Knowledge sky, read through the request's handle, and
 // a proposal naming one of them links nothing.
 func TestStStaleness_LockedProjectIsAbsent(t *testing.T) {
 	const locked = "example-finance"
@@ -477,10 +470,12 @@ func TestStStaleness_LockedProjectIsAbsent(t *testing.T) {
 	getJSON(t, mux, "/console/retrieval?format=json", &ret)
 	require.Len(t, ret.Stale, 1)
 	require.Equal(t, shown.ID, ret.Stale[0].ID)
-	var ov stOverview
-	getJSON(t, mux, "/console/?format=json", &ov)
-	require.Equal(t, 1, ov.StaleUnseen)
-	for _, path := range []string{"/console/retrieval", "/console/retrieval?format=json", "/console/", "/console/?format=json"} {
+	var sk stSky
+	getJSON(t, mux, skyPath+"?format=json", &sk)
+	require.Equal(t, 1, sk.StaleUnseen)
+	require.Equal(t, "1 memory going stale", ndLine(t, ndRead(t, mux), needStale).Title)
+	for _, path := range []string{"/console/retrieval", "/console/retrieval?format=json", homePath, homePath + "?format=json",
+		skyPath, skyPath + "?chart=1", skyPath + "?part=chart", skyPath + "?format=json"} {
 		body := getHTMLBody(t, mux, path)
 		for _, absent := range []string{hidden.ID, hidden.Name, p.ID} {
 			require.NotContains(t, body, absent, "%s names the locked project's %s", path, absent)

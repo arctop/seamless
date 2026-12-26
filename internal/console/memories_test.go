@@ -140,7 +140,7 @@ func TestMemoriesPage_DefaultSortIsRecentWithinKind(t *testing.T) {
 	})
 }
 
-func TestSurfacedStaleness_ThresholdsMatchTheOverviewBucket(t *testing.T) {
+func TestSurfacedStaleness_ThresholdsMatchTheStaleBucket(t *testing.T) {
 	now := time.Date(2026, 8, 1, 12, 0, 0, 0, time.UTC)
 	old := now.AddDate(0, 0, -200)
 	at := func(d time.Duration) *time.Time { v := now.Add(d); return &v }

@@ -324,8 +324,8 @@
   }
 
   // Stream severity -- mirrors evtSev/rowSev in internal/console/atoms.go, so a
-  // live row is coded exactly like the same event on the session trace and the
-  // Overview ledger. Four classes only: the left edge is scanned, not read.
+  // live row is coded exactly like the same event on the session trace and
+  // Now's wire. Four classes only: the left edge is scanned, not read.
   function rowSev(kind, isError) {
     if (isError) return 'danger';
     if (kind === 'agent.mishap' || kind === 'hook.error' || kind === 'update.failed') return 'danger';

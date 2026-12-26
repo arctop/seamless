@@ -4,12 +4,11 @@ package console
 // the one model of what waits on the owner, and it names things and
 // decisions, never an address. This file is where the console reads it
 // (needsModel, through the request's handle), maps an item to its screen
-// (needScreen) and a decision to the route that settles it (needPost), draws
-// the kinds that had no card as cards, and answers the list and one item as
+// (needScreen) and a decision to the route that settles it (needPost), and
+// answers the list and one item as
 // JSON (GET /console/needs, GET /console/needs/{id}).
 
 import (
-	"cmp"
 	"context"
 	"net/http"
 	"net/url"
@@ -24,14 +23,6 @@ import (
 	"github.com/arctop/seamless/internal/features"
 	"github.com/arctop/seamless/internal/needs"
 	"github.com/arctop/seamless/internal/store"
-)
-
-// The kinds the strip draws that are requests with a decision and are not
-// counted: no sidebar badge counts them (the Board keeps none), so they are
-// lines under To tend and never in the head.
-const (
-	needConversations = needs.Conversation
-	needDevices       = needs.Device
 )
 
 // needsPath is where the list is read as JSON; one item is at
@@ -67,8 +58,8 @@ func (s *Service) needsSources(ctx context.Context, reviews bool) needs.Sources 
 	return src
 }
 
-// needsModel reads the model for this request. The Overview leaves the
-// reviews to its own lines (reviews false); the JSON list asks for them.
+// needsModel reads the model for this request. Home leaves the reviews to its
+// own lines (reviews false); the JSON list asks for them.
 func (s *Service) needsModel(ctx context.Context, now time.Time, reviews bool) needs.Result {
 	return s.needsReaderFor(ctx, now, reviews).List(ctx, s.needsSources(ctx, reviews))
 }
@@ -200,7 +191,7 @@ func needScreen(it needs.Item) string {
 	case needs.Proposals:
 		return "/console/gardener"
 	}
-	return "/console/"
+	return homePath
 }
 
 // needPost is the route one POST settles a decision on, "" for a decision
@@ -244,101 +235,6 @@ func needPost(it needs.Item, decision string) string {
 		return "/console/mishaps/reviewed"
 	}
 	return ""
-}
-
-// needProposedCards is the Overview's card for the proposed tasks waiting
-// for the owner's approval, while family fences are on: the Tasks badge
-// counts the same rows (navCounts). Approving one is read first, so the card
-// links to the one plan they sit in (its proposals panel), or else to the
-// Tasks list's Waiting for your approval.
-func needProposedCards(items []needs.Item) []attnCard {
-	if len(items) == 0 {
-		return nil
-	}
-	type planAt struct{ project, plan string }
-	var (
-		plansIn []planAt
-		names   []string
-	)
-	for _, it := range items {
-		pa := planAt{it.Project, it.Value("plan")}
-		if !slices.Contains(plansIn, pa) {
-			plansIn = append(plansIn, pa)
-		}
-		name := "a task outside a plan"
-		if pa.plan != "" {
-			name = "plan:" + pa.plan
-		}
-		if !slices.Contains(names, name) {
-			names = append(names, name)
-		}
-	}
-	card := attnCard{
-		Kind: needStepApproval, Sev: "warn", Icon: "list-checks", Count: len(items), Blocking: true,
-		Title: plural(len(items), "proposed task waits for your approval", "proposed tasks wait for your approval"),
-		Sub:   "in " + approval.JoinAnd(names),
-		Href:  "/console/tasks#" + taskGroupID(taskGroupProposed),
-	}
-	if len(plansIn) == 1 && plansIn[0].plan != "" {
-		card.Href = planHref(plansIn[0].project, plansIn[0].plan) + "#proposals"
-	}
-	return []attnCard{card}
-}
-
-// needWarrantCards is the Overview's card for the n warrants waiting for the
-// owner's signature, while the Warrants screen is offered: the sidebar's
-// Warrants badge counts the same read through the same handle. Signing is a
-// ceremony on a warrant's (or a batch's) own page, so the card links to the
-// queue's waiting group and acts on nothing.
-func needWarrantCards(n int) []attnCard {
-	if n == 0 {
-		return nil
-	}
-	return []attnCard{{
-		Kind: needWarrantSignature, Sev: "warn", Icon: "shield-check", Count: n, Blocking: true,
-		Title: plural(n, "warrant waits for your signature", "warrants wait for your signature"),
-		Sub:   "an executor acts only once you sign · or decline it",
-		Href:  warrantsPath + "#awaiting",
-	}}
-}
-
-// needConversationCards is the board conversations requested across a fence:
-// each is a request the owner opens or denies on its own page, with a
-// passkey over the choices made. It is a line of its own and no count of
-// board messages: the Board keeps no badge.
-func needConversationCards(items []needs.Item) []attnCard {
-	if len(items) == 0 {
-		return nil
-	}
-	card := attnCard{
-		Kind: needConversations, Sev: "warn", Icon: "message-square", Count: len(items),
-		Title: plural(len(items), "board conversation requested", "board conversations requested"),
-		Sub:   "an agent asks to talk across a fence · open or deny each on its page",
-		Href:  "/console/board",
-	}
-	if len(items) == 1 {
-		card.ID, card.Href = items[0].Thing, needScreen(items[0])
-		card.Sub = "into " + cmp.Or(items[0].Project, "the global scope") + " · asked " + agoPhrase(items[0].Since) + " · open or deny it on its page"
-	}
-	return []attnCard{card}
-}
-
-// needDeviceCards is the device pairings waiting for the owner's passkey: a
-// pairing inside its window, or a relay approved in place.
-func needDeviceCards(items []needs.Item) []attnCard {
-	if len(items) == 0 {
-		return nil
-	}
-	var names []string
-	for _, it := range items {
-		names = append(names, it.Title)
-	}
-	return []attnCard{{
-		Kind: needDevices, Sev: "warn", Icon: devicesScreen.Icon, Count: len(items),
-		Title: plural(len(items), "device waits for your approval", "devices wait for your approval"),
-		Sub:   approval.JoinAnd(names) + " · approve with your passkey, or deny, on Devices",
-		Href:  devicesScreen.Href,
-	}}
 }
 
 // needItemJSON is an item as this console answers it: the model's item, the
@@ -393,11 +289,11 @@ func (s *Service) needsItems(r *http.Request) []needs.Item {
 }
 
 // needsList is GET /console/needs: everything that waits on the owner, as
-// items, in JSON. A browser that asks for a page is sent to the Overview's
-// strip, which draws the same model.
+// items, in JSON. A browser that asks for a page is sent to Home, which draws
+// the same model.
 func (s *Service) needsList(w http.ResponseWriter, r *http.Request) {
 	if !wantsJSON(r) {
-		http.Redirect(w, r, "/console/#"+needsAnchor, http.StatusSeeOther)
+		http.Redirect(w, r, homePath, http.StatusSeeOther)
 		return
 	}
 	out := needsListJSON{Items: []needItemJSON{}}

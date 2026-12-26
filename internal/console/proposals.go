@@ -47,7 +47,7 @@ const approveAction = "/console/tasks/approve"
 // passkey: the owner's confirm (today's loosen proof, R1).
 const proofConfirm = "confirm"
 
-// needStepApproval is the Overview's item kind for the proposed steps
+// needStepApproval is Home's item kind for the proposed steps
 // waiting for the owner's approval (needs.go's kinds); the Plans badge counts
 // it beside the plans awaiting approval.
 const needStepApproval = "step-approval"

@@ -106,7 +106,7 @@ var staticFiles = withScreenStyles(withPageScripts(staticSet{
 	"build.js":        newStaticFile(jsType, buildJS),
 	"shell.js":        newStaticFile(jsType, shellJS),
 	"panel.js":        newStaticFile(jsType, panelJS),
-	// One page's script each: the Overview's knowledge sky, the System
+	// One page's script each: the Knowledge sky, the System
 	// page's orrery, the Privacy page, Settings > Backups, the Diary and
 	// the Board.
 	"sky.js":     newStaticFile(jsType, skyJS),

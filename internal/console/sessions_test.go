@@ -254,7 +254,7 @@ func TestSessionsPage_DayFilter(t *testing.T) {
 	require.Equal(t, `invalid day "bogus": expected YYYY-MM-DD`, e.Error)
 }
 
-// The ?retained filter (the Overview's Knowledge continuity vital links here
+// The ?retained filter (the Knowledge sky's Knowledge kept vital links here
 // with retained=no) applies GetSessionCoverage's covered-ness test row by row:
 // a session kept knowledge when it has non-empty findings or wrote a
 // memory, note, or trial. A present-but-uninterpretable value is a loud 400.
@@ -356,9 +356,10 @@ func TestSessionDetail_ClaimedTaskAndMemories(t *testing.T) {
 	require.Contains(t, body, "Memories written")
 }
 
-// TestOverview_ProjectsAtAGlance covers the projects-at-a-glance table: strict
-// per-slug rows sorted by recent activity, from the batched board query.
-func TestOverview_ProjectsAtAGlance(t *testing.T) {
+// TestSessions_LiveIsNotRawStatus: a session that is active in status and
+// idle past the threshold is a session and never a live one, on the project
+// board's rows, in its total, on Now and in the sidebar's pulse.
+func TestSessions_LiveIsNotRawStatus(t *testing.T) {
 	db, mux := newConsole(t)
 	ctx := context.Background()
 	now := time.Now().UTC()
@@ -378,21 +379,24 @@ func TestOverview_ProjectsAtAGlance(t *testing.T) {
 		CreatedAt: now, UpdatedAt: now,
 	}))
 	// Active but idle (last updated beyond SessionIdleTTL, not yet reaped): still
-	// a session, never live -- on the glance rows or the headline count.
+	// a session, never live.
 	require.NoError(t, store.CreateSession(ctx, db, core.Session{
 		ID: mustID(t), Name: "cc/i", ProjectSlug: "older", Status: core.SessionActive,
 		CreatedAt: now.Add(-2 * core.SessionIdleTTL), UpdatedAt: now.Add(-2 * core.SessionIdleTTL),
 	}))
 
-	var data overviewData
-	getJSON(t, mux, "/console/?format=json", &data)
-	require.Len(t, data.Projects, 2)
-	require.Equal(t, "newer", data.Projects[0].Slug, "most recently active project first")
-	require.Equal(t, "older", data.Projects[1].Slug)
-	require.Equal(t, 1, data.Projects[0].Live, "the active session counts as live")
-	require.Equal(t, 0, data.Projects[1].Live, "an idle active session is not live")
-	require.Equal(t, 1, data.SessActive, "the headline counts live sessions, not raw active status")
-	require.Equal(t, 3, data.SessTotal)
+	var board projectsData
+	getJSON(t, mux, "/console/projects?group=flat&format=json", &board)
+	working := map[string]int{}
+	for _, row := range board.Flat {
+		working[row.Slug] = row.Working
+	}
+	require.Equal(t, map[string]int{"newer": 1, "older": 0}, working, "an idle active session is not live")
+	require.Equal(t, 1, board.Working)
+	require.Equal(t, 1, sbBadges(t, sbPage(t, mux, homePath))["/console/now"].Count, "the pulse counts live sessions, not raw active status")
+	var sky skyPageData
+	getJSON(t, mux, "/console/sky?format=json", &sky)
+	require.Equal(t, 3, sky.SessTotal)
 }
 
 // A shared daemon serves several machines, so "which machine did this run on"

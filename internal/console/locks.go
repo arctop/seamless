@@ -328,7 +328,7 @@ func (s *Service) lkDecided(w http.ResponseWriter, r *http.Request, l core.RepoL
 		writeJSON(w, http.StatusOK, out)
 		return
 	}
-	// A form that names a next (the Overview's inline Approve) goes back there
+	// A form that names a next (Home's Approve) goes back there
 	// with the notice; without one, Locks, as always (ownerNext).
 	http.Redirect(w, r, ownerNext(r.PostFormValue("next"), "/console/locks?notice="+url.QueryEscape(notice), "notice", notice), http.StatusSeeOther)
 }

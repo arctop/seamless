@@ -26,7 +26,7 @@ Plans:
 - app-ship -- awaiting approval: Ship zephyr (presented, 1h)
 (steps: tasks_ready plan=<slug>; claim: tasks_claim id=<task id> session=<your Seam session>; attach work via the plan:<slug> tag)
 
-NEEDS YOU: 1 plan to approve -- the owner answers at /console/#needs
+NEEDS YOU: 1 plan to approve -- the owner answers at /console/
 
 Conventions (project-local choices):
 - app-conv: zephyr indent with tabs
@@ -78,7 +78,7 @@ Plans:
 - app-ship -- awaiting approval: Ship zephyr (presented, 1h)
 (steps: tasks_ready plan=<slug>; claim: tasks_claim id=<task id> session=<your Seam session>; attach work via the plan:<slug> tag)
 
-NEEDS YOU: 1 plan to approve -- the owner answers at /console/#needs
+NEEDS YOU: 1 plan to approve -- the owner answers at /console/
 
 Conventions (project-local choices):
 - app-conv: zephyr indent with tabs

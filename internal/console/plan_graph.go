@@ -200,7 +200,7 @@ const (
 // the owner can approve, the graph's gates whose who is the owner (in the
 // graph's order, those outside the plan that hold a step of it included), the
 // steps proposed for the owner's approval, and each step in progress whose
-// claim nobody live carries (ownerneeds.Reason, the rule the Overview and the
+// claim nobody live carries (ownerneeds.Reason, the rule Home and the
 // Tasks badge count by, so a step whose own gate is the owner's is said once,
 // as the gate). It is the one list behind two statements: the page's "Waits
 // on you" draws it, and the board puts the plan under Needs you when it is

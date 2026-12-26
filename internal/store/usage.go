@@ -74,7 +74,7 @@ func GetUsageSummary(ctx context.Context, db *sql.DB) (UsageSummary, error) {
 // leaves the event-log aggregates zero -- events by kind, retrieval totals, top
 // utility and the all-time read-after-inject funnel, which replays every
 // injection's payload -- for a caller that renders none of them on every
-// refresh (the console Overview).
+// refresh (the console's Knowledge sky).
 func GetUsageCounts(ctx context.Context, db *sql.DB) (UsageSummary, error) {
 	var u UsageSummary
 

@@ -11,10 +11,10 @@ import (
 	"sync"
 )
 
-// The knowledge sky's side of the live protocol: what an Overview refresh
-// sends a page that already holds a chart.
+// The knowledge sky's side of the live protocol: what a refresh of its page
+// (sky_page.go) sends a page that already holds a chart.
 //
-// The chart is most of the Overview's bytes -- every star carries its facts
+// The chart is most of that page's bytes -- every star carries its facts
 // for the tooltip and the search -- while an event changes a handful of stars,
 // or none. So the daemon keeps the fingerprints of the keyed pieces of the
 // last few charts it drew (skyLedger), a page names the chart it holds (the
@@ -23,9 +23,17 @@ import (
 // the frame layers that changed, the stars that changed or arrived, and a gone
 // stub for each star that left. static/navigation.js applies it, and fetches
 // the whole page instead when the page turns out not to hold that chart.
+//
+// A page that holds the frame, its chart not asked for yet, says so by the
+// name skyWaiting, and is answered with the frame drawn against it: an answer
+// that meets the chart, which arrived meanwhile, does not apply. A page that
+// names nothing gets the frame too, and asks for the chart when it wants it.
+
+// skyWaiting stands for a chart's version on a panel that has none yet.
+const skyWaiting = "none"
 
 // skyHeader carries the version of the chart a page holds on a live or
-// in-place fetch of the Overview. Only those fetches send it (heldSky).
+// in-place fetch of its page. Only those fetches send it (heldSky).
 const skyHeader = "X-Seam-Sky"
 
 // skyLedgerSize is how many charts the ledger remembers. A page whose chart
@@ -165,8 +173,8 @@ type skyMark struct {
 	readout, kinds uint64
 }
 
-// skyLedger remembers the last few charts the Overview drew. One ledger serves
-// every open Overview: an owner's tabs mostly hold the same few versions.
+// skyLedger remembers the last few charts the page drew. One ledger serves
+// every open sky: an owner's tabs mostly hold the same few versions.
 type skyLedger struct {
 	mu    sync.Mutex
 	marks []*skyMark // oldest first

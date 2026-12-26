@@ -201,7 +201,7 @@ func (sc *signinConsole) signinSignIn(t *testing.T, b *signinBrowser, a *passkey
 	return set.Value
 }
 
-// signedIn reports whether a GET of the overview as b is answered as a
+// signedIn reports whether a GET of Home as b is answered as a
 // signed-in browser's.
 func (sc *signinConsole) signedIn(t *testing.T, b *signinBrowser) bool {
 	t.Helper()

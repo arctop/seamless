@@ -15,20 +15,20 @@ import (
 	"github.com/arctop/seamless/warrant"
 )
 
-// WR6: the Overview's item the Warrants badge counts.
+// WR6: the rows of Home the Warrants badge counts.
 
-// wr6Overview reads the Overview's model as JSON.
-func wr6Overview(t *testing.T, r *wrtRig) ndOverview {
+// wr6Home reads Home as JSON.
+func wr6Home(t *testing.T, r *wrtRig) homeData {
 	t.Helper()
-	var ov ndOverview
-	rr := r.do(wrtJSON(wrtBrowser(http.MethodGet, "/console/?format=json", nil)))
+	var d homeData
+	rr := r.do(wrtJSON(wrtBrowser(http.MethodGet, homePath+"?format=json", nil)))
 	require.Equal(t, http.StatusOK, rr.Code, rr.Body.String())
-	require.NoError(t, json.Unmarshal(rr.Body.Bytes(), &ov), rr.Body.String())
-	return ov
+	require.NoError(t, json.Unmarshal(rr.Body.Bytes(), &d), rr.Body.String())
+	return d
 }
 
-// The Warrants badge counts what the Overview's warrant-signature item
-// counts, through one predicate (store.Warrant.AwaitsSignature) and one read:
+// The Warrants badge counts Home's warrant rows,
+// through one predicate (store.Warrant.AwaitsSignature) and one read:
 // the signed tier's requested warrants, not the automatic ones, not one
 // signed, declined or withdrawn, and not a locked project's. Nothing waiting
 // is neither.
@@ -43,19 +43,19 @@ func TestWr6Needs_TheBadgeEqualsTheItem(t *testing.T) {
 		t.Helper()
 		page := r.page("/console/")
 		badge := sbBadges(t, page)["/console/warrants"]
-		cards := wr6Overview(t, r).Attention
+		rows := ndOf(wr6Home(t, r), needWarrantSignature)
 		if want == 0 {
 			require.False(t, badge.Drawn, "a queue badge hides at zero")
-			require.NotContains(t, ndKinds(cards), needWarrantSignature)
+			require.Empty(t, rows)
 			return
 		}
-		card := ndCard(t, cards, needWarrantSignature)
 		require.Equal(t, "queue", badge.Kind)
 		require.Equal(t, want, badge.Count)
-		require.Equal(t, badge.Count, card.Count, "the badge counts what the item counts")
-		require.True(t, card.Blocking, "its requester waits on it")
-		require.Equal(t, warrantsPath+"#awaiting", card.Href)
-		require.Contains(t, page, `data-need="`+needWarrantSignature+`"`)
+		require.Len(t, rows, badge.Count, "the badge counts the rows")
+		for _, row := range rows {
+			require.True(t, row.Blocking, "its requester waits on it")
+			require.Contains(t, page, `id="`+row.Dom+`"`)
+		}
 	}
 	equal(0)
 

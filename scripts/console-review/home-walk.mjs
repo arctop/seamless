@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Home's walk (/console/inbox): the queue decided with keys only, and the
+// Home's walk (/console/): the queue decided with keys only, and the
 // live refresh under it. A batch of steps for shot.mjs, as keys-walk.mjs is:
 // real key presses, and after each a check read from the page.
 //
@@ -34,7 +34,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const HOME = '/console/inbox'; // the bare address: inbox.go's homePath
+const HOME = '/console/'; // the bare address: inbox.go's homePath
 
 function args(argv) {
   const out = {};
@@ -226,7 +226,7 @@ function jobs(out) {
         { eval: 'document.querySelector("nav a[href=\\"/console/tasks\\"]").focus(), "focus in the sidebar"' },
         stash('posts', '(W.s.n = 0, document.addEventListener("submit", () => { W.s.n++; }, true), 0)'),
         { keys: 'a x' },
-        check('refusal: a and x with the focus in the sidebar decide nothing', 'W.s.n === 0 && !W.armed() && SeamKeys.top() === "page" && location.pathname.indexOf("/console/inbox") === 0', 'SeamKeys.top()'),
+        check('refusal: a and x with the focus in the sidebar decide nothing', 'W.s.n === 0 && !W.armed() && SeamKeys.top() === "page" && /^\\/console\\/(inbox\\/.+)?$/.test(location.pathname)', 'SeamKeys.top()'),
         // A row that is not the one read: the key waits for its pane.
         { eval: '(W.rows()[3].focus(), W.ok("refusal: a row that just took the focus is not yet the one read", !W.aimed()))' },
         { key: 'a', after: 50 },

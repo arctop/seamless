@@ -266,9 +266,14 @@ func TestStatic_PagesLinkThisBuildsVersions(t *testing.T) {
 	_, mux := newConsole(t)
 	layout := []string{"favicon.svg", "console.css", "interactions.js", "search.js", "library.js", "scope.js", "charts.js", "navigation.js", "shell.js", "panel.js"}
 
-	req := httptest.NewRequest(http.MethodGet, "/console/", nil)
-	req.Header.Set("Authorization", "Bearer "+testKey)
-	requireVersionedPage(t, mux, "/console/", do(mux, req), append(layout, "sky.js")...)
+	for page, own := range map[string][]string{
+		homePath: {"inbox.js", "screen-home.css"},
+		skyPath:  {"sky.js", "screen-sky.css"},
+	} {
+		req := httptest.NewRequest(http.MethodGet, page, nil)
+		req.Header.Set("Authorization", "Bearer "+testKey)
+		requireVersionedPage(t, mux, page, do(mux, req), slices.Concat(layout, own)...)
+	}
 
 	requireVersionedPage(t, mux, "key login", do(mux, httptest.NewRequest(http.MethodGet, "/console/login", nil)),
 		"favicon.svg", "console.css")

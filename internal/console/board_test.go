@@ -206,14 +206,14 @@ func blCountRows(t *testing.T, db *sql.DB, q string) int {
 }
 
 // A status that asks for the owner raises nothing outside the Board: no
-// sidebar badge and no Overview card. What waits on the owner is a gate on a
-// task, which the Overview and the Tasks badge already count, with the
+// sidebar badge and no row of Home. What waits on the owner is a gate on a
+// task, which Home and the Tasks badge already count, with the
 // action beside it; the status, drawn on the Board, links there.
 func TestBoardAsk_RaisesNoBadgeAndNoCard(t *testing.T) {
 	c := ndNew(t, "basic", bdOn)
 	f := bdSeed(t, c.db)
 	bdPost(t, c.db, bdStatus(store.BoardSender{Session: f.agent, Account: "_example_agent", Project: "example-ops"}, f.reader), 5)
-	for _, kind := range ndKinds(ndRead(t, c.mux).Attention) {
+	for _, kind := range ndKinds(ndRows(ndRead(t, c.mux))) {
 		require.NotContains(t, kind, "board")
 	}
 	require.NotRegexp(t, `href="/console/board"[^>]*>.*?<span class="count"`, regexpNav(getHTMLBody(t, c.mux, "/console/settings")))
@@ -283,7 +283,7 @@ func TestBoardScreen_InTheSidebarWithNoBadge(t *testing.T) {
 
 // With the feature off -- the default -- the screen is gone from the sidebar
 // and its route answers the switched-off page (403 for a JSON caller);
-// turning it on restores it. The Overview has no Board card either way.
+// turning it on restores it. Home has no Board row either way.
 func TestBoardPage_FollowsTheFeature(t *testing.T) {
 	c := ndNew(t, "advanced", config.Features{})
 	f := bdSeed(t, c.db)
@@ -295,7 +295,7 @@ func TestBoardPage_FollowsTheFeature(t *testing.T) {
 	require.NoError(t, store.SetFeaturesConfig(context.Background(), c.db, bdOn))
 	require.Contains(t, regexpNav(getHTMLBody(t, c.mux, "/console/settings")), `href="/console/board"`)
 	require.Contains(t, getHTMLBody(t, c.mux, "/console/board"), `id="board-`+f.ask.ID+`"`)
-	for _, kind := range ndKinds(ndRead(t, c.mux).Attention) {
+	for _, kind := range ndKinds(ndRows(ndRead(t, c.mux))) {
 		require.NotContains(t, kind, "board")
 	}
 }

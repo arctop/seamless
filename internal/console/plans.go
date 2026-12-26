@@ -1508,7 +1508,7 @@ func (s *Service) planApprove(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, out)
 		return
 	}
-	// A form that names a next (the Overview's inline Approve, a card's
+	// A form that names a next (Home's Approve, a card's
 	// Approve) goes back there with a notice; without one, the plan's page,
 	// as always (ownerNext) -- its project named when the action named it.
 	msg := "Approved plan:" + slug + "."

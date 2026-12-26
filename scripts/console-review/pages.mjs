@@ -17,7 +17,7 @@ import path from 'node:path';
 // Diary fixture, B the small one at the defaults (Basic, features off), E the
 // empty first run (instances.mjs).
 export const PAGES = [
-  { name: 'overview', on: 'A', url: '/console/' },
+  { name: 'home', on: 'A', url: '/console/' },
   { name: 'now', on: 'A', url: '/console/now' },
   { name: 'interactions', on: 'A', url: '/console/interactions' },
   { name: 'mishaps', on: 'A', url: '/console/mishaps' },
@@ -42,6 +42,7 @@ export const PAGES = [
   { name: 'memory', on: 'A', url: '/console/memories/{id}', find: { seed: /^\s*memory page\s+\/console\/memories\/([0-9A-Z]{26})\s*$/m } },
   { name: 'notes', on: 'A', url: '/console/notes' },
   { name: 'note', on: 'A', url: '/console/notes/{id}', find: { seed: /^\s*note page\s+\/console\/notes\/([0-9A-Z]{26})\s*$/m } },
+  { name: 'sky', on: 'A', url: '/console/sky' },
   { name: 'retrieval', on: 'A', url: '/console/retrieval' },
   { name: 'gardener', on: 'A', url: '/console/gardener' },
   { name: 'held', on: 'A', url: '/console/held' },
@@ -61,16 +62,18 @@ export const PAGES = [
   { name: 'search', on: 'A', url: '/console/search?q=deploy' },
   { name: 'context', on: 'A', url: '/console/context' },
   { name: 'notfound', on: 'A', url: '/console/no-such-screen', expect: 404 },
-  // With the sign-in cookie the login page answers with a redirect to the Overview.
+  // With the sign-in cookie the login page answers with a redirect to Home.
   { name: 'login', on: 'A', url: '/console/login', noauth: true },
   // The Diary seed lays its fullest day, the one with seven agents, a few
   // weekdays back, and names it in its summary.
   { name: 'diary-fixture', on: 'D', url: '/console/diary?day={day}', find: { seed: /^\s*\w{3} (\d{4}-\d{2}-\d{2})\s+\d+\s+seven-agents\b/m } },
   { name: 'diary-fixture-today', on: 'D', url: '/console/diary' },
-  { name: 'b-overview', on: 'B', url: '/console/' },
+  { name: 'b-home', on: 'B', url: '/console/' },
+  { name: 'b-sky', on: 'B', url: '/console/sky' },
   { name: 'b-plans', on: 'B', url: '/console/plans' },
   { name: 'b-tasks', on: 'B', url: '/console/tasks' },
-  { name: 'e-overview', on: 'E', url: '/console/' },
+  { name: 'e-home', on: 'E', url: '/console/' },
+  { name: 'e-sky', on: 'E', url: '/console/sky' },
   { name: 'e-plans', on: 'E', url: '/console/plans' },
   { name: 'e-memories', on: 'E', url: '/console/memories' },
 ];

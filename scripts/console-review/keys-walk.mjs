@@ -76,41 +76,35 @@ function jobs(out) {
   const shot = (name) => ({ shot: path.join(out, name + '.png') });
   return [
     {
-      url: '/console/', name: 'overview', steps: [
+      // Home by its row keys, deciding nothing: home-walk.mjs decides.
+      url: '/console/', name: 'home', steps: [
         { eval: INIT },
-        ...move('Overview'),
-        ...readBack('Overview', 'panel'),
-        shot('overview-ring'),
-        // The first card's action cannot be taken back: a asks first, Esc puts it back.
-        stash('acts', 'document.querySelectorAll(".main button[data-armed]").length'),
-        { key: 'a', after: 500 },
-        check('Overview: a on a card whose action asks first arms its Confirm, and posts nothing', 'SeamKeys.top() === "confirm" && document.querySelector(".main [data-row]:focus-within button[data-armed]")', 'SeamKeys.top()'),
-        shot('overview-armed'),
+        stash('head', 'document.querySelector(".mv2-count").textContent.trim()'),
+        ...move('Home'),
+        { wait: 900 },
+        check('Home: the pane follows the row', 'document.querySelector("#lib-reader [data-home-item]").getAttribute("data-home-item") === W.row().getAttribute("data-home-id")', 'location.pathname'),
+        { key: ']', after: 900 },
+        check('Home: ] goes to the first row of the next lane', 'W.ring() && W.rid() !== W.s.r1 && W.row() === W.row().closest("[data-home-lane]").querySelector("[data-row]")', 'W.row().closest("[data-home-lane]").id'),
+        { key: '[', after: 900 },
+        check('Home: [ goes back to the first row', 'W.rid() === W.s.r1 && W.ring()', 'W.rid()'),
+        shot('home-ring'),
+        { key: 'a', after: 400 },
+        check('Home: a on a gate puts the caret in its answer and decides nothing', 'W.ae().matches("#lib-reader input[name=note]") && !W.toast()', 'W.ae().name + " " + W.toast()'),
+        { type: 'Saturday' },
         { key: 'Escape', after: 400 },
-        check('Overview: Esc disarms it and keeps the row', '!document.querySelector("button[data-armed]") && W.rid() === W.s.r1', 'W.rid()'),
-        // A gate's card: a marks it as handled. (That answer names no Undo:
-        // the Tasks walk below undoes a decision that has one.)
-        { keys: 'j j j' }, stash('gate', 'W.rid()'),
-        check('Overview: three more rows down is a gate that waits on the owner', '/^need-gates-/.test(W.s.gate)', 'W.s.gate'),
-        { key: 'a', after: 300 },
-        check('Overview: a on a gate puts the caret in its answer and decides nothing', '!!document.getElementById(W.s.gate) && W.ae().name === "note" && !W.toast()', 'W.ae().name + " " + W.toast()'),
-        { type: 'Saturday night' },
-        { key: 'Enter', after: 2000 },
-        check('Overview: Enter decides the focused card, and the toast says so', '!document.getElementById(W.s.gate) && /^Marked as handled/.test(W.toast())', 'W.toast()'),
-        check('Overview: after the decision the ring is on the row that took its place', 'W.ring() && W.rid() !== W.s.gate', 'W.rid() + " " + W.ae().tagName'),
-        // The next gate asks no question, so its card has no field: the key asks.
-        { eval: `(() => { const c = [...document.querySelectorAll('.main [data-row][data-need="gate"], .main [data-row][id^="need-gates-"]')].find((e) => !e.querySelector('[name=note]')); W.s.plain = c ? c.id : ''; if (c) SeamRows.target(c).focus(); return W.ok('Overview: a gate with no question is there', !!c, W.s.plain); })()` },
-        { key: 'a', after: 500 },
-        check('Overview: a on a gate with no question asks first and posts nothing', 'SeamKeys.top() === "confirm" && !!document.getElementById(W.s.plain)', 'SeamKeys.top()'),
-        shot('overview-gate-asks'),
-        { key: 'a', after: 2000 },
-        check('Overview: a again marks it as handled', '!document.getElementById(W.s.plain) && /^Marked as handled/.test(W.toast())', 'W.toast()'),
-        shot('overview-decided'),
-        // Copy: a task row of Work in motion.
-        { key: 'End', after: 300 },
-        check('Overview: End goes to the last row', '/^mo-/.test(W.rid()) && W.ring()', 'W.rid()'),
-        ...copy('Overview', '/^[0-9A-Z]{26}$/.test(W.copied[0])'),
+        check('Home: Esc leaves the answer for its row, what was typed stays, and the count too', 'W.rid() === W.s.r1 && document.querySelector("#lib-reader input[name=note]").value === "Saturday" && document.querySelector(".mv2-count").textContent.trim() === W.s.head', 'W.rid() + " " + W.s.head'),
+        { key: 'End', after: 900 },
+        check('Home: End goes to the last row, a line nothing counts', 'W.ring() && !W.row().hasAttribute("data-blocking")', 'W.rid()'),
         { eval: '[...document.querySelectorAll(".main a,.main button,.main input,.main select,.main summary,.main [tabindex]")].filter(e=>e.tabIndex>=0&&!e.disabled&&e.getClientRects().length).length + " tab stops in main"' },
+      ],
+    },
+    {
+      url: '/console/now', name: 'now', steps: [
+        { eval: INIT },
+        ...move('Now'),
+        ...readBack('Now', 'panel'),
+        ...copy('Now', '/^[0-9A-Z]{26}$/.test(W.copied[0])'),
+        shot('now-ring'),
       ],
     },
     {
@@ -148,8 +142,8 @@ function jobs(out) {
         shot('plans-ring'),
         ...readBack('Plans', 'panel'),
         ...copy('Plans', '/^plan:/.test(W.copied[0])'),
-        // The second card has steps.
-        { key: 'j' },
+        // On to the first card that has steps.
+        { eval: `(() => { const c = [...document.querySelectorAll('.main .plan-card[data-row]')].find((e) => e.querySelector('details.step, details.plan-lazy')); W.s.r2 = c ? c.id : ''; if (c) SeamRows.target(c).focus(); return W.ok('Plans: a card with steps is there', !!c, W.s.r2); })()` },
         { key: 'ArrowRight', after: 1500 }, { key: 'ArrowRight', after: 600 },
         check('Plans: Right goes into the card\'s steps (a fold opens first)', 'W.row() && W.row().matches("details.step") && W.ae().tagName === "SUMMARY" && W.ring()', 'W.ae().tagName + " " + W.rid()'),
         stash('step', 'W.rid()'),
@@ -255,9 +249,9 @@ function jobs(out) {
         check('Palette: a key typed in it is text', 'document.getElementById("cmdk-input").value === "j" && SeamKeys.top() === "palette"'),
         { key: 'Escape', after: 400 },
         check('Palette: Esc closes it and the row has the focus again', 'SeamKeys.top() === "page" && !!W.row()', 'W.rid()'),
-        // g then a letter still goes, and lands on the first row that waits.
+        // g then a letter still goes; Home opens on the briefing (j is its first row).
         { keys: 'g o', after: 2000 },
-        { eval: '(location.pathname === "/console/" && document.activeElement.matches("[data-row][data-blocking]") ? "ok   " : "FAIL ") + "g o goes to the Overview, with the focus on the first card that waits -- " + location.pathname + " " + document.activeElement.id' },
+        { eval: '(location.pathname === "/console/" && document.activeElement.id === "home-brief-title" ? "ok   " : "FAIL ") + "g o goes to Home, with the focus on the briefing -- " + location.pathname + " " + document.activeElement.id' },
       ],
     },
     {

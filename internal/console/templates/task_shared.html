@@ -1,6 +1,6 @@
 {{/* Shared by the tasks page (tasks.html: the list's rows and a task's own
      page), the task peek fragment (peek_task.html) and every page that lists
-     tasks (the project workspace, Plans, Now, the Overview), which parse it
+     tasks (the project workspace, Plans, Now, Home), which parse it
      beside them (render.go). */}}
 {{/* work-id is a task's id wherever a list shows the task (a workRow,
      tasks.go): the last 8 characters as a chip that copies the whole id on a
@@ -124,7 +124,7 @@
 {{/* The actions a task's own page, its peek and a row of the Tasks list
      share: each a form back to the surface's Next (task-next), called with
      anything that has the task's ID, Next and Kind. Release claim asks in
-     the page first, here and on the Overview's card (needs.go), in the same
+     the page first, here and on Home (inbox.go), in the same
      words: a release cannot be taken back (the decision contract,
      follow.go). Mark done is undone by Reopen, so it does not. A row's
      Mark as handled sits with its gate's question (work-gate). */}}

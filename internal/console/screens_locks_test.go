@@ -30,7 +30,7 @@ func TestScreens_RepoLocksIsReachableWhileADeclarationWaits(t *testing.T) {
 			page := sbPage(t, c.mux, "/console/")
 			require.Equal(t, sbBadge{Drawn: true, Kind: "queue", Count: 1}, sbBadges(t, page)["/console/locks"])
 			require.Contains(t, sbNav(t, page), "data-waiting")
-			require.Equal(t, 1, ncRead(t, c.mux).NeedsTotal, "the Overview's head counts it")
+			require.Equal(t, 1, ndRead(t, c.mux).Count, "Home's head counts it")
 			frame, _ := atCounts(t, func(r *http.Request) *httptest.ResponseRecorder { return do(c.mux, r) }, atKeyed("/console/events?feed=counts"))
 			require.Equal(t, 1, atSum(frame.Needs), "and the tab's title")
 			require.Contains(t, frame.Links, "/console/locks")

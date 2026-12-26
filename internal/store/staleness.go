@@ -11,7 +11,7 @@ import (
 
 // CountStaleMemories counts what StaleMemories lists for the same cutoff: the
 // active memories with no update, injection or read on or after it. It is the
-// one staleness set the console counts (the Overview's "going stale" card), so
+// one staleness set the console counts (Home's "going stale" line), so
 // the number on the card is the number of rows Retrieval's quiet-knowledge list
 // shows, and the set the gardener's staleness pass proposes archives from.
 //

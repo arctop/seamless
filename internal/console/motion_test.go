@@ -76,7 +76,7 @@ func motionLoops(t *testing.T) []string {
 }
 
 // An idle console draws nothing. One animation that never ends keeps a page
-// producing sixty frames a second for as long as it stays open: the Overview's
+// producing sixty frames a second for as long as it stays open: the Knowledge sky's
 // aurora drift, star twinkle, orb halo, and live-dot pings once held a 6K
 // window at half a CPU core and ~12% of an M2 Ultra's GPU with nothing
 // happening, and the drifting aurora alone stalled headless Chrome outright.

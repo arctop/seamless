@@ -71,7 +71,7 @@ func GetNavCounts(ctx context.Context, db *sql.DB) (NavCounts, error) {
 }
 
 // CountPendingProposals counts the gardener proposals waiting for review: the
-// console sidebar's Gardener badge, the rows the Overview's proposals item
+// console sidebar's Gardener badge, the rows Home's proposals line
 // counts (GetUsageCounts' GardenerPending, summed over the kinds).
 func CountPendingProposals(ctx context.Context, db *sql.DB) (int, error) {
 	var n int
@@ -88,9 +88,9 @@ func CountPendingProposals(ctx context.Context, db *sql.DB) (int, error) {
 // columns that judge such a task, so each core.Task carries ID, ProjectSlug,
 // Kind, Status, ClaimedBy, LeaseExpiresAt, Gate.Who and Gate.ClearedAt and
 // nothing else -- no title, body or times. The console sorts them with the
-// predicates the Overview's needs model applies to AllGateTasks,
+// predicates the needs model applies to AllGateTasks,
 // AllGatedTasks and AllTasksByStatus(in_progress), the same three sets, so
-// the badge and the Overview count alike without the badge reading them
+// the badge and Home count alike without the badge reading them
 // whole on every page.
 func OwnerQueueTasks(ctx context.Context, db *sql.DB) ([]core.Task, error) {
 	rows, err := db.QueryContext(ctx, `SELECT t.id, t.project_slug, t.kind, t.status, t.claimed_by, t.lease_expires_at,

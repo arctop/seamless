@@ -191,38 +191,15 @@ func TestSince_AProjectsTabSaysWhatMoved(t *testing.T) {
 	require.NotContains(t, other, "project-since", "its one task closed before the stamp")
 }
 
-// The Overview's line: nothing on an install that has recorded nothing; what
-// the button does before the first press; the stamp and its age once
-// pressed; and only the offer again once the stamp is older than the console
-// counts from. The counts' offer rides on the same element.
-func TestSince_OverviewLineByState(t *testing.T) {
+// A stamp that does not read is no stamp: the briefing offers to start one,
+// never an error page.
+func TestSince_AnUnreadableStampIsNoStamp(t *testing.T) {
 	db, mux := newConsole(t)
-	require.NotContains(t, getHTMLBody(t, mux, "/console/"), `id="checkin"`, "nothing recorded: nothing to catch up on")
-
 	opSession(t, db, "example-ops", "cc/first")
-	body := getHTMLBody(t, mux, "/console/")
-	require.Contains(t, body, `<section class="checkin" id="checkin" data-checkin-offer="memories sessions tasks notes gardener mishaps" aria-label="Since you caught up">`)
-	require.Contains(t, body, "Press Caught up once you have seen what is here: from then on this line says what changed since.")
-	require.Contains(t, body, `<div class="checkin-body" data-live-skip></div>`, "the counts are the client's, kept through a live morph")
-
-	stamp := time.Now().UTC().Add(-9 * time.Hour)
-	snSetStamp(t, db, stamp)
-	body = getHTMLBody(t, mux, "/console/")
-	ms, ok := snDataSince(body)
-	require.True(t, ok)
-	require.Equal(t, stamp.UnixMilli(), ms)
-	require.Regexp(t, `Since you caught up <strong><time [^>]*>9h ago</time></strong>`, body)
-
-	snSetStamp(t, db, time.Now().UTC().Add(-120*24*time.Hour))
-	body = getHTMLBody(t, mux, "/console/")
-	_, ok = snDataSince(body)
-	require.False(t, ok, "too old to count from: the page names no stamp")
-	require.Regexp(t, `You last caught up <strong><time [^>]*>4mo ago</time></strong>\.`, body)
-	require.Contains(t, body, `<form method="post" action="/console/since">`)
-
-	// A stamp that does not read is no stamp: the offer, never an error page.
 	require.NoError(t, store.SetSetting(context.Background(), db, store.SettingLastSeen, "not a time"))
-	require.Contains(t, getHTMLBody(t, mux, "/console/"), "Press Caught up once")
+	body := getHTMLBody(t, mux, homePath)
+	require.Equal(t, "never", snBriefSpan(body))
+	require.Contains(t, body, "Press Caught up once")
 }
 
 // GET /console/since with no t and no stamp, or a stamp too old to count
@@ -240,8 +217,7 @@ func TestSinceDigest_NoSpanWithoutAFreshStamp(t *testing.T) {
 	require.True(t, at.Equal(old))
 }
 
-// A live refresh that changed nothing must write nothing: the since line,
-// the board's line, a card's line and Home's briefing are the same bytes on
+// A live refresh that changed nothing must write nothing: the board's line, a card's line and Home's briefing are the same bytes on
 // two renders.
 func TestSince_TwoRendersAreTheSameBytes(t *testing.T) {
 	db, mux := newConsole(t)
@@ -260,7 +236,6 @@ func TestSince_TwoRendersAreTheSameBytes(t *testing.T) {
 		return body[at : at+strings.Index(body[at:], end)]
 	}
 	for _, c := range []struct{ path, open, end string }{
-		{"/console/", `<section class="checkin"`, `</section>`},
 		{homePath, `<article class="reader-sheet home-sheet home-brief"`, `</article>`},
 		{"/console/plans", `<form class="plan-since plan-since-all"`, `</form>`},
 		{"/console/plans", `<div class="plan-since" id="since-plan-example-ops:rollout"`, `</div>`},
@@ -335,21 +310,18 @@ func TestSince_LockedProjectIsAbsent(t *testing.T) {
 	require.Zero(t, digest.TasksClosed, "the locked project's close is not counted")
 }
 
-// shell.js reads the server's stamp from the page: it keeps none of its own,
-// re-stamps on no page leave, and asks GET /console/since for the counts.
+// The stamp is the server's: the shared script keeps none of its own and
+// re-stamps on no page leave.
 func TestSince_TheBrowserKeepsNoStamp(t *testing.T) {
 	js := string(shellJS)
-	for _, gone := range []string{"seamless-last-seen", "pagehide", "markSeen", "data-checkin-dismiss"} {
+	for _, gone := range []string{"seamless-last-seen", "pagehide", "markSeen", "checkin"} {
 		require.NotContains(t, js, gone)
 	}
-	require.Contains(t, js, `box.getAttribute('data-since')`)
-	require.Contains(t, js, `fetch('/console/since',`)
-	require.Contains(t, js, `document.addEventListener('seam:content-updated', checkin);`)
 	require.NotRegexp(t, regexp.MustCompile(`localStorage[^;\n]*since`), js)
-	for _, tmpl := range []string{"overview.html", "plans.html", "plan_shared.html", "inbox.html"} {
+	for _, tmpl := range []string{"inbox.html", "plans.html", "plan_shared.html"} {
 		raw, err := templateFS.ReadFile("templates/" + tmpl)
 		require.NoError(t, err)
-		require.NotContains(t, string(raw), "data-checkin-dismiss", tmpl)
+		require.NotContains(t, string(raw), "checkin", tmpl)
 		require.Equal(t, strings.Count(string(raw), `action="/console/since"`),
 			strings.Count(string(raw), "{{- with .Shown}}")*strings.Count(string(raw), `name="at" value="{{.}}">{{end}}`),
 			"%s: a Caught up form says what its page shows, and no other moment", tmpl)

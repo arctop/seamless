@@ -115,8 +115,8 @@ func hmGate(t *testing.T, c *ndConsole, title, what, decision string, at time.Ti
 		Gate: core.TaskGate{Who: "owner", What: what, Decision: decision}})
 }
 
-// The head's number is the one count: what the Overview's head says, what the
-// sidebar's queues add up to and what the tab's title counts, at every level.
+// The head's number is the one count: what the sidebar's queues add up to and
+// what the tab's title counts, at every level.
 // The blocking rows are that many, and they are the first two lanes.
 func TestHome_TheHeadIsTheOneCount(t *testing.T) {
 	for _, lvl := range []level{levelBasic, levelStandard, levelAdvanced} {
@@ -127,14 +127,13 @@ func TestHome_TheHeadIsTheOneCount(t *testing.T) {
 			ndFixture(t, c)
 			fpSeed(t, c.db, "example-web")
 
-			ov := ncRead(t, c.mux)
 			page := sbPage(t, c.mux, homePath)
 			m := hmHeadRe.FindStringSubmatch(page)
 			require.NotNil(t, m, "the head draws its number")
 			require.Equal(t, m[1], m[2])
 			head, err := strconv.Atoi(m[2])
 			require.NoError(t, err)
-			require.Equal(t, ov.NeedsTotal, head, "Home's head is the Overview's")
+			require.Equal(t, ndRead(t, c.mux).Count, head, "in JSON too")
 
 			queues := 0
 			for href, b := range sbBadges(t, page) {
@@ -153,7 +152,7 @@ func TestHome_TheHeadIsTheOneCount(t *testing.T) {
 					blocking++
 					require.Contains(t, []string{homeLaneWaiting, homeLaneLoose}, r.Lane, r.ID)
 				} else {
-					require.Equal(t, homeLaneTend, r.Lane, "%s: in this fixture only housekeeping is not counted", r.ID)
+					require.Contains(t, []string{homeLaneOthers, homeLaneTend}, r.Lane, r.ID)
 				}
 			}
 			require.Equal(t, head, blocking, "a row is a decision: the head counts the rows that block")
@@ -161,10 +160,11 @@ func TestHome_TheHeadIsTheOneCount(t *testing.T) {
 	}
 }
 
-// Three lanes: what an agent or a plan waits on the owner for, oldest first;
-// the loose ends; and housekeeping, one line per group. Each row is a link
-// to its own address with a stable id, and none is open on the bare address.
-func TestHome_ThreeLanes(t *testing.T) {
+// The lanes: what an agent or a plan waits on the owner for, oldest first;
+// the loose ends; the gates on someone else, one line; and housekeeping, one
+// line per group. Each row is a link to its own address with a stable id, and
+// none is open on the bare address.
+func TestHome_TheLanes(t *testing.T) {
 	c := ndNew(t, "advanced", ndAllOn)
 	s := ndFixture(t, c)
 	page := sbPage(t, c.mux, homePath)
@@ -173,21 +173,23 @@ func TestHome_ThreeLanes(t *testing.T) {
 	byLane := map[string][]string{}
 	for _, r := range rows {
 		byLane[r.Lane] = append(byLane[r.Lane], r.Label)
-		require.Equal(t, homePath+"/"+r.ID, r.Href)
+		require.Equal(t, homeItemsPath+"/"+r.ID, r.Href)
 		require.Equal(t, homeDom(r.ID), r.Dom, "a stable id: a live refresh keeps the row and its focus by it")
 	}
 	require.ElementsMatch(t, []string{"Held write", "Lock declaration", "Gate", "Plan to approve"}, byLane[homeLaneWaiting])
 	require.ElementsMatch(t, []string{"Claim lapsed", "In progress, no claim"}, byLane[homeLaneLoose])
 	require.Equal(t, []string{"Housekeeping", "Housekeeping"}, byLane[homeLaneTend], "mishaps and gardener proposals, one line each")
+	require.Equal(t, []string{"Waiting on others"}, byLane[homeLaneOthers])
 	require.Equal(t, homeLaneTend, hmRowOf(t, rows, homeTendPrefix+needMishaps).Lane)
 	require.Equal(t, homeLaneTend, hmRowOf(t, rows, homeTendPrefix+needProposals).Lane)
 	require.Equal(t, homeLaneLoose, hmRowOf(t, rows, needs.ItemID(needs.Lapsed, s.lapsedID)).Lane)
-	require.NotContains(t, page, s.otherGateID, "a gate on someone else does not wait on the owner")
+	require.NotContains(t, page, s.otherGateID, "a gate on someone else does not wait on the owner: a line, never a row of its own")
 
 	for _, r := range rows {
 		require.False(t, r.Selected, "%s: the bare address opens no row", r.ID)
 	}
 	require.Contains(t, page, `data-home-brief="`, "the pane is the briefing")
+	require.Contains(t, page, `data-base="`+homeItemsPath+`" data-rest="`+homePath+`"`, "the browser's Back finds the items and the briefing in place")
 	one := sbPage(t, c.mux, rows[1].Href)
 	for _, r := range hmRows(t, one) {
 		require.Equal(t, r.ID == rows[1].ID, r.Selected, "%s: an item's own address opens that one", r.ID)
@@ -217,7 +219,7 @@ func TestHome_AGateIsItsQuestion(t *testing.T) {
 	ndTask(t, c.db, core.Task{ProjectSlug: "example-ops", Title: "Verify the restore", DependsOn: []string{held}})
 	id := needs.ItemID(needs.Gates, gate)
 
-	for _, path := range []string{homePath + "/" + id, homePath + "/" + id + "?reader=1"} {
+	for _, path := range []string{homeItemsPath + "/" + id, homeItemsPath + "/" + id + "?reader=1"} {
 		page := sbPage(t, c.mux, path)
 		require.Contains(t, page, `<span class="home-ask-label">The agent asks</span>`, path)
 		require.Contains(t, page, "Saturday night or Sunday morning?")
@@ -240,7 +242,7 @@ func TestHome_AGateIsItsQuestion(t *testing.T) {
 		require.Contains(t, page, homeFinal, "the pane says there is no undo before a key is pressed")
 	}
 	// The fragment is the pane alone.
-	frag := sbPage(t, c.mux, homePath+"/"+id+"?reader=1")
+	frag := sbPage(t, c.mux, homeItemsPath+"/"+id+"?reader=1")
 	require.NotContains(t, frag, "<nav")
 	require.True(t, strings.HasPrefix(strings.TrimSpace(frag), `<article class="reader-sheet home-sheet"`))
 }
@@ -254,13 +256,13 @@ func TestHome_ADecisionLandsOnTheNextItem(t *testing.T) {
 	second := hmGate(t, c, "Second question", "answer two", "", now.Add(-time.Hour))
 	id, nextID := needs.ItemID(needs.Gates, first), needs.ItemID(needs.Gates, second)
 
-	page := sbPage(t, c.mux, homePath+"/"+id)
+	page := sbPage(t, c.mux, homeItemsPath+"/"+id)
 	f := hmFormTo(t, page, "/console/tasks/"+first+"/gate/clear")
 	require.Equal(t, nextID, f.Fields.Get(homeNextField), "the row below opens next")
 	f.Fields.Set("note", "Two")
 	path, notice, errMsg := hmLanded(t, dcFollow(c.mux, f.Action, f.Fields.Encode()))
 	require.Empty(t, errMsg)
-	require.Equal(t, homePath+"/"+nextID, path, "the next item opens")
+	require.Equal(t, homeItemsPath+"/"+nextID, path, "the next item opens")
 	require.Equal(t, "Marked as handled: the gate is done.", notice, "the route's own words")
 	got := tkTaskByID(t, c.db, first)
 	require.False(t, got.Gate.Open())
@@ -302,7 +304,7 @@ func TestHome_AChangedItemIsRefused(t *testing.T) {
 	// A plan whose note changed after it was read.
 	note := ndCapture(t, c.mgr, "example-ops", "cutover", plans.StatusPresented)
 	planID := needs.ItemID(needs.Plans, note.ID)
-	page := sbPage(t, c.mux, homePath+"/"+planID)
+	page := sbPage(t, c.mux, homeItemsPath+"/"+planID)
 	f := hmFormTo(t, page, planApproveHref("example-ops", "cutover"))
 	_, err := c.mgr.MutateNote(ctx, note.FilePath, func(_ context.Context, n core.Note) (core.Note, error) {
 		n.Body = "# cutover\n\nand a step nobody read"
@@ -310,7 +312,7 @@ func TestHome_AChangedItemIsRefused(t *testing.T) {
 	})
 	require.NoError(t, err)
 	path, notice, errMsg := hmLanded(t, dcFollow(c.mux, f.Action, f.Fields.Encode()))
-	require.Equal(t, homePath+"/"+planID, path, "the owner lands on the item itself")
+	require.Equal(t, homeItemsPath+"/"+planID, path, "the owner lands on the item itself")
 	require.Empty(t, notice)
 	require.Contains(t, errMsg, "Nothing was decided: this changed after the page showed it.")
 	after, ok, err := store.NoteByID(ctx, c.db, note.ID)
@@ -323,35 +325,35 @@ func TestHome_AChangedItemIsRefused(t *testing.T) {
 	f = hmFormTo(t, page, planApproveHref("example-ops", "cutover"))
 	path, _, errMsg = hmLanded(t, dcFollow(c.mux, f.Action, f.Fields.Encode()))
 	require.Empty(t, errMsg)
-	require.NotEqual(t, homePath+"/"+planID, path)
+	require.NotEqual(t, homeItemsPath+"/"+planID, path)
 	after, _, err = store.NoteByID(ctx, c.db, note.ID)
 	require.NoError(t, err)
 	require.Equal(t, plans.StatusApproved, plans.StatusFromTags(after.Tags))
 
 	// A gate whose question changed: the hash moves, and so does the mark.
 	gateID := needs.ItemID(needs.Gates, s.gateID)
-	f = hmFormTo(t, sbPage(t, c.mux, homePath+"/"+gateID), "/console/tasks/"+s.gateID+"/gate/clear")
+	f = hmFormTo(t, sbPage(t, c.mux, homeItemsPath+"/"+gateID), "/console/tasks/"+s.gateID+"/gate/clear")
 	what, decision := "sign the renewal", "For one year or three?"
 	_, err = store.UpdateTaskDetailed(ctx, c.db, s.gateID, store.TaskPatch{Gate: &store.TaskGatePatch{What: &what, Decision: &decision}}, "", time.Now().UTC())
 	require.NoError(t, err)
 	f.Fields.Set("note", "yes")
 	path, _, errMsg = hmLanded(t, dcFollow(c.mux, f.Action, f.Fields.Encode()))
-	require.Equal(t, homePath+"/"+gateID, path)
+	require.Equal(t, homeItemsPath+"/"+gateID, path)
 	require.NotEmpty(t, errMsg)
 	require.True(t, tkTaskByID(t, c.db, s.gateID).Gate.Open(), "an answer reaches only the question it was typed under")
 	// With the hash of the item as it stands and the old mark, the store's
 	// own compare still refuses, inside the clearing's transaction.
-	now := hmFormTo(t, sbPage(t, c.mux, homePath+"/"+gateID), "/console/tasks/"+s.gateID+"/gate/clear")
+	now := hmFormTo(t, sbPage(t, c.mux, homeItemsPath+"/"+gateID), "/console/tasks/"+s.gateID+"/gate/clear")
 	f.Fields.Set(homeHashField, now.Fields.Get(homeHashField))
 	path, _, errMsg = hmLanded(t, dcFollow(c.mux, f.Action, f.Fields.Encode()))
-	require.Equal(t, homePath+"/"+gateID, path)
+	require.Equal(t, homeItemsPath+"/"+gateID, path)
 	require.Contains(t, errMsg, "Nothing was stored")
 	require.True(t, tkTaskByID(t, c.db, s.gateID).Gate.Open())
 
 	// A claim released elsewhere meanwhile: the route says what it always
 	// says, and the answer lands on Home.
 	lapsed := needs.ItemID(needs.Lapsed, s.lapsedID)
-	f = hmFormTo(t, sbPage(t, c.mux, homePath+"/"+lapsed), "/console/tasks/"+s.lapsedID+"/release")
+	f = hmFormTo(t, sbPage(t, c.mux, homeItemsPath+"/"+lapsed), "/console/tasks/"+s.lapsedID+"/release")
 	_, err = store.ForceReleaseTask(ctx, c.db, s.lapsedID, time.Now().UTC())
 	require.NoError(t, err)
 	path, notice, _ = hmLanded(t, dcFollow(c.mux, f.Action, f.Fields.Encode()))
@@ -366,7 +368,7 @@ func TestHome_TheFieldsDecideNothingByThemselves(t *testing.T) {
 	c := ndNew(t, "advanced", ndAllOn)
 	s := ndFixture(t, c)
 	gateID := needs.ItemID(needs.Gates, s.gateID)
-	f := hmFormTo(t, sbPage(t, c.mux, homePath+"/"+gateID), "/console/tasks/"+s.gateID+"/gate/clear")
+	f := hmFormTo(t, sbPage(t, c.mux, homeItemsPath+"/"+gateID), "/console/tasks/"+s.gateID+"/gate/clear")
 
 	// The gate's fields on another task's release: not this item's route.
 	body := url.Values{homeItemField: {gateID}, homeHashField: {"sha256:wrong"}, homeNextField: {""}}
@@ -375,7 +377,7 @@ func TestHome_TheFieldsDecideNothingByThemselves(t *testing.T) {
 	require.Equal(t, "Released the claim.", notice)
 
 	// No route decides several kinds, and Home has none of its own.
-	for _, p := range []string{homePath, homePath + "/" + gateID} {
+	for _, p := range []string{homePath, homeItemsPath + "/" + gateID} {
 		rr := postForm(c.mux, p, f.Fields.Encode())
 		require.Equal(t, http.StatusMethodNotAllowed, rr.Code, "POST %s", p)
 	}
@@ -384,7 +386,7 @@ func TestHome_TheFieldsDecideNothingByThemselves(t *testing.T) {
 	// A wrong hash on the item's own route is refused before the handler.
 	f.Fields.Set(homeHashField, "sha256:wrong")
 	path, _, errMsg := hmLanded(t, dcFollow(c.mux, f.Action, f.Fields.Encode()))
-	require.Equal(t, homePath+"/"+gateID, path)
+	require.Equal(t, homeItemsPath+"/"+gateID, path)
 	require.NotEmpty(t, errMsg)
 	require.True(t, tkTaskByID(t, c.db, s.gateID).Gate.Open())
 }
@@ -401,7 +403,7 @@ func TestHome_DecisionsGoThroughTheirOwnRoutes(t *testing.T) {
 	rows := hmRows(t, sbPage(t, c.mux, homePath))
 	seen := map[string]bool{}
 	for _, r := range rows {
-		if r.Lane == homeLaneTend {
+		if r.Lane == homeLaneTend || r.Lane == homeLaneOthers {
 			continue
 		}
 		page := sbPage(t, c.mux, r.Href+"?reader=1")
@@ -509,7 +511,7 @@ func TestHome_AnAgentsWordsAreEscaped(t *testing.T) {
 	evil := `<script>alert(1)</script><img src=x onerror=alert(2)>`
 	gate := hmGate(t, c, "A title "+evil, "what "+evil, "ask "+evil, time.Now().UTC())
 	ndHeld(t, c.db, "example-ops")
-	for _, path := range []string{homePath, homePath + "/" + needs.ItemID(needs.Gates, gate), homePath + "/" + needs.ItemID(needs.Gates, gate) + "?reader=1"} {
+	for _, path := range []string{homePath, homeItemsPath + "/" + needs.ItemID(needs.Gates, gate), homeItemsPath + "/" + needs.ItemID(needs.Gates, gate) + "?reader=1"} {
 		page := sbPage(t, c.mux, path)
 		main := page
 		if at := strings.Index(page, `<div class="lib-page home-page"`); at >= 0 {
@@ -542,8 +544,8 @@ func TestHome_AnAgentsWordsAreEscaped(t *testing.T) {
 func TestHome_WhatNoLongerWaitsSaysSo(t *testing.T) {
 	c := ndNew(t, "advanced", ndAllOn)
 	s := ndFixture(t, c)
-	gone := homePath + "/" + needs.ItemID(needs.Gates, "01NOSUCHTASK")
-	for _, path := range []string{gone, gone + "?reader=1", homePath + "/tend:nothing?reader=1", homePath + "/" + needs.ItemID(needs.Gates, s.otherGateID)} {
+	gone := homeItemsPath + "/" + needs.ItemID(needs.Gates, "01NOSUCHTASK")
+	for _, path := range []string{gone, gone + "?reader=1", homeItemsPath + "/tend:nothing?reader=1", homeItemsPath + "/" + needs.ItemID(needs.Gates, s.otherGateID)} {
 		page := sbPage(t, c.mux, path)
 		require.Contains(t, page, "This no longer waits on you", path)
 		require.Contains(t, page, "data-home-gone", path)
@@ -610,7 +612,7 @@ func TestHome_ALockedProjectIsAbsent(t *testing.T) {
 	require.Contains(t, page, "an open gate")
 	require.NotContains(t, page, lockedSecret)
 	require.NotContains(t, page, id)
-	for _, path := range []string{homePath + "/" + needs.ItemID(needs.Gates, id), homePath + "/" + needs.ItemID(needs.Gates, id) + "?reader=1"} {
+	for _, path := range []string{homeItemsPath + "/" + needs.ItemID(needs.Gates, id), homeItemsPath + "/" + needs.ItemID(needs.Gates, id) + "?reader=1"} {
 		page = get(path)
 		require.NotContains(t, page, lockedSecret, path)
 		require.Contains(t, page, "This no longer waits on you", "a locked project's item is as one that does not exist")
@@ -623,32 +625,59 @@ func TestHome_LevelsOnlyRemove(t *testing.T) {
 	for _, lvl := range []string{"basic", "standard", "advanced"} {
 		c := ndNew(t, lvl, ndAllOn)
 		s := ndFixture(t, c)
-		page := sbPage(t, c.mux, homePath+"/"+needs.ItemID(needs.Gates, s.gateID))
+		page := sbPage(t, c.mux, homeItemsPath+"/"+needs.ItemID(needs.Gates, s.gateID))
 		require.NotContains(t, page, "level-banner", "%s: Home is a Basic screen", lvl)
 		require.NotEmpty(t, hmForms(page), lvl)
-		require.Len(t, hmRows(t, page), 8, lvl)
+		require.Len(t, hmRows(t, page), 9, lvl)
 	}
-	// The palette knows it at every level, and it takes no sidebar row.
-	c := ndNew(t, "basic", ndAllOn)
-	page := sbPage(t, c.mux, "/console/")
-	require.Contains(t, page, `<a href="`+homePath+`" data-jump="Home"`)
-	_, onNav := sbBadges(t, page)[homePath]
-	require.False(t, onNav, "no sidebar row of its own")
-	sc, ok := screenByID(homeScreenID)
-	require.True(t, ok)
-	require.False(t, sc.NavRow)
-	require.Equal(t, homePath, sc.Href)
+	// It leads the sidebar at every level, with no badge: its count is the
+	// queues' badges added up, and they are on the rows below it.
+	for _, lvl := range []string{"basic", "standard", "advanced"} {
+		c := ndNew(t, lvl, ndAllOn)
+		ndFixture(t, c)
+		page := sbPage(t, c.mux, homePath)
+		badge, onNav := sbBadges(t, page)[homePath]
+		require.True(t, onNav, lvl)
+		require.False(t, badge.Drawn, lvl)
+	}
+	require.Equal(t, homeScreenID, screens[0].ID)
+	require.Equal(t, homePath, screens[0].Href)
+	require.Equal(t, "o", screens[0].Key)
 }
 
-// The Overview's Needs you leads to Home.
-func TestHome_TheOverviewLeadsToIt(t *testing.T) {
+// The console's address is Home for a page and for JSON. The queue's old
+// address sends a browser on and answers JSON itself, an item keeps its
+// address under it, and a bookmark of the first screen as it was, with the
+// window of its vitals, finds them on the Knowledge sky.
+func TestHome_TheAddress(t *testing.T) {
 	c := ndNew(t, "basic", ndAllOn)
-	ndFixture(t, c)
-	page := sbPage(t, c.mux, "/console/")
-	at := strings.Index(page, `id="needs"`)
-	require.Greater(t, at, 0)
-	head := page[at : at+strings.Index(page[at:], "</h2>")]
-	require.Contains(t, head, `href="`+homePath+`"`)
+	s := ndFixture(t, c)
+	page := getPeek(t, c.mux, homePath)
+	require.Equal(t, http.StatusOK, page.Code)
+	require.Contains(t, page.Body.String(), `<h1 id="home-title">`)
+	require.Contains(t, page.Body.String(), "<title>Home")
+
+	for _, tc := range []struct{ from, to string }{
+		{homeItemsPath, homePath},
+		{homeItemsPath + "?notice=Done.", homePath + "?notice=Done."},
+		{homePath + "?w=7d", skyPath + "?w=7d"},
+		{homePath + "?w=30d&format=json", skyPath + "?w=30d&format=json"},
+	} {
+		rr := getPeek(t, c.mux, tc.from)
+		require.Equal(t, http.StatusFound, rr.Code, tc.from)
+		require.Equal(t, tc.to, rr.Header().Get("Location"), tc.from)
+	}
+	var old homeData
+	getJSON(t, c.mux, homeItemsPath+"?format=json", &old)
+	require.Equal(t, ndRead(t, c.mux).Order, old.Order, "the old address answers the same JSON")
+	require.NotEmpty(t, old.Order)
+
+	id := needs.ItemID(needs.Gates, s.gateID)
+	require.Equal(t, homeItemsPath+"/"+id, homeItemHref(id))
+	require.Contains(t, sbPage(t, c.mux, homeItemHref(id)), "Sign the vendor renewal")
+	sc, ok := screenForPath(knownScreens(), homeItemHref(id))
+	require.True(t, ok)
+	require.Equal(t, homeScreenID, sc.ID, "an item's address is Home's")
 }
 
 // The screen's own script registers its keys with the one registry and adds
@@ -715,10 +744,10 @@ func TestHome_TheScript(t *testing.T) {
 func TestHomeLanding(t *testing.T) {
 	for _, tc := range []struct{ loc, item, next, want string }{
 		{"/console/tasks/01A?notice=Done.", "gates:01A", "gates:01B", "/console/inbox/gates:01B?notice=Done."},
-		{"/console/tasks/01A?notice=Done.", "gates:01A", "", "/console/inbox?notice=Done."},
+		{"/console/tasks/01A?notice=Done.", "gates:01A", "", "/console/?notice=Done."},
 		{"/console/held?error=Not+released", "held:01A", "held:01B", "/console/inbox/held:01A?error=Not+released"},
 		{"/console/locks", "lock-declarations:01A", "gates:01B", "/console/inbox/gates:01B"},
-		{"/console/tasks/01A?notice=x#tl-01A", "gates:01A", " ", "/console/inbox?notice=x"},
+		{"/console/tasks/01A?notice=x#tl-01A", "gates:01A", " ", "/console/?notice=x"},
 	} {
 		require.Equal(t, tc.want, homeLanding(tc.loc, tc.item, tc.next), tc.loc)
 	}
@@ -727,7 +756,8 @@ func TestHomeLanding(t *testing.T) {
 // TestHomeScale_Statements measures Home on a copy of a seeded database
 // (HOME_SCALE_DB, the review harness's instance A: the owner's scale): the
 // statements and bytes of the page with the briefing of the longest span, of
-// one item's fragment and of the Overview beside them. A measurement, run by hand: without the variable it
+// one item's fragment, and of the Knowledge sky without its chart, with it,
+// and as the part the page asks for. A measurement, run by hand: without the variable it
 // does nothing.
 //
 //	HOME_SCALE_DB=/abs/copy/of/seam.db go test -run TestHomeScale_Statements -v ./internal/console/
@@ -760,7 +790,7 @@ func TestHomeScale_Statements(t *testing.T) {
 	if rows := hmRows(t, getPeek(t, mux, homePath).Body.String()); len(rows) > 0 {
 		first = rows[0].Href
 	}
-	for _, p := range []string{"/console/", homePath, homePath + "?reader=1", first, first + "?reader=1"} {
+	for _, p := range []string{homePath, homePath + "?reader=1", first, first + "?reader=1", skyPath, skyPath + "?part=chart", skyPath + "?chart=1"} {
 		if p == "" || p == "?reader=1" {
 			continue
 		}

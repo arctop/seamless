@@ -71,10 +71,10 @@ func gmAsk(t *testing.T, db *sql.DB) string {
 // something else before the answer arrives, and the answer is stored nowhere:
 // a script gets a 409, a browser with or without the console's script lands
 // on a page that says so, quotes the new question and draws it with a field
-// of its own, so a live refresh cannot keep the old answer in it either.
+// of its own, so a live refresh cannot keep the old answer in it either. Home
+// refuses the same answer by the item's hash (inbox_test.go).
 func TestTaskGateClear_AnAnswerReachesOnlyTheQuestionItWasTypedUnder(t *testing.T) {
 	for name, path := range map[string]func(id string) string{
-		"the Overview's card":     func(string) string { return "/console/" },
 		"the Tasks list":          func(string) string { return "/console/tasks?steps=1" },
 		"the plan's page":         func(string) string { return "/console/plans/storage?project=example-ops" },
 		"the board":               func(string) string { return "/console/plans" },

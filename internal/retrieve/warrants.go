@@ -32,7 +32,7 @@ func warrantProject(w store.Warrant) string { return w.Project }
 // warrantsLine is the owner briefing's WARRANTS line, or "": warrants exist
 // and are on, the caller is the owner (a restricted account and an executor
 // never read it), and at least one warrant waits for a signature. It counts
-// what the console's badge and its Overview item count
+// what the console's badge and Home's rows count
 // (store.WarrantsAwaitingSignature, over store.Warrant.AwaitsSignature), each
 // warrant's project judged against the caller's view, so a locked project's
 // warrants count only under the owner's lease on it. A failed read costs the

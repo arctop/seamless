@@ -3800,32 +3800,6 @@ button.star.on .ico { fill: currentColor; }
    created, system = everything else. The kind chip repeats the color so the
    coding survives colorblind viewing alongside the text.
    =========================================================================== */
-.ov2-evt {
-  display: flex; align-items: center; gap: 12px;
-  padding: 9px 16px 9px 13px; border-left: 3px solid transparent;
-  border-bottom: 1px solid var(--border); text-decoration: none; color: inherit;
-}
-.ov2-evt:last-child { border-bottom: 0; }
-.ov2-evt:hover { background: var(--surface-2); text-decoration: none; }
-.ov2-evt[data-sev="danger"] { border-left-color: var(--danger); }
-.ov2-evt[data-sev="inject"] { border-left-color: var(--brand); }
-.ov2-evt[data-sev="write"]  { border-left-color: var(--ok); }
-.ov2-evt[data-sev="system"] { border-left-color: var(--border-strong); }
-.ov2-evt time { flex: none; width: 38px; font-family: var(--font-mono); font-size: var(--text-2xs); color: var(--faint); }
-.ov2-evt .kindchip {
-  flex: none; font-family: var(--font-sans); font-size: var(--text-2xs);
-  padding: 2px 8px; border-radius: var(--radius-xs);
-  background: var(--surface-2); color: var(--text-muted);
-}
-.ov2-evt[data-sev="danger"] .kindchip { background: var(--danger-soft); color: var(--danger); }
-.ov2-evt[data-sev="inject"] .kindchip { background: var(--brand-soft); color: var(--brand); }
-.ov2-evt[data-sev="write"]  .kindchip { background: var(--ok-soft); color: var(--ok); }
-.ov2-evt p {
-  flex: 1; min-width: 0; margin: 0; font-size: var(--text-sm); color: var(--text-secondary);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.ov2-evt .mono-id { font-family: var(--font-mono); font-size: var(--text-2xs); color: var(--brand); }
-.ov2-evt .ov2-evt-scope { flex: none; font-size: var(--text-2xs); color: var(--faint); }
 /* Momentum ledger glints: a payoff (memory.first_reuse) or stage-crossing
    (project.stage_reached) row entering over a live morph rides live-in plus a
    short locate wash -- the ix-locate-wash keyframes at ledger scale, finished
@@ -3833,7 +3807,7 @@ button.star.on .ico { fill: currentColor; }
    inserts carry .live-in, so a row already on screen at page load renders
    plain (the Now moments discipline); reduced motion stills both via the
    global rule. */
-.ov2-evt.mom-glint.live-in { animation: live-in var(--dur-med) var(--ease-out), ix-locate-wash .5s var(--ease-out) both; }
+.now-evt.mom-glint.live-in { animation: live-in var(--dur-med) var(--ease-out), ix-locate-wash .5s var(--ease-out) both; }
 
 /* Momentum plan settle: when a plan.shipped settlement arrives over the live
    morph, the shipped plan's rail row enters the Plans done group as a fresh
@@ -3909,72 +3883,6 @@ button.star.on .ico { fill: currentColor; }
 a.ov2-observed { text-decoration: none; }
 a.ov2-observed:hover { color: var(--brand); }
 
-/* needs strip -- lane by lane (needs.go). Waiting on you: one card per thing
-   an agent or a plan waits on the owner for, in a grid that wraps, so nothing
-   waits out of sight to the side. Waiting on others and To tend: one quie
-   line per group. The head's number wears the sidebar's queue pill: they
-   count the same things. */
-.ov2-attn { margin-bottom: 18px; }
-.ov2-attn-head { display: flex; align-items: baseline; gap: 10px; margin: 0 0 8px; font: inherit; text-wrap: wrap; }
-.ov2-attn-label {
-  display: inline-flex; align-items: baseline; gap: 7px;
-  font-size: var(--text-2xs); font-weight: 600; text-transform: uppercase;
-  letter-spacing: var(--tracking-wide); color: var(--text-muted);
-}
-.ov2-attn-label strong {
-  min-width: 20px; padding: 1px 6px; border-radius: var(--radius-pill); text-align: center;
-  background: var(--role-count-soft); color: var(--role-count);
-  font-family: var(--font-mono); font-size: var(--text-xs); font-weight: 500; letter-spacing: 0;
-}
-.ov2-attn-lane { font-size: var(--text-xs); font-weight: 600; color: var(--text-muted); }
-.ov2-attn-note { font-size: var(--text-xs); color: var(--faint); }
-.ov2-attn-waiting { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 10px; }
-.ov2-attn-card {
-  display: flex; flex-wrap: wrap; align-items: center; align-content: center; gap: 10px 12px; min-width: 0; padding: 12px 14px;
-  background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--border-strong);
-  border-radius: var(--radius-md); box-shadow: var(--shadow-xs); color: inherit; text-decoration: none;
-  transition: box-shadow var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
-}
-.ov2-attn-card:hover { box-shadow: var(--shadow-md); transform: translateY(-1px); text-decoration: none; }
-.ov2-attn-card[data-sev="danger"] { border-left-color: var(--danger); }
-.ov2-attn-card[data-sev="warn"]   { border-left-color: var(--role-wait); }
-.ov2-attn-card[data-sev="info"]   { border-left-color: var(--brand); }
-.ov2-attn-card[data-sev="ok"]     { border-left-color: var(--ok); }
-.ov2-attn-ico { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: var(--radius-sm); }
-.ov2-attn-ico .ico { width: 16px; height: 16px; }
-[data-sev="danger"] > .ov2-attn-main .ov2-attn-ico { background: var(--danger-soft); color: var(--danger); }
-[data-sev="warn"]   > .ov2-attn-main .ov2-attn-ico { background: var(--role-wait-soft); color: var(--role-wait); }
-[data-sev="info"]   > .ov2-attn-main .ov2-attn-ico { background: var(--brand-soft); color: var(--brand); }
-[data-sev="ok"]     > .ov2-attn-main .ov2-attn-ico { background: var(--ok-soft); color: var(--ok); }
-.ov2-attn-copy { flex: 1; min-width: 0; }
-.ov2-attn-copy strong { display: block; font-size: var(--text-sm); font-weight: 600; color: var(--text-primary); }
-.ov2-attn-copy span {
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
-  font-size: var(--text-xs); color: var(--text-muted);
-}
-/* A gate's question, in the asking agent's words: ink, where the line above
-   it is muted. */
-.ov2-attn-q { display: block; margin-top: 3px; font-size: var(--text-sm); color: var(--text-primary); overflow-wrap: anywhere; }
-/* The quiet lanes: one line per group, its sentence then what it says, cu
-   to the line; the tone stays on the icon alone. To tend folds its later
-   lines behind a details element while the cards above run long. */
-.ov2-attn-lane-head { margin-top: 12px; margin-bottom: 2px; }
-.ov2-attn-lines { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 0 18px; }
-.ov2-attn-fold > summary {
-  display: inline-block; padding: 4px 0; list-style: none; cursor: pointer;
-  font-size: var(--text-xs); font-weight: 600; color: var(--brand);
-}
-.ov2-attn-fold > summary::-webkit-details-marker { display: none; }
-.ov2-attn-fold > summary:focus-visible { outline: none; box-shadow: var(--shadow-focus); border-radius: var(--radius-sm); }
-.ov2-attn-fold[open] > summary .ov2-attn-fold-closed, .ov2-attn-fold:not([open]) > summary .ov2-attn-fold-open { display: none; }
-.ov2-attn-line { display: flex; min-width: 0; }
-.ov2-attn-line .ov2-attn-main { gap: 8px; padding: 4px 0; }
-.ov2-attn-line .ov2-attn-ico { width: 22px; height: 22px; }
-.ov2-attn-line .ov2-attn-ico .ico { width: 13px; height: 13px; }
-.ov2-attn-line .ov2-attn-copy { display: flex; align-items: baseline; gap: 8px; }
-.ov2-attn-line .ov2-attn-copy strong { display: block; flex: 0 1 auto; min-width: 0; font-size: var(--text-xs); white-space: nowrap; text-overflow: ellipsis; }
-.ov2-attn-line .ov2-attn-copy span { display: block; flex: 1 1 0; min-width: 0; white-space: nowrap; text-overflow: ellipsis; }
-.ov2-attn-line .mom-fin-bar { flex: none; align-self: center; width: 40px; margin-top: 0; }
 
 /* vitals -- number, comparison, denominator, verdict, shape. Each card is a
    drill-down link (same affordance as the attention cards); the label's arrow
@@ -4013,36 +3921,13 @@ a.ov2-observed:hover { color: var(--brand); }
 .ov2-spark polyline { fill: none; stroke: var(--brand); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; opacity: .85; }
 .ov2-spark.ok polyline { stroke: var(--ok); }
 
-/* live-now strip */
-.ov2-live {
-  display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 10px 14px; margin-bottom: 18px;
-  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-xs);
-}
-.ov2-live-label {
-  flex: none; display: inline-flex; align-items: center; gap: 7px;
-  font-size: var(--text-2xs); font-weight: 600; text-transform: uppercase;
-  letter-spacing: var(--tracking-wide); color: var(--ok);
-}
-.ov2-live-label .live-dot { margin: 0; }
-.ov2-live-sess {
-  display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 4px 12px;
-  background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-pill);
-  font-family: var(--font-mono); font-size: var(--text-xs); color: var(--text-secondary); text-decoration: none;
-}
-.ov2-live-sess:hover { border-color: var(--brand); color: var(--brand); text-decoration: none; }
-.ov2-live-sess small { font-family: var(--font-sans); color: var(--faint); }
-.ov2-live-all { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; font-size: var(--text-xs); color: var(--brand); }
-.ov2-live-all .ico { width: 13px; height: 13px; }
 
 /* two-column body */
-.ov2-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 18px; align-items: start; margin-bottom: 18px; }
-.ov2-rail { display: flex; flex-direction: column; gap: 18px; }
 .ov2-panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-xs); }
 .ov2-panel-head { display: flex; align-items: baseline; gap: 10px; padding: 14px 16px 10px; }
 .ov2-panel-head h2 { margin: 0; font-family: var(--font-display); font-size: var(--text-md); color: var(--text-primary); }
 .ov2-panel-head a { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-xs); color: var(--brand); }
 .ov2-panel-head a .ico { width: 12px; height: 12px; }
-.ov2-panel-total { margin-left: auto; font-size: var(--text-xs); color: var(--faint); }
 .ov2-panel .table-wrap { border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 .ov2-panel table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
 .ov2-panel th {
@@ -4062,16 +3947,6 @@ a.ov2-observed:hover { color: var(--brand); }
   font-size: var(--text-sm); color: var(--text-muted);
 }
 .ov2-panel-empty .ico { width: 16px; height: 16px; flex: none; color: var(--faint); }
-.ov2-proj { display: flex; flex-direction: column; gap: 1px; }
-.ov2-proj a { font-family: var(--font-mono); font-size: var(--text-sm); font-weight: 500; color: var(--text-primary); }
-.ov2-proj small { display: inline-flex; align-items: center; gap: 5px; font-size: var(--text-2xs); color: var(--faint); }
-.ov2-proj small .live-dot { width: 6px; height: 6px; margin: 0; }
-.ov2-reach { display: flex; flex-direction: column; gap: 4px; min-width: 120px; }
-.ov2-reach-row { display: flex; justify-content: space-between; gap: 8px; font-size: var(--text-xs); }
-.ov2-reach-row strong { font-family: var(--font-mono); color: var(--text-primary); }
-.ov2-reach-row span { color: var(--faint); }
-.ov2-track { height: 4px; border-radius: 2px; background: var(--surface-3); overflow: hidden; }
-.ov2-track i { display: block; height: 100%; border-radius: 2px; background: var(--brand); }
 
 /* rail lists */
 .ov2-reuse { list-style: none; margin: 0; padding: 4px 0 8px; counter-reset: r; }
@@ -4086,21 +3961,14 @@ a.ov2-observed:hover { color: var(--brand); }
 }
 .ov2-reuse a:hover { color: var(--brand); }
 .ov2-reuse strong { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--text-primary); }
-.ov2-kind { display: flex; flex-direction: column; gap: 7px; padding: 4px 16px 14px; }
-.ov2-kind-bar { display: flex; gap: 1px; height: 8px; border-radius: 4px; overflow: hidden; }
-.ov2-kind-bar i { display: block; height: 100%; }
-.ov2-kind-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; }
-.ov2-kind-legend span { display: inline-flex; align-items: center; gap: 5px; font-size: var(--text-2xs); color: var(--text-muted); }
-.ov2-kind-legend i { flex: none; width: 7px; height: 7px; border-radius: 2px; }
 
-.ov2-ledger { display: flex; flex-direction: column; }
 
 @media (max-width: 1100px) {
   .ov2-vitals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   /* minmax(0, ...), not 1fr: a bare 1fr floors the column at its wides
      item's min-content, and the workspaces table then widened the whole
      phone page past the screen (its table-wrap scrolls instead). */
-  .ov2-grid { grid-template-columns: minmax(0, 1fr); }
+  
 }
 @media (max-width: 760px) {
   .ov2-window-tabs { order: 9; }
@@ -4152,23 +4020,6 @@ a.ov2-observed:hover { color: var(--brand); }
   .mv2-bar .search { order: 9; flex-basis: 100%; max-width: none; }
   .mv2-spacer { display: none; }
 }
-
-/* Overview check-in: what changed since the owner last pressed Caught up, as linked counts. */
-.checkin {
-  display: flex; align-items: center; gap: 12px; margin: 0 0 16px; padding: 11px 12px 11px 14px;
-  border: 1px solid color-mix(in oklab, var(--brand) 30%, var(--border)); border-radius: var(--radius-lg);
-  background: color-mix(in oklab, var(--brand-soft) 55%, var(--surface));
-}
-.checkin-ico { display: inline-grid; place-items: center; width: 30px; height: 30px; flex: none; border-radius: 50%; background: var(--surface); color: var(--brand); }
-.checkin-body { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; flex: 1; min-width: 0; }
-.checkin-lead { color: var(--ink-2); font-size: var(--text-sm); margin-right: 4px; }
-.checkin-lead strong { color: var(--ink); }
-.checkin-chip {
-  display: inline-flex; align-items: baseline; gap: 4px; padding: 3px 10px; border-radius: var(--radius-pill);
-  border: 1px solid var(--border); background: var(--surface); color: var(--ink-2); font-size: var(--text-xs);
-}
-.checkin-chip strong { font-family: var(--font-display); font-size: var(--text-sm); color: var(--ink); font-variant-numeric: tabular-nums; }
-a.checkin-chip:hover { border-color: var(--brand); color: var(--brand); text-decoration: none; }
 
 /* "Nothing older is shown": a windowed list names what it left out and offers
    the wider windows in place, so a quiet 24h never reads as an empty system. */
@@ -4419,14 +4270,6 @@ a.checkin-chip:hover { border-color: var(--brand); color: var(--brand); text-dec
 .mom-cal-cell:hover, .mom-cal-cell.kb { stroke: var(--text-primary); stroke-width: 1.2; }
 .mom-cal-cell.sel { stroke: var(--brand); stroke-width: 1.6; }
 
-/* --- Momentum: finish-line progress draw (Overview attention strip) --------- */
-/* The plan's real done/total share on the finish-line card, drawn in with the
-   area-draw register (a pathLength-normalized stroke). The SVG's title carries
-   the verbatim done/total claim; the global reduced-motion rule lands the draw
-   at its final width with no motion. */
-.mom-fin-bar { display: block; width: 100%; height: 4px; margin-top: 6px; }
-.mom-fin-track { stroke: var(--border); stroke-width: 4; }
-.mom-fin-fill { stroke: var(--ok); stroke-width: 4; stroke-dasharray: 1; animation: area-draw 0.24s var(--ease-out) both; }
 
 /* --- Momentum: memory-of-the-month spotlight (Overview rail) ---------------- */
 .mom-spot-body { display: flex; flex-direction: column; gap: 3px; padding: 0 16px 14px; color: inherit; text-decoration: none; }
@@ -4589,7 +4432,7 @@ a.checkin-chip:hover { border-color: var(--brand); color: var(--brand); text-dec
    instead). */
 @keyframes rise-in { from { opacity: 0; transform: translate3d(0, 10px, 0); } }
 @keyframes settle-in { from { transform: translate3d(0, 8px, 0); } }
-.reveal .main > div > :nth-child(n+2):not(a, button, .ov2-attn, .plan-board, .tl-list) { animation: settle-in var(--dur-med) var(--ease-out); }
+.reveal .main > div > :nth-child(n+2):not(a, button, .plan-board, .tl-list) { animation: settle-in var(--dur-med) var(--ease-out); }
 
 /* ---- Titles ------------------------------------------------------------------
    Every screen's h1 is set in Fraunces, soft and optical-sized, beside its icon
@@ -4634,15 +4477,11 @@ a.checkin-chip:hover { border-color: var(--brand); color: var(--brand); text-dec
    Panels are lit from the top edge (--sheen), faintly see-through in the dark
    so the sky reads behind them, and rounder. Link-cards also carry a cursor
    spotlight (shell.js tracks --mx/--my on .lit). */
-.card, .ov2-panel, .ov2-vital, .ov2-attn-card, .table-wrap, .reader-sheet, .sess-list, .search-results,
-.ops-stage .sess-list, .lib-rail, .now-zone, .now-card, .project-summary-card, .mom-cal, .ix-volume, .ix-row,
-.context-scope-card, .retrieval-flow-panel, .retrieval-panel, .registry-panel,
-.login-intro, .login-card, .ov2-live {
+.card, .ov2-panel, .ov2-vital, .table-wrap, .reader-sheet, .sess-list, .search-results, .ops-stage .sess-list, .lib-rail, .now-zone, .now-card, .project-summary-card, .mom-cal, .ix-volume, .ix-row, .context-scope-card, .retrieval-flow-panel, .retrieval-panel, .registry-panel, .login-intro, .login-card {
   border-color: var(--border);
   box-shadow: inset 0 1px 0 var(--sheen), var(--shadow-sm);
 }
-.card, .ov2-panel, .ov2-vital, .ov2-attn-card, .reader-sheet, .table-wrap, .search-results, .now-zone,
-.project-summary-card, .mom-cal, .context-scope-card, .retrieval-flow-panel, .retrieval-panel, .registry-panel {
+.card, .ov2-panel, .ov2-vital, .reader-sheet, .table-wrap, .search-results, .now-zone, .project-summary-card, .mom-cal, .context-scope-card, .retrieval-flow-panel, .retrieval-panel, .registry-panel {
   border-radius: var(--radius-lg);
   background:
     linear-gradient(180deg, color-mix(in oklab, var(--ink) 2.5%, transparent), transparent 140px),
@@ -4664,11 +4503,11 @@ a.checkin-chip:hover { border-color: var(--brand); color: var(--brand); text-dec
     linear-gradient(180deg, color-mix(in oklab, var(--ink) 2.5%, transparent), transparent 140px),
     var(--surface);
 }
-a.ov2-vital:hover, a.ov2-attn-card:hover, a.project-summary-card:hover { border-color: color-mix(in oklab, var(--brand) 34%, var(--border)); }
+a.ov2-vital:hover, a.project-summary-card:hover { border-color: color-mix(in oklab, var(--brand) 34%, var(--border)); }
 
 /* ---- Numbers -----------------------------------------------------------------
    Hero numerals are Fraunces lining figures: the number is the headline. */
-.ov2-vital-num strong, .stat .value, .now-tape-cell > strong, .project-summary-copy strong, .hov-v, .mv2-count strong, .rv-hero-num, .checkin-chip strong, .retrieval-hero strong, .session-signal strong, .metricbar .v, .funnel .step .v,
+.ov2-vital-num strong, .stat .value, .now-tape-cell > strong, .project-summary-copy strong, .hov-v, .mv2-count strong, .rv-hero-num, .retrieval-hero strong, .session-signal strong, .metricbar .v, .funnel .step .v,
 .retrieval-reach-core strong, .retrieval-instrument-metrics strong, .retrieval-flow strong, .retrieval-loop-value strong, .session-review-metric > strong, .session-token-total, .search-score-value strong, .chart-ring-core strong, .ms-tile-fig strong, .bd-tile strong, .item-stat strong, .sys-hero-num {
   font-family: var(--font-serif);
   font-weight: 560;
@@ -4735,9 +4574,7 @@ a.ov2-vital:hover, a.ov2-attn-card:hover, a.project-summary-card:hover { border-
   font-family: var(--font-sans); font-size: var(--text-xs); font-weight: 600; letter-spacing: 0; color: var(--ink-2);
   background: color-mix(in oklab, var(--ink) 5%, transparent); border: 1px solid var(--border);
 }
-.ov2-evt[data-sev="inject"] .kindchip, .now-evt[data-sev="inject"] .kindchip { color: var(--flow); border-color: color-mix(in oklab, var(--flow) 30%, transparent); background: var(--flow-soft); }
-.ov2-evt[data-sev="write"] .kindchip { color: var(--ok); border-color: color-mix(in oklab, var(--ok) 30%, transparent); background: var(--ok-soft); }
-.ov2-evt[data-sev="danger"] .kindchip { color: var(--danger); border-color: color-mix(in oklab, var(--danger) 30%, transparent); background: var(--danger-soft); }
+.now-evt[data-sev="inject"] .kindchip { color: var(--flow); border-color: color-mix(in oklab, var(--flow) 30%, transparent); background: var(--flow-soft); }
 kbd { border-radius: 6px; border-color: var(--border-strong); background: color-mix(in oklab, var(--ink) 6%, transparent); color: var(--ink-2); font-family: var(--font-mono); box-shadow: inset 0 -1px 0 var(--border-strong); }
 
 /* The live marker is a small lit orb with a halo. */
@@ -4820,8 +4657,7 @@ tbody tr.row-link:hover td:first-child { box-shadow: inset 2px 0 0 var(--brand);
 .ov2-spark .spark-fill { fill: currentColor; stroke: none; opacity: .13; }
 .ov2-spark .spark-head { fill: currentColor; stroke: var(--surface-solid); stroke-width: 1.2; }
 .area-head-halo { transform-box: fill-box; transform-origin: center; transform: scale(2.4); opacity: .22; }
-.ov2-track, .legend-bar, .reach-track { background: color-mix(in oklab, var(--ink) 8%, transparent); }
-.ov2-track > i { background: linear-gradient(90deg, var(--brand), var(--flow)); box-shadow: 0 0 10px color-mix(in oklab, var(--brand) 50%, transparent); }
+.legend-bar, .reach-track { background: color-mix(in oklab, var(--ink) 8%, transparent); }
 
 /* ---- Empty states ------------------------------------------------------------- */
 .empty, .reader-empty, .ov2-panel-empty {
@@ -4848,8 +4684,8 @@ a:focus-visible, button:focus-visible, summary:focus-visible, [tabindex]:focus-v
 @media (pointer: coarse) {
   input, select, textarea { min-width: 0; font-size: var(--text-lg) !important; }
   .btn, .ract, .menu-btn, .seg a, .seg button, .ov2-window-tabs a, .tabs a, .nav a, .side-search, .mobile-act, .side-toggle, .account-act, .mv2-filter-toggle,
-  .read-panel-btn, .keys-close, .checkin-x, .page-about > summary, input:not([type="checkbox"], [type="radio"]), select { min-height: 44px !important; }
-  .mobile-act, .side-toggle, .account-act, .keys-close, .checkin-x, .page-about > summary { min-width: 44px !important; }
+  .read-panel-btn, .keys-close, .page-about > summary, input:not([type="checkbox"], [type="radio"]), select { min-height: 44px !important; }
+  .mobile-act, .side-toggle, .account-act, .keys-close, .page-about > summary { min-width: 44px !important; }
   .seg a, .ov2-window-tabs a { display: inline-flex; align-items: center; }
 }
 
@@ -5171,25 +5007,10 @@ a:focus-visible, button:focus-visible, summary:focus-visible, [tabindex]:focus-v
 /* ---- One instrument voice for small labels --------------------------------
    Every eyebrow, kicker, column head, and field label: Instrument Sans at the
    smallest size, 600, upper case, one tracking. Each keeps its own color. */
-.board-colhd, .brief-group > header span:not(.brief-group-icon), .briefing-title > div > span, .budget-stat small,
-.context-family-card > header small, .context-picker label,
-.context-rule-label, .context-section-kicker, .embedder-facts > div > span, .event-card-eyebrow, .event-detail-eyebrow,
-.event-raw-card > summary small, .family-dialog-head > div > span, .funnel .step .l,
-.gardener-fenced-note > div > span, .gardener-request-origin > span, .gardener-retarget label,
-.grp-hd, .ix-section-title,
-.mem-index .hd, .metricbar .k, .now-tape-label, .ops-stage-eyebrow, .ov2-attn-label,
-.ov2-live-label, .ov2-vital-label, .plan-ledger .lbl, .project-summary-copy > span,
-.proposal-document-head > div > span, .proposal-memory > span, .proposal-move-map div > span,
-.proposal-object > div:nth-child(2) > span, .proposal-project > span, .proposal-query-list > span, .proposal-reason > span,
-.proposal-source-list > span, .proposal-target-projects > div > span, .registry-panel-head > div > span,
-.retrieval-instrument-copy > span,
-.retrieval-panel-head > div > span, .retrieval-reach-core span,
-.runtime-card-head > div > span, .search-control-label, .search-sort label, .session-card-eyebrow,
-.session-peek-section-head > div > span, .session-work-section h3, .settings-mode > span,
-.sky-card-facts dt, .sky-eyebrow, .stale-strip .lab, .stat .label, .workspace-cell-label, .workspace-columns span {
+.board-colhd, .brief-group > header span:not(.brief-group-icon), .briefing-title > div > span, .budget-stat small, .context-family-card > header small, .context-picker label, .context-rule-label, .context-section-kicker, .embedder-facts > div > span, .event-card-eyebrow, .event-detail-eyebrow, .event-raw-card > summary small, .family-dialog-head > div > span, .funnel .step .l, .gardener-fenced-note > div > span, .gardener-request-origin > span, .gardener-retarget label, .grp-hd, .ix-section-title, .mem-index .hd, .metricbar .k, .now-tape-label, .ops-stage-eyebrow, .ov2-vital-label, .plan-ledger .lbl, .project-summary-copy > span, .proposal-document-head > div > span, .proposal-memory > span, .proposal-move-map div > span, .proposal-object > div:nth-child(2) > span, .proposal-project > span, .proposal-query-list > span, .proposal-reason > span, .proposal-source-list > span, .proposal-target-projects > div > span, .registry-panel-head > div > span, .retrieval-instrument-copy > span, .retrieval-panel-head > div > span, .retrieval-reach-core span, .runtime-card-head > div > span, .search-control-label, .search-sort label, .session-card-eyebrow, .session-peek-section-head > div > span, .session-work-section h3, .settings-mode > span, .sky-card-facts dt, .sky-eyebrow, .stale-strip .lab, .stat .label, .workspace-cell-label, .workspace-columns span {
   font-family: var(--font-sans); font-size: var(--text-xs); font-weight: 600; letter-spacing: var(--tracking-wide);
 }
-.ov2-evt .kindchip, .now-evt .kindchip { font-family: var(--font-sans); letter-spacing: 0; text-transform: none; }
+.now-evt .kindchip { font-family: var(--font-sans); letter-spacing: 0; text-transform: none; }
 
 /* ---- Numbered zones (Retrieval, Settings) ------------------------------------
    The index becomes an italic serif numeral in a ring of light, not a badge. */
@@ -5394,14 +5215,8 @@ html:not(.js) [data-form-discard] { display: none; }
 }
 
 /* ---- Home health strip (console levels) -------------------------------------
-   "Is it working?" in one line of linked facts. At Basic it leads the page as a
-   soft panel; above Basic it is a quiet footer closing the vitals. */
+   "Is it working?" in one line of linked facts, a quiet footer. */
 .ov-health { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; font-size: var(--text-xs); color: var(--muted); }
-.ov-health.lead {
-  margin: 0 0 16px; padding: 11px 14px; border: 1px solid var(--border); border-radius: var(--radius-md);
-  background: color-mix(in oklab, var(--ok) 5%, var(--surface)); box-shadow: inset 0 1px 0 var(--sheen);
-  font-size: var(--text-sm); color: var(--ink-2);
-}
 .ov-health.quiet { margin: -6px 0 18px; padding: 0 2px; }
 .ov-health-fact { display: inline-flex; align-items: center; gap: 6px; color: inherit; }
 .ov-health-fact:hover { color: var(--ink); text-decoration: none; }
@@ -6567,79 +6382,7 @@ a.lib-active-filter.project-attn-chip:hover { text-decoration: none; box-shadow:
 .search-pills a[data-search-kind]::before { margin-right: 6px; }
 .cmdk-group[data-search-kind]::before { display: inline-block; margin-right: 7px; vertical-align: 1px; }
 
-/* UX 12: the Overview's needs strip, Work in motion, live chips and folding
-   sky, and the Mishaps review strip. A needs card is a div holding its link
-   (plain text where the level hides the screen) and, where one step settles
-   it, that step's form; only a linked card lifts on hover. */
-.ov2-attn-card { cursor: default; }
-.ov2-attn-card:not(:has(> a.ov2-attn-main)):hover { box-shadow: var(--shadow-xs); transform: none; }
-.ov2-attn-main {
-  display: flex; align-items: center; gap: 12px; flex: 1 1 auto; min-width: 0;
-  color: inherit; text-decoration: none;
-}
-a.ov2-attn-main:hover { text-decoration: none; }
-a.ov2-attn-main:focus-visible { outline: none; box-shadow: var(--shadow-focus); border-radius: var(--radius-sm); }
-.ov2-attn-main > .ico-arrow-right { flex: none; width: 14px; height: 14px; color: var(--faint); transition: transform var(--dur-fast) var(--ease-out); }
-a.ov2-attn-main:hover > .ico-arrow-right { transform: translateX(2px); }
-/* A card's action sits beside its sentence while the card has room for
-   both, and under it in a narrower card. */
-.ov2-attn-card > .ov2-attn-main { flex-basis: 260px; }
-.ov2-attn-act { flex: none; display: flex; align-items: center; gap: 8px; margin: 0; }
-/* A card's title holds to two lines (its full text in the tooltip): a row of
-   the grid is as tall as its tallest card, so one long title once made the
-   whole strip twenty lines tall. */
-.ov2-attn-copy strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.ov2-attn-act .btn { white-space: nowrap; }
-.ov2-attn-act .btn .ico { width: 13px; height: 13px; }
-/* A gate's answer sits beside its action, on a row of its own under the
-   question: the field takes the width the button leaves, and in a card too
-   narrow for both (a 320px page) the button goes under it. */
-.ov2-attn-act:has(> .ov2-attn-answer) { flex: 1 1 100%; flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
-.ov2-attn-answer {
-  flex: 1 1 9rem; min-width: 0; height: 30px; padding: 0 10px;
-  background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
-  color: var(--text-primary); font: inherit; font-size: var(--text-sm);
-}
-.ov2-attn-answer::placeholder { color: var(--faint); }
-/* An armed action (Release claim) takes a row of its own, so the sentence
-   it asks about wraps inside the card. */
-.ov2-attn-act:has(> .confirm-note) { flex: 1 1 100%; flex-wrap: wrap; }
-.ov2-attn-act > .confirm-note { margin-left: 0; }
-.ov2-attn-answer:focus-visible { outline: none; border-color: var(--brand); box-shadow: var(--shadow-focus); }
-
-.ov2-motion {
-  margin-bottom: 18px; padding: 12px 16px 14px;
-  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-xs);
-}
-.ov2-motion-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 12px; margin-bottom: 10px; }
-.ov2-motion-head h2 { margin: 0; font-family: var(--font-display); font-size: var(--text-md); color: var(--text-primary); }
-.ov2-motion-sum { font-size: var(--text-xs); color: var(--faint); }
-.ov2-motion-head a { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-xs); color: var(--brand); }
-.ov2-motion-head a .ico { width: 12px; height: 12px; }
-.ov2-motion-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-.ov2-motion-col { min-width: 0; }
-.ov2-motion-col h3 {
-  display: flex; align-items: baseline; gap: 7px; margin: 0 0 6px;
-  font-size: var(--text-2xs); font-weight: 600; text-transform: uppercase;
-  letter-spacing: var(--tracking-wide); color: var(--text-muted);
-}
-.ov2-motion-col h3 strong { font-family: var(--font-mono); font-weight: 500; color: var(--faint); }
-.ov2-motion-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.ov2-motion-list li { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.ov2-motion-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-sm); color: var(--text-primary); }
-.ov2-motion-t a { color: var(--text-primary); }
-.ov2-motion-t a:hover { color: var(--brand); }
-.ov2-motion-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; font-size: var(--text-2xs); color: var(--faint); }
-.ov2-motion-meta a { color: var(--text-secondary); }
-.ov2-motion-list .now-bar { max-width: 220px; }
-.ov2-motion-none, .ov2-motion-more { margin: 0; font-size: var(--text-xs); color: var(--text-muted); }
-.ov2-motion-more { margin-top: 6px; }
-
-.ov2-live-lead { max-width: 30ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ov2-live-sess.holds .ov2-live-lead { font-family: var(--font-sans); color: var(--text-primary); }
-@media (max-width: 720px) { .ov2-live-sess { flex-wrap: wrap; gap: 0 8px; } }
-.ov2-live-more { font-size: var(--text-xs); color: var(--faint); }
-
+/* UX 12: the folding sky. */
 .sky-fold {
   display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; margin-left: 8px;
   background: none; border: 1px solid var(--border); border-radius: var(--radius-pill);
@@ -6655,9 +6398,6 @@ a.ov2-attn-main:hover > .ico-arrow-right { transform: translateX(2px); }
 :root[data-sky="folded"] .sky-fold-show { display: inline; }
 
 
-@media (max-width: 960px) {
-  .ov2-motion-cols { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-}
 
 /* UX 08: Tasks as a backlog. Rows wrap rather than cut their time in state;
    a lapsed lease reads in the claim-lapsed word's tone. The closed pager, Waits on someone, and the

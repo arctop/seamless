@@ -243,7 +243,7 @@ func TestScreenEvents_APageFindsItsEntryByScreenAndAddress(t *testing.T) {
 		"a page at another address skips nothing")
 	require.Empty(t, pageData{ReturnPath: "/console/events/01M8000000000000000000EVNT"}.LiveQuiet(),
 		"a page of no screen skips nothing")
-	require.Empty(t, pageData{Active: "overview", ReturnPath: "/console/"}.LiveQuiet())
+	require.Empty(t, pageData{Active: homeScreenID, ReturnPath: homePath}.LiveQuiet())
 }
 
 var rfMainRe = regexp.MustCompile(`<main class="main" id="main" tabindex="-1"( data-live-quiet="([a-z ]+)")?>`)
@@ -291,8 +291,8 @@ func TestScreenEvents_ServedPagesNameTheirQuietGroupsOnMain(t *testing.T) {
 	script := func(body string) string {
 		return lvBetween(t, cspInlined(t, body), "  var n = 0;", "if (pill) pill.onclick = function () { apply(true); };")
 	}
-	locks, overview := get("/console/locks", false), get("/console/", false)
-	require.Equal(t, script(overview), script(locks), "the live script differs from page to page")
+	locks, home := get("/console/locks", false), get(homePath, false)
+	require.Equal(t, script(home), script(locks), "the live script differs from page to page")
 	require.Contains(t, script(locks), "var watch = window.SeamConsole && window.SeamConsole.watch();")
 	require.NotContains(t, locks[strings.Index(locks, "</main>"):], "data-live-quiet", "nothing of the page's own follows its main element")
 	require.Equal(t, locks, get("/console/locks", false), "nothing in the page says when it was drawn")

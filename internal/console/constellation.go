@@ -15,7 +15,7 @@ import (
 	"github.com/arctop/seamless/internal/store"
 )
 
-// The knowledge sky: the Overview's star chart of everything the fleet knows,
+// The knowledge sky: the star chart of everything the fleet knows,
 // built to stay readable at hundreds or thousands of memories.
 //
 // Every active memory is a star, and none is dropped. Angle is scope: each
@@ -38,7 +38,7 @@ import (
 // therefore moves only the stars whose standing changed -- a memory that just
 // surfaced glides into the core -- instead of reshuffling the sky.
 //
-// The SVG is the picture; the panel beside it (overview.html) states the same
+// The SVG is the picture; the panel beside it (sky.html) states the same
 // numbers as text, and static/sky.js adds search, filters, and the live beams.
 // The chart is drawn as keyed, fingerprinted pieces (skyChart), so a live
 // refresh sends a page only the pieces that changed since the chart it holds
@@ -66,7 +66,7 @@ const (
 // skyBand is a ring: how long ago a memory last surfaced into an agent's
 // context. The thresholds are the console's judged ones (staleSurfacedOKDays,
 // and the staleness horizon, Service.staleDays), so the sky, the memory
-// reader's chip, and the Overview's "going stale" card all draw the same lines.
+// reader's chip, and Home's "going stale" line all draw the same lines.
 type skyBand int
 
 const (
@@ -176,7 +176,7 @@ func (sc *skyScope) name() string {
 	return sc.slug
 }
 
-// skyData is the Overview panel payload (HTML only: overviewData.Sky is
+// skyData is the sky panel's payload (HTML only: skyPageData.Sky is
 // json:"-"). SVG is the chart; the rest is the readout beside it.
 type skyData struct {
 	SVG       template.HTML
@@ -192,6 +192,9 @@ type skyData struct {
 	// this daemon remembers: Keep means that page already holds Version, and
 	// otherwise SVG is a delta against Base, with KeepReadout and KeepKinds
 	// saying which template-drawn parts it can keep as they are.
+	//
+	// Version is skyWaiting on the frame, a panel with no chart in it yet,
+	// and Base is then skyWaiting for a page that says it holds the frame.
 	Version     string
 	Base        string
 	Keep        bool
@@ -228,10 +231,57 @@ type skySeg struct {
 	W    string
 }
 
+// Waiting reports the frame: the head, the search and the readout, with the
+// chart still to come (sky_page.go).
+func (d *skyData) Waiting() bool { return d.Version == skyWaiting }
+
+// skyCast is what a chart is drawn from: the scopes with their stars, largest
+// first, and how many stars each ring holds.
+type skyCast struct {
+	scopes []*skyScope
+	bands  [skyBands]int
+}
+
 // buildSky projects the active memories into the sky, with its stale ring at a
 // staleness horizon of staleDays (Service.staleDays). It returns nil when there
 // is nothing to draw, so the template can drop the panel.
 func buildSky(mems []core.Memory, stats map[string]store.RetrievalStat, now time.Time, staleDays int) *skyData {
+	d, cast := skyFrame(mems, stats, now, staleDays)
+	if d == nil {
+		return nil
+	}
+	chart := drawSky(cast, d.Total, staleDays)
+	d.SVG, d.chart = chart.full(), chart
+	// The readout and the kind legend are drawn by the template from these
+	// rows, so the rows stand in for their markup in the fingerprint.
+	d.mark = chart.mark(
+		skySum(fmt.Sprint(d.Bands, d.Stale, d.StaleDays, d.Scopes)),
+		skySum(fmt.Sprint(d.Kinds)))
+	d.Version = d.mark.version
+	return d
+}
+
+// drawSky places the cast's stars and draws the chart.
+func drawSky(cast skyCast, total, staleDays int) *skyChart {
+	layoutWedges(cast.scopes, total)
+	radii := ringRadii(cast.bands, total)
+	for _, sc := range cast.scopes {
+		var cells [skyBands][]*skyStar
+		for _, s := range sc.stars {
+			cells[s.Band] = append(cells[s.Band], s)
+		}
+		for b, cell := range cells {
+			if len(cell) > 0 {
+				placeCell(cell, sc.a0, sc.a1, radii[b], radii[b+1])
+			}
+		}
+	}
+	return renderSky(cast.scopes, radii, cast.bands, total, staleDays)
+}
+
+// skyFrame is the panel with every number and no chart (Waiting), and the
+// cast to draw one from; nil when there is nothing to draw.
+func skyFrame(mems []core.Memory, stats map[string]store.RetrievalStat, now time.Time, staleDays int) (*skyData, skyCast) {
 	cuts := skyCutoffs(now, staleDays)
 	byScope := map[string]*skyScope{}
 	var bandN [skyBands]int
@@ -269,7 +319,7 @@ func buildSky(mems []core.Memory, stats map[string]store.RetrievalStat, now time
 		}
 	}
 	if total == 0 {
-		return nil
+		return nil, skyCast{}
 	}
 
 	// Largest scope first, clockwise from the gutter; the readout lists them in
@@ -284,28 +334,12 @@ func buildSky(mems []core.Memory, stats map[string]store.RetrievalStat, now time
 		}
 		return cmp.Compare(a.slug, b.slug)
 	})
-	layoutWedges(scopes, total)
-	radii := ringRadii(bandN, total)
-	for _, sc := range scopes {
-		var cells [skyBands][]*skyStar
-		for _, s := range sc.stars {
-			cells[s.Band] = append(cells[s.Band], s)
-		}
-		for b, cell := range cells {
-			if len(cell) > 0 {
-				placeCell(cell, sc.a0, sc.a1, radii[b], radii[b+1])
-			}
-		}
-	}
-
-	chart := renderSky(scopes, radii, bandN, total, staleDays)
 	d := &skyData{
-		SVG:       chart.full(),
+		Version:   skyWaiting,
 		Total:     total,
 		Stale:     stale,
 		StaleDays: staleDays,
 		Kinds:     skyKinds(kinds),
-		chart:     chart,
 	}
 	fullest := slices.Max(bandN[:])
 	for b := range skyBands {
@@ -327,13 +361,7 @@ func buildSky(mems []core.Memory, stats map[string]store.RetrievalStat, now time
 		}
 		d.Scopes = append(d.Scopes, row)
 	}
-	// The readout and the kind legend are drawn by the template from these
-	// rows, so the rows stand in for their markup in the fingerprint.
-	d.mark = chart.mark(
-		skySum(fmt.Sprint(d.Bands, d.Stale, d.StaleDays, d.Scopes)),
-		skySum(fmt.Sprint(d.Kinds)))
-	d.Version = d.mark.version
-	return d
+	return d, skyCast{scopes: scopes, bands: bandN}
 }
 
 // layoutWedges gives each scope its span. Every scope gets a floor so a scope

@@ -213,7 +213,7 @@ func (s *Service) unlockPage(w http.ResponseWriter, r *http.Request) {
 	}
 	if item := r.URL.Query().Get("item"); item == lockedItemPlan || item == lockedItemSession || item == lockedItemConversation {
 		d.Item = item
-		if next := safeNext(r.URL.Query().Get("next")); next != "/console/" {
+		if next, ok := nextAddress(r.URL.Query().Get("next")); ok {
 			d.Next = next
 		}
 	}
@@ -659,7 +659,7 @@ func afterAccessWrite(w http.ResponseWriter, r *http.Request, payload map[string
 		return
 	}
 	dest := "/console/access"
-	if next := safeNext(strings.TrimSpace(r.PostFormValue("next"))); next != "/console/" {
+	if next, ok := nextAddress(r.PostFormValue("next")); ok {
 		dest = next
 	}
 	sep := "?"

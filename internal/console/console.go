@@ -31,8 +31,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"sort"
-	"strconv"
 	"strings"
 	"time"
 
@@ -236,7 +234,7 @@ type Service struct {
 	// baseLevel is cfg.Level parsed once: the level in force when no stored
 	// row overrides it.
 	baseLevel level
-	// sky remembers the Overview's last few knowledge-sky charts, so a live
+	// sky remembers the last few knowledge-sky charts drawn, so a live
 	// refresh sends a page only what changed in the chart it holds.
 	sky skyLedger
 	// stats gates the retrieval-stats rebuild the analytics screens ask for
@@ -360,6 +358,7 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("GET /console/static/attention.js", staticFiles.serve)
 	handle("GET /console/static/inbox.js", staticFiles.serve)
 	handle("GET /console/static/screen-home.css", staticFiles.serve)
+	handle("GET /console/static/screen-sky.css", staticFiles.serve)
 	// The page scripts: what was a template's inline block (csp_pages.go).
 	handle("GET /console/static/page-access-one.js", staticFiles.serve)
 	handle("GET /console/static/page-approvers.js", staticFiles.serve)
@@ -378,7 +377,6 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("GET /console/static/page-no-live-refresh.js", staticFiles.serve)
 	handle("GET /console/static/page-now-arcade.js", staticFiles.serve)
 	handle("GET /console/static/page-now.js", staticFiles.serve)
-	handle("GET /console/static/page-overview.js", staticFiles.serve)
 	handle("GET /console/static/page-plan-steps.js", staticFiles.serve)
 	handle("GET /console/static/page-projectdetail.js", staticFiles.serve)
 	handle("GET /console/static/page-projects.js", staticFiles.serve)
@@ -422,7 +420,12 @@ func (s *Service) Register(mux *http.ServeMux) {
 	// How the console signs a browser in, for the owner's setup (signin_terminal.go).
 	handle("GET /console/signin/state", s.auth(s.signInStateJSON))
 
-	handle("GET /console/{$}", s.auth(s.overview))
+	// Home (inbox.go), the console's first screen: the queue of what waits on
+	// the owner, decided in place. An item keeps an address of its own under
+	// homeItemsPath; the bare one leads here.
+	handle("GET "+homePath+"{$}", s.auth(s.homePage))
+	handle("GET "+homeItemsPath, s.auth(s.homeAlias))
+	handle("GET "+homeItemsPath+"/{id}", s.auth(s.homeItemPage))
 	// What waits on the owner, as items (needs_items.go): the list and one
 	// item, in JSON, read like every console page.
 	handle("GET "+needsPath, s.auth(s.needsList))
@@ -444,14 +447,11 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("GET /console/privacy", s.auth(s.privacyPage))
 	// The Diary (diary.go), behind its optional feature: one entry per day.
 	handle("GET /console/diary", s.auth(gated(features.Diary, s.diaryPage)))
-	// Home (inbox.go): the queue of what waits on the owner, decided in place.
-	// Step I5 moves it to /console/: these two routes and the screen's entry
-	// are what names its address.
-	handle("GET "+homePath, s.auth(s.homePage))
-	handle("GET "+homePath+"/{id}", s.auth(s.homeItemPage))
+	// The Knowledge sky (sky_page.go): the vitals and the star chart.
+	handle("GET "+skyPath, s.auth(s.skyPage))
 	handle("GET /console/sessions", s.auth(s.sessionsList))
 	handle("GET /console/mishaps", s.auth(s.mishapsPage))
-	// Marking the mishaps reviewed clears the Overview's mishap item: the
+	// Marking the mishaps reviewed clears Home's mishap line: the
 	// owner's acknowledgement, never an agent's (mishaps.go).
 	post("POST /console/mishaps/reviewed", formBodySmall, ownerHands(s.mishapsReviewed))
 	// The impact review (mishaps_impact.go): the reports a rating pass rates,
@@ -839,12 +839,23 @@ func bearerEquals(r *http.Request, key string) bool {
 }
 
 // safeNext returns a same-origin relative path to redirect to after login, or
-// "/console/" if the candidate is absolute/off-site (open-redirect guard).
+// Home if the candidate is absolute/off-site (open-redirect guard).
 func safeNext(raw string) string {
 	if strings.HasPrefix(raw, "/console/") && !strings.HasPrefix(raw, "/console//") {
 		return raw
 	}
-	return "/console/"
+	return homePath
+}
+
+// nextAddress is safeNext for a caller with a default of its own: ok reports
+// whether raw names a console page at all. Home's address is also what
+// safeNext answers for everything it refuses, so a caller that compared its
+// answer with "/console/" took a form posted from Home for a form that named
+// no page, and left Home for its own default.
+func nextAddress(raw string) (next string, ok bool) {
+	raw = strings.TrimSpace(raw)
+	next = safeNext(raw)
+	return next, next != homePath || raw == homePath
 }
 
 func (s *Service) loginForm(w http.ResponseWriter, r *http.Request) {
@@ -983,7 +994,7 @@ func (s *Service) unknownPage(w http.ResponseWriter, r *http.Request) {
 }
 
 // ---------------------------------------------------------------------------
-// Overview
+// Parts several screens share
 // ---------------------------------------------------------------------------
 
 // kindCount pairs a memory kind with its active count, for ordered display.
@@ -992,247 +1003,7 @@ type kindCount struct {
 	N    int
 }
 
-// liveSessionRow is one chip in the "live now" strip: a live agent (Now's
-// card), led by the task it holds with a live claim, else by its project.
-type liveSessionRow struct {
-	ID      string
-	Name    string
-	Project string
-	// Lead is what the chip leads with: the held task's title, else Project;
-	// Held says which.
-	Lead string
-	Held bool
-	Age  string
-}
-
-// workMotion is the Overview's Work in motion row, from Now's model
-// (nowWork): the plans in progress with the agents holding their steps, the
-// loose ends, and what is ready next, each a few rows and its true count.
-type workMotion struct {
-	Plans     []motionPlan `json:"plans"`
-	PlansHeld int          `json:"plansInProgress"`
-	Loose     []motionTask `json:"looseEnds"`
-	LooseN    int          `json:"looseTotal"`
-	Ready     []motionTask `json:"readyNext"`
-	ReadyN    int          `json:"readyTotal"`
-	Agents    int          `json:"agentsLive"`
-	InFlight  int          `json:"tasksInFlight"`
-	// NowLinked says whether this request's level offers Now as a link.
-	NowLinked bool `json:"-"`
-}
-
-// motionPlan is a plan in progress: Now's plan card, its link offered or not.
-type motionPlan struct {
-	nowPlanVM
-	Linked bool `json:"-"`
-}
-
-// motionTask is a loose end (with its word) or a ready task.
-type motionTask struct {
-	ID       string    `json:"id"`
-	Title    string    `json:"title"`
-	Project  string    `json:"project"`
-	PlanSlug string    `json:"planSlug,omitempty"`
-	Word     *taskWord `json:"word,omitempty"`
-	Href     string    `json:"href"`
-	Linked   bool      `json:"-"`
-}
-
-// motionRows is how many rows each column of Work in motion shows.
-const motionRows = 3
-
-// vital is one of the four Overview cards: a headline number with its
-// comparison, the denominator that makes it readable, the threshold it is judged
-// against, and the shape behind it. Value is pre-rendered ("61%", "1,620") and
-// empty means "not measurable yet" -- which renders an em dash and drops the
-// chip, band, and sparkline rather than showing a confident zero. Href is the
-// screen that explains the number, carrying the active window so the click is a
-// drill-down into the same observation, not a navigation away from it; an
-// empty-state card keeps its link because the destination states WHY there is
-// nothing, which a dead card cannot.
-type vital struct {
-	Label     string
-	Icon      string
-	Value     string
-	Delta     delta
-	Sub       string
-	Band      band
-	Spark     spark
-	Href      string
-	HrefTitle string // tooltip naming what the click answers
-	// Linked says whether this request's level offers Href as a link: a
-	// vital whose screen the sidebar hides is a plain card (linkOffer).
-	Linked bool `json:"-"`
-}
-
-// overviewData is the pre-computed payload for the overview page.
-type overviewData struct {
-	Memories         int
-	MemByKind        []kindCount
-	Notes            int
-	SessActive       int // live sessions (core.Session.LiveAsOf: within the idle TTL or holding a live claim), per the board query
-	SessTotal        int
-	TasksOpen        int
-	TasksInProg      int
-	TasksDone        int
-	Injections       int                 // item-level injection volume in the window
-	InjectedTokens   int                 // estimated tokens of injected context in the window (reach's cost side)
-	MemoriesSurfaced int                 // distinct active memories surfaced (reach numerator)
-	ActiveMemories   int                 // total active memories (reach denominator)
-	ReachRate        int                 // MemoriesSurfaced / ActiveMemories, %
-	SessionsReached  int                 // distinct sessions that received an injection
-	SessInWindow     int                 // sessions updated in the window, as the Sessions screen counts its view (the live ones are SessActive)
-	Window           string              // selected retrieval window key ("24h"|"7d"|"30d"|"all")
-	WindowLabel      string              // human label for the selected window
-	Windows          []windowOption      // the window selector entries
-	Trend            []store.TrendBucket // injection trend over the window, for the area chart
-	TopInjected      []store.NamedCount
-	Pending          int
-	Recent           []eventRow
-	Coverage         int                    // % of in-window sessions that retained knowledge
-	Covered          int                    // in-window sessions with >=1 durable artifact
-	CovTotal         int                    // in-window sessions (coverage denominator)
-	CoverageRows     []coverageRow          // per-channel breakdown (findings/memories/notes/trials), in-window
-	CoverageTrend    []store.CoverageBucket // windowed coverage-rate trend (nil = no in-window sessions)
-	Projects         []projectGlanceRow     // top projects by recent activity ("projects at a glance")
-	Mishaps          []mishapRow            // latest agent-reported mishaps (recurrence review rail)
-
-	// Status-page surfaces: what needs the owner (the needs-you model,
-	// needs.go), the work in motion, who is live right now, and the four
-	// judged vitals. Each list is empty rather than zero-filled when its bucket
-	// is empty, so the template can drop the whole strip.
-	Attention []attnCard
-	// NeedsTotal is the strip's head: how many things an agent or a plan
-	// waits on the owner for, the Blocking cards' counts added up. NeedsTip
-	// says what is counted (needsTotal). To tend is never in it.
-	NeedsTotal int
-	NeedsTip   string      `json:"-"`
-	Motion     *workMotion `json:",omitempty"`
-	Live       []liveSessionRow
-	// LiveTotal is every live agent; LiveMore those the chips leave out.
-	LiveTotal   int
-	LiveMore    int
-	Vitals      []vital
-	StaleDays   int // the "going stale" horizon, in days, stated in the card
-	StaleUnseen int // active memories with no update, injection, or read within it: Retrieval's stale list
-
-	// Spotlight is the momentum memory-of-the-month rail panel: nil when its
-	// read failed (no panel, no JSON key), non-nil with Found false as the
-	// honest empty state.
-	Spotlight *spotlightData `json:"spotlight,omitempty"`
-
-	// Sky is the knowledge constellation panel (HTML only; nil for JSON callers
-	// and for a fleet with no active memories).
-	Sky *skyData `json:"-"`
-
-	// Health is the "is it working?" strip (HTML only): at Basic it leads the
-	// page; above Basic it closes the vitals as one quiet line.
-	Health []healthFact `json:"-"`
-
-	// HealthLead places the health strip at the top (Basic) rather than as the
-	// quiet line under the vitals: placement, not a gate -- both levels show it.
-	HealthLead bool `json:"-"`
-
-	// VitalsLine is the vitals in one plain sentence or two (HTML only), at
-	// the level that shows no vitals (help_vitals.go).
-	VitalsLine *vitalsLine `json:"-"`
-
-	// Welcome is the one-time level picker (HTML only), shown until the owner
-	// chooses a level or dismisses it; nil once they have.
-	Welcome *welcomeCard `json:"-"`
-
-	// CheckinOffer names the screens the check-in's counts may link to at this
-	// level (shell.js reads it as data-checkin-offer): memories, sessions,
-	// tasks, notes, gardener, mishaps.
-	CheckinOffer string `json:"-"`
-
-	// offer answers which links this request's level offers (Links).
-	offer linkOffer
-}
-
-// Links reports whether the page offers href as a link: a screen the sidebar
-// hides at this level is not linked to (linkOffer).
-func (d overviewData) Links(href string) bool { return d.offer.offers(href) }
-
-// checkinScreens maps each check-in count (shell.js) to its link.
-var checkinScreens = []struct{ key, href string }{
-	{"memories", "/console/memories"}, {"sessions", "/console/sessions"}, {"tasks", "/console/tasks"},
-	{"notes", "/console/notes"}, {"gardener", "/console/gardener"}, {"mishaps", mishapsPath},
-}
-
-// checkinOffer lists the check-in counts whose link offer allows.
-func checkinOffer(offer linkOffer) string {
-	var keys []string
-	for _, c := range checkinScreens {
-		if offer.offers(c.href) {
-			keys = append(keys, c.key)
-		}
-	}
-	return strings.Join(keys, " ")
-}
-
-// welcomeCard is the Home welcome card: the first-run level choice, made
-// non-blocking on purpose -- a newcomer cannot judge a level before seeing
-// anything, and a wrong pick costs one click.
-type welcomeCard struct {
-	// Seeded marks an upgraded installation (the migration chose advanced):
-	// the card announces the picker rather than asking a newcomer.
-	Seeded bool
-	Cards  []levelCard
-	// OfferScreening offers write screening beside the level choice, as an
-	// unchecked box, while the feature is off. It is a feature toggle, never
-	// part of a level: levels change what the owner sees, screening changes
-	// what agents receive. Ticked, whichever button sends the card turns it
-	// on through the same store call and event as Settings -> Features.
-	OfferScreening bool
-	// ScreeningField is the checkbox's form field (feature_screening).
-	ScreeningField string
-
-	// OfferMessageBoard offers the message board (board_post, board_read,
-	// board_channel, seam board) the same way, while the feature is off: it
-	// too changes what agents receive and can do, not what the owner sees.
-	// MessageBoardField is its checkbox's form field (feature_message_board).
-	OfferMessageBoard bool
-	MessageBoardField string
-
-	// OfferToolRules offers tool-time rules the same way, while they are
-	// off: they too change what agents receive (a Bash command's rule), and
-	// take effect once seamlessd install-hooks adds their hook.
-	OfferToolRules bool
-	// ToolRulesField is that checkbox's form field (feature_tool_rules).
-	ToolRulesField string
-
-	// OfferFamilyFences offers family fences the same way, while they are
-	// off: they change what agents can reach (a fenced family, and the
-	// restricted accounts' family-shaped reach), never what the owner sees.
-	// FamilyFencesField is its checkbox's form field (feature_family_fences).
-	OfferFamilyFences bool
-	FamilyFencesField string
-
-	// OfferWarrants offers warrants the same way, while they are off on a
-	// daemon whose peer_auth is on: they change what agents can ask for (an
-	// action an executor outside Seamless runs once you sign it). Without
-	// peer_auth the box would turn on nothing, so it is not offered; Settings
-	// -> Features still lists the feature and says why. WarrantsField is its
-	// checkbox's form field (feature_warrants).
-	OfferWarrants bool
-	WarrantsField string
-}
-
-// spotlightData is the memory-of-the-month panel payload: the winner (when
-// one qualifies) and a pre-composed counts line backing the claim up.
-type spotlightData struct {
-	Found  bool                  `json:"found"`
-	Memory store.SpotlightMemory `json:"memory"`
-	Line   string                `json:"line,omitempty"` // "7 reads · 3 sessions · last 30 days"
-}
-
-// spotlightWindowDays is the fixed memory-of-the-month window. It deliberately
-// ignores the Overview's ?w= selector: "of the month" is a claim about one
-// stated window, not whichever the owner happens to be viewing.
-const spotlightWindowDays = 30
-
-// mishapRow is one entry in the overview's recurrence-review rail: an
+// mishapRow is one agent-reported mishap in brief: an
 // agent.mishap event reduced to what triage needs -- what happened, where, and
 // which agent reported it (harness + model + session), so a report traces back
 // to the exact task through its session.
@@ -1245,21 +1016,6 @@ type mishapRow struct {
 	Model       string // model powering the reporting session, verbatim
 	Type        string // the type the report named (core.MishapTypes), "" for none
 	Description string
-}
-
-// projectGlanceRow is one row of the overview's "projects at a glance" table: a
-// project's strict per-slug health (reach %, sessions, open tasks, memories,
-// last-active) from the same batched query the board uses, so a row reconciles
-// with the board exactly.
-type projectGlanceRow struct {
-	Slug       string
-	Live       int
-	Sessions   int
-	OpenTasks  int
-	Memories   int
-	ReachRate  int
-	HasReach   bool
-	LastActive time.Time
 }
 
 // windowOption is one entry in the retrieval-health window selector: a stable key
@@ -1291,449 +1047,6 @@ func windowOptions(active string) []windowOption {
 	return out
 }
 
-// coverageRow is one retention channel in the overview's "retained via"
-// breakdown: how many sessions left this kind of artifact, and its share of all
-// sessions (channels overlap, so the shares need not sum to 100%). Color is a
-// server-controlled CSS token, safe to inline into the bar.
-type coverageRow struct {
-	Label string
-	Count int
-	Pct   int
-	Color string
-}
-
-// coverageRows projects a SessionCoverage roll-up into the ordered channel rows
-// the overview renders, each bar sized as its share of all sessions. The Trials
-// channel is a research surface: it is dropped while that feature is off rather
-// than reported as a flat 0%, which would read as a retention failure instead of
-// a channel the owner switched off.
-func coverageRows(c store.SessionCoverage, research bool) []coverageRow {
-	rows := []coverageRow{
-		{"Findings", c.Findings, percent(c.Findings, c.Total), "var(--brand)"},
-		{"Memories", c.Memories, percent(c.Memories, c.Total), "var(--ok)"},
-		{"Notes", c.Notes, percent(c.Notes, c.Total), "var(--pop)"},
-	}
-	if research {
-		rows = append(rows, coverageRow{"Trials", c.Trials, percent(c.Trials, c.Total), "var(--warn)"})
-	}
-	return rows
-}
-
-func (s *Service) overview(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	var since *sinceView
-	if !wantsJSON(r) {
-		since = s.sinceShown(ctx) // before anything the page shows is read
-	}
-	// Freshen retrieval stats so the numbers match the live event log.
-	s.freshRetrievalStats(ctx)
-	// Only the counts: the summary's event-log aggregates (the all-time
-	// funnel above all) appear nowhere on this page, which re-renders on
-	// every live event.
-	sum, err := store.GetUsageCounts(ctx, s.db(ctx))
-	if err != nil {
-		s.serverError(w, r, err)
-		return
-	}
-	recent, err := s.recentEvents(ctx, 6)
-	if err != nil {
-		s.serverError(w, r, err)
-		return
-	}
-	mishaps, err := s.recentMishaps(ctx, 6)
-	if err != nil {
-		s.serverError(w, r, err)
-		return
-	}
-	now := time.Now()
-	win := store.ResolveRetrievalWindow(r.URL.Query().Get("w"), now)
-	// The Basic Home carries nothing analytic: the vitals, the window, the
-	// workspaces table, and the rail are Standard screens' furniture. Their
-	// queries run only when something will show them -- but a JSON caller always
-	// gets the complete answer, whatever the level (hidden, not different).
-	lvlState := s.consoleLevel(ctx)
-	lvl := lvlState.Level
-	analytics := wantsJSON(r) || lvl >= levelStandard
-	var (
-		report   store.RetrievalReport
-		cov      store.SessionCoverage
-		covTrend []store.CoverageBucket
-		inWindow int
-		board    []store.ProjectBoardRow
-	)
-	if analytics {
-		if report, err = store.BuildRetrievalReport(ctx, s.db(ctx), win, 5); err != nil {
-			s.serverError(w, r, err)
-			return
-		}
-		if cov, err = store.GetSessionCoverage(ctx, s.db(ctx), win.Since); err != nil {
-			s.serverError(w, r, err)
-			return
-		}
-		// The window's sessions as the Sessions screen counts them (active:
-		// updated in the window), which the header names and links to and
-		// Sessions reached is a part of.
-		if inWindow, err = store.CountSessionsWhere(ctx, s.db(ctx), store.SessionFilter{Since: win.Since}); err != nil {
-			s.serverError(w, r, err)
-			return
-		}
-		if covTrend, err = store.SessionCoverageBuckets(ctx, s.db(ctx), win, now); err != nil {
-			s.serverError(w, r, err)
-			return
-		}
-		// "Projects at a glance": the top projects by recent activity, from the
-		// same batched board query -- strict per-slug counts, so these rows equal
-		// the board's rows exactly. The global ("") scope is not a project row.
-		if board, err = store.ProjectsWithCounts(ctx, s.db(ctx), win, now, s.cfg.SessionIdleTTL); err != nil {
-			s.serverError(w, r, err)
-			return
-		}
-	}
-	// Live sessions across every scope (global "" included), TTL-aware via the
-	// board query, so the headline matches the Sessions screen instead of the raw
-	// active status count an idle session inflates until the reaper runs.
-	liveSessions := 0
-	glance := make([]projectGlanceRow, 0, len(board))
-	for _, b := range board {
-		liveSessions += b.LiveSessions
-		if b.Project == "" {
-			continue
-		}
-		glance = append(glance, projectGlanceRow{
-			Slug: b.Project, Live: b.LiveSessions, Sessions: b.Sessions,
-			OpenTasks: b.OpenTasks, Memories: b.Memories,
-			ReachRate: b.ReachRate, HasReach: b.Active > 0, LastActive: b.LastActive,
-		})
-	}
-	sort.SliceStable(glance, func(i, j int) bool {
-		if !glance[i].LastActive.Equal(glance[j].LastActive) {
-			return glance[i].LastActive.After(glance[j].LastActive)
-		}
-		return glance[i].Slug < glance[j].Slug
-	})
-	if len(glance) > 8 {
-		glance = glance[:8]
-	}
-
-	var (
-		prior    store.WindowVitals
-		hasPrior bool
-	)
-	if analytics {
-		prior, hasPrior = s.priorVitals(ctx, win, now)
-	}
-	// The one staleness set (Service.staleDays): exactly the rows Retrieval lists.
-	staleDays := s.staleDays()
-	staleUnseen, err := store.CountStaleMemories(ctx, s.db(ctx), staleCutoff(now, staleDays))
-	if err != nil {
-		s.serverError(w, r, err)
-		return
-	}
-	pending := sumValues(sum.GardenerPending)
-	// The work in motion: Now's own model, read once for the needs strip's
-	// claims, the Work in motion row and the live strip.
-	work, err := s.nowWork(ctx, now.UTC(), "")
-	if err != nil {
-		s.serverError(w, r, err)
-		return
-	}
-	offer := s.linkOfferFor(ctx)
-	live, liveMore := liveChips(work, liveChipsShown)
-
-	data := overviewData{
-		Trend:            report.Trend,
-		CoverageTrend:    covTrend,
-		Memories:         sum.Memories.Active,
-		MemByKind:        orderKinds(sum.Memories.ByKind),
-		Notes:            sum.Notes,
-		SessActive:       liveSessions,
-		SessTotal:        sumValues(sum.Sessions),
-		TasksOpen:        sum.Tasks[string(core.TaskOpen)],
-		TasksInProg:      sum.Tasks[string(core.TaskInProgress)],
-		TasksDone:        sum.Tasks[string(core.TaskDone)],
-		Injections:       report.Injected,
-		InjectedTokens:   report.InjectedTokens,
-		MemoriesSurfaced: report.MemoriesSurfaced,
-		ActiveMemories:   report.ActiveMemories,
-		ReachRate:        report.ReachRate,
-		SessionsReached:  report.SessionsReached,
-		SessInWindow:     inWindow,
-		Window:           win.Key,
-		WindowLabel:      win.Label,
-		Windows:          windowOptions(win.Key),
-		TopInjected:      sum.Retrieval.TopInjected,
-		Pending:          pending,
-		Recent:           recent,
-		Coverage:         percent(cov.Covered, cov.Total),
-		Covered:          cov.Covered,
-		CovTotal:         cov.Total,
-		CoverageRows:     coverageRows(cov, features.Enabled(s.effectiveFeatures(ctx), features.Research)),
-		Projects:         glance,
-		Mishaps:          mishaps,
-		Live:             live,
-		LiveTotal:        len(work.Agents),
-		LiveMore:         liveMore,
-		StaleDays:        staleDays,
-		StaleUnseen:      staleUnseen,
-		offer:            offer,
-	}
-	data.Attention = s.needsFor(ctx, needsInput{
-		now: now, next: overviewNext(r), work: work, pending: pending,
-		staleUnseen: staleUnseen, staleDays: staleDays, offer: offer,
-	})
-	data.NeedsTotal, data.NeedsTip = needsTotal(data.Attention)
-	data.Motion = motionOf(work, offer)
-	if analytics {
-		data.Vitals = overviewVitals(data, report, covTrend, prior, hasPrior, win)
-		for i := range data.Vitals {
-			data.Vitals[i].Linked = offer.offers(data.Vitals[i].Href)
-		}
-		data.Spotlight = s.memorySpotlight(ctx, now)
-	}
-	data.Sky = s.knowledgeSky(ctx, now, r, offer)
-	if !wantsJSON(r) {
-		data.CheckinOffer = checkinOffer(offer)
-		data.Health = s.healthFacts(ctx)
-		data.HealthLead = lvl < levelStandard
-		if data.HealthLead {
-			data.VitalsLine = s.vitalsLineFor(ctx, now)
-		}
-		if !lvlState.Welcomed {
-			feats := s.effectiveFeatures(ctx)
-			data.Welcome = &welcomeCard{
-				Seeded: lvlState.Source == store.ConsoleLevelSeeded,
-				Cards:  levelCards(feats, lvl),
-				// Offered only while it is off and a screening service is wired:
-				// a box that could turn on nothing would be a fake control.
-				OfferScreening: !features.Enabled(feats, features.Screening) && s.cfg.Screening != nil,
-				ScreeningField: featureField(features.Screening),
-
-				// The message board: nothing to wire, so offered whenever it
-				// is off.
-				OfferMessageBoard: !features.Enabled(feats, features.MessageBoard),
-				MessageBoardField: featureField(features.MessageBoard),
-
-				OfferToolRules: !features.Enabled(feats, features.ToolRules),
-				ToolRulesField: featureField(features.ToolRules),
-
-				// Family fences: nothing to wire either. A fence that exists
-				// holds whether or not they are on, so the box offers only the
-				// surfaces that make and change one.
-				OfferFamilyFences: !features.Enabled(feats, features.FamilyFences),
-				FamilyFencesField: featureField(features.FamilyFences),
-
-				// Warrants: only where the warrants service is wired (peer_auth
-				// on), like screening's box -- one that could turn on nothing
-				// would be a fake control.
-				OfferWarrants: !features.Enabled(feats, features.Warrants) && s.cfg.Warrants != nil,
-				WarrantsField: featureField(features.Warrants),
-			}
-		}
-	}
-	s.render(w, r, "overview", pageData{Title: "Overview", Active: "overview", Data: data, Since: since})
-}
-
-// knowledgeSky builds the Overview's constellation. It is decoration over data
-// the page already states elsewhere, so a failed read degrades to no sky (with
-// a warning) rather than failing the whole status page. JSON callers never pay
-// for it: the panel is HTML-only. A live or in-place fetch from a page that
-// already holds a chart gets only what changed since (sky_live.go).
-//
-// A scope's link opens its project, a Standard screen: below that level the
-// readout names the scope without a link (linkOffer).
-func (s *Service) knowledgeSky(ctx context.Context, now time.Time, r *http.Request, offer linkOffer) *skyData {
-	if wantsJSON(r) {
-		return nil
-	}
-	mems, err := store.AllMemoriesIncludingInvalid(ctx, s.db(ctx))
-	if err != nil {
-		s.logger.Warn("console: knowledge sky: memories", "error", err)
-		return nil
-	}
-	stats, err := store.AllRetrievalStats(ctx, s.db(ctx))
-	if err != nil {
-		s.logger.Warn("console: knowledge sky: retrieval stats", "error", err)
-		return nil
-	}
-	sky := buildSky(mems, stats, now, s.staleDays())
-	if sky != nil {
-		for i := range sky.Scopes {
-			if sky.Scopes[i].Href != "" && !offer.offers(sky.Scopes[i].Href) {
-				sky.Scopes[i].Href = ""
-			}
-		}
-	}
-	// The ledger is shared by every request. A chart drawn under a lease or a
-	// console unlock holds a locked project's stars, and a delta from it names
-	// the ones that left -- so it is neither remembered nor diffed against:
-	// such a page gets the whole chart each time.
-	if sky != nil && !broadened(ctx) {
-		s.sky.answer(sky, heldSky(r))
-	}
-	return sky
-}
-
-// memorySpotlight assembles the momentum memory-of-the-month panel: the
-// honest empty state when no active memory earned query-gated utility in the
-// window, and failure-soft -- a store error costs the panel (nil), never the
-// page.
-func (s *Service) memorySpotlight(ctx context.Context, now time.Time) *spotlightData {
-	mem, found, err := store.MemorySpotlight(ctx, s.db(ctx), now.AddDate(0, 0, -spotlightWindowDays), now)
-	if err != nil {
-		s.logger.Warn("console: memory spotlight", "error", err)
-		return nil
-	}
-	sp := &spotlightData{Found: found, Memory: mem}
-	if found {
-		sp.Line = fmt.Sprintf("%s · %s · last %d days",
-			plural(mem.Reads, "read", "reads"),
-			plural(mem.Readers, "session", "sessions"), spotlightWindowDays)
-	}
-	return sp
-}
-
-// overviewVitals assembles the four judged cards. Each one answers a different
-// question -- is knowledge reaching the work, is the work leaving knowledge
-// behind, how much context is moving, and how far it spreads -- and each renders
-// an em dash with no chip, band, or sparkline when its denominator is still
-// empty, because a fresh install has no reach to report rather than 0% reach.
-func overviewVitals(d overviewData, report store.RetrievalReport, covTrend []store.CoverageBucket,
-	prior store.WindowVitals, hasPrior bool, win store.RetrievalWindow,
-) []vital {
-	note := noteBand(priorLabel(win, hasPrior))
-
-	// Each card links to the screen that explains its number, carrying the
-	// active window: three into Retrieval (whose hero and delivery funnel ARE
-	// these numbers over the same report), and continuity into the Sessions
-	// list filtered to the sessions that retained nothing -- the write-side
-	// question Retrieval deliberately does not answer.
-	reach := vital{Label: "Memory reach", Icon: "gauge", Sub: "no active memories to reach yet",
-		Href: "/console/retrieval?w=" + win.Key, HrefTitle: "Reach detail in Retrieval"}
-	if d.ActiveMemories > 0 {
-		reach.Value = strconv.Itoa(d.ReachRate) + "%"
-		reach.Delta = pointDelta(d.ReachRate, prior.ReachRate, hasPrior, riseGood)
-		reach.Sub = fmt.Sprintf("%d of %d active memories reached an agent", d.MemoriesSurfaced, d.ActiveMemories)
-		reach.Band = floorBand(d.ReachRate, reachTargetPct, true)
-		reach.Spark = spark{Points: report.SurfacedTrend, Label: "Distinct memories that reached an agent per period"}
-	}
-
-	continuity := vital{Label: "Knowledge kept", Icon: "brain", Sub: "no session started in this window",
-		Href: "/console/sessions?w=" + win.Key + "&retained=no", HrefTitle: "Sessions that kept nothing"}
-	if d.CovTotal > 0 {
-		continuity.Value = strconv.Itoa(d.Coverage) + "%"
-		continuity.Delta = pointDelta(d.Coverage, prior.Coverage, hasPrior && prior.CovTotal > 0, riseGood)
-		continuity.Sub = fmt.Sprintf("%d of the %s started kept knowledge", d.Covered, plural(d.CovTotal, "session", "sessions"))
-		continuity.Band = floorBand(d.Coverage, continuityTargetPct, true)
-		// A rate plots against 100, never against its own peak.
-		continuity.Spark = spark{Points: coverageRateSeries(covTrend), Tone: "ok", Max: 100, Label: "Share of sessions that kept knowledge per period"}
-	}
-
-	injections := vital{Label: "Times reached", Icon: "arrow-down-to-line", Sub: "no memory reached an agent in this window",
-		Href: "/console/retrieval?w=" + win.Key + "#retrieval-delivery-title", HrefTitle: "Delivery path in Retrieval"}
-	if d.Injections > 0 {
-		injections.Value = compactNum(d.Injections)
-		injections.Delta = volumeDelta(d.Injections, prior.Injections, hasPrior, noJudgment)
-		injections.Sub = "~" + compactNum(d.InjectedTokens) + " est. tokens reached agents"
-		injections.Band = note
-		injections.Spark = spark{Points: report.Trend, Label: "Times a memory reached an agent per period"}
-	}
-
-	reached := vital{Label: "Sessions reached", Icon: "terminal", Sub: "no memory reached a session yet",
-		Href: "/console/retrieval?w=" + win.Key, HrefTitle: "Sessions reached in Retrieval"}
-	if d.SessionsReached > 0 {
-		reached.Value = compactNum(d.SessionsReached)
-		reached.Delta = volumeDelta(d.SessionsReached, prior.SessionsReached, hasPrior, noJudgment)
-		// Its denominator is the window's sessions, the header's count
-		// (it said "of 3973 recorded", an all-time total beside a window's
-		// count). A session reached by an injection is active then, so the
-		// part never outgrows the whole; if it ever did, no denominator.
-		reached.Sub = "got at least one memory"
-		if d.SessInWindow >= d.SessionsReached {
-			reached.Sub = fmt.Sprintf("of %s got at least one memory", plural(d.SessInWindow, "session in this window", "sessions in this window"))
-		}
-		reached.Band = note
-		reached.Spark = spark{Points: report.SessionTrend, Label: "Distinct sessions reached per period"}
-	}
-
-	return []vital{reach, continuity, injections, reached}
-}
-
-// coverageRateSeries projects the coverage buckets onto a 0-100 rate series. A
-// bucket with no sessions has no rate, and is carried at 0 for the same reason
-// coverageTrend does: a quiet stretch is a dip in retention, not a ceiling.
-func coverageRateSeries(buckets []store.CoverageBucket) []store.TrendBucket {
-	out := make([]store.TrendBucket, 0, len(buckets))
-	for _, b := range buckets {
-		out = append(out, store.TrendBucket{Label: b.Label, Count: percent(b.Covered, b.Total)})
-	}
-	return out
-}
-
-// liveChipsShown is how many live agents the live strip names.
-const liveChipsShown = 6
-
-// liveChips is the live strip: the first limit of Now's agent cards, freshest
-// heartbeat first, each led by the task it holds with a live claim, else by
-// its project, and how many more are live.
-func liveChips(work nowData, limit int) ([]liveSessionRow, int) {
-	out := make([]liveSessionRow, 0, min(limit, len(work.Agents)))
-	for _, a := range work.Agents {
-		if len(out) == limit {
-			break
-		}
-		row := liveSessionRow{ID: a.ID, Name: a.Name, Project: a.Project, Lead: a.Project, Age: ago(a.Beat)}
-		if len(a.Claims) > 0 && a.Claims[0].Title != "" {
-			row.Lead, row.Held = shownTitle(a.Claims[0].Title), true
-		}
-		out = append(out, row)
-	}
-	return out, len(work.Agents) - len(out)
-}
-
-// motionOf is the Work in motion row from Now's model: the plans a live claim
-// holds a step of, the loose ends, and the ready queue, a few rows each with
-// their true counts, every link checked against offer. Nil when nothing is
-// in motion: no plan held, no loose end, nothing ready.
-func motionOf(work nowData, offer linkOffer) *workMotion {
-	m := &workMotion{
-		LooseN: len(work.Loose), ReadyN: work.ReadyTotal,
-		Agents: len(work.Agents), InFlight: work.InFlight,
-		NowLinked: offer.offers("/console/now"),
-	}
-	for _, p := range work.Plans {
-		if len(p.Holders) == 0 {
-			continue
-		}
-		m.PlansHeld++
-		if len(m.Plans) < motionRows {
-			m.Plans = append(m.Plans, motionPlan{nowPlanVM: p, Linked: offer.offers(p.Href)})
-		}
-	}
-	task := func(id, title, project, plan string) motionTask {
-		href := "/console/tasks/" + url.PathEscape(id)
-		return motionTask{ID: id, Title: title, Project: project, PlanSlug: plan, Href: href, Linked: offer.offers(href)}
-	}
-	for _, l := range work.Loose {
-		if len(m.Loose) == motionRows {
-			break
-		}
-		t := task(l.ID, l.Title, l.Project, l.PlanSlug)
-		word := l.Word
-		t.Word = &word
-		m.Loose = append(m.Loose, t)
-	}
-	for _, r := range work.UpNext {
-		if len(m.Ready) == motionRows {
-			break
-		}
-		m.Ready = append(m.Ready, task(r.ID, r.Title, r.Project, r.PlanSlug))
-	}
-	if m.PlansHeld == 0 && m.LooseN == 0 && m.ReadyN == 0 {
-		return nil
-	}
-	return m
-}
-
 // orderKinds lists memory kinds in canonical order, dropping absent ones.
 func orderKinds(byKind map[string]int) []kindCount {
 	var out []kindCount
@@ -1757,16 +1070,16 @@ func sumValues(m map[string]int) int {
 // plan:console-next H1): the queues an agent or a plan waits on the owner
 // for, the two housekeeping sizes (the gardener's proposals, the mishaps to
 // review), and the live-agent pulse. No inventory total is a badge; those
-// stay on the Overview and in each screen's head.
+// stay in each screen's head.
 //
 // The queues are counted by internal/ownerneeds, kind by kind, which the
 // owner's briefings read too (retrieve's NEEDS YOU line). Each badge counts
-// what the Overview's matching needs cards count (needs.go: needBadges names
-// each queue's kinds, needTendBadges each housekeeping size's), from the same
-// rows and through the same predicates (ownerGateOpen, looseClaim,
-// ownerneeds.PlanAwaits, unreviewedMishaps), without building the cards: the
+// what Home's matching rows count (needs.go: needBadges names each queue's
+// kinds, needTendBadges each housekeeping size's), from the same rows and
+// through the same predicates (ownerGateOpen, looseClaim,
+// ownerneeds.PlanAwaits, unreviewedMishaps), without building the rows: the
 // sidebar is drawn on every page and every live refresh. So the queues add up
-// to the Overview's head. The Tasks badge is the sum of four kinds: the gates
+// to Home's head. The Tasks badge is the sum of four kinds: the gates
 // waiting on the owner, the lapsed claims, the claimless starts and, under
 // family fences, the proposed tasks.
 //
@@ -1797,7 +1110,7 @@ func (s *Service) navCounts(ctx context.Context, feats config.Features) navCount
 		}
 	}
 	// The Mishaps badge counts the reports since the owner last marked them
-	// reviewed, through the Overview's mishap item's own read.
+	// reviewed, through Home's mishap line's own read.
 	if s.cfg.Events != nil {
 		read("mishaps to review", &counts.Mishaps, func() (int, error) {
 			n, _, _, err := s.unreviewedMishaps(ctx, db)
@@ -1824,9 +1137,8 @@ func (s *Service) ownerQueues(feats config.Features) ownerneeds.Sources {
 	})
 }
 
-// ownerGateOpen reports whether t waits on the owner as the Overview's "gates
-// wait on you" item counts it (needGateCards): ownerneeds.GateOpen, which the
-// owner's briefings count by too.
+// ownerGateOpen reports whether t waits on the owner as Home's gates count
+// it: ownerneeds.GateOpen, which the owner's briefings count by too.
 func ownerGateOpen(t core.Task) bool { return ownerneeds.GateOpen(t) }
 
 // The reasons a task waits on the owner (ownerNeed).
@@ -1837,14 +1149,13 @@ const (
 )
 
 // ownerNeed says why t waits on the owner, once (ownerneeds.Reason): the gate
-// on the owner first, else its loose claim, else "". The strip
-// (needGateCards, needClaims), the Tasks badge (navCounts) and the Tasks
-// list's Needs you (taskNeed) all take a task this way, so the head stays the
-// queue badges added up.
+// on the owner first, else its loose claim, else "". Home (internal/needs),
+// the Tasks badge (navCounts) and the Tasks list's Needs you (taskNeed) all
+// take a task this way, so Home's head stays the queue badges added up.
 func ownerNeed(t core.Task, now time.Time) string { return ownerneeds.Reason(t, now) }
 
-// looseClaim names the claim the Overview's claims items count for t
-// (needClaims, over Now's loose ends): ownerneeds.LooseClaim. A step in
+// looseClaim names the claim Home's Loose ends count for t:
+// ownerneeds.LooseClaim. A step in
 // progress whose own gate waits on the owner can still name a loose claim
 // here, as Now lists it; what counts takes it as the gate alone (ownerNeed).
 func looseClaim(t core.Task, now time.Time) string { return ownerneeds.LooseClaim(t, now) }

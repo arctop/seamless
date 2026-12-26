@@ -213,61 +213,22 @@ func TestSearchFavorites_TrialRowsFollowTheFeature(t *testing.T) {
 	require.Equal(t, "trials", data.Groups[0].Kind)
 }
 
-func TestOverviewCoverage_DropsTheTrialsChannelWhileOff(t *testing.T) {
+func TestSkyCoverage_DropsTheTrialsChannelWhileOff(t *testing.T) {
 	db, mux, _ := newGatedConsole(t)
 
-	var data overviewData
-	getJSON(t, mux, "/console/?format=json", &data)
+	var data skyPageData
+	getJSON(t, mux, "/console/sky?format=json", &data)
 	for _, row := range data.CoverageRows {
 		require.NotEqual(t, "Trials", row.Label, "a switched-off channel must not read as 0% retention")
 	}
 
 	require.NoError(t, store.SetFeaturesConfig(context.Background(), db, config.Features{Research: true}))
-	getJSON(t, mux, "/console/?format=json", &data)
+	getJSON(t, mux, "/console/sky?format=json", &data)
 	labels := make([]string, 0, len(data.CoverageRows))
 	for _, row := range data.CoverageRows {
 		labels = append(labels, row.Label)
 	}
 	require.Equal(t, []string{"Findings", "Memories", "Notes", "Trials"}, labels)
-}
-
-// The finish-line card is a momentum surface, always on: a near-done plan earns
-// the strip's one positive card, naming the exact remaining steps and linking
-// to the plan.
-func TestOverviewFinishLineCard_NamesTheStepsLeft(t *testing.T) {
-	db, mux, _ := newGatedConsole(t)
-	ctx := context.Background()
-	now := time.Now().UTC()
-
-	seed := func(plan, title string, status core.TaskStatus, i int) {
-		t.Helper()
-		at := now.Add(time.Duration(i) * time.Minute)
-		require.NoError(t, store.CreateTask(ctx, db, core.Task{
-			ID: mustID(t), ProjectSlug: "demo", Title: title, Status: status,
-			PlanSlug: plan, CreatedAt: at, UpdatedAt: at,
-		}))
-	}
-	for i := range 4 {
-		seed("nearly", "closed step", core.TaskDone, i)
-	}
-	seed("nearly", "write the docs", core.TaskOpen, 10)
-
-	page := getPeek(t, mux, "/console/").Body.String()
-	require.Contains(t, page, "nearly: one step from shipped")
-	require.Contains(t, page, "left: write the docs")
-	require.Contains(t, page, `href="/console/plans/nearly?project=demo"`, "the plan's page, its project named")
-	require.Contains(t, page, `data-sev="ok"`)
-	require.Contains(t, page, `class="mom-fin-bar"`, "the card carries the progress draw")
-	require.Contains(t, page, `<line class="mom-fin-fill" x1="0" x2="80" y1="2" y2="2" pathLength="1"/>`,
-		"the fill's width is the rollup's real done/total share")
-	require.Contains(t, page, "<title>4 of 5 steps done (80%)</title>",
-		"the percent is verifiable on the surface, done and total named verbatim")
-
-	// A plan under the line earns nothing: no card is the empty state.
-	seed("midway", "first of many", core.TaskOpen, 20)
-	seed("midway", "second of many", core.TaskDone, 21)
-	page = getPeek(t, mux, "/console/").Body.String()
-	require.NotContains(t, page, "midway: ", "no finish-line card: Work in motion may still list its ready steps")
 }
 
 // The maturity-stage pills are a momentum surface on the project board and
@@ -338,7 +299,7 @@ func TestEventSummary_FirstReuse(t *testing.T) {
 }
 
 // The ledger glint rides the two momentum-born celebration kinds: each carries
-// its own distinct icon, and the Overview ledger row wears the mom-glint class
+// its own distinct icon, and a row of Now's wire wears the mom-glint class
 // the live-arrival wash keys on. The wash itself is client-side (only nodes
 // the SSE morph inserts carry .live-in), so what is pinned here is the server
 // side: the class on the row and the icon mapping.
@@ -351,7 +312,7 @@ func TestLedgerGlint_MomentumBornKindsCarryTheHook(t *testing.T) {
 	db, mux, _ := newGatedConsole(t)
 	ctx := context.Background()
 
-	page := getPeek(t, mux, "/console/").Body.String()
+	page := getPeek(t, mux, "/console/now").Body.String()
 	require.NotContains(t, page, "mom-glint", "no celebration event, no glint hook anywhere")
 
 	// The glint is presentation on those rows, keyed to the kind.
@@ -361,12 +322,12 @@ func TestLedgerGlint_MomentumBornKindsCarryTheHook(t *testing.T) {
 		mustID(t), core.FormatTime(time.Now().UTC()), string(core.EventMemoryFirstReuse))
 	require.NoError(t, err)
 
-	page = getPeek(t, mux, "/console/").Body.String()
-	require.Contains(t, page, `class="ov2-evt mom-glint"`, "the payoff row wears the glint hook")
+	page = getPeek(t, mux, "/console/now").Body.String()
+	require.Contains(t, page, `class="now-evt mom-glint"`, "the payoff row wears the glint hook")
 	require.Contains(t, page, "just paid off for the first time")
 }
 
-// The milestone rows are a momentum surface in the activity ledger: the row
+// The milestone rows are a momentum surface on Now's wire: the row
 // renders the payload's claim verbatim under its own award glyph, wearing the
 // glint hook the live-arrival wash keys on. Milestones accumulate in the
 // ledger only: no screen of their own.
@@ -381,11 +342,11 @@ func TestLedgerMilestones_RenderTheClaim(t *testing.T) {
 		mustID(t), core.FormatTime(time.Now().UTC()), string(store.EventMilestoneReached))
 	require.NoError(t, err)
 
-	page := getPeek(t, mux, "/console/").Body.String()
+	page := getPeek(t, mux, "/console/now").Body.String()
 	require.Contains(t, page, "milestone.reached")
 	require.Contains(t, page, "100 memories written in demo",
 		"the row's sentence is the payload's claim, verbatim")
-	require.Contains(t, page, `class="ov2-evt mom-glint"`, "the milestone row wears the glint hook")
+	require.Contains(t, page, `class="now-evt mom-glint"`, "the milestone row wears the glint hook")
 
 	// The distinct glyph, mirrored client-side by interactions.js.
 	require.Equal(t, "award", evtIcon(string(store.EventMilestoneReached)))
@@ -395,7 +356,7 @@ func TestLedgerMilestones_RenderTheClaim(t *testing.T) {
 
 	// A payload-less row still reads as a sentence rather than an empty line.
 	require.Equal(t, "milestone reached", eventSummary(core.Event{Kind: store.EventMilestoneReached}))
-	require.Contains(t, getJSON2(t, mux, "/console/?format=json"), "milestone.reached")
+	require.Contains(t, getJSON2(t, mux, "/console/now?format=json"), "milestone.reached")
 }
 
 // The unlocked-date note on a Knowledge engine ranking row is a momentum
@@ -418,10 +379,10 @@ func TestSettingsUtilityUnlocked_WitnessesTheDate(t *testing.T) {
 	require.NotContains(t, page, "since <time ", "one timestamp, one line")
 }
 
-// The memory-of-the-month spotlight is a momentum surface on the Overview
-// rail: the window's top-utility memory renders with its counts, or the honest
+// The memory-of-the-month spotlight is a momentum surface on the Knowledge
+// sky: the window's top-utility memory renders with its counts, or the honest
 // empty state when nothing qualifies.
-func TestOverviewSpotlight_NamesTheMonthsMemory(t *testing.T) {
+func TestSkySpotlight_NamesTheMonthsMemory(t *testing.T) {
 	db, mux, _ := newGatedConsole(t)
 	ctx := context.Background()
 	now := time.Now().UTC()
@@ -446,7 +407,7 @@ func TestOverviewSpotlight_NamesTheMonthsMemory(t *testing.T) {
 		require.NoError(t, err)
 	}
 
-	page := getPeek(t, mux, "/console/").Body.String()
+	page := getPeek(t, mux, skyPath).Body.String()
 	require.Contains(t, page, "Memory of the month")
 	require.Contains(t, page, "star-memory")
 	require.Contains(t, page, "2 reads · 2 sessions · last 30 days")
@@ -455,7 +416,7 @@ func TestOverviewSpotlight_NamesTheMonthsMemory(t *testing.T) {
 	// The honest empty state: nothing qualifying.
 	_, err = db.ExecContext(ctx, `DELETE FROM events WHERE kind = ?`, string(core.EventMemoryRead))
 	require.NoError(t, err)
-	page = getPeek(t, mux, "/console/").Body.String()
+	page = getPeek(t, mux, skyPath).Body.String()
 	require.Contains(t, page, "Memory of the month")
 	require.Contains(t, page, "No memory was read by an agent in the last 30 days yet.")
 }
@@ -698,10 +659,10 @@ func TestEventLog_KeepsHistoricalTrialLinesWhileOff(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	var overview overviewData
-	getJSON(t, mux, "/console/?format=json", &overview)
+	var now nowData
+	getJSON(t, mux, "/console/now?format=json", &now)
 	var summaries []string
-	for _, row := range overview.Recent {
+	for _, row := range now.Wire {
 		summaries = append(summaries, row.Summary)
 	}
 	require.Contains(t, summaries, "recorded trial boot loop trial",
@@ -812,9 +773,9 @@ func TestFeatureCards_ScreeningLineWithRestrictedAccounts(t *testing.T) {
 // describes them verbatim on its card, ahead of any screens or tools.
 func TestFeatureWhenOff_NamesInPageSurfaces(t *testing.T) {
 	line := featureWhenOff(features.Feature{
-		Surfaces: []string{"the finish-line card on Overview", "the activity calendar"},
+		Surfaces: []string{"the finish-line rows on Plans", "the activity calendar"},
 	})
-	require.Equal(t, "Turning this off hides the finish-line card on Overview and the activity calendar.", line)
+	require.Equal(t, "Turning this off hides the finish-line rows on Plans and the activity calendar.", line)
 }
 
 func TestSettingsFeaturesZone_MarkupContract(t *testing.T) {

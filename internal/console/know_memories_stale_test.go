@@ -50,7 +50,7 @@ func TestKnowMemories_StaleFilterListsWhatTheSkyMarks(t *testing.T) {
 
 	// The sky marks two stars; the list under the filter draws those two.
 	var marked []string
-	for _, m := range knStaleStarRe.FindAllStringSubmatch(getPeek(t, mux, "/console/").Body.String(), -1) {
+	for _, m := range knStaleStarRe.FindAllStringSubmatch(getPeek(t, mux, skyPath+"?chart=1").Body.String(), -1) {
 		marked = append(marked, m[1])
 	}
 	require.ElementsMatch(t, []string{quiet.ID, never.ID}, marked, "the fixture: the sky's going-stale stars")

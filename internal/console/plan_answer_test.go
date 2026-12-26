@@ -304,7 +304,7 @@ func TestPaPlanPage_TheHeadIsFourLines(t *testing.T) {
 	require.Contains(t, got, `<a href="#`+gate+`" data-jump><q>Saturday or Sunday?</q></a> <span class="muted">holds 1 step</span>`)
 	require.NotContains(t, got, "<form", "the answer is given on the gate's row")
 	require.Contains(t, got, `<a href="#`+held+`" data-jump>benchmark</a> <span class="muted">claimed by <a href="/console/sessions/`+sess+`">cc/pa-holder</a>`)
-	require.Contains(t, got, "Not counted yet: press Caught up on the Overview")
+	require.Contains(t, got, "Not counted yet: press Caught up on Home")
 
 	body := getHTMLBody(t, mux, path)
 	require.Contains(t, body, `data-plan-pace title="From the plan's first step to now">3 steps closed in 9 days</span>`)

@@ -8,7 +8,6 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"regexp"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -47,15 +46,14 @@ func snMove(t *testing.T, db *sql.DB, task, project string, at time.Time, payloa
 	require.NoError(t, err)
 }
 
-// snDataSince is the stamp the Overview names for shell.js, in Unix
-// milliseconds; ok is false when the page names none.
-func snDataSince(body string) (int64, bool) {
-	m := regexp.MustCompile(`id="checkin"[^>]* data-since="(\d+)"`).FindStringSubmatch(body)
+// snBriefSpan is which span Home's briefing tells ("caught-up", "long",
+// "never" or "too-old"), "" on a page with no briefing.
+func snBriefSpan(body string) string {
+	m := regexp.MustCompile(`data-home-brief="([^"]*)"`).FindStringSubmatch(body)
 	if m == nil {
-		return 0, false
+		return ""
 	}
-	ms, err := strconv.ParseInt(m[1], 10, 64)
-	return ms, err == nil
+	return m[1]
 }
 
 // Two browsers share one stamp: Caught up pressed in one moves the server's
@@ -66,21 +64,21 @@ func snDataSince(body string) (int64, bool) {
 func TestSinceCaughtUp_TwoBrowsersShareOneStamp(t *testing.T) {
 	db, mux := newConsole(t)
 	opSession(t, db, "example-ops", "cc/first")
+	opTask(t, db, "example-ops", "rotate the staging key", nil)
 	before := time.Now().UTC()
 
 	first := getHTMLBody(t, mux, "/console/")
-	_, named := snDataSince(first)
-	require.False(t, named, "no stamp yet: the page names none")
-	require.Contains(t, first, "Press Caught up once you have seen what is here")
-	require.Contains(t, first, `<form method="post" action="/console/since">`)
+	require.Equal(t, "never", snBriefSpan(first), "no stamp yet: the page says so")
+	require.Contains(t, first, "Press Caught up once you have read this")
+	require.Contains(t, first, `<form class="home-caught" method="post" action="/console/since">`)
 	require.Regexp(t, `<input type="hidden" name="at" value="[^"]+">`, first, "the form says what the page shows")
 	_, found := snStamp(t, db)
 	require.False(t, found, "drawing a page moves nothing")
 
-	// The first browser presses Caught up on the Overview.
-	rr := ndPost(mux, "/console/since", url.Values{"next": {"/console/?w=7d"}}, false)
+	// The first browser presses Caught up.
+	rr := ndPost(mux, "/console/since", url.Values{"next": {"/console/plans?sort=recent"}}, false)
 	require.Equal(t, http.StatusSeeOther, rr.Code, rr.Body.String())
-	require.Equal(t, "/console/?w=7d&notice=Caught+up.", rr.Header().Get("Location"))
+	require.Equal(t, "/console/plans?sort=recent&notice=Caught+up.", rr.Header().Get("Location"))
 	stamp, found := snStamp(t, db)
 	require.True(t, found)
 	require.False(t, stamp.Before(before.Truncate(time.Millisecond)), "the press marks now")
@@ -90,10 +88,8 @@ func TestSinceCaughtUp_TwoBrowsersShareOneStamp(t *testing.T) {
 	req.AddCookie(consoleCookie())
 	second := do(mux, req)
 	require.Equal(t, http.StatusOK, second.Code)
-	ms, named := snDataSince(second.Body.String())
-	require.True(t, named, "the second browser's page names the stamp the first set")
-	require.Equal(t, stamp.UnixMilli(), ms)
-	require.Contains(t, second.Body.String(), "Since you caught up <strong><time")
+	require.Equal(t, "caught-up", snBriefSpan(second.Body.String()), "the second browser's page counts from the stamp the first set")
+	require.Regexp(t, `[Ss]ince you caught up <time [^>]*datetime="`+regexp.QuoteMeta(stamp.UTC().Format("2006-01-02T15:04:05")), second.Body.String())
 	require.NotContains(t, second.Body.String(), "Press Caught up once")
 
 	// With the follow header the redirect is named, not followed.

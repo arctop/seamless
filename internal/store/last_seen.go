@@ -5,7 +5,7 @@ package store
 // there. It is the installation's, not a browser's: every browser and device
 // that opens this console reads the same stamp, so "since you caught up" names
 // one span everywhere, and the "new" marks on Plans, a project's tab and
-// Tasks agree with the Overview's line. One settings key holding a UTC time
+// Tasks agree with Home's briefing. One settings key holding a UTC time
 // in core.TimeFormat, as the mishaps-reviewed stamp is; no migration. The
 // stamp never moves back: a press from a page drawn before the stamp keeps
 // the stamp.

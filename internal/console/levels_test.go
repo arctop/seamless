@@ -115,7 +115,7 @@ func TestScreenRegistry_WellFormed(t *testing.T) {
 	// reorder: a key belongs to its screen, not to a position (Mishaps took f).
 	require.Equal(t, map[string]bool{"o": true, "n": true, "i": true, "m": true, "e": true, "r": true, "g": true,
 		"w": true, "p": true, "t": true, "s": true, "b": true, "l": true, "x": true, ",": true, "h": true, "y": true, "v": true,
-		"d": true, "f": true, "j": true}, keys)
+		"d": true, "f": true, "j": true, "q": true}, keys)
 }
 
 // Every screen the console can show -- the registry's, the lock-only ones,
@@ -156,8 +156,8 @@ func TestScreenRegistry_VisibleSetsNest(t *testing.T) {
 	for _, sc := range visibleScreens(featuresAll(true), levelBasic) {
 		basic = append(basic, sc.ID)
 	}
-	require.Equal(t, []string{"overview", "mishaps", "diary", "projects", "plans", "tasks", "sessions", "board",
-		"memories", "notes", "gardener", "held", "settings", "home", "search"}, basic,
+	require.Equal(t, []string{"home", "mishaps", "diary", "projects", "plans", "tasks", "sessions", "board",
+		"memories", "notes", "sky", "gardener", "held", "settings", "search"}, basic,
 		"held is a basic screen while write screening is on: whoever turns it on must reach what it holds; "+
 			"the Diary is a basic screen while its feature is on, and so is the Board, whose inbox asks for the owner")
 	require.Len(t, visibleScreens(featuresAll(true), levelAdvanced), len(screenRegistry()))
@@ -178,14 +178,14 @@ func TestLevelBannerFor(t *testing.T) {
 }
 
 // The level POST's landing rule (T5 wires it): back where the owner was when
-// the new level shows that screen, the Overview with a note when it hides it,
-// and never anywhere off-console. The note calls the screen by its name,
-// Overview, as the sidebar does (plan:console-ux-pass UX 16).
+// the new level shows that screen, Home with a note when it hides it, and
+// never anywhere off-console. The note calls the screen by its name, Home, as
+// the sidebar does.
 func TestRedirectAfterLevelChange(t *testing.T) {
 	reg := screenRegistry()
 	home := func(label, lvl string) string {
 		return "/console/?notice=" + url.QueryEscape("Switched to "+lvl+". "+label+" is not in the "+lvl+
-			" sidebar, so you are back on the Overview.")
+			" sidebar, so you are back on Home.")
 	}
 	for _, tc := range []struct {
 		name, from string
@@ -218,7 +218,10 @@ func TestRedirectAfterLevelChange(t *testing.T) {
 func TestScreenForPath(t *testing.T) {
 	reg := screenRegistry()
 	for path, want := range map[string]string{
-		"/console/":                "overview",
+		"/console/":                "home",
+		"/console/inbox":           "home",
+		"/console/inbox/gates:01A": "home",
+		"/console/sky":             "sky",
 		"/console/memories":        "memories",
 		"/console/memories/01A":    "memories",
 		"/console/labs/a/b":        "labs",
@@ -471,14 +474,14 @@ func TestLevels_PaletteJumpsFollowTheLevel(t *testing.T) {
 	}
 
 	require.Equal(t, []string{
-		"/console/inbox", "/console/search",
+		"/console/search",
 		"/console/settings?s=experience", "/console/settings?s=features", "/console/settings?s=setup",
 		"/console/settings?s=updates", "/console/settings?s=backups", "/console/settings?s=gardener",
 	}, jumps(), "basic: no Context, no Standard or Advanced sections; Mishaps is a sidebar row now")
 
 	setLevel(t, db, "advanced")
 	require.Equal(t, []string{
-		"/console/inbox", "/console/search", "/console/context",
+		"/console/search", "/console/context",
 		"/console/settings?s=experience", "/console/settings?s=features", "/console/settings?s=setup",
 		"/console/settings?s=updates", "/console/settings?s=backups", "/console/settings?s=gardener",
 		"/console/settings?s=briefing", "/console/settings?s=workspaces", "/console/settings?s=engine",
@@ -533,9 +536,9 @@ func TestLevelPost_ValidatesRecordsAndRedirects(t *testing.T) {
 	require.Equal(t, store.ConsoleLevelChosen, source)
 	require.True(t, welcomed, "a choice anywhere answers the welcome card")
 
-	// Down while standing on a screen the new level hides: the Overview, with the note.
+	// Down while standing on a screen the new level hides: Home, with the note.
 	rr = postForm(mux, "/console/settings/level", "level=basic&return="+url.QueryEscape("/console/retrieval"))
-	require.Equal(t, "/console/?notice="+url.QueryEscape("Switched to Basic. Retrieval is not in the Basic sidebar, so you are back on the Overview."),
+	require.Equal(t, "/console/?notice="+url.QueryEscape("Switched to Basic. Retrieval is not in the Basic sidebar, so you are back on Home."),
 		rr.Header().Get("Location"))
 
 	// Down from a Settings section the new level hides: Experience.
@@ -544,7 +547,7 @@ func TestLevelPost_ValidatesRecordsAndRedirects(t *testing.T) {
 	require.True(t, strings.HasPrefix(rr.Header().Get("Location"), "/console/settings?notice="), rr.Header().Get("Location"))
 	require.Contains(t, rr.Header().Get("Location"), "s=experience")
 
-	// No return: the Experience section. An off-console return: the Overview.
+	// No return: the Experience section. An off-console return: Home.
 	rr = postForm(mux, "/console/settings/level", "level=basic")
 	require.True(t, strings.HasPrefix(rr.Header().Get("Location"), "/console/settings?notice=Switched+to+Basic."))
 	rr = postForm(mux, "/console/settings/level", "level=standard&return="+url.QueryEscape("https://evil.example/"))
@@ -573,7 +576,7 @@ func TestLevelReset_BackToFileAndEnv(t *testing.T) {
 
 	setLevel(t, db, "advanced")
 	rr = postForm(mux, "/console/settings/level/reset", "return="+url.QueryEscape("/console/retrieval"))
-	require.Equal(t, "/console/?notice="+url.QueryEscape("Switched to Standard. Retrieval is not in the Standard sidebar, so you are back on the Overview."),
+	require.Equal(t, "/console/?notice="+url.QueryEscape("Switched to Standard. Retrieval is not in the Standard sidebar, so you are back on Home."),
 		rr.Header().Get("Location"))
 	level, overridden, _, welcomed, err := store.ConsoleLevel(ctx, db, "standard")
 	require.NoError(t, err)
@@ -652,8 +655,8 @@ func TestExperienceSection_CardsAreGenerated(t *testing.T) {
 	require.Contains(t, basic, `<span class="badge ok">In use</span>`)
 	require.NotContains(t, basic, `type="submit"`, "the level in use offers no button")
 	require.Contains(t, standard, `<button class="btn small" type="submit">Use Standard</button>`)
-	for _, item := range []string{"Overview", "Mishaps", "Projects", "Plans", "Tasks", "Sessions", "Memories", "Notes",
-		"Gardener", "Settings", "Search"} {
+	for _, item := range []string{"Home", "Mishaps", "Projects", "Plans", "Tasks", "Sessions", "Memories", "Notes",
+		"Knowledge sky", "Gardener", "Settings", "Search"} {
 		require.Contains(t, basic, ">"+item+"</li>")
 	}
 	for _, item := range []string{"Now", "Labs", "Trials", "System", "Privacy"} {
@@ -838,5 +841,5 @@ func TestErrorPage_DestinationsFollowTheLevel(t *testing.T) {
 		func(sc screen) bool { return sc.ID == "projects" })) {
 		ids = append(ids, sc.ID)
 	}
-	require.Equal(t, []string{"overview", "memories", "sessions", "notes"}, ids)
+	require.Equal(t, []string{"home", "memories", "sessions", "notes"}, ids)
 }

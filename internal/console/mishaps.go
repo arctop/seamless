@@ -803,8 +803,8 @@ func mishapPager(q mishapsQuery, d *mishapsData) *mishapsPager {
 // unreviewedMishaps counts the agent-reported mishaps recorded after the
 // owner last marked them reviewed (every report before the first review),
 // through db, the request's handle, so a locked project's reports are absent
-// from the count itself. It is the one definition of "mishaps to review": the
-// Overview's mishap item, the Mishaps screen's review line, its Mark reviewed
+// from the count itself. It is the one definition of "mishaps to review": Home's
+// mishap line, the Mishaps screen's review line, its Mark reviewed
 // and the sidebar's Mishaps badge all read it. A stamp that does not read
 // counts every report: more, never fewer. at and reviewed are the stamp.
 func (s *Service) unreviewedMishaps(ctx context.Context, db *sql.DB) (n int, at time.Time, reviewed bool, err error) {
@@ -841,8 +841,8 @@ func (s *Service) mishapsReviewOf(ctx context.Context, r *http.Request) (*mishap
 
 // mishapsReviewed is POST /console/mishaps/reviewed: the owner marks the
 // reports reviewed through the newest one the page showed (through, its time
-// as the page sent it; now when absent, and never later than now), and the
-// Overview's mishap item counts only the reports after it. The stamp never
+// as the page sent it; now when absent, and never later than now), and
+// Home's mishap line counts only the reports after it. The stamp never
 // moves back: a mark through an older report than the stamp writes nothing
 // and says so. Records mishaps.reviewed with the stamp, how many reports the
 // mark covered, and by: console. Wrapped in ownerHands in Register: clearing
@@ -903,8 +903,8 @@ func (s *Service) mishapsReviewed(w http.ResponseWriter, r *http.Request) {
 // was posted from), the Mishaps screen when it names none, with msg as the
 // page's notice.
 func mishapsBack(r *http.Request, msg string) string {
-	dest := safeNext(strings.TrimSpace(r.PostFormValue("return")))
-	if dest == "/console/" {
+	dest, ok := nextAddress(r.PostFormValue("return"))
+	if !ok {
 		dest = mishapsPath
 	}
 	target, err := url.Parse(dest)

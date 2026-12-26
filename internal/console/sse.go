@@ -152,7 +152,7 @@ func (s *Service) countsOnce(w http.ResponseWriter, r *http.Request) {
 func (s *Service) navLinkTemplate() interface {
 	ExecuteTemplate(io.Writer, string, any) error
 } {
-	if t, ok := s.pages["overview"]; ok && t.Lookup("nav-link") != nil {
+	if t, ok := s.pages["inbox"]; ok && t.Lookup("nav-link") != nil {
 		return t
 	}
 	for _, t := range s.pages {
@@ -260,8 +260,7 @@ func reducedAccessRequestRow(e core.Event) (row accessRequestSignal, ok bool) {
 }
 
 // sse streams the live event feed as Server-Sent Events. Each recorded event is
-// sent as one JSON `data:` frame (the display projection, matching the overview
-// table). A page's stream also carries the page frames, as named events (see
+// sent as one JSON `data:` frame (the display projection of activity.go). A page's stream also carries the page frames, as named events (see
 // sseCountsEvent). The stream stays open until the client disconnects.
 // ?feed=counts is no stream: one frame, and it ends (countsOnce).
 func (s *Service) sse(w http.ResponseWriter, r *http.Request) {

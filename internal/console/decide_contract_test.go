@@ -14,6 +14,7 @@ import (
 	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/gardener"
 	"github.com/arctop/seamless/internal/lifecycle"
+	"github.com/arctop/seamless/internal/needs"
 	"github.com/arctop/seamless/internal/store"
 )
 
@@ -191,31 +192,20 @@ func TestDcGardener_ASettledApplyReopensLikeADismissal(t *testing.T) {
 
 // Release claim cannot be taken back (store.ForceReleaseTask reopens the
 // task and tells the session that held the claim), so it asks in the page
-// first wherever this step draws it: on the Overview's card as on a Tasks
-// row and a task's page, in the same words.
-func TestDcRelease_AsksFirstOnTheCardAsOnTheRow(t *testing.T) {
+// first wherever it is drawn: on Home as on a Tasks row and a task's page, in
+// the same words.
+func TestDcRelease_AsksFirstOnHomeAsOnTheRow(t *testing.T) {
 	const sentence = "Release the claim on this task? It reopens for any agent to claim."
-	lapsed := time.Now().UTC().Add(-20 * time.Minute)
-	cards := needClaims([]nowLooseVM{
-		{ID: "T1", Title: "Move the exporter", State: "lapsed", LapsedAt: &lapsed, Holder: "cc/gone"},
-		{ID: "T2", Title: "Tidy the routing table", State: "claimless"},
-	}, nil, "/console/#needs")
-	require.Len(t, cards, 2)
-	for _, card := range cards {
-		require.Len(t, card.Items, 1, card.Kind)
-		act := card.Items[0].Action
-		require.Equal(t, "/console/tasks/"+card.Items[0].ID+"/release", act.Post)
-		require.Equal(t, sentence, act.Confirm, card.Kind)
-		require.Equal(t, "Release it", act.ConfirmLabel, card.Kind)
+	c := ndNew(t, "advanced", ndAllOn)
+	f := ndFixture(t, c)
+	for id, task := range map[string]string{needs.ItemID(needs.Lapsed, f.lapsedID): f.lapsedID, needs.ItemID(needs.Unclaimed, f.claimlessID): f.claimlessID} {
+		form := hmFormTo(t, sbPage(t, c.mux, homeItemHref(id)), "/console/tasks/"+task+"/release")
+		require.Contains(t, form.Body, `data-confirm="`+sentence+`" data-confirm-label="Release it"`, id)
 	}
 
 	row, err := fs.ReadFile(templateFS, "templates/task_shared.html")
 	require.NoError(t, err)
 	require.Contains(t, string(row), `data-task-act="release" data-confirm="`+sentence+`" data-confirm-label="Release it"`)
-	overview, err := fs.ReadFile(templateFS, "templates/overview.html")
-	require.NoError(t, err)
-	require.Contains(t, string(overview), `{{with .Confirm}} data-confirm="{{.}}"{{end}}{{with .ConfirmLabel}} data-confirm-label="{{.}}"{{end}}`,
-		"the card's button carries the action's confirm")
 }
 
 // The armed button's word is readable on a Tasks row: the row's danger ink

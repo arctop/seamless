@@ -3,7 +3,7 @@ package console
 // Shared display atoms: the judged-metric pair (delta chip + judgment band) every
 // headline number carries, and the severity class every event stream row is
 // coded by. Both live here rather than in the pages that use them because their
-// whole point is that three screens agree -- a metric judged one way on Overview
+// whole point is that three screens agree -- a metric judged one way on Projects
 // and another way on Retrieval is worse than an unjudged number, and an error row
 // that looks different on the session trace than in the live feed is not findable
 // at a glance.
@@ -224,7 +224,7 @@ const (
 )
 
 // evtSev maps an event kind to its stream severity class. It is the single
-// source for the Interactions feed, the session trace, and the Overview ledger,
+// source for the Interactions feed, the session trace, and Now's wire,
 // so an error looks the same on all three; static/interactions.js mirrors it for
 // the client-rendered live rows.
 //
@@ -249,8 +249,8 @@ func evtSev(kind string) string {
 
 // rowSev is evtSev with a stream row's error flag folded in: a failed tool call
 // is transport by kind but a failure to the eye, and the left edge answers the
-// second question. Rows that carry an is_error signal use this; the Overview
-// ledger, which has none, uses evtSev directly.
+// second question. Rows that carry an is_error signal use this; Now's
+// wire, which has none, uses evtSev directly.
 func rowSev(kind string, isError bool) string {
 	if isError {
 		return sevDanger
@@ -265,7 +265,7 @@ func rowSev(kind string, isError bool) string {
 // staleDays is the console's one staleness horizon, in days: the configured
 // gardener.staleness_days. An active memory with no update, injection or read
 // for that long is stale, and the gardener's staleness pass proposes archiving
-// it. Retrieval's quiet-knowledge list and the Overview's "going stale" count
+// it. Retrieval's quiet-knowledge list and Home's "going stale" count
 // (one set: store.StaleMemories and store.CountStaleMemories), the knowledge
 // sky's stale ring and the memory reader's chip all judge by this one number
 // and print it, so no screen keeps a second opinion. A non-positive value falls
@@ -286,8 +286,8 @@ func staleCutoff(now time.Time, days int) time.Time {
 
 // surfacedStaleness renders how long ago a memory last entered an agent context,
 // with the tone its chip carries. The warn line is the staleness horizon
-// (staleDays, passed in), so the chip, the sky's stale ring and the Overview's
-// card draw the same line.
+// (staleDays, passed in), so the chip, the sky's stale ring and Home's
+// line draw at the same day.
 //
 // A memory that has never surfaced is only warned about once it has had the
 // full window to: something written this morning has not gone quiet, it has not

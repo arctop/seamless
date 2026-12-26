@@ -18,12 +18,12 @@ import (
 	"github.com/arctop/seamless/internal/store"
 )
 
-// Every row of the Overview's Plans in progress opens its plan's page, its
+// Every plan on Now's rail opens its plan's page, its
 // project named: a plan with a narrative note, a plan of steps only, and one
 // in the global scope alike. A plan of steps only once opened its project's
 // Plans & tasks tab (the Plans board for the global scope) beside neighbors
 // that opened a plan's page, by no rule the page showed.
-func TestWkOverview_PlansInProgressOpenThePlansPage(t *testing.T) {
+func TestWkNow_PlansOpenThePlansPage(t *testing.T) {
 	c := ndNew(t, "advanced", config.Features{})
 	ctx := context.Background()
 	now := time.Now().UTC()
@@ -40,25 +40,22 @@ func TestWkOverview_PlansInProgressOpenThePlansPage(t *testing.T) {
 		Project: "example-ops", Body: "# The noted plan\n", Tags: []string{plans.SlugTag("wk-noted")}, Created: now, Updated: now})
 	require.NoError(t, err)
 
-	m := ndRead(t, c.mux).Motion
-	require.NotNil(t, m)
-	require.Equal(t, 3, m.PlansHeld)
-	require.Len(t, m.Plans, 3)
+	var now2 nowData
+	getJSON(t, c.mux, "/console/now?format=json", &now2)
+	require.Len(t, now2.Plans, 3)
 	want := map[string]string{
 		"wk-noted":        "/console/plans/wk-noted?project=example-ops",
 		"wk-steps-only":   "/console/plans/wk-steps-only?project=example-ops",
 		"wk-global-steps": "/console/plans/wk-global-steps?project=global",
 	}
-	body := ndMain(t, getHTMLBody(t, c.mux, "/console/"))
-	motion := body[strings.Index(body, `data-motion="plans"`):]
-	motion = motion[:strings.Index(motion, `data-motion="loose"`)]
-	for _, p := range m.Plans {
+	body := ndMain(t, getHTMLBody(t, c.mux, "/console/now"))
+	for _, p := range now2.Plans {
 		require.Equal(t, want[p.Slug], p.Href, "plan:%s", p.Slug)
 		require.Equal(t, planHref(p.Project, p.Slug), p.Href)
-		require.Contains(t, motion, `<a class="mono" href="`+p.Href+`">plan:`+p.Slug+`</a>`)
+		require.Contains(t, body, `href="`+p.Href+`"`)
 		require.Equal(t, http.StatusOK, getPeek(t, c.mux, p.Href).Code, "plan:%s has a page", p.Slug)
 	}
-	require.NotContains(t, motion, "?tab=tasks", "no row opens a project's tab")
-	require.NotContains(t, motion, `href="/console/plans"`, "nor the Plans board")
+	require.NotContains(t, body, "?tab=tasks", "no row opens a project's tab")
+	require.Equal(t, 1, strings.Count(body, `href="/console/plans"`), "nor the Plans board: the one link to it is the finish line's")
 	require.Contains(t, getPeek(t, c.mux, want["wk-steps-only"]).Body.String(), "No narrative note yet.")
 }

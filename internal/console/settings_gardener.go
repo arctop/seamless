@@ -27,8 +27,8 @@ import (
 // each changes what may alter agents' knowledge without the owner's review.
 //
 // The same switches guard the Gardener screen's writes (gardenerAgentsBarred)
-// and feed its sentence about who may apply (gardenerSwitches), and the
-// Overview counts what automatic apply did (autoAppliedCards). Every reader
+// and feed its sentence about who may apply (gardenerSwitches), and
+// Home counts what automatic apply did (autoAppliedCards). Every reader
 // reads the stored row when it decides, so a change applies without a
 // restart.
 
@@ -363,7 +363,7 @@ func settingsGardenerNotice(w http.ResponseWriter, r *http.Request, msg string) 
 	settingsBack(w, r, gardenerSettingsSection, "notice", msg, gardenerSettingsAnchor)
 }
 
-// autoAppliedCards is the Overview's informational card: how many proposals
+// autoAppliedCards is Home's informational line: how many proposals
 // automatic apply applied since the owner last looked, which is the newest
 // decision the owner made on a proposal from the console (an apply, dismiss,
 // hide, unhide or undo there: any gardener.action recorded by console but
@@ -373,18 +373,18 @@ func settingsGardenerNotice(w http.ResponseWriter, r *http.Request, msg string) 
 // counts every automatic apply. It counts the rows the decision history's
 // Applied automatically section lists (status applied, resolved_by auto),
 // through the request's handle, so a locked project's proposals are not
-// counted. Nothing applied: no card. A failed read costs the card, never the
+// counted. Nothing applied: no line. A failed read costs the line, never the
 // page.
 func (s *Service) autoAppliedCards(ctx context.Context) []attnCard {
 	db := s.db(ctx)
 	since, looked, err := store.LastGardenerActionBy(ctx, db, "console", gardener.NotDecisions)
 	if err != nil {
-		s.logger.Warn("console: last gardener decision for the attention strip", "error", err)
+		s.logger.Warn("console: last gardener decision for the upkeep lines", "error", err)
 		return nil
 	}
 	n, err := store.CountProposalsAppliedSince(ctx, db, gardener.ByAuto, since)
 	if err != nil {
-		s.logger.Warn("console: automatic applies for the attention strip", "error", err)
+		s.logger.Warn("console: automatic applies for the upkeep lines", "error", err)
 		return nil
 	}
 	if n == 0 {
@@ -395,7 +395,7 @@ func (s *Service) autoAppliedCards(ctx context.Context) []attnCard {
 		sub = "review or undo them in the decision history"
 	}
 	return []attnCard{{
-		Kind: needAutoApplied, Count: n, Sev: "info", Icon: "sparkles",
+		Kind: needAutoApplied, Sev: "info", Icon: "sparkles",
 		Title: plural(n, "proposal applied automatically", "proposals applied automatically"),
 		Sub:   sub,
 		Href:  "/console/gardener/decisions#gardener-auto",

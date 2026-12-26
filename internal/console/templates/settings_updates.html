@@ -14,7 +14,7 @@
     <section class="settings-zone settings-section" id="updates">
       <header class="settings-section-head">
         <div>
-          <h2>Updates{{hintFor "Updates" "Seamless asks GitHub whether a newer release exists and tells you: here, on the Overview, and in your agents’ briefings. An install the curl or PowerShell installer made also installs new releases by itself, at a quiet moment; anywhere else, updating stays your call."}}</h2>
+          <h2>Updates{{hintFor "Updates" "Seamless asks GitHub whether a newer release exists and tells you: here, on Home, and in your agents’ briefings. An install the curl or PowerShell installer made also installs new releases by itself, at a quiet moment; anywhere else, updating stays your call."}}</h2>
           <p>New releases, and whether this install takes them by itself.</p>
         </div>
         {{with .Updates}}{{if .Running}}{{template "source-chip" (sourceChip .ChipSource .SourceNote "updates-reset")}}{{end}}{{end}}

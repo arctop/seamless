@@ -179,7 +179,7 @@ type interactionsData struct {
 	Opened string `json:"-"`
 	// Preload is the newest interactionsPreload rows, which the page opens
 	// with under the "Before you arrived" divider, so a visit from a link
-	// such as the Overview's "Full interaction stream" shows the latest
+	// such as the Interactions link of Now's wire shows the latest
 	// activity at once. Only the HTML page carries it.
 	Preload []interactionRow `json:"-"`
 }

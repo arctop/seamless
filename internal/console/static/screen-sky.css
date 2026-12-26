@@ -1,0 +1,20 @@
+@layer tokens, legacy, kit, screen;
+@layer screen {
+/* The Knowledge sky (templates/sky.html): what is new to its page beside the
+   chart's own rules in console.css. Colors and sizes are the tokens'. */
+
+/* The place the chart lands in, held at the chart's own shape so nothing on
+   the page moves when it comes: the rim it will have, and nothing else. The
+   link is for a browser that runs no script, and for after a fetch that
+   failed. */
+.sky-wait { display: grid; place-items: center; width: 100%; max-width: 640px; aspect-ratio: 1; margin: 0 auto; }
+.sky-wait::before {
+  content: ""; grid-area: 1 / 1; width: 87%; aspect-ratio: 1; border: 1px solid var(--border); border-radius: 50%;
+}
+.sky-wait > a { grid-area: 1 / 1; z-index: 1; }
+.js .sky-wait:not(.is-failed) > a { visibility: hidden; }
+
+/* Which memories reached agents, under the chart. */
+.sky-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 18px; align-items: start; margin-bottom: 18px; }
+.sky-cards > .ov2-panel { margin: 0; }
+}
