@@ -179,7 +179,7 @@ func TestPromote_RefusesWithoutATerminal(t *testing.T) {
 		require.Contains(t, errb.String(), "seam "+strings.Join(argv[:len(argv)-1], " ")+
 			" is the owner's own terminal path: it needs a terminal on stdin and stdout, so an agent cannot use it, and neither "+
 			"can `!` in an agent's session, which runs it in the agent's shell, with no terminal")
-		require.Contains(t, errb.String(), "(the owner decides proposals here, in a terminal of their own, or on the console's Held screen)")
+		require.Contains(t, errb.String(), "(the owner decides proposals here, in a terminal of their own, or on the console's Held writes screen)")
 		require.Empty(t, out.String())
 		require.Empty(t, ac.requests(), "nothing is fetched, let alone decided")
 	}
@@ -235,7 +235,7 @@ func TestPromote_Refusals(t *testing.T) {
 		want string
 	}{
 		{"a screening hold", []string{"promote", screenedID},
-			screenedID + " is a write held by write screening, not a restricted account's proposal: decide it on the console's Held screen"},
+			screenedID + " is a write held by write screening, not a restricted account's proposal: decide it on the console's Held writes screen"},
 		{"a screening hold, discard", []string{"proposals", "discard", screenedID}, "not a restricted account's proposal"},
 		{"a stale proposal", []string{"promote", staleID},
 			"other-project/pin-the-toolchain changed after " + staleID + " was proposed, so promoting it would undo that change: " +

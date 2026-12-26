@@ -60,7 +60,7 @@
        and which kinds apply on their own. */}}
   <div class="gardener-tools">
     <p class="gardener-contract">
-      <span class="gardener-contract-badge{{if .Contract.Auto}} is-auto{{end}}">{{if .Contract.Auto}}{{icon "zap"}}{{else}}{{icon "lock"}}{{end}} {{.Contract.Badge}}</span>
+      <span class="gardener-contract-badge{{if .Contract.Auto}} is-auto{{end}}">{{if .Contract.Auto}}{{icon "zap"}}{{else}}{{icon "sprout"}}{{end}} {{.Contract.Badge}}</span>
       <span class="gardener-contract-copy">{{.Contract.Copy}} <a href="{{.Contract.Href}}">Settings &rsaquo; Gardener</a></span>
     </p>
   </div>
@@ -314,7 +314,6 @@
     <div class="reader-eyebrow">
       <span class="kind">{{if .FiledBy}}filed by {{if .FiledByHref}}<a href="{{.FiledByHref}}" data-peek>{{.FiledBy}}</a>{{else}}{{.FiledBy}}{{end}}{{else if eq .Source "request"}}asked by you{{else}}found by a background pass{{end}}</span>
       <span class="badge">{{.Eyebrow}}</span>
-      <span class="gardener-contract-badge small">{{icon "lock"}} Proposal only</span>
     </div>
     <h2 class="reader-title"><span class="gardener-sheet-icon">{{icon .Icon}}</span>{{.Label}}</h2>
     {{if .RequestText}}
@@ -369,7 +368,7 @@
 
   {{if .CanAct}}
   <footer class="gardener-reader-actions">
-    <span>{{icon "lock"}} Knowledge changes only if applied{{if .CanUndoApply}}, and can be undone from Recently decided{{end}}</span>
+    <span>Nothing changes until you apply it{{if .CanUndoApply}}, and you can undo that from Recently decided{{end}}</span>
     <div class="btn-row">
       {{/* Two rejection strengths. Dismiss answers the evidence so far, so the
            pattern comes back if it keeps happening; Hide answers the pattern

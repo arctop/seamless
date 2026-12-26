@@ -301,6 +301,16 @@ func screenByID(id string) (screen, bool) {
 	return screen{}, false
 }
 
+// screenLabel is the screen's name as the sidebar shows it, for a sentence
+// that names the screen: "Held writes", not its nav id. An id without a
+// screen reads as itself.
+func screenLabel(id string) string {
+	if sc, ok := screenByID(id); ok {
+		return sc.Label
+	}
+	return titleWord(id)
+}
+
 // visibleAt reports whether the screen is offered at this level with this
 // feature state: its feature is on (or it has none) AND the level reaches Min.
 func (sc screen) visibleAt(feats config.Features, lvl level) bool {

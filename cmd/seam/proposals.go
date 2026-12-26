@@ -7,7 +7,7 @@ package main
 // constraint, convention, protocol or stage. The write waits in the console's
 // held queue as that account's proposal, outside every briefing, recall and
 // gardener pass, until the owner promotes it (the queue's release: it lands
-// exactly as written) or discards it (nothing lands). The console's Held screen
+// exactly as written) or discards it (nothing lands). The console's Held writes screen
 // does both; these commands do the same over its JSON routes:
 //
 //	GET  /console/held?format=json          the queue (proposals are the rows
@@ -154,7 +154,7 @@ None of them is in any briefing, recall or gardener pass until promoted.
 Each line shows the hold's id, what it changes, where, which account proposed
 it and how long it has waited. Promote one with seam promote <hold>: it lands
 exactly as the account wrote it. Discard one with seam proposals discard
-<hold>: nothing lands, and its text is erased. The console's Held screen does
+<hold>: nothing lands, and its text is erased. The console's Held writes screen does
 the same.
 
 --json prints the console's own row for each proposal, as the daemon sent it,
@@ -235,7 +235,7 @@ from seam proposals (or a unique prefix of it).
 It shows the proposal, the text as an agent would read it, and asks to
 confirm: y promotes, anything else changes nothing. A write held by write
 screening is not a proposal and is refused here: decide it on the console's
-Held screen. A proposal whose target changed after it was proposed can only be
+Held writes screen. A proposal whose target changed after it was proposed can only be
 discarded, since promoting it would undo that change.
 
 It needs a terminal on stdin and stdout: an agent cannot use it, and neither
@@ -248,7 +248,7 @@ var proposalsDiscardCmd = spec("proposals discard", groupRestricted,
 erased. The hold is its id from seam proposals (or a unique prefix of it). It
 shows the proposal and asks to confirm: y discards, anything else changes
 nothing. A write held by write screening is refused here: decide it on the
-console's Held screen.
+console's Held writes screen.
 
 It needs a terminal on stdin and stdout: an agent cannot use it, and neither
 can ! in an agent's session, which runs it in the agent's shell.`)
@@ -258,7 +258,7 @@ can ! in an agent's session, which runs it in the agent's shell.`)
 func ownerTerminalOnly(name string) error {
 	return fmt.Errorf("seam %s is the owner's own terminal path: it needs a terminal on stdin and stdout, "+
 		"so an agent cannot use it, and %s\n%s(the owner decides proposals here, in a terminal of their own, or on the "+
-		"console's Held screen)", name, notBangShell, hintIndent)
+		"console's Held writes screen)", name, notBangShell, hintIndent)
 }
 
 func runPromote(_ context.Context, e *env, _ *noOpts, pos []string) error {
@@ -339,7 +339,7 @@ func pendingProposal(q heldQueue, ref string) (heldRow, error) {
 	case 1:
 		if !hits[0].isProposal() {
 			return heldRow{}, fmt.Errorf("%s is a write held by write screening, not a restricted account's proposal: "+
-				"decide it on the console's Held screen", printable(hits[0].ID))
+				"decide it on the console's Held writes screen", printable(hits[0].ID))
 		}
 		return hits[0], nil
 	case 0:
