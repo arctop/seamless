@@ -11,11 +11,12 @@ import (
 )
 
 // knHeadRe reads the Gardener head's count: pending, filed by agents, background.
-var knHeadRe = regexp.MustCompile(`<strong>(\d+)</strong>pending<small>(\d+) filed by agents &middot; (\d+) background</small>`)
+var knHeadRe = regexp.MustCompile(`<strong>(\d+)</strong>waiting</span>`)
 
-// Under a Source filter the head counted what the filter showed: "0 pending,
-// 0 filed by agents, 0 background" while every proposal waited. It counts the
-// queue under every filter, and the rail counts what is shown.
+// Under a Source filter the head counted what the filter showed: "0 pending"
+// while every proposal waited. It counts the queue under every filter (the
+// page's JSON keeps the asked-for and background counts), and the rail
+// counts what is shown.
 func TestKnowGardener_TheHeadCountsTheQueueUnderEveryFilter(t *testing.T) {
 	ctx, db, _, mux := newConsoleWithGardener(t)
 	seeded := seedQueue(t, ctx, db) // four proposals, one of them asked for
@@ -31,12 +32,12 @@ func TestKnowGardener_TheHeadCountsTheQueueUnderEveryFilter(t *testing.T) {
 		body := getHTMLBody(t, mux, path)
 		m := knHeadRe.FindStringSubmatch(body)
 		require.NotNil(t, m, path)
-		require.Equal(t, []string{"4", "1", "3"}, m[1:], path)
+		require.Equal(t, []string{"4"}, m[1:], path)
 		require.Contains(t, body, `aria-label="4 proposals awaiting your decision"`, path)
 	}
 
 	// The filter still narrows the rail and the JSON's cards.
-	require.Equal(t, 1, strings.Count(getHTMLBody(t, mux, "/console/gardener?src=you"), `class="rail-item gardener-row`))
+	require.Equal(t, 1, strings.Count(getHTMLBody(t, mux, "/console/gardener?src=you"), `class="rail-item rv-row`))
 	var asked gardenerData
 	getJSON(t, mux, "/console/gardener?src=you&format=json", &asked)
 	require.Len(t, asked.Cards, 1)
@@ -51,7 +52,7 @@ func TestKnowGardener_TheHeadCountsTheQueueUnderEveryFilter(t *testing.T) {
 	})
 	require.NoError(t, err)
 	body := getHTMLBody(t, mux2, "/console/gardener?src=you")
-	require.Equal(t, []string{"1", "0", "1"}, knHeadRe.FindStringSubmatch(body)[1:])
+	require.Equal(t, []string{"1"}, knHeadRe.FindStringSubmatch(body)[1:])
 	require.Contains(t, body, "No proposal matches this filter")
 }
 

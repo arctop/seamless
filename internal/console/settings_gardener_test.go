@@ -73,6 +73,7 @@ func aaGardenerRoutes(id string) []struct{ path, body string } {
 	return []struct{ path, body string }{
 		{"/console/gardener/group/dismiss", "ids=" + id},
 		{"/console/gardener/group/apply", "ids=" + id},
+		{"/console/gardener/group/undo", "id=" + id},
 		{"/console/gardener/plan/split-example/apply", ""},
 		{"/console/gardener/" + id + "/apply", ""},
 		{"/console/gardener/" + id + "/dismiss", ""},

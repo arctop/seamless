@@ -339,6 +339,7 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("GET /console/static/screen-now.css", staticFiles.serve)
 	handle("GET /console/static/screen-privacy.css", staticFiles.serve)
 	handle("GET /console/static/screen-retrieval.css", staticFiles.serve)
+	handle("GET /console/static/screen-review.css", staticFiles.serve)
 	handle("GET /console/static/screen-session.css", staticFiles.serve)
 	handle("GET /console/static/screen-settings.css", staticFiles.serve)
 	handle("GET /console/static/screen-system.css", staticFiles.serve)
@@ -546,8 +547,9 @@ func (s *Service) Register(mux *http.ServeMux) {
 	// terminal and bearer key are not. Running a pass decides nothing an
 	// agent chose (it applies by itself only the kinds the owner named in
 	// gardener.auto_apply), so it stays open.
-	post("POST /console/gardener/group/dismiss", formBodySmall, ownerHandsIf(s.gardenerAgentsBarred, s.gardenerGroupDismiss))
+	post("POST /console/gardener/group/dismiss", formBodyStandard, ownerHandsIf(s.gardenerAgentsBarred, s.gardenerGroupDismiss))
 	post("POST /console/gardener/group/apply", formBodyStandard, ownerHandsIf(s.gardenerAgentsBarred, s.gardenerGroupApply))
+	post("POST /console/gardener/group/undo", formBodyStandard, ownerHandsIf(s.gardenerAgentsBarred, s.gardenerGroupUndo))
 	post("POST /console/gardener/plan/{slug}/apply", formBodySmall, ownerHandsIf(s.gardenerAgentsBarred, s.gardenerApplyPlan))
 	post("POST /console/gardener/{id}/apply", formBodySmall, ownerHandsIf(s.gardenerAgentsBarred, s.gardenerApply))
 	post("POST /console/gardener/{id}/dismiss", formBodySmall, ownerHandsIf(s.gardenerAgentsBarred, s.gardenerDismiss))

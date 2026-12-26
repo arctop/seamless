@@ -47,7 +47,6 @@ func TestSwConfirmsMovedOntoTheirButtons(t *testing.T) {
 	for name, sentences := range map[string][]string{
 		"held.html": {
 			"Turn lockdown on? Agents receive only confirmed or reviewed memories, and their changes to binding rules wait for you.",
-			"{{if .Proposal}}Discard this proposal? Nothing lands, and its text is erased.{{else}}Discard this held write? Nothing lands, and its text is erased.{{end}}",
 			"Re-run the review? Every memory and note is screened again, and clean ones are marked safe as they read now.",
 			"Clear the outside-text mark on this session? Its changes to binding rules will land without a hold.",
 		},
@@ -68,6 +67,14 @@ func TestSwConfirmsMovedOntoTheirButtons(t *testing.T) {
 			"{{if .Undo}}Delete the safety backup from before your last restore? Deleting it removes that restore&rsquo;s undo.{{else}}Delete this backup? It is removed from its folder and cannot be brought back.{{end}}",
 		},
 		"access_one.html": {"Deny this request? "},
+		// A held write's card, which Held writes and Review both draw.
+		"proposals_shared.html": {
+			"{{if .Proposal}}Discard this proposal? Nothing lands, and its text is erased.{{else}}Discard this held write? Nothing lands, and its text is erased.{{end}}",
+		},
+		// Review's own lockdown switch, in its Held writes section's head.
+		"gardener.html": {
+			"Turn lockdown on? Agents receive only confirmed or reviewed memories, and their changes to binding rules wait for you.",
+		},
 	} {
 		b, err := fs.ReadFile(templateFS, "templates/"+name)
 		require.NoError(t, err)

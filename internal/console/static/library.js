@@ -412,7 +412,7 @@
   var K = window.SeamKeys;
   function decide(key, label) {
     K.register({
-      key: key, group: 'Gardener', screen: '/console/gardener', label: label, page: gardenerPage,
+      key: key, group: 'Review', screen: '/console/gardener', label: label, page: gardenerPage,
       when: function () { return gardenerPage() && !!readerKeyButton(key) && rowHasFocus(); },
       run: function () {
         var btn = readerKeyButton(key);

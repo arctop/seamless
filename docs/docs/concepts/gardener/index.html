@@ -309,8 +309,8 @@ proposal, in the same owner-curation words a restricted account is refused in;</
 <li><code>gardener_proposals</code> still lists the queue, and its answer carries
 <code>agentsMayApply: false</code> with a note, so an agent reports what it would decide
 instead of offering to apply;</li>
-<li>the console's Gardener decisions (apply, dismiss, hide, unhide, retarget,
-undo, dismissing a group, applying a plan) refuse a request from an agent's
+<li>the console's decisions on Review (apply, dismiss, hide, unhide, retarget,
+undo, deciding a group or taking that back, applying a plan) refuse a request from an agent's
 process on the peer_auth socket and one from a paired device. Your browser,
 your own terminal and the bearer key keep working.</li>
 </ul>
@@ -363,7 +363,7 @@ undone.</p>
 <p>A proposal of a kind you named is applied at the end of the pass that raised
 it, in the name <code>auto</code>. The decision history lists it under <strong>Applied
 automatically</strong> with Undo, and Home counts what was applied since your
-last decision on the Gardener. It waits for you instead, as an ordinary
+last decision on Review. It waits for you instead, as an ordinary
 proposal, when:</p>
 <ul>
 <li>write screening's lockdown is on;</li>
@@ -489,7 +489,7 @@ proposal moot. Applied or undone by you on the console, a memory that read as
 <a href="../../guides/write-screening/">owner-confirmed</a> stays confirmed; an agent's apply
 lets the confirmation lapse, as any change does, and its answer says so.</p>
 <p>What the reports say is still counted. While tool-time rules are on, the
-Gardener screen names each active memory with no trigger that at least three
+Review screen names each active memory with no trigger that at least three
 mishap reports of the last 30 days named: a memory named in report after report
 is one that did not prevent what it warns about. A report counts for a memory
 only when its project may write into the memory's, so a confidential or sealed
@@ -562,15 +562,17 @@ reference</a> lists what each
 operation takes.</p>
 <h2 id="where-you-review">Where you review</h2>
 <ul>
-<li><strong>The console</strong> - <code>/console/gardener</code> is an inbox: one line per proposal in
-the rail, the full evidence and the decision gate in the reader. A merge
-shows both memories' bodies side by side with how agents use them, and
-<strong>Swap</strong> keeps the other one. A whole group can be dismissed at once, and a
-section whose every proposal can be undone can be applied at once (<strong>Apply
-all</strong>); a consolidation or a split never takes part. <code>a</code> applies the
-proposal in focus and <code>x</code> dismisses it, only while its row or the reader
-holds the keyboard focus, and the toast that follows offers <strong>Undo</strong> for
-eight seconds. Every decision lands in <strong>Recently decided</strong>
+<li><strong>The console</strong> - <strong>Review</strong> (<code>/console/gardener</code>) groups the queue by why
+each proposal was raised, then by project: one line per proposal in the
+rail, the full evidence and the decision gate in the reader. A merge shows
+both memories' bodies side by side with how agents use them, and <strong>Swap</strong>
+keeps the other one. A group's head carries its decision (<strong>Archive all
+30</strong>) wherever every proposal in it can be undone, and <strong>Dismiss all</strong>; each
+takes exactly the proposals shown, and one <strong>Undo</strong> takes the group back. A
+consolidation or a split never takes part. <code>a</code> applies the proposal in
+focus and <code>x</code> dismisses it, only while its row or the reader holds the
+keyboard focus, and the toast that follows offers <strong>Undo</strong> for eight
+seconds. Every decision lands in <strong>Recently decided</strong>
 and in the <strong>decision history</strong> (<code>/console/gardener/decisions</code>), where Undo
 puts it back in the queue and reverses what applying it did. It refuses, and
 says why, when that would lose a change made since: a digest note somebody
@@ -664,7 +666,7 @@ whose memory is gone. Then, when <code>gardener.enabled</code> is on, the
 <strong>proposal passes</strong> above.</p>
 <p><code>gardener.enabled: false</code> turns off only the proposal passes: no background
 pass proposes anything, while the upkeep keeps its schedule and an agent's
-<code>gardener_propose</code> still files. The Gardener screen says which: its status line
+<code>gardener_propose</code> still files. The Review screen says which: its status line
 shows when the last pass ran and when the next is due, each pass that was
 skipped and why (dedup without embeddings, a pass the config turns off), and
 any that failed. <strong>Run a pass now</strong> runs the proposal passes without waiting; it

@@ -326,16 +326,17 @@ func TestGtApplyAll_UndoableSectionsOnly(t *testing.T) {
 	toolErr, wanted, consolidate, archive := gtQueue(t, f)
 
 	page := getPeek(t, f.mux, "/console/gardener").Body.String()
-	errSec := gtSection(t, page, "errors")
-	require.Contains(t, errSec, `action="/console/gardener/group/apply"`)
-	require.Contains(t, errSec, "Apply all 2")
-	require.Contains(t, errSec, `name="id" value="`+toolErr.ID+`"`)
-	require.Contains(t, errSec, `name="id" value="`+wanted.ID+`"`)
-	require.Contains(t, errSec, `data-confirm="Applies all 2 proposals in Errors &amp; gaps; each can be undone from the decision history."`,
-		"Apply all asks in the page")
-	cleanup := gtSection(t, page, "cleanup")
-	require.NotContains(t, cleanup, "/console/gardener/group/apply", "a section with a consolidation offers no Apply all")
-	require.Contains(t, cleanup, "Dismiss all 2", "it can still be dismissed")
+	errGroup := rvGroup(t, page, "tool-error")
+	require.Contains(t, errGroup, `action="/console/gardener/group/apply"`)
+	require.Contains(t, errGroup, `<input type="hidden" name="group" value="errors">`, "a group posts the section its reason sits in")
+	require.Contains(t, errGroup, ">Open a task</button>")
+	require.Contains(t, errGroup, `name="id" value="`+toolErr.ID+`"`)
+	require.NotContains(t, errGroup, wanted.ID, "a group names its own rows and no others")
+	require.Contains(t, rvGroup(t, page, "memory-wanted"), `name="id" value="`+wanted.ID+`"`)
+	before := rvGroup(t, page, reasonBefore)
+	require.NotContains(t, before, "/console/gardener/group/apply", "a group with a consolidation offers no Apply")
+	require.Contains(t, before, ">Dismiss</button>", "it can still be dismissed")
+	require.Contains(t, rvGroup(t, page, "archive"), `name="id" value="`+archive.ID+`"`)
 
 	// A pass raises another error after the page rendered: it is not applied.
 	late, err := store.CreateProposal(f.ctx, f.db, store.ProposalToolError, map[string]any{
@@ -402,16 +403,6 @@ func TestGtApplyAll_UndoableSectionsOnly(t *testing.T) {
 	require.Equal(t, "Applied 1 proposal from Errors & gaps. Skipped 1 already decided. Undo any of them from the decision history.", msg)
 }
 
-// gtSection is one rail section's markup, by taxonomy key.
-func gtSection(t *testing.T, page, key string) string {
-	t.Helper()
-	start := strings.Index(page, `<section class="rail-group" id="rg-`+key+`">`)
-	require.NotEqual(t, -1, start, "no %s section", key)
-	end := strings.Index(page[start:], "</section>")
-	require.NotEqual(t, -1, end)
-	return page[start : start+end]
-}
-
 // A proposal whose reader asks to be read first -- one touching a project
 // fenced since it was proposed -- keeps its section out of Apply all, and the
 // route refuses it in a batch.
@@ -430,7 +421,7 @@ func TestGtApplyAll_LeavesOutWhatAsksToBeReadFirst(t *testing.T) {
 	require.Equal(t, "it touches a project fenced since it was proposed", c.BulkBlock)
 
 	page := getPeek(t, f.mux, "/console/gardener").Body.String()
-	require.NotContains(t, gtSection(t, page, "errors"), "/console/gardener/group/apply")
+	require.NotContains(t, rvGroup(t, page, "tool-error"), "/console/gardener/group/apply")
 	_, param, msg := gtLocation(t, postForm(f.mux, "/console/gardener/group/apply", "group=errors&id="+p.ID))
 	require.Equal(t, "error", param)
 	require.Contains(t, msg, "Nothing was applied")
@@ -454,11 +445,11 @@ func TestGtGroupDismiss_HonorsTheSourceFilter(t *testing.T) {
 	require.NoError(t, err)
 
 	page := getPeek(t, f.mux, "/console/gardener?src=you").Body.String()
-	digests := gtSection(t, page, "digests")
-	require.Contains(t, digests, `<input type="hidden" name="src" value="you">`)
-	require.Contains(t, digests, "Dismiss all 1")
-	require.NotContains(t, gtSection(t, getPeek(t, f.mux, "/console/gardener").Body.String(), "digests"), `name="src"`,
-		"unfiltered, the form names no source")
+	before := rvGroup(t, page, reasonBefore)
+	require.Contains(t, before, `name="id" value="`+asked.ID+`"`)
+	require.NotContains(t, before, found.ID, "the form names the rows the filtered rail shows")
+	require.Contains(t, rvGroup(t, getPeek(t, f.mux, "/console/gardener").Body.String(), reasonBefore), found.ID,
+		"unfiltered, both wait there")
 
 	_, param, msg := gtLocation(t, postForm(f.mux, "/console/gardener/group/dismiss", "group=digests&src=you"))
 	require.Equal(t, "notice", param, msg)
@@ -731,19 +722,18 @@ func TestGtReader_WordsKeysAndInPageConfirms(t *testing.T) {
 	require.NoError(t, err)
 
 	reader := getPeek(t, f.mux, "/console/gardener/"+toolErr.ID+"?reader=1").Body.String()
-	require.Contains(t, reader, `<span class="kind">found by a background pass</span>`)
+	require.NotContains(t, reader, "found by a background pass", "a pass found it unless the card says who filed it")
 	require.NotContains(t, reader, `<span class="kind">tool_error</span>`)
 	require.Contains(t, reader, `data-reader-key="a"`)
 	require.Contains(t, reader, `data-reader-key="x"`)
 	require.NotContains(t, reader, "data-confirm=", "an undoable apply and a dismissal ask nothing")
-	require.Contains(t, getPeek(t, f.mux, "/console/gardener/"+asked.ID+"?reader=1").Body.String(), `<span class="kind">asked by you</span>`)
+	require.Contains(t, getPeek(t, f.mux, "/console/gardener/"+asked.ID+"?reader=1").Body.String(), `<span class="fact">asked by you</span>`)
 
 	gated := getPeek(t, f.mux, "/console/gardener/"+consolidate.ID+"?reader=1").Body.String()
 	require.Contains(t, gated, `data-confirm="This cannot be undone from the console."`)
 
 	page := getPeek(t, f.mux, "/console/gardener").Body.String()
-	require.Contains(t, page, `<span class="gardener-src-chip you" title="Asked by you">asked by you</span>`)
-	require.Contains(t, page, `<span class="gardener-src-chip" title="Found by a background pass">background</span>`)
+	require.NotContains(t, page, "gardener-src-chip", "no row repeats where it came from: its group says")
 	require.NotContains(t, page, ">auto</span>")
 
 	source, err := templateFS.ReadFile("templates/gardener.html")
@@ -752,7 +742,7 @@ func TestGtReader_WordsKeysAndInPageConfirms(t *testing.T) {
 
 	js := getPeek(t, f.mux, "/console/static/library.js").Body.String()
 	require.Contains(t, js, `button[data-reader-key="`, "library.js presses the reader's key buttons")
-	require.Contains(t, js, "key: key, group: 'Gardener', screen: '/console/gardener', label: label, page: gardenerPage,",
+	require.Contains(t, js, "key: key, group: 'Review', screen: '/console/gardener', label: label, page: gardenerPage,",
 		"page keys: they step aside while a g-chord waits for its key (keys.js)")
 	require.Contains(t, js, "decide('a', 'Apply the row in focus (press again to confirm a change that cannot be undone)');", "the ? sheet lists a")
 	require.Contains(t, js, "decide('x', 'Dismiss the row in focus');", "and x")
@@ -766,13 +756,17 @@ func TestGtQueue_ComesFirst(t *testing.T) {
 	body := getPeek(t, f.mux, "/console/gardener").Body.String()
 	require.NotContains(t, body, "gardener-ask")
 	require.NotContains(t, body, "chat model")
-	tools := strings.Index(body, `class="gardener-tools"`)
+	head := strings.Index(body, `<header class="mv2-bar rv-bar">`)
+	require.NotEqual(t, -1, head)
+	headEnd := head + strings.Index(body[head:], "</header>")
 	queue := strings.Index(body, `class="lib-layout"`)
-	require.NotEqual(t, -1, tools)
 	require.NotEqual(t, -1, queue)
-	between := body[tools:queue]
+	require.Contains(t, body[head:headEnd], `id="gardener-contract"`, "the contract rides in the head's one line")
+	between := body[headEnd:queue]
 	for _, block := range []string{"<form", "<article", "<section", "<textarea", "<details"} {
-		require.NotContains(t, between, block, "nothing but the tools line sits between the head and the queue")
+		require.NotContains(t, between, block, "nothing sits between the head and the queue")
 	}
-	require.Equal(t, 1, strings.Count(between, "<p "), "the contract line alone")
+	// This fixture's suggestions are off, which is the one thing said there.
+	require.Equal(t, 1, strings.Count(between, "<p "))
+	require.Contains(t, between, `<p class="gst-note">gardener.enabled is false`)
 }

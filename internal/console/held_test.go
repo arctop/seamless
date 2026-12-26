@@ -383,7 +383,8 @@ func TestStHeldUpdate_ShowsWhatReleasingChanges(t *testing.T) {
 	require.NotContains(t, card, `data-op="same"><span class="held-diff-sign"></span>step 1</span>`, "a long unchanged run is folded")
 	require.NotContains(t, page, key)
 	require.NotContains(t, page, "<b>old</b>")
-	require.Contains(t, card, "<details class=\"held-preview-box\">\n      <summary>The whole write, as an agent would read it", "the whole write follows, folded")
+	require.Regexp(t, `<details class="held-preview-box">\s*<summary>The raw file, as an agent would read it`, card, "the raw file follows, folded")
+	require.Contains(t, card, "data-held-lead", "the card opens on what the write says")
 	require.Contains(t, card, `<a href="/console/projects/app">app</a>`)
 	require.Contains(t, card, `<a class="mono" href="/console/sessions/`+sess.ID+`">cc/held0020</a>`)
 	require.Contains(t, card, `action="/console/held/`+h.ID+`/release"`, "a release stays the owner's act, offered as before")
@@ -431,7 +432,9 @@ func TestStHeldUpdate_NewItemsSameTextAndStaleTargets(t *testing.T) {
 	page := getPeek(t, f.mux, "/console/held").Body.String()
 	card := stHeldCard(t, page, fresh.ID)
 	require.NotContains(t, card, "held-diff")
-	require.Contains(t, card, "<details class=\"held-preview-box\" open>\n      <summary>The write, as an agent would read it")
+	require.Regexp(t, `<details class="held-preview-box">\s*<summary>The raw file, as an agent would read it`, card,
+		"a new item opens on what it says, the raw file folded")
+	require.Contains(t, card, "data-held-lead")
 
 	card = stHeldCard(t, page, sameHold.ID)
 	require.NotContains(t, card, "held-diff")

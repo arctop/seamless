@@ -336,8 +336,8 @@ func TestIsolationConfirmPanel_ProvenanceLine(t *testing.T) {
 	require.NoError(t, svc.pages["projectdetail"].ExecuteTemplate(&buf, "isolation-confirm", vm))
 	panel := buf.String()
 	require.Contains(t, panel, "4 global memories originated in this project&rsquo;s sessions, "+
-		"so relocation proposals will be filed in the "+
-		`<a href="/console/gardener">Gardener inbox</a>.`)
+		"so relocation proposals will be filed "+
+		`on <a href="/console/gardener">Review</a>.`)
 
 	// A PROVEN zero is a finding worth stating -- but never with the filing
 	// promise, which would name proposals that will not exist.
@@ -387,12 +387,12 @@ func TestProjectIsolation_TightenFilesRelocationProposals(t *testing.T) {
 	// The confirm panel states the count it can prove, singular and specific.
 	page := getHTMLBody(t, mux, "/console/projects/acme?tab=overview&isolate=confidential")
 	require.Contains(t, page, "1 global memory originated in this project&rsquo;s sessions")
-	require.Contains(t, page, `<a href="/console/gardener">Gardener inbox</a>`)
+	require.Contains(t, page, `on <a href="/console/gardener">Review</a>`)
 
 	rr := postIsolation(mux, "acme", url.Values{"state": {"confidential"}, "confirm": {"1"}})
 	require.Equal(t, http.StatusSeeOther, rr.Code)
 	require.Contains(t, rr.Header().Get("Location"),
-		url.QueryEscape("Filed 1 relocation proposal in the Gardener inbox."))
+		url.QueryEscape("Filed 1 relocation proposal on Review."))
 
 	pending, err := store.PendingProposals(ctx, db, store.ProposalRelocate)
 	require.NoError(t, err)
@@ -407,8 +407,8 @@ func TestProjectIsolation_TightenFilesRelocationProposals(t *testing.T) {
 
 	// The rail shows it as its own decision, and the reader carries the evidence.
 	queue := getHTMLBody(t, mux, "/console/gardener")
-	require.Contains(t, queue, "Relocate leaked memory")
-	require.Contains(t, queue, "acme-billing-quirk: global → acme")
+	require.Contains(t, queue, "1 memory outside its fence")
+	require.Contains(t, queue, `<span class="rv-subject">acme-billing-quirk</span><span class="rv-note">global → acme</span>`)
 
 	reader := getHTMLBody(t, mux, "/console/gardener/"+pending[0].ID)
 	require.Contains(t, reader, "written by a session bound to acme, which is now confidential")

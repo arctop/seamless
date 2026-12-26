@@ -57,7 +57,7 @@
           <a href="/console/memories" data-key="m" data-tip="Memories" class=""><svg class="ico ico-database" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#database"/></svg><span class="nav-label">Memories</span></a>
           <a href="/console/notes" data-key="e" data-tip="Notes" class=""><svg class="ico ico-file-text" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#file-text"/></svg><span class="nav-label">Notes</span></a>
           <a href="/console/sky" data-key="q" data-tip="Knowledge sky" class=""><svg class="ico ico-sparkles" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#sparkles"/></svg><span class="nav-label">Knowledge sky</span></a>
-          <a href="/console/gardener" data-key="g" data-tip="Gardener" class=""><svg class="ico ico-sprout" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#sprout"/></svg><span class="nav-label">Gardener</span></a>
+          <a href="/console/gardener" data-key="g" data-tip="Review" class=""><svg class="ico ico-sprout" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#sprout"/></svg><span class="nav-label">Review</span></a>
         </div>
         <a href="/console/settings" data-tip="System" class=""><svg class="ico ico-server" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#server"/></svg><span class="nav-label">System</span></a>
         <div class="nav-list" id="nav-system" role="group" aria-label="System" hidden>
@@ -2196,7 +2196,7 @@
   </main>
 ==== /console/held tail: the common tail ====
 ==== GET /console/gardener -> 200 ====
-<title>Gardener &middot; Seamless</title>
+<title>Review &middot; Seamless</title>
 ==== /console/gardener main ====
   <main class="main" id="main" tabindex="-1">
     
@@ -2214,44 +2214,17 @@
     <div id="flash-slot"></div>
     
 
-
-
-
 <div class="lib-page gardener-page" data-library="gardener">
-  <header class="mv2-bar">
-    <h1 id="gardener-review-title"><svg class="ico ico-sprout" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#sprout"/></svg>Gardener</h1><details class="page-about"><summary aria-label="About this page" title="About this page"><svg class="ico ico-info" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#info"/></svg></summary><p class="page-about-pop" role="note">Upkeep of what agents know: the gardener prepares changes, and none reaches your agents until it is applied. <a href="/console/help/reference/console?s=gardener" aria-label="Read more about Gardener">Read more</a></p></details>
-    <span class="mv2-count" aria-label="0 proposals awaiting your decision">
-      <strong>0</strong>pending<small>0 filed by agents &middot; 0 background</small>
-    </span>
-    <button type="button" class="mv2-filter-toggle" data-filters-toggle aria-expanded="false" aria-controls="mv2-controls"><svg class="ico ico-sliders" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#sliders"/></svg><span>Filters</span></button>
+  <header class="mv2-bar rv-bar">
+    <h1 id="gardener-review-title"><svg class="ico ico-sprout" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#sprout"/></svg>Review</h1><details class="page-about"><summary aria-label="About this page" title="About this page"><svg class="ico ico-info" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#info"/></svg></summary><p class="page-about-pop" role="note">The gardener&#39;s proposals, grouped by why each was raised: decide a group at once, or read one&#39;s evidence first. None reaches your agents until it is applied, and Undo takes a decision back. <a href="/console/help/reference/console?s=gardener" aria-label="Read more about Review">Read more</a></p></details>
+    <span class="mv2-count" aria-label="0 proposals awaiting your decision"><strong>0</strong>waiting</span>
+    <p class="gst-line" id="gardener-status" aria-label="Background passes"><span class="gst-piece">No pass yet since the daemon started</span><span class="gst-sep" aria-hidden="true">&middot;</span><span class="gst-piece">dedup skipped: no embeddings</span></p>
     <span class="mv2-spacer"></span>
-    <div class="mv2-controls" id="mv2-controls">
-    
-    </div>
-</header>
-
-  
-  
-  <section class="gardener-status" id="gardener-status" aria-label="Background passes">
-    <span class="gst-icon"><svg class="ico ico-sprout" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#sprout"/></svg></span>
-    <p class="gst-line"><span class="gst-piece">No pass yet since the daemon started</span><span class="gst-sep" aria-hidden="true">&middot;</span><span class="gst-piece">dedup skipped: no embeddings</span></p>
-    
+    <p class="gardener-contract" id="gardener-contract"><span class="gardener-contract-badge">Agents may apply</span><span class="hint"><button type="button" class="hint-btn" aria-label="About who may apply a proposal" aria-describedby="hint-746d3290"><svg class="ico ico-info" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#info"/></svg></button><span class="hint-pop" id="hint-746d3290" role="tooltip">A proposal changes nothing until it is applied. You and your agents may apply one, and the decision history shows who did. None applies automatically.</span></span> <a href="/console/settings?s=gardener#settings-gardener">Settings &rsaquo; Gardener</a></p>
     <form class="gst-run" method="post" action="/console/gardener/run">
       <button class="btn small" type="submit" title="Run the background checks now instead of at the next pass. They only propose: nothing changes until a proposal is applied."><svg class="ico ico-refresh-cw" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#refresh-cw"/></svg> Run a pass now</button>
     </form>
-    
-    
-  </section>
-  
-
-  
-  <div class="gardener-tools">
-    <p class="gardener-contract">
-      <span class="gardener-contract-badge"><svg class="ico ico-sprout" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#sprout"/></svg> Agents may apply</span>
-      <span class="gardener-contract-copy">A proposal changes nothing until it is applied. You and your agents may apply one, and the decision history shows who did. None applies automatically. <a href="/console/settings?s=gardener#settings-gardener">Settings &rsaquo; Gardener</a></span>
-    </p>
-  </div>
-
+  </header>
   
   <div class="empty dotgrid blank" data-empty="gardener">
   <span class="empty-ico"><svg class="ico ico-sprout" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#sprout"/></svg></span>
@@ -2262,11 +2235,7 @@
     <a class="blank-link" href="/console/settings?s=engine">Finding duplicates needs embeddings (Settings › Knowledge engine, Advanced) <svg class="ico ico-arrow-right" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#arrow-right"/></svg></a>
   </div>
 </div>
-  
 </div>
-
-
-
   </main>
 ==== /console/gardener tail ====
 </div>
@@ -2421,7 +2390,7 @@
           <input type="hidden" name="return" value="/console/settings?s=experience">
           <header class="level-card-head"><h3>Basic</h3><span class="badge ok">In use</span></header>
           <p class="level-card-line">Just the essentials: the work you follow and what your agents remember.</p>
-          <div class="level-card-items"><span class="level-card-lead" id="level-lead-basic">Shows</span><ul aria-labelledby="level-lead-basic"><li title="Everything that waits on you, one item a row: read what it asks, then decide it here">Home</li><li title="Where the work is: the live agents, plans and tasks of each project, and what needs you">Projects</li><li title="Every project&#39;s plans, one card each, grouped by the state the plan is in">Plans</li><li title="The backlog: what waits on you first, then every project&#39;s tasks by state">Tasks</li><li title="Every agent session: the ones running, and what each finished one found and left behind">Sessions</li><li title="What agents reported going wrong, what each report cost, and what to change so it stops">Mishaps</li><li title="What agents carry from one session to the next: constraints, decisions, runbooks and context">Memories</li><li title="Long-form work kept for later: research, meeting context, plans and other artifacts">Notes</li><li title="Whether stored knowledge reaches your agents: every active memory as a star, placed by when it last reached one">Knowledge sky</li><li title="Upkeep of what agents know: the gardener prepares changes, and none reaches your agents until it is applied">Gardener</li><li title="Everything the console can link to, in one query, with every filter and sort">Search</li><li title="How much of the console you see, what is switched on, and how this installation is set up">Settings</li><li class="level-card-section" title="How much of the console you see, and how it looks"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Experience</li><li class="level-card-section" title="Optional features, for the console and agents alike"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Features</li><li class="level-card-section" title="Version, files, and what is connected"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Your setup</li><li class="level-card-section" title="New releases, and whether this install checks for and installs them"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Updates</li><li class="level-card-section" title="Automatic backups, the folder they go to, and restoring one"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Backups</li><li class="level-card-section" title="Who may apply what the gardener suggests, and what applies by itself"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Gardener</li></ul></div>
+          <div class="level-card-items"><span class="level-card-lead" id="level-lead-basic">Shows</span><ul aria-labelledby="level-lead-basic"><li title="Everything that waits on you, one item a row: read what it asks, then decide it here">Home</li><li title="Where the work is: the live agents, plans and tasks of each project, and what needs you">Projects</li><li title="Every project&#39;s plans, one card each, grouped by the state the plan is in">Plans</li><li title="The backlog: what waits on you first, then every project&#39;s tasks by state">Tasks</li><li title="Every agent session: the ones running, and what each finished one found and left behind">Sessions</li><li title="What agents reported going wrong, what each report cost, and what to change so it stops">Mishaps</li><li title="What agents carry from one session to the next: constraints, decisions, runbooks and context">Memories</li><li title="Long-form work kept for later: research, meeting context, plans and other artifacts">Notes</li><li title="Whether stored knowledge reaches your agents: every active memory as a star, placed by when it last reached one">Knowledge sky</li><li title="The gardener&#39;s proposals, grouped by why each was raised: decide a group at once, or read one&#39;s evidence first">Review</li><li title="Everything the console can link to, in one query, with every filter and sort">Search</li><li title="How much of the console you see, what is switched on, and how this installation is set up">Settings</li><li class="level-card-section" title="How much of the console you see, and how it looks"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Experience</li><li class="level-card-section" title="Optional features, for the console and agents alike"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Features</li><li class="level-card-section" title="Version, files, and what is connected"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Your setup</li><li class="level-card-section" title="New releases, and whether this install checks for and installs them"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Updates</li><li class="level-card-section" title="Automatic backups, the folder they go to, and restoring one"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Backups</li><li class="level-card-section" title="Who may apply what the gardener suggests, and what applies by itself"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Gardener</li></ul></div>
           
         </form>
         
@@ -2430,7 +2399,7 @@
           <input type="hidden" name="return" value="/console/settings?s=experience">
           <header class="level-card-head"><h3>Standard</h3></header>
           <p class="level-card-line">Watch your agents live, curate knowledge and look after the server.</p>
-          <div class="level-card-items"><span class="level-card-lead" id="level-lead-standard">Adds</span><dl style="display:grid;gap:9px;margin:0 0 10px;line-height:1.45"><div data-level-adds="Now"><dt style="color:var(--ink);font-weight:600">Now</dt><dd style="margin:0">Every live agent across every project, with the claims it holds</dd></div><div data-level-adds="Labs"><dt style="color:var(--ink);font-weight:600">Labs</dt><dd style="margin:0">Lines of investigation, each with its outcomes and experiments in one place</dd></div><div data-level-adds="Trials"><dt style="color:var(--ink);font-weight:600">Trials</dt><dd style="margin:0">Experiments on record: what was expected, what happened, and the numbers</dd></div><div data-level-adds="System"><dt style="color:var(--ink);font-weight:600">System</dt><dd style="margin:0">Every part of Seamless on this server: whether it runs, and what it did in the last day</dd></div><div data-level-adds="Privacy"><dt style="color:var(--ink);font-weight:600">Privacy</dt><dd style="margin:0">What your agents can reach on this server, and what one could do if it were compromised</dd></div><div data-level-adds="Families"><dt style="color:var(--ink);font-weight:600">Families</dt><dd style="margin:0">Projects grouped because they work together: their agents see each other&#39;s recent findings in their briefings</dd></div><div data-level-adds="Briefing"><dt style="color:var(--ink);font-weight:600">Settings &rsaquo; Briefing</dt><dd style="margin:0">What every new agent session starts with</dd></div><div data-level-adds="Workspaces"><dt style="color:var(--ink);font-weight:600">Settings &rsaquo; Workspaces</dt><dd style="margin:0">Projects, repo routes, and families</dd></div></dl><ul aria-labelledby="level-lead-standard"><li class="level-card-more"><span class="hint"><button type="button" class="hint-btn" aria-describedby="hint-b4d8a9b6">+7 details</button><span class="hint-pop" id="hint-b4d8a9b6" role="tooltip"><span class="level-card-detail">Projects: reach, the Reach sort and the Reach window</span><span class="level-card-detail">Sessions: the Kept filter, the Sort menu, and a session&#39;s review signals</span><span class="level-card-detail">Memories: the Reach and Asked for sorts, the Never reached filter, and the asked-for score in the reader</span><span class="level-card-detail">Knowledge sky: the observation window, the vitals, and the memories that reached agents most</span><span class="level-card-detail">Gardener: the Type and Source filters, the Hidden forever list, Retarget on a proposal, and Hide forever on a proposal</span><span class="level-card-detail">Search: the Updated window and the Sort control</span><span class="level-card-detail">Settings › Features: the source chip and the agent tool names</span></span></span></li></ul></div>
+          <div class="level-card-items"><span class="level-card-lead" id="level-lead-standard">Adds</span><dl style="display:grid;gap:9px;margin:0 0 10px;line-height:1.45"><div data-level-adds="Now"><dt style="color:var(--ink);font-weight:600">Now</dt><dd style="margin:0">Every live agent across every project, with the claims it holds</dd></div><div data-level-adds="Labs"><dt style="color:var(--ink);font-weight:600">Labs</dt><dd style="margin:0">Lines of investigation, each with its outcomes and experiments in one place</dd></div><div data-level-adds="Trials"><dt style="color:var(--ink);font-weight:600">Trials</dt><dd style="margin:0">Experiments on record: what was expected, what happened, and the numbers</dd></div><div data-level-adds="System"><dt style="color:var(--ink);font-weight:600">System</dt><dd style="margin:0">Every part of Seamless on this server: whether it runs, and what it did in the last day</dd></div><div data-level-adds="Privacy"><dt style="color:var(--ink);font-weight:600">Privacy</dt><dd style="margin:0">What your agents can reach on this server, and what one could do if it were compromised</dd></div><div data-level-adds="Families"><dt style="color:var(--ink);font-weight:600">Families</dt><dd style="margin:0">Projects grouped because they work together: their agents see each other&#39;s recent findings in their briefings</dd></div><div data-level-adds="Briefing"><dt style="color:var(--ink);font-weight:600">Settings &rsaquo; Briefing</dt><dd style="margin:0">What every new agent session starts with</dd></div><div data-level-adds="Workspaces"><dt style="color:var(--ink);font-weight:600">Settings &rsaquo; Workspaces</dt><dd style="margin:0">Projects, repo routes, and families</dd></div></dl><ul aria-labelledby="level-lead-standard"><li class="level-card-more"><span class="hint"><button type="button" class="hint-btn" aria-describedby="hint-3af61726">+7 details</button><span class="hint-pop" id="hint-3af61726" role="tooltip"><span class="level-card-detail">Projects: reach, the Reach sort and the Reach window</span><span class="level-card-detail">Sessions: the Kept filter, the Sort menu, and a session&#39;s review signals</span><span class="level-card-detail">Memories: the Reach and Asked for sorts, the Never reached filter, and the asked-for score in the reader</span><span class="level-card-detail">Knowledge sky: the observation window, the vitals, and the memories that reached agents most</span><span class="level-card-detail">Review: the Hidden forever list, Retarget on a proposal, and Hide forever on a proposal</span><span class="level-card-detail">Search: the Updated window and the Sort control</span><span class="level-card-detail">Settings › Features: the source chip and the agent tool names</span></span></span></li></ul></div>
           <button class="btn small" type="submit">Use Standard</button>
         </form>
         

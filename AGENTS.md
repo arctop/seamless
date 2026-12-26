@@ -2764,7 +2764,7 @@ A sidebar number is one of three kinds, never a total (`screens.go`'s
 `badgeKind`), and only the first asks. The one queue is Home's: everything an
 agent or a plan waits on the owner for, a pill drawn only while non-zero, which
 lights the collapsed rail's dot and the phone bar's menu button. A tend
-(Gardener, Mishaps) is housekeeping: its own number on its own row, drawn
+(Review, Mishaps) is housekeeping: its own number on its own row, drawn
 quietly only while non-zero, and it lights nothing. The one pulse (Agents) is
 drawn at every value. `ownerneeds.Kinds` is the table of what blocks,
 `homeKinds` (`inbox.go`) names each kind's lane, and Home's head counts the

@@ -288,8 +288,9 @@ func TestType_ThreeLevelsOfText(t *testing.T) {
 }
 
 // Words a row repeats are hidden from the eye and kept for a screen reader:
-// "background" on every Gardener row, "established" on every project, and a
-// gate's kind and state beside the line that says who it waits on.
+// "established" on every project, and a gate's kind and state beside the
+// line that says who it waits on. A Review row says nothing of where it came
+// from: its group does.
 func TestType_SaidOnceIsStillRead(t *testing.T) {
 	var hidden cssRule
 	for _, r := range cssRules(t) {
@@ -299,7 +300,7 @@ func TestType_SaidOnceIsStillRead(t *testing.T) {
 	}
 	require.Equal(t, "absolute", typeDecls(hidden)["position"], "clipped, not display: none")
 	for _, selector := range []string{
-		`.gardener-src-chip[title^="Found"]`, `.project-row .mom-stage[data-stage="established"]`,
+		`.project-row .mom-stage[data-stage="established"]`,
 		`.step-row:has([data-gate-who]) :is(.gate-kind, .kind[data-word="waiting"])`,
 	} {
 		require.Contains(t, hidden.selector, selector)
@@ -316,7 +317,9 @@ func TestType_SaidOnceIsStillRead(t *testing.T) {
 	gate := tlTask(t, db, "example-ops", "type-plan", "type approve the window", func(k *core.Task) {
 		k.Kind, k.Gate = core.TaskKindGate, core.TaskGate{Who: "owner", What: "approve the window"}
 	})
-	require.Contains(t, getPage(t, mux, "/console/gardener"), `title="Found by a background pass">background</span>`)
+	review := getPage(t, mux, "/console/gardener")
+	require.Contains(t, review, `id="rg-before"`, "a digest waits under From before")
+	require.NotContains(t, review, "gardener-src-chip")
 	plans := getPage(t, mux, "/console/plans")
 	at := strings.Index(plans, `id="`+gate.ID+`"`)
 	require.NotEqual(t, -1, at)

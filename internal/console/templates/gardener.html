@@ -1,193 +1,174 @@
+{{define "styles"}}<link rel="stylesheet" href="{{static "screen-review.css"}}">{{end}}
 {{define "content"}}
-{{with .Data}}
+{{- with .Data}}
 {{if .History}}{{template "gardener-decisions" .History}}{{else}}
-{{$sel := .Selected}}
-{{$qs := .QS}}
+{{- $sel := .Selected}}
+{{- $qs := .QS}}
 <div class="lib-page gardener-page" data-library="gardener">
-  <header class="mv2-bar">
-    <h1 id="gardener-review-title">{{icon "sprout"}}Gardener</h1>{{about "gardener"}}
-    <span class="mv2-count" aria-label="{{.PendingCount}} proposals awaiting your decision">
-      <strong>{{.PendingCount}}</strong>pending<small>{{.RequestedCount}} filed by agents &middot; {{.BackgroundCount}} background</small>
-    </span>
-    <button type="button" class="mv2-filter-toggle" data-filters-toggle aria-expanded="false" aria-controls="mv2-controls">{{icon "sliders"}}<span>Filters</span></button>
+  {{- /* The head is one line: how many wait, the last pass and the next, and
+       what a pass did not check (gardenerStatus), which is what separates
+       an empty queue from a tidy garden. Who may apply a proposal, and
+       which kinds apply on their own (gardenerContract), is one hover
+       away, on the link to where both are chosen. */}}
+  <header class="mv2-bar rv-bar">
+    <h1 id="gardener-review-title">{{icon "sprout"}}Review</h1>{{about "gardener"}}
+    <span class="mv2-count" aria-label="{{.PendingCount}} proposals awaiting your decision"><strong>{{.PendingCount}}</strong>waiting</span>
+    {{with .Status}}{{if .Line}}<p class="gst-line" id="gardener-status" aria-label="Background passes">{{range $i, $p := .Line}}{{if $i}}<span class="gst-sep" aria-hidden="true">&middot;</span>{{end}}<span class="gst-piece{{with $p.Tone}} tone-{{.}}{{end}}"{{with $p.Title}} title="{{.}}"{{end}}>{{$p.Text}}</span>{{end}}</p>{{end}}{{end}}
     <span class="mv2-spacer"></span>
-    <div class="mv2-controls" id="mv2-controls">
-    {{if and .TotalPending ($.Level.AtLeast "standard")}}
-    <div class="mv2-sort">
-      <span class="mv2-sort-label">Type</span>
-      <div class="seg" data-seam-query>
-        <a class="{{if eq .TypeFilter "all"}}on{{end}}" href="/console/gardener?src={{.SrcFilter}}">All</a>
-        <a class="{{if eq .TypeFilter "split"}}on{{end}}" href="/console/gardener?group=split&amp;src={{.SrcFilter}}">Split plans</a>
-        <a class="{{if eq .TypeFilter "errors"}}on{{end}}" href="/console/gardener?group=errors&amp;src={{.SrcFilter}}">Errors &amp; gaps</a>
-        <a class="{{if eq .TypeFilter "cleanup"}}on{{end}}" href="/console/gardener?group=cleanup&amp;src={{.SrcFilter}}">Memory cleanup</a>
-        <a class="{{if eq .TypeFilter "plans"}}on{{end}}" href="/console/gardener?group=plans&amp;src={{.SrcFilter}}">Plan settlements</a>
-        <a class="{{if eq .TypeFilter "tasks"}}on{{end}}" href="/console/gardener?group=tasks&amp;src={{.SrcFilter}}">Task cleanup</a>
-        {{if .ShowDigests}}<a class="{{if eq .TypeFilter "digests"}}on{{end}}" href="/console/gardener?group=digests&amp;src={{.SrcFilter}}">Digests</a>{{end}}
-      </div>
-    </div>
-    <div class="mv2-sort">
-      <span class="mv2-sort-label">Source</span>
-      <div class="seg" data-seam-query>
-        <a class="{{if eq .SrcFilter "all"}}on{{end}}" href="/console/gardener?group={{.TypeFilter}}">All</a>
-        <a class="{{if eq .SrcFilter "you"}}on{{end}}" href="/console/gardener?group={{.TypeFilter}}&amp;src=you" title="Filed with gardener_propose. One you asked for in words, while the gardener still read those, is here too.">Filed by agents</a>
-        <a class="{{if eq .SrcFilter "auto"}}on{{end}}" href="/console/gardener?group={{.TypeFilter}}&amp;src=auto">Background</a>
-      </div>
-    </div>
-    {{end}}
-    </div>
-</header>
-
-  {{with .Status}}{{if .Line}}
-  {{/* The status line: whether background suggestions run, the last pass and
-       the next, and every check a pass skips or failed -- what separates an
-       empty queue from a tidy garden. No counts: a pass spans every project. */}}
-  <section class="gardener-status{{if not .Proposing}} is-off{{end}}" id="gardener-status" aria-label="Background passes">
-    <span class="gst-icon">{{icon "sprout"}}</span>
-    <p class="gst-line">{{range $i, $p := .Line}}{{if $i}}<span class="gst-sep" aria-hidden="true">&middot;</span>{{end}}<span class="gst-piece{{with $p.Tone}} tone-{{.}}{{end}}"{{with $p.Title}} title="{{.}}"{{end}}>{{$p.Text}}</span>{{end}}</p>
-    {{if and .CanRun $.Data.CanAct}}
+    <p class="gardener-contract" id="gardener-contract"><span class="gardener-contract-badge{{if .Contract.Auto}} is-auto{{end}}">{{.Contract.Badge}}</span>{{hintFor "who may apply a proposal" .Contract.Copy}} <a href="{{.Contract.Href}}">Settings &rsaquo; Gardener</a></p>
+    {{- with .Status}}{{if and .CanRun $.Data.CanAct}}
     <form class="gst-run" method="post" action="/console/gardener/run">
       <button class="btn small" type="submit" title="Run the background checks now instead of at the next pass. {{if $.Data.Contract.Auto}}The kinds set to apply automatically apply as soon as a check finds them; every other proposal waits for a decision.{{else}}They only propose: nothing changes until a proposal is applied.{{end}}">{{icon "refresh-cw"}} Run a pass now</button>
     </form>
-    {{end}}
-    {{with .Note}}<p class="gst-note">{{.}}</p>{{end}}
-    {{- /* A computed fact, never a proposal: gardener.UnruledMemories. */ -}}
-    {{with $.Data.Unruled}}<p class="gst-note" id="gardener-unruled">In the last {{.Days}} days, mishap reports kept naming {{if and (eq (len .Named) 1) (not .More)}}a memory{{else}}memories{{end}} with no tool-time rule: {{range $i, $m := .Named}}{{if $i}}, {{end}}<a href="/console/memories/{{$m.ID}}" data-peek>{{$m.Name}}</a> ({{plural $m.Reports "report" "reports"}}){{end}}{{if .More}} and {{.More}} more{{end}}. The review on <a href="/console/mishaps">Mishaps</a> suggests the rule to add.</p>{{end}}
+    {{- end}}{{end}}
+  </header>
+  {{with .Status}}{{with .Note}}<p class="gst-note">{{.}}</p>{{end}}{{end}}
+  {{- /* A computed fact, never a proposal: gardener.UnruledMemories. */ -}}
+  {{with .Unruled}}<p class="gst-note" id="gardener-unruled">In the last {{.Days}} days, mishap reports kept naming {{if and (eq (len .Named) 1) (not .More)}}a memory{{else}}memories{{end}} with no tool-time rule: {{range $i, $m := .Named}}{{if $i}}, {{end}}<a href="/console/memories/{{$m.ID}}" data-peek>{{$m.Name}}</a> ({{plural $m.Reports "report" "reports"}}){{end}}{{if .More}} and {{.More}} more{{end}}. The review on <a href="/console/mishaps">Mishaps</a> suggests the rule to add.</p>{{end}}
+
+  {{- /* Held writes lead while the Held screen is offered (held_review.go):
+       each as the card that screen draws, decided here, with lockdown one
+       press away. The review, drift and the session marks stay on Held. */}}
+  {{- with .Held}}
+  <section class="kit-sec rv-held" id="rv-held" aria-labelledby="rv-held-title"{{if .Switch}} data-lockdown="{{if .Lockdown.On}}on{{else}}off{{end}}"{{end}}>
+    <header class="kit-head">
+      <h2 id="rv-held-title">{{icon "pause"}}Held writes</h2>
+      <p class="kit-gloss">{{if .Pending}}<strong>{{len .Pending}}</strong> kept out of briefings, recall and the gardener until you decide.{{else}}Nothing is held.{{end}} <a href="/console/held">Everything on Held writes</a></p>
+      {{- if .Switch}}
+      {{if .Lockdown.On}}<span class="badge warn">lockdown on</span>{{end}}
+      <form method="post" action="/console/held/lockdown">
+        <input type="hidden" name="return" value="/console/gardener">
+        {{- if .Lockdown.Console}}
+        <input type="hidden" name="on" value="0">
+        <button class="btn small" type="submit">Turn lockdown off</button>
+        {{- else}}
+        <input type="hidden" name="on" value="1">
+        <button class="btn small" type="submit" data-confirm="Turn lockdown on? Agents receive only confirmed or reviewed memories, and their changes to binding rules wait for you." data-confirm-label="Turn it on">{{icon "shield"}} Turn lockdown on</button>
+        {{- end}}
+      </form>
+      {{- end}}
+    </header>
+    {{if .Pending}}<div class="held-list">{{range .Pending}}{{template "held-card" .}}{{end}}</div>{{end}}
   </section>
-  {{end}}{{end}}
+  {{- end}}
 
-  {{/* The queue comes first: under the head sits one line of contract, the
-       screen's own sentence (gardenerContract): who may apply a proposal,
-       and which kinds apply on their own. */}}
-  <div class="gardener-tools">
-    <p class="gardener-contract">
-      <span class="gardener-contract-badge{{if .Contract.Auto}} is-auto{{end}}">{{if .Contract.Auto}}{{icon "zap"}}{{else}}{{icon "sprout"}}{{end}} {{.Contract.Badge}}</span>
-      <span class="gardener-contract-copy">{{.Contract.Copy}} <a href="{{.Contract.Href}}">Settings &rsaquo; Gardener</a></span>
-    </p>
-  </div>
-
-  {{if or .TotalPending .Recent .Hidden}}
+  {{- if or .TotalPending .Recent .Hidden}}
 
   <div class="lib-layout"{{if and $sel .SelectedAuto}} data-auto-url="/console/gardener/{{$sel.ID}}{{$qs}}"{{end}}>
     <nav class="lib-rail" aria-label="Proposals">
-      <div class="rail-overview"><span>Review queue</span><span>Read the evidence, then decide</span></div>
       <div class="rail-scroll">
-        <div class="rail-groups">
+        {{- /* One row model (rows.js): a group is a row, and its proposals are
+             the rows inside it. j and k step the groups, Right goes in and
+             Left comes out, [ and ] go by project inside one; a and x on a
+             group press its own decision, which asks first. */}}
+        <div class="rail-groups" id="rv-rail" data-rows>
 
-        {{/* Split plans lead: a setup card plus its per-memory moves, reviewed as one change set. */}}
-        {{range .Groups}}
-        <section class="rail-group gardener-plan-group" id="rg-plan-{{.Slug}}">
-          <header class="rail-group-hd"><span class="hd-label">{{icon "split"}}Split plan: {{.Slug}}</span> <span class="n">{{len .Cards}}</span></header>
-          {{if .Request}}<blockquote class="gardener-group-quote">&ldquo;{{.Request}}&rdquo;</blockquote>{{end}}
-          <div class="gardener-group-note">{{icon "list-checks"}} Setup is applied first, then each memory move.</div>
-          {{if $.Data.CanAct}}
-          <div class="gardener-group-actions">
-            <form method="post" action="/console/gardener/plan/{{.Slug}}/apply">
-              <button class="btn small primary" type="submit" data-confirm="Applies every proposal in this plan, creating the projects first and then moving the memories; setting up a split cannot be undone from the console." data-confirm-label="Apply the plan">{{icon "check"}} Apply whole plan</button>
+        {{- range .Review}}
+        {{- $n := len .Rows}}
+        <section class="rail-group rv-group" id="rg-{{.Key}}" data-row tabindex="-1" aria-labelledby="rg-{{.Key}}-t">
+          <header class="rail-group-hd rv-hd">
+            <h2 class="hd-label" id="rg-{{.Key}}-t">{{icon .Icon}}{{.Label}}{{if .Plan}} <span class="n">{{$n}}</span>{{end}}</h2>
+            {{- if $.Data.CanAct}}
+            {{- if .Plan}}
+            {{- /* A split plan keeps its own two: the whole plan in order, which
+                 cannot be undone, or none of it. */}}
+            <form method="post" action="/console/gardener/plan/{{.Plan.Slug}}/apply">
+              <button class="btn small primary" type="submit" data-row-key="a" aria-keyshortcuts="a" data-confirm="Applies every proposal in this plan, creating the projects first and then moving the memories; setting up a split cannot be undone from the console." data-confirm-label="Apply the plan">Apply whole plan</button>
             </form>
-            <form class="gardener-dismiss-all" method="post" action="/console/gardener/group/dismiss">
-              <input type="hidden" name="plan" value="{{.Slug}}">
-              <button class="btn small" type="submit" data-confirm="Dismisses all {{len .Cards}} proposal{{if ne (len .Cards) 1}}s{{end}} in this plan; each can be restored from the decision history." data-confirm-label="Dismiss {{len .Cards}}">Dismiss all {{len .Cards}}</button>
+            <form method="post" action="/console/gardener/group/dismiss">
+              <input type="hidden" name="plan" value="{{.Plan.Slug}}">
+              <button class="btn small" type="submit" data-row-key="x" aria-keyshortcuts="x" data-confirm="Dismisses all {{$n}} proposal{{if ne $n 1}}s{{end}} in this plan; each can be restored from the decision history." data-confirm-label="Dismiss {{$n}}">Dismiss all {{$n}}</button>
             </form>
-          </div>
-          {{end}}
-          <div class="rail-items">
-            {{range .Cards}}{{template "gardener-row" .}}{{end}}
-          </div>
-        </section>
-        {{end}}
-
-        {{range .Sections}}
-        <section class="rail-group" id="rg-{{.Key}}">
-          <header class="rail-group-hd"><span class="hd-label">{{icon .Icon}}{{.Label}}</span> <span class="n">{{len .Rows}}</span></header>
-          {{if $.Data.CanAct}}
-          {{/* Apply all is offered only where every row can be undone and none
-               asks to be read first (applyAllBlock): never beside a
-               consolidation. The form names the rows shown, so a proposal
-               that arrived after this page rendered is never applied unseen;
-               Dismiss all names the source filter for the same reason. */}}
-          <div class="gardener-group-actions">
-            {{if .ApplyAll}}
-            <form class="gardener-apply-all" method="post" action="/console/gardener/group/apply">
-              <input type="hidden" name="group" value="{{.Key}}">
+            {{- else}}
+            {{- /* The head carries the group's decision. The form names the
+                 rows shown, so a proposal that arrived after this page
+                 rendered is never decided unseen. Apply is offered only
+                 where every row can be undone and none asks to be read
+                 first (applyAllBlock); one Undo takes the group back. */}}
+            {{if .ApplyAll}}<form class="rv-decide" method="post" action="/console/gardener/group/apply">{{else}}<form class="rv-decide" method="post" action="/console/gardener/group/dismiss">{{end}}
+              {{with .Section}}<input type="hidden" name="group" value="{{.}}">{{end}}<input type="hidden" name="reason" value="{{.Key}}">
               {{range .Rows}}<input type="hidden" name="id" value="{{.ID}}">{{end}}
-              <button class="btn small primary" type="submit" data-confirm="Applies all {{len .Rows}} proposal{{if ne (len .Rows) 1}}s{{end}} in {{.Label}}; each can be undone from the decision history." data-confirm-label="Apply {{len .Rows}}">{{icon "check"}} Apply all {{len .Rows}}</button>
+              {{if .ApplyAll}}<button class="btn small primary" type="submit" data-row-key="a" aria-keyshortcuts="a"{{if gt $n 1}} data-confirm="Applies all {{.Label}}. One Undo takes them back, and each can be undone from the decision history." data-confirm-label="{{.Decision}}"{{end}}>{{.Decision}}</button>
+              {{else if .Blocked}}<span class="rv-blocked" title="Not decided as a group: of one of them, {{.Blocked}}. Open each and decide it on its own.">row by row</span>{{end}}
+              <button class="btn small" type="submit" formaction="/console/gardener/group/dismiss" data-row-key="x" aria-keyshortcuts="x"{{if gt $n 1}} data-confirm="Dismisses all {{.Label}}. One Undo brings them back, and each can be restored from the decision history." data-confirm-label="Dismiss {{$n}}"{{end}}>Dismiss{{if gt $n 1}} all {{$n}}{{end}}</button>
             </form>
-            {{end}}
-            <form class="gardener-dismiss-all" method="post" action="/console/gardener/group/dismiss">
-              <input type="hidden" name="group" value="{{.Key}}">
-              {{if ne $.Data.SrcFilter "all"}}<input type="hidden" name="src" value="{{$.Data.SrcFilter}}">{{end}}
-              <button class="btn small" type="submit" data-confirm="Dismisses all {{len .Rows}} proposal{{if ne (len .Rows) 1}}s{{end}} in {{.Label}}; each can be restored from the decision history." data-confirm-label="Dismiss {{len .Rows}}">Dismiss all {{len .Rows}}</button>
-            </form>
-          </div>
-          {{end}}
+            {{- end}}
+            {{- end}}
+          </header>
+          {{- if .Plan}}
+          {{with .Plan.Request}}<blockquote class="gardener-group-quote">&ldquo;{{.}}&rdquo;</blockquote>{{end}}
+          <p class="gardener-group-note">Setup is applied first, then each memory move.</p>
+          {{- end}}
+          {{if gt $n 5}}<details class="rv-fold" id="rgl-{{.Key}}"{{if not .Folded}} open{{end}}><summary>Each of the {{$n}}, by project</summary>{{end}}
           <div class="rail-items">
-            {{range .Rows}}{{template "gardener-row" .}}{{end}}
+            {{range $i, $r := .Rows}}{{if .ProjectHead}}{{if $i}}</div><div class="rail-items">{{end}}<h3 class="rv-proj">{{if .SubjectProject}}{{.SubjectProject}}{{else}}global{{end}}</h3>{{end}}{{template "review-row" .}}{{end}}
           </div>
+          {{if gt $n 5}}</details>{{end}}
         </section>
-        {{end}}
+        {{- end}}
 
-        {{if not (or .Groups .Sections)}}
-          {{if .TotalPending}}
+        {{- if not .Review}}
+          {{- if .TotalPending}}
           <div class="rail-none">No proposal matches this filter. <a href="/console/gardener">Clear filters</a></div>
-          {{else}}
-          {{/* The reader beside it says how the garden stands (Status.Empty);
+          {{- else}}
+          {{- /* The reader beside it says how the garden stands (Status.Empty);
                the queue only says it is empty, so the page does not say the
                same sentence twice. */}}
           <div class="rail-none">No proposals waiting.</div>
-          {{end}}
-        {{end}}
+          {{- end}}
+        {{- end}}
 
-        {{if .Recent}}
+        {{- if .Recent}}
         <details class="rail-group rail-collapse gardener-recent" id="rg-recent">
           <summary class="rail-group-hd"><span class="hd-label">{{icon "undo-2"}}Recently decided</span> <span class="n">{{.Decided}}</span></summary>
           <div class="gardener-recent-rows">
-            {{range .Recent}}
+            {{- range .Recent}}
             <div class="gardener-recent-row tone-{{.Tone}}">
               <span class="grr-icon">{{icon .Icon}}</span>
               <span class="grr-copy">
                 <span class="grr-title">{{.RowTitle}}</span>
                 <span class="grr-meta"><span{{with .Settled}} title="{{.}}"{{end}}>{{.Outcome}}</span> by <span{{with .ByTitle}} title="{{.}}"{{end}}>{{.By}}</span> &middot; {{agoTime .ResolvedAt}}{{range .Produced}} &middot; <a href="{{.Href}}" title="{{.Title}}">{{.Label}}</a>{{end}}</span>
               </span>
-              {{if and $.Data.CanAct .CanUndo}}
+              {{- if and $.Data.CanAct .CanUndo}}
               <form method="post" action="/console/gardener/{{.ID}}/undo">
                 <button class="btn small" type="submit" title="Return this proposal to the queue">{{icon "undo-2"}} Undo</button>
               </form>
-              {{else}}
+              {{- else}}
               <span class="grr-final" title="Applying this created projects or folded memories together, so it cannot be reversed from here">final</span>
-              {{end}}
+              {{- end}}
             </div>
-            {{end}}
+            {{- end}}
             <a class="gardener-history-link" href="/console/gardener/decisions">{{if gt .Decided (len .Recent)}}All {{.Decided}} decisions{{else}}Decision history{{end}} {{icon "arrow-right"}}</a>
           </div>
         </details>
-        {{end}}
+        {{- end}}
 
-        {{/* Hidden forever is the standing-block list, not a history: a hide
+        {{- /* Hidden forever is the standing-block list, not a history: a hide
              scrolls off Recently decided within a handful of decisions while
              staying in force, so this is the only surface that says what is
              still being suppressed -- and the only place to lift it. */}}
-        {{if and .Hidden ($.Level.AtLeast "standard")}}
+        {{- if and .Hidden ($.Level.AtLeast "standard")}}
         <details class="rail-group rail-collapse gardener-recent gardener-hidden" id="rg-hidden">
           <summary class="rail-group-hd"><span class="hd-label">{{icon "eye-off"}}Hidden forever</span> <span class="n">{{len .Hidden}}</span></summary>
           <div class="gardener-recent-rows">
             <p class="gardener-hidden-note">These patterns are never proposed again, however often they recur. Unhide to let the gardener raise one the next time it does.</p>
-            {{range .Hidden}}
+            {{- range .Hidden}}
             <div class="gardener-recent-row tone-{{.Tone}}">
               <span class="grr-icon">{{icon .Icon}}</span>
               <span class="grr-copy">
                 <span class="grr-title">{{.RowTitle}}{{if .RowDetail}} &middot; {{.RowDetail}}{{end}}</span>
                 <span class="grr-meta">hidden {{agoTime .HiddenAt}}</span>
               </span>
-              {{if $.Data.CanAct}}
+              {{- if $.Data.CanAct}}
               <form method="post" action="/console/gardener/{{.ID}}/unhide">
                 <button class="btn small" type="submit" title="Stop blocking this pattern. It is not returned to the queue; the gardener may propose it again if it recurs.">{{icon "eye"}} Unhide</button>
               </form>
-              {{end}}
+              {{- end}}
             </div>
-            {{end}}
+            {{- end}}
           </div>
         </details>
-        {{end}}
+        {{- end}}
 
         </div><!-- .rail-groups -->
       </div><!-- .rail-scroll -->
@@ -195,16 +176,16 @@
     <section class="lib-reader" id="lib-reader" data-base="/console/gardener" aria-live="polite" aria-label="Proposal">
       {{if $sel}}{{template "gardener-reader" $sel}}{{else}}
       <div class="reader-empty dotgrid"><span class="empty-ico">{{icon "sprout"}}</span><div>{{if .TotalPending}}Select a proposal to review it here.{{else}}{{.Status.Empty}}{{end}}</div></div>
-      {{end}}
+      {{- end}}
     </section>
   </div>
-  {{else}}
+  {{- else}}
   {{template "empty" (gardenerEmpty .Status .Contract.Auto)}}
-  {{end}}
+  {{- end}}
 </div><!-- .lib-page -->
-{{end}}
-{{end}}
-{{end}}
+{{- end}}
+{{- end}}
+{{- end}}
 
 {{/* gardener-decisions is the decision history: every decided proposal,
      newest first, a page at a time -- the outcome, who decided, what an apply
@@ -276,24 +257,10 @@
 </li>
 {{end}}
 
-{{/* gardener-row is one line of the review rail: a real link, so library.js
-     upgrades it to an in-place reader swap and j/k step through the queue. */}}
-{{define "gardener-row"}}
-<a class="rail-item gardener-row tone-{{.Tone}}{{if .Selected}} selected{{end}}" id="ri-{{.ID}}"
-   href="{{.Href}}" data-title="{{.RowTitle}}" data-context="{{.GroupLabel}}"
-   {{if .Selected}}aria-current="page"{{end}}>
-  <span class="gr-icon">{{icon .Icon}}</span>
-  <span class="gr-copy">
-    <span class="gr-title">{{.RowTitle}}</span>
-    {{if .RowDetail}}<span class="gr-detail">{{.RowDetail}}</span>{{end}}
-  </span>
-  <span class="gr-meta">
-    {{if .Fenced}}<span class="gardener-fenced-chip" title="{{template "fencedTitle" .}}">{{icon "lock"}}</span>{{end}}
-    {{with .MoveWarning}}<span class="gardener-fenced-chip gardener-move-chip" title="{{template "moveWarningTitle" .}}">{{icon "triangle-alert"}}</span>{{end}}
-    {{if .FiledBy}}<span class="gardener-src-chip" title="Filed by {{.FiledBy}}">filed by an agent</span>{{else if eq .Source "request"}}<span class="gardener-src-chip you" title="Asked by you">asked by you</span>{{else}}<span class="gardener-src-chip" title="Found by a background pass">background</span>{{end}}
-    {{agoTime .CreatedAt}}
-  </span>
-</a>
+{{/* review-row is one proposal in its group: its subject first, never the
+     verb, which is the group's. A real link, so library.js opens it in the
+     reader in place, and a row of the one row model (rows.js). */}}
+{{define "review-row"}}<a class="rail-item rv-row{{if .Selected}} selected{{end}}" id="ri-{{.ID}}" href="{{.Href}}" data-row data-title="{{.Subject}}" data-context="{{.GroupLabel}}"{{if .Selected}} aria-current="page"{{end}}><span class="rv-subject">{{.Subject}}</span>{{with .SubjectNote}}<span class="rv-note">{{.}}</span>{{end}}{{if .Fenced}}<span class="gardener-fenced-chip" title="{{template "fencedTitle" .}}">{{icon "lock"}}</span>{{end}}{{with .MoveWarning}}<span class="gardener-fenced-chip gardener-move-chip" title="{{template "moveWarningTitle" .}}">{{icon "triangle-alert"}}</span>{{end}}</a>
 {{end}}
 
 {{/* fencedTitle names the isolated projects a proposal touches, for the rail
@@ -312,16 +279,17 @@
 <article class="reader-sheet gardener-sheet tone-{{.Tone}}">
   <header class="reader-head">
     <div class="reader-eyebrow">
-      <span class="kind">{{if .FiledBy}}filed by {{if .FiledByHref}}<a href="{{.FiledByHref}}" data-peek>{{.FiledBy}}</a>{{else}}{{.FiledBy}}{{end}}{{else if eq .Source "request"}}asked by you{{else}}found by a background pass{{end}}</span>
+      <span class="kind">{{.Label}}</span>
       <span class="badge">{{.Eyebrow}}</span>
     </div>
-    <h2 class="reader-title"><span class="gardener-sheet-icon">{{icon .Icon}}</span>{{.Label}}</h2>
-    {{if .RequestText}}
+    <h2 class="reader-title"><span class="gardener-sheet-icon">{{icon .Icon}}</span>{{.Subject}}</h2>
+    {{- if .RequestText}}
     <blockquote class="gardener-request-origin"><span>{{if .FiledBy}}Filed with{{else}}Asked by you{{end}}</span><p>&ldquo;{{.RequestText}}&rdquo;</p></blockquote>
-    {{end}}
+    {{- end}}
     <div class="reader-facts">
       <span class="fact">proposed {{agoTime .CreatedAt}}</span>
       {{if .GroupLabel}}<span class="fact">{{.GroupLabel}}</span>{{end}}
+      {{if .FiledBy}}<span class="fact">filed by {{if .FiledByHref}}<a href="{{.FiledByHref}}" data-peek>{{.FiledBy}}</a>{{else}}{{.FiledBy}}{{end}}</span>{{else if eq .Source "request"}}<span class="fact">asked by you</span>{{end}}
     </div>
   </header>
 
@@ -329,8 +297,8 @@
 
   <div class="gardener-evidence">{{template "cardKindBody" .}}</div>
 
-  {{if and (eq .Kind "reproject") .CanAct .Targets ($.Level.AtLeast "standard")}}
-  {{$to := .Reproject.To}}
+  {{- if and (eq .Kind "reproject") .CanAct .Targets ($.Level.AtLeast "standard")}}
+  {{- $to := .Reproject.To}}
   <form class="gardener-retarget" method="post" action="/console/gardener/{{.ID}}/retarget">
     <label for="retarget-{{.ID}}">Correction</label>
     <span>Move this memory to</span>
@@ -339,10 +307,10 @@
     </select>
     <button class="btn small" type="submit">Retarget</button>
   </form>
-  {{end}}
+  {{- end}}
 
-  {{if .Fenced}}
-  {{/* The evidence below may predate the fence. The owner is exempt and can
+  {{- if .Fenced}}
+  {{- /* The evidence below may predate the fence. The owner is exempt and can
        still apply -- this states what applying now means, it does not block. */}}
   <div class="gardener-fenced-note">
     <span class="gfn-icon">{{icon "lock"}}</span>
@@ -351,10 +319,10 @@
       <p>Isolation may have been raised after this was proposed, so the evidence can predate the fence. Agents are refused this proposal; you are not, so read what it changes before applying.</p>
     </div>
   </div>
-  {{end}}
+  {{- end}}
 
-  {{with .MoveWarning}}
-  {{/* A stamped memory moving into a project less fenced than one it may
+  {{- with .MoveWarning}}
+  {{- /* A stamped memory moving into a project less fenced than one it may
        hold content from, read now. It warns before the apply and blocks
        nothing: the owner decides. */}}
   <div class="gardener-fenced-note gardener-move-warning">
@@ -364,13 +332,13 @@
       <p>This memory may contain content from {{range $i, $p := .Past}}{{if $i}}, {{end}}<a href="/console/projects/{{$p.Slug}}" data-peek>{{$p.Slug}}</a> ({{$p.State}}){{end}}. Applying moves it into <a href="/console/projects/{{.To.Slug}}" data-peek>{{.To.Slug}}</a>, which is {{.To.State}}: agents those fences keep out can read it there. Read what it says before applying.</p>
     </div>
   </div>
-  {{end}}
+  {{- end}}
 
-  {{if .CanAct}}
+  {{- if .CanAct}}
   <footer class="gardener-reader-actions">
     <span>Nothing changes until you apply it{{if .CanUndoApply}}, and you can undo that from Recently decided{{end}}</span>
     <div class="btn-row">
-      {{/* Two rejection strengths. Dismiss answers the evidence so far, so the
+      {{- /* Two rejection strengths. Dismiss answers the evidence so far, so the
            pattern comes back if it keeps happening; Hide answers the pattern
            itself. Neither confirms: both are undoable from Recently decided,
            and a hide is additionally liftable from Hidden forever. */}}
@@ -378,19 +346,19 @@
         <input type="hidden" name="next" value="{{.NextID}}">
         <button class="btn" type="submit" data-reader-key="x" aria-keyshortcuts="x" title="Drop this suggestion (x). If the pattern behind it happens again, the gardener will raise it again.">Dismiss suggestion</button>
       </form>
-      {{if $.Level.AtLeast "standard"}}
+      {{- if $.Level.AtLeast "standard"}}
       <form method="post" action="/console/gardener/{{.ID}}/hide">
         <input type="hidden" name="next" value="{{.NextID}}">
         <button class="btn" type="submit" title="Never suggest this again, however often it recurs. Listed under Hidden forever, where you can lift it.">Hide forever</button>
       </form>
-      {{end}}
+      {{- end}}
       <form method="post" action="/console/gardener/{{.ID}}/apply">
         <input type="hidden" name="next" value="{{.NextID}}">
         <button class="btn primary" type="submit" data-reader-key="a" aria-keyshortcuts="a" title="Apply this change (a)"{{if not .CanUndoApply}} data-confirm="This cannot be undone from the console." data-confirm-label="Apply for good"{{end}}>{{icon "check"}} Apply change</button>
       </form>
     </div>
   </footer>
-  {{end}}
+  {{- end}}
 </article>
 {{end}}
 

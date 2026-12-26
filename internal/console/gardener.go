@@ -18,6 +18,7 @@ import (
 
 	"github.com/arctop/seamless/internal/access"
 	"github.com/arctop/seamless/internal/approval"
+	"github.com/arctop/seamless/internal/config"
 	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/devices"
 	"github.com/arctop/seamless/internal/features"
@@ -182,12 +183,22 @@ type proposalCard struct {
 	// taxonomy. Targets are the retarget options for an in-plan reproject.
 	// NextID is the row the queue advances to after this one is decided, so an
 	// apply/dismiss lands on the next proposal instead of a blank pane.
-	RowTitle   string       `json:"-"`
-	RowDetail  string       `json:"-"`
-	GroupKey   string       `json:"-"`
-	GroupLabel string       `json:"-"`
-	Targets    []projectOpt `json:"-"`
-	NextID     string       `json:"-"`
+	RowTitle  string `json:"-"`
+	RowDetail string `json:"-"`
+	// Subject is the row's first line in Review: what the proposal is about
+	// (the memory's name, the task's title), never the verb, which is its
+	// group's. SubjectNote is the few words after it, and SubjectProject the
+	// project its group lists it under (rowSubject).
+	Subject        string `json:"-"`
+	SubjectNote    string `json:"-"`
+	SubjectProject string `json:"-"`
+	// ProjectHead marks the first row of its project within a Review group:
+	// the rail draws the project's name above it.
+	ProjectHead bool         `json:"-"`
+	GroupKey    string       `json:"-"`
+	GroupLabel  string       `json:"-"`
+	Targets     []projectOpt `json:"-"`
+	NextID      string       `json:"-"`
 	// Href is the row's canonical URL with the active filter suffix, and
 	// Selected marks the row the reader is showing. Both are resolved here
 	// rather than in the template so the rail row renders from the card alone.
@@ -276,10 +287,6 @@ type queueSection struct {
 	Label string         `json:"-"`
 	Icon  string         `json:"-"`
 	Rows  []proposalCard `json:"-"`
-	// ApplyAll offers Apply all: every row can be undone and asks for no
-	// read first (applyAllBlock). A section holding a consolidation never
-	// offers it.
-	ApplyAll bool `json:"-"`
 }
 
 // queueTaxonomy is the single source for how the review queue is grouped: the
@@ -666,7 +673,15 @@ type gardenerData struct {
 	// Inbox state for the HTML rail + reader. All json:"-": the CLI reads
 	// Groups/Cards/counts and that shape is fixed.
 	Sections []queueSection `json:"-"`
-	Recent   []decisionRow  `json:"-"`
+	// Review is the rail as it is drawn: the same rows by reason, then
+	// project (reviewGroups). Held is the held writes that lead it, nil while
+	// nothing offers the Held screen (reviewHeldFor).
+	Review []reviewGroup `json:"-"`
+	Held   *reviewHeld   `json:"-"`
+	// feats is the features as this request read them, once, for the two
+	// parts that depend on one (the unruled line, the held writes).
+	feats  config.Features
+	Recent []decisionRow `json:"-"`
 	// Decided is how many proposals have been decided in all: Recent shows
 	// the newest, the decision history pages through the rest.
 	Decided int         `json:"-"`
@@ -681,12 +696,7 @@ type gardenerData struct {
 	SelectedAuto bool          `json:"-"`
 	// QS is the ?group=&src= suffix rail links carry so the active filter
 	// survives a selection change ("" when both are at their defaults).
-	QS         string `json:"-"`
-	TypeFilter string `json:"-"` // "all" | planSectionKey | a queueTaxonomy key
-	SrcFilter  string `json:"-"` // "all" | "you" (filed by agents) | "auto"
-	// ShowDigests offers the Digests type filter. No pass raises a digest any
-	// more, so it stands only while one still waits, or is the filter asked for.
-	ShowDigests bool `json:"-"`
+	QS string `json:"-"`
 	// TotalPending is the size of the whole queue, unfiltered -- what separates
 	// "nothing matches this filter" from "the garden is tidy".
 	TotalPending int `json:"-"`
@@ -717,25 +727,27 @@ func (s *Service) gardenerPageData(w http.ResponseWriter, r *http.Request) (data
 	}
 
 	visible := filterCards(all, typeFilter, srcFilter)
-	groups, sections := buildQueue(visible, gardenerQS(typeFilter, srcFilter))
+	groups, sections, review := buildQueue(visible, gardenerQS(typeFilter, srcFilter))
 	// The head counts the queue, whatever the filters show of it: under a
 	// source with nothing in it it read "0 pending, 0 background" while every
 	// proposal waited. The rail's sections count what is shown.
-	requested, showDigests := 0, typeFilter == "digests"
+	requested := 0
 	for _, c := range all {
 		if c.Source == "request" {
 			requested++
 		}
-		showDigests = showDigests || c.Kind == store.ProposalDigest
 	}
 	recent, decided := s.recentDecisions(ctx)
+	feats := s.effectiveFeatures(ctx)
 	return gardenerData{
+		feats:           feats,
 		Groups:          groups,
 		Cards:           ungroupedRows(sections),
 		Sections:        sections,
+		Review:          review,
 		Status:          s.gardenerStatus().at(s.consoleLevel(ctx).Level),
 		Contract:        gardenerContract(s.gardenerSwitches(ctx)),
-		Unruled:         s.unruledMemories(ctx),
+		Unruled:         s.unruledMemories(ctx, feats),
 		Recent:          recent,
 		Decided:         decided,
 		Hidden:          s.hiddenPatterns(ctx),
@@ -747,9 +759,6 @@ func (s *Service) gardenerPageData(w http.ResponseWriter, r *http.Request) (data
 		Notice:          r.URL.Query().Get("notice"),
 		Error:           r.URL.Query().Get("error"),
 		QS:              gardenerQS(typeFilter, srcFilter),
-		TypeFilter:      typeFilter,
-		SrcFilter:       srcFilter,
-		ShowDigests:     showDigests,
 	}, all, true
 }
 
@@ -769,8 +778,8 @@ type unruledView struct {
 // unruledMemories reads the line through the request's handle, so a locked
 // project's memories and reports are absent. nil while tool-time rules are
 // off, when there are none, and, with a warning, when the read fails.
-func (s *Service) unruledMemories(ctx context.Context) *unruledView {
-	if !features.Enabled(s.effectiveFeatures(ctx), features.ToolRules) {
+func (s *Service) unruledMemories(ctx context.Context, feats config.Features) *unruledView {
+	if !features.Enabled(feats, features.ToolRules) {
 		return nil
 	}
 	mems, err := gardener.UnruledMemories(ctx, s.db(ctx), time.Now())
@@ -800,8 +809,14 @@ func (s *Service) gardenerPage(w http.ResponseWriter, r *http.Request) {
 			data.Selected = first
 			data.SelectedAuto = true
 		}
+		held, err := s.reviewHeldFor(r, data.feats)
+		if err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		data.Held = held
 	}
-	s.render(w, r, "gardener", pageData{Title: "Gardener", Active: "gardener", Data: data})
+	s.render(w, r, "gardener", pageData{Title: "Review", Active: "gardener", Data: data})
 }
 
 // gardenerDetail serves one proposal: JSON for the CLI, the reader fragment for
@@ -825,12 +840,12 @@ func (s *Service) gardenerDetail(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	card := findCard(data.Groups, data.Sections, id)
+	card := findReviewCard(data.Review, id)
 	if card == nil {
 		// Hidden by the active filter: rebuild the rail unfiltered so the row
 		// still carries its plan context, just without a next-in-queue.
-		g, sec := buildQueue(all, data.QS)
-		card = findCard(g, sec, id)
+		_, _, review := buildQueue(all, data.QS)
+		card = findReviewCard(review, id)
 		if card == nil { // belt and braces; the proposal is pending, so it is in there
 			c := s.toProposalCard(ctx, p)
 			card = &c
@@ -848,6 +863,12 @@ func (s *Service) gardenerDetail(w http.ResponseWriter, r *http.Request) {
 		s.renderReader(w, r, "gardener", "gardener-reader", card)
 		return
 	}
+	held, err := s.reviewHeldFor(r, data.feats)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	data.Held = held
 	data.Selected = card
 	s.render(w, r, "gardener", pageData{Title: "Proposal " + card.Label, Active: "gardener", Data: data})
 }
@@ -943,36 +964,29 @@ func filterCards(cards []proposalCard, typeFilter, srcFilter string) []proposalC
 	return out
 }
 
-// buildQueue turns projected cards into the rail: plan batches first (a split
-// setup plus its moves, reviewed together), then the taxonomy sections. Rows
-// stay in store order (newest first) within each group, and every row learns
-// its own link plus which row the queue advances to when it is decided.
-func buildQueue(cards []proposalCard, qs string) ([]planGroup, []queueSection) {
+// buildQueue turns projected cards into the queue, twice over. groups and
+// sections are the taxonomy's own arrangement, which ?format=json reads and
+// which does not move: plan batches (a split setup plus its moves, reviewed
+// together), then the taxonomy sections, rows in store order (newest first).
+// review is the rail as Review draws it: the same rows by reason, then
+// project (reviewGroups), each knowing its own link and which row the queue
+// advances to when it is decided.
+func buildQueue(cards []proposalCard, qs string) ([]planGroup, []queueSection, []reviewGroup) {
 	groups, ungrouped := groupByPlan(cards)
 	sections := sectionize(ungrouped)
-	for _, c := range railOrder(groups, sections) {
-		c.Href = "/console/gardener/" + c.ID + qs
-	}
-	assignNextIDs(groups, sections)
-	return groups, sections
-}
-
-// railOrder returns pointers to every row in display order: plan batches lead,
-// then the taxonomy sections. The pointers are into the groups/sections
-// themselves, so writing through them updates what the rail renders.
-func railOrder(groups []planGroup, sections []queueSection) []*proposalCard {
-	var order []*proposalCard
 	for gi := range groups {
 		for ci := range groups[gi].Cards {
-			order = append(order, &groups[gi].Cards[ci])
+			groups[gi].Cards[ci].Href = "/console/gardener/" + groups[gi].Cards[ci].ID + qs
 		}
 	}
 	for si := range sections {
 		for ri := range sections[si].Rows {
-			order = append(order, &sections[si].Rows[ri])
+			sections[si].Rows[ri].Href = "/console/gardener/" + sections[si].Rows[ri].ID + qs
 		}
 	}
-	return order
+	review := reviewGroups(groups, sections)
+	assignNextIDs(review)
+	return groups, sections, review
 }
 
 // sectionize files the non-plan cards into the taxonomy sections, dropping
@@ -993,12 +1007,8 @@ func sectionize(cards []proposalCard) []queueSection {
 		if len(rows) == 0 {
 			continue
 		}
-		sec.ApplyAll = true
 		for i := range rows {
 			rows[i].GroupKey, rows[i].GroupLabel = sec.Key, sec.Label
-			if rows[i].BulkBlock != "" {
-				sec.ApplyAll = false
-			}
 		}
 		sec.Rows = rows
 		out = append(out, sec)
@@ -1011,8 +1021,8 @@ func sectionize(cards []proposalCard) []queueSection {
 // reader to the next proposal instead of leaving it blank. The last row's
 // NextID stays empty, which sends the owner to the bare list (auto-selecting
 // whatever is left).
-func assignNextIDs(groups []planGroup, sections []queueSection) {
-	order := railOrder(groups, sections)
+func assignNextIDs(review []reviewGroup) {
+	order := reviewOrder(review)
 	for i, c := range order {
 		if i+1 < len(order) {
 			c.NextID = order[i+1].ID
@@ -1031,29 +1041,9 @@ func ungroupedRows(sections []queueSection) []proposalCard {
 }
 
 // firstRow is the reader's default selection on the list URL: the first row of
-// the rail (plan batches lead, then the taxonomy sections).
+// the rail, which leads with the work record (reviewReasons).
 func firstRow(data gardenerData) *proposalCard {
-	return findCard(data.Groups, data.Sections, "")
-}
-
-// findCard returns the rail row with this id, or -- for an empty id -- the
-// first row. nil means the rail has no such row.
-func findCard(groups []planGroup, sections []queueSection, id string) *proposalCard {
-	for gi := range groups {
-		for ci := range groups[gi].Cards {
-			if c := &groups[gi].Cards[ci]; id == "" || c.ID == id {
-				return c
-			}
-		}
-	}
-	for si := range sections {
-		for ri := range sections[si].Rows {
-			if c := &sections[si].Rows[ri]; id == "" || c.ID == id {
-				return c
-			}
-		}
-	}
-	return nil
+	return findReviewCard(data.Review, "")
 }
 
 // recentDecisions projects the newest decided proposals into the rail's undo
@@ -1496,15 +1486,41 @@ func planTargets(cards []proposalCard) []projectOpt {
 }
 
 func (s *Service) toProposalCard(ctx context.Context, p store.Proposal) proposalCard {
+	c := proposalCardOf(p)
+	if by := payloadStr(p.Payload, gardener.PayloadProposedBy); gardener.IsAgentActor(by) {
+		d := s.decider(ctx, by)
+		c.FiledBy, c.FiledByHref = d.label, d.href
+	}
+	if p.Kind == store.ProposalDigest || p.Kind == store.ProposalConsolidate {
+		c.Body = s.renderBody(ctx, payloadStr(p.Payload, "body"), c.Project)
+	}
+	c.summarize(p)
+	c.CanAct = s.cfg.Gardener != nil
+	c.Fenced = s.fencedTargets(ctx, p)
+	c.MoveWarning = s.moveWarning(ctx, p)
+	c.BulkBlock = applyAllBlock(c)
+	return c
+}
+
+// summarize fills what a card says of itself in words, from the payload and
+// from who filed it: the one-line summary, the subject line, whether an apply
+// can be undone, and why it was raised.
+func (c *proposalCard) summarize(p store.Proposal) {
+	c.RowTitle, c.RowDetail = rowSummary(p.Kind, *c)
+	c.Subject, c.SubjectNote, c.SubjectProject = rowSubject(*c)
+	c.CanUndoApply = gardener.CanUndoApply(p.Kind)
+	c.Why = proposalWhy(p.Kind, p.Payload, *c)
+}
+
+// proposalCardOf projects a proposal's payload into a card, with no read
+// beyond the proposal itself: toProposalCard adds what takes one (who filed
+// it by name, the fence marks), and suggestionsFor draws from this alone.
+func proposalCardOf(p store.Proposal) proposalCard {
 	label, eyebrow, iconName, tone := proposalPresentation(p.Kind)
 	c := proposalCard{
 		ID: p.ID, Kind: p.Kind, Label: label, Eyebrow: eyebrow, Icon: iconName, Tone: tone,
 		CreatedAt: p.CreatedAt, Source: payloadStr(p.Payload, "source"),
 		RequestText: snippet(payloadStr(p.Payload, "request_text"), 260), Plan: payloadStr(p.Payload, "plan"),
-	}
-	if by := payloadStr(p.Payload, gardener.PayloadProposedBy); gardener.IsAgentActor(by) {
-		d := s.decider(ctx, by)
-		c.FiledBy, c.FiledByHref = d.label, d.href
 	}
 	switch p.Kind {
 	case store.ProposalArchive:
@@ -1526,7 +1542,6 @@ func (s *Service) toProposalCard(ctx context.Context, p store.Proposal) proposal
 		c.Title = payloadStr(p.Payload, "title")
 		body := payloadStr(p.Payload, "body")
 		c.Preview = snippet(body, 600) // raw, for JSON
-		c.Body = s.renderBody(ctx, body, c.Project)
 		c.MayContain = digestMayContain(p.Payload, c.Project)
 	case store.ProposalConsolidate:
 		c.NewName = payloadStr(p.Payload, "name")
@@ -1535,7 +1550,6 @@ func (s *Service) toProposalCard(ctx context.Context, p store.Proposal) proposal
 		c.Project = payloadStr(p.Payload, "project")
 		body := payloadStr(p.Payload, "body")
 		c.Preview = snippet(body, 600) // raw, for JSON
-		c.Body = s.renderBody(ctx, body, c.Project)
 		for _, src := range payloadList(p.Payload, "sources") {
 			c.Sources = append(c.Sources, memBrief{ID: payloadStr(src, "id"), Name: payloadStr(src, "name")})
 		}
@@ -1664,13 +1678,6 @@ func (s *Service) toProposalCard(ctx context.Context, p store.Proposal) proposal
 		c.Split = sv
 	}
 	stampedCard(&c, p)
-	c.RowTitle, c.RowDetail = rowSummary(p.Kind, c)
-	c.CanUndoApply = gardener.CanUndoApply(p.Kind)
-	c.CanAct = s.cfg.Gardener != nil
-	c.Fenced = s.fencedTargets(ctx, p)
-	c.MoveWarning = s.moveWarning(ctx, p)
-	c.Why = proposalWhy(p.Kind, p.Payload, c)
-	c.BulkBlock = applyAllBlock(c)
 	return c
 }
 
@@ -2278,6 +2285,20 @@ func (s *Service) gardenerDecided(w http.ResponseWriter, r *http.Request, id, se
 			msg += " Undo it from Recently decided."
 		}
 	}
+	// A decision made on the subject's own page (the suggestion a plan card,
+	// a task row or a memory's page shows: suggest.go) names that page in
+	// return=, and lands back on it, at its own #anchor.
+	if back, ok := nextAddress(r.PostFormValue("return")); ok {
+		if target, perr := url.Parse(back); perr == nil {
+			frag := target.EscapedFragment()
+			loc := withNotice(target, msg)
+			if frag != "" {
+				loc += "#" + frag
+			}
+			http.Redirect(w, r, loc, http.StatusSeeOther)
+			return
+		}
+	}
 	gardenerRedirect(w, r, sel, "notice", msg)
 }
 
@@ -2315,8 +2336,12 @@ func (s *Service) gardenerGroupDismiss(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	group := strings.TrimSpace(r.PostFormValue("group"))
 	plan := strings.TrimSpace(r.PostFormValue("plan"))
+	if ids := formIDs(r); len(ids) > 0 && plan == "" {
+		s.gardenerDismissNamed(w, r, group, ids)
+		return
+	}
 	if (group == "") == (plan == "") {
-		s.badRequest(w, r, "dismiss a group by exactly one of group=<section> or plan=<slug>")
+		s.badRequest(w, r, "dismiss a group by exactly one of group=<section> or plan=<slug>, or name its proposals with id=<proposal id>")
 		return
 	}
 	label := plan
@@ -2467,6 +2492,7 @@ func (s *Service) gardenerGroupApply(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	applied, settled, firstErr := 0, 0, ""
+	var landed []string // what this batch resolved, applied or settled: what one Undo takes back
 	decide := deciding(r)
 	for _, id := range batch {
 		res, aerr := s.cfg.Gardener.Apply(decide, id)
@@ -2477,23 +2503,142 @@ func (s *Service) gardenerGroupApply(w http.ResponseWriter, r *http.Request) {
 			}
 		case payloadStr(res, "settled") != "":
 			settled++
+			landed = append(landed, id)
 		default:
 			applied++
+			landed = append(landed, id)
 		}
 	}
+	reason := strings.TrimSpace(r.PostFormValue("reason"))
 	if firstErr != "" {
+		// What landed stays undoable as a group; what failed is still pending.
+		offerGroupUndo(w, r, landed)
 		gardenerRedirect(w, r, "", "error",
 			fmt.Sprintf("applied %d of %d in %s; first error: %s", applied, len(batch), sec.Label, firstErr))
 		return
 	}
-	msg := fmt.Sprintf("Applied %s from %s.", plural(applied, "proposal", "proposals"), sec.Label)
+	msg := "Applied " + reviewWhat(reason, sec, applied) + "."
 	if settled > 0 {
 		msg += fmt.Sprintf(" Settled %d whose memory had already gone inactive or whose task or plan moved on.", settled)
 	}
 	if decided > 0 {
 		msg += fmt.Sprintf(" Skipped %d already decided.", decided)
 	}
-	gardenerRedirect(w, r, "", "notice", msg+" Undo any of them from the decision history.")
+	// One Undo takes the whole group back (the toast's, on a followed
+	// answer); without it, and past maxGroupUndo, each has its own.
+	if !offerGroupUndo(w, r, landed) {
+		msg += " Undo any of them from the decision history."
+	}
+	gardenerRedirect(w, r, "", "notice", msg)
+}
+
+// formIDs is the proposals a group form names, one id= each: trimmed, each
+// once, in the form's order.
+func formIDs(r *http.Request) []string {
+	var ids []string
+	for _, raw := range r.PostForm["id"] {
+		if id := strings.TrimSpace(raw); id != "" && !slices.Contains(ids, id) {
+			ids = append(ids, id)
+		}
+	}
+	return ids
+}
+
+// reviewWhat names what a group decision took, for its notice: the group's
+// own words where the form named its reason ("30 finished stages"), else the
+// section's ("2 proposals from Errors & gaps").
+func reviewWhat(reason string, sec queueSection, n int) string {
+	for _, rr := range reviewReasons {
+		if rr.Key != reason || (rr.Section != "" && rr.Section != sec.Key) {
+			continue
+		}
+		switch reason {
+		case "quiet":
+			return plural(n, "quiet memory", "quiet memories")
+		case "never-asked":
+			return plural(n, "memory", "memories") + " never asked for"
+		case reasonFiled:
+			return plural(n, "proposal", "proposals") + " filed by agents"
+		case reasonBefore:
+			return plural(n, "proposal", "proposals") + " from before"
+		}
+		return plural(n, rr.One, rr.Many)
+	}
+	if sec.Label == "" {
+		return plural(n, "proposal", "proposals")
+	}
+	return plural(n, "proposal", "proposals") + " from " + sec.Label
+}
+
+// gardenerDismissNamed dismisses the proposals a Review group shows: the form
+// names each (id=, repeated), so one a pass raised after the page rendered
+// is never dismissed unseen, and one decided meanwhile is skipped and
+// counted. With group= every id must sit in that section. Each goes through
+// the service's Dismiss, one at a time, and the answer offers one Undo for
+// the group (gardenerGroupUndo): a dismissal can always be taken back.
+func (s *Service) gardenerDismissNamed(w http.ResponseWriter, r *http.Request, group string, ids []string) {
+	ctx := r.Context()
+	var sec queueSection
+	if group != "" {
+		var ok bool
+		if sec, ok = taxonomySection(group); !ok {
+			s.badRequest(w, r, fmt.Sprintf("invalid group %q: valid values are %s",
+				group, strings.Join(groupFilterKeys(), ", ")))
+			return
+		}
+	}
+	var batch []string
+	decided := 0
+	for _, id := range ids {
+		p, found, err := store.ProposalByID(ctx, s.db(ctx), id)
+		if err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		if !found {
+			s.notFound(w, r, "No proposal with id "+id+".")
+			return
+		}
+		if p.Status != store.ProposalPending {
+			decided++
+			continue
+		}
+		if group != "" && (payloadStr(p.Payload, "plan") != "" || sectionOfKind[p.Kind] != group) {
+			s.badRequest(w, r, fmt.Sprintf("proposal %s is not in %s", id, sec.Label))
+			return
+		}
+		batch = append(batch, id)
+	}
+	if len(batch) == 0 {
+		gardenerRedirect(w, r, "", "error", "Every proposal named was already decided.")
+		return
+	}
+	var dismissed []string
+	firstErr := ""
+	decide := deciding(r)
+	for _, id := range batch {
+		if derr := s.cfg.Gardener.Dismiss(decide, id); derr != nil {
+			if firstErr == "" {
+				firstErr = derr.Error()
+			}
+			continue
+		}
+		dismissed = append(dismissed, id)
+	}
+	if firstErr != "" {
+		offerGroupUndo(w, r, dismissed)
+		gardenerRedirect(w, r, "", "error",
+			fmt.Sprintf("dismissed %d of %d; first error: %s", len(dismissed), len(batch), firstErr))
+		return
+	}
+	msg := "Dismissed " + reviewWhat(strings.TrimSpace(r.PostFormValue("reason")), sec, len(dismissed)) + "."
+	if decided > 0 {
+		msg += fmt.Sprintf(" Skipped %d already decided.", decided)
+	}
+	if !offerGroupUndo(w, r, dismissed) {
+		msg += " Undo any of them from the decision history."
+	}
+	gardenerRedirect(w, r, "", "notice", msg)
 }
 
 // gardenerSwap changes which memory a pending merge keeps. Apply reads the

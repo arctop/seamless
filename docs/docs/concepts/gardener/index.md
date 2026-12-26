@@ -59,8 +59,8 @@ every decision is yours:
 - `gardener_proposals` still lists the queue, and its answer carries
   `agentsMayApply: false` with a note, so an agent reports what it would decide
   instead of offering to apply;
-- the console's Gardener decisions (apply, dismiss, hide, unhide, retarget,
-  undo, dismissing a group, applying a plan) refuse a request from an agent's
+- the console's decisions on Review (apply, dismiss, hide, unhide, retarget,
+  undo, deciding a group or taking that back, applying a plan) refuse a request from an agent's
   process on the peer_auth socket and one from a paired device. Your browser,
   your own terminal and the bearer key keep working.
 
@@ -91,7 +91,7 @@ undone.
 A proposal of a kind you named is applied at the end of the pass that raised
 it, in the name `auto`. The decision history lists it under **Applied
 automatically** with Undo, and Home counts what was applied since your
-last decision on the Gardener. It waits for you instead, as an ordinary
+last decision on Review. It waits for you instead, as an ordinary
 proposal, when:
 
 - write screening's lockdown is on;
@@ -170,7 +170,7 @@ proposal moot. Applied or undone by you on the console, a memory that read as
 lets the confirmation lapse, as any change does, and its answer says so.
 
 What the reports say is still counted. While tool-time rules are on, the
-Gardener screen names each active memory with no trigger that at least three
+Review screen names each active memory with no trigger that at least three
 mishap reports of the last 30 days named: a memory named in report after report
 is one that did not prevent what it warns about. A report counts for a memory
 only when its project may write into the memory's, so a confidential or sealed
@@ -254,15 +254,17 @@ operation takes.
 
 ## Where you review
 
-- **The console** - `/console/gardener` is an inbox: one line per proposal in
-  the rail, the full evidence and the decision gate in the reader. A merge
-  shows both memories' bodies side by side with how agents use them, and
-  **Swap** keeps the other one. A whole group can be dismissed at once, and a
-  section whose every proposal can be undone can be applied at once (**Apply
-  all**); a consolidation or a split never takes part. `a` applies the
-  proposal in focus and `x` dismisses it, only while its row or the reader
-  holds the keyboard focus, and the toast that follows offers **Undo** for
-  eight seconds. Every decision lands in **Recently decided**
+- **The console** - **Review** (`/console/gardener`) groups the queue by why
+  each proposal was raised, then by project: one line per proposal in the
+  rail, the full evidence and the decision gate in the reader. A merge shows
+  both memories' bodies side by side with how agents use them, and **Swap**
+  keeps the other one. A group's head carries its decision (**Archive all
+  30**) wherever every proposal in it can be undone, and **Dismiss all**; each
+  takes exactly the proposals shown, and one **Undo** takes the group back. A
+  consolidation or a split never takes part. `a` applies the proposal in
+  focus and `x` dismisses it, only while its row or the reader holds the
+  keyboard focus, and the toast that follows offers **Undo** for eight
+  seconds. Every decision lands in **Recently decided**
   and in the **decision history** (`/console/gardener/decisions`), where Undo
   puts it back in the queue and reverses what applying it did. It refuses, and
   says why, when that would lose a change made since: a digest note somebody
@@ -340,7 +342,7 @@ whose memory is gone. Then, when `gardener.enabled` is on, the
 
 `gardener.enabled: false` turns off only the proposal passes: no background
 pass proposes anything, while the upkeep keeps its schedule and an agent's
-`gardener_propose` still files. The Gardener screen says which: its status line
+`gardener_propose` still files. The Review screen says which: its status line
 shows when the last pass ran and when the next is due, each pass that was
 skipped and why (dedup without embeddings, a pass the config turns off), and
 any that failed. **Run a pass now** runs the proposal passes without waiting; it
