@@ -386,7 +386,9 @@ const sinceTitleRunes = 48
 //	Shipped: 2 steps closed, 7 of 7 now
 //	New plan: 5 steps; Draft the schema was claimed
 //	Approved; no step moved
-func SinceLine(c PlanChange) string { return sinceLine(c, "step", true) }
+func SinceLine(c PlanChange) string {
+	return upperFirst(sinceText(c, sinceForm{noun: "step", plan: true}))
+}
 
 // SinceTasksLine is what tasks outside any plan did, worded as a plan's line
 // words its steps, with no plan to stand anywhere: "Rotate the staging key
@@ -395,13 +397,28 @@ func SinceTasksLine(tasks []TaskChange) string {
 	if len(tasks) == 0 {
 		return ""
 	}
-	return sinceLine(PlanChange{Steps: tasks}, "task", false)
+	return upperFirst(sinceText(PlanChange{Steps: tasks}, sinceForm{noun: "task"}))
 }
 
-// sinceLine composes the line of c's steps, each a noun (a step of a plan,
-// a task outside one). plan adds what only a plan has: its capture's stage,
-// where it stands now, shipping, and the closing "nothing closed".
-func sinceLine(c PlanChange, noun string, plan bool) string {
+// sinceForm is how sinceText words a change.
+type sinceForm struct {
+	// noun is what a step is called: a step of a plan, a task outside one.
+	noun string
+	// plan adds what only a plan has: its capture's stage, where it stands
+	// now, shipping, and the closing "nothing closed".
+	plan bool
+	// span says where the plan stood at the span's start too ("2 of 5 to 3
+	// of 5"), as a briefing tells it (briefing.go).
+	span bool
+	// waitsApart leaves out the steps that now wait on the owner: the
+	// sentence around this one says them, with how long.
+	waitsApart bool
+}
+
+// sinceText composes the line of c's steps, before its first letter is
+// raised. Every line and every briefing's sentence about a plan is this
+// function's, so no two pages say different things of one plan.
+func sinceText(c PlanChange, f sinceForm) string {
 	var closedN, droppedN, reopened, claimed, owner, others, added, released, answered []TaskChange
 	for _, st := range c.Steps {
 		switch {
@@ -417,7 +434,9 @@ func sinceLine(c PlanChange, noun string, plan bool) string {
 		}
 		switch {
 		case st.WaitsOnOwner():
-			owner = append(owner, st)
+			if !f.waitsApart {
+				owner = append(owner, st)
+			}
 		case st.Waits != "":
 			others = append(others, st)
 		}
@@ -440,7 +459,7 @@ func sinceLine(c PlanChange, noun string, plan bool) string {
 		case 1:
 			parts = append(parts, sinceTitle(steps[0].Title)+" "+one)
 		default:
-			parts = append(parts, fmt.Sprintf("%d %ss %s", len(steps), noun, many))
+			parts = append(parts, fmt.Sprintf("%d %ss %s", len(steps), f.noun, many))
 		}
 	}
 	switch c.Drafted {
@@ -456,7 +475,11 @@ func sinceLine(c PlanChange, noun string, plan bool) string {
 	}
 	add(closedN, "closed", "closed")
 	if len(closedN) > 0 && c.End.Total > 0 {
-		parts[len(parts)-1] += fmt.Sprintf(", %d of %d now", c.End.Closed, c.End.Total)
+		if f.span && c.Start.Total > 0 {
+			parts[len(parts)-1] += fmt.Sprintf(", %d of %d to %d of %d", c.Start.Closed, c.Start.Total, c.End.Closed, c.End.Total)
+		} else {
+			parts[len(parts)-1] += fmt.Sprintf(", %d of %d now", c.End.Closed, c.End.Total)
+		}
 		if c.Shipped {
 			parts[len(parts)-1] = "shipped: " + parts[len(parts)-1]
 		}
@@ -470,7 +493,7 @@ func sinceLine(c PlanChange, noun string, plan bool) string {
 	case 1:
 		parts = append(parts, sinceTitle(others[0].Title)+" now waits on "+others[0].Waits)
 	default:
-		parts = append(parts, fmt.Sprintf("%d %ss now wait on other people", len(others), noun))
+		parts = append(parts, fmt.Sprintf("%d %ss now wait on other people", len(others), f.noun))
 	}
 	add(added, "was added", "added")
 	add(released, "was released", "released")
@@ -486,13 +509,13 @@ func sinceLine(c PlanChange, noun string, plan bool) string {
 		parts = append(parts[:sinceLineClauses-1], fmt.Sprintf("%d more changes", more))
 	}
 	switch {
-	case !plan:
+	case !f.plan:
 	case len(c.Steps) == 0 && c.End.Total > 0:
 		parts = append(parts, "no step moved")
 	case len(c.Steps) > 0 && len(closedN) == 0 && !c.New:
 		parts = append(parts, "nothing closed")
 	}
-	return upperFirst(strings.Join(parts, "; "))
+	return strings.Join(parts, "; ")
 }
 
 // sinceTitle is a step's title as a plan's line quotes it: the " -- " an

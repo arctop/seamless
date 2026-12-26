@@ -1,7 +1,8 @@
 {{define "styles"}}<link rel="stylesheet" href="{{static "screen-home.css"}}">{{end}}
-{{/* Home: the queue, decided in place (inbox.go). The Gardener's frame: a
-     rail of rows on the left, the open item on the right, swapped in place
-     by library.js (?reader=1). A row is a real link with a stable id, so it
+{{/* Home: the queue, decided in place (inbox.go), and, with no item named,
+     the owner's briefing (inbox_brief.go). The Gardener's frame: a rail of
+     rows on the left, the open item on the right, swapped in place by
+     library.js (?reader=1). A row is a real link with a stable id, so it
      works without script and a live refresh keeps it and its focus. Every
      decision is a form to the route the item's own screen posts to; the
      three home_ fields ride along (fromHome). The screen's own styles are
@@ -17,14 +18,18 @@
   {{if .Empty}}
   {{template "empty" .Empty}}
   {{else}}
-  <div class="lib-layout"{{with .AutoURL}} data-auto-url="{{.}}"{{end}}>
+  <div class="lib-layout">
     <nav class="lib-rail" aria-label="What waits on you">
+      {{/* The way back to the briefing: a link outside the rows, so no row key
+           lands on it; Esc presses it (inbox.js). */}}
+      <a class="home-rest" id="home-rest" href="{{.Home}}" data-lib-rest data-title="Home"{{if .Brief}} aria-current="page"{{end}}>{{icon "compass"}}<span>Briefing</span></a>
       {{/* The line under the queue's name is inbox.js's while the rail is
            held: what arrived and what went, said here so the list below
            never moves under the row being aimed at. */}}
       <div class="rail-overview"><span>Queue</span><span class="home-gloss" data-home-gloss>Read the evidence, then decide</span><span class="home-new" data-home-new data-live-skip hidden></span></div>
       <div class="rail-scroll">
         <div class="rail-groups" id="home-rail" data-rows>
+          {{if not .Order}}<p class="rail-none" id="hq-none">Nothing waits on you.</p>{{end}}
           {{range .Lanes}}{{if .Rows}}
           <section class="rail-group" id="hq-lane-{{.Key}}" data-home-lane="{{.Key}}" aria-labelledby="hq-lane-{{.Key}}-title">
             <h2 class="rail-group-hd" id="hq-lane-{{.Key}}-title"><span class="hd-label" title="{{.Gloss}}">{{.Label}}</span> <span class="n"{{if not .Counted}} title="Not counted"{{end}}>{{len .Rows}}</span></h2>
@@ -54,7 +59,7 @@
       </div>
     </nav>
     <section class="lib-reader" id="lib-reader" data-base="/console/inbox" aria-live="polite" aria-label="Item">
-      {{if .Selected}}{{template "home-reader" .Selected}}{{else}}{{template "empty" .Rest}}{{end}}
+      {{if .Selected}}{{template "home-reader" .Selected}}{{else}}{{template "home-brief" .Brief}}{{end}}
     </section>
   </div>
   {{end}}
@@ -80,6 +85,73 @@
 </a>
 {{end}}
 
+{{/* home-brief is the pane with no item named: what moved since the owner
+     last pressed Caught up, what waits, what stalled and who works now, in
+     at most six sentences (diary.Briefing), then what can start and, while
+     the Diary is on, yesterday's figures. It also renders alone as the
+     ?reader=1 fragment. Its title says which span the sentences tell. The
+     pane is read when the owner turns to it, so a live refresh of it is not
+     read out. A sentence's pieces stand with no space between them: they
+     carry their own. */}}
+{{define "home-brief"}}{{with .}}{{if .First}}<div data-home-brief="first">{{template "empty" .First}}</div>{{else}}
+<article class="reader-sheet home-sheet home-brief" id="home-brief" data-home-brief="{{.Span}}" aria-live="off" aria-labelledby="home-brief-title">
+  <header class="reader-head home-brief-head">
+    <div class="home-brief-copy">
+      <div class="reader-eyebrow"><span class="kind">briefing</span></div>
+      <h2 class="reader-title" id="home-brief-title" tabindex="-1">
+        {{- if eq .Span "caught-up"}}{{if .Quiet}}Nothing changed since{{else}}Since{{end}} you caught up {{timeAs .At .Ago}}
+        {{- else if eq .Span "long"}}{{if .Quiet}}Nothing changed in the last{{else}}The last{{end}} {{.Days}} days
+        {{- else}}{{if .Quiet}}Nothing changed in the last{{else}}The last{{end}} 24 hours{{end -}}
+      </h2>
+      {{if eq .Span "long"}}<p class="home-brief-note">You last caught up on {{clockDate .At}}, and this tells everything since.</p>
+      {{else if eq .Span "never"}}<p class="home-brief-note">Press Caught up once you have read this: from then on it tells what changed since.</p>
+      {{else if eq .Span "too-old"}}<p class="home-brief-note">You last caught up {{timeAs .At .Ago}}, too long ago to count from. Press Caught up, and it counts from there again.</p>{{end}}
+    </div>
+    <form class="home-caught" method="post" action="/console/since">
+      <input type="hidden" name="next" value="{{.Home}}">
+      {{- with .Shown}}
+      <input type="hidden" name="at" value="{{.}}">{{end}}
+      <button class="btn small" type="submit" title="Marks what this page shows as seen, in every browser: this briefing, and the new marks on Plans and Tasks, start again from here">{{icon "check"}}Caught up</button>
+    </form>
+  </header>
+  {{if .Unread}}<p class="home-note" data-home-unread>What moved could not be read just now. Everything below is as it stands.</p>{{end}}
+  {{if .Says}}
+  <ul class="home-says" aria-label="What to know">
+    {{range .Says}}
+    <li class="home-say" id="{{.ID}}" data-says="{{.About}}"><span class="home-say-ico">{{icon .Icon}}</span><p>{{template "home-pieces" .Pieces}}</p></li>
+    {{end}}
+  </ul>
+  {{end}}
+  {{with .More}}<p class="home-more" id="{{.ID}}">{{template "home-pieces" .Pieces}}</p>{{end}}
+
+  <section class="home-ready" aria-labelledby="home-ready-title">
+    <h3 id="home-ready-title">Can start now{{if .ReadyRead}} <span class="n">{{.ReadyN}}</span>{{end}}</h3>
+    {{if .Ready}}
+    <ul class="home-ready-list" data-rows>
+      {{range .Ready}}
+      <li class="home-ready-row" id="hb-rd-{{.ID}}" data-row tabindex="-1" data-work-row>
+        <a class="home-ready-title" href="/console/tasks/{{.ID}}">{{shownTitle .Title}}</a>
+        <span class="home-ready-meta">{{if .Project}}{{.Project}}{{else}}global{{end}}{{with .PlanSlug}} &middot; plan:{{.}}{{end}}{{with .Unblocks}} &middot; unblocks {{.}}{{end}}</span>
+        {{template "work-id" .Work}}
+      </li>
+      {{end}}
+    </ul>
+    {{if .ReadyMore}}<p class="home-more">+{{.ReadyMore}} more can start &middot; <a href="{{readyTasksHref ""}}">all of them on Tasks</a></p>{{end}}
+    {{else if .ReadyRead}}<p class="home-more">No task can start right now.</p>
+    {{else}}<p class="home-more">What can start could not be read just now.</p>{{end}}
+  </section>
+
+  {{with .Yesterday}}
+  <section class="home-yesterday" id="home-yesterday" aria-label="Yesterday in the Diary">
+    <a href="{{.Href}}">{{icon "book-open"}}Yesterday, {{.Day}}</a>
+    {{if .Quiet}}<span>a quiet day</span>{{else}}{{range .Figures}}<span class="home-figure"{{with .Title}} title="{{.}}"{{end}}><strong>{{.Value}}</strong> {{.Label}}{{with .Note}} <em>{{.}}</em>{{end}}</span>{{end}}{{end}}
+  </section>
+  {{end}}
+</article>
+{{end}}{{end}}{{end}}
+
+{{define "home-pieces"}}{{range .}}{{if .At}}{{timeAs .At .Text}}{{else if .Href}}<a{{if .Mono}} class="mono"{{end}} href="{{.Href}}">{{.Text}}</a>{{else}}{{.Text}}{{end}}{{end}}{{end}}
+
 {{/* home-reader is the open item: who asks and since when, the question in
      the asker's words, the evidence, and under it the decision. It also
      renders alone as the ?reader=1 fragment. Everything an agent wrote is
@@ -95,7 +167,7 @@
   <footer class="home-actions">
     <span class="home-actions-note">{{if .NextHref}}The queue has more.{{else}}Nothing else waits on you.{{end}}</span>
     <div class="home-buttons">
-      {{if .NextHref}}<a class="btn primary" href="{{.NextHref}}" data-reader-key="a" aria-keyshortcuts="a">{{icon "arrow-right"}} Open the next item</a>{{end}}
+      {{if .NextHref}}<a class="btn primary" href="{{.NextHref}}" data-reader-key="a" aria-keyshortcuts="a">{{icon "arrow-right"}} Open the next item</a>{{else}}<a class="btn primary" href="{{.Home}}" data-lib-rest data-reader-key="a" aria-keyshortcuts="a">{{icon "compass"}} Back to the briefing</a>{{end}}
     </div>
   </footer>
   {{else if .Tend}}

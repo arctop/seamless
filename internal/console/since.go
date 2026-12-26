@@ -46,6 +46,14 @@ import (
 // drawn longer ago than it is refused.
 const sinceMaxAge = 90 * 24 * time.Hour
 
+// sinceRecent is the span told where there is no stamp to count from, and
+// sinceLongDays the longest one called "since you caught up": a longer one is
+// named by its length (span).
+const (
+	sinceRecent   = 24 * time.Hour
+	sinceLongDays = 14
+)
+
 // sinceView is one request's read of the stamp and of what moved since it.
 // Its methods answer on a nil view as on one with no stamp: no line and no
 // mark.
@@ -58,14 +66,17 @@ type sinceView struct {
 	// none of it, so there is nothing to read.
 	scope   store.SinceScope
 	nothing bool
-	// shown is what the page's Caught up posts as at (shows).
-	shown string
+	// shown is what the page's Caught up posts as at (shows); recorded says
+	// anything at all is recorded that it could name.
+	shown    string
+	recorded bool
 
 	stamped bool
 	at      time.Time
 	found   bool
 
 	loaded bool
+	failed bool // what moved did not read
 	moved  diary.Changes
 	plans  map[string]diary.PlanChange
 	tasks  map[string]diary.TaskChange
@@ -105,6 +116,7 @@ func (s *Service) sinceFor(ctx context.Context) *sinceView {
 func (s *Service) sinceShown(ctx context.Context) *sinceView {
 	v := s.sinceFor(ctx)
 	at, found, err := store.NewestCounted(ctx, s.db(ctx))
+	v.recorded = found || err != nil
 	switch {
 	case err != nil:
 		s.logger.Warn("console: what the page is drawn through", "error", err)
@@ -180,6 +192,7 @@ func (v *sinceView) changes() {
 	}
 	c, ok := v.read(v.at, v.now, v.scope)
 	if !ok {
+		v.failed = true
 		return
 	}
 	v.moved = c
@@ -191,6 +204,42 @@ func (v *sinceView) changes() {
 	for _, t := range c.Tasks {
 		v.tasks[t.ID] = t
 	}
+}
+
+// The spans sinceView.span tells.
+const (
+	spanCaughtUp = "caught-up" // since the stamp
+	spanLong     = "long"      // since the stamp, more than sinceLongDays ago
+	spanNever    = "never"     // the last day: the owner never pressed Caught up
+	spanTooOld   = "too-old"   // the last day: the stamp is older than sinceMaxAge
+)
+
+// span is what a page that tells a whole span tells (Home's briefing): from
+// the stamp while the console counts from it, so its sentences and every
+// other page's lines say the same of a plan, and the last day otherwise. kind
+// says which, in the span constants.
+func (v *sinceView) span() (from time.Time, kind string) {
+	at, found := v.mark()
+	switch {
+	case !found:
+		return v.now.Add(-sinceRecent), spanNever
+	case !v.Fresh():
+		return v.now.Add(-sinceRecent), spanTooOld
+	case diary.SpanDays(at, v.now, time.Local) > sinceLongDays:
+		return at, spanLong
+	}
+	return at, spanCaughtUp
+}
+
+// told is everything that moved in span, ok false when it did not read. From
+// the stamp it is the read every line and mark of the page shares.
+func (v *sinceView) told() (moved diary.Changes, ok bool) {
+	from, kind := v.span()
+	if kind == spanCaughtUp || kind == spanLong {
+		v.changes()
+		return v.moved, !v.failed
+	}
+	return v.read(from, v.now, store.SinceScope{})
 }
 
 // planSince is a plan's change since the stamp as its card draws it: the

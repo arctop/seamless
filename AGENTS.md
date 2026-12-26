@@ -1684,7 +1684,10 @@ URLs and no feature state.
   ledger's tables first), so the console asks with the Diary off. A claim
   that was only renewed, a task claimed and released again, and an edit are
   not moves. The line's wording changes only with `TestSinceLine_Composition`
-  and the docs' examples.
+  and the docs' examples. `Briefing` (`briefing.go`) tells such a span as at
+  most `BriefingMax` sentences for Home: it reads nothing, knows no address and
+  no feature state, and ranks what moved with `score`, so a briefing and a day
+  lead with the same plan.
 - **`Ref.Href` is the console's slot.** The day model leaves it empty; the
   console fills every Ref's href from what the day resolved
   (`internal/console/diary.go`, `linkEntry`): empty for an item that no longer
@@ -2820,8 +2823,22 @@ number is the list's blocking rows and equals every other count
 (`data-live-skip`) while it is aimed at, so a catch-up after a hold is a whole
 redraw, never a live one: a live morph skips what the server already said, and
 it said the rail's rows while they were held. `scripts/console-review/home-walk.mjs`
-is the browser check: every blocking item by keyboard, and the live refresh
-under a half-typed answer.
+is the browser check: every blocking item by keyboard, the briefing's ways to
+a row and back, and the live refresh under a half-typed answer.
+
+With no item named Home's pane is the owner's briefing
+(`internal/console/inbox_brief.go`), and no row is selected. `diary.Briefing`
+composes the sentences from facts handed to it and reads nothing; the screen
+hands it the models that say the same things elsewhere: what moved from the
+since view (`sinceView.told`, so a plan's sentence and its line on Plans are
+one read over one span), what waits from the rail's own items, who works and
+what can start from `nowWork`. Do not give it a read of its own for something
+one of these already says. Every plan's words come from `sinceText`, which
+`SinceLine` words too. The sentences carry no usage figure, so they are there
+with the Diary off (`TestHomeBrief_TellsWithTheDiaryOff`); yesterday's figures
+are `diaryTook`'s, behind the switch. The way back to the briefing is the
+rail's `a[data-lib-rest]`, which `library.js` swaps in as it does a row and
+`inbox.js`'s Esc presses.
 
 "Since you caught up" is one stamp for the whole console
 (`internal/console/since.go`, `store/last_seen.go`: one `settings` key, as the

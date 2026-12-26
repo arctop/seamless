@@ -669,8 +669,8 @@ func TestA11yCSS_ForcedColorsTouchAndTheDrawer(t *testing.T) {
 	require.Contains(t, forced, "outline: 2px solid Highlight !important;", "whatever the element's own rule says")
 	require.Equal(t, 1, strings.Count(css, "forced-colors"))
 
-	// Touch.
-	touch := lvBody(t, css, "@media (pointer: coarse) {")
+	// Touch: the core's floor, which every page has. A screen may add its own.
+	touch := lvBody(t, string(coreCSS), "@media (pointer: coarse) {")
 	require.Contains(t, touch, "input, select, textarea { min-width: 0; font-size: var(--text-lg) !important; }", "a field's text is 16px or more: a size token, never a literal")
 	require.Regexp(t, `--text-lg:\s*16px`, css)
 	floor := touch[strings.Index(touch, ".btn,"):]

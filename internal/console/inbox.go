@@ -34,6 +34,10 @@ package console
 //     decision that landed, the item itself after one that did not, with the
 //     handler's notice or error carried over.
 //
+// With no item named the pane is the owner's briefing (inbox_brief.go) and no
+// row is selected: a row opens when it is pressed or stepped to, Esc goes back
+// to the briefing, and after the last decision the briefing is what is left.
+//
 // The address is homePath. /console/ stays the Overview until step I5, which
 // swaps the two: the screen's entry (screens.go) and its two routes
 // (console.go) are the only places that name the address.
@@ -218,6 +222,8 @@ type homePane struct {
 	// here, elsewhere, or withdrawn. The pane says so and offers the next
 	// item; it never opens another item by itself.
 	Gone bool
+	// Home is the bare address, the way back to the briefing.
+	Home string
 	// Asked is who asks, in words, and AskedHref the asker's session.
 	Asked, AskedHref string
 	Project, Plan    string
@@ -234,7 +240,8 @@ type homePane struct {
 	// Final says, before any key is pressed, that no route takes the
 	// decision back.
 	Final string
-	// Next is the item that opens after a decision, "" for the queue's end.
+	// Next is the item that opens after a decision, "" for the queue's end,
+	// where the briefing is what is left.
 	Next, NextHref string
 	Hash           string
 	// Tend is a Housekeeping line's pane: its sentence and the screen that
@@ -262,26 +269,24 @@ type homeData struct {
 	Lanes    []homeLane
 	// Order is the ids of the rows the server draws, in order: inbox.js
 	// reads it to say what arrived or went while the rail is held.
-	Order    string
+	Order string
+	// Selected is the item the address names; Brief is the pane when it
+	// names none. One of the two is set, unless Empty is.
 	Selected *homePane
-	// AutoURL is the open item's own address when the page chose it (the
-	// bare address): library.js pins it, so a live refresh keeps the item.
-	AutoURL string
-	Recent  []homeDecided
-	// Empty is the page's state when no row is drawn at all.
+	Brief    *homeBrief
+	// Home is the bare address, where the briefing is.
+	Home   string
+	Recent []homeDecided
+	// Empty is the page's state while nothing at all is recorded and no row
+	// is drawn.
 	Empty *emptyState
-	// Rest is the pane's state when rows are drawn and none is open.
-	Rest emptyState
 }
 
-// homeRest is the queue at rest: nothing waits on the owner.
-func homeRest(tend bool) emptyState {
-	e := emptyState{ID: "home", Icon: "inbox", What: "Nothing waits on you.",
-		How: "When an agent or a plan needs you, it is listed here with what it asks and what your answer releases, and you decide it on this screen."}
-	if tend {
-		e.How += " Housekeeping is listed beside this, for when there is time."
-	}
-	return e
+// homeRest is Home before anything is recorded: nothing waits, and there is
+// nothing to tell.
+func homeRest() *emptyState {
+	return &emptyState{ID: "home", Icon: "inbox", What: "Nothing waits on you.",
+		How: "When an agent or a plan needs you, it is listed here with what it asks and what your answer releases, and you decide it on this screen. Once agents have worked, this page also tells you what moved since you last looked."}
 }
 
 // homeItemHref is an item's address on Home.
@@ -305,8 +310,10 @@ func homeDom(id string) string {
 
 // homeRead is what one request reads of the model.
 type homeRead struct {
-	// rows is the rail's rows: Waiting, then Loose ends, each oldest first.
-	rows []homeRow
+	// rows is the rail's rows: Waiting, then Loose ends, each oldest first;
+	// items is the items they are drawn from.
+	rows  []homeRow
+	items []needs.Item
 	// one is the open item, with its detail, when open is set.
 	one  needs.Item
 	open bool
@@ -316,9 +323,8 @@ type homeRead struct {
 }
 
 // homeQueue reads the queues once and builds the rail's rows. want names
-// the item to open; "" opens the first row when first is set, and none
-// otherwise.
-func (s *Service) homeQueue(r *http.Request, want string, first bool) homeRead {
+// the item to open, "" for none.
+func (s *Service) homeQueue(r *http.Request, want string) homeRead {
 	ctx := r.Context()
 	now := time.Now().UTC()
 	reader := s.needsReaderFor(ctx, now, false)
@@ -332,16 +338,16 @@ func (s *Service) homeQueue(r *http.Request, want string, first bool) homeRead {
 		return known && (it.Kind != needs.Warrants || fromOwner)
 	}
 	_, one, ok := reader.ListWith(ctx, s.needsSources(ctx, false), func(res needs.Result) string {
-		out.rows = homeRows(res.Items, drawn)
-		switch {
-		case strings.HasPrefix(want, homeTendPrefix):
-			return ""
-		case want != "":
-			return want
-		case first && len(out.rows) > 0:
-			return out.rows[0].ID
+		for _, it := range res.Items {
+			if drawn(it) {
+				out.items = append(out.items, it)
+			}
 		}
-		return ""
+		out.rows = homeRows(out.items)
+		if strings.HasPrefix(want, homeTendPrefix) {
+			return ""
+		}
+		return want
 	})
 	if ok && drawn(one) {
 		out.one, out.open = one, true
@@ -349,16 +355,13 @@ func (s *Service) homeQueue(r *http.Request, want string, first bool) homeRead {
 	return out
 }
 
-// homeRows is the rail's rows for the items drawn: the Waiting lane, then
+// homeRows is the rail's rows for items: the Waiting lane, then
 // Loose ends, each with what has waited longest first. The order moves only
 // when something arrives or goes: an age is no part of it beyond the
 // instant the wait began.
-func homeRows(items []needs.Item, drawn func(needs.Item) bool) []homeRow {
+func homeRows(items []needs.Item) []homeRow {
 	var waiting, loose []homeRow
 	for _, it := range items {
-		if !drawn(it) {
-			continue
-		}
 		k := homeKinds[it.Kind]
 		row := homeRow{
 			ID: it.ID, Dom: homeDom(it.ID), Href: homeItemHref(it.ID), Kind: it.Kind, Label: k.Label, Icon: k.Icon,
@@ -453,12 +456,12 @@ func homeTendRow(c attnCard) homeRow {
 		Title: c.Title, Sub: c.Sub, Sev: c.Sev}
 }
 
-// homePageData builds the page for the item want names ("" for the bare
-// address, which opens the first row).
-func (s *Service) homePageData(r *http.Request, want string) homeData {
-	q := s.homeQueue(r, want, want == "")
+// homePageData builds the page for the item want names, or, for "", with the
+// briefing. since is the briefing's view, taken before anything else was read.
+func (s *Service) homePageData(r *http.Request, want string, since *sinceView) homeData {
+	q := s.homeQueue(r, want)
 	tend := s.homeTendCards(r, q.now, q.offer)
-	data := homeData{Rest: homeRest(len(tend) > 0)}
+	data := homeData{Home: homePath}
 	lanes := []homeLane{
 		{Key: homeLaneWaiting, Label: "Waiting on you", Gloss: "an agent or a plan is stopped until you decide", Counted: true},
 		{Key: homeLaneLoose, Label: "Loose ends", Gloss: "claims that lapsed, and work in progress nobody holds", Counted: true},
@@ -489,22 +492,20 @@ func (s *Service) homePageData(r *http.Request, want string) homeData {
 		data.CountTip = "What an agent or a plan waits on you for: Waiting on you and Loose ends. The same number as the sidebar's queues added up. Housekeeping is not counted."
 	}
 	data.Recent = s.homeRecent(r)
-	if len(order) == 0 && len(data.Recent) == 0 {
-		e := homeRest(false)
-		e.Title = false
-		data.Empty = &e
+	if want != "" {
+		data.Selected = s.homePane(q, tend, want)
 		return data
 	}
-	data.Selected = s.homePane(q, tend, want)
-	if want == "" && data.Selected != nil {
-		data.AutoURL = data.Selected.Row.Href
+	data.Brief = s.homeBriefing(r, q, since)
+	if len(order) == 0 && len(data.Recent) == 0 {
+		data.Empty = data.Brief.First // no rail either: the page is this alone
 	}
 	return data
 }
 
-// homePane is the open item's pane: the item the address names, the first
-// row for the bare address, a Housekeeping line, or, for an id that names
-// nothing waiting, the pane that says so. nil when nothing is open.
+// homePane is the open item's pane: the item the address names, a
+// Housekeeping line, or, for an id that names nothing waiting, the pane that
+// says so.
 func (s *Service) homePane(q homeRead, tend []attnCard, want string) *homePane {
 	if strings.HasPrefix(want, homeTendPrefix) {
 		for _, c := range tend {
@@ -519,9 +520,6 @@ func (s *Service) homePane(q homeRead, tend []attnCard, want string) *homePane {
 		return homeGone(q, want)
 	}
 	if !q.open {
-		if want == "" {
-			return nil
-		}
 		return homeGone(q, want)
 	}
 	return homePaneOf(q)
@@ -541,7 +539,7 @@ func homeScreenName(href string) string {
 
 // homeGone is the pane for an address that names nothing waiting.
 func homeGone(q homeRead, want string) *homePane {
-	p := &homePane{Gone: true, Row: homeRow{ID: want, Dom: homeDom(want), Href: homeItemHref(want), Icon: "check",
+	p := &homePane{Gone: true, Home: homePath, Row: homeRow{ID: want, Dom: homeDom(want), Href: homeItemHref(want), Icon: "check",
 		Title: "This no longer waits on you"}}
 	if len(q.rows) > 0 {
 		p.Next, p.NextHref = q.rows[0].ID, q.rows[0].Href
@@ -938,9 +936,16 @@ func homeProofWords(d needs.Decision) string {
 	return what
 }
 
-// homePage is GET /console/inbox: the queue, with its first row open.
+// homePage is Home's bare address: the queue, and the briefing beside it; the
+// briefing alone for an in-place swap (?reader=1), which Esc and the
+// browser's Back ask for. A bare address opens no row.
 func (s *Service) homePage(w http.ResponseWriter, r *http.Request) {
-	s.render(w, r, "inbox", pageData{Title: "Home", Active: homeScreenID, Data: s.homePageData(r, "")})
+	since := s.sinceShown(r.Context()) // before anything the page shows is read
+	if r.URL.Query().Get("reader") == "1" {
+		s.renderReader(w, r, "inbox", "home-brief", s.homeBriefing(r, s.homeQueue(r, ""), since))
+		return
+	}
+	s.render(w, r, "inbox", pageData{Title: "Home", Active: homeScreenID, Data: s.homePageData(r, "", since), Since: since})
 }
 
 // homeItemPage is GET /console/inbox/{id}: the queue with one item open; the
@@ -951,7 +956,7 @@ func (s *Service) homePage(w http.ResponseWriter, r *http.Request) {
 func (s *Service) homeItemPage(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if r.URL.Query().Get("reader") == "1" {
-		q := s.homeQueue(r, id, false)
+		q := s.homeQueue(r, id)
 		var tend []attnCard
 		if strings.HasPrefix(id, homeTendPrefix) {
 			tend = s.homeTendCards(r, q.now, q.offer)
@@ -959,7 +964,7 @@ func (s *Service) homeItemPage(w http.ResponseWriter, r *http.Request) {
 		s.renderReader(w, r, "inbox", "home-reader", s.homePane(q, tend, id))
 		return
 	}
-	data := s.homePageData(r, id)
+	data := s.homePageData(r, id, nil)
 	title := "Home"
 	if p := data.Selected; p != nil && !p.Gone {
 		title = p.Row.Title + " · Home"
@@ -990,7 +995,7 @@ func (s *Service) fromHome(h http.HandlerFunc) http.HandlerFunc {
 			h(w, r)
 			return
 		}
-		q := s.homeQueue(r, id, false)
+		q := s.homeQueue(r, id)
 		if q.open {
 			mine := false
 			for _, d := range q.one.Decisions {

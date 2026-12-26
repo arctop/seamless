@@ -1,11 +1,57 @@
 @layer tokens, legacy, kit, screen;
 @layer screen {
-/* Home (templates/inbox.html): the queue, decided in place. The frame is the
+/* Home (templates/inbox.html): the queue, decided in place, and the owner's
+   briefing while no item is open. The frame is the
    library's (.lib-layout, .lib-rail, .rail-item, .reader-sheet) and the rows
    are the Gardener's (.gardener-row, .gr-*), from console.css. This file
-   holds only what is new to this screen: the question, the evidence, the
-   answer and the decision bar of the open item, and the line that says what
-   arrived while the rail was held. Colors and sizes are the tokens'. */
+   holds only what is new to this screen: the briefing and the rail's link to
+   it, the question, the evidence, the answer and the decision bar of the open
+   item, and the line that says what arrived while the rail was held. Colors
+   and sizes are the tokens'. */
+
+/* The rail's link to the briefing: a line above the queue that reads as one
+   of its rows, and is current while no row is. */
+.home-rest { display: flex; align-items: center; gap: 9px; flex: none; padding: 8px 10px; border-radius: var(--radius-sm); color: var(--text-primary); font-size: var(--text-sm); }
+.home-rest:hover { background: var(--surface-2); text-decoration: none; }
+.home-rest:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+.home-rest .ico { width: 14px; height: 14px; margin: 0 6px; color: var(--muted); }
+.home-rest[aria-current="page"] { background: var(--brand-soft); box-shadow: inset 3px 0 0 var(--brand); font-weight: 600; }
+.home-rest[aria-current="page"]:focus-visible { box-shadow: var(--shadow-focus); }
+.home-rest[aria-current="page"] .ico { color: var(--brand); }
+
+/* The briefing. Its title and its Caught up share the head; the sentences
+   are one column of reading width, and only one that waits on the owner
+   carries a color. */
+.home-brief-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px 20px; }
+.home-brief-copy { flex: 1 1 auto; min-width: 0; }
+.home-sheet.home-brief .reader-title { display: block; }
+.home-brief .reader-title:focus { outline: none; }
+.home-brief-note { max-width: 62ch; margin: 8px 0 0; color: var(--muted); font-size: var(--text-sm); }
+.home-caught { flex: none; margin: 0; }
+.home-says { display: grid; gap: 14px; max-width: 74ch; margin: 0; padding: 0; list-style: none; }
+.home-say { display: grid; grid-template-columns: 26px minmax(0, 1fr); align-items: start; gap: 11px; }
+.home-say-ico { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: var(--radius-sm); color: var(--role-plain); background: var(--role-plain-soft); }
+.home-say[data-says="waits"] .home-say-ico { color: var(--role-wait); background: var(--role-wait-soft); }
+.home-say p { margin: 0; padding-top: 2px; color: var(--text-primary); font-size: var(--text-md); line-height: 1.5; overflow-wrap: anywhere; }
+.home-more { margin: 12px 0 0; color: var(--muted); font-size: var(--text-xs); }
+.home-says + .home-more { margin-left: 37px; }
+
+/* What can start, and yesterday's line. */
+.home-ready { margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--border); }
+.home-ready h3 { margin: 0 0 8px; color: var(--ink-2); font-family: var(--font-sans); font-size: var(--text-sm); font-weight: 600; }
+.home-ready h3 .n { color: var(--faint); font-weight: 400; font-variant-numeric: tabular-nums; }
+.home-ready-list { margin: 0 -10px; padding: 0; list-style: none; }
+.home-ready-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; padding: 7px 10px; }
+.home-ready-row + .home-ready-row { border-top: 1px solid var(--border); }
+.home-ready-title { color: var(--text-primary); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.home-ready-meta { grid-row: 2; color: var(--muted); font-size: var(--text-xs); overflow-wrap: anywhere; }
+.home-ready-row .work-id { grid-row: 1 / 3; grid-column: 2; justify-content: flex-end; max-width: 14rem; }
+.home-yesterday { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--border); color: var(--muted); font-size: var(--text-sm); }
+.home-yesterday a { display: inline-flex; align-items: center; gap: 7px; }
+.home-yesterday a .ico { width: 13px; height: 13px; }
+.home-figure { font-variant-numeric: tabular-nums; }
+.home-figure strong { color: var(--text-primary); font-weight: 600; }
+.home-figure em { color: var(--faint); font-style: normal; }
 
 /* The rail's second line: the gloss, or, while the rail is held, what came. */
 .home-new { color: var(--role-wait); font-weight: 600; letter-spacing: 0; text-transform: none; }
@@ -54,9 +100,15 @@
 .home-answer label { grid-column: 1 / -1; color: var(--ink-2); font-size: var(--text-xs); font-weight: 600; }
 .home-answer input[type="text"] { min-width: 0; width: 100%; }
 
+@media (pointer: coarse) { .home-rest { min-height: 44px; } }
+
 /* Phone width: the rail and the pane are stacked by the frame; here the
    decision's parts stack too, so nothing needs a sideways scroll. */
 @media (max-width: 720px) {
+  .home-brief-head { flex-wrap: wrap; }
+  .home-brief-copy { flex-basis: 100%; }
+  .home-ready-row { grid-template-columns: minmax(0, 1fr); }
+  .home-ready-row .work-id { grid-row: 3; grid-column: 1; justify-content: flex-start; max-width: 100%; }
   .home-facts { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .home-facts dd { margin-bottom: 8px; }
   .home-answer { grid-template-columns: minmax(0, 1fr); }

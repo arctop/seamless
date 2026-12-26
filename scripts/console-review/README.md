@@ -213,9 +213,9 @@ node scripts/console-review/home-walk.mjs --instances /the/root/instances.json -
 ```
 
 Home (`/console/inbox`) on A: captures at 1440, 720 and phone width with no
-sideways scroll; the live refresh while a row is aimed at and an answer is half
-typed (one item decided elsewhere and two arriving, by real posts to the
-console's own routes); the cases in which `a` and `x` decide nothing; then
+sideways scroll; the briefing it opens on, and the ways to a row and back; the
+live refresh while a row is aimed at and an answer is half typed (one item
+decided elsewhere and two arriving, by real posts to the console's own routes); the cases in which `a` and `x` decide nothing; then
 every item that blocks, decided with keys only, with the count of keys in its
 last line. It decides everything that waits and no route takes a decision
 back: give it a root of its own, once.
