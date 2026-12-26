@@ -18,10 +18,12 @@
    first paint, so none of them flashes. Only an explicit Light or Dark sets data-theme: with no choice
    (System) the stylesheet follows the OS through prefers-color-scheme, which
    resolves before paint with no script at all. Both are per-browser
-   conveniences, never server state. The entrance (html.reveal: the page
+   conveniences, never server state. With no choice stored the sidebar is
+   the rail from 721 to 1100px (shell.js's RAIL is the same query). The
+   entrance (html.reveal: the page
    settles in and its numbers count up, shell.js) plays on the first page a
    tab shows, never again in that tab, and not at all without storage. */
-(function(){var d=document.documentElement;d.classList.add('js');try{if(!sessionStorage.getItem('seamless-arrived')){sessionStorage.setItem('seamless-arrived','1');d.classList.add('reveal');}}catch(e){}try{var t=localStorage.getItem('seamless-theme');if(t==='dark'||t==='light')d.setAttribute('data-theme',t);if(localStorage.getItem('seamless-sidebar')==='collapsed')d.setAttribute('data-sidebar','collapsed');if(localStorage.getItem('seamless-sky')==='folded')d.setAttribute('data-sky','folded');}catch(e){}})();
+(function(){var d=document.documentElement;d.classList.add('js');var s=null;try{if(!sessionStorage.getItem('seamless-arrived')){sessionStorage.setItem('seamless-arrived','1');d.classList.add('reveal');}}catch(e){}try{var t=localStorage.getItem('seamless-theme');if(t==='dark'||t==='light')d.setAttribute('data-theme',t);s=localStorage.getItem('seamless-sidebar');if(localStorage.getItem('seamless-sky')==='folded')d.setAttribute('data-sky','folded');}catch(e){}if(s==='collapsed'||(s!=='expanded'&&window.matchMedia&&matchMedia('(min-width: 721px) and (max-width: 1100px)').matches))d.setAttribute('data-sidebar','collapsed');})();
 </script>
 {{/* Hover prefetch for console pages (Chromium; ignored elsewhere). It only
      fetches the document, never runs it, and skips the SSE stream, sign-out,
@@ -60,7 +62,7 @@
     {{/* The palette is the fastest way anywhere, so it leads the sidebar as a
          field-shaped trigger rather than hiding behind a shortcut. On Search it
          carries the active marker the old nav row did. */}}
-    <button type="button" class="side-search{{if eq .Active "search"}} active{{end}}" data-cmdk-open data-tip="Search" aria-label="Search or jump to (Cmd+K)"><span class="side-search-ico">{{icon "search"}}</span><span class="side-search-label">Search or jump to&hellip;</span><kbd class="kbd-hint">&#8984;K</kbd></button>
+    <button type="button" class="side-search{{if eq .Active "search"}} active{{end}}"{{if eq .Active "search"}} aria-current="page"{{end}} data-cmdk-open data-tip="Search" aria-label="Search or jump to (Cmd+K)"><span class="side-search-ico">{{icon "search"}}</span><span class="side-search-label">Search or jump to&hellip;</span><kbd class="kbd-hint">&#8984;K</kbd></button>
     {{block "chrome-nav" .}}{{/* Rendered from the screen registry (screens.go), which decides the order,
          the groups, and what this level and feature state offer: grouped by the
          owner's job, not by table -- what is happening (Live), what the fleet
@@ -114,6 +116,15 @@
        it belongs to. Decorative: aria-hidden, and still under reduced motion. */}}
   <div class="seam" id="seam" aria-hidden="true"></div>
   {{block "chrome-main" .}}<main class="main" id="main" tabindex="-1"{{with .LiveQuiet}} data-live-quiet="{{.}}"{{end}}>
+    {{/* The banners below (the update note, the update and backup alerts, the
+         level note) are drawn in a place of their own that is always there
+         and keyed, like the notice's slot after it. A banner that went used
+         to leave the morph an unkeyed or unmatched element ahead of the
+         page's unkeyed root: the root was then built again from nothing, and
+         with it every field the owner had typed in (data-live-skip). Inside
+         the slot a banner comes and goes by its own id, and the page's root
+         stands where it stood. The slot draws no box (console.css). */}}
+    <div id="banner-slot">
     {{/* For a day after the daemon upgraded, every page says so. A banner, not
          a toast: the tab's live stream is reconnecting right after the
          restart. Built from parsed versions and the constant release URL only
@@ -176,7 +187,7 @@
          full, under this note offering the switch. Information, never an error;
          "Got it" hides it for that screen in this browser (shell.js,
          localStorage). */}}
-    {{with .LevelBanner}}<div class="section notice level-banner" role="note" data-level-banner="{{.ID}}">
+    {{with .LevelBanner}}<div class="section notice level-banner" id="level-banner" role="note" data-level-banner="{{.ID}}">
       <p class="level-banner-copy">{{icon "eye-off"}}<span><strong>{{.Label}}</strong> is {{.MinArticle}} {{.Min.Label}} {{.Kind}}. You are in {{.Current.Label}}: it works, it just is not in {{.Place}}.</span></p>
       <div class="level-banner-acts">
         <form method="post" action="/console/settings/level">
@@ -187,6 +198,7 @@
         <button class="btn small" type="button" data-level-banner-dismiss>Got it</button>
       </div>
     </div>{{end}}
+    </div>
     {{/* A landed action's notice or error (?notice=, ?error=) is drawn in a
          place of its own that is always there and keyed. Drawn as an unkeyed
          div ahead of the page's unkeyed root, a notice made the morph turn
@@ -217,6 +229,13 @@
   <div class="read-panel-body" id="read-panel-body"></div>
 </section>
 <div class="nav-progress" aria-hidden="true"></div>
+{{/* What waits, said aloud: navigation.js writes one short line here when
+     the number of things that wait on the owner changes (the sidebar's queue
+     badges added up, which is the Overview's Needs you count), as a patch or
+     the stream's counts frame brings it. Nothing else writes here, and a
+     refresh that changes no such number says nothing: the live morph itself
+     stays silent. Outside the view, so no morph touches it. */}}
+<div class="sr-only" id="live-say" role="status" aria-live="polite"></div>
 <button id="live-pill" type="button" hidden>new activity &middot; refresh</button>
 <div id="live-toast" role="status" aria-live="polite" hidden></div>
 {{/* Revealed by navigation.js, once, when a page or patch it fetched was
@@ -850,8 +869,12 @@
 
 {{/* One sidebar link: the screen's icon and label, and its badge while it is
      drawn (navEntry.Shown). The badge's kind rides along as data-badge, so
-     the collapsed rail marks a queue and never a pulse. */}}
-{{define "nav-link"}}<a href="{{.Href}}" data-key="{{.Key}}" data-tip="{{.Label}}" class="{{.LinkClass}}">{{icon .Icon}}<span class="nav-label">{{.Label}}</span>{{if .Shown}}<span class="count" data-badge="{{.BadgeKind}}"{{with .BadgeTitle}} title="{{.}}"{{end}}{{if not .Count}} data-zero{{end}}>{{.Count}}</span>{{end}}</a>{{end}}
+     the collapsed rail marks a queue and never a pulse. The link of the page
+     shown says so (aria-current, navEntry.Current), beside the active class
+     that only draws it; a link the event stream sends for its badge
+     (sse.go) is no page's and never carries it, and navigation.js takes the
+     state from a patch's nav alone (syncNav). */}}
+{{define "nav-link"}}<a href="{{.Href}}" data-key="{{.Key}}" data-tip="{{.Label}}" class="{{.LinkClass}}"{{if .Current}} aria-current="page"{{end}}>{{icon .Icon}}<span class="nav-label">{{.Label}}</span>{{if .Shown}}<span class="count" data-badge="{{.BadgeKind}}"{{with .BadgeTitle}} title="{{.}}"{{end}}{{if not .Count}} data-zero{{end}}>{{.Count}}</span>{{end}}</a>{{end}}
 
 {{/* The patch layout answers the console's own fetches of a page it is
      showing (render.go, patchRequest): the live refresh above and the in-place

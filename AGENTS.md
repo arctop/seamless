@@ -2757,6 +2757,25 @@ own there. A screen whose visibility the registry's feature gate cannot say
 is placed beside the registry by a `with...Screen` in `offeredScreens` and
 added to `knownScreens`.
 
+What a screen reader is told is markup, and `internal/console/a11y_test.go`
+holds it for Overview, Plans, Tasks, a project's page and the Diary: one
+`main`, one `h1`, a name on every `nav` and `aside`, a heading for every group
+and every card with no level skipped, and a project's tabs as a tablist. The
+sidebar link of the page shown carries `aria-current="page"`
+(`navEntry.Current`); the links the event stream sends for their badges never
+do, and `navigation.js` takes the state from a patch's nav alone
+(`syncCurrent`, which writes only a change). A banner is drawn inside
+`#banner-slot` and a notice inside `#flash-slot` (layout.html): both are always
+in the page and keyed, so nothing unkeyed ever stands ahead of a page's root,
+which a morph would then build again. A layer over the page (the `?` sheet,
+the phone drawer) makes what is behind it inert with `shell.js`'s `hold` and
+keeps Tab inside; a morph leaves `inert` alone. The one line a live refresh
+says aloud is the count of what waits, by `sayWaiting`, in `#live-say`. A
+kind's name written as text takes the kind's ink (`--k-<kind>-ink`, carried as
+`--lib-item-ink`), never its hue. Under `pointer: coarse` the controls named in
+`console.css`'s Touch block are 44px and a field's text is 17px: a new
+standalone control joins that list.
+
 ## Console budgets
 
 What the console weighs and how it is drawn is held to numbers by tests in

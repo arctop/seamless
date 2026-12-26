@@ -28,10 +28,16 @@
      the active tab's panel. data-seam-query hands the links to the console's
      in-place client (static/navigation.js): a switch fetches the tab, morphs
      the view and pushes history, so back and forward walk the tabs and the
-     document never reloads. Without script the links navigate. */}}
-<div class="tabs" id="tabs" data-seam-query>
+     document never reloads. Without script the links navigate.
+
+     It is a tablist in words too: each link is a tab that says whether it is
+     the selected one, the selected tab names the panel it controls (the one
+     panel on the page), and that panel names its tab. Every tab stays a Tab
+     stop, so the bar works with no script; the script below adds the arrow
+     keys a tablist has. */}}
+<div class="tabs" id="tabs" data-seam-query role="tablist" aria-label="Project">
   {{range .Tabs}}
-  <a data-tab="{{.Key}}" href="?tab={{.Key}}{{with $.Data.CameFrom}}{{with .Active}}&amp;from={{.}}{{end}}{{end}}" class="{{if .Active}}on{{end}}">{{icon .Icon}}{{.Label}}{{if .HasCount}} <span class="pill">{{.Count}}</span>{{end}}</a>
+  <a data-tab="{{.Key}}" href="?tab={{.Key}}{{with $.Data.CameFrom}}{{with .Active}}&amp;from={{.}}{{end}}{{end}}" class="{{if .Active}}on{{end}}" role="tab" id="tab-{{.Key}}" aria-selected="{{if .Active}}true{{else}}false{{end}}"{{if .Active}} aria-controls="tabpanel-{{.Key}}"{{end}}>{{icon .Icon}}{{.Label}}{{if .HasCount}} <span class="pill">{{.Count}}</span>{{end}}</a>
   {{end}}
 </div>
 
@@ -40,7 +46,7 @@
      one tab's markup into another's (the Interactions panel is data-live-skip,
      which a morph would otherwise keep whole). */}}
 {{if eq .ActiveTab "overview"}}
-<div class="tabpanel on" data-panel="overview" id="tabpanel-overview">
+<div class="tabpanel on" data-panel="overview" id="tabpanel-overview" role="tabpanel" aria-labelledby="tab-overview">
   <div class="metricbar">
     <div class="m"><div class="k">Active memories</div><div class="v">{{.Metrics.Memories}}</div></div>
     <div class="m"><div class="k">Sessions</div><div class="v">{{.Metrics.Sessions}}{{if .Metrics.Live}} <small>&middot; {{.Metrics.Live}} live</small>{{end}}</div></div>
@@ -124,12 +130,17 @@
      morph never clobbers the client-owned fragment inside it. A captured plan
      with no steps yet is a card too, with its status and Approve. */}}
 {{if eq .ActiveTab "tasks"}}
-<div class="tabpanel on" data-panel="tasks" id="tabpanel-tasks">{{with .CameFrom}}{{template "came-from" (.Bar "tasks")}}{{end}}
+<div class="tabpanel on" data-panel="tasks" id="tabpanel-tasks" role="tabpanel" aria-labelledby="tab-tasks">{{with .CameFrom}}{{template "came-from" (.Bar "tasks")}}{{end}}
   {{$proj := .Slug}}
   {{/* The ?notice= flash an owner action redirects back with is rendered once,
-       by the shared layout banner. */}}
+       by the shared layout banner.
+
+       The tab reads as an outline: Plans (a heading for a screen reader
+       alone, since the cards need no title above them on screen), each
+       plan's card under it (an h3, plan_shared.html), then Off-plan tasks
+       and its groups. The page used to have its h1 and nothing below it. */}}
   {{- template "project-since" ($.Since.Project .Slug)}}
-  {{if .CameFromOn}}{{template "came-from-tasks" .}}{{else}}{{range .Plans}}{{template "plan-card" .}}
+  {{if .CameFromOn}}{{template "came-from-tasks" .}}{{else}}{{if .Plans}}<h2 class="sr-only">Plans</h2>{{end}}{{range .Plans}}{{template "plan-card" .}}
   {{else}}<div class="empty">No active plans in {{.Slug}}</div>{{end}}
 
   {{if .DonePlans}}
@@ -147,12 +158,12 @@
   {{with .OffPlan}}
   <div class="plan-card offplan-card" id="offplan">
     <div class="plan-head">
-      {{icon "list-checks"}}<span class="nm">Off-plan tasks</span>
+      {{icon "list-checks"}}<h2 class="nm">Off-plan tasks</h2>
       <span class="prog" data-open-tally>{{.Total}} open: {{.InPlans}} in plans, {{.Open}} off-plan</span>
     </div>
     {{range .Groups}}
     <div class="offplan-group" id="offplan-{{.Key}}" data-group="{{.Key}}">
-      <div class="offplan-hd" title="{{.Hint}}">{{.Label}} <span class="n">{{len .Rows}}</span>{{with .Note}}<span class="offplan-note">{{.}}</span>{{end}}</div>
+      <h3 class="offplan-hd" title="{{.Hint}}">{{.Label}} <span class="n">{{len .Rows}}</span>{{with .Note}}<span class="offplan-note">{{.}}</span>{{end}}</h3>
       {{range .Rows}}{{template "plan-step" .}}{{end}}
     </div>
     {{else}}<div class="empty">No open off-plan tasks</div>{{end}}
@@ -168,7 +179,7 @@
 {{end}}
 
 {{if eq .ActiveTab "sessions"}}
-<div class="tabpanel on" data-panel="sessions" id="tabpanel-sessions">
+<div class="tabpanel on" data-panel="sessions" id="tabpanel-sessions" role="tabpanel" aria-labelledby="tab-sessions">
   <div class="card">
     {{with .SessionTally}}<h2>Sessions <span class="h2-meta" data-session-tally>{{.Live}} live{{if .Idle}} &middot; {{.Idle}} idle{{end}} &middot; {{.Completed}} completed &middot; {{.Expired}} expired</span></h2>{{end}}
     {{if .Sessions}}
@@ -184,7 +195,7 @@
 {{end}}
 
 {{if eq .ActiveTab "memories"}}
-<div class="tabpanel on" data-panel="memories" id="tabpanel-memories">{{with .CameFrom}}{{template "came-from" (.Bar "memories")}}{{end}}
+<div class="tabpanel on" data-panel="memories" id="tabpanel-memories" role="tabpanel" aria-labelledby="tab-memories">{{with .CameFrom}}{{template "came-from" (.Bar "memories")}}{{end}}
   <div class="table-wrap">
     <table>
       <thead><tr><th>Name</th><th>Kind</th><th>Lineage</th><th class="num">Reached</th><th class="num">Read</th><th>Updated</th></tr></thead>
@@ -205,7 +216,7 @@
 {{end}}
 
 {{if eq .ActiveTab "notes"}}
-<div class="tabpanel on" data-panel="notes" id="tabpanel-notes">{{with .CameFrom}}{{template "came-from" (.Bar "notes")}}{{end}}
+<div class="tabpanel on" data-panel="notes" id="tabpanel-notes" role="tabpanel" aria-labelledby="tab-notes">{{with .CameFrom}}{{template "came-from" (.Bar "notes")}}{{end}}
   <div class="table-wrap">
     <table>
       <thead><tr><th>Title</th><th>Tags</th><th>Updated</th></tr></thead>
@@ -226,7 +237,7 @@
      screen is the live surface; this panel stays a snapshot of when the tab
      was opened. */}}
 {{if eq .ActiveTab "interactions"}}
-<div class="tabpanel on" data-panel="interactions" id="tabpanel-interactions" data-live-skip>
+<div class="tabpanel on" data-panel="interactions" id="tabpanel-interactions" role="tabpanel" aria-labelledby="tab-interactions" data-live-skip>
   {{if .Interactions}}
   <div class="ix-volume empty" id="ix-pvol" data-vol="{{.IxVolumeJSON}}" aria-hidden="true"></div>
   <div class="ix-controls">
@@ -267,7 +278,7 @@
 {{end}}
 
 {{if eq .ActiveTab "context"}}
-<div class="tabpanel on" data-panel="context" id="tabpanel-context">
+<div class="tabpanel on" data-panel="context" id="tabpanel-context" role="tabpanel" aria-labelledby="tab-context">
   {{template "context-map" .Context}}
 </div>
 {{end}}
@@ -351,6 +362,27 @@
 {{define "scripts"}}
 <script>
 {{template "plan-steps-js"}}
+{{/* The tab bar's keys. Its tabs are links, so Tab and Enter already work;
+     a tablist also moves between its tabs with Left and Right (Home and End
+     for the ends), and opens the one in focus with Space. Focus moves alone:
+     a tab is opened by Enter, Space or a click, never by walking past it,
+     since opening one fetches it. Delegated, so a morph changes nothing. */ -}}
+(function () {
+  document.addEventListener('keydown', function (e) {
+    var tab = e.target.closest ? e.target.closest('#tabs [role="tab"]') : null;
+    if (!tab || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+    var tabs = Array.prototype.slice.call(tab.parentNode.querySelectorAll('[role="tab"]'));
+    var at = tabs.indexOf(tab), to = null;
+    if (e.key === ' ') { e.preventDefault(); tab.click(); return; }
+    if (e.key === 'ArrowRight') to = tabs[(at + 1) % tabs.length];
+    else if (e.key === 'ArrowLeft') to = tabs[(at + tabs.length - 1) % tabs.length];
+    else if (e.key === 'Home') to = tabs[0];
+    else if (e.key === 'End') to = tabs[tabs.length - 1];
+    if (!to) return;
+    e.preventDefault();
+    to.focus();
+  });
+})();
 (function () {
   /* Interactions tab: the shared IX module auto-formats the server-rendered
      request/response bodies (enhance) on load and after each in-place morph;

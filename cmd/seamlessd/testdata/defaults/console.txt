@@ -14,7 +14,7 @@
 <script>
 
 
-(function(){var d=document.documentElement;d.classList.add('js');try{if(!sessionStorage.getItem('seamless-arrived')){sessionStorage.setItem('seamless-arrived','1');d.classList.add('reveal');}}catch(e){}try{var t=localStorage.getItem('seamless-theme');if(t==='dark'||t==='light')d.setAttribute('data-theme',t);if(localStorage.getItem('seamless-sidebar')==='collapsed')d.setAttribute('data-sidebar','collapsed');if(localStorage.getItem('seamless-sky')==='folded')d.setAttribute('data-sky','folded');}catch(e){}})();
+(function(){var d=document.documentElement;d.classList.add('js');var s=null;try{if(!sessionStorage.getItem('seamless-arrived')){sessionStorage.setItem('seamless-arrived','1');d.classList.add('reveal');}}catch(e){}try{var t=localStorage.getItem('seamless-theme');if(t==='dark'||t==='light')d.setAttribute('data-theme',t);s=localStorage.getItem('seamless-sidebar');if(localStorage.getItem('seamless-sky')==='folded')d.setAttribute('data-sky','folded');}catch(e){}if(s==='collapsed'||(s!=='expanded'&&window.matchMedia&&matchMedia('(min-width: 721px) and (max-width: 1100px)').matches))d.setAttribute('data-sidebar','collapsed');})();
 </script>
 
 <script type="speculationrules">
@@ -43,7 +43,7 @@
     <nav class="nav" aria-label="Sections" data-scopes="memories notes tasks plans projects sessions">
       <div class="nav-scroll">
         <div class="nav-sec">Live</div>
-        <a href="/console/" data-key="o" data-tip="Overview" class="active"><svg class="ico ico-layout-dashboard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg><span class="nav-label">Overview</span></a>
+        <a href="/console/" data-key="o" data-tip="Overview" class="active" aria-current="page"><svg class="ico ico-layout-dashboard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg><span class="nav-label">Overview</span></a>
         <a href="/console/mishaps" data-key="f" data-tip="Mishaps" class=""><svg class="ico ico-triangle-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><span class="nav-label">Mishaps</span><span class="count" data-badge="tend" title="Mishaps reported since you last marked them reviewed">1</span></a>
         <div class="nav-sec">Work</div>
         <a href="/console/projects" data-key="w" data-tip="Projects" class=""><svg class="ico ico-table-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9M9 21H5a2 2 0 0 1-2-2V9m0 0h18"/></svg><span class="nav-label">Projects</span></a>
@@ -93,6 +93,8 @@
   <div class="read-panel-body" id="read-panel-body"></div>
 </section>
 <div class="nav-progress" aria-hidden="true"></div>
+
+<div class="sr-only" id="live-say" role="status" aria-live="polite"></div>
 <button id="live-pill" type="button" hidden>new activity &middot; refresh</button>
 <div id="live-toast" role="status" aria-live="polite" hidden></div>
 
@@ -679,6 +681,7 @@
 ==== /console/ main ====
   <main class="main" id="main" tabindex="-1">
     
+    <div id="banner-slot">
     
     
     
@@ -686,6 +689,8 @@
     
     
     
+    
+    </div>
     
     <div id="flash-slot"></div>
     
@@ -753,10 +758,10 @@
   
   
   <section class="ov2-attn" id="needs" aria-label="Needs you">
-    <header class="ov2-attn-head">
+    <h2 class="ov2-attn-head">
       <span class="ov2-attn-label">Needs you</span>
       <span class="ov2-attn-lane">Nothing waits on you</span>
-    </header>
+    </h2>
     <div class="ov2-attn-head ov2-attn-lane-head"><span class="ov2-attn-lane">To tend</span><span class="ov2-attn-note">not counted</span></div>
     <div class="ov2-attn-lines" data-need-lane="tend">
       <div class="ov2-attn-line" id="need-mishaps" data-sev="danger" data-need="mishaps"><a class="ov2-attn-main" href="/console/mishaps">
@@ -1029,6 +1034,8 @@
   <div class="read-panel-body" id="read-panel-body"></div>
 </section>
 <div class="nav-progress" aria-hidden="true"></div>
+
+<div class="sr-only" id="live-say" role="status" aria-live="polite"></div>
 <button id="live-pill" type="button" hidden>new activity &middot; refresh</button>
 <div id="live-toast" role="status" aria-live="polite" hidden></div>
 
@@ -1644,6 +1651,7 @@
 ==== /console/projects main ====
   <main class="main" id="main" tabindex="-1">
     
+    <div id="banner-slot">
     
     
     
@@ -1651,6 +1659,8 @@
     
     
     
+    
+    </div>
     
     <div id="flash-slot"></div>
     
@@ -1896,6 +1906,8 @@
   <div class="read-panel-body" id="read-panel-body"></div>
 </section>
 <div class="nav-progress" aria-hidden="true"></div>
+
+<div class="sr-only" id="live-say" role="status" aria-live="polite"></div>
 <button id="live-pill" type="button" hidden>new activity &middot; refresh</button>
 <div id="live-toast" role="status" aria-live="polite" hidden></div>
 
@@ -2522,6 +2534,7 @@
 ==== /console/projects/example-open-alpha main ====
   <main class="main" id="main" tabindex="-1">
     
+    <div id="banner-slot">
     
     
     
@@ -2529,6 +2542,8 @@
     
     
     
+    
+    </div>
     
     <div id="flash-slot"></div>
     
@@ -2558,17 +2573,17 @@
 </div>
 
 
-<div class="tabs" id="tabs" data-seam-query>
+<div class="tabs" id="tabs" data-seam-query role="tablist" aria-label="Project">
   
-  <a data-tab="tasks" href="?tab=tasks" class="on"><svg class="ico ico-list-checks" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg>Plans &amp; tasks <span class="pill">3</span></a>
+  <a data-tab="tasks" href="?tab=tasks" class="on" role="tab" id="tab-tasks" aria-selected="true" aria-controls="tabpanel-tasks"><svg class="ico ico-list-checks" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg>Plans &amp; tasks <span class="pill">3</span></a>
   
-  <a data-tab="overview" href="?tab=overview" class=""><svg class="ico ico-gauge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg>Overview</a>
+  <a data-tab="overview" href="?tab=overview" class="" role="tab" id="tab-overview" aria-selected="false"><svg class="ico ico-gauge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg>Overview</a>
   
-  <a data-tab="sessions" href="?tab=sessions" class=""><svg class="ico ico-terminal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>Sessions <span class="pill">2</span></a>
+  <a data-tab="sessions" href="?tab=sessions" class="" role="tab" id="tab-sessions" aria-selected="false"><svg class="ico ico-terminal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>Sessions <span class="pill">2</span></a>
   
-  <a data-tab="memories" href="?tab=memories" class=""><svg class="ico ico-brain" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/><path d="M15 13a4.5 4.5 0 0 1-3-4 4.5 4.5 0 0 1-3 4"/></svg>Memories <span class="pill">3</span></a>
+  <a data-tab="memories" href="?tab=memories" class="" role="tab" id="tab-memories" aria-selected="false"><svg class="ico ico-brain" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/><path d="M15 13a4.5 4.5 0 0 1-3-4 4.5 4.5 0 0 1-3 4"/></svg>Memories <span class="pill">3</span></a>
   
-  <a data-tab="notes" href="?tab=notes" class=""><svg class="ico ico-file-text" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>Notes <span class="pill">2</span></a>
+  <a data-tab="notes" href="?tab=notes" class="" role="tab" id="tab-notes" aria-selected="false"><svg class="ico ico-file-text" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>Notes <span class="pill">2</span></a>
   
 </div>
 
@@ -2577,13 +2592,13 @@
 
 
 
-<div class="tabpanel on" data-panel="tasks" id="tabpanel-tasks">
+<div class="tabpanel on" data-panel="tasks" id="tabpanel-tasks" role="tabpanel" aria-labelledby="tab-tasks">
   
   
-  
+  <h2 class="sr-only">Plans</h2>
 <div class="plan-card" id="plan-example-deploy-plan">
   <div class="plan-head">
-    <svg class="ico ico-git-merge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/></svg><a class="nm titled" href="/console/plans/example-deploy-plan?project=example-open-alpha">Example deploy plan</a>
+    <svg class="ico ico-git-merge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/></svg><h3><a class="nm titled" href="/console/plans/example-deploy-plan?project=example-open-alpha">Example deploy plan</a></h3>
     <span class="plan-slug" title="The plan's tag, the form an agent takes: copy it">plan:example-deploy-plan<button type="button" class="copy-btn" data-copy="plan:example-deploy-plan" aria-label="Copy" title="Copy"><svg class="ico ico-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><svg class="ico ico-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></span>
     <span class="kind ok" data-plan-status="approved">approved</span>
     
@@ -2645,7 +2660,7 @@
   
 <div class="plan-card" id="plan-example-rollout">
   <div class="plan-head">
-    <svg class="ico ico-git-merge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/></svg><a class="nm titled" href="/console/plans/example-rollout?project=example-open-alpha">Example rollout narrative</a>
+    <svg class="ico ico-git-merge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/></svg><h3><a class="nm titled" href="/console/plans/example-rollout?project=example-open-alpha">Example rollout narrative</a></h3>
     <span class="plan-slug" title="The plan's tag, the form an agent takes: copy it">plan:example-rollout<button type="button" class="copy-btn" data-copy="plan:example-rollout" aria-label="Copy" title="Copy"><svg class="ico ico-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><svg class="ico ico-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></span>
     
     
@@ -2712,12 +2727,12 @@
   
   <div class="plan-card offplan-card" id="offplan">
     <div class="plan-head">
-      <svg class="ico ico-list-checks" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg><span class="nm">Off-plan tasks</span>
+      <svg class="ico ico-list-checks" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg><h2 class="nm">Off-plan tasks</h2>
       <span class="prog" data-open-tally>3 open: 2 in plans, 1 off-plan</span>
     </div>
     
     <div class="offplan-group" id="offplan-ready" data-group="ready">
-      <div class="offplan-hd" title="Nothing unfinished before it and no gate waiting: an agent can claim it now.">Ready <span class="n">1</span></div>
+      <h3 class="offplan-hd" title="Nothing unfinished before it and no gate waiting: an agent can claim it now.">Ready <span class="n">1</span></h3>
       
 <details class="step open ready" id="<id:10>">
   <summary class="step-row">
@@ -2806,6 +2821,8 @@
   <div class="read-panel-body" id="read-panel-body"></div>
 </section>
 <div class="nav-progress" aria-hidden="true"></div>
+
+<div class="sr-only" id="live-say" role="status" aria-live="polite"></div>
 <button id="live-pill" type="button" hidden>new activity &middot; refresh</button>
 <div id="live-toast" role="status" aria-live="polite" hidden></div>
 
@@ -3537,6 +3554,22 @@
 })();
 
 (function () {
+  document.addEventListener('keydown', function (e) {
+    var tab = e.target.closest ? e.target.closest('#tabs [role="tab"]') : null;
+    if (!tab || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+    var tabs = Array.prototype.slice.call(tab.parentNode.querySelectorAll('[role="tab"]'));
+    var at = tabs.indexOf(tab), to = null;
+    if (e.key === ' ') { e.preventDefault(); tab.click(); return; }
+    if (e.key === 'ArrowRight') to = tabs[(at + 1) % tabs.length];
+    else if (e.key === 'ArrowLeft') to = tabs[(at + tabs.length - 1) % tabs.length];
+    else if (e.key === 'Home') to = tabs[0];
+    else if (e.key === 'End') to = tabs[tabs.length - 1];
+    if (!to) return;
+    e.preventDefault();
+    to.focus();
+  });
+})();
+(function () {
   
 
   if (!window.IX) return;
@@ -3561,6 +3594,7 @@
 ==== /console/projects/example-confidential main ====
   <main class="main" id="main" tabindex="-1">
     
+    <div id="banner-slot">
     
     
     
@@ -3568,6 +3602,8 @@
     
     
     
+    
+    </div>
     
     <div id="flash-slot"></div>
     
@@ -3597,17 +3633,17 @@
 </div>
 
 
-<div class="tabs" id="tabs" data-seam-query>
+<div class="tabs" id="tabs" data-seam-query role="tablist" aria-label="Project">
   
-  <a data-tab="tasks" href="?tab=tasks" class="on"><svg class="ico ico-list-checks" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg>Plans &amp; tasks <span class="pill">2</span></a>
+  <a data-tab="tasks" href="?tab=tasks" class="on" role="tab" id="tab-tasks" aria-selected="true" aria-controls="tabpanel-tasks"><svg class="ico ico-list-checks" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg>Plans &amp; tasks <span class="pill">2</span></a>
   
-  <a data-tab="overview" href="?tab=overview" class=""><svg class="ico ico-gauge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg>Overview</a>
+  <a data-tab="overview" href="?tab=overview" class="" role="tab" id="tab-overview" aria-selected="false"><svg class="ico ico-gauge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg>Overview</a>
   
-  <a data-tab="sessions" href="?tab=sessions" class=""><svg class="ico ico-terminal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>Sessions <span class="pill">2</span></a>
+  <a data-tab="sessions" href="?tab=sessions" class="" role="tab" id="tab-sessions" aria-selected="false"><svg class="ico ico-terminal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>Sessions <span class="pill">2</span></a>
   
-  <a data-tab="memories" href="?tab=memories" class=""><svg class="ico ico-brain" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/><path d="M15 13a4.5 4.5 0 0 1-3-4 4.5 4.5 0 0 1-3 4"/></svg>Memories <span class="pill">1</span></a>
+  <a data-tab="memories" href="?tab=memories" class="" role="tab" id="tab-memories" aria-selected="false"><svg class="ico ico-brain" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/><path d="M15 13a4.5 4.5 0 0 1-3-4 4.5 4.5 0 0 1-3 4"/></svg>Memories <span class="pill">1</span></a>
   
-  <a data-tab="notes" href="?tab=notes" class=""><svg class="ico ico-file-text" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>Notes <span class="pill">1</span></a>
+  <a data-tab="notes" href="?tab=notes" class="" role="tab" id="tab-notes" aria-selected="false"><svg class="ico ico-file-text" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>Notes <span class="pill">1</span></a>
   
 </div>
 
@@ -3616,7 +3652,7 @@
 
 
 
-<div class="tabpanel on" data-panel="tasks" id="tabpanel-tasks">
+<div class="tabpanel on" data-panel="tasks" id="tabpanel-tasks" role="tabpanel" aria-labelledby="tab-tasks">
   
   
   <div class="empty">No active plans in example-confidential</div>
@@ -3627,12 +3663,12 @@
   
   <div class="plan-card offplan-card" id="offplan">
     <div class="plan-head">
-      <svg class="ico ico-list-checks" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg><span class="nm">Off-plan tasks</span>
+      <svg class="ico ico-list-checks" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg><h2 class="nm">Off-plan tasks</h2>
       <span class="prog" data-open-tally>2 open: 0 in plans, 2 off-plan</span>
     </div>
     
     <div class="offplan-group" id="offplan-ready" data-group="ready">
-      <div class="offplan-hd" title="Nothing unfinished before it and no gate waiting: an agent can claim it now.">Ready <span class="n">2</span></div>
+      <h3 class="offplan-hd" title="Nothing unfinished before it and no gate waiting: an agent can claim it now.">Ready <span class="n">2</span></h3>
       
 <details class="step open ready" id="<id:23>">
   <summary class="step-row">
@@ -3705,6 +3741,7 @@
 ==== /console/projects/example-sealed main ====
   <main class="main" id="main" tabindex="-1">
     
+    <div id="banner-slot">
     
     
     
@@ -3712,6 +3749,8 @@
     
     
     
+    
+    </div>
     
     <div id="flash-slot"></div>
     
@@ -3741,17 +3780,17 @@
 </div>
 
 
-<div class="tabs" id="tabs" data-seam-query>
+<div class="tabs" id="tabs" data-seam-query role="tablist" aria-label="Project">
   
-  <a data-tab="tasks" href="?tab=tasks" class="on"><svg class="ico ico-list-checks" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg>Plans &amp; tasks <span class="pill">0</span></a>
+  <a data-tab="tasks" href="?tab=tasks" class="on" role="tab" id="tab-tasks" aria-selected="true" aria-controls="tabpanel-tasks"><svg class="ico ico-list-checks" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg>Plans &amp; tasks <span class="pill">0</span></a>
   
-  <a data-tab="overview" href="?tab=overview" class=""><svg class="ico ico-gauge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg>Overview</a>
+  <a data-tab="overview" href="?tab=overview" class="" role="tab" id="tab-overview" aria-selected="false"><svg class="ico ico-gauge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg>Overview</a>
   
-  <a data-tab="sessions" href="?tab=sessions" class=""><svg class="ico ico-terminal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>Sessions <span class="pill">1</span></a>
+  <a data-tab="sessions" href="?tab=sessions" class="" role="tab" id="tab-sessions" aria-selected="false"><svg class="ico ico-terminal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>Sessions <span class="pill">1</span></a>
   
-  <a data-tab="memories" href="?tab=memories" class=""><svg class="ico ico-brain" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/><path d="M15 13a4.5 4.5 0 0 1-3-4 4.5 4.5 0 0 1-3 4"/></svg>Memories <span class="pill">1</span></a>
+  <a data-tab="memories" href="?tab=memories" class="" role="tab" id="tab-memories" aria-selected="false"><svg class="ico ico-brain" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/><path d="M15 13a4.5 4.5 0 0 1-3-4 4.5 4.5 0 0 1-3 4"/></svg>Memories <span class="pill">1</span></a>
   
-  <a data-tab="notes" href="?tab=notes" class=""><svg class="ico ico-file-text" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>Notes <span class="pill">0</span></a>
+  <a data-tab="notes" href="?tab=notes" class="" role="tab" id="tab-notes" aria-selected="false"><svg class="ico ico-file-text" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>Notes <span class="pill">0</span></a>
   
 </div>
 
@@ -3760,7 +3799,7 @@
 
 
 
-<div class="tabpanel on" data-panel="tasks" id="tabpanel-tasks">
+<div class="tabpanel on" data-panel="tasks" id="tabpanel-tasks" role="tabpanel" aria-labelledby="tab-tasks">
   
   
   <div class="empty">No active plans in example-sealed</div>
@@ -3771,7 +3810,7 @@
   
   <div class="plan-card offplan-card" id="offplan">
     <div class="plan-head">
-      <svg class="ico ico-list-checks" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg><span class="nm">Off-plan tasks</span>
+      <svg class="ico ico-list-checks" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg><h2 class="nm">Off-plan tasks</h2>
       <span class="prog" data-open-tally>0 open: 0 in plans, 0 off-plan</span>
     </div>
     <div class="empty">No open off-plan tasks</div>
@@ -3800,6 +3839,7 @@
 ==== /console/memories main ====
   <main class="main" id="main" tabindex="-1" data-live-quiet="sessions tasks plans notes board locks trials refused hookerr">
     
+    <div id="banner-slot">
     
     
     
@@ -3807,6 +3847,8 @@
     
     
     
+    
+    </div>
     
     <div id="flash-slot"></div>
     
@@ -3933,6 +3975,7 @@
 ==== /console/notes main ====
   <main class="main" id="main" tabindex="-1" data-live-quiet="sessions memories reads prompts board locks trials mishaps refused hookerr">
     
+    <div id="banner-slot">
     
     
     
@@ -3940,6 +3983,8 @@
     
     
     
+    
+    </div>
     
     <div id="flash-slot"></div>
     
@@ -4037,6 +4082,7 @@
 ==== /console/tasks main ====
   <main class="main" id="main" tabindex="-1" data-live-quiet="memories notes reads prompts board trials gardener mishaps screened refused hookerr">
     
+    <div id="banner-slot">
     
     
     
@@ -4044,6 +4090,8 @@
     
     
     
+    
+    </div>
     
     <div id="flash-slot"></div>
     
@@ -4181,6 +4229,7 @@
 ==== /console/sessions main ====
   <main class="main" id="main" tabindex="-1" data-live-quiet="reads stars board locks mishaps screened refused hookerr">
     
+    <div id="banner-slot">
     
     
     
@@ -4188,6 +4237,8 @@
     
     
     
+    
+    </div>
     
     <div id="flash-slot"></div>
     
@@ -4376,6 +4427,7 @@
 ==== /console/plans main ====
   <main class="main" id="main" tabindex="-1" data-live-quiet="memories reads prompts board trials mishaps screened refused hookerr">
     
+    <div id="banner-slot">
     
     
     
@@ -4383,6 +4435,8 @@
     
     
     
+    
+    </div>
     
     <div id="flash-slot"></div>
     
@@ -4442,7 +4496,7 @@
     
 <div class="plan-card" id="plan-example-open-alpha:example-deploy-plan" data-plan-state="ready">
   <div class="plan-head">
-    <svg class="ico ico-git-merge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/></svg><a class="nm titled" href="/console/plans/example-deploy-plan?project=example-open-alpha">Example deploy plan</a>
+    <svg class="ico ico-git-merge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/></svg><h3><a class="nm titled" href="/console/plans/example-deploy-plan?project=example-open-alpha">Example deploy plan</a></h3>
     <span class="plan-slug" title="The plan's tag, the form an agent takes: copy it">plan:example-deploy-plan<button type="button" class="copy-btn" data-copy="plan:example-deploy-plan" aria-label="Copy" title="Copy"><svg class="ico ico-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><svg class="ico ico-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></span><a class="plan-proj" href="/console/projects/example-open-alpha?tab=tasks#plan-example-deploy-plan" data-plan-project="example-open-alpha" title="Open example-open-alpha's Plans &amp; tasks at this plan"><svg class="ico ico-folder-tree" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2.5a1 1 0 0 1-.8-.4l-.9-1.2A1 1 0 0 0 15 3h-2a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1Z"/><path d="M20 21a1 1 0 0 0 1-1v-3a1 1 0 0 0-1-1h-2.9a1 1 0 0 1-.88-.55l-.42-.85a1 1 0 0 0-.92-.6H13a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1Z"/><path d="M3 5a2 2 0 0 0 2 2h3"/><path d="M3 3v13a2 2 0 0 0 2 2h3"/></svg>example-open-alpha</a><span class="plan-tok" title="Cumulative model tokens of the sessions attributed to this plan (whole-session totals: never sum them across plans)">tokens pending (1 unreported)</span>
     <span class="kind ok" data-plan-status="approved">approved</span>
     
@@ -4466,7 +4520,7 @@
 
 <div class="plan-card" id="plan-example-open-alpha:example-rollout" data-plan-state="ready">
   <div class="plan-head">
-    <svg class="ico ico-git-merge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/></svg><a class="nm titled" href="/console/plans/example-rollout?project=example-open-alpha">Example rollout narrative</a>
+    <svg class="ico ico-git-merge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/></svg><h3><a class="nm titled" href="/console/plans/example-rollout?project=example-open-alpha">Example rollout narrative</a></h3>
     <span class="plan-slug" title="The plan's tag, the form an agent takes: copy it">plan:example-rollout<button type="button" class="copy-btn" data-copy="plan:example-rollout" aria-label="Copy" title="Copy"><svg class="ico ico-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><svg class="ico ico-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></span><a class="plan-proj" href="/console/projects/example-open-alpha?tab=tasks#plan-example-rollout" data-plan-project="example-open-alpha" title="Open example-open-alpha's Plans &amp; tasks at this plan"><svg class="ico ico-folder-tree" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2.5a1 1 0 0 1-.8-.4l-.9-1.2A1 1 0 0 0 15 3h-2a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1Z"/><path d="M20 21a1 1 0 0 0 1-1v-3a1 1 0 0 0-1-1h-2.9a1 1 0 0 1-.88-.55l-.42-.85a1 1 0 0 0-.92-.6H13a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1Z"/><path d="M3 5a2 2 0 0 0 2 2h3"/><path d="M3 3v13a2 2 0 0 0 2 2h3"/></svg>example-open-alpha</a><span class="plan-tok" title="Cumulative model tokens of the sessions attributed to this plan (whole-session totals: never sum them across plans)">tokens pending (1 unreported)</span>
     
     
@@ -4515,6 +4569,8 @@
   <div class="read-panel-body" id="read-panel-body"></div>
 </section>
 <div class="nav-progress" aria-hidden="true"></div>
+
+<div class="sr-only" id="live-say" role="status" aria-live="polite"></div>
 <button id="live-pill" type="button" hidden>new activity &middot; refresh</button>
 <div id="live-toast" role="status" aria-live="polite" hidden></div>
 
@@ -5255,6 +5311,7 @@
 ==== /console/held main ====
   <main class="main" id="main" tabindex="-1">
     
+    <div id="banner-slot">
     
     
     
@@ -5262,6 +5319,8 @@
     
     
     
+    
+    </div>
     
     <div id="flash-slot"></div>
     
@@ -5285,6 +5344,7 @@
 ==== /console/gardener main ====
   <main class="main" id="main" tabindex="-1">
     
+    <div id="banner-slot">
     
     
     
@@ -5292,6 +5352,8 @@
     
     
     
+    
+    </div>
     
     <div id="flash-slot"></div>
     
@@ -5370,6 +5432,8 @@
   <div class="read-panel-body" id="read-panel-body"></div>
 </section>
 <div class="nav-progress" aria-hidden="true"></div>
+
+<div class="sr-only" id="live-say" role="status" aria-live="polite"></div>
 <button id="live-pill" type="button" hidden>new activity &middot; refresh</button>
 <div id="live-toast" role="status" aria-live="polite" hidden></div>
 
@@ -6009,6 +6073,7 @@ window.SEAM_NO_BUILD_RELOAD = true;
 ==== /console/settings main ====
   <main class="main" id="main" tabindex="-1">
     
+    <div id="banner-slot">
     
     
     
@@ -6016,6 +6081,8 @@ window.SEAM_NO_BUILD_RELOAD = true;
     
     
     
+    
+    </div>
     
     <div id="flash-slot"></div>
     
@@ -6528,6 +6595,8 @@ window.SEAM_NO_LIVE_REFRESH = true;
   <div class="read-panel-body" id="read-panel-body"></div>
 </section>
 <div class="nav-progress" aria-hidden="true"></div>
+
+<div class="sr-only" id="live-say" role="status" aria-live="polite"></div>
 <button id="live-pill" type="button" hidden>new activity &middot; refresh</button>
 <div id="live-toast" role="status" aria-live="polite" hidden></div>
 
@@ -7117,6 +7186,7 @@ window.SEAM_NO_LIVE_REFRESH = true;
 ==== /console/search?q=example+deploy main ====
   <main class="main" id="main" tabindex="-1">
     
+    <div id="banner-slot">
     
     
     
@@ -7124,6 +7194,8 @@ window.SEAM_NO_LIVE_REFRESH = true;
     
     
     
+    
+    </div>
     
     <div id="flash-slot"></div>
     
@@ -7497,13 +7569,15 @@ Wave one is the staging ... </div>
 ==== /console/trials main ====
   <main class="main" id="main" tabindex="-1" data-live-quiet="tasks plans memories notes reads prompts board locks gardener mishaps screened refused hookerr">
     
+    <div id="banner-slot">
     
     
     
     
     
     
-    <div class="section notice level-banner" role="note" data-level-banner="trials">
+    
+    <div class="section notice level-banner" id="level-banner" role="note" data-level-banner="trials">
       <p class="level-banner-copy"><svg class="ico ico-eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg><span><strong>Trials</strong> is a Standard screen. You are in Basic: it works, it just is not in your sidebar.</span></p>
       <div class="level-banner-acts">
         <form method="post" action="/console/settings/level">
@@ -7513,6 +7587,7 @@ Wave one is the staging ... </div>
         </form>
         <button class="btn small" type="button" data-level-banner-dismiss>Got it</button>
       </div>
+    </div>
     </div>
     
     <div id="flash-slot"></div>
@@ -7632,13 +7707,15 @@ Wave one is the staging ... </div>
 ==== /console/labs main ====
   <main class="main" id="main" tabindex="-1" data-live-quiet="sessions tasks plans memories notes reads prompts stars board locks gardener mishaps screened refused hookerr">
     
+    <div id="banner-slot">
     
     
     
     
     
     
-    <div class="section notice level-banner" role="note" data-level-banner="labs">
+    
+    <div class="section notice level-banner" id="level-banner" role="note" data-level-banner="labs">
       <p class="level-banner-copy"><svg class="ico ico-eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg><span><strong>Labs</strong> is a Standard screen. You are in Basic: it works, it just is not in your sidebar.</span></p>
       <div class="level-banner-acts">
         <form method="post" action="/console/settings/level">
@@ -7648,6 +7725,7 @@ Wave one is the staging ... </div>
         </form>
         <button class="btn small" type="button" data-level-banner-dismiss>Got it</button>
       </div>
+    </div>
     </div>
     
     <div id="flash-slot"></div>
@@ -7737,13 +7815,15 @@ Wave one is the staging ... </div>
 ==== /console/retrieval main ====
   <main class="main" id="main" tabindex="-1" data-live-quiet="tasks plans stars board locks mishaps screened refused hookerr">
     
+    <div id="banner-slot">
     
     
     
     
     
     
-    <div class="section notice level-banner" role="note" data-level-banner="retrieval">
+    
+    <div class="section notice level-banner" id="level-banner" role="note" data-level-banner="retrieval">
       <p class="level-banner-copy"><svg class="ico ico-eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg><span><strong>Retrieval</strong> is an Advanced screen. You are in Basic: it works, it just is not in your sidebar.</span></p>
       <div class="level-banner-acts">
         <form method="post" action="/console/settings/level">
@@ -7753,6 +7833,7 @@ Wave one is the staging ... </div>
         </form>
         <button class="btn small" type="button" data-level-banner-dismiss>Got it</button>
       </div>
+    </div>
     </div>
     
     <div id="flash-slot"></div>
@@ -8099,13 +8180,15 @@ Wave one is the staging ... </div>
 ==== /console/context main ====
   <main class="main" id="main" tabindex="-1">
     
+    <div id="banner-slot">
     
     
     
     
     
     
-    <div class="section notice level-banner" role="note" data-level-banner="context">
+    
+    <div class="section notice level-banner" id="level-banner" role="note" data-level-banner="context">
       <p class="level-banner-copy"><svg class="ico ico-eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg><span><strong>Context</strong> is an Advanced screen. You are in Basic: it works, it just is not in your sidebar.</span></p>
       <div class="level-banner-acts">
         <form method="post" action="/console/settings/level">
@@ -8115,6 +8198,7 @@ Wave one is the staging ... </div>
         </form>
         <button class="btn small" type="button" data-level-banner-dismiss>Got it</button>
       </div>
+    </div>
     </div>
     
     <div id="flash-slot"></div>

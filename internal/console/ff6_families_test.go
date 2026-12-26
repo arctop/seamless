@@ -690,7 +690,7 @@ func TestFF6Families_SidebarScreen(t *testing.T) {
 	for _, path := range []string{"/console/families",
 		ffPreviewPath(url.Values{"kind": {"fence"}, "level": {"confidential"}, "members": {ffAlpha}})} {
 		nav := sbNav(t, sbPage(t, mux, path))
-		require.Contains(t, nav, link+`active">`, path)
+		require.Contains(t, nav, link+`active" aria-current="page">`, path)
 		require.NotRegexp(t, `<a href="/console/projects"[^>]*class="[^"]*active`, nav, path)
 	}
 	require.Contains(t, sbNav(t, sbPage(t, mux, "/console/")), link+`">`, "offered, and not lit, on another screen")
@@ -706,7 +706,7 @@ func TestFF6Families_SidebarScreen(t *testing.T) {
 	for _, lvl := range []string{"standard", "advanced"} {
 		_, plain := newConsoleLevel(t, config.Features{}, lvl)
 		require.Contains(t, sbNav(t, sbPage(t, plain, "/console/")), link, "%s: the open families' screen", lvl)
-		require.Contains(t, sbNav(t, sbPage(t, plain, "/console/families")), link+`active">`, lvl)
+		require.Contains(t, sbNav(t, sbPage(t, plain, "/console/families")), link+`active" aria-current="page">`, lvl)
 	}
 }
 

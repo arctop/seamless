@@ -343,6 +343,9 @@ type navEntry struct {
 	Shown bool
 	// LinkClass is the link's full class attribute value.
 	LinkClass string
+	// Current says this link is the page shown: the layout draws
+	// aria-current="page" on it, beside the active class.
+	Current bool
 }
 
 // waiting reports a queue with something in it: something an agent or a
@@ -392,7 +395,7 @@ func navGroups(visible []screen, active string, counts navCounts) navSections {
 			}
 			class += "active"
 		}
-		entry := navEntry{screen: sc, LinkClass: class}
+		entry := navEntry{screen: sc, LinkClass: class, Current: sc.ID == active}
 		if sc.Badge != "" {
 			entry.Count, _ = counts.count(sc.Badge)
 			entry.Shown = sc.BadgeKind == badgePulse || entry.Count > 0

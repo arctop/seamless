@@ -110,10 +110,10 @@
   {{if .Attention}}
   <section class="ov2-attn" id="needs" aria-label="Needs you">
     {{- $strip := .Needs}}
-    <header class="ov2-attn-head">
+    <h2 class="ov2-attn-head">
       <span class="ov2-attn-label">Needs you{{if .NeedsTotal}}<strong title="{{.NeedsTip}}">{{compactNum .NeedsTotal}}</strong>{{end}}</span>
       <span class="ov2-attn-lane">{{if $strip.Waiting}}Waiting on you{{else}}Nothing waits on you{{end}}</span>
-    </header>
+    </h2>
     {{- with $strip.Waiting}}
     <div class="ov2-attn-waiting" data-need-lane="waiting">
       {{- range $card := .}}
@@ -306,7 +306,7 @@
       {{else}}<div class="ov2-panel-empty">{{icon "folder-tree"}}<span>No project activity yet. Projects appear as agents begin working.</span></div>{{end}}
     </section>
 
-    <aside class="ov2-rail">
+    <aside class="ov2-rail" aria-label="Knowledge">
       <section class="ov2-panel" aria-label="Reached agents most">
         <header class="ov2-panel-head"><h2>Reached agents most</h2></header>
         {{if .TopInjected}}

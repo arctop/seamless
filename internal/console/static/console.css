@@ -111,6 +111,18 @@
   --k-protocol:   #d03c4f;
   --k-stage:      #0b86c4;
   --k-refuted:    #7a7c8e;
+  /* ink variants: a kind's name as text takes these, never the hue (five of
+     the nine were under 4.5:1 on paper). Mixed toward --ink, so each follows
+     the theme and reads at 4.5:1 or more on every surface and on its chip. */
+  --k-gotcha-ink:     color-mix(in oklab, var(--k-gotcha) 74%, var(--ink));
+  --k-constraint-ink: color-mix(in oklab, var(--k-constraint) 74%, var(--ink));
+  --k-convention-ink: color-mix(in oklab, var(--k-convention) 74%, var(--ink));
+  --k-reference-ink:  color-mix(in oklab, var(--k-reference) 74%, var(--ink));
+  --k-decision-ink:   color-mix(in oklab, var(--k-decision) 74%, var(--ink));
+  --k-runbook-ink:    color-mix(in oklab, var(--k-runbook) 74%, var(--ink));
+  --k-protocol-ink:   color-mix(in oklab, var(--k-protocol) 74%, var(--ink));
+  --k-stage-ink:      color-mix(in oklab, var(--k-stage) 74%, var(--ink));
+  --k-refuted-ink:    color-mix(in oklab, var(--k-refuted) 74%, var(--ink));
 
   /* chart series -- the categorical slots a chart's series wear (charts_marks.go),
      in a fixed order: the existing non-status hues, stepped only in lightness
@@ -614,7 +626,8 @@ a.brand .dot.on.ping::after { animation: orb-halo 1.6s var(--ease-out); }
 :root[data-sidebar="collapsed"] .nav a { justify-content: center; padding: 9px 0; }
 :root[data-sidebar="collapsed"] .nav a::before { left: 50%; margin-left: -18px; }
 :root[data-sidebar="collapsed"] .nav a.active::after { right: -10px; }
-:root[data-sidebar="collapsed"] .nav-label {
+/* Out of sight, still read: the rail's labels, and anything .sr-only. */
+:root[data-sidebar="collapsed"] .nav-label, .sr-only {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0;
 }
@@ -1241,6 +1254,7 @@ details > summary { font-family: var(--font-display); }
     transform: translateX(-104%); visibility: hidden;
     transition: transform var(--dur-slow) var(--ease-out), visibility 0s linear var(--dur-slow);
     box-shadow: none;
+    background: var(--surface-solid); /* over the page: opaque, or its text reads through */
   }
   :root[data-drawer] .sidebar {
     transform: none; visibility: visible; box-shadow: var(--shadow-lg);
@@ -2112,6 +2126,9 @@ tr:hover .copy-btn, tr:focus-within .copy-btn,
 .plan-card { border: 1px solid var(--border-strong); border-radius: var(--radius-md); overflow: hidden; margin-bottom: 18px; }
 .plan-card .plan-head { display: flex; align-items: center; gap: 10px; padding: 11px 14px; background: var(--surface-2); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
 .plan-card .plan-head .ico { width: 15px; height: 15px; color: var(--k-decision); }
+/* A card's title is a heading that draws as the title alone. */
+.plan-head :is(h2, h3) { margin: 0; min-width: 0; font: inherit; font-size: var(--text-sm); text-wrap: wrap; }
+.plan-head h3 > a { display: block; }
 .plan-card .plan-head .nm { font-family: var(--font-mono); font-weight: 600; font-size: var(--text-sm); color: var(--ink); }
 .plan-card .plan-head .nm:hover { color: var(--brand); }
 .plan-card .plan-head .prog { margin-left: auto; font-size: var(--text-2xs); color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -2753,15 +2770,15 @@ kbd {
 .rail-item.dim .ri-title { color: var(--muted); font-weight: 500; }
 .rail-none { color: var(--muted); font-style: italic; font-size: var(--text-sm); padding: 10px; }
 
-[data-memory-kind="gotcha"]     { --lib-item-accent: var(--k-gotcha); }
-[data-memory-kind="constraint"] { --lib-item-accent: var(--k-constraint); }
-[data-memory-kind="convention"] { --lib-item-accent: var(--k-convention); }
-[data-memory-kind="reference"]  { --lib-item-accent: var(--k-reference); }
-[data-memory-kind="decision"]   { --lib-item-accent: var(--k-decision); }
-[data-memory-kind="runbook"]    { --lib-item-accent: var(--k-runbook); }
-[data-memory-kind="protocol"]   { --lib-item-accent: var(--k-protocol); }
-[data-memory-kind="stage"]      { --lib-item-accent: var(--k-stage); }
-[data-memory-kind="refuted"]    { --lib-item-accent: var(--k-refuted); }
+[data-memory-kind="gotcha"]     { --lib-item-accent: var(--k-gotcha); --lib-item-ink: var(--k-gotcha-ink); }
+[data-memory-kind="constraint"] { --lib-item-accent: var(--k-constraint); --lib-item-ink: var(--k-constraint-ink); }
+[data-memory-kind="convention"] { --lib-item-accent: var(--k-convention); --lib-item-ink: var(--k-convention-ink); }
+[data-memory-kind="reference"]  { --lib-item-accent: var(--k-reference); --lib-item-ink: var(--k-reference-ink); }
+[data-memory-kind="decision"]   { --lib-item-accent: var(--k-decision); --lib-item-ink: var(--k-decision-ink); }
+[data-memory-kind="runbook"]    { --lib-item-accent: var(--k-runbook); --lib-item-ink: var(--k-runbook-ink); }
+[data-memory-kind="protocol"]   { --lib-item-accent: var(--k-protocol); --lib-item-ink: var(--k-protocol-ink); }
+[data-memory-kind="stage"]      { --lib-item-accent: var(--k-stage); --lib-item-ink: var(--k-stage-ink); }
+[data-memory-kind="refuted"]    { --lib-item-accent: var(--k-refuted); --lib-item-ink: var(--k-refuted-ink); }
 
 /* Collapsed rail group (archived memories, closed tasks). */
 details.rail-collapse > summary { cursor: pointer; list-style: none; }
@@ -4259,7 +4276,8 @@ button.star.on .ico { fill: currentColor; }
    bucket is empty rather than rendering a hollow panel around a zero.
    =========================================================================== */
 .ov2-titlebar {
-  display: flex; align-items: center; gap: 16px;
+  /* wraps at any width: beside the full sidebar it ran 24px off an 820px page */
+  display: flex; flex-wrap: wrap; align-items: center; gap: 16px;
   padding: 2px 0 14px; margin-bottom: 18px; border-bottom: 1px solid var(--border);
 }
 .ov2-titlebar h1 {
@@ -4286,7 +4304,7 @@ button.star.on .ico { fill: currentColor; }
 }
 .ov2-window-tabs a:hover { color: var(--text-primary); text-decoration: none; }
 .ov2-window-tabs a.active { background: var(--surface); color: var(--brand); font-weight: 600; box-shadow: var(--shadow-xs); }
-.ov2-observed { font-size: var(--text-xs); color: var(--faint); white-space: nowrap; }
+.ov2-observed { margin-left: auto; font-size: var(--text-xs); color: var(--faint); white-space: nowrap; }
 .ov2-observed strong { margin-right: 4px; font-family: var(--font-display); font-size: var(--text-md); color: var(--text-primary); }
 a.ov2-observed { text-decoration: none; }
 a.ov2-observed:hover { color: var(--brand); }
@@ -4297,7 +4315,7 @@ a.ov2-observed:hover { color: var(--brand); }
    line per group. The head's number wears the sidebar's queue pill: they
    count the same things. */
 .ov2-attn { margin-bottom: 18px; }
-.ov2-attn-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+.ov2-attn-head { display: flex; align-items: baseline; gap: 10px; margin: 0 0 8px; font: inherit; text-wrap: wrap; }
 .ov2-attn-label {
   display: inline-flex; align-items: baseline; gap: 7px;
   font-size: var(--text-2xs); font-weight: 600; text-transform: uppercase;
@@ -4407,7 +4425,7 @@ a.ov2-observed:hover { color: var(--brand); }
 }
 .ov2-live-label .live-dot { margin: 0; }
 .ov2-live-sess {
-  display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px;
+  display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 4px 12px;
   background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-pill);
   font-family: var(--font-mono); font-size: var(--text-xs); color: var(--text-secondary); text-decoration: none;
 }
@@ -4485,7 +4503,6 @@ a.ov2-observed:hover { color: var(--brand); }
   .ov2-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 760px) {
-  .ov2-titlebar { flex-wrap: wrap; }
   .ov2-window-tabs { order: 9; }
   .ov2-vitals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -4605,6 +4622,12 @@ a.checkin-chip:hover { border-color: var(--brand); color: var(--brand); text-dec
   background: var(--surface); color: var(--ink-2); box-shadow: var(--shadow-lg);
   font-size: var(--text-sm); line-height: 1.5; font-weight: 400; text-wrap: pretty;
   animation: seam-pop var(--dur-fast) var(--ease-out) both; transform-origin: top left;
+}
+@media (max-width: 720px) {
+  /* A phone: the note spans the title bar (its positioned ancestor), as the
+     scope's popover does. Hung from the (i) it ran off the side of the page. */
+  .page-about { position: static; }
+  .page-about-pop { left: 0; right: 0; top: auto; width: auto; margin-top: 8px; }
 }
 
 /* A compact menu (details.menu): the control names its current value
@@ -5447,6 +5470,26 @@ tbody tr.row-link:hover td:first-child { box-shadow: inset 2px 0 0 var(--brand);
 /* ---- Focus: one ring everywhere ----------------------------------------------- */
 :focus-visible { outline: none; }
 a:focus-visible, button:focus-visible, summary:focus-visible, [tabindex]:focus-visible { box-shadow: var(--shadow-focus); border-radius: 6px; }
+/* Forced colors draw no box-shadow, and every ring here is one: the focused
+   element (or the face of a hidden input) takes a real outline there,
+   whatever its own rule says. */
+@media (forced-colors: active) {
+  :focus-visible:not(main), input:focus-visible + :is(span, label), label:has(> input:focus-visible) { outline: 2px solid Highlight !important; outline-offset: 2px; }
+}
+
+/* ---- Touch ---------------------------------------------------------------------
+   Under a coarse pointer a control that stands by itself is 44px tall (a
+   floor nothing below may undo, hence !important); the marks inside a dense
+   row (copy, star, id chip) and a row's own links keep their size. A field's
+   text is 17px, since under 16px iOS zooms on focus, and a field may shrink
+   so the larger text widens no row. A new standalone control joins the list. */
+@media (pointer: coarse) {
+  input, select, textarea { min-width: 0; font-size: var(--text-lg) !important; }
+  .btn, .ract, .menu-btn, .seg a, .seg button, .ov2-window-tabs a, .tabs a, .nav a, .side-search, .mobile-act, .side-toggle, .account-act, .mv2-filter-toggle,
+  .read-panel-btn, .keys-close, .checkin-x, .page-about > summary, input:not([type="checkbox"], [type="radio"]), select { min-height: 44px !important; }
+  .mobile-act, .side-toggle, .account-act, .keys-close, .checkin-x, .page-about > summary { min-width: 44px !important; }
+  .seg a, .ov2-window-tabs a { display: inline-flex; align-items: center; }
+}
 
 /* ---- The knowledge sky (Overview) --------------------------------------------
    A star chart (constellation.go): angle is scope, radius is when a memory last
@@ -5968,7 +6011,8 @@ a:focus-visible, button:focus-visible, summary:focus-visible, [tabindex]:focus-v
    informational notice register (brand-soft), never an error: copy on the left,
    the switch and "Got it" on the right, wrapping under the copy on phones. The
    one-day "Seamless updated" banner and the automatic-update trouble banner
-   share the shape (layout.html). */
+   share the shape (layout.html), in a slot that is always there and draws no box. */
+#banner-slot { display: contents; }
 .level-banner, .update-banner, .update-alert {
   display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 18px;
   padding: 10px 14px; border: 1px solid color-mix(in oklab, var(--brand) 26%, transparent);
@@ -7091,7 +7135,10 @@ div.ov2-vital.chart-tile:hover { transform: none; box-shadow: inset 0 1px 0 var(
 a.chart-tile:hover .ov2-vital-label .ico-arrow-down { transform: translateY(2px); color: var(--text-muted); }
 
 /* Table view: the "show as table" disclosure under a set of charts. */
-.chart-tables { margin-top: 14px; }
+/* The details is the table's scroll box: a table wider than a phone scrolls
+   inside it (it widened the page to 806px), under a summary that stays put. */
+.chart-tables { margin-top: 14px; overflow-x: auto; }
+.chart-tables > summary { position: sticky; left: 0; }
 .chart-tables > summary {
   display: inline-flex; align-items: center; gap: 6px; cursor: pointer; list-style: none;
   font-family: var(--font-mono); font-size: 10.5px; font-weight: 500; letter-spacing: 0.13em; text-transform: uppercase; color: var(--faint);
@@ -8444,10 +8491,11 @@ a.ov2-attn-main:hover > .ico-arrow-right { transform: translateX(2px); }
 .ov2-attn-act .btn { white-space: nowrap; }
 .ov2-attn-act .btn .ico { width: 13px; height: 13px; }
 /* A gate's answer sits beside its action, on a row of its own under the
-   question: the field takes the width the button leaves. */
-.ov2-attn-act:has(> .ov2-attn-answer) { flex: 1 1 100%; }
+   question: the field takes the width the button leaves, and in a card too
+   narrow for both (a 320px page) the button goes under it. */
+.ov2-attn-act:has(> .ov2-attn-answer) { flex: 1 1 100%; flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
 .ov2-attn-answer {
-  flex: 1 1 auto; min-width: 0; height: 30px; padding: 0 10px;
+  flex: 1 1 9rem; min-width: 0; height: 30px; padding: 0 10px;
   background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
   color: var(--text-primary); font: inherit; font-size: var(--text-sm);
 }
@@ -8561,7 +8609,7 @@ a.ov2-attn-main:hover > .ico-arrow-right { transform: translateX(2px); }
    group, one rule between groups, and the empty line flush with the card. */
 .offplan-card .plan-head .ico { color: var(--muted); }
 .offplan-card .plan-head .nm { font-family: var(--font-sans); }
-.offplan-hd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; padding: 7px 14px; background: var(--surface-2); border-bottom: 1px solid var(--border); font-size: var(--text-2xs); font-weight: 600; letter-spacing: var(--tracking-wide); text-transform: uppercase; color: var(--muted); }
+.offplan-hd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 0; text-wrap: wrap; padding: 7px 14px; background: var(--surface-2); border-bottom: 1px solid var(--border); font-size: var(--text-2xs); font-weight: 600; letter-spacing: var(--tracking-wide); text-transform: uppercase; color: var(--muted); }
 .offplan-hd .n { color: var(--faint); font-weight: 500; font-variant-numeric: tabular-nums; }
 .offplan-hd .offplan-note { margin-left: auto; color: var(--warn); letter-spacing: 0; text-transform: none; }
 .offplan-group > :last-child { border-bottom: 0; }
@@ -8666,6 +8714,17 @@ a.ov2-attn-main:hover > .ico-arrow-right { transform: translateX(2px); }
     content: ""; position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%;
     background: var(--pop); box-shadow: 0 0 0 2px var(--surface);
   }
+  /* The drawer leads with what waits: a queue with something in it (its
+     pill is drawn only then) rises to the top of a list taller than a phone,
+     under a label. Drawn order only, and the label is drawn, not read (its
+     empty alt): a screen reader and Tab walk the links in document order.
+     shell.js opens on the first of them. */
+  .nav-scroll > a:has(.count[data-badge="queue"]) { order: -1; }
+  nav.nav[data-waiting] .nav-sec:first-child { padding-top: 16px; }
+  nav.nav[data-waiting] .nav-scroll::before {
+    content: "Needs you"; content: "Needs you" / ""; order: -2; padding: 4px 12px 5px;
+    font-family: var(--font-mono); font-size: var(--text-xs); font-weight: 500; text-transform: uppercase; letter-spacing: 0.16em; color: var(--pop-strong);
+  }
 }
 
 
@@ -8704,7 +8763,7 @@ a.item-step:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
 .item-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: var(--text-sm); color: var(--muted); }
 .item-crumbs a { color: var(--brand-strong); }
 .item-crumbs a.mono { font-family: var(--font-mono); font-size: var(--text-xs); }
-.item-crumbs a.item-crumb-kind { color: var(--lib-item-accent, var(--brand-strong)); font-weight: 600; }
+.item-crumbs a.item-crumb-kind { color: var(--lib-item-ink, var(--lib-item-accent, var(--brand-strong))); font-weight: 600; }
 .item-crumb-sep { color: var(--faint); }
 .item-titlerow { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 16px; margin-top: 10px; }
 .item-page .item-title {
@@ -8724,7 +8783,7 @@ a.item-step:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
 .item-source a { font-family: var(--font-mono); }
 .item-kind {
   padding: 1px 9px; border-radius: var(--radius-pill); font-weight: 600;
-  color: var(--lib-item-accent, var(--brand)); background: color-mix(in oklab, var(--lib-item-accent, var(--brand)) 13%, transparent);
+  color: var(--lib-item-ink, var(--lib-item-accent, var(--brand))); background: color-mix(in oklab, var(--lib-item-accent, var(--brand)) 13%, transparent);
 }
 .item-id {
   display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-width: 0;
@@ -8999,7 +9058,7 @@ tbody tr.row-link[data-panel-current] td:first-child { box-shadow: inset 2px 0 0
   margin: 0; color: var(--ink-2); font-family: var(--font-sans); font-size: var(--text-xs); font-weight: 700;
   letter-spacing: var(--tracking-wide); text-transform: uppercase;
 }
-.ml-group[data-memory-kind] .ml-group-hd h2 { color: var(--lib-item-accent); }
+.ml-group[data-memory-kind] .ml-group-hd h2 { color: var(--lib-item-ink); }
 .ml-gloss {
   flex: 1 1 240px; min-width: 0; margin: 0; overflow: hidden; color: var(--faint); font-size: var(--text-xs);
   text-overflow: ellipsis; white-space: nowrap;
@@ -9014,7 +9073,8 @@ tbody tr.row-link[data-panel-current] td:first-child { box-shadow: inset 2px 0 0
 .ml-row:hover { background: color-mix(in oklab, var(--ink) 4%, var(--surface)); text-decoration: none; }
 .ml-row:focus { outline: none; }
 .ml-row:focus-visible { background: var(--brand-soft); box-shadow: inset 3px 0 0 var(--brand); }
-.ml-kind { flex: 0 0 92px; color: var(--lib-item-accent); font-size: var(--text-xs); font-weight: 650; }
+/* The kind as a word: on this element the accent is the kind's ink. */
+.ml-kind { --lib-item-accent: var(--lib-item-ink); flex: 0 0 92px; color: var(--lib-item-accent); font-size: var(--text-xs); font-weight: 650; }
 .ml-main { display: flex; flex: 999 1 320px; flex-direction: column; gap: 1px; min-width: 0; }
 .ml-name { color: var(--ink); font-family: var(--font-mono); font-size: var(--text-sm); font-weight: 500; overflow-wrap: anywhere; }
 .ml-star .ico { width: 12px; height: 12px; margin-right: 5px; color: var(--warn); fill: currentColor; vertical-align: -1px; }

@@ -35,18 +35,18 @@ const (
 	// The stylesheets the layout links, so every page loads them before it
 	// can paint. One file today; a stylesheet per screen would leave the
 	// core's share here.
-	budgetShellStylesheetBytes = 813_410
+	budgetShellStylesheetBytes = 818_398
 	// The scripts the layout links on every page (nine of them today), page
 	// scripts such as the sky's and the orrery's left out.
-	budgetShellScriptBytes = 260_251
+	budgetShellScriptBytes = 264_565
 	// The scripts the layout carries inline: sent again with every document,
 	// and never cached.
-	budgetShellInlineScriptBytes = 18_311
+	budgetShellInlineScriptBytes = 18_429
 	// Every .css file under static/.
-	budgetStylesheetBytes = 813_410
+	budgetStylesheetBytes = 818_398
 	// Every .js file under static/, the service worker and the page scripts
 	// included.
-	budgetScriptBytes = 487_681
+	budgetScriptBytes = 491_995
 	// The font files under static/ (.woff2, .woff, .ttf, .otf). They have a
 	// ceiling of their own and count in no other: a face is fetched once,
 	// when text first uses it, and a third of a megabyte that never changes
