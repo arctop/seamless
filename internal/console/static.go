@@ -108,6 +108,9 @@ var staticFiles = staticSet{
 	"backups.js": newStaticFile(jsType, backupsJS),
 	"diary.js":   newStaticFile(jsType, diaryJS),
 	"board.js":   newStaticFile(jsType, boardJS),
+	// What waits on the owner while no page is in sight, its toasts and its
+	// notifications: loaded when it is needed, and by Settings.
+	"attention.js": newStaticFile(jsType, attentionJS),
 	// The WebAuthn helpers the passkey ceremonies share, and the browser
 	// key's script (browserproof), which a page loads while an unlock or a
 	// sign-in needs it and the service worker imports unversioned.

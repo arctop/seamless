@@ -1,0 +1,19 @@
+{{/* Settings > Experience > Notifications: one row (settings_experience.html
+     places it). Everything in it is this browser's own: attention.js shows the
+     one state that is true here, asks the browser's permission when Turn on is
+     pressed and never before, and keeps the choice in this browser. The server
+     knows nothing of it. Without script the row says that it needs it. */}}
+{{define "settings-attention"}}<div class="experience-row" id="experience-notify" role="group" aria-labelledby="experience-notify-title" data-notify>
+          <span class="experience-row-label" id="experience-notify-title">Notifications</span>
+          <div class="experience-row-value" aria-live="polite">
+            <span data-notify-state="none">Needs JavaScript.</span>
+            <span data-notify-state="off" hidden>Off. Turn them on to be told when something new waits on you and no console tab is in sight.</span>
+            <span data-notify-state="on" hidden>On. When something new waits on you and no console tab is in sight, this browser tells you, once for each kind until you look.</span>
+            <span data-notify-state="denied" hidden>Blocked: this browser was told not to show notifications from this address. To undo it, open the site settings from the icon beside the address, set Notifications to Allow, and reload this page.</span>
+            <span data-notify-state="insecure" hidden>Not offered at this address. A browser allows notifications, and a count that follows in a background tab, only over https or on the computer that runs Seamless.</span>
+            <span data-notify-state="unsupported" hidden>This browser has no notifications.</span>
+            <span class="experience-row-note">This browser only{{hintFor "Notifications" "A notification says what kind of thing waits, never its name, its project or an agent’s words. Click it to open the screen that acts on it. At least one console tab must stay open. The browser’s tab shows the count either way."}}</span>
+          </div>
+          <button class="btn small" type="button" data-notify-state="off" data-notify-set="on" hidden>Turn on</button>
+          <button class="btn small" type="button" data-notify-state="on" data-notify-set="off" hidden>Turn off</button>
+        </div>{{end}}

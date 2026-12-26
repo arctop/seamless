@@ -39,6 +39,9 @@ cmd/seamlessd, cmd/seam, cmd/seambench, cmd/demoseed, cmd/docsgen
 (`access` imports only `config`; `store` and `events` import `access`.
 `passkey` imports nothing internal; `approval` imports `store` and `passkey`.
 `board` imports only the public `jcs` package; `mcp` and `cmd/seam` import it.
+`ownerneeds` is a leaf of the domain layer: it imports `store`, `config`,
+  `core`, `features`, `plans` and `screening`; `console` and `retrieve` import
+  it, and it imports neither.
 `devices` imports `store`, `events`, `config`, `access`, `core` and `update`;
   `approval` and the API surfaces import it. `relay` imports `devices`,
   `access`, `config`, `files`, `shellcmd` and `update`; only `cmd/seamlessd`
@@ -2674,10 +2677,10 @@ from it, and the Overview's head counts the blocking cards alone
 (`TestNcHead_EqualsTheQueueBadges`, `TestNcBadges_KindsFollowTheTable`). A
 new kind that waits on the owner goes in that table, never on one surface.
 Each badge counts what the Overview's matching needs cards count, from the
-same rows, with the predicates in `console.go` beside `navCounts`
-(`ownerGateOpen`, `looseClaim`, `planAwaitsApproval`), through the
-request's handle, one badge at a time: a read that fails costs its badge,
-never the page. A new badge names its kind
+same rows, with the predicates of `internal/ownerneeds` (`GateOpen`,
+`LooseClaim`, `PlanAwaits`; `console.go` names them beside `navCounts`), whose
+`Reader.Count` is the count itself, through the request's handle, one kind at
+a time: a read that fails costs its kind, never the page. A new badge names its kind
 (`TestSbBadges_EveryBadgeHasAKindAndAField`), and
 `TestSbQueues_EqualTheNeedsModel` holds the two surfaces equal. The Warrants
 badge, a peer_auth screen outside the registry, counts the Overview's
@@ -2687,6 +2690,25 @@ badge, a peer_auth screen outside the registry, counts the Overview's
 `TestWr6Needs_TheBadgeEqualsTheItem`; the owner briefing's `WARRANTS` line
 (`internal/retrieve/warrants.go`) counts the same read through the caller's
 view.
+
+The queue badges added up are the one number for what waits on the owner, and
+it is said in four more places, each from that count and none with one of its
+own (`internal/console/attention.go`): the tab's title and icon
+(`navigation.js`'s `waitingNow`), the toast and the notification
+(`static/attention.js`, from the counts frame's `needs`), and the owner
+briefing's `NEEDS YOU` line (`internal/retrieve/needsyou.go`, which leaves the
+warrants to their own line). A new kind goes into `ownerneeds.Kinds` too, with
+its words in `attention.js`'s `ASKS` and in `needsYouWords`
+(`TestAttention_EveryKindHasItsWordsAndItsScreen`,
+`TestNeedsYouWords_CoverEveryKind`). Fixed words and numbers only: the frame
+carries no name, title or project. Only `tabTitle` writes `document.title`;
+whatever wants the page's name asks `SeamConsole.title()`, which never holds
+the count. A hidden tab holds no stream and no long poll. One hidden tab of a
+browser, by the Web Lock `seamless-watch`, may ask `GET
+/console/events?feed=counts` once a minute, a request that ends, and only
+while no console tab is in sight; it stops when signed out, and must stay on
+that path, which the updater's activity count leaves out
+(`cmd/seamlessd/activity.go`).
 
 "Since you caught up" is one stamp for the whole console
 (`internal/console/since.go`, `store/last_seen.go`: one `settings` key, as the

@@ -9,23 +9,21 @@ import (
 	"github.com/arctop/seamless/internal/core"
 )
 
-// Three events mean something now waits on the owner. Each raises a toast in
-// fixed words that links to the screen that acts on it: never the event's
-// own text, so an agent's words are not what the toast says, and an access
-// request that arrives as its kind alone (sse.go) toasts the same. The
-// screens are real routes.
+// A reported mishap raises a toast as its event arrives, in fixed words that
+// link to the screen that acts on it: never the event's own text, so an
+// agent's words are not what the toast says. The screen is a real route. What
+// waits on the owner toasts the same way from the badges' counts, not from
+// events (attention_test.go).
 func TestChToastsLinkWhatWaitsOnTheOwner(t *testing.T) {
 	js := lvLiveScript(t)
 	asks := lvBetween(t, js, "  var ASKS = {", "  };")
 	want := map[core.EventKind]string{
-		core.EventAccessRequested: "'access.requested': { text: 'An agent asks for access.', href: '/console/access', label: 'Review requests' }",
-		core.EventMemoryHeld:      "'memory.held': { text: 'A write was held.', href: '/console/held', label: 'Review held writes' }",
-		core.EventAgentMishap:     "'agent.mishap': { text: 'An agent reported a mishap.', href: '/console/mishaps', label: 'Review mishaps' }",
+		core.EventAgentMishap: "'agent.mishap': { text: 'An agent reported a mishap.', href: '/console/mishaps', label: 'Review mishaps' }",
 	}
 	for _, line := range want {
 		require.Contains(t, asks, line)
 	}
-	require.Len(t, regexp.MustCompile(`(?m)^    '[a-z_.]+': \{`).FindAllString(asks, -1), len(want), "these three, no more")
+	require.Len(t, regexp.MustCompile(`(?m)^    '[a-z_.]+': \{`).FindAllString(asks, -1), len(want), "the mishap alone")
 
 	routes := consoleGETRoutes(t)
 	for _, href := range regexp.MustCompile(`href: '([^']+)'`).FindAllStringSubmatch(asks, -1) {

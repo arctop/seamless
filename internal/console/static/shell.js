@@ -819,7 +819,7 @@
     var kept = JSON.stringify(recentList().slice(0, 8));
     if (kept !== raw) store('seamless-recent', kept);
   })();
-  remember(location.pathname, document.title);
+  remember(location.pathname, window.SeamConsole ? window.SeamConsole.title() : document.title);
   document.addEventListener('click', function (e) {
     var a = e.target.closest ? e.target.closest('a[href]') : null;
     // A copy button inside a row link copies; it does not open the row.

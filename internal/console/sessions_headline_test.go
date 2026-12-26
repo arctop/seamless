@@ -517,7 +517,7 @@ func TestSnShellRecents_SkipEventsAndKeepTitles(t *testing.T) {
 	require.Contains(t, recents, `return list.filter(function (r) { return r && typeof r.href === 'string' && ENTITY.test(r.href); });`)
 	require.Contains(t, recents, `if (kept && kept.title && BARE.test(title) && !BARE.test(kept.title)) title = kept.title;`)
 	require.Contains(t, recents, `(function tidy() {`)
-	require.Contains(t, recents, `remember(location.pathname, document.title);`)
+	require.Contains(t, recents, `remember(location.pathname, window.SeamConsole ? window.SeamConsole.title() : document.title);`)
 	require.Contains(t, recents, "if (!a || e.target.closest('.copy-btn')) return;")
 }
 

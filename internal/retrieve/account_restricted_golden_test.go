@@ -5,7 +5,8 @@ package retrieve
 // labels existed (the parent of the change that added them). It is literal on
 // purpose, like cmd/seam's golden_test.go: a renderer change has to edit this
 // file, in the diff, rather than slip through. Ages render "1h" because the
-// fixture dates every item 80-90 minutes back.
+// fixture dates every item 80-90 minutes back. One line is newer: NEEDS YOU,
+// for the fixture's plan awaiting approval (needsyou.go).
 
 var acctGolden = acctSurfaceSet{
 	Briefing: `<seam-briefing>
@@ -24,6 +25,8 @@ Plans:
 - app-ship -- 1/2 done, 1 claimable, 0 in flight
 - app-ship -- awaiting approval: Ship zephyr (presented, 1h)
 (steps: tasks_ready plan=<slug>; claim: tasks_claim id=<task id> session=<your Seam session>; attach work via the plan:<slug> tag)
+
+NEEDS YOU: 1 plan to approve -- the owner answers at /console/#needs
 
 Conventions (project-local choices):
 - app-conv: zephyr indent with tabs
@@ -74,6 +77,8 @@ Plans:
 - app-ship -- 1/2 done, 1 claimable, 0 in flight
 - app-ship -- awaiting approval: Ship zephyr (presented, 1h)
 (steps: tasks_ready plan=<slug>; claim: tasks_claim id=<task id> session=<your Seam session>; attach work via the plan:<slug> tag)
+
+NEEDS YOU: 1 plan to approve -- the owner answers at /console/#needs
 
 Conventions (project-local choices):
 - app-conv: zephyr indent with tabs

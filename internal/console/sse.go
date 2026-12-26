@@ -35,7 +35,8 @@ const sseBuildEvent = "build"
 // other reader of the stream gets the build and the rows, as before.
 const (
 	// sseCountsEvent carries the sidebar's badges (navBadgeFrame): as the
-	// stream opens, and after events whenever they changed.
+	// stream opens, after events whenever they changed, and as the next live
+	// claim lapses, which no event says.
 	sseCountsEvent = "counts"
 	// sseRecentEvent opens the stream, after the build, with what was
 	// recorded lately and when (recentFrame): a page drawn before some of
@@ -48,6 +49,12 @@ const (
 // again: one read answers a whole burst of events, and a stream no event
 // reaches reads nothing.
 const sseCountsDelay = 500 * time.Millisecond
+
+// sseCountsFeed is the ?feed= value that answers the counts frame alone and
+// ends (countsOnce): the one short request a minute that one hidden tab of a
+// browser makes for all of them (static/attention.js), since a hidden page
+// holds no stream (layout.html's STREAM_GRACE).
+const sseCountsFeed = "counts"
 
 // sseRecentRows is how many of the newest events the recent frame is built
 // from. A log with more than that says how far back the frame reaches
@@ -72,31 +79,72 @@ type navBadgeFrame struct {
 	// takes each link's badge, or its absence, as it is: the number, the
 	// kind and the tooltip are whatever the template draws.
 	Links string `json:"links"`
+	// Needs is what those links' queues count, kind by kind (ownerneeds): the
+	// toast and the notification say which kind rose (attention.go). Kinds
+	// and numbers only, never a name, a title or a project. A kind with
+	// nothing waiting, or whose screen this sidebar does not offer, is
+	// absent, so the numbers add up to the queue badges.
+	Needs map[string]int `json:"needs"`
 }
 
 // navBadges is the counts frame for the request in ctx: the same counts
 // (navCounts), screens (offeredScreens) and layout (navGroups) a page's
 // sidebar is drawn from, read through the same handle.
 func (s *Service) navBadges(ctx context.Context) ([]byte, error) {
+	frame, _, err := s.navBadgesUntil(ctx)
+	return frame, err
+}
+
+// navBadgesUntil is navBadges with how long it stands on its own: lapse is
+// when the next live claim's lease runs out, zero when none does.
+func (s *Service) navBadgesUntil(ctx context.Context) (frame []byte, lapse time.Time, err error) {
 	tmpl := s.navLinkTemplate()
 	if tmpl == nil {
-		return nil, errors.New("console: no nav-link template")
+		return nil, time.Time{}, errors.New("console: no nav-link template")
 	}
 	feats := s.effectiveFeatures(ctx)
-	groups := navGroups(s.offeredScreens(ctx, feats, s.consoleLevel(ctx).Level), "", s.navCounts(ctx, feats))
+	counts := s.navCounts(ctx, feats)
+	groups := navGroups(s.offeredScreens(ctx, feats, s.consoleLevel(ctx).Level), "", counts)
+	needs := map[string]int{}
 	var links bytes.Buffer
 	for _, group := range groups {
 		for _, entry := range group.Entries {
 			if entry.Badge == "" {
 				continue
 			}
+			for kind, badge := range needBadges {
+				if badge == entry.Badge && counts.Needs[kind] > 0 {
+					needs[kind] = counts.Needs[kind]
+				}
+			}
 			entry.Icon = "" // the page keeps the icon it has
 			if err := tmpl.ExecuteTemplate(&links, "nav-link", entry); err != nil {
-				return nil, fmt.Errorf("console: nav badges: %w", err)
+				return nil, time.Time{}, fmt.Errorf("console: nav badges: %w", err)
 			}
 		}
 	}
-	return json.Marshal(navBadgeFrame{Waiting: groups.Waiting() > 0, Links: links.String()})
+	frame, err = json.Marshal(navBadgeFrame{Waiting: groups.Waiting() > 0, Links: links.String(), Needs: needs})
+	return frame, counts.NextLapse, err
+}
+
+// countsOnce answers the counts frame, the bytes a stream would carry
+// (navBadges), as one JSON document, and ends. It is a read like any page's
+// and holds nothing open. It is on the stream's path so that it is no sign of
+// use: the updater's activity count leaves that path out (cmd/seamlessd's
+// activityExempt), and once a minute would otherwise keep its 90 seconds of
+// quiet from ever passing.
+func (s *Service) countsOnce(w http.ResponseWriter, r *http.Request) {
+	frame, err := s.navBadges(r.Context())
+	if err != nil {
+		if r.Context().Err() == nil {
+			s.logger.Warn("console: counts", "error", err)
+		}
+		http.Error(w, "the counts are unavailable", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write(frame)
 }
 
 // navLinkTemplate is a page template set that holds the layout's "nav-link":
@@ -170,21 +218,22 @@ func writeNamed(w io.Writer, name string, payload []byte) {
 }
 
 // writeCounts sends the counts frame when it differs from last, the one this
-// stream sent before, and returns what the stream has now sent. A read that
-// fails sends nothing: the badges stay as the page has them.
-func (s *Service) writeCounts(ctx context.Context, w io.Writer, last []byte) []byte {
-	frame, err := s.navBadges(ctx)
+// stream sent before, and returns what the stream has now sent and when the
+// next live claim lapses. A read that fails sends nothing: the badges stay as
+// the page has them.
+func (s *Service) writeCounts(ctx context.Context, w io.Writer, last []byte) ([]byte, time.Time) {
+	frame, lapse, err := s.navBadgesUntil(ctx)
 	if err != nil {
 		if ctx.Err() == nil {
 			s.logger.Warn("console: sse counts", "error", err)
 		}
-		return last
+		return last, time.Time{}
 	}
 	if bytes.Equal(frame, last) {
-		return last
+		return last, lapse
 	}
 	writeNamed(w, sseCountsEvent, frame)
-	return frame
+	return frame, lapse
 }
 
 // accessRequestSignal is the live row of an access request the console's
@@ -214,7 +263,12 @@ func reducedAccessRequestRow(e core.Event) (row accessRequestSignal, ok bool) {
 // sent as one JSON `data:` frame (the display projection, matching the overview
 // table). A page's stream also carries the page frames, as named events (see
 // sseCountsEvent). The stream stays open until the client disconnects.
+// ?feed=counts is no stream: one frame, and it ends (countsOnce).
 func (s *Service) sse(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Query().Get("feed") == sseCountsFeed {
+		s.countsOnce(w, r)
+		return
+	}
 	if s.cfg.Events == nil {
 		http.Error(w, "live feed unavailable", http.StatusServiceUnavailable)
 		return
@@ -263,23 +317,34 @@ func (s *Service) sse(w http.ResponseWriter, r *http.Request) {
 	// falls between what the recent frame names and the rows that follow.
 	// The badges go out once now (a page drawn a while ago, a prefetched
 	// one, shows old ones) and again after events, when they changed.
+	// recount fires when the badges are to be read again: sseCountsDelay
+	// after the first event since they last were, and just after the next
+	// live claim's lease runs out, whichever is first. nil, it never fires.
 	paged := pageFrames(r, interactions)
 	var counts []byte
+	var recount <-chan time.Time
+	soon := false // the timer is an event's, not a lease's
+	recountTimer := time.NewTimer(time.Hour)
+	recountTimer.Stop()
+	defer recountTimer.Stop()
+	readCounts := func() {
+		var lapse time.Time
+		counts, lapse = s.writeCounts(ctx, w, counts)
+		recount, soon = nil, false
+		if !lapse.IsZero() {
+			recountTimer.Reset(time.Until(lapse) + sseCountsDelay)
+			recount = recountTimer.C
+		}
+	}
 	if paged {
 		if recent, err := s.recentKinds(ctx); err != nil {
 			s.logger.Warn("console: sse recent", "error", err)
 		} else if payload, err := json.Marshal(recent); err == nil {
 			writeNamed(w, sseRecentEvent, payload)
 		}
-		counts = s.writeCounts(ctx, w, nil)
+		readCounts()
 		flusher.Flush()
 	}
-	// recount fires sseCountsDelay after the first event since the badges
-	// were last read; nil, it never fires.
-	var recount <-chan time.Time
-	recountTimer := time.NewTimer(time.Hour)
-	recountTimer.Stop()
-	defer recountTimer.Stop()
 
 	ping := time.NewTicker(ssePingInterval)
 	defer ping.Stop()
@@ -304,8 +369,7 @@ func (s *Service) sse(w http.ResponseWriter, r *http.Request) {
 			fmt.Fprint(w, ": ping\n\n")
 			flusher.Flush()
 		case <-recount:
-			recount = nil
-			counts = s.writeCounts(ctx, w, counts)
+			readCounts()
 			flusher.Flush()
 		case e, open := <-ch:
 			if !open {
@@ -345,9 +409,9 @@ func (s *Service) sse(w http.ResponseWriter, r *http.Request) {
 			// Any row a page would have drawn itself for may have moved a
 			// badge: read them once the burst has passed. A transport row
 			// never drew a page, and reads none now.
-			if paged && recount == nil && e.Kind != core.EventToolCall && e.Kind != core.EventHookPrompt {
+			if paged && !soon && e.Kind != core.EventToolCall && e.Kind != core.EventHookPrompt {
 				recountTimer.Reset(sseCountsDelay)
-				recount = recountTimer.C
+				recount, soon = recountTimer.C, true
 			}
 		}
 	}

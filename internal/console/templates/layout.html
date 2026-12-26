@@ -315,6 +315,10 @@
      progress. It only listens for navigation.js's seam:build-changed, so it
      loads ahead of the scripts whose order is load-bearing. */}}
 <script>window.SeamArrived = (function (m) { return m ? { live: m.querySelectorAll('*'), copy: m.cloneNode(true) } : null; })(document.querySelector('.main'));</script>
+{{/* attention.js says what waits beyond this page, and a page with nothing to
+     say never loads it: navigation.js calls this once something waits, as that
+     changes, and as the page goes out of sight. */ -}}
+<script>window.SeamAttend = (function (asked) { return function () { if (window.SeamAttention) { window.SeamAttention(); return; } if (asked) return; asked = true; var s = document.createElement('script'); s.src = '{{static "attention.js"}}'; s.onerror = function () { asked = false; }; document.head.appendChild(s); }; })(false);</script>
 <script src="{{static "build.js"}}"></script>
 <script src="{{static "interactions.js"}}"></script>
 <script src="{{static "search.js"}}"></script>
@@ -401,18 +405,14 @@
   // the toast for its full time: a refresh the owner taps for meanwhile must
   // not replace it with the generic "Updated".
   function eventToast(msg) { flashToast(msg); toastHold = Date.now() + 2600; }
-  // What now waits on the owner, by the event that says so: fixed words and
-  // the screen that acts on it, never the event's own text. An access
-  // request for a locked project this browser has not unlocked arrives as
-  // its kind alone (sse.go), which is all this reads. A link says what to do
-  // rather than naming its screen: this script is on every page, and a
-  // console without peer_auth names no Access requests anywhere.
+  // An event the owner should read of: fixed words and the screen that acts
+  // on it, never the event's own text. What waits on the owner is no event
+  // here: attention.js says it from the badges' counts (seam:ask).
   var ASKS = {
-    'access.requested': { text: 'An agent asks for access.', href: '/console/access', label: 'Review requests' },
-    'memory.held': { text: 'A write was held.', href: '/console/held', label: 'Review held writes' },
     'agent.mishap': { text: 'An agent reported a mishap.', href: '/console/mishaps', label: 'Review mishaps' }
   };
   function askToast(ask) { flashToast(ask.text, ask); toastHold = Date.now() + ASK_MS; }
+  document.addEventListener('seam:ask', function (e) { askToast(e.detail); });
   // An owner action's own line (the notice or error it redirects back with,
   // shown through SeamConsole.flash) keeps the toast the same way, while it is
   // on screen: the action's event schedules a refresh too. The toast's own

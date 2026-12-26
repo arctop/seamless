@@ -166,15 +166,16 @@
 </div>
 
 <script>window.SeamArrived = (function (m) { return m ? { live: m.querySelectorAll('*'), copy: m.cloneNode(true) } : null; })(document.querySelector('.main'));</script>
-<script src="/console/static/build.js?v=<hash:13>"></script>
-<script src="/console/static/interactions.js?v=<hash:14>"></script>
-<script src="/console/static/search.js?v=<hash:15>"></script>
-<script src="/console/static/library.js?v=<hash:16>"></script>
-<script src="/console/static/scope.js?v=<hash:17>"></script>
-<script src="/console/static/charts.js?v=<hash:18>"></script>
-<script src="/console/static/navigation.js?v=<hash:19>"></script>
-<script src="/console/static/shell.js?v=<hash:20>"></script>
-<script src="/console/static/panel.js?v=<hash:21>"></script>
+<script>window.SeamAttend = (function (asked) { return function () { if (window.SeamAttention) { window.SeamAttention(); return; } if (asked) return; asked = true; var s = document.createElement('script'); s.src = '\/console\/static\/attention.js?v=<hash:13>'; s.onerror = function () { asked = false; }; document.head.appendChild(s); }; })(false);</script>
+<script src="/console/static/build.js?v=<hash:14>"></script>
+<script src="/console/static/interactions.js?v=<hash:15>"></script>
+<script src="/console/static/search.js?v=<hash:16>"></script>
+<script src="/console/static/library.js?v=<hash:17>"></script>
+<script src="/console/static/scope.js?v=<hash:18>"></script>
+<script src="/console/static/charts.js?v=<hash:19>"></script>
+<script src="/console/static/navigation.js?v=<hash:20>"></script>
+<script src="/console/static/shell.js?v=<hash:21>"></script>
+<script src="/console/static/panel.js?v=<hash:22>"></script>
 <script>
 (function () {
   
@@ -247,15 +248,11 @@
   
   
   
-  
-  
-  
   var ASKS = {
-    'access.requested': { text: 'An agent asks for access.', href: '/console/access', label: 'Review requests' },
-    'memory.held': { text: 'A write was held.', href: '/console/held', label: 'Review held writes' },
     'agent.mishap': { text: 'An agent reported a mishap.', href: '/console/mishaps', label: 'Review mishaps' }
   };
   function askToast(ask) { flashToast(ask.text, ask); toastHold = Date.now() + ASK_MS; }
+  document.addEventListener('seam:ask', function (e) { askToast(e.detail); });
   
   
   
@@ -1107,15 +1104,16 @@
 </div>
 
 <script>window.SeamArrived = (function (m) { return m ? { live: m.querySelectorAll('*'), copy: m.cloneNode(true) } : null; })(document.querySelector('.main'));</script>
-<script src="/console/static/build.js?v=<hash:13>"></script>
-<script src="/console/static/interactions.js?v=<hash:14>"></script>
-<script src="/console/static/search.js?v=<hash:15>"></script>
-<script src="/console/static/library.js?v=<hash:16>"></script>
-<script src="/console/static/scope.js?v=<hash:17>"></script>
-<script src="/console/static/charts.js?v=<hash:18>"></script>
-<script src="/console/static/navigation.js?v=<hash:19>"></script>
-<script src="/console/static/shell.js?v=<hash:20>"></script>
-<script src="/console/static/panel.js?v=<hash:21>"></script>
+<script>window.SeamAttend = (function (asked) { return function () { if (window.SeamAttention) { window.SeamAttention(); return; } if (asked) return; asked = true; var s = document.createElement('script'); s.src = '\/console\/static\/attention.js?v=<hash:13>'; s.onerror = function () { asked = false; }; document.head.appendChild(s); }; })(false);</script>
+<script src="/console/static/build.js?v=<hash:14>"></script>
+<script src="/console/static/interactions.js?v=<hash:15>"></script>
+<script src="/console/static/search.js?v=<hash:16>"></script>
+<script src="/console/static/library.js?v=<hash:17>"></script>
+<script src="/console/static/scope.js?v=<hash:18>"></script>
+<script src="/console/static/charts.js?v=<hash:19>"></script>
+<script src="/console/static/navigation.js?v=<hash:20>"></script>
+<script src="/console/static/shell.js?v=<hash:21>"></script>
+<script src="/console/static/panel.js?v=<hash:22>"></script>
 <script>
 (function () {
   
@@ -1188,15 +1186,11 @@
   
   
   
-  
-  
-  
   var ASKS = {
-    'access.requested': { text: 'An agent asks for access.', href: '/console/access', label: 'Review requests' },
-    'memory.held': { text: 'A write was held.', href: '/console/held', label: 'Review held writes' },
     'agent.mishap': { text: 'An agent reported a mishap.', href: '/console/mishaps', label: 'Review mishaps' }
   };
   function askToast(ask) { flashToast(ask.text, ask); toastHold = Date.now() + ASK_MS; }
+  document.addEventListener('seam:ask', function (e) { askToast(e.detail); });
   
   
   
@@ -1641,7 +1635,7 @@
   syncSky();
 })();
 </script>
-<script src="/console/static/sky.js?v=<hash:22>"></script>
+<script src="/console/static/sky.js?v=<hash:23>"></script>
 
 </body>
 </html>
@@ -1979,15 +1973,16 @@
 </div>
 
 <script>window.SeamArrived = (function (m) { return m ? { live: m.querySelectorAll('*'), copy: m.cloneNode(true) } : null; })(document.querySelector('.main'));</script>
-<script src="/console/static/build.js?v=<hash:13>"></script>
-<script src="/console/static/interactions.js?v=<hash:14>"></script>
-<script src="/console/static/search.js?v=<hash:15>"></script>
-<script src="/console/static/library.js?v=<hash:16>"></script>
-<script src="/console/static/scope.js?v=<hash:17>"></script>
-<script src="/console/static/charts.js?v=<hash:18>"></script>
-<script src="/console/static/navigation.js?v=<hash:19>"></script>
-<script src="/console/static/shell.js?v=<hash:20>"></script>
-<script src="/console/static/panel.js?v=<hash:21>"></script>
+<script>window.SeamAttend = (function (asked) { return function () { if (window.SeamAttention) { window.SeamAttention(); return; } if (asked) return; asked = true; var s = document.createElement('script'); s.src = '\/console\/static\/attention.js?v=<hash:13>'; s.onerror = function () { asked = false; }; document.head.appendChild(s); }; })(false);</script>
+<script src="/console/static/build.js?v=<hash:14>"></script>
+<script src="/console/static/interactions.js?v=<hash:15>"></script>
+<script src="/console/static/search.js?v=<hash:16>"></script>
+<script src="/console/static/library.js?v=<hash:17>"></script>
+<script src="/console/static/scope.js?v=<hash:18>"></script>
+<script src="/console/static/charts.js?v=<hash:19>"></script>
+<script src="/console/static/navigation.js?v=<hash:20>"></script>
+<script src="/console/static/shell.js?v=<hash:21>"></script>
+<script src="/console/static/panel.js?v=<hash:22>"></script>
 <script>
 (function () {
   
@@ -2060,15 +2055,11 @@
   
   
   
-  
-  
-  
   var ASKS = {
-    'access.requested': { text: 'An agent asks for access.', href: '/console/access', label: 'Review requests' },
-    'memory.held': { text: 'A write was held.', href: '/console/held', label: 'Review held writes' },
     'agent.mishap': { text: 'An agent reported a mishap.', href: '/console/mishaps', label: 'Review mishaps' }
   };
   function askToast(ask) { flashToast(ask.text, ask); toastHold = Date.now() + ASK_MS; }
+  document.addEventListener('seam:ask', function (e) { askToast(e.detail); });
   
   
   
@@ -2896,15 +2887,16 @@
 </div>
 
 <script>window.SeamArrived = (function (m) { return m ? { live: m.querySelectorAll('*'), copy: m.cloneNode(true) } : null; })(document.querySelector('.main'));</script>
-<script src="/console/static/build.js?v=<hash:13>"></script>
-<script src="/console/static/interactions.js?v=<hash:14>"></script>
-<script src="/console/static/search.js?v=<hash:15>"></script>
-<script src="/console/static/library.js?v=<hash:16>"></script>
-<script src="/console/static/scope.js?v=<hash:17>"></script>
-<script src="/console/static/charts.js?v=<hash:18>"></script>
-<script src="/console/static/navigation.js?v=<hash:19>"></script>
-<script src="/console/static/shell.js?v=<hash:20>"></script>
-<script src="/console/static/panel.js?v=<hash:21>"></script>
+<script>window.SeamAttend = (function (asked) { return function () { if (window.SeamAttention) { window.SeamAttention(); return; } if (asked) return; asked = true; var s = document.createElement('script'); s.src = '\/console\/static\/attention.js?v=<hash:13>'; s.onerror = function () { asked = false; }; document.head.appendChild(s); }; })(false);</script>
+<script src="/console/static/build.js?v=<hash:14>"></script>
+<script src="/console/static/interactions.js?v=<hash:15>"></script>
+<script src="/console/static/search.js?v=<hash:16>"></script>
+<script src="/console/static/library.js?v=<hash:17>"></script>
+<script src="/console/static/scope.js?v=<hash:18>"></script>
+<script src="/console/static/charts.js?v=<hash:19>"></script>
+<script src="/console/static/navigation.js?v=<hash:20>"></script>
+<script src="/console/static/shell.js?v=<hash:21>"></script>
+<script src="/console/static/panel.js?v=<hash:22>"></script>
 <script>
 (function () {
   
@@ -2977,15 +2969,11 @@
   
   
   
-  
-  
-  
   var ASKS = {
-    'access.requested': { text: 'An agent asks for access.', href: '/console/access', label: 'Review requests' },
-    'memory.held': { text: 'A write was held.', href: '/console/held', label: 'Review held writes' },
     'agent.mishap': { text: 'An agent reported a mishap.', href: '/console/mishaps', label: 'Review mishaps' }
   };
   function askToast(ask) { flashToast(ask.text, ask); toastHold = Date.now() + ASK_MS; }
+  document.addEventListener('seam:ask', function (e) { askToast(e.detail); });
   
   
   
@@ -4642,15 +4630,16 @@
 </div>
 
 <script>window.SeamArrived = (function (m) { return m ? { live: m.querySelectorAll('*'), copy: m.cloneNode(true) } : null; })(document.querySelector('.main'));</script>
-<script src="/console/static/build.js?v=<hash:13>"></script>
-<script src="/console/static/interactions.js?v=<hash:14>"></script>
-<script src="/console/static/search.js?v=<hash:15>"></script>
-<script src="/console/static/library.js?v=<hash:16>"></script>
-<script src="/console/static/scope.js?v=<hash:17>"></script>
-<script src="/console/static/charts.js?v=<hash:18>"></script>
-<script src="/console/static/navigation.js?v=<hash:19>"></script>
-<script src="/console/static/shell.js?v=<hash:20>"></script>
-<script src="/console/static/panel.js?v=<hash:21>"></script>
+<script>window.SeamAttend = (function (asked) { return function () { if (window.SeamAttention) { window.SeamAttention(); return; } if (asked) return; asked = true; var s = document.createElement('script'); s.src = '\/console\/static\/attention.js?v=<hash:13>'; s.onerror = function () { asked = false; }; document.head.appendChild(s); }; })(false);</script>
+<script src="/console/static/build.js?v=<hash:14>"></script>
+<script src="/console/static/interactions.js?v=<hash:15>"></script>
+<script src="/console/static/search.js?v=<hash:16>"></script>
+<script src="/console/static/library.js?v=<hash:17>"></script>
+<script src="/console/static/scope.js?v=<hash:18>"></script>
+<script src="/console/static/charts.js?v=<hash:19>"></script>
+<script src="/console/static/navigation.js?v=<hash:20>"></script>
+<script src="/console/static/shell.js?v=<hash:21>"></script>
+<script src="/console/static/panel.js?v=<hash:22>"></script>
 <script>
 (function () {
   
@@ -4723,15 +4712,11 @@
   
   
   
-  
-  
-  
   var ASKS = {
-    'access.requested': { text: 'An agent asks for access.', href: '/console/access', label: 'Review requests' },
-    'memory.held': { text: 'A write was held.', href: '/console/held', label: 'Review held writes' },
     'agent.mishap': { text: 'An agent reported a mishap.', href: '/console/mishaps', label: 'Review mishaps' }
   };
   function askToast(ask) { flashToast(ask.text, ask); toastHold = Date.now() + ASK_MS; }
+  document.addEventListener('seam:ask', function (e) { askToast(e.detail); });
   
   
   
@@ -5502,15 +5487,16 @@
 </div>
 
 <script>window.SeamArrived = (function (m) { return m ? { live: m.querySelectorAll('*'), copy: m.cloneNode(true) } : null; })(document.querySelector('.main'));</script>
-<script src="/console/static/build.js?v=<hash:13>"></script>
-<script src="/console/static/interactions.js?v=<hash:14>"></script>
-<script src="/console/static/search.js?v=<hash:15>"></script>
-<script src="/console/static/library.js?v=<hash:16>"></script>
-<script src="/console/static/scope.js?v=<hash:17>"></script>
-<script src="/console/static/charts.js?v=<hash:18>"></script>
-<script src="/console/static/navigation.js?v=<hash:19>"></script>
-<script src="/console/static/shell.js?v=<hash:20>"></script>
-<script src="/console/static/panel.js?v=<hash:21>"></script>
+<script>window.SeamAttend = (function (asked) { return function () { if (window.SeamAttention) { window.SeamAttention(); return; } if (asked) return; asked = true; var s = document.createElement('script'); s.src = '\/console\/static\/attention.js?v=<hash:13>'; s.onerror = function () { asked = false; }; document.head.appendChild(s); }; })(false);</script>
+<script src="/console/static/build.js?v=<hash:14>"></script>
+<script src="/console/static/interactions.js?v=<hash:15>"></script>
+<script src="/console/static/search.js?v=<hash:16>"></script>
+<script src="/console/static/library.js?v=<hash:17>"></script>
+<script src="/console/static/scope.js?v=<hash:18>"></script>
+<script src="/console/static/charts.js?v=<hash:19>"></script>
+<script src="/console/static/navigation.js?v=<hash:20>"></script>
+<script src="/console/static/shell.js?v=<hash:21>"></script>
+<script src="/console/static/panel.js?v=<hash:22>"></script>
 <script>
 (function () {
   
@@ -5583,15 +5569,11 @@
   
   
   
-  
-  
-  
   var ASKS = {
-    'access.requested': { text: 'An agent asks for access.', href: '/console/access', label: 'Review requests' },
-    'memory.held': { text: 'A write was held.', href: '/console/held', label: 'Review held writes' },
     'agent.mishap': { text: 'An agent reported a mishap.', href: '/console/mishaps', label: 'Review mishaps' }
   };
   function askToast(ask) { flashToast(ask.text, ask); toastHold = Date.now() + ASK_MS; }
+  document.addEventListener('seam:ask', function (e) { askToast(e.detail); });
   
   
   
@@ -6146,6 +6128,20 @@ window.SEAM_NO_BUILD_RELOAD = true;
           </div>
           <button class="btn small" type="button" data-keys-open><svg class="ico ico-keyboard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 8h.01"/><path d="M12 12h.01"/><path d="M14 8h.01"/><path d="M16 12h.01"/><path d="M18 8h.01"/><path d="M6 8h.01"/><path d="M7 16h10"/><path d="M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/></svg> Show shortcuts</button>
         </div>
+        <div class="experience-row" id="experience-notify" role="group" aria-labelledby="experience-notify-title" data-notify>
+          <span class="experience-row-label" id="experience-notify-title">Notifications</span>
+          <div class="experience-row-value" aria-live="polite">
+            <span data-notify-state="none">Needs JavaScript.</span>
+            <span data-notify-state="off" hidden>Off. Turn them on to be told when something new waits on you and no console tab is in sight.</span>
+            <span data-notify-state="on" hidden>On. When something new waits on you and no console tab is in sight, this browser tells you, once for each kind until you look.</span>
+            <span data-notify-state="denied" hidden>Blocked: this browser was told not to show notifications from this address. To undo it, open the site settings from the icon beside the address, set Notifications to Allow, and reload this page.</span>
+            <span data-notify-state="insecure" hidden>Not offered at this address. A browser allows notifications, and a count that follows in a background tab, only over https or on the computer that runs Seamless.</span>
+            <span data-notify-state="unsupported" hidden>This browser has no notifications.</span>
+            <span class="experience-row-note">This browser only<span class="hint"><button type="button" class="hint-btn" aria-label="About Notifications" aria-describedby="hint-d8e62aad"><svg class="ico ico-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></button><span class="hint-pop" id="hint-d8e62aad" role="tooltip">A notification says what kind of thing waits, never its name, its project or an agent’s words. Click it to open the screen that acts on it. At least one console tab must stay open. The browser’s tab shows the count either way.</span></span></span>
+          </div>
+          <button class="btn small" type="button" data-notify-state="off" data-notify-set="on" hidden>Turn on</button>
+          <button class="btn small" type="button" data-notify-state="on" data-notify-set="off" hidden>Turn off</button>
+        </div>
         <form class="experience-row" id="experience-byline" method="post" action="/console/settings/byline" data-autosave data-autosave-label="The sidebar’s “by Arctop” line" aria-labelledby="experience-byline-title">
           <input type="hidden" name="byline_set" value="1">
           <span class="experience-row-label" id="experience-byline-title">Sidebar byline</span>
@@ -6617,15 +6613,16 @@ window.SEAM_NO_LIVE_REFRESH = true;
 </div>
 
 <script>window.SeamArrived = (function (m) { return m ? { live: m.querySelectorAll('*'), copy: m.cloneNode(true) } : null; })(document.querySelector('.main'));</script>
-<script src="/console/static/build.js?v=<hash:13>"></script>
-<script src="/console/static/interactions.js?v=<hash:14>"></script>
-<script src="/console/static/search.js?v=<hash:15>"></script>
-<script src="/console/static/library.js?v=<hash:16>"></script>
-<script src="/console/static/scope.js?v=<hash:17>"></script>
-<script src="/console/static/charts.js?v=<hash:18>"></script>
-<script src="/console/static/navigation.js?v=<hash:19>"></script>
-<script src="/console/static/shell.js?v=<hash:20>"></script>
-<script src="/console/static/panel.js?v=<hash:21>"></script>
+<script>window.SeamAttend = (function (asked) { return function () { if (window.SeamAttention) { window.SeamAttention(); return; } if (asked) return; asked = true; var s = document.createElement('script'); s.src = '\/console\/static\/attention.js?v=<hash:13>'; s.onerror = function () { asked = false; }; document.head.appendChild(s); }; })(false);</script>
+<script src="/console/static/build.js?v=<hash:14>"></script>
+<script src="/console/static/interactions.js?v=<hash:15>"></script>
+<script src="/console/static/search.js?v=<hash:16>"></script>
+<script src="/console/static/library.js?v=<hash:17>"></script>
+<script src="/console/static/scope.js?v=<hash:18>"></script>
+<script src="/console/static/charts.js?v=<hash:19>"></script>
+<script src="/console/static/navigation.js?v=<hash:20>"></script>
+<script src="/console/static/shell.js?v=<hash:21>"></script>
+<script src="/console/static/panel.js?v=<hash:22>"></script>
 <script>
 (function () {
   
@@ -6698,15 +6695,11 @@ window.SEAM_NO_LIVE_REFRESH = true;
   
   
   
-  
-  
-  
   var ASKS = {
-    'access.requested': { text: 'An agent asks for access.', href: '/console/access', label: 'Review requests' },
-    'memory.held': { text: 'A write was held.', href: '/console/held', label: 'Review held writes' },
     'agent.mishap': { text: 'An agent reported a mishap.', href: '/console/mishaps', label: 'Review mishaps' }
   };
   function askToast(ask) { flashToast(ask.text, ask); toastHold = Date.now() + ASK_MS; }
+  document.addEventListener('seam:ask', function (e) { askToast(e.detail); });
   
   
   
@@ -7124,8 +7117,9 @@ window.SEAM_NO_LIVE_REFRESH = true;
 })();
 </script>
 
-<script src="/console/static/passkey.js?v=<hash:23>"></script>
-<script src="/console/static/backups.js?v=<hash:24>"></script>
+<script src="/console/static/passkey.js?v=<hash:24>"></script>
+<script src="/console/static/backups.js?v=<hash:25>"></script>
+<script src="/console/static/attention.js?v=<hash:13>"></script>
 
 </body>
 </html>

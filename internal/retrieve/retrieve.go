@@ -17,6 +17,7 @@ import (
 	"github.com/arctop/seamless/internal/config"
 	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/llm"
+	"github.com/arctop/seamless/internal/ownerneeds"
 )
 
 // Service assembles briefings, prompt recall, and fused recall over one store.
@@ -47,6 +48,10 @@ type Service struct {
 	// warrants says warrants exist on this daemon (SetWarrants: serve, under
 	// peer_auth); false, the default, renders no WARRANTS line.
 	warrants bool
+
+	// ownerQueues says which of the owner's queues exist on this daemon
+	// (SetOwnerQueues), for the NEEDS YOU line.
+	ownerQueues ownerneeds.Daemon
 
 	// toolRules caches the tool-time rules' compiled triggers per scope
 	// (toolrules.go); nil, as in a Service built without New, builds them on

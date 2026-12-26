@@ -463,7 +463,7 @@
 
   /* ---- The way back --------------------------------------------------------- */
 
-  function pageTitle() { return (document.title || '').replace(/\s*·\s*Seamless$/, '').trim(); }
+  function pageTitle() { return (window.SeamConsole ? window.SeamConsole.title() : document.title).replace(/\s*·\s*Seamless$/, '').trim(); }
   function rememberWayBack(to) {
     var url = itemURL(to);
     var title = pageTitle();
