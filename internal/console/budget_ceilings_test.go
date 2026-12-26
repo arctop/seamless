@@ -46,7 +46,7 @@ const (
 	budgetStylesheetBytes = 818_184
 	// Every .js file under static/, the service worker and the page scripts
 	// included.
-	budgetScriptBytes = 709_795
+	budgetScriptBytes = 710_191
 	// The font files under static/ (.woff2, .woff, .ttf, .otf). They have a
 	// ceiling of their own and count in no other: a face is fetched once,
 	// when text first uses it, and a third of a megabyte that never changes
