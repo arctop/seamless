@@ -160,16 +160,20 @@ one browser. A mistyped option is refused, not ignored.
 It opens only this computer's loopback addresses, never port 8081, and never
 `/console/events`.
 
-"Since you were last here" on the Overview answers a stamp the browser keeps
-(`localStorage['seamless-last-seen']`), and every page the console draws
-re-stamps it on the way out. The tool's browser starts with no stamp, so the
-digest never shows in a plain capture. To see it, set the stamp on a page of
-the same origin that the console does not draw, then go to the Overview:
+"Since you caught up" on the Overview, and the **new** marks on Plans, a
+project's tab and Tasks, count from one stamp the server keeps, which only
+**Caught up** moves. A seeded instance has none, so a plain capture shows the
+line's offer and no mark. To see them, mark a moment in the past, which the
+route takes as `at`, then open the pages:
 
 ```bash
-node $T --instances $I --url /healthz --out /abs/since.png --steps \
-  '[{"eval":"localStorage.setItem(\"seamless-last-seen\", String(Date.now() - 6*3600*1000))"},{"goto":"/console/"}]'
+node $T --instances $I --on B --url /console/ --out /abs/since.png --steps \
+  '[{"eval":"fetch(\"/console/since?format=json\",{method:\"POST\",headers:{\"Content-Type\":\"application/x-www-form-urlencoded\"},body:\"at=\"+encodeURIComponent(new Date(Date.now()-6*3600*1000).toISOString())}).then(r=>r.status)"},{"goto":"/console/"}]'
 ```
+
+That is a write: the stamp is that instance's for every capture after it, in
+every browser, and it never moves back. Pressing **Caught up** in a later
+run clears the marks again.
 
 ## The browser
 
@@ -284,7 +288,7 @@ needs with `shot.mjs`, or add them to `pages.mjs`.
 4. **Walk what a still image cannot show,** with `shot.mjs --steps` on the kept
    instances: the keyboard model and the palette, a row opened in the panel, a
    decision and its undo (on B), the phone drawer, `--reducedMotion`,
-   `--collapsed`, the first run on E, "since you were last here" (above).
+   `--collapsed`, the first run on E, "since you caught up" (above).
 5. **Say what was not covered:** the peer_auth screens, item pages outside the
    list, anything judged only in a headless shell (motion), and anything read
    in code and not rendered.

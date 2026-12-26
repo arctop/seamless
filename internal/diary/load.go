@@ -116,6 +116,19 @@ func load(ctx context.Context, db *sql.DB, lo, hi time.Time, loc *time.Location,
 	if !withPlans {
 		return s, nil
 	}
+	if err := s.readPlans(ctx, db); err != nil {
+		return nil, err
+	}
+	return s, nil
+}
+
+// readPlans reads what plan progress, shipping and a task's status at the
+// span's start need: every step of the plans the span's transitions and plan
+// events name, and each of the span's tasks' transitions before hi, oldest
+// first. It reads s.events and s.tasks, and adds the steps to s.tasks. The
+// day model and the span since a moment (since.go) both read their plans
+// here.
+func (s *span) readPlans(ctx context.Context, db *sql.DB) error {
 	plans := map[store.PlanRef]bool{}
 	for _, e := range s.events {
 		switch e.Kind {
@@ -132,7 +145,7 @@ func load(ctx context.Context, db *sql.DB, lo, hi time.Time, loc *time.Location,
 	refs := slices.SortedFunc(maps.Keys(plans), comparePlans)
 	steps, err := store.DiaryPlanSteps(ctx, db, refs)
 	if err != nil {
-		return nil, fmt.Errorf("diary: %w", err)
+		return fmt.Errorf("diary: %w", err)
 	}
 	s.steps = make(map[store.PlanRef][]string, len(refs))
 	for _, t := range steps {
@@ -143,15 +156,15 @@ func load(ctx context.Context, db *sql.DB, lo, hi time.Time, loc *time.Location,
 	for _, ids := range s.steps {
 		slices.Sort(ids)
 	}
-	history, err := store.DiaryTransitions(ctx, db, slices.Collect(maps.Keys(s.tasks)), hi)
+	history, err := store.DiaryTransitions(ctx, db, slices.Collect(maps.Keys(s.tasks)), s.hi)
 	if err != nil {
-		return nil, fmt.Errorf("diary: %w", err)
+		return fmt.Errorf("diary: %w", err)
 	}
 	s.history = make(map[string][]store.DiaryTransition, len(s.tasks))
 	for _, t := range history {
 		s.history[t.TaskID] = append(s.history[t.TaskID], t)
 	}
-	return s, nil
+	return nil
 }
 
 // planOf is the plan a task.transition's task is a step of: the task as it is

@@ -653,30 +653,15 @@
   revealActiveTabs();
   document.addEventListener('seam:content-updated', revealActiveTabs);
 
-  /* ---- Check-in: "since you were last here" -------------------------------- */
+  /* ---- Check-in: "since you caught up" -------------------------------------- */
 
-  // The stamp is when the owner last stopped LOOKING (a hidden tab or a page
-  // they left), so returning to the Overview hours later answers "what changed
-  // while I was away?" with the server's own counts. Browsing between pages
-  // keeps re-stamping, so a quick round trip never shows a stale digest.
-  var SEEN = 'seamless-last-seen';
-  var MIN_AWAY = 5 * 60 * 1000;
-  var MAX_AWAY = 89 * 24 * 3600 * 1000;
-  var answered = null; // the stamp the visible digest answers
-  function markSeen() { store(SEEN, String(Date.now())); }
-  window.addEventListener('pagehide', markSeen);
-  document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'hidden') markSeen();
-    else checkin();
-  });
-
-  function awayLabel(ms) {
-    var m = Math.round(ms / 60000);
-    if (m < 60) return m + 'm ago';
-    var h = Math.round(m / 60);
-    if (h < 48) return h + 'h ago';
-    return Math.round(h / 24) + 'd ago';
-  }
+  // The stamp is the server's: when the owner last pressed Caught up, one for
+  // every browser (since.go). The Overview names it in data-since and draws
+  // the lead and the button; this fills the counts for it into the body,
+  // which is the client's (data-live-skip). The body remembers which stamp
+  // its counts answer and when they were read, so a morph that brings a new
+  // stamp, or a live refresh a while after, reads them again.
+  var CHECKIN_AGE = 30 * 1000;
   function windowFor(ms) {
     var h = ms / 3600000;
     return h <= 24 ? '24h' : h <= 168 ? '7d' : h <= 720 ? '30d' : 'all';
@@ -691,14 +676,8 @@
     tag.appendChild(document.createTextNode(' ' + (n === 1 ? one : many)));
     return tag;
   }
-  function renderCheckin(box, d, away) {
-    var body = box.querySelector('.checkin-body');
-    if (!body) return;
+  function renderCheckin(box, body, d, away) {
     body.textContent = '';
-    var lead = document.createElement('span');
-    lead.className = 'checkin-lead';
-    var when = document.createElement('strong');
-    when.textContent = awayLabel(away);
     var w = windowFor(away);
     // A count links its screen only where this level's sidebar shows it: the
     // page names those screens in data-checkin-offer (a page drawn before it
@@ -715,37 +694,30 @@
       [d.mishaps, 'mishap reported', 'mishaps reported', '/console/mishaps', 'mishaps']
     ].filter(function (it) { return it[0] > 0; });
     if (!items.length) {
-      lead.appendChild(document.createTextNode('Quiet since you were last here '));
-      lead.appendChild(when);
-      lead.appendChild(document.createTextNode(': nothing new was recorded.'));
-      body.appendChild(lead);
+      var quiet = document.createElement('span');
+      quiet.className = 'checkin-lead';
+      quiet.textContent = 'nothing new was recorded.';
+      body.appendChild(quiet);
     } else {
-      lead.appendChild(document.createTextNode('Since you were last here '));
-      lead.appendChild(when);
-      body.appendChild(lead);
       items.forEach(function (it) { body.appendChild(chip(it[0], it[1], it[2], offered(it[4]) ? it[3] : '')); });
     }
-    box.hidden = false;
   }
   function checkin() {
     var box = document.getElementById('checkin');
-    if (!box) return;
-    var last = parseInt(read(SEEN), 10);
-    if (!isFinite(last) || last === answered) return;
-    var away = Date.now() - last;
-    if (away < MIN_AWAY || away > MAX_AWAY) return;
-    answered = last;
-    fetch('/console/since?t=' + last, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+    var body = box && box.querySelector('.checkin-body');
+    if (!body) return;
+    var since = box.getAttribute('data-since');
+    if (!since) { body.textContent = ''; body.removeAttribute('data-for'); return; }
+    var now = Date.now();
+    if (body.getAttribute('data-for') === since && now - (body.seamRead || 0) < CHECKIN_AGE) return;
+    body.setAttribute('data-for', since);
+    body.seamRead = now;
+    fetch('/console/since', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
       .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (d) { if (d) renderCheckin(box, d, away); })
+      .then(function (d) { if (d && d.since && body.getAttribute('data-for') === since) renderCheckin(box, body, d, now - parseInt(since, 10)); })
       .catch(function () {});
   }
-  document.addEventListener('click', function (e) {
-    var x = e.target.closest ? e.target.closest('[data-checkin-dismiss]') : null;
-    if (!x) return;
-    var box = document.getElementById('checkin');
-    if (box) box.hidden = true;
-  });
+  document.addEventListener('seam:content-updated', checkin);
   checkin();
 
   /* ---- Recents for the palette --------------------------------------------- */

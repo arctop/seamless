@@ -57,12 +57,12 @@ func TestSinceDigest_CountsWhatHappenedAfterT(t *testing.T) {
 }
 
 // A present-but-uninterpretable t is refused by name, never replaced by a
-// default window.
+// default window. An absent t is the owner's stamp (since_caughtup_test.go).
 func TestSinceDigest_RejectsBadT(t *testing.T) {
 	_, mux := newConsole(t)
 	future := strconv.FormatInt(time.Now().Add(time.Hour).UnixMilli(), 10)
 	ancient := strconv.FormatInt(time.Now().Add(-200*24*time.Hour).UnixMilli(), 10)
-	for _, q := range []string{"", "?t=", "?t=yesterday", "?t=-5", "?t=" + future, "?t=" + ancient} {
+	for _, q := range []string{"?t=", "?t=yesterday", "?t=-5", "?t=" + future, "?t=" + ancient} {
 		req := httptest.NewRequest(http.MethodGet, "/console/since"+q, nil)
 		req.Header.Set("Authorization", "Bearer "+testKey)
 		rr := do(mux, req)

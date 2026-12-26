@@ -774,10 +774,14 @@
   
 
   
-  <section class="checkin" id="checkin" data-live-skip hidden data-checkin-offer="memories sessions tasks notes gardener mishaps" aria-label="Since you were last here">
+  <section class="checkin" id="checkin" data-checkin-offer="memories sessions tasks notes gardener mishaps" aria-label="Since you caught up">
     <span class="checkin-ico"><svg class="ico ico-history" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg></span>
-    <div class="checkin-body"></div>
-    <button type="button" class="checkin-x" data-checkin-dismiss aria-label="Dismiss"><svg class="ico ico-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+    <span class="checkin-lead">Press Caught up once you have seen what is here: from then on this line says what changed since.</span>
+    <div class="checkin-body" data-live-skip></div>
+    <form method="post" action="/console/since">
+      <input type="hidden" name="next" value="/console/">
+      <button class="btn small" type="submit" title="Marks what this page shows as seen, in every browser: the counts here and the new marks on Plans and Tasks start again from now"><svg class="ico ico-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Caught up</button>
+    </form>
   </section>
 
   

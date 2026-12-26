@@ -49,6 +49,16 @@
   </div>
 </header>
 
+{{/* What moved since the owner last pressed Caught up, and the press itself:
+     drawn only while a card below carries a "new" mark. The stamp is the
+     server's, one for every browser (since.go). */ -}}
+{{if .Moved}}{{with .Since}}
+<form class="plan-since plan-since-all" id="plans-since" method="post" action="/console/since">
+  <span class="kind brand">new</span><span>{{$.Moved}} plan{{if ne $.Moved 1}}s{{end}} moved since you caught up {{timeAs .At (agoPhrase .At)}}</span>
+  <input type="hidden" name="next" value="{{$.Return}}">
+  <button class="link-act" type="submit" title="Marks what this page shows as seen, in every browser: the new marks clear until something moves again">Caught up</button>
+</form>
+{{end}}{{end -}}
 <div class="plan-board" data-plan-scope data-return="{{.Return}}">
 {{if not .Total}}
   {{if $v.Filtered}}
@@ -60,7 +70,7 @@
   {{range .Groups}}
   <section class="plan-group" id="{{.ID}}" data-group="{{.Key}}">
     <h2 class="plan-group-hd" title="{{.Hint}}">{{.Label}} <span class="n">{{len .Cards}}</span><span class="plan-group-hint">{{.Hint}}</span></h2>
-    {{range .Cards}}{{template "plan-card" .}}{{end}}
+    {{range .Cards}}{{template "plan-card" ($.Since.Card .)}}{{end}}
   </section>
   {{else}}
   <div class="empty" data-no-active>No active plans{{if $v.Query.Project}} in {{$v.ProjectLabel}}{{end}}: every plan here shipped.</div>
@@ -73,6 +83,7 @@
          the one-time wash plays only on live arrival (.live-in). */}}
     <div class="done-plan{{if .MomSettle}} mom-settle{{end}}" id="{{.CardID}}" data-plan-state="shipped">
       <a href="{{.Href}}">{{.TitleHTML}}</a><span class="plan-slug">plan:{{.Slug}}{{copyBtn (printf "plan:%s" .Slug)}}</span>{{if .ProjectHref}}<a class="plan-proj" href="{{.ProjectHref}}" data-plan-project="{{.ProjectLabel}}">{{icon "folder-tree"}}{{.ProjectLabel}}</a>{{else}}<span class="plan-proj" data-plan-project="{{.ProjectLabel}}">{{icon "folder-tree"}}{{.ProjectLabel}}</span>{{end}}
+      {{- with ($.Since.Card .).Since}}<span class="kind brand" data-since-line title="{{.Line}}">new</span>{{end}}
       <span class="muted" data-plan-summary>{{if .NoteOnly}}{{.StatusText}}{{else}}{{.Total}}/{{.Total}} closed{{if .Dropped}}: {{.DoneOnly}} done, {{.Dropped}} dropped{{end}}{{end}} &middot; last moved {{agoTime .LastActivity}}</span>
     </div>
     {{end}}
@@ -92,7 +103,7 @@
 {{/* The plan's body as one sheet: the ?reader=1 fragment. */}}
 {{define "plan-reader"}}
 <article class="reader-sheet plan-sheet" data-plan="{{.Row.Slug}}">
-  {{template "plan-card" .Card}}
+  {{template "plan-card" .SinceCard}}
   <div class="reader-facts">
     <span class="fact" data-plan-source="{{.Row.Source}}">{{.SourceText}}{{if .Row.Basename}} &middot; <span class="mono">{{.Row.Basename}}.md</span>{{end}}</span>
     {{if .Row.Iteration}}<span class="fact">iteration {{.Row.Iteration}}</span>{{end}}
@@ -191,6 +202,7 @@
             {{- if .NoteOnly}}
             <div class="plan-nosteps">{{if .CanApprove}}No steps yet. Approving the plan creates its tracking task.{{else if .Capture}}Approved. No steps yet.{{else}}No steps yet.{{end}}</div>
             {{- else}}
+            {{- template "plan-since" $.Plan.Since}}
             <div class="plan-bar"><span class="done" style="width:{{.DonePct}}%"></span><span class="doing" style="width:{{.DoingPct}}%"></span></div>
             {{template "plan-card-steps" .}}
             {{- end}}

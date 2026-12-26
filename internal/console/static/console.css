@@ -2120,6 +2120,9 @@ tr:hover .copy-btn, tr:focus-within .copy-btn,
 .plan-bar span { height: 100%; display: block; }
 .plan-bar .done { background: var(--ok); }
 .plan-bar .doing { background: var(--brand); }
+/* What a plan did since the owner last pressed Caught up (since.go). */
+.plan-since { display: flex; align-items: baseline; gap: 8px; padding: 6px 14px; border-bottom: 1px solid var(--border); font-size: var(--text-xs); color: var(--ink-2); }
+.plan-since-all { margin: 0 0 12px; padding: 0; border: 0; }
 
 /* Recent-transition ledger: the last few things that moved on this plan. */
 /* The ledger is a scan line, not a sentence. Each cell reads verb-first in the
@@ -4547,14 +4550,13 @@ a.ov2-observed:hover { color: var(--brand); }
   .mv2-spacer { display: none; }
 }
 
-/* Overview check-in: what changed while the owner was away, as linked counts. */
+/* Overview check-in: what changed since the owner last pressed Caught up, as linked counts. */
 .checkin {
   display: flex; align-items: center; gap: 12px; margin: 0 0 16px; padding: 11px 12px 11px 14px;
   border: 1px solid color-mix(in oklab, var(--brand) 30%, var(--border)); border-radius: var(--radius-lg);
   background: color-mix(in oklab, var(--brand-soft) 55%, var(--surface));
   animation: live-in var(--dur-slow) var(--ease-out) both;
 }
-.checkin[hidden] { display: none; }
 .checkin-ico { display: inline-grid; place-items: center; width: 30px; height: 30px; flex: none; border-radius: 50%; background: var(--surface); color: var(--brand); }
 .checkin-body { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; flex: 1; min-width: 0; }
 .checkin-lead { color: var(--ink-2); font-size: var(--text-sm); margin-right: 4px; }
@@ -4565,9 +4567,6 @@ a.ov2-observed:hover { color: var(--brand); }
 }
 .checkin-chip strong { font-family: var(--font-display); font-size: var(--text-sm); color: var(--ink); font-variant-numeric: tabular-nums; }
 a.checkin-chip:hover { border-color: var(--brand); color: var(--brand); text-decoration: none; }
-.checkin-x { flex: none; display: inline-grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); cursor: pointer; }
-.checkin-x:hover { color: var(--ink); background: var(--surface); }
-.checkin-x:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
 
 /* "Nothing older is shown": a windowed list names what it left out and offers
    the wider windows in place, so a quiet 24h never reads as an empty system. */

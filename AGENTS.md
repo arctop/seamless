@@ -1663,6 +1663,17 @@ URLs and no feature state.
   momentum switched off has none for the plans it shipped before.
 - **The significance consts are calibrated.** Change a weight, the floor, the
   cap or the minor test only together with the `TestCalibration_*` tests.
+- **The span since a moment is the task and plan half alone.** `diary.Since`
+  (`since.go`) tells what moved between the owner's last-seen stamp and now:
+  each moved task (`TaskChange`: its status at the stamp, replayed as a day
+  replays it, against its row now, and its last gate change) and each moved
+  plan with its line (`SinceLine`). It reads the transitions, the plan
+  events, the task rows and `store.GateMovesBetween`, and never the usage
+  ledger, the sessions or what was kept (`TestSince_ReadsNoUsage` drops the
+  ledger's tables first), so the console asks with the Diary off. A claim
+  that was only renewed, a task claimed and released again, and an edit are
+  not moves. The line's wording changes only with `TestSinceLine_Composition`
+  and the docs' examples.
 - **`Ref.Href` is the console's slot.** The day model leaves it empty; the
   console fills every Ref's href from what the day resolved
   (`internal/console/diary.go`, `linkEntry`): empty for an item that no longer
@@ -2532,6 +2543,8 @@ The writes are the owner's overrides and curation actions:
   peer_auth locks a project -- cancel a staged restore or dismiss its result);
 - sign-in: the key's login and logout, passkey sign-in, adding a passkey, a
   terminal sign-in;
+- the last-seen stamp: **Caught up** marks the console as seen through now,
+  for every browser (since.go);
 - the mishaps: mark the agents' reported mishaps reviewed; take the impact
   review's ratings and analysis (`seam mishaps rate|analysis`, a JSON
   document in the form's `doc` field: the agent side of the `seam-mishaps`
@@ -2641,6 +2654,22 @@ badge, a peer_auth screen outside the registry, counts the Overview's
 `TestWr6Needs_TheBadgeEqualsTheItem`; the owner briefing's `WARRANTS` line
 (`internal/retrieve/warrants.go`) counts the same read through the caller's
 view.
+
+"Since you caught up" is one stamp for the whole console
+(`internal/console/since.go`, `store/last_seen.go`: one `settings` key, as the
+mishaps-reviewed stamp is). Only `POST /console/since` moves it (**Caught
+up**, the owner's hands), to now, and never back; no page load writes it and
+no browser keeps one. A page reaches what moved as `$.Since` (`pageData.Since`,
+set for every page): the stamp is one settings read and what moved is read
+once per request, the first time a template asks, through the request's
+handle (`TestSince_OneReadAndNonePerRow`). A row or a card gets its mark by
+going through the view at its call site (`{{template "task-row" ($.Since.Task
+.)}}`, `$.Since.Card`, `$.Since.Project`): the wrapper answers `SinceNew` or
+`Since`, and the same row handed over as it is answers nothing, so a surface
+that does not ask draws as before. Never put a moment of the render in the
+markup (a hidden field with the time the page was drawn): it changes with
+every render, so every live refresh would write
+(`TestSince_TwoRendersAreTheSameBytes`).
 
 A confirmation asks in the page, never through a native `confirm()`: give the
 submit button `data-confirm="<what happens>"` (and `data-confirm-label`, the
