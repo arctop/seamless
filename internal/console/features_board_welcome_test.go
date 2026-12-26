@@ -35,11 +35,11 @@ func TestFeatureCards_MessageBoardRowAndNoTell(t *testing.T) {
 	}
 }
 
-// The Home welcome card offers the message board beside write screening and
-// tool-time rules, unchecked: a level choice or a dismissal without the box
-// leaves it off; ticked, it turns on through the same record as Settings ->
-// Features, every other feature left as it was, and the card stops offering
-// it. The card offers no tells.
+// The end of Home's getting-started path offers the message board beside the
+// other optional features, unchecked: a level choice or a dismissal without the
+// box leaves it off; ticked, it turns on through the same record as Settings ->
+// Features, every other feature left as it was, and its line says so with no
+// box. It offers no tells.
 func TestWelcomeCard_OffersMessageBoardUncheckedAndTurnsItOn(t *testing.T) {
 	ctx := context.Background()
 	f := newHeldConsole(t, config.Features{}, "basic")
@@ -49,7 +49,7 @@ func TestWelcomeCard_OffersMessageBoardUncheckedAndTurnsItOn(t *testing.T) {
 	require.NotContains(t, page, "feature_tell")
 	box := regexpFind(t, page, `<input type="checkbox" name="feature_message_board" value="1"[^>]*>`)
 	require.NotContains(t, box, "checked", "the opt-in starts unchecked")
-	require.Contains(t, page, "Also turn on the message board")
+	require.Contains(t, page, "<strong>Message board:</strong>")
 
 	rr := postForm(f.mux, "/console/settings/level", "level=standard&return=/console/")
 	require.Equal(t, http.StatusSeeOther, rr.Code)
@@ -81,5 +81,5 @@ func TestWelcomeCard_OffersMessageBoardUncheckedAndTurnsItOn(t *testing.T) {
 	require.NoError(t, store.SetSetting(ctx, f.db, store.SettingConsoleLevel,
 		`{"level":"standard","source":"chosen","welcomed":false}`))
 	require.NotContains(t, getPeek(t, f.mux, "/console/").Body.String(), `data-welcome-optin="message_board"`,
-		"once on, the card no longer offers it")
+		"once on, it is offered no more")
 }

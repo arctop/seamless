@@ -2558,7 +2558,7 @@ The writes are the owner's overrides and curation actions:
   enroll a passkey or a Touch ID approver; on a server that serves other
   computers, get a pairing code, approve or revoke a device;
 - Settings, with a reset wherever a source chip offers one: the console
-  level (and the welcome card),
+  level (and hiding Home's getting-started path),
   the optional features, the briefing knobs, a project's ranking by use, the
   embeddings switch and a re-embed, project families, update checks and
   automatic updates (check now, update now, resume), the gardener's switches,
@@ -2811,8 +2811,8 @@ that path, which the updater's activity count leaves out
 Home (`internal/console/inbox.go`, `homePath`, `/console/`) is that model drawn
 as a queue and decided in place, at every level, and the console's first
 screen; one item is at `/console/inbox/{id}` (`homeItemHref`), and
-`/console/inbox` alone leads to Home. What stands around the queue (the level
-chooser, the since line, the health line) is `home_frame.go`'s, and nothing that
+`/console/inbox` alone leads to Home. What stands around the queue (the
+getting-started path, the health line) is `home_frame.go`'s, and nothing that
 only describes the system is drawn on it: work in motion, live agents and
 events are Now's, the vitals and the star chart the Knowledge sky's
 (`TestHomeFrame_IsTheSamePageAtEveryLevel`). `homePath` is also what `safeNext`
@@ -2834,6 +2834,18 @@ redraw, never a live one: a live morph skips what the server already said, and
 it said the rail's rows while they were held. `scripts/console-review/home-walk.mjs`
 is the browser check: every blocking item by keyboard, the briefing's ways to
 a row and back, and the live refresh under a half-typed answer.
+
+Above the queue, until the `welcomed` flag of the `console_level` row is set, is
+the getting-started path (`internal/console/firstrun.go`): five lines, each
+ticked by one stored fact, then the level and one line for each feature of the
+registry. A new line reads one indexed statement and says what it waits for
+while its fact is missing; it never guesses. The three extra reads
+(`store/health_firstrun.go`) are made only while the path shows
+(`TestFirstRun_HiddenItReadsNothing`), a page load writes nothing, and the
+console runs none of the commands it offers to copy. `docs-src/quickstart.md`
+tells the same five lines in the same words
+(`TestFirstRun_TheQuickstartTellsTheSameFiveLines`), and
+`scripts/console-review/firstrun-walk.mjs` is the browser check.
 
 With no item named Home's pane is the owner's briefing
 (`internal/console/inbox_brief.go`), and no row is selected. `diary.Briefing`

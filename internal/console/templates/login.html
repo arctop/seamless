@@ -87,16 +87,30 @@
         </div>
       </section>
       {{else}}
-      {{/* The key's sign-in: one card, the key field and Sign in, and where
-           the key lives folded under it. */}}
+      {{/* The key's sign-in: one card. In a browser on the server's own
+           address the command that opens the console signed in leads, and the
+           key's field is the other way; from another computer the field leads,
+           since the command signs in on the server alone. Where the key lives is
+           folded under both. */}}
       <form class="login-card signin-card" method="post" action="/console/login">
         <h2>Sign in</h2>
-        <p class="signin-lede">Paste the console's key.{{hintFor "the console's key" "The server trades it for an HttpOnly cookie scoped to /console, which holds a hash of the key, never the key itself. The seam CLI sends the key as it is."}}</p>
         {{if .Error}}<div class="login-err" role="alert">{{icon "triangle-alert"}}<span>{{.Error}}</span></div>{{end}}
+        {{if .Here}}
+        <p>In a terminal, run this. It opens the console, signed in.</p>
+        {{template "login-open"}}
+        <div class="signin-or">or paste the console's key</div>
+        {{else}}
+        <p class="signin-lede">From another computer, paste the console's key.{{if .Pairs}} It is the server's: a paired computer's own key does not sign a browser in.{{end}}</p>
+        {{end}}
         <div class="signin-key-row">
-          <input id="key" name="key" type="password" autocomplete="off" autofocus placeholder="mcp.api_key" aria-label="API key">
-          <button class="btn primary" type="submit">Sign in</button>
+          <input id="key" name="key" type="password" autocomplete="off" autofocus placeholder="the key from the config file" aria-label="The console's key">
+          <button class="btn{{if not .Here}} primary{{end}}" type="submit">Sign in</button>
         </div>
+        {{if not .Here}}
+        <div class="signin-or">or, on the server itself</div>
+        <p>In a terminal there, run this. It opens the console, signed in.</p>
+        {{template "login-open"}}
+        {{end}}
         <input type="hidden" name="next" value="{{.Next}}">
         <details class="signin-where">
           <summary>Where is my key?</summary>
@@ -109,7 +123,7 @@
           {{else}}
           <p>No config file was loaded: this instance runs on defaults or environment values, so <code>SEAMLESS_MCP_API_KEY</code> may be supplying the key. The default file is <code>~/.config/seamless/seamless.yaml</code>, where the key is <code>mcp.api_key</code>.</p>
           {{end}}
-          <p>Faster: while the daemon is running, <code>seamlessd console-open</code>{{copyBtn "seamlessd console-open"}} opens your default browser with the console cookie already set.</p>
+          <p>This browser keeps a cookie with a hash of the key, for the console alone, and never the key itself.</p>
           <p class="signin-note">On a true first run (no config file and no key environment override) Seamless creates the default file and generates <code>mcp.api_key</code>. It never edits an existing config automatically. <a href="https://thereisnospoon.org/docs/reference/configuration/#where-the-config-comes-from" target="_blank" rel="noopener">How configuration is resolved <span>&nearr;</span></a></p>
         </details>
       </form>
@@ -126,6 +140,8 @@
 {{end}}
 
 {{define "content"}}{{end}}
+
+{{define "login-open"}}<div class="login-command"><code>seamlessd console-open</code>{{copyBtn "seamlessd console-open"}}</div>{{end}}
 
 {{/* The observatory: a still field of stars and three constellations behind
      the sign-in and the Add a passkey page. Decorative only. */}}

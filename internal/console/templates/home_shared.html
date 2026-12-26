@@ -1,74 +1,97 @@
-{{/* What Home draws around its queue (home_frame.go): the first run's level
-     choice above it and the health line at the page's foot. Parsed beside
-     inbox.html alone. */}}
+{{/* What Home draws around its queue (home_frame.go): the getting-started path
+     above it and the health line at the page's foot. Parsed beside inbox.html
+     alone. */}}
 
-{{/* The first-run level choice: shown until the owner picks a level (any
-     card) or dismisses it, on any device -- the flag is server-side. One
-     form, one button per choice: a box below rides with whichever button
-     sends the card, so a tick is never lost to a click on a different form,
-     and Dismiss posts the same form elsewhere. The answer lands on Home,
-     where the morph drops the card. */}}
-{{define "home-welcome"}}{{with .}}
-  <section class="level-welcome" id="level-welcome" data-live-skip aria-labelledby="level-welcome-title">
-    <form method="post" action="/console/settings/level">
-    <input type="hidden" name="return" value="/console/">
-    <header class="level-welcome-head">
-      <div>
-        <h2 id="level-welcome-title">{{if .Seeded}}New: choose how much of the console you see{{else}}Choose how much of the console you want to see{{end}}</h2>
-        <p>{{if .Seeded}}This installation kept every screen through the upgrade. Pick a simpler level if you would rather see less.{{else}}Start with the essentials, or turn on more. Your agents get exactly the same either way.{{end}}</p>
-      </div>
-      <button class="btn small" type="submit" formaction="/console/settings/level/welcome">Dismiss</button>
-    </header>
-    <div class="level-welcome-cards">
-      {{range .Cards}}
-      <div class="level-welcome-card{{if .Current}} is-current{{end}}" data-level-card="{{.Level}}">
-        <button type="submit" name="level" value="{{.Level}}">
-          <span class="level-welcome-name"><strong>{{.Level.Label}}</strong>{{if .Current}}<span class="badge ok">Current</span>{{end}}</span>
-          <span class="level-welcome-line">{{.Line}}</span>
-        </button>
-      </div>
-      {{end}}
-    </div>
-    {{if .OfferScreening}}
-    <label class="level-welcome-optin" data-welcome-optin="screening">
-      <input type="checkbox" name="{{.ScreeningField}}" value="1">
-      <span><strong>Also turn on write screening</strong>
-        <small>Agent writes to memories and notes are screened, and suspicious ones are held until you release them on the Held writes screen. This changes what your agents receive, unlike the level. Off by default; Settings &rarr; Features turns it off again, and nothing is deleted either way.</small></span>
-    </label>
-    {{end}}
-    {{if .OfferMessageBoard}}
-    <label class="level-welcome-optin" data-welcome-optin="message_board">
-      <input type="checkbox" name="{{.MessageBoardField}}" value="1">
-      <span><strong>Also turn on the message board</strong>
-        <small>Agents' sessions can send each other short messages, to one session or to a channel they join, in your account or across accounts where the fences allow it; each arrives once, at the recipient's next prompt or Seamless tool call. This changes what your agents receive and can do, unlike the level. Off by default; Settings &rarr; Features turns it off again, and nothing is deleted either way.</small></span>
-    </label>
-    {{end}}
-    {{if .OfferToolRules}}
-    <label class="level-welcome-optin" data-welcome-optin="tool_rules">
-      <input type="checkbox" name="{{.ToolRulesField}}" value="1">
-      <span><strong>Also turn on tool-time rules</strong>
-        <small>A memory can carry triggers, patterns over the Bash commands agents run, and Claude Code shows the agent the memory a command matched. It takes effect once each computer's Claude Code has its hook: Settings &rarr; Features gives you a prompt that has an agent add it. Off by default; Settings &rarr; Features turns it off again, and nothing is deleted either way.</small></span>
-    </label>
-    {{end}}
-    {{if .OfferFamilyFences}}
-    <label class="level-welcome-optin" data-welcome-optin="family_fences">
-      <input type="checkbox" name="{{.FamilyFencesField}}" value="1">
-      <span><strong>Also turn on family fences</strong>
-        <small>A family of projects can be fenced as one unit on the console's family page, with compartments inside it that keep their own fence, and restricted accounts can reach a fenced family. This changes what your agents can reach, unlike the level. Off by default; Settings &rarr; Features turns it off again, a family you fenced stays fenced, and nothing is deleted either way.</small></span>
-    </label>
-    {{end}}
-    {{- /* trimmed: absent (no peer_auth), the card is byte for byte as before */}}
-    {{- if .OfferWarrants}}
-    <label class="level-welcome-optin" data-welcome-optin="warrants">
-      <input type="checkbox" name="{{.WarrantsField}}" value="1">
-      <span><strong>Also turn on warrants</strong>
-        <small>An agent your config lists can ask for an action a program outside Seamless carries out, such as merging a change, and the program acts only once you sign the request on the Warrants screen. Who may ask, and which programs act, is the warrants block of your config file. This changes what your agents can ask for, unlike the level. Off by default; Settings &rarr; Features turns it off again, and no warrant is deleted either way.</small></span>
-    </label>
-    {{end}}
-    <p class="level-welcome-foot">You can change this any time in <a href="/console/settings?s=experience">Settings</a>.</p>
+{{/* The getting-started path (firstrun.go): five lines that tick themselves,
+     then the level and the optional features. One form holds the choice alone,
+     so a line's link opens beside the page (panel.js leaves a link in a form
+     to the browser): a level is one of its buttons, a feature's box rides with
+     whichever button sends it, so a tick is never lost to a press on another
+     form, and Hide, which stands outside, sends the same form to the route
+     that ends the path in every browser. The form's first submit button is a
+     disabled one, so Enter on a box presses nothing. Every line is an element
+     with an id, so a live refresh ticks it in place. */}}
+{{define "home-first-run"}}{{with .}}
+<section class="first-run" id="first-run" data-first-run="{{.State}}" {{if .Line}}aria-label="Getting started"{{else}}aria-labelledby="first-run-title"{{end}}>
+  <button type="submit" form="first-run-form" disabled hidden></button>
+  {{if .Line}}
+  <div class="first-run-line">
+    <form method="post" action="/console/settings/level" id="first-run-form">
+      <input type="hidden" name="return" value="/console/">
+      <details class="first-run-choice" id="first-run-choice">
+        <summary>{{icon "check"}}<span>{{.Line}}</span><span class="first-run-more">{{icon "chevron-down"}}What the console shows</span></summary>
+        {{template "first-run-choice" .Choice}}
+      </details>
     </form>
-  </section>
+    <button class="btn small" type="submit" form="first-run-form" formaction="/console/settings/level/welcome">Hide</button>
+  </div>
+  {{else}}
+  <header class="first-run-head">
+    <div>
+      <h2 id="first-run-title">{{if eq .State "done"}}You saw it work{{else}}Get your first agent connected{{end}}</h2>
+      <p>{{if eq .State "done"}}What one session learned, the next one was given.{{else}}Each line ticks itself when it happens. {{.Ticked}} of {{len .Steps}} done.{{end}}</p>
+    </div>
+    <button class="btn small" type="submit" form="first-run-form" formaction="/console/settings/level/welcome"{{if ne .State "done"}} title="Hides these lines in every browser: they stay in Help, under Quickstart"{{end}}>{{if eq .State "done"}}Done{{else}}Hide{{end}}</button>
+  </header>
+  <ol class="steps steps-rich">
+    {{range $i, $s := .Steps}}
+    <li class="steps-item is-{{.State}}" id="first-run-{{.ID}}" data-first-run-line="{{.State}}"{{if eq .State "now"}} aria-current="step"{{end}}>
+      <span class="steps-mark" aria-hidden="true"><span class="steps-num">{{add $i 1}}</span>{{icon "check"}}</span>
+      <div class="steps-label"><strong>{{.Title}}</strong><span class="steps-sr"> (done)</span>
+        {{if eq .State "done"}}<span class="first-run-did">{{.Did}}{{if not .At.IsZero}}, {{timeAs .At (agoPhrase .At)}}.{{end}}</span>{{with .Link}} <a href="{{$s.Href}}">{{.}}</a>{{end}}
+        {{- else if eq .State "todo"}}<span class="first-run-did">{{.Waits}}</span>
+        {{- else}}
+        <div class="steps-body">
+          {{if .Hooks}}{{range .Hooks}}
+          <p class="first-run-hooks">{{.Client}}'s Seamless hooks are missing or out of date on this computer, so its sessions may not reach Seamless. Run this once:</p>
+          {{template "first-run-copy" .Command}}
+          {{end}}{{end}}
+          <p>{{.How}}</p>
+          {{range .Copies}}{{if .Label}}<div class="first-run-cmd"><span>{{.Label}}</span>{{template "first-run-copy" .Text}}</div>{{else}}<div class="first-run-say">{{template "first-run-copy" .Text}}</div>{{end}}{{end}}
+          {{with .Note}}<p>{{.}}</p>{{end}}
+          <p class="first-run-waits">{{.Waits}}{{if eq .ID "start"}} Nothing after a minute? <code>seamlessd doctor</code> says what is missing.{{end}}</p>
+        </div>
+        {{- end}}
+      </div>
+    </li>
+    {{end}}
+  </ol>
+  <form method="post" action="/console/settings/level" id="first-run-form">
+    <input type="hidden" name="return" value="/console/">
+    <details class="first-run-choice" id="first-run-choice"{{if eq .State "done"}} open{{end}}>
+      <summary>{{icon "chevron-down"}}<span>How much of the console do you want?</span></summary>
+      {{template "first-run-choice" .Choice}}
+    </details>
+  </form>
+  {{end}}
+</section>
 {{end}}{{end}}
+
+{{/* Something to paste, whole, in a box that scrolls in itself, with the
+     console's one Copy button. */}}
+{{define "first-run-copy"}}<div class="feature-prompt-box first-run-copy"><pre class="feature-prompt-text" tabindex="0">{{.}}</pre><button type="button" class="copy-btn feature-prompt-copy" data-copy="{{.}}" aria-label="Copy: {{.}}" title="Copy">{{icon "copy"}}{{icon "check"}}<span>Copy</span></button></div>{{end}}
+
+{{/* The level and the optional features. The list of boxes is the owner's
+     while they tick it (data-live-skip); its id names which features it
+     offers, so one that was turned on draws a new list. */}}
+{{define "first-run-choice"}}
+      <div class="first-run-choose">
+        <p>{{if .Seeded}}The upgrade kept every screen you had. {{end}}This only changes what you see. Your agents work the same at every level.</p>
+        <div class="first-run-levels">
+          {{range .Cards}}<button class="first-run-level" type="submit" name="level" value="{{.Level}}" data-level-card="{{.Level}}"{{if .Current}} aria-current="true"{{end}}><strong>{{.Level.Label}}</strong>{{if .Current}} <span class="badge ok">Current</span>{{end}}<span>{{.Line}}</span></button>
+          {{end}}
+        </div>
+        <details class="first-run-features" id="first-run-features">
+          <summary>{{icon "chevron-down"}}<span>Optional features, {{if .On}}{{.On}} of {{len .Features}} on{{else}}all {{len .Features}} off{{end}}</span></summary>
+          <p>They change what your agents can do, so they are not part of a level. Tick what you want, then press a level.</p>
+          <ul id="{{.ID}}" data-live-skip>
+            {{range .Features}}{{if or .On .Needs}}<li class="first-run-feature"><strong>{{.Label}}:</strong> {{.Line}} <em>{{if .On}}On.{{else}}{{.Needs}}{{end}}</em></li>{{else}}<li><label class="first-run-feature" data-welcome-optin="{{.Key}}"><input type="checkbox" name="{{.Field}}" value="1"><span><strong>{{.Label}}:</strong> {{.Line}}</span></label></li>{{end}}
+            {{end}}
+          </ul>
+        </details>
+        <p>All of this is in <a href="/console/settings?s=experience">Settings</a>. Turning a feature off deletes nothing.</p>
+      </div>
+{{end}}
 
 {{/* "Is it working?" in one quiet line: facts, each a link to where it is
      explained. A dot is "fine" or "look here", never a number the owner has

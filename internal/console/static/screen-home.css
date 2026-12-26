@@ -6,8 +6,57 @@
    are the Gardener's (.gardener-row, .gr-*), from console.css. This file
    holds only what is new to this screen: the briefing and the rail's link to
    it, the question, the evidence, the answer and the decision bar of the open
-   item, and the line that says what arrived while the rail was held. Colors
-   and sizes are the tokens'. */
+   item, the line that says what arrived while the rail was held, and the
+   getting-started path above them all (home_shared.html). Colors and sizes
+   are the tokens'. */
+
+/* The getting-started path: the kit's steps (.steps-rich) in a card, one line
+   each and one of them open. The command to paste scrolls in its own box. */
+.first-run { margin: 0 0 16px; padding: 18px 20px 14px; border: 1px solid var(--border-strong); border-radius: var(--radius-lg); background: var(--surface); box-shadow: inset 0 1px 0 var(--sheen), var(--shadow-sm); }
+.first-run form { margin: 0; }
+.first-run-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 14px; }
+.first-run h2 { margin: 0; font-family: var(--font-serif); font-size: var(--text-xl); font-weight: 560; }
+.first-run p { margin: 0; color: var(--muted); font-size: var(--text-sm); line-height: 1.5; }
+.first-run-head p { margin-top: 2px; }
+.first-run .btn { flex: none; }
+.first-run .steps-item { padding: 9px 0; }
+.first-run .steps-body { justify-items: stretch; max-width: 76ch; gap: 9px; margin-top: 4px; }
+.first-run .steps-body .first-run-waits { color: var(--ink-2); }
+.first-run-cmd { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); align-items: center; color: var(--ink-2); font-size: var(--text-sm); }
+.first-run-copy { align-items: center; margin: 0; padding: 7px 7px 7px 12px; }
+.first-run-copy .feature-prompt-text { overflow-x: auto; color: var(--ink); white-space: pre; }
+.first-run-copy .feature-prompt-text:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+.first-run-say .feature-prompt-text { white-space: pre-wrap; }
+/* The level and the features, folded at the end; the folded path is its
+   summary line alone, with Hide beside it. */
+.first-run-choice { min-width: 0; }
+.steps + form .first-run-choice { margin-top: 4px; padding-top: 11px; border-top: 1px solid var(--border); }
+.first-run summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; width: fit-content; max-width: 100%; border-radius: var(--radius-xs); color: var(--ink); font-size: var(--text-sm); font-weight: 600; list-style: none; cursor: pointer; }
+.first-run summary::-webkit-details-marker { display: none; }
+.first-run summary:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+.first-run summary .ico { flex: none; width: 14px; height: 14px; color: var(--muted); }
+.first-run details[open] > summary .ico-chevron-down { transform: rotate(180deg); }
+.first-run-choose { display: grid; gap: 11px; margin-top: 8px; }
+.first-run-levels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.first-run-level { display: flex; flex-wrap: wrap; align-content: flex-start; align-items: center; gap: 2px 7px; padding: 10px 13px; border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--surface-2); color: var(--ink); font: inherit; font-size: var(--text-sm); text-align: left; cursor: pointer; }
+.first-run-level:hover { border-color: var(--brand); }
+.first-run-level:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+.first-run-level > span:last-child { flex: 1 0 100%; color: var(--muted); font-size: var(--text-xs); line-height: 1.45; }
+.first-run-features > p { margin: 6px 0 4px; }
+.first-run-features ul { margin: 0; padding: 0; list-style: none; }
+.first-run-feature { display: flex; align-items: baseline; gap: 9px; padding: 5px 0; color: var(--muted); font-size: var(--text-sm); line-height: 1.45; }
+li.first-run-feature { display: block; padding-left: 22px; }
+label.first-run-feature { cursor: pointer; }
+.first-run-feature strong { color: var(--ink-2); font-weight: 600; }
+.first-run-feature input { flex: none; margin: 0; }
+.first-run-feature:has(input:focus-visible) { border-radius: var(--radius-xs); box-shadow: var(--shadow-focus); }
+.first-run[data-first-run="folded"] { padding: 9px 9px 9px 14px; }
+.first-run-line { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.first-run-line form { flex: 1; min-width: 0; }
+.first-run-line .first-run-choice > summary { min-height: 28px; font-weight: 400; }
+.first-run-line .ico-check { color: var(--role-good); }
+.first-run-more { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: var(--text-xs); }
+.home-quiet { margin: 0 0 16px; color: var(--muted); font-size: var(--text-sm); }
 
 /* The rail's link to the briefing: a line above the queue that reads as one
    of its rows, and is current while no row is. */
@@ -100,11 +149,15 @@
 .home-answer label { grid-column: 1 / -1; color: var(--ink-2); font-size: var(--text-xs); font-weight: 600; }
 .home-answer input[type="text"] { min-width: 0; width: 100%; }
 
-@media (pointer: coarse) { .home-rest { min-height: 44px; } }
+@media (pointer: coarse) { .home-rest, .first-run summary, .first-run .btn, label.first-run-feature { min-height: 44px; } }
 
 /* Phone width: the rail and the pane are stacked by the frame; here the
    decision's parts stack too, so nothing needs a sideways scroll. */
 @media (max-width: 720px) {
+  .first-run { padding: 14px 14px 10px; }
+  .first-run-levels { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .first-run-line .first-run-choice > summary { display: grid; grid-template-columns: 14px minmax(0, 1fr); padding: 5px 0; }
+  .first-run-more { grid-column: 2; }
   .home-brief-head { flex-wrap: wrap; }
   .home-brief-copy { flex-basis: 100%; }
   .home-ready-row { grid-template-columns: minmax(0, 1fr); }

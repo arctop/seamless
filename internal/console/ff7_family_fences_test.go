@@ -17,15 +17,15 @@ import (
 	"github.com/arctop/seamless/internal/store"
 )
 
-// FF7: the family_fences switch. The Home welcome card offers it beside the
-// level choice, and it toggles cleanly both ways: on, then off, is today's
+// FF7: the family_fences switch. Home's getting-started path offers it beside
+// the level choice, and it toggles cleanly both ways: on, then off, is today's
 // behavior again, and a fence made while it was on keeps holding with it off,
 // shown read-only.
 
-// The welcome card offers family fences unchecked, after tool-time rules: a
-// level choice or a dismissal without the box leaves them off; ticked, they
-// turn on through the same record as Settings -> Features, every other
-// feature left as it was, and the card stops offering them.
+// The end of the getting-started path offers family fences unchecked, after
+// tool-time rules: a level choice or a dismissal without the box leaves them
+// off; ticked, they turn on through the same record as Settings -> Features,
+// every other feature left as it was, and they are offered no more.
 func TestFF7WelcomeCard_OffersFamilyFencesUncheckedAndTurnsThemOn(t *testing.T) {
 	ctx := context.Background()
 	f := newHeldConsole(t, config.Features{}, "basic")
@@ -33,10 +33,10 @@ func TestFF7WelcomeCard_OffersFamilyFencesUncheckedAndTurnsThemOn(t *testing.T) 
 	require.Contains(t, page, `data-welcome-optin="family_fences"`)
 	box := regexpFind(t, page, `<input type="checkbox" name="feature_family_fences" value="1"[^>]*>`)
 	require.NotContains(t, box, "checked", "the opt-in starts unchecked")
-	require.Contains(t, page, "Also turn on family fences")
-	require.Contains(t, page, "a family you fenced stays fenced")
+	require.Contains(t, page, "<strong>Family fences:</strong>")
+	require.Contains(t, page, "Turning a feature off deletes nothing.")
 	require.Less(t, strings.Index(page, `data-welcome-optin="tool_rules"`), strings.Index(page, `data-welcome-optin="family_fences"`),
-		"the card's order is welcomeOptInFeatures'")
+		"the registry's order")
 
 	rr := postForm(f.mux, "/console/settings/level", "level=standard&return=/console/")
 	require.Equal(t, http.StatusSeeOther, rr.Code)

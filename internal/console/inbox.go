@@ -286,12 +286,16 @@ type homeData struct {
 	// Empty is the page's state while nothing at all is recorded and no row
 	// is drawn.
 	Empty *emptyState
-	// Frame is what the page draws around the queue (home_frame.go).
-	Frame homeFrame `json:"-"`
+	// Frame is what the page draws around the queue (home_frame.go), and
+	// PathOnly that the page is the getting-started path alone, with the empty
+	// queue as one quiet line under it (homeOnlyThePath).
+	Frame    homeFrame `json:"-"`
+	PathOnly bool      `json:"-"`
 }
 
 // homeRest is Home before anything is recorded: nothing waits, and there is
-// nothing to tell.
+// nothing to tell. While the getting-started path is open the path says how the
+// page fills, and this is not drawn (homeOnlyThePath).
 func homeRest() *emptyState {
 	return &emptyState{ID: "home", Icon: "inbox", What: "Nothing waits on you.",
 		How: "When an agent or a plan needs you, it is listed here with what it asks and what your answer releases, and you decide it on this screen. Once agents have worked, this page also tells you what moved since you last looked."}
@@ -522,6 +526,10 @@ func (s *Service) homePageData(r *http.Request, want string, since *sinceView) h
 		return data
 	}
 	data.Brief = s.homeBriefing(r, q, since)
+	if homeOnlyThePath(data) {
+		data.PathOnly, data.Order = true, ""
+		return data
+	}
 	if len(order) == 0 && len(data.Recent) == 0 {
 		data.Empty = data.Brief.First // no rail either: the page is this alone
 	}

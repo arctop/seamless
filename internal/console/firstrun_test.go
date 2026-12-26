@@ -36,8 +36,8 @@ func TestFirstrunLevelReset_SameLevelNeverSaysSwitched(t *testing.T) {
 	require.Equal(t, "/console/?notice="+url.QueryEscape("Staying on Advanced. The level follows the config file again."),
 		redirectAfterLevelReset(reg, levelAdvanced, levelAdvanced, "https://elsewhere.example/x"), "the return path passes the open-redirect guard")
 
-	// Through the route: the welcome card's Basic on a Basic server stores the
-	// choice, and Reset hands it back.
+	// Through the route: Basic picked on a Basic server stores the choice, and
+	// Reset hands it back.
 	db, mux := newConsoleLevel(t, config.Features{}, "basic")
 	rr := postForm(mux, "/console/settings/level", "level=basic")
 	require.Equal(t, http.StatusSeeOther, rr.Code)
@@ -52,7 +52,7 @@ func TestFirstrunLevelReset_SameLevelNeverSaysSwitched(t *testing.T) {
 	_, overridden, _, welcomed, err := store.ConsoleLevel(context.Background(), db, "basic")
 	require.NoError(t, err)
 	require.False(t, overridden, "the reset still clears the stored level")
-	require.True(t, welcomed)
+	require.False(t, welcomed, "neither ends the getting-started path of an install no agent has reached")
 	evs := levelEvents(t, db)
 	require.Len(t, evs, 1, "and still records that the level went back to the file")
 	require.Equal(t, map[string]any{"from": "basic", "to": "basic", "by": "console", "reset": true}, evs[0])

@@ -563,6 +563,7 @@ func TestHome_WhatNoLongerWaitsSaysSo(t *testing.T) {
 // pane is the briefing, and housekeeping alone opens nothing.
 func TestHome_AnEmptyQueueIsAGoodState(t *testing.T) {
 	c := ndNew(t, "advanced", ndAllOn)
+	require.NoError(t, store.MarkConsoleWelcomed(context.Background(), c.db)) // the getting-started path is firstrun_path_test.go's
 	page := sbPage(t, c.mux, homePath)
 	require.Contains(t, page, `data-empty="home"`)
 	require.Contains(t, page, `<p class="blank-what">Nothing waits on you.</p>`)

@@ -37,21 +37,21 @@ func wr6Switch(t *testing.T, r *wrtRig, on bool) {
 	require.Equal(t, on, wr6Features(t, r).Warrants)
 }
 
-// The Home welcome card offers warrants unchecked, after tool-time rules,
-// on a daemon whose peer_auth is on: a level choice without the box leaves
-// them off; ticked, they turn on through the same record as Settings ->
-// Features, and the card stops offering them. Without peer_auth the box
-// would turn on nothing, so it is not there.
+// The end of the getting-started path offers warrants unchecked, after
+// tool-time rules, on a daemon whose peer_auth is on: a level choice without
+// the box leaves them off; ticked, they turn on through the same record as
+// Settings -> Features, and they are offered no more. Without peer_auth the box
+// would turn on nothing, so the line says what they need instead.
 func TestWr6WelcomeCard_OffersWarrantsUnderPeerAuth(t *testing.T) {
 	r := newWRT(t, func(s *wrtSetup) { s.features = config.Features{} })
 	page := r.page("/console/")
 	require.Contains(t, page, `data-welcome-optin="warrants"`)
 	box := regexpFind(t, page, `<input type="checkbox" name="feature_warrants" value="1"[^>]*>`)
 	require.NotContains(t, box, "checked", "the opt-in starts unchecked")
-	require.Contains(t, page, "Also turn on warrants")
-	require.Contains(t, page, "no warrant is deleted either way")
+	require.Contains(t, page, "<strong>Warrants:</strong>")
+	require.Contains(t, page, "Turning a feature off deletes nothing.")
 	require.Less(t, strings.Index(page, `data-welcome-optin="tool_rules"`), strings.Index(page, `data-welcome-optin="warrants"`),
-		"the card's order is welcomeOptInFeatures'")
+		"the registry's order")
 
 	rr := r.do(wrtBearer(http.MethodPost, "/console/settings/level", url.Values{"level": {"standard"}, "return": {"/console/"}}))
 	require.Equal(t, http.StatusSeeOther, rr.Code)
@@ -74,14 +74,15 @@ func TestWr6WelcomeCard_OffersWarrantsUnderPeerAuth(t *testing.T) {
 	require.NoError(t, store.SetSetting(context.Background(), r.db, store.SettingConsoleLevel,
 		`{"level":"standard","source":"chosen","welcomed":false}`))
 	page = r.page("/console/")
-	require.Contains(t, page, `id="level-welcome"`)
-	require.NotContains(t, page, `data-welcome-optin="warrants"`, "once on, the card no longer offers them")
+	require.Contains(t, page, `id="first-run"`)
+	require.NotContains(t, page, `data-welcome-optin="warrants"`, "once on, they are offered no more")
 
 	off := newWRT(t, func(s *wrtSetup) { s.features, s.noService = config.Features{}, true })
 	page = off.page("/console/")
-	require.Contains(t, page, `id="level-welcome"`)
+	require.Contains(t, page, `id="first-run"`)
 	require.Contains(t, page, `data-welcome-optin="tool_rules"`)
 	require.NotContains(t, page, `data-welcome-optin="warrants"`, "without peer_auth the box would turn on nothing")
+	require.Contains(t, page, "<em>"+needsOwnAccount+".</em>", "and the line says why")
 }
 
 // Settings -> Features lists warrants at every install and, while peer_auth

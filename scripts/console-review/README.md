@@ -16,6 +16,7 @@ pages.mjs         the sweep's job list: 55 pages, three modes
 sweep.mjs         the whole sweep in one command (make console-review)
 keys-walk.mjs     the keyboard walk: each daily screen with keys only, as steps for shot.mjs
 home-walk.mjs     Home's walk: the queue decided with keys only, and the live refresh under it
+firstrun-walk.mjs the first run's walk: Home's getting-started path, ticking in the open page
 guard.mjs         the refusals all of them share
 review.test.mjs   tests of the above (no browser, no daemon)
 ```
@@ -220,6 +221,17 @@ every item that blocks, decided with keys only, with the count of keys in its
 last line. It decides everything that waits and no route takes a decision
 back: give it a root of its own, once.
 
+```bash
+node scripts/console-review/firstrun-walk.mjs --instances /the/root/instances.json --out /a/folder
+```
+
+Home's getting-started path on E, the empty instance: the open path at 1440, in
+light and at phone width (no sideways scroll, the whole path within two phone
+screens); then each line's fact made true the way an agent makes it, by the
+session-start hook's endpoint and MCP, with the line ticking in the open page and
+no reload; and the choice at the end, with a box ticked. It runs no agent client,
+and it ends E's path for good: once per root.
+
 ## The browser
 
 The tool starts the binary `--chrome` names, then `$SEAMLESS_REVIEW_CHROME`,
@@ -277,10 +289,10 @@ browser.
   for every job. A browser driven by hand needs a profile per instance, or one
   instance opened as `localhost` and another as `127.0.0.1`.
 - **A fresh instance has never been welcomed.** Every Home, A's too, opens
-  with the level-choice card, which pushes the rest down. That is what a new
-  installation shows. To see the Home of a long-standing one, dismiss the
-  card on that instance first; that is a write, and the card is then gone from
-  that instance for good.
+  with the getting-started path: E's is the five open lines, and the seeded ones
+  carry its one folded line. To see the Home of a long-standing installation,
+  press **Hide** on that instance first; that is a write, and the path is then
+  gone from that instance for good.
 - **The fixture moves while you watch.** Leases lapse and "minutes ago" grows,
   so counts differ between two captures of one page. Judged values such as
   Reach are fixture data: judge the shape, not the value.

@@ -22,6 +22,8 @@ type ClientSeen struct {
 type LastBriefing struct {
 	EventID string
 	At      time.Time
+	// Tokens is about how many tokens it was, 0 when the event does not say.
+	Tokens int
 }
 
 // HealthFacts are the cheap facts behind the console Home health strip -- the
@@ -79,10 +81,11 @@ func GetHealthFacts(ctx context.Context, db *sql.DB) (HealthFacts, error) {
 	// "session-start" is the briefing surface (InjectionSurfaces[0]); the other
 	// injections -- prompt recall, subagent starts -- are not the briefing.
 	var id, ts string
+	var tokens int
 	err = db.QueryRowContext(ctx, `
-		SELECT id, ts FROM events
+		SELECT id, ts, CAST(COALESCE(json_extract(payload, '$.emitted_estimated_tokens'), 0) AS INTEGER) FROM events
 		 WHERE kind = ? AND json_extract(payload, '$.hook') = 'session-start'
-		 ORDER BY ts DESC LIMIT 1`, string(core.EventInjected)).Scan(&id, &ts)
+		 ORDER BY ts DESC LIMIT 1`, string(core.EventInjected)).Scan(&id, &ts, &tokens)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		return out, nil
@@ -93,6 +96,6 @@ func GetHealthFacts(ctx context.Context, db *sql.DB) (HealthFacts, error) {
 	if err != nil {
 		return out, fmt.Errorf("store.GetHealthFacts: last briefing %s: %w", id, err)
 	}
-	out.LastBriefing = &LastBriefing{EventID: id, At: at}
+	out.LastBriefing = &LastBriefing{EventID: id, At: at, Tokens: tokens}
 	return out, nil
 }

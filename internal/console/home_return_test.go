@@ -138,7 +138,7 @@ func TestHomeReturn_AnEventLeadsBackToItsStream(t *testing.T) {
 	require.Equal(t, "/console/interactions", href)
 }
 
-// The level forms: Home's welcome card, Settings and a hidden screen all come
+// The level forms: Home's getting-started path, Settings and a hidden screen all come
 // back to an address that shows them.
 func TestHomeReturn_ALevelChangeKeepsTheOwnerOnHome(t *testing.T) {
 	db, mux := newConsole(t)

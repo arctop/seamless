@@ -883,7 +883,7 @@ const (
 	EventSubagentCaptured EventKind = "subagent.captured" // a planning subagent's prompt+report landed as a cc-agent note
 
 	// The owner changed the optional features (console Settings -> Features or
-	// the Home welcome card; payload: features, by).
+	// the end of Home's getting-started path; payload: features, by).
 	EventFeaturesChanged EventKind = "settings.features_changed"
 
 	// Project isolation: the owner moved a project's agent-facing fence.

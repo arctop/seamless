@@ -46,7 +46,13 @@ const INIT = `(() => {
   return 'walk: ' + location.pathname + ', ' + document.querySelectorAll('.main [data-rows] [data-row]').length + ' rows marked, top scope ' + SeamKeys.top();
 })()`;
 
-const check = (name, expr, detail) => ({ eval: `W.ok(${JSON.stringify(name)}, !!(${expr})${detail ? ', ' + detail : ''})` });
+// check: a condition gets up to eight seconds to come true, so a busy machine is no failure; one that says something did
+// NOT happen holds at once, and its step's own wait is what gives it the time to.
+const check = (name, expr, detail) => ({ eval: `(async () => {
+  const is = () => { try { return !!(${expr}); } catch (e) { return false; } };
+  for (let i = 0; i < 80 && !is(); i++) await new Promise((r) => setTimeout(r, 100));
+  return W.ok(${JSON.stringify(name)}, is()${detail ? ', ' + detail : ''});
+})()` });
 const stash = (key, expr) => ({ eval: `(W.s[${JSON.stringify(key)}] = (${expr}), 'kept ' + ${JSON.stringify(key)} + ' = ' + W.s[${JSON.stringify(key)}])` });
 
 // move: j puts the ring on a row, j and k move it, on one level.
@@ -86,7 +92,7 @@ function jobs(out) {
         { key: ']', after: 900 },
         check('Home: ] goes to the first row of the next lane', 'W.ring() && W.rid() !== W.s.r1 && W.row() === W.row().closest("[data-home-lane]").querySelector("[data-row]")', 'W.row().closest("[data-home-lane]").id'),
         { key: '[', after: 900 },
-        check('Home: [ goes back to the first row', 'W.rid() === W.s.r1 && W.ring()', 'W.rid()'),
+        check('Home: [ goes back to the first row, and the pane with it', 'W.rid() === W.s.r1 && W.ring() && document.querySelector("#lib-reader [data-home-item]").getAttribute("data-home-item") === W.row().getAttribute("data-home-id")', 'W.rid()'),
         shot('home-ring'),
         { key: 'a', after: 400 },
         check('Home: a on a gate puts the caret in its answer and decides nothing', 'W.ae().matches("#lib-reader input[name=note]") && !W.toast()', 'W.ae().name + " " + W.toast()'),

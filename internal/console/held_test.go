@@ -208,7 +208,7 @@ func TestHeld_OffByDefault(t *testing.T) {
 	require.NotContains(t, getPeek(t, f.mux, "/console/memories").Body.String(), `href="/console/held"`)
 }
 
-// The Home welcome card offers write screening beside the level choice,
+// The end of the getting-started path offers write screening beside the level choice,
 // unchecked: choosing or dismissing without the box leaves it off, at any
 // level; ticked, it turns on through the same record as Settings -> Features.
 func TestWelcomeCard_OffersScreeningUnchecked(t *testing.T) {
@@ -217,7 +217,7 @@ func TestWelcomeCard_OffersScreeningUnchecked(t *testing.T) {
 	require.Contains(t, page, `data-welcome-optin="screening"`)
 	box := regexpFind(t, page, `<input type="checkbox" name="feature_screening" value="1"[^>]*>`)
 	require.NotContains(t, box, "checked", "the opt-in starts unchecked")
-	require.Contains(t, page, "held until you release them")
+	require.Contains(t, page, "Holds a suspicious agent write until you release it.")
 
 	for _, lvl := range config.ConsoleLevels {
 		rr := postForm(f.mux, "/console/settings/level", "level="+lvl+"&return=/console/")

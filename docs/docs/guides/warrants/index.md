@@ -47,8 +47,8 @@ next change in the background.
 
 ## Turn it on {#turn-it-on}
 
-With peer_auth on, turn warrants on in **Settings > Features**, with the box on
-the Home welcome card (offered under peer_auth while the feature is off), with
+With peer_auth on, turn warrants on in **Settings > Features**, with their box
+in the optional features at the end of Home's getting-started lines, with
 `features.warrants: true` in the config file, or with
 `SEAMLESS_FEATURES_WARRANTS=true`. Without peer_auth the Settings row says
 warrants need it, and nothing registers whatever the switch says. Turning the

@@ -1,7 +1,6 @@
 package console
 
 import (
-	"context"
 	"time"
 
 	"github.com/arctop/seamless/internal/store"
@@ -19,19 +18,16 @@ type healthFact struct {
 	Tone string
 }
 
-// healthFacts builds the strip: which agent clients are working with this
+// healthFacts builds the strip from the store's facts: which agent clients are working with this
 // installation, whether semantic recall is on, when the last briefing went out,
 // a warning while backups are missing or old (backupFact), and the version --
 // with what the update check knows about it (versionFact).
 // Every fact is omitted when nothing backs it -- a fresh installation says
 // less, never a confident zero -- and a read failure costs the facts it feeds,
-// never the page.
-func (s *Service) healthFacts(ctx context.Context) []healthFact {
+// never the page. What an installation no agent has reached is told instead is
+// the getting-started path above the queue (firstrun.go).
+func (s *Service) healthFacts(facts store.HealthFacts) []healthFact {
 	var out []healthFact
-	facts, err := store.GetHealthFacts(ctx, s.db(ctx))
-	if err != nil {
-		s.logger.Warn("console: health strip", "error", err)
-	}
 	if len(facts.Clients) > 0 {
 		parts := make([]string, 0, len(facts.Clients))
 		for i, c := range facts.Clients {

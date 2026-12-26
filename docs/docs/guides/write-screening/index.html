@@ -304,16 +304,16 @@ event's metadata - never its content - to a Unix socket you name.</li>
 <h2 id="turn-it-on">Turn it on</h2>
 <p>Three ways, all the same switch:</p>
 <ul>
-<li><strong>The Home welcome card.</strong> After installing, Home asks how much of the
-console you want to see. Beside the level choice is an unchecked box, <strong>Also
-turn on write screening</strong>. Tick it and whichever button you press (a level
-or Dismiss) turns the feature on too. Leave it unticked and nothing changes,
-at any level. The level is presentation only; screening changes what your
-agents receive, which is why it is its own choice rather than part of a
-level.</li>
+<li><strong>The end of Home's getting-started lines.</strong> After installing, Home asks how
+much of the console you want to see. Under the levels, <strong>Optional features</strong>
+has an unchecked box for <strong>Write screening</strong>. Tick it and whichever button you
+press (a level, <strong>Done</strong> or <strong>Hide</strong>) turns the feature on too. Leave it
+unticked and nothing changes, at any level. The level is presentation only;
+screening changes what your agents receive, which is why it is its own choice
+rather than part of a level.</li>
 <li><strong>Settings -&gt; Features</strong>, the card named <strong>Write screening</strong>. This is the way
-in once the welcome card is gone. It stores the same override row the
-welcome box writes, records the same <code>settings.features_changed</code> event, and,
+in once those lines are gone. It stores the same override row their box
+writes, records the same <code>settings.features_changed</code> event, and,
 like every optional feature, turning it off deletes nothing.</li>
 <li><strong>The config file or environment:</strong> <code>features.screening: true</code>, or
 <code>SEAMLESS_FEATURES_SCREENING=true</code>. A console choice wins over both until
@@ -629,8 +629,8 @@ does not carry that project's session name into every other briefing.</li>
 <p><code>memory_read</code> returns the same answer as <code>provenance</code> and
 <code>written_by_session</code>.</p>
 <h2 id="the-review-and-the-safe-mark">The review and the safe mark</h2>
-<p>The first time the feature is on - from the welcome card, Settings or the
-config, whichever comes first - the daemon reviews every memory and note
+<p>The first time the feature is on - from Home, Settings or the config,
+whichever comes first - the daemon reviews every memory and note
 file already on disk. It runs the same screens agent writes go through,
 deterministically and on this machine: nothing is sent anywhere. Each item
 gets a verdict:</p>

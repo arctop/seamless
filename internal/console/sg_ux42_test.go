@@ -294,8 +294,10 @@ func TestSgSignIn_PasskeyModeIsOneCard(t *testing.T) {
 	}
 }
 
-// The key's sign-in is one card too: the key field and Sign in, and "Where is
-// my key?" folded under it with what the Credential source card said.
+// The key's sign-in is one card too: the key field with Sign in, the command
+// that opens the console signed in (which of the two leads is
+// TestFirstRunSignIn_TheCommandLeadsOnTheServer), and "Where is my key?" folded
+// under both with what the Credential source card said.
 func TestSgSignIn_KeyModeFoldsWhereTheKeyIs(t *testing.T) {
 	for _, tc := range []struct {
 		name, path string
@@ -326,9 +328,11 @@ func TestSgSignIn_KeyModeFoldsWhereTheKeyIs(t *testing.T) {
 			where := page[fold : fold+end]
 			require.Contains(t, where, "<summary>Where is my key?</summary>")
 			for _, s := range append(tc.want, "<code>mcp.api_key</code>", "<code>SEAMLESS_MCP_API_KEY</code>",
-				`data-copy="seamlessd console-open"`, "true first run", "never edits an existing config automatically") {
+				"true first run", "never edits an existing config automatically") {
 				require.Contains(t, where, s)
 			}
+			require.NotContains(t, where, "seamlessd console-open", "the command is above the fold")
+			require.Equal(t, 1, strings.Count(page, `data-copy="seamlessd console-open"`))
 			sgRequireUniqueHints(t, page, "key sign-in")
 		})
 	}

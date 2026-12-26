@@ -169,8 +169,8 @@ characters, long encoded blobs and links outside an allowlist.
   quarantined until you accept it, and a lockdown switch narrows briefings to
   what you confirmed.
 
-It is off by default, and the console's Home welcome card offers it after
-install ([write screening](/guides/write-screening/)). The screens are
+It is off by default, and the getting-started lines on the console's Home end by
+offering it ([write screening](/guides/write-screening/)). The screens are
 heuristics: they catch the known shapes of an attack and surface the rest for
 review.
 

@@ -125,10 +125,9 @@ a.workspace-tag.fenced:hover { border-color: var(--fence); color: var(--fence-in
   .settings-section-head { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* ---- Console levels: picker, welcome card, sidebar badge ----------------------
-   The three levels read as three cards, the current one lit. The same cards
-   (pitch only) make the Home welcome card; the sidebar's account row names the
-   level as a small link to the picker. */
+/* ---- Console levels: picker, sidebar badge -----------------------------------
+   The three levels read as three cards, the current one lit; the sidebar's
+   account row names the level as a small link to the picker. */
 .level-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0 0 22px; }
 .level-card.is-current {
   border-color: color-mix(in oklab, var(--brand) 45%, var(--border));

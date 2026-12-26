@@ -66,7 +66,7 @@ func TestToolRules_SettingsRowCountsTheTriggers(t *testing.T) {
 	require.Contains(t, page, "Tool-time rules")
 }
 
-// The welcome card offers it unchecked while it is off; ticked, it turns on
+// The end of the getting-started path offers it unchecked while it is off; ticked, it turns on
 // through the same record as Settings -> Features.
 func TestToolRules_WelcomeCardOptIn(t *testing.T) {
 	f := newHeldConsole(t, config.Features{}, "basic")
@@ -74,7 +74,7 @@ func TestToolRules_WelcomeCardOptIn(t *testing.T) {
 	require.Contains(t, page, `data-welcome-optin="tool_rules"`)
 	box := regexpFind(t, page, `<input type="checkbox" name="feature_tool_rules" value="1"[^>]*>`)
 	require.NotContains(t, box, "checked")
-	require.Contains(t, page, "Settings &rarr; Features gives you a prompt that has an agent add it")
+	require.Contains(t, page, "It needs a hook too: Settings, Features has the prompt that adds it.")
 
 	rr := postForm(f.mux, "/console/settings/level", "level=standard&return=/console/&feature_tool_rules=1")
 	require.Equal(t, http.StatusSeeOther, rr.Code)

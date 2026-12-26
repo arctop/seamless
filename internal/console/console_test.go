@@ -141,7 +141,7 @@ func TestLogin_LandingGuidance(t *testing.T) {
 	body := rr.Body.String()
 	require.Contains(t, body, "See what your agents <em>remember</em>.")
 	require.Contains(t, body, `data-copy="seamlessd console-open"`)
-	require.Contains(t, body, "opens your default browser with the console cookie already set")
+	require.Contains(t, body, "In a terminal there, run this. It opens the console, signed in.")
 	require.Contains(t, body, "https://thereisnospoon.org/docs/quickstart/")
 	require.Contains(t, body, "https://thereisnospoon.org/docs/reference/console/")
 	require.Contains(t, body, "https://thereisnospoon.org/docs/reference/configuration/")

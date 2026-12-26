@@ -1122,8 +1122,9 @@ func dgCorpus(t *testing.T, dir string) map[string]string {
 //   - RFC 3339 timestamps become <time>, and bare dates <date>: wall-clock.
 //   - 64-hex digests become <hash:N>: content hashes of files whose
 //     frontmatter carries ids and timestamps.
-//   - The data dir, the throwaway home and the test server's base URL (its
-//     port) become <data-dir>, <home> and <base>.
+//   - The data dir (whole, and shortened as the console shows it), the
+//     throwaway home and the test server's base URL (its port) become
+//     <data-dir>, <home> and <base>.
 //   - Relative ages are wall-clock too: a recall hit's "age" field and any
 //     "just now" / "N <unit> ago" phrase in text become <age> (dgAgeRe).
 //   - The console's 24-hour charts label each bucket with a local hour
@@ -1192,6 +1193,14 @@ func dgNewNormalizer(d *dgDaemon) *dgNormalizer {
 			add(real, p.repl)
 		}
 		add(p.path, p.repl)
+	}
+	// Home's getting-started path shows the data folder as a person reads it: a
+	// long path keeps its first folder and its last two names, or its last
+	// alone (the console's shortPath).
+	if parts := strings.Split(filepath.ToSlash(d.dir), "/"); len(parts) > 4 {
+		for _, keep := range []int{2, 1} {
+			add("/"+parts[1]+"/…/"+strings.Join(parts[len(parts)-keep:], "/"), "<data-dir>")
+		}
 	}
 	add(d.base, "<base>")
 	add(strings.TrimPrefix(d.base, "http://"), "<base-host>")
@@ -1463,23 +1472,13 @@ var dgAccepted = []struct {
 	// step's gate now passes its holder's live claim, which tasks_update's
 	// description says. The tell optional feature it added is retired again
 	// (plan:family-fences-board-warrants, MB6), replaced by the message board
-	// (MB2), off by default, whose unchecked box takes tells' place on the
-	// Home welcome card. With tool rules, family fences (FF3, off, owning no
-	// tool of the catalog's) and warrants (WR2, an optional feature that needs
-	// peer_auth, off by default), the registry has eight rows, which the
-	// Settings subnav counts; they add nothing else to a default install
-	// (warrants register nothing on one).
-	{"console.txt", "tool rules, the message board, family fences and warrants: the Settings subnav counts eight features",
-		"1 of 8 on", "1 of 4 on", 2},
-	{"console.txt", "message board: the Home welcome card offers the board, unchecked",
-		"\n    \n    <label class=\"level-welcome-optin\" data-welcome-optin=\"message_board\">\n" +
-			"      <input type=\"checkbox\" name=\"feature_message_board\" value=\"1\">\n" +
-			"      <span><strong>Also turn on the message board</strong>\n" +
-			"        <small>Agents' sessions can send each other short messages, to one session or to a channel they join, " +
-			"in your account or across accounts where the fences allow it; each arrives once, at the recipient's next " +
-			"prompt or Seamless tool call. This changes what your agents receive and can do, unlike the level. Off by " +
-			"default; Settings &rarr; Features turns it off again, and nothing is deleted either way.</small></span>\n" +
-			"    </label>\n    ", "", 1},
+	// (MB2), off by default. With tool rules, family fences (FF3, off, owning
+	// no tool of the catalog's) and warrants (WR2, an optional feature that
+	// needs peer_auth, off by default), the registry has eight rows, which the
+	// Settings subnav counts and Home's getting-started path offers; they add
+	// nothing else to a default install (warrants register nothing on one).
+	{"console.txt", "tool rules, the message board, family fences and warrants: the Settings subnav and Home's path count eight features",
+		"1 of 8 on", "1 of 4 on", 3},
 	// The sentence after it (a holder gates its step and waits) is in the
 	// golden itself, so the entry ends at the sentence it accepts.
 	{"tools_list.json", "tell: tasks_update says a step's gate clears over its holder's claim",
@@ -1489,40 +1488,14 @@ var dgAccepted = []struct {
 
 	// Open: tool-time rules (task 01M92KX5R0X4NT3V4SFRFMTVP2), an optional
 	// feature, off by default. Off, every install still gains its route, whose
-	// answer is the plain ack (the script's last step); a feature registry row,
-	// which Settings counts (the entry above counts every row); and the Home
-	// welcome card's unchecked opt-in after write screening's and the message
-	// board's, shown to every install that has not picked a level yet.
+	// answer is the plain ack (the script's last step), and a feature registry
+	// row, which Settings counts (the entry above counts every row).
 	{"transcript.json", "tool rules: the pre-tool-use route's off answer, the plain ack",
 		",\n  {\n    \"request\": {\n      \"body\": {\n        \"cwd\": \"/work/example-open-alpha\",\n" +
 			"        \"hook_event_name\": \"PreToolUse\",\n        \"session_id\": \"dg-claude-0001\",\n" +
 			"        \"tool_input\": {\n          \"command\": \"make example-deploy\"\n        },\n        \"tool_name\": \"Bash\"\n" +
 			"      }\n    },\n    \"result\": {\n      \"continue\": true,\n      \"suppressOutput\": true\n    },\n" +
 			"    \"status\": 200,\n    \"step\": \"122-hook-pre-tool-use-off\",\n    \"surface\": \"hook pre-tool-use\"\n  }", "", 1},
-	{"console.txt", "tool rules: the Home welcome card offers the feature, unchecked",
-		"    \n    <label class=\"level-welcome-optin\" data-welcome-optin=\"tool_rules\">\n" +
-			"      <input type=\"checkbox\" name=\"feature_tool_rules\" value=\"1\">\n" +
-			"      <span><strong>Also turn on tool-time rules</strong>\n" +
-			"        <small>A memory can carry triggers, patterns over the Bash commands agents run, and Claude Code shows the agent " +
-			"the memory a command matched. It takes effect once each computer's Claude Code has its hook: Settings &rarr; Features " +
-			"gives you a prompt that has an agent add it. " +
-			"Off by default; Settings &rarr; Features turns it off again, and nothing is deleted either way.</small></span>\n" +
-			"    </label>\n    \n", "", 1},
-
-	// Open: family fences (plan:family-fences-board-warrants, FF7), an
-	// optional feature, off by default, whose registry row the subnav count
-	// above already counts: the Home welcome card offers it, unchecked, after
-	// tool-time rules', to every install that has not picked a level yet. The
-	// tool rules entry above takes the blank line between the two boxes.
-	{"console.txt", "family fences: the Home welcome card offers the feature, unchecked",
-		"    \n    <label class=\"level-welcome-optin\" data-welcome-optin=\"family_fences\">\n" +
-			"      <input type=\"checkbox\" name=\"feature_family_fences\" value=\"1\">\n" +
-			"      <span><strong>Also turn on family fences</strong>\n" +
-			"        <small>A family of projects can be fenced as one unit on the console's family page, with compartments " +
-			"inside it that keep their own fence, and restricted accounts can reach a fenced family. This changes what your " +
-			"agents can reach, unlike the level. Off by default; Settings &rarr; Features turns it off again, a family you " +
-			"fenced stays fenced, and nothing is deleted either way.</small></span>\n" +
-			"    </label>\n    \n", "", 1},
 }
 
 // dgAccept maps the accepted differences in file's normalized text back to
