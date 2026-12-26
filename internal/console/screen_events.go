@@ -83,8 +83,9 @@ var (
 	// The message board's traffic. A conversation's request, opening and end
 	// are not sorted: they draw every screen.
 	evBoard = eventGroup{"board", []core.EventKind{core.EventBoardPosted, core.EventBoardDelivered, core.EventBoardRefused}}
-	// Repo locks: the holds, the queue and the aliases. A declaration waiting
-	// for the owner draws every screen (eventGroupFor).
+	// Repo locks: the holds, the queue, the aliases and the declarations. One
+	// that waits for the owner is an item of Home, which draws itself for every
+	// event, and is in the count every page takes from the stream.
 	evLocks = eventGroup{"locks", []core.EventKind{core.EventRepoLockChanged}}
 	// Research trials.
 	evTrials = eventGroup{"trials", []core.EventKind{core.EventTrialRecorded}}
@@ -202,21 +203,6 @@ func eventGroupOf(kind core.EventKind) string {
 		}
 	}
 	return ""
-}
-
-// eventGroupFor is eventGroupOf for one event. A repo lock's declaration that
-// starts or stops waiting for the owner has no group: it puts a row into the
-// Basic sidebar or takes it out (withWaitingLocks), which every page draws
-// and the counts frame cannot (it fills the rows a page has). It is rare,
-// unlike the holds and the queue moves the same kind records.
-func eventGroupFor(e core.Event) string {
-	if e.Kind == core.EventRepoLockChanged {
-		switch action, _ := e.Payload["action"].(string); action {
-		case core.RepoLockActionRequested, core.RepoLockActionApproved, core.RepoLockActionDiscarded:
-			return ""
-		}
-	}
-	return eventGroupOf(e.Kind)
 }
 
 // isEveryEvent reports whether an entry is everyEvent.

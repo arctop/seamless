@@ -5,8 +5,8 @@
    piece degrades to the plain server-rendered page without it.
 
    The shortcut map is read from the sidebar's own links (a[data-key]) at the
-   moment a key is pressed, so a feature toggled off in Settings takes its
-   shortcut with it and nothing here needs to know the section list. */
+   moment a key is pressed, a closed place's hidden list included, so a
+   feature toggled off in Settings takes its shortcut with it. */
 (function () {
   'use strict';
 
@@ -57,27 +57,18 @@
     else if (RAIL.addListener) RAIL.addListener(followRail);
   }
 
-  // Collapsed, a section is an icon; its name (and g-chord) appears beside it on
+  // Collapsed, a row is an icon; its name (and g-chord) appears beside it on
   // hover or focus. Fixed-positioned so the sidebar's own scroll box cannot clip it.
   var tip = null;
   function hideTip() { if (tip) { tip.remove(); tip = null; } }
-  function showTip(el) {
-    if (!collapsed() || phone()) return;
-    var label = el.getAttribute('data-tip');
-    if (!label) return;
+  function showTip(link) {
+    var label = link.dataset.tip, key = link.dataset.key;
+    if (!label || !collapsed() || phone()) return;
     hideTip();
-    tip = document.createElement('div');
-    tip.className = 'side-tip';
+    tip = el('div', key ? [label, el('kbd', 'g ' + key)] : label, 'side-tip');
     tip.setAttribute('aria-hidden', 'true');
-    tip.textContent = label;
-    var key = el.getAttribute('data-key');
-    if (key) {
-      var k = document.createElement('kbd');
-      k.textContent = 'g ' + key;
-      tip.appendChild(k);
-    }
     document.body.appendChild(tip);
-    var r = el.getBoundingClientRect();
+    var r = link.getBoundingClientRect();
     tip.style.left = Math.round(r.right + 10) + 'px';
     tip.style.top = Math.round(r.top + r.height / 2) + 'px';
   }
@@ -96,21 +87,19 @@
       if (el) showTip(el);
     });
     side.addEventListener('focusout', hideTip);
-    // Only the sections list scrolls (.nav-scroll), and scroll does not
-    // bubble: listen in the capture phase.
+    // Only the places scroll (.nav-scroll), and scroll does not bubble:
+    // listen in the capture phase.
     side.addEventListener('scroll', hideTip, { passive: true, capture: true });
     side.addEventListener('click', hideTip);
   }
 
-  /* ---- Sidebar: the sections list scrolls, the head and foot stay ---------- */
+  /* ---- Sidebar: the places scroll, the head and foot stay ------------------ */
 
-  // The brand, the search field, Settings and the account row are pinned;
-  // only the sections scroll (layout.html's .nav-scroll). A fade marks each
-  // edge with more beyond it: data-nav-above and data-nav-below on the
-  // sidebar, which the live morph never touches (only the nav inside it is
-  // patched). The list keeps its place across page loads in this tab, and
-  // the active section is scrolled into view when it would sit out of sight.
-  var NAV_SCROLL = 'seamless-nav-scroll';
+  // Only the places scroll (layout.html's .nav-scroll), in a window too short
+  // for them. A fade marks each edge with more beyond it: data-nav-above and
+  // data-nav-below on the sidebar, which the live morph never touches (only
+  // the nav inside it is patched). The page's own row is scrolled into view
+  // when it would sit out of sight.
   function navScroll() { return side ? side.querySelector('.nav-scroll') : null; }
   function syncFade() {
     var list = navScroll();
@@ -130,20 +119,12 @@
   (function () {
     var list = navScroll();
     if (!list) return;
-    try {
-      var kept = parseInt(sessionStorage.getItem(NAV_SCROLL) || '', 10);
-      if (kept > 0) list.scrollTop = kept;
-    } catch (e) {}
     revealActive();
     syncFade();
-    side.addEventListener('scroll', function (e) {
-      if (!e.target.classList || !e.target.classList.contains('nav-scroll')) return;
-      syncFade();
-      try { sessionStorage.setItem(NAV_SCROLL, String(Math.round(e.target.scrollTop))); } catch (err) {}
-    }, { passive: true, capture: true });
+    side.addEventListener('scroll', syncFade, { passive: true, capture: true });
     if (window.ResizeObserver) new ResizeObserver(syncFade).observe(list);
     else window.addEventListener('resize', syncFade);
-    // A morph can add or remove sections (a feature switched in Settings).
+    // A morph can add or remove rows (a feature switched in Settings).
     document.addEventListener('seam:content-updated', syncFade);
   })();
 
@@ -167,8 +148,8 @@
 
   /* ---- Phone drawer -------------------------------------------------------- */
 
-  // Open, the drawer is a dialog over an inert page, focused on the first
-  // queue with something in it (console.css draws those first), else the page.
+  // Open, the drawer is a dialog over an inert page, focused on Home while
+  // something waits there, else on the page's own row.
   var sidebar = document.getElementById('sidebar');
   var opener = document.getElementById('drawer-open');
   var closer = document.getElementById('drawer-close');
@@ -183,7 +164,7 @@
     sidebar.setAttribute('role', 'dialog');
     sidebar.setAttribute('aria-modal', 'true');
     drawerBehind = hold(sidebar, '.skip-link, .mobile-bar, .main, #read-panel');
-    var waits = sidebar.querySelector('.nav-scroll .count[data-badge="queue"]');
+    var waits = sidebar.querySelector('.nav .count[data-badge="queue"]');
     var first = (waits && waits.closest('a')) || sidebar.querySelector('.nav a.active') || sidebar.querySelector('.nav a');
     if (first) { try { first.focus(); } catch (e) {} }
   }
@@ -203,7 +184,7 @@
   if (closer) closer.addEventListener('click', function () { closeDrawer(true); });
   if (scrim) scrim.addEventListener('click', function () { closeDrawer(true); });
   if (sidebar) sidebar.addEventListener('click', function (e) {
-    // A section link navigates away; the palette trigger opens over the page.
+    // A row navigates away; the palette trigger opens over the page.
     if (e.target.closest && e.target.closest('.nav a, [data-cmdk-open]')) closeDrawer(false);
   });
   window.addEventListener('resize', function () { if (!phone()) closeDrawer(false); });
@@ -231,6 +212,25 @@
   function gotoLinks() {
     return Array.prototype.slice.call(document.querySelectorAll('nav.nav a[data-key]'));
   }
+  // byPlace hands them over place by place, in the sidebar's order: the two
+  // lists of keys (Help's and the g hint) draw it. The places that are one
+  // screen come first, under no name.
+  function byPlace(draw) {
+    var groups = {};
+    gotoLinks().forEach(function (a) {
+      var list = a.closest('.nav-list');
+      var name = list ? list.getAttribute('aria-label') : '';
+      (groups[name] = groups[name] || []).push(a);
+    });
+    Object.keys(groups).forEach(function (name) { draw(name, groups[name]); });
+  }
+  // el is an element with what it holds: text, a node, or a list of either.
+  function el(tag, holds, cls) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    node.append.apply(node, [].concat(holds));
+    return node;
+  }
   // Any [data-help-open] control opens Help, at the tab it names, and
   // [data-keys-open] (Settings -> Experience) at its keys; delegated so a
   // morph-replaced button keeps working.
@@ -240,20 +240,19 @@
     e.preventDefault();
     openHelp(b.hasAttribute('data-keys-open') ? 'keys' : b.getAttribute('data-help-open'));
   });
-  // Each section link says its chord (g, then its letter). The nav is drawn
+  // Each screen's link says its chord (g, then its letter). The nav is drawn
   // again by every patch, so the attribute goes back on after one.
   function nameChords() {
     gotoLinks().forEach(function (a) { a.setAttribute('aria-keyshortcuts', 'g ' + a.getAttribute('data-key')); });
   }
   nameChords();
   document.addEventListener('seam:content-updated', nameChords);
-  window.SeamShell = { openHelp: openHelp, gotoLinks: gotoLinks, hold: hold, say: say, toggleSidebar: function () { setCollapsed(!collapsed()); } };
+  window.SeamShell = { openHelp: openHelp, gotoLinks: gotoLinks, byPlace: byPlace, el: el, hold: hold, say: say, toggleSidebar: function () { setCollapsed(!collapsed()); } };
 
   /* ---- g-chords ------------------------------------------------------------ */
 
-  // g was pressed: the hint lists every key the next press can take, as a
-  // grid that wraps, and stays until that press (or Esc, or a click). It used
-  // to vanish after 1.6 seconds, cut off mid-line.
+  // g was pressed: the hint lists every key the next press can take, a line
+  // or two for each place, and stays until that press (or Esc, or a click).
   var chording = false;
   var chordHint = null;
   function endChord() {
@@ -263,28 +262,15 @@
   function startChord() {
     endChord();
     chording = true;
-    chordHint = document.createElement('div');
-    chordHint.className = 'chord-hint';
-    chordHint.setAttribute('role', 'status');
-    var lead = document.createElement('kbd');
-    lead.className = 'chord-lead';
-    lead.textContent = 'g';
-    chordHint.appendChild(lead);
-    var list = document.createElement('ul');
-    list.className = 'chord-keys';
-    list.setAttribute('aria-label', 'then press');
-    gotoLinks().forEach(function (a) {
-      var item = document.createElement('li');
-      var key = document.createElement('kbd');
-      key.textContent = a.getAttribute('data-key');
-      var label = a.querySelector('.nav-label');
-      var name = document.createElement('span');
-      name.textContent = label ? label.textContent : (a.getAttribute('data-tip') || '');
-      item.appendChild(key);
-      item.appendChild(name);
-      list.appendChild(item);
+    var rows = [];
+    byPlace(function (name, links) {
+      if (name) rows.push(el('li', name, 'chord-place'));
+      links.forEach(function (a) { rows.push(el('li', [el('kbd', a.dataset.key), el('span', a.dataset.tip)])); });
     });
-    chordHint.appendChild(list);
+    var list = el('ul', rows, 'chord-keys');
+    list.setAttribute('aria-label', 'then press');
+    chordHint = el('div', [el('kbd', 'g', 'chord-lead'), list], 'chord-hint');
+    chordHint.setAttribute('role', 'status');
     document.body.appendChild(chordHint);
   }
   document.addEventListener('pointerdown', function () { if (chording) endChord(); }, true);
@@ -503,7 +489,7 @@
 
   // Every event the SSE stream carries (layout.html re-dispatches it as
   // seam:event) becomes a spark that runs down the Seam from the daemon's orb
-  // to the section it belongs to, and lights that section's icon, and it rings
+  // to the row it belongs to, and lights that row's icon, and it rings
   // the orb and the live dots once. The same events feed --activity, a
   // decaying event rate the sky brightens with. Purely ambient: nothing here
   // changes data, and reduced motion or a hidden tab skips the sparks and the
@@ -534,10 +520,14 @@
     }
     return { href: '/console/now', tone: 'brand' };
   }
+  // navLink is the row a spark lands on: the screen's own, which follows its
+  // place's where both lead to one address, or the place's while its list is
+  // closed.
   function navLink(href) {
-    var links = document.querySelectorAll('nav.nav a[href]');
-    for (var i = 0; i < links.length; i++) if (links[i].getAttribute('href') === href) return links[i];
-    return null;
+    var row = null;
+    document.querySelectorAll('nav.nav a[href]').forEach(function (a) { if (a.getAttribute('href') === href) row = a; });
+    var closed = row && row.closest('.nav-list[hidden]');
+    return closed ? closed.previousElementSibling : row;
   }
   var live = 0;
   function spark(kind) {
@@ -566,8 +556,7 @@
       var sr = seam.getBoundingClientRect();
       from = orb ? orb.getBoundingClientRect().top + 5 - sr.top : 30;
       to = target ? target.getBoundingClientRect().top + target.offsetHeight / 2 - sr.top : sr.height * 0.5;
-      // The sections list scrolls: a section out of its view is reached at
-      // the edge it lies beyond.
+      // A row scrolled out of view is reached at the edge it lies beyond.
       var list = target && target.closest('.nav-scroll');
       if (list) {
         var lb = list.getBoundingClientRect();

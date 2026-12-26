@@ -131,7 +131,7 @@ to or from a compartment, and `gardener_propose` refuses to split a member.
 ## Fence a family
 
 The **Families** screen (`/console/families`) holds every family, open and
-fenced; it is in the sidebar's Server group (at every level once the switch is
+fenced; it is in the sidebar's System place (at every level once the switch is
 on), and Settings > Features and Settings > Workspaces both link it. Each
 family is drawn as its fence: a dashed line for an open family, a solid one
 for confidential, a doubled one for sealed. An open family's card has a

@@ -276,7 +276,7 @@ func TestA11yDailyScreens(t *testing.T) {
 			sidebar := a11yOne(t, doc, "sidebar", a11yHas("id", "sidebar"))
 			require.Equal(t, "aside", sidebar.Data)
 			sections := a11yOne(t, sidebar, "nav in the sidebar", a11yTag("nav"))
-			require.Equal(t, "Sections", a11yName(doc, sections))
+			require.Equal(t, "Places", a11yName(doc, sections))
 			for _, tag := range []string{"nav", "aside"} {
 				seen := map[string]bool{}
 				for _, n := range a11yAll(doc, a11yTag(tag)) {
@@ -455,15 +455,15 @@ func TestA11yDailyScreens(t *testing.T) {
 		require.NoError(t, err)
 		var frame navBadgeFrame
 		require.NoError(t, json.Unmarshal(raw, &frame))
-		require.Contains(t, frame.Links, `<a href="/console/tasks" data-key="t" data-tip="Tasks" class="">`, "the same link, from the same template")
+		require.Contains(t, frame.Links, `<a href="/console/mishaps" data-key="f" data-tip="Mishaps" class="">`, "the same link, from the same template")
 		require.NotContains(t, frame.Links, "aria-current")
 		require.NotContains(t, frame.Links, `class="active"`)
 
 		js := string(navigationJS)
 		badges := lvBody(t, js, "function syncBadges(frame) {")
-		require.Contains(t, badges, "syncCount(links[i], fresh);", "the stream's link gives its badge")
+		require.Contains(t, badges, "syncCount(row, fresh);", "the stream's link gives its badge")
 		require.NotContains(t, badges, "syncCurrent", "and never the current page")
-		require.NotContains(t, badges, "syncAttrs(links[i]")
+		require.NotContains(t, badges, "syncAttrs(row")
 
 		// A patch's nav does: a link set that stands is patched link by
 		// link, the state with the active class; one that changed is morphed
@@ -486,7 +486,7 @@ func TestA11yDailyScreens(t *testing.T) {
 		require.True(t, a11yIs(trigger, "", "active"))
 		require.Equal(t, "page", func() string { v, _ := a11yAttr(trigger, "aria-current"); return v }())
 		require.Empty(t, a11yAll(a11yOne(t, search, "nav in the sidebar", func(n *html.Node) bool {
-			return a11yIs(n, "nav") && a11yName(search, n) == "Sections"
+			return a11yIs(n, "nav") && a11yName(search, n) == "Places"
 		}), func(n *html.Node) bool { _, ok := a11yAttr(n, "aria-current"); return ok }))
 	})
 }
@@ -590,7 +590,7 @@ func TestA11yLayers_ThePageBehindIsInert(t *testing.T) {
 	require.Contains(t, drawer, "sidebar.setAttribute('aria-modal', 'true');")
 	require.Contains(t, drawer, "drawerBehind = hold(sidebar, '.skip-link, .mobile-bar, .main, #read-panel');")
 	require.NotContains(t, drawer, "drawer-scrim", "the scrim stays live: a tap on it closes the drawer")
-	require.Contains(t, drawer, `sidebar.querySelector('.nav-scroll .count[data-badge="queue"]')`, "it opens on the first queue that waits")
+	require.Contains(t, drawer, `sidebar.querySelector('.nav .count[data-badge="queue"]')`, "it opens on Home while something waits there")
 	closed := lvBody(t, js, "function closeDrawer(restore) {")
 	require.Contains(t, closed, "sidebar.removeAttribute('role');")
 	require.Contains(t, closed, "sidebar.removeAttribute('aria-modal');")
@@ -625,15 +625,16 @@ func TestA11yLayers_ThePageBehindIsInert(t *testing.T) {
 }
 
 // What waits is said aloud when it changes, and only then: one short line in
-// one polite region, from the sidebar's queue badges as they are drawn.
+// one polite region, from Home's badge as the sidebar draws it.
 func TestA11yAnnouncement_SaysWhatWaitsOnlyWhenItChanges(t *testing.T) {
 	js := string(navigationJS)
 	now := lvBody(t, js, "function waitingNow() {")
-	require.Contains(t, now, `document.querySelectorAll('nav.nav .count[data-badge="queue"]')`, "the queues, never a tend or the pulse")
+	require.Contains(t, now, `document.querySelector('nav.nav .count[data-badge="queue"]')`, "Home's count, never a tend or the pulse")
 	say := lvBody(t, js, "function sayWaiting() {")
 	require.Contains(t, say, "if (now === waiting) return;", "nothing is said while the number stands")
 	require.Contains(t, say, "document.getElementById('live-say')")
-	require.Contains(t, say, "now ? 'Needs you: ' + now + '.' : 'Nothing waits on you.'")
+	require.Contains(t, say, "now ? needWords() + '.' : 'Nothing waits on you.'")
+	require.Contains(t, js, "return now + (now === 1 ? ' needs you' : ' need you');", "in the words of Home's head")
 	require.Equal(t, 1, strings.Count(js, "getElementById('live-say')"), "one writer")
 	require.Contains(t, lvBody(t, js, "function syncBadges(frame) {"), "sayWaiting();", "the stream's counts frame")
 	require.Regexp(t, `syncNav\(currentNav, freshNav\);\s*sayWaiting\(\);`, js, "a patch's nav")
@@ -688,11 +689,10 @@ func TestA11yCSS_ForcedColorsTouchAndTheDrawer(t *testing.T) {
 	phone := css[strings.Index(css, "/* Narrow -- the sidebar becomes a drawer."):]
 	phone = lvBody(t, phone[:strings.Index(phone, "@media (max-width: 460px)")], "@media (max-width: 720px) {")
 	require.Contains(t, a11yRule(t, phone, "\n  .sidebar"), "background: var(--surface-solid);", "opaque: it lies over the page")
-	require.Contains(t, css, `.nav-scroll > a:has(.count[data-badge="queue"]) { order: -1; }`, "a queue with something in it leads the list")
-	label := a11yRule(t, css, "nav.nav[data-waiting] .nav-scroll::before")
-	require.Contains(t, label, `content: "Needs you"; content: "Needs you" / ""; order: -2;`,
-		"drawn, not read: the links are still read in document order, where the label would stand before the first section")
-	require.Contains(t, label, "font-size: var(--text-xs);")
+	require.NotContains(t, css, "order: -1; }", "Home leads the list already: the drawer draws its rows in the order they are read")
+	require.NotContains(t, css, ".nav-scroll::before")
+	require.Contains(t, css, ".nav-list:not([hidden]) { grid-template-columns: 1fr 1fr; }", "the open place's screens stand two in a line")
+	require.Contains(t, css, ".nav-list a.active::after { display: none; }", "with no edge bar between the two")
 
 	// A chart's table.
 	require.Contains(t, a11yRule(t, css, "\n.chart-tables"), "overflow-x: auto;", "the details is the table's scroll box")

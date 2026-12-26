@@ -2722,35 +2722,42 @@ inside the clearing's transaction (`TaskGateClear.Mark`, `ErrTaskGateChanged`),
 never a handler before it: an answer reaches only the question it was typed
 under (`tasks_gatemark_test.go`).
 
+The sidebar is six places (Home, Work, Diary, Agents, Library, System), and
+`places` in `internal/console/places.go` is the one spot that says which screen
+is in which, in what order: the sidebar, the phone's drawer, the `g` keys,
+Help's Keys, the palette, the level cards and both tables of the guide take it
+from there, and merging two screens is a change to their entries in
+`screens.go` and to one line of it. The rule for what follows: a feature that
+needs the owner adds a kind of item to Home, and a feature that shows work adds
+a part to Work. Neither adds a sidebar row or a counted badge. A level only
+removes rows, `Service.offered` is the one rule for the screens only some
+deployments have, and a request that waits is reachable at every level because
+Home lists it and its page answers, so no screen joins the sidebar for it. The
+page's place is open in the HTML the server sends, the other lists are in it
+`hidden`, and no open state is stored. `places_test.go` holds the map, the
+guide's copy of it and the row counts that fit a 900px window.
+
 A sidebar number is one of three kinds, never a total (`screens.go`'s
-`badgeKind`), and only the first asks. A queue (Access requests, Plans,
-Tasks, Repo locks, Warrants, Held writes) is something an agent or a plan waits on the
-owner for: a pill drawn only while non-zero, which lights the collapsed
-rail's dot and the phone bar's menu button. A tend (Gardener, Mishaps) is
-housekeeping: its own number on its own row, drawn quietly only while
-non-zero, and it lights nothing. The one pulse (Now) is drawn at every
-value. The Board has no badge. One table decides which is which:
-`needBadges` in `needs.go` names every kind of item that blocks and the badge
-that counts it, `homeKinds` (`inbox.go`) names each kind's lane, and Home's
-head counts the blocking rows alone, so the head is the queue badges added up
-(`TestNcHead_EqualsTheQueueBadges`, `TestNcBadges_KindsFollowTheTable`). A
-new kind that waits on the owner goes in that table, never on one surface.
-What stops an agent is reachable at every level: a screen above the level is
-offered while it has something waiting (`withWaitingLocks`,
-`withProposalScreen`), so head, badges and tab agree at Basic too, and the
-event that starts or ends the wait has no group (`eventGroupFor`), since only
-a patch can add a sidebar row.
-Each badge counts what Home's matching rows count, from the same rows, with the predicates of `internal/ownerneeds` (`GateOpen`,
+`badgeKind`), and only the first asks. The one queue is Home's: everything an
+agent or a plan waits on the owner for, a pill drawn only while non-zero, which
+lights the collapsed rail's dot and the phone bar's menu button. A tend
+(Gardener, Mishaps) is housekeeping: its own number on its own row, drawn
+quietly only while non-zero, and it lights nothing. The one pulse (Agents) is
+drawn at every value. `ownerneeds.Kinds` is the table of what blocks,
+`homeKinds` (`inbox.go`) names each kind's lane, and Home's head counts the
+blocking rows alone, both lanes added up, in words that are neither lane's
+("12 need you"), so the head is the badge (`TestNcHead_IsTheLanesAndTheBadge`,
+`TestNcBadges_KindsFollowTheTable`, `TestPlaces_OnlyHomeIsCounted`). A new kind
+that waits on the owner goes in that table, never on one surface.
+The badge counts what Home's matching rows count, from the same rows, with the predicates of `internal/ownerneeds` (`GateOpen`,
 `LooseClaim`, `PlanAwaits`; `console.go` names them beside `navCounts`), whose
 `Reader.Count` is the count itself, through the request's handle, one kind at
 a time: a read that fails costs its kind, never the page. A new badge names its kind
 (`TestSbBadges_EveryBadgeHasAKindAndAField`), and
-`TestSbQueues_EqualTheNeedsModel` holds the two surfaces equal. The Warrants
-badge, a peer_auth screen outside the registry, counts Home's
-`warrant-signature` items (over
-`store.WarrantsAwaitingSignature` and its predicate
-`store.Warrant.AwaitsSignature`), held equal by
-`TestWr6Needs_TheBadgeEqualsTheItem`; the owner briefing's `WARRANTS` line
+`TestSbQueues_EqualTheNeedsModel` holds the two surfaces equal. Warrants
+waiting for a signature are counted over `store.WarrantsAwaitingSignature` and
+its predicate `store.Warrant.AwaitsSignature`
+(`TestWr6Needs_TheBadgeEqualsTheItem`); the owner briefing's `WARRANTS` line
 (`internal/retrieve/warrants.go`) counts the same read through the caller's
 view.
 
@@ -2784,12 +2791,10 @@ rows are views of the items (`homeRows`), and `GET /console/needs` and `GET /con
 A new kind is added in `needs` with its evidence and its row in `DecisionsFor`,
 then its screen and route, then its row in `needs_proof_test.go`, which holds
 every proof to how `console.go` registers the route; a kind that counts also
-goes into `ownerneeds.Kinds` and `needBadges`. A requested board conversation
-and a device pairing are items that do not count (the Board keeps no badge),
-and an agent's own words are a `Fact` with `Words` set: plain text, one line,
+goes into `ownerneeds.Kinds`, with its read in `Reader.Count`. An agent's own words are a `Fact` with `Words` set: plain text, one line,
 bounded.
 
-The queue badges added up are the one number for what waits on the owner, and
+Home's badge is the one number for what waits on the owner, and
 it is said in four more places, each from that count and none with one of its
 own (`internal/console/attention.go`): the tab's title and icon
 (`navigation.js`'s `waitingNow`), the toast and the notification
@@ -3010,8 +3015,8 @@ Settings > Features links it from that feature's row (`withFeatureScreens`)
 whenever the sidebar offers it, so a new optional screen needs no link of its
 own there. A screen whose visibility the registry's feature gate cannot say
 (Warrants needs peer_auth; Families outlives its switch while a fence holds)
-is placed beside the registry by a `with...Screen` in `offeredScreens` and
-added to `knownScreens`.
+is an entry of its own, named in its place and in `Service.offered`
+(`places.go`).
 
 What a screen reader is told is markup, and `internal/console/a11y_test.go`
 holds it for Home, the Knowledge sky, Plans, Tasks, a project's page and the

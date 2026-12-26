@@ -284,8 +284,8 @@ func TestFF6Proposals_AMovedHashRefusesTheBatch(t *testing.T) {
 	require.True(t, strings.HasSuffix(rr.Header().Get("Location"), "#proposals"))
 }
 
-// While family fences are on, every proposed task is a row of Home, and the
-// Tasks badge counts what the rows it sums count.
+// While family fences are on, every proposed task is a row of Home, and its
+// badge counts them.
 func TestFF6Proposals_NeedsItemAndBadge(t *testing.T) {
 	db, mux := newConsoleFeatures(t, config.Features{FamilyFences: true})
 	f := fpSeed(t, db, fpProject)
@@ -297,9 +297,8 @@ func TestFF6Proposals_NeedsItemAndBadge(t *testing.T) {
 		require.True(t, row.Blocking)
 	}
 	d := ndRead(t, mux)
-	badges := sbBadges(t, sbPage(t, mux, homePath))
-	require.Equal(t, len(ndOf(d, needGates))+len(ndOf(d, needLapsed))+len(ndOf(d, needUnclaimed))+len(rows), badges["/console/tasks"].Count)
-	require.Equal(t, 3, badges["/console/tasks"].Count)
+	require.Equal(t, 3, d.Count)
+	require.Equal(t, sbBadge{Drawn: true, Kind: "queue", Count: 3}, sbBadges(t, sbPage(t, mux, homePath))[homePath])
 
 	_, err := db.Exec(`UPDATE tasks SET approval_state = '' WHERE id = ?`, f.loose)
 	require.NoError(t, err)
@@ -319,7 +318,7 @@ func TestFF6Proposals_OffShowsThemReadOnly(t *testing.T) {
 	require.NotContains(t, page, `id="proposals-form"`)
 	require.NotContains(t, page, `name="only"`)
 	require.Empty(t, fpNeed(t, func(path string, v any) { getJSON(t, mux, path, v) }))
-	require.Zero(t, sbBadges(t, sbPage(t, mux, "/console/"))["/console/tasks"].Count)
+	require.Zero(t, sbBadges(t, sbPage(t, mux, "/console/"))[homePath].Count)
 
 	for _, path := range []string{approveAction, approveAction + "/begin", approveAction + "/finish"} {
 		rr := ffPost(t, mux, path, fpForm(t, db, f.one), nil)

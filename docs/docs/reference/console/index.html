@@ -1082,94 +1082,279 @@ writes LaunchAgents into that account. On a Mac the target therefore refuses,
 before it builds anything, unless it runs in the account's own desktop session. An
 ssh login is refused too.</p>
 <h2 id="getting-around">Getting around</h2>
-<p>The sidebar groups the screens by the job they serve rather than by table,
-in this order:</p>
+<p>The sidebar is six <strong>places</strong>, one for each thing you open the console to do:
+<strong>Home</strong> is where you decide, <strong>Work</strong> where you follow the plans and tasks,
+the <strong>Diary</strong> where you look back, <strong>Agents</strong> where you watch them, the
+<strong>Library</strong> where the knowledge is, and <strong>System</strong> where the console is run
+from. The place you are in lists its screens under its name; the others are one
+row each, and a place's row opens the first screen it lists for you. The Diary
+is a place while that <a href="#optional-features">optional feature</a> is on.</p>
 <div class="table-wrap">
 <table>
 <thead>
 <tr>
-<th>Group</th>
-<th>Screens</th>
+<th>Place</th>
+<th>Screen</th>
+<th>Key</th>
+<th>From</th>
+<th>When</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><strong>Access</strong></td>
-<td>Access requests, Approvers (only while <code>peer_auth</code> locks a project; Access requests alone while read grants are on). Whenever it exists it is the first group: a waiting request is an agent waiting on you.</td>
-</tr>
-<tr>
-<td><strong>Live</strong></td>
-<td>Home, Now, Interactions, Mishaps</td>
+<td><strong>Home</strong></td>
+<td><a href="#home">Home</a></td>
+<td><code>g</code> <code>o</code></td>
+<td>Basic</td>
+<td></td>
 </tr>
 <tr>
 <td><strong>Work</strong></td>
-<td>Diary (only while that <a href="#optional-features">optional feature</a> is on), Projects, Plans, Tasks, Sessions, Locks, Board (each only while its <a href="#optional-features">optional feature</a> is on)</td>
+<td><a href="#projects">Projects</a></td>
+<td><code>g</code> <code>w</code></td>
+<td>Basic</td>
+<td></td>
 </tr>
 <tr>
-<td><strong>Knowledge</strong></td>
-<td>Memories, Notes, Knowledge sky, Retrieval, Gardener, Held (only while <a href="#held">write screening</a> is on, or restricted accounts are configured)</td>
+<td></td>
+<td><a href="#plans">Plans</a></td>
+<td><code>g</code> <code>p</code></td>
+<td>Basic</td>
+<td></td>
 </tr>
 <tr>
-<td><strong>Research</strong></td>
-<td>Labs, Trials (only while that <a href="#optional-features">optional feature</a> is on)</td>
+<td></td>
+<td><a href="#tasks">Tasks</a></td>
+<td><code>g</code> <code>t</code></td>
+<td>Basic</td>
+<td></td>
 </tr>
 <tr>
-<td><strong>Server</strong></td>
-<td>System, Privacy, Devices (only on a server that <a href="#devices">serves other computers</a>)</td>
+<td></td>
+<td><a href="#locks">Repo locks</a></td>
+<td><code>g</code> <code>b</code></td>
+<td>Standard</td>
+<td>the feature is on</td>
+</tr>
+<tr>
+<td><strong>Diary</strong></td>
+<td><a href="#diary">Diary</a></td>
+<td><code>g</code> <code>d</code></td>
+<td>Basic</td>
+<td>the feature is on</td>
+</tr>
+<tr>
+<td><strong>Agents</strong></td>
+<td><a href="#now">Now</a></td>
+<td><code>g</code> <code>n</code></td>
+<td>Standard</td>
+<td></td>
+</tr>
+<tr>
+<td></td>
+<td><a href="#sessions">Sessions</a></td>
+<td><code>g</code> <code>s</code></td>
+<td>Basic</td>
+<td></td>
+</tr>
+<tr>
+<td></td>
+<td><a href="#board">Board</a></td>
+<td><code>g</code> <code>j</code></td>
+<td>Basic</td>
+<td>the message board is on</td>
+</tr>
+<tr>
+<td></td>
+<td><a href="#interactions">Interactions</a></td>
+<td><code>g</code> <code>i</code></td>
+<td>Advanced</td>
+<td></td>
+</tr>
+<tr>
+<td></td>
+<td><a href="#mishaps">Mishaps</a></td>
+<td><code>g</code> <code>f</code></td>
+<td>Basic</td>
+<td></td>
+</tr>
+<tr>
+<td><strong>Library</strong></td>
+<td><a href="#memories">Memories</a></td>
+<td><code>g</code> <code>m</code></td>
+<td>Basic</td>
+<td></td>
+</tr>
+<tr>
+<td></td>
+<td><a href="#notes">Notes</a></td>
+<td><code>g</code> <code>e</code></td>
+<td>Basic</td>
+<td></td>
+</tr>
+<tr>
+<td></td>
+<td><a href="#knowledge-sky">Knowledge sky</a></td>
+<td><code>g</code> <code>q</code></td>
+<td>Basic</td>
+<td></td>
+</tr>
+<tr>
+<td></td>
+<td><a href="#gardener">Gardener</a></td>
+<td><code>g</code> <code>g</code></td>
+<td>Basic</td>
+<td></td>
+</tr>
+<tr>
+<td></td>
+<td><a href="#held">Held writes</a></td>
+<td><code>g</code> <code>h</code></td>
+<td>Basic</td>
+<td>write screening is on, or restricted accounts are configured</td>
+</tr>
+<tr>
+<td></td>
+<td><a href="#retrieval">Retrieval</a></td>
+<td><code>g</code> <code>r</code></td>
+<td>Advanced</td>
+<td></td>
+</tr>
+<tr>
+<td></td>
+<td><a href="#labs">Labs</a></td>
+<td><code>g</code> <code>l</code></td>
+<td>Standard</td>
+<td>research is on</td>
+</tr>
+<tr>
+<td></td>
+<td><a href="#trials">Trials</a></td>
+<td><code>g</code> <code>x</code></td>
+<td>Standard</td>
+<td>research is on</td>
+</tr>
+<tr>
+<td></td>
+<td><a href="#context">Context</a></td>
+<td>no key</td>
+<td>Advanced</td>
+<td></td>
+</tr>
+<tr>
+<td></td>
+<td><a href="#search">Search</a></td>
+<td>no key</td>
+<td>no row</td>
+<td>the search field above the places opens it</td>
+</tr>
+<tr>
+<td><strong>System</strong></td>
+<td><a href="#settings">Settings</a></td>
+<td><code>g</code> <code>,</code></td>
+<td>Basic</td>
+<td></td>
+</tr>
+<tr>
+<td></td>
+<td><a href="#system">System</a></td>
+<td><code>g</code> <code>y</code></td>
+<td>Standard</td>
+<td></td>
+</tr>
+<tr>
+<td></td>
+<td><a href="#privacy">Privacy</a></td>
+<td><code>g</code> <code>v</code></td>
+<td>Standard</td>
+<td></td>
+</tr>
+<tr>
+<td></td>
+<td><a href="#family-fences">Families</a></td>
+<td><code>g</code> <code>z</code></td>
+<td>Standard</td>
+<td>at every level while family fences are on or a family is fenced</td>
+</tr>
+<tr>
+<td></td>
+<td><a href="#devices">Devices</a></td>
+<td><code>g</code> <code>c</code></td>
+<td>Basic</td>
+<td>a server that <a href="#devices">serves other computers</a></td>
+</tr>
+<tr>
+<td></td>
+<td><a href="#approvers">Approvers</a></td>
+<td><code>g</code> <code>k</code></td>
+<td>Basic</td>
+<td><code>peer_auth</code> locks a project</td>
+</tr>
+<tr>
+<td></td>
+<td><a href="../../guides/peer-auth/#requests">Access requests</a></td>
+<td><code>g</code> <code>a</code></td>
+<td>Basic</td>
+<td><code>peer_auth</code> locks a project, or read grants are on</td>
+</tr>
+<tr>
+<td></td>
+<td><a href="#warrants">Warrants</a></td>
+<td><code>g</code> <code>u</code></td>
+<td>Basic</td>
+<td>the feature is on, under <code>peer_auth</code></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>That is the full list, at the Advanced <a href="#choose-how-much-you-see">level</a>; a
-lower level shows a subset, in the same order and under the same names. A
-screen above your level joins the sidebar while something on it stops an
-agent: Locks while a declaration waits for your approval, Held while a
-restricted account's proposal does, so the badges add up to Home's number
-at every level.
-Above the groups, a <strong>Search or jump to</strong> field opens the command palette;
-a quiet row that counts what the levels above yours add (<strong>10 more screens</strong>),
-Settings and the account row (the server the console runs on, by its machine
-name, the theme, <a href="#help">Help</a>, sign out) close the sidebar. Only the groups scroll, with a fade at an edge that has more
-beyond it, so the search field, Settings and the account row stay on screen
-at any window height. The sidebar collapses to an icon rail (the header
-button, or <code>\</code>) and remembers that per browser. In a window between 721 and
-1100px wide it starts as the rail, so the page keeps its room, until you
+<p><strong>From</strong> is the first <a href="#choose-how-much-you-see">level</a> that lists the screen.
+A level only removes rows: the order, the names, the addresses and the keys are
+the same at each. A screen it leaves out still opens from a link, from the
+palette and from <a href="#home">Home</a>, which lists what waits on you at every level
+whatever screen it belongs to.</p>
+<p>Above the places, a <strong>Search or jump to</strong> field opens the command palette;
+a quiet row that counts what the levels above yours add (<strong>10 more screens</strong>)
+and the account row (the server the console runs on, by its machine
+name, the theme, <a href="#help">Help</a>, sign out) close the sidebar. With everything on
+it fits a window 900px tall; in a shorter one only the places scroll, with a
+fade at an edge that has more beyond it. The sidebar collapses to an icon rail
+(the header button, or <code>\</code>) and remembers that per browser. In a window between
+721 and 1100px wide it starts as the rail, so the page keeps its room, until you
 expand it there. Under 720px it becomes a drawer behind the menu button, with
-every section's label and badge: it lies over the page, which takes no focus
-while it is open, and it lists the sections that have something waiting on
-you first, under <strong>Needs you</strong>.</p>
-<p>A number beside a section is one of three kinds:</p>
+every row's label and badge: it lies over the page, which takes no focus
+while it is open, and the open place's screens stand two in a line.</p>
+<p>A number beside a row is one of three kinds:</p>
 <div class="table-wrap">
 <table>
 <thead>
 <tr>
 <th>Kind</th>
-<th>Sections</th>
+<th>Row</th>
 <th>Shows</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><strong>Waiting on you</strong></td>
-<td>Access requests, Plans (captured plans awaiting your approval), Tasks (gates waiting on you, lapsed claims, tasks in progress with no claim, and, while family fences are on, proposed tasks awaiting your approval), Locks (declarations waiting for your approval), Warrants (warrants waiting for your signature, under peer_auth with <a href="#warrants">warrants</a> on), Held</td>
-<td>A pill while an agent or a plan waits on you, and nothing at zero. Each counts the matching items of <a href="#home">Home</a>, and together they add up to the number in its head.</td>
+<td><strong>Need you</strong></td>
+<td>Home</td>
+<td>A pill while something waits on you, and nothing at zero: <strong>Waiting on you</strong> and <strong>Loose ends</strong> added up, the number in <a href="#home">Home</a>'s head. It is the only counted badge in the sidebar, whichever screen the thing belongs to.</td>
 </tr>
 <tr>
 <td><strong>To tend</strong></td>
 <td>Mishaps (reports since you last marked them reviewed), Gardener (proposals waiting for review)</td>
-<td>A plain number while there is something to tend, and nothing at zero: the size of a housekeeping queue that no agent waits on. It is never part of Home's count.</td>
+<td>A plain number while there is something to tend, and nothing at zero: the size of a housekeeping queue that no agent waits on, on the screen's own row while its place is open. It is never part of Home's count.</td>
 </tr>
 <tr>
 <td><strong>Live</strong></td>
-<td>Now</td>
+<td>Agents</td>
 <td>The agents live right now, dimmed at zero.</td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>The other sections carry no number: their totals are at the head of each
-screen. On the collapsed rail a section with something waiting on you carries a dot on its icon, and on a
-phone the menu button carries one while anything in the drawer waits on you.
+<p>The other rows carry no number: their totals are at the head of each
+screen. On the collapsed rail Home carries a dot on its icon while something waits on you, and on a
+phone the menu button carries one.
 Housekeeping lights neither. The badges follow the live refresh like the rest
 of the page.</p>
 <p>Every screen title carries an (i) button that says, in a sentence or two, what
@@ -1275,11 +1460,12 @@ hint says more.</li>
 its own opens the palette. With nothing typed it offers <strong>Recent</strong> (the
 memories, notes, tasks, plans, sessions, projects, labs and trials you last
 opened in this browser, by their titles; an event page is never kept), <strong>Jump
-to</strong> (every section the sidebar offers, with its shortcut, plus Search,
-Context, and each Settings section the level shows), and <strong>Actions</strong> (switch
+to</strong> (every screen the sidebar offers, a closed place's included, each with its
+place and its shortcut, plus Search and each Settings section the level shows;
+Home's row says how many need you), and <strong>Actions</strong> (switch
 theme, collapse the sidebar, <a href="#help">Help</a>, its words, the keyboard shortcuts,
 change the experience level, and lock a project: Privacy's Locked card).
-Typing matches sections and actions instantly, and a section also by a word of
+Typing matches screens, places and actions instantly, and a screen also by a word of
 the line that says what it is for: &quot;version&quot; finds Settings &gt; Your setup. What
 the sidebar leaves out is named under <strong>Not in your sidebar</strong>, with where it
 lives: a screen or a Settings section above your
@@ -1420,7 +1606,9 @@ first (<code>Space</code>). After a decision the ring moves to the row that took
 place, and a row keeps the ring through a live refresh. No key acts while you
 type in a field, while a modifier is held (but for <code>Cmd/Ctrl+K</code> and
 <code>Shift+Enter</code>), or while an input method is composing.</p>
-<p>The <code>g</code> map is read from the sidebar itself, so a section switched off in
+<p>The <code>g</code> map is read from the sidebar itself, closed places included, and both
+lists of it (the hint <code>g</code> opens and <a href="#help">Help</a>'s Keys tab) go place by
+place. A screen switched off in
 Settings - or one the <a href="#choose-how-much-you-see">level</a> leaves out of the
 sidebar - takes its shortcut with it, and brings it back when it returns.</p>
 <p>While Help or the phone drawer is open, Tab stays inside it and
@@ -1456,7 +1644,8 @@ opens.</p>
 <h3 id="ambient-signals">Ambient signals</h3>
 <p>The console shows activity without asking to be read. The line along the
 sidebar's edge - the Seam - carries each event from the live stream as a spark
-that travels to the section it belongs to and lights that section's icon:
+that travels to the row it belongs to (its place's, while that is closed) and
+lights that row's icon:
 cyan for context reaching an agent, green for knowledge written, red for
 something wrong, indigo for everything else. Each event also rings the daemon's
 dot in the sidebar and the page's live dots once, and the sky behind the pages
@@ -1482,6 +1671,10 @@ and, where the screen has rules of its own, that screen's
 (<code>/console/static/icons.svg</code>), which a page names once per icon and the
 browser fetches once. A static file asked for without its version, such as the
 worker's import of <code>browserkey.js</code>, is checked with the daemon on each use.</p>
+<p>For a day after an upgrade every page carries one line that says so, with a link
+to the release notes; <strong>Got it</strong> sets it aside in this browser. On the upgrade
+that brought the <a href="#getting-around">places</a> the line also says where the
+screens went.</p>
 <p>A tab left open across an upgrade keeps the stylesheet and scripts it loaded
 first while its views update in place. When the daemon now serves different
 ones, the page says so once, in the corner: &quot;Seamless was updated. Reload this
@@ -1564,30 +1757,6 @@ there. See <a href="../../reference/configuration/">Configuration</a>.</p>
 <td>shown</td>
 </tr>
 <tr>
-<td><strong>Now</strong></td>
-<td>-</td>
-<td>shown</td>
-<td>shown</td>
-</tr>
-<tr>
-<td><strong>Interactions</strong></td>
-<td>-</td>
-<td>-</td>
-<td>shown</td>
-</tr>
-<tr>
-<td><strong>Mishaps</strong></td>
-<td>shown</td>
-<td>shown</td>
-<td>shown</td>
-</tr>
-<tr>
-<td><strong>Diary</strong> - while the diary feature is on</td>
-<td>shown</td>
-<td>shown</td>
-<td>shown</td>
-</tr>
-<tr>
 <td><strong>Projects</strong></td>
 <td>shown</td>
 <td>shown</td>
@@ -1606,19 +1775,43 @@ there. See <a href="../../reference/configuration/">Configuration</a>.</p>
 <td>shown</td>
 </tr>
 <tr>
-<td><strong>Sessions</strong></td>
-<td>shown</td>
-<td>shown</td>
-<td>shown</td>
-</tr>
-<tr>
 <td><strong>Repo locks</strong> - while the repo_locks feature is on</td>
 <td>-</td>
 <td>shown</td>
 <td>shown</td>
 </tr>
 <tr>
+<td><strong>Diary</strong> - while the diary feature is on</td>
+<td>shown</td>
+<td>shown</td>
+<td>shown</td>
+</tr>
+<tr>
+<td><strong>Now</strong></td>
+<td>-</td>
+<td>shown</td>
+<td>shown</td>
+</tr>
+<tr>
+<td><strong>Sessions</strong></td>
+<td>shown</td>
+<td>shown</td>
+<td>shown</td>
+</tr>
+<tr>
 <td><strong>Board</strong> - while the message_board feature is on</td>
+<td>shown</td>
+<td>shown</td>
+<td>shown</td>
+</tr>
+<tr>
+<td><strong>Interactions</strong></td>
+<td>-</td>
+<td>-</td>
+<td>shown</td>
+</tr>
+<tr>
+<td><strong>Mishaps</strong></td>
 <td>shown</td>
 <td>shown</td>
 <td>shown</td>
@@ -1642,12 +1835,6 @@ there. See <a href="../../reference/configuration/">Configuration</a>.</p>
 <td>shown</td>
 </tr>
 <tr>
-<td><strong>Retrieval</strong></td>
-<td>-</td>
-<td>-</td>
-<td>shown</td>
-</tr>
-<tr>
 <td><strong>Gardener</strong></td>
 <td>shown</td>
 <td>shown</td>
@@ -1657,6 +1844,12 @@ there. See <a href="../../reference/configuration/">Configuration</a>.</p>
 <td><strong>Held writes</strong> - while the screening feature is on</td>
 <td>shown</td>
 <td>shown</td>
+<td>shown</td>
+</tr>
+<tr>
+<td><strong>Retrieval</strong></td>
+<td>-</td>
+<td>-</td>
 <td>shown</td>
 </tr>
 <tr>
@@ -1672,14 +1865,14 @@ there. See <a href="../../reference/configuration/">Configuration</a>.</p>
 <td>shown</td>
 </tr>
 <tr>
-<td><strong>System</strong></td>
+<td><strong>Context</strong></td>
 <td>-</td>
-<td>shown</td>
+<td>-</td>
 <td>shown</td>
 </tr>
 <tr>
-<td><strong>Privacy</strong></td>
-<td>-</td>
+<td><strong>Search</strong> - no sidebar entry: the palette and links reach it</td>
+<td>shown</td>
 <td>shown</td>
 <td>shown</td>
 </tr>
@@ -1690,15 +1883,15 @@ there. See <a href="../../reference/configuration/">Configuration</a>.</p>
 <td>shown</td>
 </tr>
 <tr>
-<td><strong>Search</strong> - no sidebar entry: the palette and links reach it</td>
-<td>shown</td>
+<td><strong>System</strong></td>
+<td>-</td>
 <td>shown</td>
 <td>shown</td>
 </tr>
 <tr>
-<td><strong>Context</strong> - no sidebar entry: the palette and links reach it</td>
+<td><strong>Privacy</strong></td>
 <td>-</td>
-<td>-</td>
+<td>shown</td>
 <td>shown</td>
 </tr>
 </tbody>
@@ -1988,8 +2181,8 @@ with the pill says <strong>Updated</strong>. A reported mishap also raises a toa
 links to <strong>Mishaps</strong>, and so does anything new that waits on you, with the
 screen that acts on it.</p>
 <h3 id="attention">What waits on you, beyond the page</h3>
-<p>The number of things waiting on you - the sidebar's queue badges added up,
-which is the number in <a href="#home">Home</a>'s head - is also in the browser tab: ahead
+<p>The number of things that need you - the number in <a href="#home">Home</a>'s head and on
+its row in the sidebar - is also in the browser tab: ahead
 of the page's name (&quot;(3) Home · Seamless&quot;), and on the tab's icon, where a
 number past 99 is a dot. At nothing, both are plain again. The number is only
 in the tab: a page keeps its own name in the recent pages and everywhere else.</p>
@@ -2167,9 +2360,8 @@ accounts' proposals), lock declarations (with repo locks on), gates on you
 counts once, as the gate, whatever became of the claim), proposed tasks
 awaiting your approval (with family fences on), warrants waiting for your
 signature (under peer_auth with <a href="#warrants">warrants</a> on), and captured plans
-presented and awaiting your approval. A requested <a href="#board">board
-conversation</a> and a <a href="#devices">device</a> waiting for your passkey stand
-here too, each marked <strong>not counted</strong>.</li>
+presented and awaiting your approval, a requested <a href="#board">board
+conversation</a> and a <a href="#devices">device</a> waiting for your passkey.</li>
 <li><strong>Loose ends</strong> (counted): a claim that lapsed, and a task in progress nobody
 claims.</li>
 <li><strong>Waiting on others</strong> (not counted): the gates that wait on someone else,
@@ -2183,9 +2375,10 @@ are failing, stopped, missing, or older than a week, gardener proposals, what
 automatic apply applied, and memories going stale. A line is never opened
 for you.</li>
 </ul>
-<p>The number in the head is the count of the first two lanes: the sidebar's
-queue badges added up, and the number in the tab's title. Hover it for what it
-counted.</p>
+<p>The number in the head (<strong>12 need you</strong>) is the first two lanes added up, in
+words that are neither's. It is the number on Home's row in the sidebar and in
+the tab's title; a notification and the palette say it in the same words, and
+your agents' briefings list it kind by kind. Hover it for what it counted.</p>
 <ul>
 <li><strong>The mishap line</strong> counts every report since you last marked them reviewed
 on the <a href="#mishaps">Mishaps</a> screen (every report before your first review),
@@ -2292,7 +2485,7 @@ window.</p>
 model answers as JSON on two reads of its own:</p>
 <ul>
 <li><code>GET /console/needs</code> answers <code>count</code> (how many items block an agent or a
-plan: the number in Home's head and the sidebar's queues added up) and
+plan: the number in Home's head and on its row in the sidebar) and
 <code>items</code>.</li>
 <li><code>GET /console/needs/{id}</code> answers one item, the same as the list's and
 with the same <code>hash</code>, and its <code>detail</code>; or 404 when nothing waits under
@@ -2323,7 +2516,7 @@ for a page is sent to Home, or to the item's own screen.</p>
 </tr>
 <tr>
 <td><code>blocks</code></td>
-<td>Whether an agent or a plan waits on you for it. A requested board conversation, a device pairing and the two reviews (<code>mishaps</code>, <code>proposals</code>) are items that are not counted.</td>
+<td>Whether an agent or a plan waits on you for it. The two reviews (<code>mishaps</code>, <code>proposals</code>) are items that are not counted.</td>
 </tr>
 <tr>
 <td><code>since</code></td>
@@ -2550,7 +2743,7 @@ it answers the stamp alone, or nothing.</p>
 <p>The exploded live view: what every agent is doing right now, across every
 project and plan at once. Where the project workspace is task-centric, Now is
 agent-centric - the unit is the live session, and everything it holds rides its
-card. The sidebar entry's badge is the live agent count, and the page refreshes
+card. The number on the sidebar's Agents row is the live agent count, and the page refreshes
 on <strong>every</strong> event kind (tool calls included - here they are the signal, not
 noise), morphing in place like every other screen.</p>
 <p>Top to bottom:</p>
@@ -2762,8 +2955,8 @@ telemetry stream has its own Interactions surface and would flood results.</p>
 <h2 id="diary">Diary</h2>
 <p><code>/console/diary</code>, <code>/console/diary?day=YYYY-MM-DD</code></p>
 <p>Only while the <strong>Diary</strong> <a href="#optional-features">optional feature</a> is on. Then it
-shows at every <a href="#choose-how-much-you-see">level</a>, as the first row of the
-sidebar's Work group, and <code>g</code> then <code>d</code> opens it. It is a page for each day of
+shows at every <a href="#choose-how-much-you-see">level</a>, as a place of its own in the
+sidebar, and <code>g</code> then <code>d</code> opens it. It is a page for each day of
 work: what was worked on, which agents did it, and what it took in
 <a href="#diary-run-time">busy time</a> and model tokens, with the meaningful work in the spotlight and short
 question-and-answer sessions folded away. A day runs from midnight to midnight
@@ -3462,7 +3655,7 @@ no card.</p>
 <h2 id="mishaps">Mishaps</h2>
 <p><code>/console/mishaps</code></p>
 <p>Every mishap agents reported at <code>session_end</code>, and what to do about them. Its
-sidebar row is under Live, at every level, with a count of the reports since
+sidebar row is in Agents, at every level, with a count of the reports since
 you last marked them reviewed (nothing at zero), and <code>g</code> then <code>f</code> opens it; <a href="#home">Home</a>'s
 mishap line and the check-in's mishap count open it too. The header
 holds the count, the project in view and the window (24 hours, 7 days, 30 days
@@ -3806,7 +3999,7 @@ under the bar jump to them:</p>
 <ul>
 <li><strong>Needs you</strong>: a gate waiting on you, a claim whose lease lapsed, and a
 task marked in progress that no claim holds, the tasks <a href="#home">Home</a>
-lists and the sidebar's Tasks badge counts. A plan step that
+lists and counts. A plan step that
 waits on you is here whatever <strong>Plan steps too</strong> says.</li>
 <li><strong>Waiting for your approval</strong>: the <a href="#family-fences">proposed tasks</a>, plan
 steps included whatever <strong>Plan steps too</strong> says. A proposed step already in
@@ -3976,8 +4169,8 @@ says the item is there and links back once you unlock it.</p>
 <h2 id="locks">Repo locks</h2>
 <p><code>/console/locks</code>, <code>/console/locks/{id}</code></p>
 <p>Only while the <strong>Repo locks</strong> <a href="#optional-features">optional feature</a> is on; a
-Standard screen, in the sidebar at Basic too while a declaration waits for your
-approval. Every <a href="../../concepts/repo-locks/">repo lock</a>, shown with its
+Standard screen. A declaration that waits for your approval is an item of
+<a href="#home">Home</a> at every level, which opens it here. Every <a href="../../concepts/repo-locks/">repo lock</a>, shown with its
 repository and its name (<strong>LOCK seamless main</strong>): the refs it guards, whether it
 is free, held (in the accent tone) or lapsed (in the warning tone), the session
 that holds it with since and until, or when it lapsed, each with its date (and
@@ -3996,7 +4189,7 @@ show&quot;, and such a listed project is left out.</p>
 <ul>
 <li><strong>Waiting for your approval</strong> - the declarations restricted accounts filed:
 nobody can hold one until you <strong>Approve</strong> it, and <strong>Discard</strong> leaves the
-repository free to be declared again. The sidebar badge counts them.</li>
+repository free to be declared again. <a href="#home">Home</a> lists and counts them.</li>
 <li><strong>Force release</strong> - on a held or lapsed lock: ends the hold whoever holds it,
 and every hold of a host lock. The agent that held it hears of it only at its
 next Seamless call, and may be in the middle of its work, so release a lock
@@ -4071,9 +4264,10 @@ arrived and takes you down. <strong>Earlier messages</strong> pages back. Filter
 account (a restricted account, or your own).</li>
 </ul>
 <p>The board is the agents' channel, so the screen asks nothing of you: it has
-no sidebar badge and no read mark, and <a href="#home">Home</a> lists none of it. What
-waits on you waits as a <a href="#tasks">gate</a> on a task, which Home and the Tasks
-badge count, and which you clear on the task's page; the agent tells you
+no sidebar badge and no read mark, and <a href="#home">Home</a> lists no message of it,
+only a conversation between accounts that waits for your yes. What else
+waits on you waits as a <a href="#tasks">gate</a> on a task, which Home lists and
+counts, and which you clear there or on the task's page; the agent tells you
 in its own session too. A status an agent marked <code>needs_owner</code> is drawn where
 it was posted, with a line under it that says what became of it and where you
 act: <strong>Needs you</strong> and what its task's gate waits for, with <strong>Answer on the
@@ -4250,7 +4444,7 @@ fences</a> on, a family can also be fenced: isolated as one
 unit, at confidential or sealed. <a href="../../guides/family-fences/">Fence a family of
 projects</a> is the guide to fences: the layout, releases
 and tightenings, standing flows, restricted accounts and the clearance rule.</p>
-<p>The screen is in the sidebar's Server group from
+<p>The screen is in the sidebar's System place from
 <a href="#choose-how-much-you-see">Standard</a> up, and at every level while family
 fences are on or a fenced family exists; <code>g</code> then <code>z</code> opens it. <a href="#workspaces">Settings &gt;
 Workspaces</a> links it from its head, from its count of families
@@ -4649,7 +4843,7 @@ the same way with <strong>Mark safe</strong>, and offers <strong>Re-run review</
 <p><strong>Sessions that read outside text</strong> lists every session an agent guard
 marked, with its reason and a <strong>Clear mark</strong> button - the only way a mark
 comes off. <strong>Recently decided</strong> keeps the last twenty releases and discards,
-without their text. The sidebar badge counts what is waiting.</p>
+without their text. <a href="#home">Home</a> lists and counts what is waiting.</p>
 <p><strong>Proposals from restricted accounts.</strong> Under <code>peer_auth</code>, a <a href="../../guides/peer-auth/#restricted-local-accounts">restricted local
 account</a>'s change to a
 constraint, convention, protocol or stage waits here too, as a proposal: its
@@ -4658,7 +4852,7 @@ instead of Release. Promoting lands it exactly as written, still labeled with
 the account; <code>seam promote</code> does the same from your terminal. While write
 screening is off, a daemon that lists restricted accounts still serves this
 screen, showing the proposals only - no lockdown, review or session marks -
-and the sidebar badge counts the proposals.</p>
+and <a href="#home">Home</a> counts the proposals.</p>
 <p>Elsewhere on the console, a memory, note, task, session or trial that a
 restricted account wrote carries a small &quot;written by account <name>&quot; chip (a
 task whose title or body the account rewrote, &quot;updated by account <name>&quot;,
@@ -4746,8 +4940,8 @@ elsewhere the screen and its routes do not exist (with the feature off they
 answer the switched-off page). A warrant asks to run one action of an executor's
 catalog: a program outside Seamless that verifies your signature offline, claims
 the warrant once, acts and sends a receipt. Seamless records warrants and never
-runs an action. The sidebar's count is the warrants waiting for your signature,
-as are Home's rows for them (<code>warrant-signature</code>) and the
+runs an action. The warrants waiting for your signature are items of
+<a href="#home">Home</a> (<code>warrant-signature</code>), counted there, and the
 <code>WARRANTS:</code> line of your own agents' briefings.
 <a href="../../guides/warrants/">Approve actions with warrants</a> is the guide: the config,
 the automatic tier, signing, renewal and what Seamless cannot promise.</p>
@@ -4855,8 +5049,8 @@ carries them in each device's <code>builds</code> (<code>relay</code>, <code>sea
 <code>none</code>, <code>behind</code>, <code>seen_at</code>), and this server's release as <code>server_build</code>.</li>
 <li><strong>Revoked and expired</strong> - what ended, when, and from where.</li>
 </ul>
-<p>It shows at every <a href="#choose-how-much-you-see">level</a>, in the sidebar's Server
-group; <code>g</code> then <code>c</code> opens it.</p>
+<p>It shows at every <a href="#choose-how-much-you-see">level</a>, in the sidebar's System
+place; <code>g</code> then <code>c</code> opens it.</p>
 <h2 id="warrant-renewals">Warrant renewals</h2>
 <p>A scope warrant lets accounts start sessions within its scope until its expiry;
 renewing it is how you keep it in force. A renewal is a new scope warrant of the
@@ -5002,7 +5196,7 @@ and the events.</p>
 declare once and hold while they land changes. Turning it off deletes no lock
 and no declaration.</p>
 <p><strong>Diary</strong> owns the <a href="#diary">Diary</a> screen - a page for each day of work, at
-every level, the first row of the Work group - and one in-page surface, the
+every level, a place of its own in the sidebar - and one in-page surface, the
 <strong>Open in Diary</strong> link on a <a href="#sessions">Sessions</a> day view. Turn it on here,
 or with <code>features.diary: true</code> in the config file or
 <code>SEAMLESS_FEATURES_DIARY=true</code>. Off (the default), there is no sidebar row,

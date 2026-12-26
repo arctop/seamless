@@ -78,19 +78,3 @@ func (s *Service) pendingProposals(ctx context.Context) ([]store.HeldWrite, erro
 func onlyProposals(holds []store.HeldWrite) []store.HeldWrite {
 	return slices.DeleteFunc(holds, func(h store.HeldWrite) bool { return !screening.IsProposal(h.Reasons) })
 }
-
-// withProposalScreen offers the Held screen while screening is off but
-// restricted accounts are configured, at its registry place: their proposals
-// wait there. Any other state returns visible itself.
-func (s *Service) withProposalScreen(visible []screen, feats config.Features, lvl level) []screen {
-	if s.heldModeFor(feats) != heldProposals || slices.ContainsFunc(visible, func(sc screen) bool { return sc.ID == "held" }) {
-		return visible
-	}
-	out := make([]screen, 0, len(visible)+1)
-	for _, sc := range screens {
-		if sc.visibleAt(feats, lvl) || (sc.ID == "held" && lvl >= sc.Min) {
-			out = append(out, sc)
-		}
-	}
-	return out
-}

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// The keyboard walk: each daily screen with keys only (move, read, back,
-// copy, decide, undo), Help's three tabs and its keys against the key
+// The keyboard walk: the sidebar's places, then each daily screen with keys
+// only (move, read, back, copy, decide, undo), Help's three tabs and its keys against the key
 // registry, the palette's
 // Actions, and the registry's refusals (typing, a modifier, an editable
 // element, an input method composing). It is a batch of steps for shot.mjs:
@@ -46,6 +46,23 @@ const INIT = `(() => {
   return 'walk: ' + location.pathname + ', ' + document.querySelectorAll('.main [data-rows] [data-row]').length + ' rows marked, top scope ' + SeamKeys.top();
 })()`;
 
+// PLACES reads the sidebar: its rows, the one that is open and the page's.
+const PLACES = `(() => {
+  const name = (a) => a ? a.dataset.tip : '';
+  const tops = () => [...document.querySelectorAll('nav.nav .nav-scroll > a')];
+  const open = () => document.querySelector('nav.nav .nav-list:not([hidden])');
+  window.P = {
+    rows: () => tops().map(name).join(' '),
+    row: (label) => tops().find((a) => name(a) === label),
+    open: () => open() ? open().getAttribute('aria-label') : '',
+    lists: () => [...document.querySelectorAll('nav.nav .nav-list')].map((l) => l.getAttribute('aria-label')).join(' '),
+    current: () => name(document.querySelector('nav.nav a[aria-current="page"]')),
+    home: () => (tops()[0].querySelector('.count') || { textContent: '0' }).textContent,
+    fits: () => { const s = document.querySelector('.nav-scroll'); return s.scrollHeight <= s.clientHeight; },
+  };
+  return 'places: ' + P.rows();
+})()`;
+
 // check: a condition gets up to eight seconds to come true, so a busy machine is no failure; one that says something did
 // NOT happen holds at once, and its step's own wait is what gives it the time to.
 const check = (name, expr, detail) => ({ eval: `(async () => {
@@ -81,6 +98,45 @@ const copy = (screen, want) => [
 function jobs(out) {
   const shot = (name) => ({ shot: path.join(out, name + '.png') });
   return [
+    {
+      // The places: one open at a time, each row a link to its first screen,
+      // every screen's letter reachable whichever is open.
+      url: '/console/sessions', name: 'places', steps: [
+        { eval: INIT }, { eval: PLACES },
+        check('Places: six rows, and the page\'s own place is the one open', 'P.rows() === "Home Work Diary Agents Library System" || P.rows() === "Home Work Agents Library System"', 'P.rows()'),
+        check('Places: Sessions is in Agents, and its row is the current one', 'P.open() === "Agents" && P.current() === "Sessions"', 'P.open() + ": " + P.current()'),
+        check('Places: the sidebar fits without scrolling', 'P.fits()', 'innerWidth + "x" + innerHeight'),
+        check('Places: Home\'s number is the tab\'s', 'document.title.indexOf("(" + P.home() + ") ") === 0', 'P.home() + " | " + document.title'),
+        shot('places-agents'),
+        { key: 'g', after: 300 },
+        check('Places: g lists the letters place by place', '[...document.querySelectorAll(".chord-hint .chord-place")].map(e => e.textContent).join(" ") === P.lists() && document.querySelectorAll(".chord-hint li:not(.chord-place)").length === document.querySelectorAll("nav.nav a[data-key]").length', 'P.lists()'),
+        shot('places-chord'),
+        { key: 'Escape', after: 300 },
+        // A live refresh patches the nav and leaves the focus on its row.
+        { eval: 'document.querySelector("nav.nav a[href=\\"/console/mishaps\\"]").focus(), "on Mishaps"' },
+        { eval: '(fetch(location.href, { headers: { "X-Seam-Partial": "1", "X-Seam-Live": "1" } }).then(r => r.text()).then(t => { W.s.patched = SeamConsole.patchPage(new DOMParser().parseFromString(t, "text/html"), "live"); }), "a live refresh asked for")', after: 2500 },
+        { wait: 1500 },
+        check('Places: a live refresh leaves the focus on the row and the place open', 'W.s.patched && W.ae().getAttribute("href") === "/console/mishaps" && P.open() === "Agents"', 'W.ae().getAttribute("href")'),
+        // The letter of a screen in a closed place.
+        { keys: 'g m', after: 2000 },
+        { eval: INIT }, { eval: PLACES },
+        check('Places: g m opens Memories, and Library is the open place', 'location.pathname === "/console/memories" && P.open() === "Library" && P.current() === "Memories"', 'location.pathname + " " + P.open()'),
+        check('Places: the longest list fits too', 'P.fits()', 'document.querySelectorAll("nav.nav a[data-tip]").length + " links"'),
+        shot('places-library'),
+        // A place's row, by Enter: a page of its own, with no script's state.
+        { eval: 'P.row("Work").focus(), "on Work"' },
+        { key: 'Enter', after: 2000 },
+        { eval: INIT }, { eval: PLACES },
+        check('Places: Enter on Work opens its first screen', 'location.pathname === "/console/projects" && P.open() === "Work" && P.current() === "Projects"', 'location.pathname'),
+        check('Places: the lists of the others are in the page, hidden', '[...document.querySelectorAll(".nav-list")].filter(l => l.hidden).length === document.querySelectorAll(".nav-list").length - 1'),
+        { press: 'Meta+k', after: 600 },
+        check('Palette: a screen says the place it is in', '[...document.querySelectorAll("#cmdk-list .cmdk-opt")].some(o => /Gardener/.test(o.textContent) && /Library/.test(o.textContent))'),
+        { type: 'System' }, { wait: 700 },
+        check('Palette: a place is found by its name, after the screen of that name', '(t => /^System.*System/.test(t[0]) && /opens Settings/.test(t[1]))([...document.querySelectorAll("#cmdk-list .cmdk-opt")].map(o => o.textContent.trim()))', 'document.querySelector("#cmdk-list .cmdk-opt").textContent'),
+        shot('places-palette'),
+        { key: 'Escape', after: 400 },
+      ],
+    },
     {
       // Home by its row keys, deciding nothing: home-walk.mjs decides.
       url: '/console/', name: 'home', steps: [
@@ -212,7 +268,7 @@ function jobs(out) {
         // The script and the stylesheet arrive with the first ?.
         { key: '?', after: 1500 },
         check('Help: ? opens it over the page', 'SeamKeys.top() === "sheet"'),
-        check('Help: on This screen, which is the page\'s own', 'W.ae().id === "help-tab-screen" && document.querySelector("#help-screen .help-name").textContent === "Tasks"', 'W.ae().id'),
+        check('Help: on This screen, which is the page\'s own, in its place', 'W.ae().id === "help-tab-screen" && document.querySelector("#help-screen .help-name").textContent === "Tasks in Work"', 'W.ae().id'),
         shot('help-screen'),
         { key: 'ArrowRight' },
         check('Help: Right goes to Words, the whole glossary', 'W.ae().id === "help-tab-words" && !document.getElementById("help-words").hidden && document.querySelectorAll("#help-list > div:not([hidden])").length > 60', 'document.getElementById("help-count").textContent'),
@@ -225,6 +281,7 @@ function jobs(out) {
         check('Help: End goes to the last tab, Keys', 'W.ae().id === "help-tab-keys" && !document.getElementById("help-keys").hidden', 'W.ae().id'),
         // Every key of the registry, and nothing else.
         { eval: `(() => { const l = SeamKeys.list(); const want = l.here.concat(l.rest).map(k => k.keys.join(' ') + '=' + k.label).sort(); const got = [...document.querySelectorAll('#keys-list section[data-keys] [data-key]')].map(d => d.dataset.key + '=' + d.querySelector('dd').textContent).sort(); return W.ok('Sheet: it lists exactly what the registry holds (' + want.length + ' keys)', want.length > 20 && JSON.stringify(want) === JSON.stringify(got), got.length + ' rows'); })()` },
+        check('Sheet: Go to lists the letters place by place', '[...document.querySelectorAll("#keys-goto h4")].map(h => h.textContent).join(" ") === [...document.querySelectorAll("nav.nav .nav-list")].map(l => l.getAttribute("aria-label")).join(" ") && document.querySelectorAll("#keys-goto [data-key], #keys-goto dt").length === document.querySelectorAll("nav.nav a[data-key]").length'),
         check('Sheet: this page\'s keys come first', 'document.querySelector("#keys-list section").querySelector("h3").textContent === "On this page" && document.querySelector("#keys-list section [data-key=\\"j ArrowDown\\"]")'),
         check('Sheet: the Gardener\'s keys are listed while the level shows the Gardener', '[...document.querySelectorAll("#keys-list h3")].some(h => h.textContent === "Gardener") === !!document.querySelector("nav.nav a[href=\\"/console/gardener\\"]")'),
         shot('sheet'),

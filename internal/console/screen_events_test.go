@@ -377,7 +377,7 @@ func TestScreenEvents_TheLiveScriptSkipsQuietGroups(t *testing.T) {
 	badges := lvBody(t, nav, "function syncBadges(frame) {")
 	lvInOrder(t, badges,
 		"holder.innerHTML = frame.links;",
-		"syncCount(links[i], fresh);",
+		"syncCount(row, fresh);",
 		"nav.toggleAttribute('data-waiting', !!frame.waiting);")
 	for _, kind := range []string{"queue", "pulse", "data-badge", "data-zero"} {
 		require.NotContains(t, badges, kind, "the script applies a badge as it is drawn and names no kind")

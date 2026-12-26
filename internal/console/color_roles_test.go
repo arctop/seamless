@@ -326,7 +326,6 @@ var crCoral = map[string]string{
 	".ms-page .tabs a .pill.is-due":                   "the same, on the tab",
 	":root[data-sidebar=\"collapsed\"] .nav a .count": "the same, collapsed to a dot",
 	".shell:has(nav.nav[data-waiting])":               "the same, on the phone's menu button",
-	"nav.nav[data-waiting] .nav-scroll::before":       "the heading over those queues in the phone's drawer",
 }
 
 func TestColorRoles_AmberAndCoralNameWhatWaits(t *testing.T) {

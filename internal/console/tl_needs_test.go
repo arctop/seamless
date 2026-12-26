@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -32,12 +31,10 @@ func tlNeeds(t *testing.T, mux *http.ServeMux) map[string][]string {
 	return out
 }
 
-// tlBadgeRe is the sidebar's Tasks badge.
-var tlBadgeRe = regexp.MustCompile(`title="Gates waiting on you, claims that lapsed, tasks in progress with no claim and proposed tasks awaiting your approval">(\d+)<`)
-
 // tlNeedsMatch checks the Tasks list's Needs you against Home on mux: the
 // same tasks of each kind (gates on the owner, lapsed claims, claimless
-// starts), and the sidebar's Tasks badge their sum.
+// starts), and the page's own group the same rows. The sidebar counts them on
+// Home's row, with the other kinds (TestSbQueues_EqualTheNeedsModel).
 func tlNeedsMatch(t *testing.T, mux *http.ServeMux) []taskRow {
 	t.Helper()
 	home := tlNeeds(t, mux)
@@ -54,9 +51,8 @@ func tlNeedsMatch(t *testing.T, mux *http.ServeMux) []taskRow {
 		require.ElementsMatch(t, home[kind], byKind[kind], "%s: Needs you holds what Home lists", kind)
 	}
 	page := getHTMLBody(t, mux, "/console/tasks")
-	m := tlBadgeRe.FindStringSubmatch(page)
-	require.NotNil(t, m, "the Tasks badge")
-	require.Equal(t, strconv.Itoa(len(data.NeedsYou)), m[1], "the badge counts Needs you")
+	require.False(t, sbBadges(t, page)["/console/tasks"].Drawn, "the page says its own size; Home's row is the counted one")
+	require.GreaterOrEqual(t, sbBadges(t, page)[homePath].Count, len(data.NeedsYou), "Home's row counts them with the other kinds")
 	ids := make([]string, 0, len(data.NeedsYou))
 	for _, r := range data.NeedsYou {
 		ids = append(ids, r.ID)

@@ -8,7 +8,8 @@
 // later the owner API a phone reads) maps an item to its own screen and form.
 //
 // What blocks is not decided here. internal/ownerneeds holds the predicates
-// (GateOpen, Reason, LooseClaim, PlanAwaits), the rule of which queues exist
+// (GateOpen, Reason, LooseClaim, PlanAwaits, ConversationAwaits,
+// DeviceAwaits), the rule of which queues exist
 // (SourcesFor) and the count by kind, which every page and every briefing
 // reads and which therefore never builds evidence. This package reads the
 // same rows through the same predicates and builds the items; a test holds
@@ -34,8 +35,8 @@ import (
 	"github.com/arctop/seamless/jcs"
 )
 
-// The kinds. The first nine are the kinds that block (ownerneeds.Kinds), by
-// the same keys; the rest are requests and reviews that are items and are
+// The kinds. All but the last two are the kinds that block
+// (ownerneeds.Kinds), by the same keys; the two reviews are items and are
 // not counted.
 const (
 	Access    = ownerneeds.Access
@@ -51,10 +52,10 @@ const (
 	// Conversation is a board conversation requested across a fence: a
 	// request with a decision. It is no count of board messages, and the
 	// Board keeps no badge.
-	Conversation = "board-conversation"
+	Conversation = ownerneeds.Conversation
 	// Device is a device pairing waiting for the owner's passkey: a pairing
 	// that waits, or a relay approved in place.
-	Device = "device-pairing"
+	Device = ownerneeds.Device
 	// Mishaps and Proposals are reviews, one item each for the whole queue.
 	Mishaps   = "mishaps"
 	Proposals = "proposals"

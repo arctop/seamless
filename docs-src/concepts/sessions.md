@@ -297,7 +297,7 @@ Line by line:
 - **`WARRANTS: 2 awaiting your signature -- /console/warrants`** follows the
   Plans section in the owner's own sessions while
   [warrants](/guides/warrants/) are on (under `peer_auth`) and at least one
-  waits for the owner's signature. It counts what the console's Warrants badge
+  waits for the owner's signature. It counts the warrants the console's Home
   counts, through the session's reach, so a locked project's warrants count
   only while the agent holds a
   [lease](/guides/peer-auth/#leases-and-the-process-tree) on it. It competes
@@ -306,8 +306,9 @@ Line by line:
 - **`NEEDS YOU: 3 answers, 1 lock declaration -- the owner answers at /console/`**
   comes next in the owner's own sessions, only when something waits on the
   owner: gates to answer, access requests, held writes,
-  lock declarations, proposed tasks, plans to approve, and claims that lapsed
-  or that no session holds. It is the count the console's sidebar and tab show,
+  lock declarations, proposed tasks, plans to approve, board conversations,
+  device pairings, and claims that lapsed
+  or that no session holds. It is the count on the console's Home and in its tab,
   across every project the session may see, less the warrants, which have their
   own line. It names kinds and numbers only. It competes for budget right after
   the `WARRANTS` line, and a restricted account's or an executor's session

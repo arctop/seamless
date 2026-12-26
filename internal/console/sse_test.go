@@ -274,11 +274,14 @@ var (
 	rfCountRe = regexp.MustCompile(`<span class="count"[^>]*>[^<]*</span>`)
 )
 
-// rfBadges maps each link in html to its badge as drawn ("" for none).
+// rfBadges maps each link in html to its badge as drawn ("" for none). A
+// place's row and its first screen's link share an address: the row's counts.
 func rfBadges(html string) map[string]string {
 	out := map[string]string{}
 	for _, m := range rfLinkRe.FindAllStringSubmatch(html, -1) {
-		out[m[1]] = rfCountRe.FindString(m[2])
+		if out[m[1]] == "" {
+			out[m[1]] = rfCountRe.FindString(m[2])
+		}
 	}
 	return out
 }
@@ -454,7 +457,7 @@ func TestSSE_CountsFollowAnEventWhenTheyChanged(t *testing.T) {
 	require.Equal(t, sseRecentEvent, c.next(t, 5*time.Second).Event)
 	opening := rfCounts(t, c.mux, c.next(t, 5*time.Second))
 	require.False(t, opening.Waiting, "nothing waits yet")
-	require.Empty(t, rfBadges(opening.Links)["/console/held"], "an empty queue draws no badge")
+	require.Empty(t, rfBadges(opening.Links)[homePath], "an empty queue draws no badge")
 
 	// An event that moves no badge: its row, and no counts frame.
 	c.record(t, core.Event{Kind: core.EventFavoriteChanged, Payload: map[string]any{"kind": "memory"}})
@@ -472,7 +475,7 @@ func TestSSE_CountsFollowAnEventWhenTheyChanged(t *testing.T) {
 	require.Contains(t, c.next(t, 5*time.Second).Data, "favorite.changed")
 	after := rfCounts(t, c.mux, c.next(t, 10*time.Second))
 	require.True(t, after.Waiting, "a queue has something in it: the nav is marked")
-	require.Contains(t, rfBadges(after.Links)["/console/held"], ">1</span>", "the Held badge, as the page draws it")
+	require.Contains(t, rfBadges(after.Links)[homePath], ">1</span>", "Home's badge, as the page draws it")
 	c.quiet(t, 2*sseCountsDelay)
 }
 

@@ -29,7 +29,7 @@ import (
 // Home: the queue, decided in place (plan:console-next I2; inbox.go).
 
 var (
-	hmHeadRe = regexp.MustCompile(`<span class="mv2-count" title="[^"]*" aria-label="(\d+) waiting on you"><strong>(\d+)</strong>`)
+	hmHeadRe = regexp.MustCompile(`<span class="mv2-count" title="[^"]*" aria-label="(\d+) needs? you"><strong>(\d+)</strong>needs? you</span>`)
 	hmRowRe  = regexp.MustCompile(`(?s)<a class="rail-item gardener-row home-row( selected)?" id="([^"]+)" href="([^"]+)" data-row\s+data-home-id="([^"]+)" data-title="([^"]*)" data-context="([^"]*)"( data-blocking)?`)
 	hmLaneRe = regexp.MustCompile(`(?s)<section class="rail-group" id="hq-lane-(\w+)" data-home-lane="\w+"[^>]*>(.*?)</section>`)
 	hmFormRe = regexp.MustCompile(`(?s)<form method="post" action="([^"]+)"[^>]*>(.*?)</form>`)
@@ -135,14 +135,7 @@ func TestHome_TheHeadIsTheOneCount(t *testing.T) {
 			require.NoError(t, err)
 			require.Equal(t, ndRead(t, c.mux).Count, head, "in JSON too")
 
-			queues := 0
-			for href, b := range sbBadges(t, page) {
-				if b.Kind == string(badgeQueue) {
-					queues += b.Count
-					_ = href
-				}
-			}
-			require.Equal(t, head, queues, "and the sidebar's queues added up")
+			require.Equal(t, sbBadge{Drawn: true, Kind: "queue", Count: head}, sbBadges(t, page)[homePath], "and Home's row in the sidebar")
 			frame, _ := atCounts(t, func(r *http.Request) *httptest.ResponseRecorder { return do(c.mux, r) }, atKeyed("/console/events?feed=counts"))
 			require.Equal(t, head, atSum(frame.Needs), "and what the tab's title counts")
 
@@ -631,19 +624,19 @@ func TestHome_LevelsOnlyRemove(t *testing.T) {
 		require.NotEmpty(t, hmForms(page), lvl)
 		require.Len(t, hmRows(t, page), 9, lvl)
 	}
-	// It leads the sidebar at every level, with no badge: its count is the
-	// queues' badges added up, and they are on the rows below it.
+	// It leads the sidebar at every level, and its row says its count.
 	for _, lvl := range []string{"basic", "standard", "advanced"} {
 		c := ndNew(t, lvl, ndAllOn)
 		ndFixture(t, c)
 		page := sbPage(t, c.mux, homePath)
 		badge, onNav := sbBadges(t, page)[homePath]
 		require.True(t, onNav, lvl)
-		require.False(t, badge.Drawn, lvl)
+		require.Equal(t, sbBadge{Drawn: true, Kind: "queue", Count: 6}, badge, lvl)
 	}
-	require.Equal(t, homeScreenID, screens[0].ID)
-	require.Equal(t, homePath, screens[0].Href)
-	require.Equal(t, "o", screens[0].Key)
+	home := knownScreens()[0]
+	require.Equal(t, homeScreenID, home.ID)
+	require.Equal(t, homePath, home.Href)
+	require.Equal(t, "o", home.Key)
 }
 
 // The console's address is Home for a page and for JSON. The queue's old

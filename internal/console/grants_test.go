@@ -95,7 +95,6 @@ func TestGrantsConsole_OffIsNotFound(t *testing.T) {
 	require.Equal(t, http.StatusNotFound, rr.Code)
 	rr = do(mux, authedReq(httptest.NewRequest(http.MethodGet, "/console/", nil)))
 	require.NotContains(t, rr.Body.String(), `href="/console/access"`)
-	require.Equal(t, []screen{}, withAccessScreens([]screen{}, false, false))
 }
 
 // A locked daemon with read grants off lists no grants: the JSON has no grants

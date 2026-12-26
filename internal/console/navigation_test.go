@@ -65,7 +65,7 @@ func TestNav_LinkSetChangesWithFeatureState(t *testing.T) {
 		require.Contains(t, on, href, "an enabled feature must be offered in the sidebar")
 	}
 
-	// The Diary's row: the Work group's first, before Projects.
+	// The Diary's row: a place of its own, after Work's screens.
 	diary := linkSet(config.Features{Diary: true})
 	require.Len(t, diary, len(off)+1)
 	require.NotContains(t, off, "/console/diary")
@@ -78,7 +78,8 @@ func TestNav_LinkSetChangesWithFeatureState(t *testing.T) {
 		}
 		return -1
 	}
-	require.Equal(t, at("/console/projects")-1, at("/console/diary"), "the Diary leads the Work group")
+	require.Equal(t, at("/console/tasks")+1, at("/console/diary"), "the Diary follows Work's last screen")
+	require.Equal(t, "/console/now", diary[at("/console/diary")+1], "and Agents comes next")
 }
 
 func TestNavigationJS_MorphsTheNavWhenItsLinkSetChanges(t *testing.T) {
@@ -371,33 +372,42 @@ func TestScreenRegistry_HrefsAreRegisteredRoutes(t *testing.T) {
 // matrix is a product decision, so changing it should take a deliberate edit
 // here as well as in screens.go.
 func TestNav_RendersExactlyTheVisibleScreensPerLevel(t *testing.T) {
-	// The groups in order: Live, Work, Knowledge, Research, Server, then the
-	// pinned Settings (plan:console-ux-pass UX 14).
-	basic := []string{"/console/", "/console/mishaps",
-		"/console/projects", "/console/plans", "/console/tasks", "/console/sessions",
+	// The places in order: Home, Work, Agents, Library, System
+	// (plan:console-next S1); the Diary is off here. A place's own row is
+	// places_test.go's.
+	basic := []string{"/console/",
+		"/console/projects", "/console/plans", "/console/tasks",
+		"/console/sessions", "/console/mishaps",
 		"/console/memories", "/console/notes", "/console/sky", "/console/gardener",
 		"/console/settings"}
-	standard := []string{"/console/", "/console/now", "/console/mishaps",
-		"/console/projects", "/console/plans", "/console/tasks", "/console/sessions",
+	standard := []string{"/console/",
+		"/console/projects", "/console/plans", "/console/tasks",
+		"/console/now", "/console/sessions", "/console/mishaps",
 		"/console/memories", "/console/notes", "/console/sky", "/console/gardener",
-		"/console/system", "/console/privacy", "/console/families", "/console/settings"}
-	standardResearch := []string{"/console/", "/console/now", "/console/mishaps",
-		"/console/projects", "/console/plans", "/console/tasks", "/console/sessions",
-		"/console/memories", "/console/notes", "/console/sky", "/console/gardener",
-		"/console/labs", "/console/trials",
-		"/console/system", "/console/privacy", "/console/families", "/console/settings"}
-	advanced := []string{"/console/", "/console/now", "/console/interactions", "/console/mishaps",
-		"/console/projects", "/console/plans", "/console/tasks", "/console/sessions",
-		"/console/memories", "/console/notes", "/console/sky", "/console/retrieval", "/console/gardener",
-		"/console/system", "/console/privacy", "/console/families", "/console/settings"}
-	advancedResearch := []string{"/console/", "/console/now", "/console/interactions", "/console/mishaps",
-		"/console/projects", "/console/plans", "/console/tasks", "/console/sessions",
-		"/console/memories", "/console/notes", "/console/sky", "/console/retrieval", "/console/gardener",
-		"/console/labs", "/console/trials",
-		"/console/system", "/console/privacy", "/console/families", "/console/settings"}
+		"/console/settings", "/console/system", "/console/privacy", "/console/families"}
+	standardResearch := []string{"/console/",
+		"/console/projects", "/console/plans", "/console/tasks",
+		"/console/now", "/console/sessions", "/console/mishaps",
+		"/console/memories", "/console/notes", "/console/sky", "/console/gardener", "/console/labs", "/console/trials",
+		"/console/settings", "/console/system", "/console/privacy", "/console/families"}
+	advanced := []string{"/console/",
+		"/console/projects", "/console/plans", "/console/tasks",
+		"/console/now", "/console/sessions", "/console/interactions", "/console/mishaps",
+		"/console/memories", "/console/notes", "/console/sky", "/console/gardener", "/console/retrieval", "/console/context",
+		"/console/settings", "/console/system", "/console/privacy", "/console/families"}
+	advancedResearch := []string{"/console/",
+		"/console/projects", "/console/plans", "/console/tasks",
+		"/console/now", "/console/sessions", "/console/interactions", "/console/mishaps",
+		"/console/memories", "/console/notes", "/console/sky", "/console/gardener", "/console/retrieval",
+		"/console/labs", "/console/trials", "/console/context",
+		"/console/settings", "/console/system", "/console/privacy", "/console/families"}
 
 	navRe := regexp.MustCompile(`<nav class="nav".*?</nav>`)
-	linkRe := regexp.MustCompile(`<a href="(/console/[^"]*)" data-key="([^"]*)" data-tip="([^"]*)"`)
+	linkRe := regexp.MustCompile(`<a href="(/console/[^"]*)"(?: data-key="([^"]*)")? data-tip="([^"]*)"`)
+	placeRow := map[string]bool{}
+	for _, p := range places {
+		placeRow[p.Label] = !p.alone()
+	}
 	for _, tc := range []struct {
 		level    string
 		research bool
@@ -419,27 +429,31 @@ func TestNav_RendersExactlyTheVisibleScreensPerLevel(t *testing.T) {
 			require.NotEmpty(t, nav)
 
 			var got []string
+			rows := 0
 			for _, m := range linkRe.FindAllStringSubmatch(nav, -1) {
-				got = append(got, m[1])
-				require.NotEmpty(t, m[2], "every nav link carries its g-chord: %s", m[1])
 				require.NotEmpty(t, m[3], "every nav link carries its collapsed-rail tip: %s", m[1])
+				if m[2] == "" && placeRow[m[3]] {
+					rows++ // a place's own row: its screens have the chords
+					continue
+				}
+				got = append(got, m[1])
+				require.True(t, m[2] != "" || m[1] == "/console/context", "every screen's link carries its g-chord: %s", m[1])
 			}
+			require.Equal(t, 4, rows, "Work, Agents, Library and System; Home's row is its screen's")
 			require.Equal(t, tc.want, got, "the sidebar at %s must be exactly the matrix's entries", tc.level)
-			require.Equal(t, strings.Count(nav, "<a ")-strings.Count(nav, "data-jump=")-strings.Count(nav, "data-more"), len(got),
+			require.Equal(t, strings.Count(nav, "<a ")-strings.Count(nav, "data-jump=")-strings.Count(nav, "data-more"), len(got)+rows,
 				"every visible nav link must be a registry entry, but the row that counts what the levels above add")
 
 			lvl, err := parseLevel(tc.level)
 			require.NoError(t, err)
-			// The registry's screens, and the open families' screen from
-			// Standard up (offeredScreens places it; with fences off and none
-			// fenced it is the only Families entry).
+			// The registry's screens, and the open families' from Standard up.
 			var derived []string
-			for _, sc := range placeFamiliesScreen(visibleScreens(feats, lvl), familiesCoreScreen, lvl >= familiesCoreScreen.Min) {
-				if sc.NavRow {
+			for _, sc := range levelRegistry(feats) {
+				if sc.NavRow && sc.visibleAt(feats, lvl) {
 					derived = append(derived, sc.Href)
 				}
 			}
-			require.Equal(t, derived, got, "the layout renders visibleScreens and nothing else")
+			require.Equal(t, derived, got, "the layout renders the offered screens and nothing else")
 		})
 	}
 }

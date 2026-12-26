@@ -1,7 +1,7 @@
 {{define "content"}}
 {{with .Data}}
-<div class="crumb"><a href="/console/projects">All projects</a> <span class="faint">/</span> {{if .Project}}<a href="/console/context">context</a> <span class="faint">/</span> <b>{{.Project}}</b>{{else}}<b>context</b>{{end}}</div>
-
+{{if .Project}}<div class="crumb"><a href="/console/context">Context</a> <span class="faint">/</span> <b>{{.Project}}</b></div>
+{{end}}
 <div class="context-page">
   <header class="mv2-bar">
     <h1>{{icon "share-2"}}Context</h1>{{about "context"}}

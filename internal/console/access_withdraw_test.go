@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -55,16 +56,8 @@ func TestAccessWithdraw_OnlyTheFilingAgent(t *testing.T) {
 	f := newAccessFixture(t)
 	id, short := f.file(t)
 	require.Equal(t, []string{id}, f.waiting(t))
-	badge := func() string {
-		page := axHTML(t, f.mux, "/console/access")
-		link := axSection(t, page, `data-key="a"`, "</a>")
-		_, count, found := strings.Cut(link, `<span class="count"`)
-		if !found {
-			return "0"
-		}
-		_, count, _ = strings.Cut(count, ">")
-		count, _, _ = strings.Cut(count, "<")
-		return count
+	badge := func() string { // the request is an item of Home, counted on its row
+		return strconv.Itoa(sbBadges(t, axHTML(t, f.mux, "/console/access"))[homePath].Count)
 	}
 	require.Equal(t, "1", badge())
 

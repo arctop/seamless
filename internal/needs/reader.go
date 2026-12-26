@@ -19,14 +19,6 @@ import (
 // blocking queues are ownerneeds.Sources, as the count reads them.
 type Sources struct {
 	ownerneeds.Sources
-	// Conversations says board conversations can be requested (the message
-	// board is on, under peer_auth).
-	Conversations bool
-	// Devices says pairings wait for the owner's passkey (a server that
-	// serves other computers, under peer_auth). InPlace names the relays
-	// that wait for an approval in place; nil names none.
-	Devices bool
-	InPlace func(store.Device) bool
 	// Mishaps and Gardener ask for the two review items. A surface that
 	// draws those reviews itself leaves them off.
 	Mishaps  bool
@@ -196,7 +188,7 @@ func (r Reader) read(ctx context.Context, src Sources) rows {
 			r.failed("board conversations", err)
 		}
 		rw.conversations = keep(cs, func(c store.BoardConversation) bool {
-			return c.StateAt(r.Now) == store.BoardConversationRequested && r.visible(c.Project) && r.visible(c.Requester.Home)
+			return ownerneeds.ConversationAwaits(c, r.Now) && r.visible(c.Project) && r.visible(c.Requester.Home)
 		})
 	}
 	if src.Devices {
@@ -206,16 +198,11 @@ func (r Reader) read(ctx context.Context, src Sources) rows {
 		}
 		rw.inPlace = map[string]bool{}
 		rw.devices = keep(ds, func(d store.Device) bool {
-			switch d.StatusAt(r.Now) {
-			case store.DevicePending:
-				return true
-			case store.DeviceActive:
-				if src.InPlace != nil && src.InPlace(d) {
-					rw.inPlace[d.ID] = true
-					return true
-				}
+			waits := ownerneeds.DeviceAwaits(d, r.Now, src.InPlace)
+			if waits && d.StatusAt(r.Now) == store.DeviceActive {
+				rw.inPlace[d.ID] = true
 			}
-			return false
+			return waits
 		})
 	}
 	if src.Mishaps {

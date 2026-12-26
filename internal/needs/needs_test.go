@@ -500,8 +500,8 @@ func TestKinds_BlockingIsTheCountsKinds(t *testing.T) {
 		}
 	}
 	require.ElementsMatch(t, ownerneeds.Kinds, blocking)
-	for _, kind := range []string{Conversation, Device, Mishaps, Proposals} {
-		require.False(t, Blocks(kind), "%s is an item, and no badge counts it", kind)
+	for _, kind := range []string{Mishaps, Proposals} {
+		require.False(t, Blocks(kind), "%s is a review: an item, and no count's", kind)
 	}
 }
 

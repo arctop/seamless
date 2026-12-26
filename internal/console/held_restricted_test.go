@@ -8,7 +8,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"path/filepath"
-	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -85,17 +85,13 @@ func postFormJSON(mux *http.ServeMux, path string) *httptest.ResponseRecorder {
 	return do(mux, req)
 }
 
-var heldBadge = regexp.MustCompile(`href="/console/held"[^>]*>.*?<span class="count"[^>]*>(\d+)</span>`)
-
-// heldNavCount reads the Held entry's sidebar count; ok is false when the
-// sidebar offers no Held entry.
+// heldNavCount reads Home's count off the sidebar, where a held write that
+// waits is counted; ok says whether the sidebar offers the Held screen.
 func heldNavCount(t *testing.T, page string) (string, bool) {
 	t.Helper()
-	m := heldBadge.FindStringSubmatch(page)
-	if m == nil {
-		return "", false
-	}
-	return m[1], true
+	badges := sbBadges(t, page)
+	_, ok := badges["/console/held"]
+	return strconv.Itoa(badges[homePath].Count), ok
 }
 
 const featureOffMarker = `data-feature-off="screening"`

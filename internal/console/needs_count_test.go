@@ -3,7 +3,7 @@ package console
 // Tests of what the count means (plan:console-next H1, the owner's decision
 // that only what an agent or a plan waits on counts): Home's head, the lanes
 // nothing counts, a gate answered in place, and the sidebar's badge kinds,
-// all read from one table (needBadges).
+// all read from one table (ownerneeds.Kinds).
 
 import (
 	"context"
@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -23,6 +24,7 @@ import (
 	"github.com/arctop/seamless/internal/config"
 	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/needs"
+	"github.com/arctop/seamless/internal/ownerneeds"
 	"github.com/arctop/seamless/internal/store"
 )
 
@@ -58,8 +60,7 @@ func TestNcHead_CountsOnlyWhatWaitsOnTheOwner(t *testing.T) {
 	d := ndRead(t, c.mux)
 	want := 0
 	for _, row := range ndRows(d) {
-		_, waits := needBadges[row.Kind]
-		require.Equal(t, waits, row.Blocking, "%s: Blocking is the table's word", row.Kind)
+		require.Equal(t, needs.Blocks(row.Kind), row.Blocking, "%s: Blocking is the table's word", row.Kind)
 		if row.Blocking {
 			want++
 		}
@@ -71,16 +72,18 @@ func TestNcHead_CountsOnlyWhatWaitsOnTheOwner(t *testing.T) {
 	require.Contains(t, d.CountTip, "Housekeeping is not counted.")
 }
 
-// One table, three surfaces: the head is the sum of the sidebar's queue
-// badges, each queue badge is the sum of its kinds' rows, each housekeeping
-// badge is its own line's size, and only a queue lights the nav's mark.
-func TestNcHead_EqualsTheQueueBadges(t *testing.T) {
+// One table, every surface, at every level: the head is its two lanes added
+// up, Home's badge is the head, each housekeeping badge is its own line's
+// size, and only the queue lights the nav's mark.
+func TestNcHead_IsTheLanesAndTheBadge(t *testing.T) {
 	for _, lvl := range []level{levelBasic, levelStandard, levelAdvanced} {
-		t.Run(lvl.String(), func(t *testing.T) { ncHeadEqualsTheQueueBadges(t, lvl) })
+		t.Run(lvl.String(), func(t *testing.T) { ncHeadIsTheLanesAndTheBadge(t, lvl) })
 	}
 }
 
-func ncHeadEqualsTheQueueBadges(t *testing.T, lvl level) {
+var ncLaneRe = regexp.MustCompile(`<span class="hd-label"[^>]*>(Waiting on you|Loose ends)</span> <span class="n">(\d+)</span>`)
+
+func ncHeadIsTheLanesAndTheBadge(t *testing.T, lvl level) {
 	feats := ndAllOn
 	feats.FamilyFences = true
 	c := ndNew(t, lvl.String(), feats)
@@ -101,9 +104,6 @@ func ncHeadEqualsTheQueueBadges(t *testing.T, lvl level) {
 	d := ndRead(t, c.mux)
 	byBadge := map[string]int{}
 	for _, row := range ndRows(d) {
-		if badge, ok := needBadges[row.Kind]; ok {
-			byBadge[badge]++
-		}
 		if badge, ok := needTendBadges[row.Kind]; ok {
 			n, _, _ := strings.Cut(row.Title, " ") // the line says its size
 			size, err := strconv.Atoi(n)
@@ -113,24 +113,21 @@ func ncHeadEqualsTheQueueBadges(t *testing.T, lvl level) {
 	}
 	page := sbPage(t, c.mux, "/console/")
 	badges := sbBadges(t, page)
-	queues := 0
 	for _, sc := range knownScreens() {
-		if sc.Badge == "" || sc.BadgeKind == badgePulse {
-			continue
-		}
-		b, onNav := badges[sc.Href]
-		if !onNav { // peer_auth's screens, and at a lower level what nothing waits on
-			require.False(t, sc.BadgeKind == badgeQueue && byBadge[sc.Badge] > 0, "%s has something waiting and no way there", sc.ID)
-			continue
-		}
-		require.Equal(t, byBadge[sc.Badge], b.Count, "%s counts its kinds' rows", sc.ID)
-		require.Equal(t, string(sc.BadgeKind), b.Kind, sc.ID)
-		if sc.BadgeKind == badgeQueue {
-			queues += b.Count
+		if sc.Badge != "" {
+			require.Equal(t, sbBadge{Drawn: true, Kind: "tend", Count: byBadge[sc.Badge]}, badges[sc.Href], "%s has its own line's size", sc.ID)
 		}
 	}
-	require.Equal(t, d.Count, queues, "the head is the queue badges added up")
-	require.Equal(t, 1, badges["/console/locks"].Count, "the lock declaration is behind a badge at every level")
+	require.Equal(t, sbBadge{Drawn: true, Kind: "queue", Count: d.Count}, badges[homePath], "Home's row says the head's number")
+	lanes := map[string]int{}
+	for _, m := range ncLaneRe.FindAllStringSubmatch(page, -1) {
+		n, err := strconv.Atoi(m[2])
+		require.NoError(t, err)
+		lanes[m[1]] = n
+	}
+	require.Equal(t, map[string]int{"Waiting on you": 9, "Loose ends": 2}, lanes)
+	require.Contains(t, page, `aria-label="11 need you"><strong>11</strong>need you</span>`,
+		"the head says both lanes, in words that are neither's")
 	frame, _ := atCounts(t, func(r *http.Request) *httptest.ResponseRecorder { return do(c.mux, r) }, atKeyed("/console/events?feed=counts"))
 	require.Equal(t, d.Count, atSum(frame.Needs), "and what the tab's title counts")
 	require.Equal(t, 11, d.Count, "the fixture's six, three proposed tasks, and the two gated steps in progress")
@@ -138,7 +135,7 @@ func ncHeadEqualsTheQueueBadges(t *testing.T, lvl level) {
 	require.Len(t, ndOf(d, needLapsed), 1, "the fixture's lapsed claim alone: a gated step is no second claim")
 	require.Equal(t, sbBadge{Drawn: true, Kind: "tend", Count: 4}, badges["/console/mishaps"])
 	require.Equal(t, sbBadge{Drawn: true, Kind: "tend", Count: 1}, badges["/console/gardener"])
-	require.Contains(t, sbNav(t, page), "data-waiting", "a queue with something in it marks the nav")
+	require.Contains(t, sbNav(t, page), "data-waiting", "something waiting marks the nav")
 
 	// Housekeeping alone marks nothing: a mishap and a proposal, no queue.
 	quiet := ndNew(t, "advanced", ndAllOn)
@@ -154,19 +151,14 @@ func ncHeadEqualsTheQueueBadges(t *testing.T, lvl level) {
 	require.Zero(t, ncHead(t, page), "nothing waits: the head shows no number")
 }
 
-// The registry's badge kinds are the table's: a badge is a queue exactly
-// when a blocking kind counts into it, a tend exactly when a housekeeping
-// kind does, and the one pulse is neither. The Board has no badge at all.
+// A screen's badge is a tend exactly when a housekeeping kind counts into it,
+// and no housekeeping kind blocks. The queue and the pulse are places'
+// (TestPlaces_OnlyHomeIsCounted). The Board has no badge at all.
 func TestNcBadges_KindsFollowTheTable(t *testing.T) {
-	queue, tend := map[string]bool{}, map[string]bool{}
-	for _, badge := range needBadges {
-		queue[badge] = true
-	}
+	tend := map[string]bool{}
 	for kind, badge := range needTendBadges {
 		tend[badge] = true
-		_, blocks := needBadges[kind]
-		require.False(t, blocks, "%s is housekeeping or it blocks, never both", kind)
-		require.False(t, queue[badge], "%s is a queue's badge and a housekeeping one", badge)
+		require.False(t, needs.Blocks(kind), "%s is housekeeping or it blocks, never both", kind)
 	}
 	seen := map[string]bool{}
 	for _, sc := range knownScreens() {
@@ -177,41 +169,29 @@ func TestNcBadges_KindsFollowTheTable(t *testing.T) {
 			continue
 		}
 		seen[sc.Badge] = true
-		switch {
-		case queue[sc.Badge]:
-			require.Equal(t, badgeQueue, sc.BadgeKind, "%s counts what an agent or a plan waits on", sc.ID)
-		case tend[sc.Badge]:
-			require.Equal(t, badgeTend, sc.BadgeKind, "%s is housekeeping", sc.ID)
-		default:
-			require.Equal(t, badgePulse, sc.BadgeKind, "%s counts nothing that waits: it is live", sc.ID)
-		}
-	}
-	for badge := range queue {
-		require.True(t, seen[badge], "no screen shows the %s queue", badge)
+		require.True(t, tend[sc.Badge], "%s: what waits on the owner is an item of Home, never a screen's own count", sc.ID)
+		require.Equal(t, badgeTend, sc.BadgeKind, "%s is housekeeping", sc.ID)
 	}
 	for badge := range tend {
 		require.True(t, seen[badge], "no screen shows the %s size", badge)
 	}
 	for _, kind := range []string{needGatesOthers, needMishaps, needUpdates, needBackups, needProposals, needAutoApplied,
 		needStale} {
-		_, blocks := needBadges[kind]
-		require.False(t, blocks, "%s is never counted", kind)
+		require.False(t, needs.Blocks(kind), "%s is never counted", kind)
 	}
 
-	// Only a queue is a waiting entry; a tend is drawn while non-zero.
-	groups := navGroups(knownScreens(), "", navCounts{Mishaps: 2, Proposals: 3, Now: 0})
-	require.Zero(t, groups.Waiting(), "housekeeping lights nothing")
-	for _, g := range groups {
-		for _, e := range g.Entries {
-			switch e.ID {
-			case "mishaps", "gardener":
-				require.True(t, e.Shown, "%s shows its own number", e.ID)
-			case "tasks", "plans":
-				require.False(t, e.Shown, "%s: a queue at zero draws nothing", e.ID)
-			}
+	// Only the queue waits; a tend is drawn while non-zero.
+	nav := navPlacesOf(knownScreens(), "", navCounts{Mishaps: 2, Proposals: 3, Now: 0})
+	require.False(t, nav.Waiting(), "housekeeping lights nothing")
+	for _, e := range nav.entries() {
+		switch e.ID {
+		case "mishaps", "gardener":
+			require.True(t, e.Shown, "%s shows its own number", e.ID)
+		case homeScreenID:
+			require.False(t, e.Shown, "a queue at zero draws nothing")
 		}
 	}
-	require.Equal(t, 1, navGroups(knownScreens(), "", navCounts{Tasks: 4, Mishaps: 2}).Waiting())
+	require.True(t, navPlacesOf(knownScreens(), "", navCounts{Needs: ownerneeds.Counts{ownerneeds.Gates: 4}}).Waiting())
 }
 
 // The page draws the lanes in order with their names: what waits, the loose
@@ -429,9 +409,9 @@ func TestNcHeldGate_CountsWhileAnAgentHoldsItsStep(t *testing.T) {
 		require.NotContains(t, body, id)
 	}
 
-	// The Tasks badge.
+	// Home's badge.
 	page := sbPage(t, c.mux, "/console/")
-	require.Equal(t, sbBadge{Drawn: true, Kind: "queue", Count: 3}, sbBadges(t, page)["/console/tasks"], "the badge counts what the head counts")
+	require.Equal(t, sbBadge{Drawn: true, Kind: "queue", Count: 3}, sbBadges(t, page)[homePath], "the badge counts what the head counts")
 	require.Contains(t, sbNav(t, page), "data-waiting")
 
 	// The Tasks list's Needs you: the plan step too, each as a gate, the
@@ -475,7 +455,7 @@ func TestNcHeldGate_CountsWhileAnAgentHoldsItsStep(t *testing.T) {
 	require.Equal(t, 2, d.Count)
 	require.Equal(t, needs.ItemID(needs.Lapsed, lapsed), ndLine(t, d, needLapsed).ID)
 	require.Equal(t, needs.ItemID(needs.Gates, claimless), ndLine(t, d, needGates).ID)
-	require.Equal(t, 2, sbBadges(t, sbPage(t, c.mux, homePath))["/console/tasks"].Count)
+	require.Equal(t, 2, sbBadges(t, sbPage(t, c.mux, homePath))[homePath].Count)
 }
 
 // Gates that wait on someone else are neither counted nor upkeep: one line

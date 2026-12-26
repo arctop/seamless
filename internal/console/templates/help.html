@@ -77,7 +77,7 @@
     <button type="button" class="keys-close" data-help-close aria-label="Close" aria-keyshortcuts="Escape">{{icon "x"}}</button>
   </header>
   <div class="help-tab" role="tabpanel" id="help-screen" aria-labelledby="help-tab-screen" hidden>
-    {{if .Name}}<h3 class="help-name">{{icon .Icon}}{{.Name}}</h3>
+    {{if .Name}}<h3 class="help-name">{{icon .Icon}}{{.Name}}{{with .Place}} <small>in {{.}}</small>{{end}}</h3>
     <p class="help-purpose">{{.Purpose}}</p>
     <p><a class="btn small primary" href="{{.More}}">Read more about {{.Name}}</a></p>
     {{else}}<p class="help-purpose">This page belongs to no screen of the sidebar. The guide covers the rest of the console.</p>{{end}}
@@ -94,7 +94,7 @@
     <div class="keys-body" id="keys-list">
       <section>
         <h3>Go to <small>press <kbd>g</kbd>, then</small></h3>
-        <dl id="keys-goto"></dl>
+        <div id="keys-goto"></div>
       </section>
     </div>
   </div>

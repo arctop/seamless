@@ -13,7 +13,7 @@
 <div class="lib-page home-page" data-library="home" data-home-order="{{.Order}}">
   <header class="mv2-bar">
     <h1 id="home-title">{{icon "inbox"}}Home</h1>{{about "home"}}
-    {{if .Count}}<span class="mv2-count" title="{{.CountTip}}" aria-label="{{.Count}} waiting on you"><strong>{{.Count}}</strong>{{if eq .Count 1}}waits{{else}}wait{{end}} on you</span>{{else}}<span class="mv2-count">Nothing waits on you</span>{{end}}
+    {{if .Count}}{{$need := "need you"}}{{if eq .Count 1}}{{$need = "needs you"}}{{end}}<span class="mv2-count" title="{{.CountTip}}" aria-label="{{.Count}} {{$need}}"><strong>{{.Count}}</strong>{{$need}}</span>{{else}}<span class="mv2-count">Nothing waits on you</span>{{end}}
     <span class="mv2-spacer"></span>
   </header>
   {{template "home-first-run" .Frame.FirstRun}}
@@ -84,7 +84,6 @@
     <span class="gr-detail">{{.Label}}{{with .Sub}} &middot; {{.}}{{end}}</span>
   </span>
   <span class="gr-meta">
-    {{if .NotCounted}}{{if not .Sev}}<span class="gardener-src-chip" title="A request with a decision that no badge counts yet">not counted</span>{{end}}{{end}}
     {{if not .Since.IsZero}}{{agoTime .Since}}{{end}}
   </span>
 </a>
@@ -191,7 +190,6 @@
   <header class="reader-head">
     <div class="reader-eyebrow">
       <span class="kind">{{.Row.Label}}</span>
-      {{if .Row.NotCounted}}<span class="badge" title="A request with a decision that no badge counts yet">not counted</span>{{end}}
     </div>
     <h2 class="reader-title"><span class="gardener-sheet-icon">{{icon .Row.Icon}}</span>{{.Row.Title}}</h2>
     <div class="reader-facts">

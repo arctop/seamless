@@ -34,7 +34,6 @@ import (
 	"strings"
 
 	"github.com/arctop/seamless/internal/config"
-	"github.com/arctop/seamless/internal/features"
 	"github.com/arctop/seamless/internal/store"
 )
 
@@ -305,17 +304,6 @@ func levelAddsScreens(feats config.Features, lvl level) []string {
 		items = append(items, "Settings: "+joinWithAnd(sections))
 	}
 	return items
-}
-
-// levelRegistry is the registry with the Families screen at its place, as the
-// levels show it: from Standard, or at every level while family fences are on
-// (families.go familiesNav).
-func levelRegistry(feats config.Features) []screen {
-	families := familiesCoreScreen
-	if features.Enabled(feats, features.FamilyFences) {
-		families = familiesScreen
-	}
-	return placeFamiliesScreen(screens, families, true)
 }
 
 // aboveLevel names the level that first shows the screen or the Settings

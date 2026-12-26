@@ -52,37 +52,41 @@
          field-shaped trigger rather than hiding behind a shortcut. On Search it
          carries the active marker the old nav row did. */}}
     <button type="button" class="side-search{{if eq .Active "search"}} active{{end}}"{{if eq .Active "search"}} aria-current="page"{{end}} data-cmdk-open data-tip="Search" aria-label="Search or jump to (Cmd+K)" aria-keyshortcuts="Meta+K Control+K"><span class="side-search-ico">{{icon "search"}}</span><span class="side-search-label">Search or jump to&hellip;</span><kbd class="kbd-hint">&#8984;K</kbd></button>
-    {{block "chrome-nav" .}}{{/* Rendered from the screen registry (screens.go), which decides the order,
-         the groups, and what this level and feature state offer: grouped by the
-         owner's job, not by table -- what is happening (Live), what the fleet
-         knows and how it circulates (Knowledge), what is being done (Work).
-         data-key is the g-chord (g then key) shell.js binds and Help lists,
-         and search.js's Jump to reads the same links, so the shortcut map and
-         the palette follow the registry with no list of their own. A screen
+    {{block "chrome-nav" .}}{{/* Rendered from the places (places.go), which say which screens each holds
+         and in what order, over what this level and feature state offer: a row
+         a place, and a place's screens under it. The place the page is in has
+         its list drawn; the others' are here too, hidden, so data-key, the
+         g-chord (g then key) shell.js binds and Help lists, and search.js's
+         Jump to reach every screen from these links with no list of their
+         own. A place's own row opens its first screen; a place that is one
+         screen has no list. Which list is open is the page's place and
+         nothing else: no script draws it, and nothing is stored. A screen
          missing here still works by URL, the palette names it with where it
-         lives (help.go), and the quiet row above Settings counts what the
-         levels above this one add (data-more).
+         lives (help.go), and the quiet row at the foot counts what the levels
+         above this one add (data-more).
 
-         Only the sections scroll (.nav-scroll); the pinned tail (Settings)
-         sits below them with the account row, so neither ever falls below the
-         fold. A badge is a queue, a tend or a pulse (screens.go's badgeKind):
-         a queue or a tend is drawn only while it is non-zero, and
-         data-waiting says that a queue is, for the phone bar's menu button. */}}
-    <nav class="nav" aria-label="Sections" data-scopes="{{.VisibleScopes}}"{{if .NavGroups.Waiting}} data-waiting{{end}}>
+         Only the places scroll (.nav-scroll); the foot row is pinned below
+         them with the account row. A badge is a queue, a tend or a pulse
+         (screens.go's badgeKind): a queue or a tend is drawn only while it is
+         non-zero, and data-waiting says that Home's is, for the phone bar's
+         menu button. */}}
+    <nav class="nav" aria-label="Places" data-scopes="{{.VisibleScopes}}"{{if .NavPlaces.Waiting}} data-waiting{{end}}>
       <div class="nav-scroll">
-{{- range .NavGroups}}{{if not .Pinned}}{{if .Label}}
-        <div class="nav-sec">{{.Label}}</div>{{end}}
-{{- range .Entries}}
-        {{template "nav-link" .}}
-{{- end}}{{end}}{{end}}
-      </div>
-{{- range .NavGroups}}{{if .Pinned}}
-      <div class="nav-pinned">
-        {{with $.More}}<a href="/console/settings?s=experience" data-more data-tip="{{plural .Count "more screen" "more screens"}}" title="{{.Title}}" style="color:var(--muted)">{{icon "eye-off"}}<span class="nav-label">{{plural .Count "more screen" "more screens"}}</span></a>{{end}}
-{{- range .Entries}}
-        {{template "nav-link" .}}
+{{- range .NavPlaces}}
+        {{template "nav-link" .Row}}
+{{- if .List}}
+        <div class="nav-list" id="nav-{{.ID}}" role="group" aria-label="{{.Row.Label}}"{{if not .Open}} hidden{{end}}>
+{{- range .List}}
+          {{template "nav-link" .}}
 {{- end}}
-      </div>{{end}}{{end}}
+        </div>
+{{- end}}{{end}}
+      </div>
+{{- with .More}}
+      <div class="nav-pinned">
+        <a href="/console/settings?s=experience" data-more data-tip="{{plural .Count "more screen" "more screens"}}" title="{{.Title}}" style="color:var(--muted)">{{icon "eye-off"}}<span class="nav-label">{{plural .Count "more screen" "more screens"}}</span></a>
+      </div>
+{{- end}}
       {{/* Palette-only rows (no sidebar link): pages without a nav row and the
            Settings sections this level offers. Inside the nav so they change
            with it; search.js reads them as Jump to entries. */}}
@@ -121,12 +125,13 @@
     {{/* For a day after the daemon upgraded, every page says so. A banner, not
          a toast: the tab's live stream is reconnecting right after the
          restart. Built from parsed versions and the constant release URL only
-         (updates.go), plus two fixed notes: Codex's hooks changed with the
-         update, and an update that applied with warnings. "Got it" hides it
+         (updates.go), plus fixed notes: Codex's hooks changed with the
+         update, an update that applied with warnings, and where the screens
+         went on the upgrade that brought the places. "Got it" hides it
          in this browser, keyed by the version (shell.js), so a newer update
          shows again. */}}
     {{with .UpdateBanner}}<div class="section notice update-banner" id="update-banner" role="note" data-update-banner="{{.To}}">
-      <p class="update-banner-copy">{{icon "refresh-cw"}}<span><strong>Seamless updated to v{{.To}}</strong> (from v{{.From}}) <span title="{{.At}}">{{.Ago}}</span>.{{if .CodexHooks}} Its Codex hooks changed: Codex skips them until you re-approve them in Codex&rsquo;s <span class="mono">/hooks</span>.{{end}}{{if .Rewire}} The installer reported warnings: run <span class="mono">seamlessd install-hooks</span> to re-wire your agents.{{end}}</span></p>
+      <p class="update-banner-copy">{{icon "refresh-cw"}}<span><strong>Seamless updated to v{{.To}}</strong> (from v{{.From}}) <span title="{{.At}}">{{.Ago}}</span>.{{if .CodexHooks}} Its Codex hooks changed: Codex skips them until you re-approve them in Codex&rsquo;s <span class="mono">/hooks</span>.{{end}}{{if .Rewire}} The installer reported warnings: run <span class="mono">seamlessd install-hooks</span> to re-wire your agents.{{end}}{{with .Places}} {{.}}{{end}}</span></p>
       <div class="update-banner-acts">
         <a class="btn small" href="{{.NotesURL}}" target="_blank" rel="noopener">Release notes</a>
         <button class="btn small" type="button" data-update-banner-dismiss>Got it</button>
@@ -223,9 +228,8 @@
 </section>
 <div class="nav-progress" aria-hidden="true"></div>
 {{/* What waits, said aloud: navigation.js writes one short line here when
-     the number of things that wait on the owner changes (the sidebar's queue
-     badges added up, which is Home's count), as a patch or
-     the stream's counts frame brings it. Nothing else writes here, and a
+     the number of things that wait on the owner changes (Home's badge), as
+     a patch or the stream's counts frame brings it. Nothing else writes here, and a
      refresh that changes no such number says nothing: the live morph itself
      stays silent. Outside the view, so no morph touches it. */}}
 <div class="sr-only" id="live-say" role="status" aria-live="polite"></div>
@@ -292,14 +296,15 @@
 </html>
 {{end}}
 
-{{/* One sidebar link: the screen's icon and label, and its badge while it is
-     drawn (navEntry.Shown). The badge's kind rides along as data-badge, so
-     the collapsed rail marks a queue and never a pulse. The link of the page
+{{/* One sidebar link: a screen's icon and label, or a place's own, and its
+     badge while it is drawn (navEntry.Shown). The badge's kind rides along as
+     data-badge, so the collapsed rail marks a queue and never a pulse. A
+     place's own row has no key: its screens have theirs. The link of the page
      shown says so (aria-current, navEntry.Current), beside the active class
      that only draws it; a link the event stream sends for its badge
      (sse.go) is no page's and never carries it, and navigation.js takes the
      state from a patch's nav alone (syncNav). */}}
-{{define "nav-link"}}<a href="{{.Href}}" data-key="{{.Key}}" data-tip="{{.Label}}" class="{{.LinkClass}}"{{if .Current}} aria-current="page"{{end}}>{{icon .Icon}}<span class="nav-label">{{.Label}}</span>{{if .Shown}}<span class="count" data-badge="{{.BadgeKind}}"{{with .BadgeTitle}} title="{{.}}"{{end}}{{if not .Count}} data-zero{{end}}>{{.Count}}</span>{{end}}</a>{{end}}
+{{define "nav-link"}}<a href="{{.Href}}"{{with .Key}} data-key="{{.}}"{{end}} data-tip="{{.Label}}" class="{{.LinkClass}}"{{if .Current}} aria-current="page"{{end}}>{{icon .Icon}}<span class="nav-label">{{.Label}}</span>{{if .Shown}}<span class="count" data-badge="{{.BadgeKind}}"{{with .BadgeTitle}} title="{{.}}"{{end}}{{if not .Count}} data-zero{{end}}>{{.Count}}</span>{{end}}</a>{{end}}
 
 {{/* The patch layout answers the console's own fetches of a page it is
      showing (render.go, patchRequest): the live refresh above and the in-place

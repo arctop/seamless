@@ -8,8 +8,9 @@ package console
 // draws the items and decides them (inbox.go), with the screen and the route
 // this console answers each on (needs_items.go). This file holds the rest:
 //
-//   - needBadges, the one table of the kinds that count, with the sidebar
-//     badge that counts each. The head of Home counts these and nothing else.
+//   - The kinds, as Home's lines and the tests name them. Which of them count
+//     is one table, ownerneeds.Kinds: Home's head, its badge, the tab's title
+//     and the owner's briefings all count those and nothing else.
 //   - The lines Home draws under its counted lanes, which are no items of the
 //     model: the gates that wait on someone else (work is stopped behind
 //     them, but not on the owner), and the owner's upkeep, each with its own
@@ -58,25 +59,6 @@ const (
 
 // backupOldAfter is when the newest backup counts as old.
 const backupOldAfter = 7 * 24 * time.Hour
-
-// needBadges is the one table of what waits on the owner: each kind an agent
-// or a plan is blocked on, with the sidebar badge that counts it (a
-// navCounts field name, screens.go). A kind in it counts: its items block,
-// Home's head counts them, and its badge is a queue (badgeQueue), which
-// lights the collapsed rail's dot and the phone bar's mark. A gate on someone
-// else and the owner's upkeep are in no count. The items' Blocks, the head
-// and the sidebar are held to this table, so they cannot disagree.
-var needBadges = map[string]string{
-	needAccess:           "access",
-	needHeld:             "held",
-	needLocks:            "locks",
-	needGates:            "tasks",
-	needStepApproval:     "tasks",
-	needWarrantSignature: "warrants",
-	needPlans:            "plans",
-	needLapsed:           "tasks",
-	needUnclaimed:        "tasks",
-}
 
 // needTendBadges is the housekeeping kinds that keep a number on their own
 // sidebar row (badgeTend): a size, never a count of something waiting.

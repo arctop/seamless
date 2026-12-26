@@ -340,7 +340,7 @@ func TestEventSummary_MishapType(t *testing.T) {
 		"an old report recorded untyped reads as written")
 }
 
-// The screen is a sidebar row under Live (plan:console-ux-pass UX 14), at
+// The screen is a sidebar row of Agents (plan:console-next S1), at
 // Basic like the line that links to it, with a badge that is its own size
 // and never a queue (plan:console-next H1): the palette reads it from the
 // sidebar, so it is no longer a Jump to row of its own.
@@ -348,7 +348,9 @@ func TestMishapsScreen_Registered(t *testing.T) {
 	sc, ok := screenByID("mishaps")
 	require.True(t, ok)
 	require.True(t, sc.NavRow)
-	require.Equal(t, groupLive, sc.Group)
+	p, ok := screenPlace("mishaps")
+	require.True(t, ok)
+	require.Equal(t, "agents", p.ID)
 	require.Equal(t, "f", sc.Key)
 	require.Equal(t, levelBasic, sc.Min)
 	require.Equal(t, mishapsPath, sc.Href)

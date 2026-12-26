@@ -104,7 +104,11 @@ func TestScreenRegistry_WellFormed(t *testing.T) {
 			require.Empty(t, sc.BadgeKind, "%s has a badge kind and no badge", sc.ID)
 		}
 		if sc.NavRow {
-			require.NotEmpty(t, sc.Key, "nav entry %s needs a g-chord", sc.ID)
+			if sc.Key == "" {
+				// Every letter is a screen's: Context came to the sidebar last.
+				require.Equal(t, "context", sc.ID, "nav entry %s needs a g-chord", sc.ID)
+				continue
+			}
 			require.False(t, keys[sc.Key], "g-chord %q is bound twice", sc.Key)
 			keys[sc.Key] = true
 		} else {
@@ -125,7 +129,7 @@ func TestScreenRegistry_WellFormed(t *testing.T) {
 func TestScreenChords_AreUniqueAcrossEveryScreen(t *testing.T) {
 	owner := map[string]string{}
 	for _, sc := range slices.Concat(screenRegistry(), lockScreens, []screen{devicesScreen, warrantsScreen, familiesScreen}) {
-		if !sc.NavRow {
+		if sc.Key == "" {
 			continue
 		}
 		prev, dup := owner[sc.Key]
@@ -135,6 +139,7 @@ func TestScreenChords_AreUniqueAcrossEveryScreen(t *testing.T) {
 	require.Equal(t, "diary", owner["d"])
 	require.Equal(t, "devices", owner["c"])
 	require.Equal(t, "families", owner["z"])
+	require.Len(t, owner, 27, "the 26 letters and the comma: none is left to name a place, and none moved")
 }
 
 // Monotonic: each level shows everything the previous one does, with every
@@ -156,8 +161,8 @@ func TestScreenRegistry_VisibleSetsNest(t *testing.T) {
 	for _, sc := range visibleScreens(featuresAll(true), levelBasic) {
 		basic = append(basic, sc.ID)
 	}
-	require.Equal(t, []string{"home", "mishaps", "diary", "projects", "plans", "tasks", "sessions", "board",
-		"memories", "notes", "sky", "gardener", "held", "settings", "search"}, basic,
+	require.Equal(t, []string{"home", "projects", "plans", "tasks", "diary", "sessions", "board", "mishaps",
+		"memories", "notes", "sky", "gardener", "held", "search", "settings"}, basic,
 		"held is a basic screen while write screening is on: whoever turns it on must reach what it holds; "+
 			"the Diary is a basic screen while its feature is on, and so is the Board, whose inbox asks for the owner")
 	require.Len(t, visibleScreens(featuresAll(true), levelAdvanced), len(screenRegistry()))
@@ -477,15 +482,15 @@ func TestLevels_PaletteJumpsFollowTheLevel(t *testing.T) {
 		"/console/search",
 		"/console/settings?s=experience", "/console/settings?s=features", "/console/settings?s=setup",
 		"/console/settings?s=updates", "/console/settings?s=backups", "/console/settings?s=gardener",
-	}, jumps(), "basic: no Context, no Standard or Advanced sections; Mishaps is a sidebar row now")
+	}, jumps(), "basic: no Standard or Advanced sections; Mishaps is a sidebar row now")
 
 	setLevel(t, db, "advanced")
 	require.Equal(t, []string{
-		"/console/search", "/console/context",
+		"/console/search",
 		"/console/settings?s=experience", "/console/settings?s=features", "/console/settings?s=setup",
 		"/console/settings?s=updates", "/console/settings?s=backups", "/console/settings?s=gardener",
 		"/console/settings?s=briefing", "/console/settings?s=workspaces", "/console/settings?s=engine",
-	}, jumps())
+	}, jumps(), "advanced: Context is a row of the Library now, with no key")
 
 	page := getPeek(t, mux, "/console/memories").Body.String()
 	require.Contains(t, page, `data-jump="Settings › Briefing" data-hint="What every new agent session starts with"`)

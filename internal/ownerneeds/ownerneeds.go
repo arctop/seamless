@@ -1,13 +1,14 @@
 // Package ownerneeds says what waits on the owner, once for every surface
-// that counts it: the console's sidebar badges and Home (needs.go,
-// navCounts), the badge frame its pages take from the event stream (sse.go),
+// that counts it: the console's Home and its badge (navCounts), the badge
+// frame its pages take from the event stream (sse.go),
 // and the NEEDS YOU line of the owner's own briefings (internal/retrieve).
 //
-// It holds the predicates (GateOpen, Reason, LooseClaim, PlanAwaits), the
-// rule of which queues exist on a daemon (SourcesFor), and the count by kind
-// (Reader.Count). A kind is one the console's needBadges table marks
-// Blocking: an agent or a plan waits on the owner for it. A count carries
-// kinds and numbers, never a name, a title or a project.
+// It holds the predicates (GateOpen, Reason, LooseClaim, PlanAwaits,
+// ConversationAwaits, DeviceAwaits), the rule of which queues exist on a
+// daemon (SourcesFor), and the count by kind (Reader.Count). Kinds is the one
+// table of what counts: something waits on the owner for each of them, and
+// Home's badge, the console's only counted one, is all of them added up. A
+// count carries kinds and numbers, never a name, a title or a project.
 //
 // The items themselves (who asks, the evidence, the decisions and the proof
 // each takes, a content hash) are internal/needs, which reads these
@@ -43,10 +44,13 @@ const (
 	Plans     = "plan-approval"     // captured plans awaiting approval
 	Lapsed    = "claims-lapsed"     // claims whose lease ran out
 	Unclaimed = "claims-unclaimed"  // tasks in progress with no claim
+
+	Conversation = "board-conversation" // board conversations requested across a fence
+	Device       = "device-pairing"     // device pairings waiting for the owner's passkey
 )
 
 // Kinds is every kind.
-var Kinds = []string{Gates, Access, Held, Locks, Proposed, Warrants, Plans, Lapsed, Unclaimed}
+var Kinds = []string{Gates, Access, Held, Locks, Proposed, Warrants, Plans, Lapsed, Unclaimed, Conversation, Device}
 
 // Owner is who a gate waits on when it waits on the owner.
 const Owner = "owner"
@@ -110,6 +114,26 @@ func PlanAwaits(n core.Note) bool {
 	return plans.StatusFromTags(n.Tags) == plans.StatusPresented && plans.SlugFromTags(n.Tags) != ""
 }
 
+// ConversationAwaits reports whether a board conversation waits on the owner
+// at now: an agent asked for it and nobody answered yet. A message on the
+// board is no such request, whoever it names.
+func ConversationAwaits(c store.BoardConversation, now time.Time) bool {
+	return c.StateAt(now) == store.BoardConversationRequested
+}
+
+// DeviceAwaits reports whether a paired device waits on the owner's passkey
+// at now: a pairing that waits, or a relay inPlace names (one its one-time
+// code alone paired, approved where it stands). A nil inPlace names none.
+func DeviceAwaits(d store.Device, now time.Time, inPlace func(store.Device) bool) bool {
+	switch d.StatusAt(now) {
+	case store.DevicePending:
+		return true
+	case store.DeviceActive:
+		return inPlace != nil && inPlace(d)
+	}
+	return false
+}
+
 // Daemon is what the config and the wiring say about the owner's queues; the
 // optional features say the rest (SourcesFor). The zero value is a daemon
 // without peer_auth and without access requests.
@@ -119,6 +143,10 @@ type Daemon struct {
 	Requests   bool // isolation.requests, from the file or the environment
 	Restricted bool // restricted accounts, whose proposals are held for the owner
 	Warrants   bool // warrants are wired (only under peer_auth)
+
+	Conversations bool                    // board conversations can be decided (only under peer_auth)
+	Devices       bool                    // a pairing waits for the owner's passkey (a server that pairs devices, under peer_auth)
+	InPlace       func(store.Device) bool // the relays approved in place; nil names none
 }
 
 // Sources says which queues exist: one that does not is never read.
@@ -129,6 +157,10 @@ type Sources struct {
 	Locks     bool
 	Proposed  bool
 	Warrants  bool
+
+	Conversations bool                    // requested board conversations (the message board is on)
+	Devices       bool                    // device pairings
+	InPlace       func(store.Device) bool // DeviceAwaits' inPlace
 }
 
 // SourcesFor is the queues that exist on d under feats, the effective
@@ -142,6 +174,9 @@ func SourcesFor(feats config.Features, d Daemon) Sources {
 		Locks:     features.Enabled(feats, features.RepoLocks),
 		Proposed:  features.Enabled(feats, features.FamilyFences),
 		Warrants:  d.Warrants && features.Enabled(feats, features.Warrants),
+
+		Conversations: d.Conversations && features.Enabled(feats, features.MessageBoard),
+		Devices:       d.Devices, InPlace: d.InPlace,
 	}
 }
 
@@ -171,9 +206,9 @@ type Reader struct {
 	// Visible judges a row by its project. Nil keeps every row: the console
 	// reads through a handle that hides what its request may not see
 	// (store.OpenView). A caller on the daemon's own handle passes its
-	// view's rule (access.Visible). Access requests and lock declarations
-	// are not judged by it, as that handle does not: they are the owner's
-	// own queues, and only their number is said here.
+	// view's rule (access.Visible). Access requests, lock declarations and
+	// device pairings are not judged by it, as that handle does not: they are
+	// the owner's own queues, and only their number is said here.
 	Visible func(project string) bool
 	// Failed is told of a read that failed. Its kinds count nothing: a
 	// failed read costs its count, never the caller's page or briefing.
@@ -234,6 +269,16 @@ func (r Reader) Count(ctx context.Context, src Sources) (Counts, time.Time) {
 	if src.Locks {
 		_, waiting, err := store.CountRepoLocks(ctx, r.DB)
 		r.number(out, Locks, "lock declarations", waiting, err)
+	}
+	if src.Conversations {
+		asked, err := store.PendingBoardConversations(ctx, r.DB, r.Now)
+		count(r, out, Conversation, "board conversations", asked, err, func(c store.BoardConversation) bool {
+			return ConversationAwaits(c, r.Now) && r.visible(c.Project) && r.visible(c.Requester.Home)
+		})
+	}
+	if src.Devices {
+		devices, err := store.ListDevices(ctx, r.DB)
+		count(r, out, Device, "device pairings", devices, err, func(d store.Device) bool { return DeviceAwaits(d, r.Now, src.InPlace) })
 	}
 	return out, lapse
 }

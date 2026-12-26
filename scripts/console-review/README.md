@@ -14,7 +14,7 @@ instances.mjs     build, seed and serve the four instances; stop them by process
 shot.mjs          the browser tool: screenshots, page metrics, visible text, steps
 pages.mjs         the sweep's job list: 55 pages, three modes
 sweep.mjs         the whole sweep in one command (make console-review)
-keys-walk.mjs     the keyboard walk: each daily screen with keys only, as steps for shot.mjs
+keys-walk.mjs     the keyboard walk: the sidebar's places, then each daily screen with keys only, as steps for shot.mjs
 home-walk.mjs     Home's walk: the queue decided with keys only, and the live refresh under it
 firstrun-walk.mjs the first run's walk: Home's getting-started path, ticking in the open page
 guard.mjs         the refusals all of them share

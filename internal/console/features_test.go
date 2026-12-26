@@ -18,6 +18,7 @@ import (
 	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/events"
 	"github.com/arctop/seamless/internal/features"
+	"github.com/arctop/seamless/internal/ownerneeds"
 	"github.com/arctop/seamless/internal/store"
 )
 
@@ -139,9 +140,9 @@ func TestNavEntries_HideWhileTheFeatureIsOff(t *testing.T) {
 		"the entry returns with no count: a total is no badge (plan:console-ux-pass UX 13)")
 }
 
-// A feature's queue badge is not read while the feature is off -- zero as well
-// as hidden, so a stale or partially morphed template cannot leak a count for
-// a screen the owner switched off -- and is read again the moment it is on.
+// A feature's kind of request is not counted while the feature is off -- zero
+// as well as hidden, so Home's badge names nothing of a screen the owner
+// switched off -- and is counted again the moment it is on.
 // The research screens carry no badge at all: navCounts never fills Labs or
 // Trials, which only the Settings feature cards report.
 func TestNavCounts_ZeroWhileTheFeatureIsOff(t *testing.T) {
@@ -152,10 +153,10 @@ func TestNavCounts_ZeroWhileTheFeatureIsOff(t *testing.T) {
 	ctx := context.Background()
 
 	off := svc.navCounts(ctx, config.Features{})
-	require.Equal(t, 0, off.Locks)
+	require.Zero(t, off.Needs[ownerneeds.Locks])
 
 	on := svc.navCounts(ctx, config.Features{Research: true, RepoLocks: true})
-	require.Equal(t, 1, on.Locks)
+	require.Equal(t, 1, on.Needs[ownerneeds.Locks])
 	require.Equal(t, 0, on.Labs, "Labs is no badge")
 	require.Equal(t, 0, on.Trials, "Trials is no badge")
 }
@@ -586,7 +587,7 @@ func TestDiary_FollowsTheDiaryFeature(t *testing.T) {
 	// On, live from the stored override.
 	require.NoError(t, store.SetFeaturesConfig(ctx, db, config.Features{Diary: true}))
 	home := getPeek(t, mux, "/console/").Body.String()
-	require.Contains(t, home, `<a href="/console/diary" data-key="d" data-tip="Diary" class="">`, "the Work group's first row")
+	require.Contains(t, home, `<a href="/console/diary" data-key="d" data-tip="Diary" class="">`, "a place of its own")
 	page := getPeek(t, mux, "/console/diary").Body.String()
 	require.Contains(t, page, `class="dy-page`)
 	require.Contains(t, page, `<script src="`+staticLink(t, "diary.js")+`"></script>`)
@@ -1085,7 +1086,7 @@ func TestSettingsFeatures_RowsLinkTheirScreens(t *testing.T) {
 // feature each screen names; a screen with no feature links from no row.
 func TestWithFeatureScreens(t *testing.T) {
 	cards := []featureCard{{Key: string(features.Research)}, {Key: string(features.ToolRules)}, {Key: string(features.FamilyFences)}}
-	offered := withFamiliesScreen(visibleScreens(featuresAll(true), levelAdvanced), true)
+	offered := levelRegistry(featuresAll(true))
 	got := withFeatureScreens(cards, offered)
 	require.Equal(t, []featureScreen{{Label: "Labs", Href: "/console/labs"}, {Label: "Trials", Href: "/console/trials"}}, got[0].Screens)
 	require.Empty(t, got[1].Screens)

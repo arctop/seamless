@@ -26,10 +26,13 @@ const (
 	MatrixSurfaces = "Within screens"
 )
 
-// LevelMatrix returns every row, grouped and in registry order.
+// LevelMatrix returns every row, grouped, the screens place by place.
 func LevelMatrix() []LevelMatrixRow {
 	out := make([]LevelMatrixRow, 0, len(screens)+len(settingsSections)+len(surfaces))
-	for _, sc := range screens {
+	for _, sc := range knownScreens() {
+		if _, core := screenByID(sc.ID); !core {
+			continue // only some deployments have it: the places' map says when
+		}
 		row := LevelMatrixRow{Group: MatrixScreens, Name: sc.Label, Min: sc.Min.String()}
 		switch {
 		case sc.Feature != "":
