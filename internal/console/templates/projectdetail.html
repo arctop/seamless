@@ -157,9 +157,9 @@
        tally line counts what the tab lists, and so equals the tab's pill. */}}
   {{with .OffPlan}}
   <div class="plan-card offplan-card" id="offplan">
-    <div class="plan-head">
-      {{icon "list-checks"}}<h2 class="nm">Off-plan tasks</h2>
-      <span class="prog" data-open-tally>{{.Total}} open: {{.InPlans}} in plans, {{.Open}} off-plan</span>
+    <div class="kit-head is-item">
+      {{icon "list-checks"}}<h2 class="kit-title">Off-plan tasks</h2>
+      <span class="kit-sub" data-open-tally>{{.Total}} open: {{.InPlans}} in plans, {{.Open}} off-plan</span>
     </div>
     {{range .Groups}}
     <div class="offplan-group" id="offplan-{{.Key}}" data-group="{{.Key}}">

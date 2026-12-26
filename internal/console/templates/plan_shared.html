@@ -19,13 +19,13 @@
      while it has the focus), and loads them all then (plan-steps-js). */}}
 {{define "plan-card"}}
 <div class="plan-card{{if .NoteOnly}} plan-noteonly{{end}}" data-row tabindex="-1" id="{{.CardID}}"{{if .GatesOpen}} data-gates-open="{{.GatesOpen}}"{{end}}{{if .Stalled}} data-stalled="{{.StalledDays}}"{{end}}{{with .State}} data-plan-state="{{.}}"{{end}}>
-  <div class="plan-head">
-    {{icon "git-merge"}}<h3><a class="nm{{if .HasNote}} titled{{end}}" href="{{.Href}}">{{.TitleHTML}}</a></h3>
-    <span class="plan-slug" title="The plan's tag, the form an agent takes: copy it">plan:{{.Slug}}{{copyBtn (printf "plan:%s" .Slug)}}</span>{{if .ShowProject}}{{if .ProjectHref}}<a class="plan-proj" href="{{.ProjectHref}}" data-plan-project="{{.ProjectLabel}}" title="Open {{.ProjectLabel}}'s Plans &amp; tasks at this plan">{{icon "folder-tree"}}{{.ProjectLabel}}</a>{{else}}<span class="plan-proj" data-plan-project="{{.ProjectLabel}}">{{icon "folder-tree"}}{{.ProjectLabel}}</span>{{end}}{{end}}{{if .TokenSessions}}<span class="plan-tok" title="Cumulative model tokens of the sessions attributed to this plan (whole-session totals: never sum them across plans){{if .TokenShared}}; {{.TokenShared}} shared with other plans{{end}}">{{if .Tokens}}~{{compactNum .Tokens}} tok{{else}}tokens pending{{end}}{{if .TokenUnreported}} ({{.TokenUnreported}} unreported){{end}}</span>{{end}}
-    {{with .StatusText}}<span class="kind {{planTone $.Status}}" data-plan-status="{{$.Status}}">{{.}}</span>{{end}}
-    {{if .Stalled}}<span class="kind" data-stalled title="Open steps, none in progress, and nothing moved for {{.StalledDays}} days">stalled {{.StalledDays}}d</span>{{end}}
-    {{if .Stale}}<a class="kind" href="/console/gardener" title="A gardener settlement is pending for this plan">stale?</a>{{end}}
-    {{if .NoteID}}<a class="plan-narrative" href="/console/notes/{{.NoteID}}" title="The plan's narrative note">{{icon "file-text"}}narrative</a>{{end}}
+  <div class="kit-head is-item">
+    {{icon "git-merge"}}<h3 class="kit-title"><a{{if not .HasNote}} class="mono"{{end}} href="{{.Href}}">{{.TitleHTML}}</a></h3>
+    <span class="kit-tag is-bare" title="The plan's tag, the form an agent takes: copy it">plan:{{.Slug}}{{copyBtn (printf "plan:%s" .Slug)}}</span>{{if .ShowProject}}{{if .ProjectHref}}<a class="kit-tag is-plain" href="{{.ProjectHref}}" data-plan-project="{{.ProjectLabel}}" title="Open {{.ProjectLabel}}'s Plans &amp; tasks at this plan">{{icon "folder-tree"}}{{.ProjectLabel}}</a>{{else}}<span class="kit-tag is-plain" data-plan-project="{{.ProjectLabel}}">{{icon "folder-tree"}}{{.ProjectLabel}}</span>{{end}}{{end}}{{if .TokenSessions}}<span class="kit-sub" data-plan-tok title="Cumulative model tokens of the sessions attributed to this plan (whole-session totals: never sum them across plans){{if .TokenShared}}; {{.TokenShared}} shared with other plans{{end}}">{{if .Tokens}}~{{compactNum .Tokens}} tok{{else}}tokens pending{{end}}{{if .TokenUnreported}} ({{.TokenUnreported}} unreported){{end}}</span>{{end}}
+    {{with .StatusText}}<span class="kit-chip is-{{kitTone (planTone $.Status)}} is-fill" data-plan-status="{{$.Status}}">{{.}}</span>{{end}}
+    {{if .Stalled}}<span class="kit-chip is-plain is-fill" data-stalled title="Open steps, none in progress, and nothing moved for {{.StalledDays}} days">stalled {{.StalledDays}}d</span>{{end}}
+    {{if .Stale}}<a class="kit-chip is-plain is-fill" href="/console/gardener" title="A gardener settlement is pending for this plan">stale?</a>{{end}}
+    {{if .NoteID}}<a class="kit-link" href="/console/notes/{{.NoteID}}" data-plan-narrative title="The plan's narrative note">{{icon "file-text"}}narrative</a>{{end}}
     {{if .HasNote}}
     <form class="star-form" method="post" action="{{.StarAction}}">
       <input type="hidden" name="favorite" value="{{if .Favorite}}0{{else}}1{{end}}">
@@ -36,10 +36,10 @@
     {{if .CanApprove}}
     <form class="plan-approve" method="post" action="{{.ApproveAction}}">
       <input type="hidden" name="next" value="{{.Return}}#{{.CardID}}">
-      <button class="btn small" data-row-key="a" aria-keyshortcuts="a" type="submit" data-confirm="Approve this plan? Its tracking task is created, and the console cannot take an approval back." data-confirm-label="Approve it" title="Approve the captured plan: flips it to approved and creates its tracking task">{{icon "check"}}Approve</button>
+      <button class="kit-btn is-24" data-row-key="a" aria-keyshortcuts="a" type="submit" data-confirm="Approve this plan? Its tracking task is created, and the console cannot take an approval back." data-confirm-label="Approve it" title="Approve the captured plan: flips it to approved and creates its tracking task">{{icon "check"}}Approve</button>
     </form>
     {{end}}
-    <span class="prog" data-plan-summary>{{if .NoteOnly}}no steps yet &middot; updated {{agoTime .LastActivity}}{{else}}{{.Done}}/{{.Total}} done{{range .Counts}} &middot; {{if eq .Key "ready"}}<b class="ready-n">{{.Text}}</b>{{else}}<span data-count="{{.Key}}">{{.Text}}</span>{{end}}{{end}} &middot; moved {{agoTime .LastActivity}}{{end}}</span>
+    <span class="kit-sub" data-plan-summary>{{if .NoteOnly}}no steps yet &middot; updated {{agoTime .LastActivity}}{{else}}{{.Done}}/{{.Total}} done{{range .Counts}} &middot; {{if eq .Key "ready"}}<b data-count="ready">{{.Text}}</b>{{else}}<span data-count="{{.Key}}">{{.Text}}</span>{{end}}{{end}} &middot; moved {{agoTime .LastActivity}}{{end}}</span>
   </div>
   {{- template "plan-answer" .}}
   {{- template "plan-since" .Since}}
@@ -63,7 +63,7 @@
      mark and the plan's change line, composed from events and task rows by
      code (diary.SinceLine). A card handed to plan-card as it is has none: the
      page passes its cards through the since view ($.Since.Card). */}}
-{{define "plan-since"}}{{with .}}<div class="plan-since" id="{{.ID}}" data-since-line><span class="kind brand" title="Changed since you caught up">new</span><span>{{.Line}}</span></div>{{end}}{{end}}
+{{define "plan-since"}}{{with .}}<div class="plan-since" id="{{.ID}}" data-since-line><span class="kit-chip is-brand is-fill" title="Changed since you caught up">new</span><span>{{.Line}}</span></div>{{end}}{{end}}
 
 {{/* project-since is what one project did since the owner last pressed
      Caught up (since.go's projectSince; nothing when nothing of it moved),
@@ -73,13 +73,13 @@
 {{define "project-since"}}{{with .}}
 <div class="plan-since-all" id="project-since">
   {{- range .Plans}}
-  <div class="plan-since" id="since-plan-{{.Slug}}" data-since-line><span class="kind brand" title="Changed since you caught up">new</span>{{if .Jump}}<a class="mono" href="#plan-{{.Slug}}" data-jump>plan:{{.Slug}}</a>{{else}}<span class="mono">plan:{{.Slug}}</span>{{end}}<span>{{.Line}}</span></div>
+  <div class="plan-since" id="since-plan-{{.Slug}}" data-since-line><span class="kit-chip is-brand is-fill" title="Changed since you caught up">new</span>{{if .Jump}}<a class="mono" href="#plan-{{.Slug}}" data-jump>plan:{{.Slug}}</a>{{else}}<span class="mono">plan:{{.Slug}}</span>{{end}}<span>{{.Line}}</span></div>
   {{- end}}
   {{- with .More}}
   <div class="plan-since" id="since-plans-more">{{.}} more plan{{if ne . 1}}s{{end}} moved</div>
   {{- end}}
   {{- with .Tasks}}
-  <div class="plan-since" id="since-offplan" data-since-line><span class="kind brand" title="Changed since you caught up">new</span><span>Outside a plan: {{.}}</span></div>
+  <div class="plan-since" id="since-offplan" data-since-line><span class="kit-chip is-brand is-fill" title="Changed since you caught up">new</span><span>Outside a plan: {{.}}</span></div>
   {{- end}}
 </div>
 {{end}}{{end}}

@@ -204,7 +204,7 @@ func TestMotionEntrance_NothingWaitsOrFades(t *testing.T) {
 	// The blocks the rule leaves alone are the pages' own.
 	for name, block := range map[string]string{
 		"plans.html": `class="plan-board"`,
-		"tasks.html": `class="ml-list tl-list"`,
+		"tasks.html": `class="kit-sec is-list tl-list"`,
 	} {
 		require.Contains(t, lvTemplate(t, name), block, "what waits on the owner on %s", name)
 	}

@@ -54,7 +54,7 @@
      server's, one for every browser (since.go). */ -}}
 {{if .Moved}}{{with .Since}}
 <form class="plan-since plan-since-all" id="plans-since" method="post" action="/console/since">
-  <span class="kind brand">new</span><span>{{$.Moved}} plan{{if ne $.Moved 1}}s{{end}} moved since you caught up {{timeAs .At (agoPhrase .At)}}</span>
+  <span class="kit-chip is-brand is-fill">new</span><span>{{$.Moved}} plan{{if ne $.Moved 1}}s{{end}} moved since you caught up {{timeAs .At (agoPhrase .At)}}</span>
   <input type="hidden" name="next" value="{{$.Return}}">
   {{- with .Shown}}
   <input type="hidden" name="at" value="{{.}}">{{end}}
@@ -84,8 +84,8 @@
     {{/* mom-settle: a plan shipped this local month wears the settle hook;
          the one-time wash plays only on live arrival (.live-in). */}}
     <div class="done-plan{{if .MomSettle}} mom-settle{{end}}" id="{{.CardID}}" data-plan-state="shipped">
-      <a href="{{.Href}}">{{.TitleHTML}}</a><span class="plan-slug">plan:{{.Slug}}{{copyBtn (printf "plan:%s" .Slug)}}</span>{{if .ProjectHref}}<a class="plan-proj" href="{{.ProjectHref}}" data-plan-project="{{.ProjectLabel}}">{{icon "folder-tree"}}{{.ProjectLabel}}</a>{{else}}<span class="plan-proj" data-plan-project="{{.ProjectLabel}}">{{icon "folder-tree"}}{{.ProjectLabel}}</span>{{end}}
-      {{- with ($.Since.Card .).Since}}<span class="kind brand" data-since-line title="{{.Line}}">new</span>{{end}}
+      <a href="{{.Href}}">{{.TitleHTML}}</a><span class="kit-tag is-bare">plan:{{.Slug}}{{copyBtn (printf "plan:%s" .Slug)}}</span>{{if .ProjectHref}}<a class="kit-tag is-plain" href="{{.ProjectHref}}" data-plan-project="{{.ProjectLabel}}">{{icon "folder-tree"}}{{.ProjectLabel}}</a>{{else}}<span class="kit-tag is-plain" data-plan-project="{{.ProjectLabel}}">{{icon "folder-tree"}}{{.ProjectLabel}}</span>{{end}}
+      {{- with ($.Since.Card .).Since}}<span class="kit-chip is-brand is-fill" data-since-line title="{{.Line}}">new</span>{{end}}
       <span class="muted" data-plan-summary>{{if .NoteOnly}}{{.StatusText}}{{else}}{{.Total}}/{{.Total}} closed{{if .Dropped}}: {{.DoneOnly}} done, {{.Dropped}} dropped{{end}}{{end}} &middot; last moved {{agoTime .LastActivity}}</span>
     </div>
     {{end}}
@@ -142,7 +142,7 @@
 <article class="reader-sheet plan-chooser" data-plan-chooser="{{.Slug}}">
   <p class="peek-note"><span class="mono">plan:{{.Slug}}</span> is a plan in {{len .Choices}} projects, each with its own steps and notes. Open one:</p>
   <ul class="peek-refs">
-    {{range .Choices}}<li><a href="{{.Href}}" data-plan-choice="{{.Project}}">{{.TitleHTML}}</a> <span class="plan-proj">{{icon "folder-tree"}}{{.Project}}</span></li>{{end}}
+    {{range .Choices}}<li><a href="{{.Href}}" data-plan-choice="{{.Project}}">{{.TitleHTML}}</a> <span class="kit-tag is-plain">{{icon "folder-tree"}}{{.Project}}</span></li>{{end}}
   </ul>
 </article>
 {{end}}
@@ -160,17 +160,17 @@
 {{define "item-banner"}}{{end}}
 
 {{define "item-actions"}}{{with .Plan}}
-        <span class="plan-slug" title="The plan's tag, the form an agent takes: copy it">plan:{{.Row.Slug}}{{copyBtn (printf "plan:%s" .Row.Slug)}}</span>
+        <span class="kit-tag is-bare" title="The plan's tag, the form an agent takes: copy it">plan:{{.Row.Slug}}{{copyBtn (printf "plan:%s" .Row.Slug)}}</span>
         {{- with .Card.StatusText}}
-        <span class="kind {{planTone $.Plan.Card.Status}}" data-plan-status="{{$.Plan.Card.Status}}">{{.}}</span>
+        <span class="kit-chip is-{{kitTone (planTone $.Plan.Card.Status)}} is-fill" data-plan-status="{{$.Plan.Card.Status}}">{{.}}</span>
         {{- else}}{{with $.StateText}}
-        <span class="kind {{$.StateTone}}" data-plan-state="{{$.Plan.Card.State}}">{{.}}</span>
+        <span class="kit-chip is-{{kitTone $.StateTone}} is-fill" data-plan-state="{{$.Plan.Card.State}}">{{.}}</span>
         {{- end}}{{end}}
         {{- if .Card.Stalled}}
-        <span class="kind" data-stalled title="Open steps, none in progress, and nothing moved for {{.Card.StalledDays}} days">stalled {{.Card.StalledDays}}d</span>
+        <span class="kit-chip is-plain is-fill" data-stalled title="Open steps, none in progress, and nothing moved for {{.Card.StalledDays}} days">stalled {{.Card.StalledDays}}d</span>
         {{- end}}
         {{- if .Card.Stale}}
-        <a class="kind" href="/console/gardener" title="A gardener settlement is pending for this plan">stale?</a>
+        <a class="kit-chip is-plain is-fill" href="/console/gardener" title="A gardener settlement is pending for this plan">stale?</a>
         {{- end}}
         {{- if .Card.CanApprove}}
         <form class="plan-approve" id="plan-approve" method="post" action="{{.Card.ApproveAction}}">

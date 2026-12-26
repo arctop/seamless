@@ -3006,6 +3006,9 @@ section; a card is a `.kit-head` (an `h2` with its icon, a `.kit-gloss`, and a
 (`.kit-main` with `.kit-title` and `.kit-sub`, and `.kit-end` for badges, the
 time and the row's action), with `.kit-empty`
 for an empty section and `.kit-add` for an "add one" form at the card's foot.
+A work list in groups is one `.kit-sec.is-list` of `.kit-group`s, each under a
+`.kit-head.is-group`, with a `.kit-foot.is-bar` under them (Tasks); a card
+that is itself an item of a list wears `.kit-head.is-item` (a plan's card).
 Its controls are `.kit-select`, `.kit-input`, a labeled `.kit-filter` and the
 `.kit-check` pill; a choice of two or three is a `.set-seg`, never a select.
 Board, Warrants and Families are the examples.

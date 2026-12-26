@@ -416,6 +416,7 @@ var funcs = template.FuncMap{
 	// template draws.
 	"kitChip": kitChip, "kitTag": kitTag, "kitHead": kitHead, "kitStat": kitStat,
 	"kitNotice": kitNotice, "kitProgress": kitProgress, "kitFacts": kitFacts,
+	"kitTone": kitTone,
 	// static is a static file's link, its version included, and build this
 	// build's id (static.go).
 	"static": staticFiles.url,

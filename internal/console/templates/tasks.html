@@ -42,35 +42,35 @@
 </header>
 
 {{with .List}}{{if .Groups}}
-<nav class="lib-summary-pills tl-pills" aria-label="Jump to a group">
+<nav class="lib-summary-pills" aria-label="Jump to a group">
   {{- range .Groups}}
   <a{{with .PillClass}} class="{{.}}"{{end}} href="#tl-g-{{.Key}}" data-pill="{{.Key}}" title="{{.Gloss}}">{{if eq .Key "inprogress"}}<span class="live-dot"></span>{{end}}{{.Total}} {{.Pill}}</a>
   {{- end}}
 </nav>
-<section class="ml-list tl-list" id="tl-list" aria-label="Tasks" data-ml-list data-rows>
+<section class="kit-sec is-list tl-list" id="tl-list" aria-label="Tasks" data-ml-list data-rows>
   {{- range .Groups}}
   {{- if .Fold}}
-  <details class="ml-group tl-group tl-fold" id="tl-g-{{.Key}}" data-group="{{.Key}}"{{if .Open}} open{{end}}>
-    <summary class="ml-group-hd"><h2>{{.Label}}</h2><span class="ml-gloss">{{.Gloss}}</span><span class="ml-note">{{if lt (len .Rows) .Total}}{{len .Rows}} of {{end}}{{.Total}}</span></summary>
+  <details class="kit-group" id="tl-g-{{.Key}}" data-group="{{.Key}}"{{if .Open}} open{{end}}>
+    <summary class="kit-head is-group"><h2>{{.Label}}</h2><span class="kit-gloss">{{.Gloss}}</span><span class="kit-count">{{if lt (len .Rows) .Total}}{{len .Rows}} of {{end}}{{.Total}}</span></summary>
     {{- range .Rows}}{{template "task-row" ($.Since.Task .)}}{{end}}
   </details>
   {{- else}}
-  <section class="ml-group tl-group" id="tl-g-{{.Key}}" data-group="{{.Key}}" aria-labelledby="tl-gh-{{.Key}}">
-    <header class="ml-group-hd"><h2 id="tl-gh-{{.Key}}">{{.Label}}</h2><p class="ml-gloss">{{.Gloss}}</p><span class="ml-note">{{.Total}}</span></header>
+  <section class="kit-group" id="tl-g-{{.Key}}" data-group="{{.Key}}" aria-labelledby="tl-gh-{{.Key}}">
+    <header class="kit-head is-group"><h2 id="tl-gh-{{.Key}}">{{.Label}}</h2><p class="kit-gloss">{{.Gloss}}</p><span class="kit-count">{{.Total}}</span></header>
     {{- range .Rows}}{{template "task-row" ($.Since.Task .)}}{{else}}
-    <p class="tl-none">Nothing ready to pick up{{if $v.Filtered}} here{{end}}.</p>{{end}}
+    <p class="kit-empty">Nothing ready to pick up{{if $v.Filtered}} here{{end}}.</p>{{end}}
     {{- if .More}}
-    <p class="tl-more">{{.More}} more ready &middot; <a href="{{.MoreHref}}" data-seam-query data-ready-more>show them</a></p>{{end}}
+    <p class="kit-foot"><span>{{.More}} more ready &middot; <a href="{{.MoreHref}}" data-seam-query data-ready-more>show them</a></span></p>{{end}}
   </section>
   {{- end}}
   {{- end}}
-  <footer class="ml-foot tl-foot" id="tl-foot">
+  <footer class="kit-foot is-bar" id="tl-foot">
     <span>{{if eq $v.Query.Sort "newest"}}Newest first{{else}}Oldest first, as agents claim{{end}}{{if and $v.Query.ClosedAll (gt $d.ClosedPages 1)}} &middot; closed, page {{$d.ClosedPage}} of {{$d.ClosedPages}}{{end}}</span>
     {{- if or $v.ClosedAllHref $v.ClosedNewer $v.ClosedOlder}}
-    <span class="tl-pager" data-seam-query data-closed-pager>
-      {{- with $v.ClosedAllHref}}<a class="ml-more" href="{{.}}">All {{$d.ClosedTotal}} closed tasks{{icon "chevron-right"}}</a>{{end}}
-      {{- with $v.ClosedNewer}}<a class="ml-more" href="{{.}}" rel="prev">{{icon "chevron-left"}}Newer</a>{{end}}
-      {{- with $v.ClosedOlder}}<a class="ml-more" href="{{.}}" rel="next">Older{{icon "chevron-right"}}</a>{{end}}
+    <span class="kit-end" data-seam-query data-closed-pager>
+      {{- with $v.ClosedAllHref}}<a class="kit-btn is-32" href="{{.}}">All {{$d.ClosedTotal}} closed tasks{{icon "chevron-right"}}</a>{{end}}
+      {{- with $v.ClosedNewer}}<a class="kit-btn is-32" href="{{.}}" rel="prev">{{icon "chevron-left"}}Newer</a>{{end}}
+      {{- with $v.ClosedOlder}}<a class="kit-btn is-32" href="{{.}}" rel="next">Older{{icon "chevron-right"}}</a>{{end}}
     </span>
     {{- end}}
   </footer>
@@ -114,7 +114,7 @@
         <a class="kit-title" id="tl-a-{{.ID}}" href="{{.Href}}" data-peek data-list-row>{{if .Favorite}}<span class="ml-star" title="Starred">{{icon "star"}}</span>{{end}}{{shownTitle .Title}}</a>
         <span class="kit-sub"{{with .Tone}} data-tone="{{.}}"{{end}} data-word="{{.Word.Key}}">{{template "task-row-line" .}}</span>
       </span>
-      {{- with .SinceNew}}<span class="kind brand" data-since-new title="{{.}}">new</span>{{end}}
+      {{- with .SinceNew}}<span class="kit-chip is-brand is-fill" data-since-new title="{{.}}">new</span>{{end}}
       {{template "work-id" $w}}
       <span class="ml-proj">{{if .Project}}{{.Project}}{{else}}global{{end}}</span>
       {{- with .Plan}}

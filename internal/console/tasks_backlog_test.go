@@ -238,9 +238,9 @@ func TestBkClosedTasksPagePast25(t *testing.T) {
 	require.Equal(t, "closed "+string(rune('A'+29)), data.Closed[0].Title)
 	require.Equal(t, 30, data.ClosedRecent)
 	page := getHTMLBody(t, mux, "/console/tasks")
-	require.Contains(t, page, `<a class="ml-more" href="/console/tasks?closed=all#tl-g-closed">All 30 closed tasks`)
-	require.Contains(t, tlGroup(page, "closed"), `<span class="ml-note">25 of 30</span>`)
-	require.Contains(t, page, `<details class="ml-group tl-group tl-fold" id="tl-g-closed" data-group="closed">`, "folded")
+	require.Contains(t, page, `<a class="kit-btn is-32" href="/console/tasks?closed=all#tl-g-closed">All 30 closed tasks`)
+	require.Contains(t, tlGroup(page, "closed"), `<span class="kit-count">25 of 30</span>`)
+	require.Contains(t, page, `<details class="kit-group" id="tl-g-closed" data-group="closed">`, "folded")
 
 	data = bkPage(t, mux, "/console/tasks?format=json&closed=all&page=2")
 	require.Len(t, data.Closed, 5)
@@ -249,14 +249,14 @@ func TestBkClosedTasksPagePast25(t *testing.T) {
 	require.Equal(t, "closed E", data.Closed[0].Title)
 	require.Equal(t, "closed A", data.Closed[4].Title)
 	page = getHTMLBody(t, mux, "/console/tasks?closed=all&page=2")
-	require.Contains(t, page, `<details class="ml-group tl-group tl-fold" id="tl-g-closed" data-group="closed" open>`)
-	require.Contains(t, page, `<a class="ml-more" href="/console/tasks?closed=all#tl-g-closed" rel="prev">`)
+	require.Contains(t, page, `<details class="kit-group" id="tl-g-closed" data-group="closed" open>`)
+	require.Contains(t, page, `<a class="kit-btn is-32" href="/console/tasks?closed=all#tl-g-closed" rel="prev">`)
 	require.NotContains(t, page, `rel="next"`)
 	require.Contains(t, page, `closed, page 2 of 2`)
-	require.Contains(t, tlGroup(page, "closed"), `<span class="ml-note">5 of 30</span>`)
+	require.Contains(t, tlGroup(page, "closed"), `<span class="kit-count">5 of 30</span>`)
 	require.Contains(t, page, `href="/console/tasks/`+data.Closed[0].ID+`?closed=all&amp;page=2"`, "a row keeps its page")
 	page = getHTMLBody(t, mux, "/console/tasks?closed=all")
-	require.Contains(t, page, `<a class="ml-more" href="/console/tasks?closed=all&amp;page=2#tl-g-closed" rel="next">`)
+	require.Contains(t, page, `<a class="kit-btn is-32" href="/console/tasks?closed=all&amp;page=2#tl-g-closed" rel="next">`)
 }
 
 // A row says where its task stands: the holder and the lease of a claim and

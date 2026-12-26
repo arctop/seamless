@@ -89,7 +89,7 @@ func TestSince_APlanThatMovedShowsItsLine(t *testing.T) {
 	board := getHTMLBody(t, mux, "/console/plans")
 	card := pvbCard(t, board, "example-ops", "rollout")
 	require.Contains(t, card, `<div class="plan-since" id="since-plan-example-ops:rollout" data-since-line>`+
-		`<span class="kind brand" title="Changed since you caught up">new</span><span>`+snRolloutLine+`</span></div>`)
+		`<span class="kit-chip is-brand is-fill" title="Changed since you caught up">new</span><span>`+snRolloutLine+`</span></div>`)
 	require.Less(t, strings.Index(card, `data-since-line`), strings.Index(card, `class="kit-progress"`), "the line sits under the card's head")
 	require.Contains(t, card, `data-plan-summary>1/3 done`, "the line's \"1 of 3 now\" is the card's own count")
 	require.NotContains(t, pvbCard(t, board, "example-ops", "parked"), "data-since-line", "a plan that did not move has no line")
@@ -98,7 +98,7 @@ func TestSince_APlanThatMovedShowsItsLine(t *testing.T) {
 	require.Contains(t, board, `<input type="hidden" name="next" value="/console/plans">`)
 
 	page := getHTMLBody(t, mux, "/console/plans/rollout?project=example-ops")
-	require.Contains(t, page, `data-since-line><span class="kind brand" title="Changed since you caught up">new</span><span>`+snRolloutLine+`</span>`)
+	require.Contains(t, page, `data-since-line><span class="kit-chip is-brand is-fill" title="Changed since you caught up">new</span><span>`+snRolloutLine+`</span>`)
 	require.NotContains(t, getHTMLBody(t, mux, "/console/plans/parked?project=example-ops"), "data-since-line")
 
 	var detail struct {
@@ -135,7 +135,7 @@ func TestSince_AShippedPlanIsMarkedInItsFold(t *testing.T) {
 	snSetStamp(t, db, now.Add(-2*time.Hour))
 
 	board := getHTMLBody(t, mux, "/console/plans")
-	require.Contains(t, board, `<span class="kind brand" data-since-line title="Shipped: The last step closed, 1 of 1 now">new</span>`)
+	require.Contains(t, board, `<span class="kit-chip is-brand is-fill" data-since-line title="Shipped: The last step closed, 1 of 1 now">new</span>`)
 	require.Regexp(t, `<span>1 plan moved since you caught up`, board)
 }
 
@@ -149,7 +149,7 @@ func TestSince_TasksRowsCarryTheNewMark(t *testing.T) {
 
 	list := getHTMLBody(t, mux, "/console/tasks?closed=all")
 	require.Contains(t, snTaskRow(t, list, f.looseClaimed),
-		`<span class="kind brand" data-since-new title="Claimed since you caught up">new</span>`)
+		`<span class="kit-chip is-brand is-fill" data-since-new title="Claimed since you caught up">new</span>`)
 	require.NotContains(t, snTaskRow(t, list, f.looseStill), "data-since-new")
 	require.NotContains(t, snTaskRow(t, list, f.done), "data-since-new", "closed before the stamp: not news")
 	require.Contains(t, snTaskRow(t, list, f.claimed), `data-since-new title="Claimed since you caught up"`,
@@ -180,7 +180,7 @@ func TestSince_AProjectsTabSaysWhatMoved(t *testing.T) {
 
 	panel := tabPanel(t, getHTMLBody(t, mux, "/console/projects/example-ops?tab=tasks"), "tasks")
 	require.Contains(t, panel, `<div class="plan-since-all" id="project-since">`)
-	require.Contains(t, panel, `<div class="plan-since" id="since-plan-rollout" data-since-line><span class="kind brand" title="Changed since you caught up">new</span>`+
+	require.Contains(t, panel, `<div class="plan-since" id="since-plan-rollout" data-since-line><span class="kit-chip is-brand is-fill" title="Changed since you caught up">new</span>`+
 		`<a class="mono" href="#plan-rollout" data-jump>plan:rollout</a><span>`+snRolloutLine+`</span></div>`)
 	require.Contains(t, panel, `id="plan-rollout"`, "the card the link jumps to is on the tab")
 	require.Contains(t, panel, `<span>Outside a plan: Rotate the staging key was claimed</span>`)
