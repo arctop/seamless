@@ -478,7 +478,7 @@ nothing, and their rows say so.</p>
 <tr>
 <td>Mark the console caught up</td>
 <td><code>POST /console/since</code></td>
-<td><a href="#since-you-caught-up">Since you caught up</a>: <strong>Caught up</strong>, on the Overview and on Plans, moves the last-seen stamp to now, or, when something was recorded that the page you pressed it on had not shown, to that moment, so it stays new. The stamp is the server's, one for every browser and device, and nothing else moves it. <code>at=</code> is the moment the page showed everything through (a time; the console's forms post it, and without one everything up to now is seen); a value that is no time, one in the future, and one that would leave a stamp more than 90 days old are refused. The stamp never moves back: a press for a moment before the stamp writes nothing and says so. Refused from an agent's process on the peer_auth socket, and from a paired device.</td>
+<td><a href="#since-you-caught-up">Since you caught up</a>: <strong>Caught up</strong>, on the Overview, on <a href="#home">Home</a> and on Plans, moves the last-seen stamp to now, or, when something was recorded that the page you pressed it on had not shown, to that moment, so it stays new. The stamp is the server's, one for every browser and device, and nothing else moves it. <code>at=</code> is the moment the page showed everything through (a time; the console's forms post it, and without one everything up to now is seen); a value that is no time, one in the future, and one that would leave a stamp more than 90 days old are refused. The stamp never moves back: a press for a moment before the stamp writes nothing and says so. Refused from an agent's process on the peer_auth socket, and from a paired device.</td>
 </tr>
 <tr>
 <td>Rate mishap reports</td>
@@ -1388,7 +1388,7 @@ tasks, the Diary, and the Memories and Notes lists.</p>
 </tr>
 <tr>
 <td><code>n</code>, <code>Esc</code></td>
-<td>On <a href="#home">Home</a>: put the caret in the answer of the gate shown / leave the answer, back to its row; what you typed stays</td>
+<td>On <a href="#home">Home</a>: put the caret in the answer of the gate shown / leave the answer, back to its row; what you typed stays. <code>Esc</code> from the row or the pane goes back to the briefing</td>
 </tr>
 <tr>
 <td><code>j</code> / <code>k</code></td>
@@ -2485,6 +2485,29 @@ the left, the one you read on the right, and its decision under what you
 read. <strong>Decide them in Home</strong> on the Overview's Needs you opens it, and so
 does <strong>Home</strong> in the command palette; it has no sidebar row. It opens at every
 level.</p>
+<p>It opens on your briefing, with no item selected. <code>j</code>, or a press on a row,
+opens an item; <code>Esc</code> goes back to the briefing, and so do <strong>Briefing</strong> above
+the queue and the browser's Back. After a decision the next item still opens,
+and the last one leaves the briefing.</p>
+<p>The briefing is at most six sentences about the time since you pressed
+<strong>Caught up</strong>: what waits on you, the longest wait first, and for how long;
+each plan that moved, with where it stood and where it stands (&quot;2 of 5 to 3 of
+5&quot;); a plan that stopped moving; what closed outside plans; and how many
+agents work now. Each has one link, a plan's to its page. Plans that do not
+fit are counted on one line. The same sentences are there with the
+<a href="#diary">Diary</a> off, and no model writes them.</p>
+<ul>
+<li><strong>Caught up</strong> is the button the Overview has, and moves the same stamp: up
+to what the page showed, never past it.</li>
+<li>More than 14 days since you pressed it, the title says how long the time is
+instead (<strong>The last 40 days</strong>). Before the first press, and once the last one
+is more than 90 days old, the briefing tells the last 24 hours and says so.</li>
+<li><strong>Can start now</strong> lists the first five tasks an agent could claim, in
+<a href="#now">Now</a>'s order, each with its id to copy, and says how many more there
+are.</li>
+<li>While the Diary is on, one line has yesterday's four figures and leads to
+that day.</li>
+</ul>
 <p>It has three lanes:</p>
 <ul>
 <li><strong>Waiting on you</strong>: what an agent or a plan waits on you for, oldest first.
@@ -2516,13 +2539,15 @@ form carries, nothing is decided and you land on the item as it stands now:
 and a proposed task the route compares inside its own write as well (the
 gate's <code>mark</code>, the task's content hash); for the other kinds the compare
 runs before the write.</li>
-<li>After a decision the next item opens, with the route's own notice; after a
-refusal you stay on the item, with the route's own error.</li>
+<li>After a decision the next item opens, with the route's own notice, and after
+the last one the briefing; after a refusal you stay on the item, with the
+route's own error.</li>
 </ul>
 <p>A decision that takes a passkey or an approver's key (an access request, a
 warrant, a device, a board conversation, a proposed task under peer_auth) is
 a link to the item's own page, where the ceremony is. Back returns to the
-queue, which says the item no longer waits and offers the next one.</p>
+queue, which says the item no longer waits and offers the next one, or the
+briefing when nothing else waits.</p>
 <p>None of these decisions can be taken back by a route, so the pane says so
 before you press a key, and each asks in the page first; a gate asks only
 while its answer is empty. <strong>Recently decided</strong>, under the lanes, lists the
@@ -2566,7 +2591,8 @@ plans moved, with <strong>Caught up</strong> beside it; a plan's own page and it
 plans, each a link to the plan's card, then what its tasks outside a plan
 did;</li>
 <li>on <a href="#tasks">Tasks</a>, a row that moved carries <strong>new</strong>, with what it did as
-the mark's title (&quot;Claimed since you caught up&quot;).</li>
+the mark's title (&quot;Claimed since you caught up&quot;);</li>
+<li><a href="#home">Home</a>'s briefing tells the same changes as sentences.</li>
 </ul>
 <p>A task moved when it was created, when its status now is not its status at the
 stamp, or when a gate was set on it or cleared: a claim that was only renewed,

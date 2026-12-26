@@ -241,7 +241,8 @@ func TestSinceDigest_NoSpanWithoutAFreshStamp(t *testing.T) {
 }
 
 // A live refresh that changed nothing must write nothing: the since line,
-// the board's line and a card's line are the same bytes on two renders.
+// the board's line, a card's line and Home's briefing are the same bytes on
+// two renders.
 func TestSince_TwoRendersAreTheSameBytes(t *testing.T) {
 	db, mux := newConsole(t)
 	snSeed(t, db)
@@ -260,6 +261,7 @@ func TestSince_TwoRendersAreTheSameBytes(t *testing.T) {
 	}
 	for _, c := range []struct{ path, open, end string }{
 		{"/console/", `<section class="checkin"`, `</section>`},
+		{homePath, `<article class="reader-sheet home-sheet home-brief"`, `</article>`},
 		{"/console/plans", `<form class="plan-since plan-since-all"`, `</form>`},
 		{"/console/plans", `<div class="plan-since" id="since-plan-example-ops:rollout"`, `</div>`},
 	} {
@@ -344,7 +346,7 @@ func TestSince_TheBrowserKeepsNoStamp(t *testing.T) {
 	require.Contains(t, js, `fetch('/console/since',`)
 	require.Contains(t, js, `document.addEventListener('seam:content-updated', checkin);`)
 	require.NotRegexp(t, regexp.MustCompile(`localStorage[^;\n]*since`), js)
-	for _, tmpl := range []string{"overview.html", "plans.html", "plan_shared.html"} {
+	for _, tmpl := range []string{"overview.html", "plans.html", "plan_shared.html", "inbox.html"} {
 		raw, err := templateFS.ReadFile("templates/" + tmpl)
 		require.NoError(t, err)
 		require.NotContains(t, string(raw), "data-checkin-dismiss", tmpl)

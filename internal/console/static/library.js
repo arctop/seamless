@@ -90,9 +90,21 @@
     if (b.top < top) rail.scrollTop += b.top - top;
     else if (b.bottom > r.bottom - 8) rail.scrollTop += b.bottom - r.bottom + 8;
   }
+  // A screen whose pane says something with no row selected has a link to it
+  // (Home's briefing: a[data-lib-rest]), which is current while none is.
+  function restLink() { return document.querySelector('.lib-rail a[data-lib-rest]'); }
+  function atRest() {
+    var rest = restLink();
+    return rest && rest.getAttribute('aria-current') === 'page' ? rest : null;
+  }
   function mark(href) {
     var p = pathOf(href);
     var sel = null;
+    var rest = restLink();
+    if (rest) {
+      if (pathOf(rest.getAttribute('href')) === p) rest.setAttribute('aria-current', 'page');
+      else rest.removeAttribute('aria-current');
+    }
     items().forEach(function (a) {
       var on = pathOf(a.getAttribute('href')) === p;
       a.classList.toggle('selected', on);
@@ -114,12 +126,13 @@
     var list = items(), idx = selectedIndex(list), sel = idx >= 0 ? list[idx] : null;
     var noun = el.getAttribute('aria-label') || 'Item';
     var context = sel && sel.getAttribute('data-context');
-    nav.querySelector('.reader-location').textContent = noun + (context ? ' / ' + context : '');
-    nav.querySelector('.reader-index').textContent = idx >= 0 ? (idx + 1) + ' of ' + list.length : list.length + ' items';
+    var rest = atRest();
+    nav.querySelector('.reader-location').textContent = rest ? rest.textContent.trim() : noun + (context ? ' / ' + context : '');
+    nav.querySelector('.reader-index').textContent = idx >= 0 ? (idx + 1) + ' of ' + list.length : list.length + (list.length === 1 ? ' item' : ' items');
     var prev = nav.querySelector('[data-reader-step="-1"]');
     var next = nav.querySelector('[data-reader-step="1"]');
     prev.disabled = idx <= 0;
-    next.disabled = idx < 0 || idx >= list.length - 1;
+    next.disabled = (idx < 0 && !rest) || idx >= list.length - 1;
   }
   function ensureReaderNav() {
     var el = readerEl();
@@ -213,6 +226,8 @@
           revealInRail(sel);
           if (focus) sel.focus({ preventScroll: true });
         }
+        var rest = atRest();
+        if (rest && window.SeamConsole) window.SeamConsole.title(rest.getAttribute('data-title') + ' · Seamless');
         ensureReaderNav();
       })
       .catch(function () {
@@ -241,7 +256,7 @@
     var el = readerEl();
     var base = basePath();
     var inReader = el && el.contains(a) && base && pathOf(a.getAttribute('href')).indexOf(base + '/') === 0;
-    if (!inRail && !inReader) return;
+    if (!inRail && !inReader && !a.matches('a[data-lib-rest]')) return;
     e.preventDefault();
     // The chosen row takes the focus the decision keys read: a click does
     // not give a link the focus in every browser.

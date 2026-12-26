@@ -1,4 +1,5 @@
-/* Home (templates/inbox.html, inbox.go): the queue, decided in place.
+/* Home (templates/inbox.html, inbox.go): the queue, decided in place, and
+   the owner's briefing while no item is open.
 
    The frame is the library's: every rail row is a real link, and library.js
    swaps the pane in place when one is pressed. The rows are rows of the one
@@ -9,6 +10,11 @@
    - The pane follows the focus: a rail row that takes the focus opens in
      the pane, by a press of its own link, so the keys always act on what is
      read.
+   - The page opens on the briefing with no row selected, so j opens the
+     first one. Esc goes back to it from an item, by a press of the rail's
+     Briefing link: the focus stays on the row it left, where j and k go on
+     from, and that row opens again by Enter or a press, never by itself.
+     After the last decision the focus is on the briefing.
    - a and x press the pane's decision ([data-reader-key]), and only while
      the row in focus is the one the pane shows, or the focus is in the
      pane. A decision made on its own page (a passkey, an approver key) is a
@@ -42,17 +48,19 @@
   /* ---- The pane follows the focus ----------------------------------------- */
 
   var opening = null; // the row a press is already opening
+  var left = '';      // the id of the row Esc left: the focus is on it, unopened
   var due = 0;
   document.addEventListener('click', function (e) {
     var row = rowAt(e.target);
-    if (row) opening = row;
+    if (row) { opening = row; left = ''; }
   }, true);
   document.addEventListener('focusin', function (e) {
     var row = rowAt(e.target);
     if (due) { clearTimeout(due); due = 0; }
     if (!row) return;
     if (opening && opening !== row) opening = null;
-    if (row.classList.contains('selected')) return;
+    if (row.id !== left) left = '';
+    if (row.classList.contains('selected') || left) return;
     due = setTimeout(function () {
       due = 0;
       if (document.activeElement !== row || row.classList.contains('selected') || opening === row) return;
@@ -131,6 +139,40 @@
     run: function () { rail().querySelector('a.rail-item.selected').focus(); }
   });
 
+  /* ---- The briefing -------------------------------------------------------- */
+
+  function briefing() { var el = reader(); return el ? el.querySelector('[data-home-brief]') : null; }
+  function openRow() { var r = rail(); return r ? r.querySelector('a.rail-item.selected') : null; }
+  function focusBriefing() {
+    var title = document.getElementById('home-brief-title');
+    if (title) title.focus({ preventScroll: true });
+  }
+  // Esc from an item goes back to the briefing; from its answer the key
+  // above goes to the row first. A pane with no row in the rail (decided
+  // elsewhere, a housekeeping line) leaves the focus on the briefing.
+  K.register({
+    key: 'Escape', group: 'Home', label: 'Home: back to the briefing', palette: false,
+    page: function () { return !!page(); },
+    when: function () { var el = reader(); return !!el && !!el.querySelector('[data-home-item]') && !inAnswer(); },
+    run: function () {
+      var row = openRow();
+      var rest = page().querySelector('.lib-rail a[data-lib-rest]');
+      if (due) { clearTimeout(due); due = 0; }
+      if (row) {
+        left = row.id;
+        row.focus({ preventScroll: true });
+      } else rest.focus({ preventScroll: true });
+      rest.click();
+    }
+  });
+  // The last decision leaves the briefing: the focus is on it, not on the
+  // first control beside it (library.js puts it there).
+  document.addEventListener('seam:submitted', function (e) {
+    if (!page() || !briefing() || !e.detail || !e.detail.ok || !e.detail.form) return;
+    if (e.detail.form.classList.contains('home-caught')) return;
+    focusBriefing();
+  });
+
   /* ---- An empty answer asks once more ------------------------------------- */
 
   // The button's data-confirm stands exactly while its field is empty. The
@@ -147,8 +189,14 @@
       else btn.setAttribute('data-confirm', btn.getAttribute('data-empty-confirm'));
     });
   }
+  // A field with words in it is the owner's, and a refresh leaves it alone
+  // (data-live-skip). Without the mark the first live refresh after a row
+  // opened in place would empty it: the page's client has not heard the
+  // server on that pane yet (navigation.js, told), and sets the server's value.
   document.addEventListener('input', function (e) {
-    if (e.target && e.target.matches && e.target.matches('input[data-home-answer]')) syncAnswers();
+    if (!e.target || !e.target.matches || !e.target.matches('input[data-home-answer]')) return;
+    e.target.toggleAttribute('data-live-skip', !!e.target.value);
+    syncAnswers();
   });
 
   /* ---- A live refresh does not move the row being aimed at ----------------- */
@@ -304,5 +352,8 @@
     hold();
   });
   syncAnswers();
+  // A g-chord lands on the first row that waits (rows.js), which would open
+  // it. Home opens on the briefing: the focus goes there, and j opens a row.
+  if (briefing() && rowAt(document.activeElement)) focusBriefing();
   hold();
 })();

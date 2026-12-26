@@ -69,7 +69,7 @@ nothing, and their rows say so.
 | Accept a file changed outside Seamless | `POST /console/held/corpus/accept` | `path=` the file. Records it as it stands, lifts its quarantine, and stamps a memory owner-confirmed. |
 | Set a project's isolation | `POST /console/projects/{slug}/isolation` | Changes how far a project's knowledge travels. A tightening that would cut existing context first renders a confirmation step; nothing is written until it is confirmed. |
 | Mark the mishaps reviewed | `POST /console/mishaps/reviewed` | [Mishaps](#mishaps): **Mark reviewed** stores when you reviewed the reports, through the newest one the page drew (`through=` its time; now when absent, never later than now). The Overview's mishap card then counts only the reports after it, and is gone until one arrives. The stamp never moves back: a mark through an older report writes nothing and says so. Records `mishaps.reviewed` with `by: console`. Refused from an agent's process on the peer_auth socket, and from a paired device. |
-| Mark the console caught up | `POST /console/since` | [Since you caught up](#since-you-caught-up): **Caught up**, on the Overview and on Plans, moves the last-seen stamp to now, or, when something was recorded that the page you pressed it on had not shown, to that moment, so it stays new. The stamp is the server's, one for every browser and device, and nothing else moves it. `at=` is the moment the page showed everything through (a time; the console's forms post it, and without one everything up to now is seen); a value that is no time, one in the future, and one that would leave a stamp more than 90 days old are refused. The stamp never moves back: a press for a moment before the stamp writes nothing and says so. Refused from an agent's process on the peer_auth socket, and from a paired device. |
+| Mark the console caught up | `POST /console/since` | [Since you caught up](#since-you-caught-up): **Caught up**, on the Overview, on [Home](#home) and on Plans, moves the last-seen stamp to now, or, when something was recorded that the page you pressed it on had not shown, to that moment, so it stays new. The stamp is the server's, one for every browser and device, and nothing else moves it. `at=` is the moment the page showed everything through (a time; the console's forms post it, and without one everything up to now is seen); a value that is no time, one in the future, and one that would leave a stamp more than 90 days old are refused. The stamp never moves back: a press for a moment before the stamp writes nothing and says so. Refused from an agent's process on the peer_auth socket, and from a paired device. |
 | Rate mishap reports | `POST /console/mishaps/ratings` | `seam mishaps rate`'s route, for the [impact review](#mishaps), never a form: `doc=` a JSON document of ratings, each a report's `impact` (`near-miss`, `minor`, `major` or `severe`), a one-line `why`, its `cause` key and, for an untyped report, a `suggestedType`, with the rating `session` and `model`. Every rating is checked first and every problem answered at once; nothing is written unless all pass, and only a report the caller can read is rated. Writes one row per report beside its `agent.mishap` event, replacing an earlier rating; the event itself is never changed. Records `mishaps.rated`. |
 | Save a mishap analysis | `POST /console/mishaps/analyses` | `seam mishaps analysis`'s route, never a form: `doc=` the analysis an agent wrote over the rated reports of a window (`since`, `until`, an optional `project`): a headline, a summary, the recurring causes, the suggested actions and the memory verdicts, each checked (a trigger as a memory's `triggers` entry is). The server adds the counts from the ratings in the window and stores the whole as a new analysis that the Insights tab draws; nothing else changes. Refused (400) when the window holds no report. Records `mishaps.analyzed`. |
 | Decide a suggested action | `POST /console/mishaps/actions` | **Mark done**, **Dismiss** and **Open again** on an Insights action, and `seam mishaps action`: `key=` the action, `state=` `done`, `dismissed` or `open`, `analysis=` the analysis that suggested it. Stores the decision by key (open removes it), so a later analysis that suggests the same key shows it again marked **Back after done**. Writes nothing else. Returns to the page it came from. |
@@ -595,7 +595,7 @@ tasks, the Diary, and the Memories and Notes lists.
 | `t`, `Left` / `Right` | On the Diary: today, the day before / after |
 | `a` / `x` | On the Gardener: apply / dismiss the proposal in focus, only while its row in the queue or the reader holds the focus (`j` or `k`, or choosing the row, puts it there). With the focus anywhere else the keys do nothing. An apply that cannot be undone asks in the page first; press `a` again to confirm |
 | `a` / `x` | On [Home](#home): decide / refuse the item the pane shows, only while its row in the queue or the pane holds the focus. With the focus anywhere else the keys do nothing. On a gate with an empty answer `a` first puts the caret in the answer; a decision no route takes back asks in the page first, and `a` again confirms. A decision that takes your passkey or an approver's key opens its own page |
-| `n`, `Esc` | On [Home](#home): put the caret in the answer of the gate shown / leave the answer, back to its row; what you typed stays |
+| `n`, `Esc` | On [Home](#home): put the caret in the answer of the gate shown / leave the answer, back to its row; what you typed stays. `Esc` from the row or the pane goes back to the briefing |
 | `j` / `k` | In a library rail (Home, Gardener, Labs, Trials): the next / previous item. On [an item's own page](#item-page): the next / previous item of the list it is in |
 | `\` | Collapse or expand the sidebar |
 | `?` | [Help](#help): what this screen is for, the words, and these keys, this page's first. `?` again closes it |
@@ -1184,6 +1184,30 @@ read. **Decide them in Home** on the Overview's Needs you opens it, and so
 does **Home** in the command palette; it has no sidebar row. It opens at every
 level.
 
+It opens on your briefing, with no item selected. `j`, or a press on a row,
+opens an item; `Esc` goes back to the briefing, and so do **Briefing** above
+the queue and the browser's Back. After a decision the next item still opens,
+and the last one leaves the briefing.
+
+The briefing is at most six sentences about the time since you pressed
+**Caught up**: what waits on you, the longest wait first, and for how long;
+each plan that moved, with where it stood and where it stands ("2 of 5 to 3 of
+5"); a plan that stopped moving; what closed outside plans; and how many
+agents work now. Each has one link, a plan's to its page. Plans that do not
+fit are counted on one line. The same sentences are there with the
+[Diary](#diary) off, and no model writes them.
+
+- **Caught up** is the button the Overview has, and moves the same stamp: up
+  to what the page showed, never past it.
+- More than 14 days since you pressed it, the title says how long the time is
+  instead (**The last 40 days**). Before the first press, and once the last one
+  is more than 90 days old, the briefing tells the last 24 hours and says so.
+- **Can start now** lists the first five tasks an agent could claim, in
+  [Now](#now)'s order, each with its id to copy, and says how many more there
+  are.
+- While the Diary is on, one line has yesterday's four figures and leads to
+  that day.
+
 It has three lanes:
 
 - **Waiting on you**: what an agent or a plan waits on you for, oldest first.
@@ -1217,13 +1241,15 @@ something only on a route that settles a decision of the item they name:
   and a proposed task the route compares inside its own write as well (the
   gate's `mark`, the task's content hash); for the other kinds the compare
   runs before the write.
-- After a decision the next item opens, with the route's own notice; after a
-  refusal you stay on the item, with the route's own error.
+- After a decision the next item opens, with the route's own notice, and after
+  the last one the briefing; after a refusal you stay on the item, with the
+  route's own error.
 
 A decision that takes a passkey or an approver's key (an access request, a
 warrant, a device, a board conversation, a proposed task under peer_auth) is
 a link to the item's own page, where the ceremony is. Back returns to the
-queue, which says the item no longer waits and offers the next one.
+queue, which says the item no longer waits and offers the next one, or the
+briefing when nothing else waits.
 
 None of these decisions can be taken back by a route, so the pane says so
 before you press a key, and each asks in the page first; a gate asks only
@@ -1273,7 +1299,8 @@ The same stamp marks what moved on the screens you work from, with the
   plans, each a link to the plan's card, then what its tasks outside a plan
   did;
 - on [Tasks](#tasks), a row that moved carries **new**, with what it did as
-  the mark's title ("Claimed since you caught up").
+  the mark's title ("Claimed since you caught up");
+- [Home](#home)'s briefing tells the same changes as sentences.
 
 A task moved when it was created, when its status now is not its status at the
 stamp, or when a gate was set on it or cleared: a claim that was only renewed,

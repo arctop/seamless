@@ -12,14 +12,17 @@
 // What it does, in order, on A:
 //   1. captures the screen at 1440, 720 and phone width, and refuses a
 //      sideways scroll;
-//   2. the live refresh: aims at a row, half-types an answer, then has one
+//   2. the briefing: Home opens on it with no row selected, j opens a row,
+//      Esc and the browser's Back return to it, and no key decides on it;
+//   3. the live refresh: aims at a row, half-types an answer, then has one
 //      item decided elsewhere and two arrive (real posts to the console's own
 //      routes, so the daemon's own events redraw the page) and checks that
 //      the answer, the aimed row and its place stay, that the line above the
 //      queue says what changed, and that Show lets it in;
-//   3. the keys' refusals: a and x with the focus outside the queue and the
+//   4. the keys' refusals: a and x with the focus outside the queue and the
 //      pane decide nothing;
-//   4. decides every item that blocks, with keys only, and counts the keys.
+//   5. decides every item that blocks, with keys only, and counts the keys;
+//      the last one leaves the briefing.
 //
 // Exit 0 when every check says ok; 1 when one fails or a step could not run;
 // 2 for a mistyped invocation. It DECIDES EVERYTHING that waits on the
@@ -31,6 +34,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+const HOME = '/console/inbox'; // the bare address: inbox.go's homePath
 
 function args(argv) {
   const out = {};
@@ -52,6 +56,7 @@ const INIT = `(() => {
   W.blocking = () => W.rows().filter((a) => a.hasAttribute('data-blocking') && !a.classList.contains('is-gone'));
   W.pane = () => { const s = document.querySelector('#lib-reader [data-home-item]'); return s ? s.getAttribute('data-home-item') : ''; };
   W.aimed = () => { const a = W.ae(); return !!a && a.matches('a.rail-item.selected') && a.getAttribute('data-home-id') === W.pane(); };
+  W.brief = () => !!document.querySelector('#lib-reader [data-home-brief]') && !W.pane() && !document.querySelector('#home-rail .rail-item.selected') && !!document.querySelector('#home-rest[aria-current="page"]') && location.pathname === '${HOME}';
   W.top = () => Math.round(W.ae().getBoundingClientRect().top);
   // The aimed row's place once it stands: the same for ten frames (a busy computer draws a transition late).
   W.still = () => new Promise((done) => { let last = NaN, n = 0; const t = setInterval(() => { const y = W.top(); n = y === last ? n + 1 : 0; last = y; if (n >= 10) { clearInterval(t); done('stands at ' + y); } }, 50); });
@@ -133,21 +138,59 @@ function jobs(out) {
   }
   walk.push(
     check('walk: nothing blocks any more, and the head says so', 'W.head() === 0 && W.blocking().length === 0 && /Nothing waits on you/.test(document.querySelector(".mv2-count").textContent)', 'document.querySelector(".mv2-count").textContent.trim()'),
+    check('walk: the last decision leaves the briefing, with the focus on it', 'W.brief() && W.ae().id === "home-brief-title"', 'W.ae().tagName + "#" + W.ae().id'),
     check('walk: Recently decided lists the decisions, none with an Undo', 'document.querySelectorAll("#hq-recent .gardener-recent-row").length >= 8 && !document.querySelector("#hq-recent form")', 'document.querySelectorAll("#hq-recent .gardener-recent-row").length + " lines"'),
     { eval: `'KEYS: ' + W.keys + ' key presses and ' + W.typed + ' typed characters decided ' + W.done.length + ' items: ' + W.done.join(', ')` },
     shot('home-walk-done'),
   );
 
   return [
-    { url: '/console/inbox', name: 'home-1440', out: path.join(out, 'home-1440.png'), full: path.join(out, 'home-1440-full.png'), metrics: path.join(out, 'home-1440.json'), steps: [{ eval: INIT }, noSideways('1440')] },
-    { url: '/console/inbox', name: 'home-light', theme: 'light', out: path.join(out, 'home-1440-light.png'), steps: [{ eval: INIT }] },
-    { url: '/console/inbox', name: 'home-720', w: 720, h: 900, out: path.join(out, 'home-720.png'), full: path.join(out, 'home-720-full.png'), steps: [{ eval: INIT }, noSideways('720'),
+    { url: HOME, name: 'home-1440', out: path.join(out, 'home-1440.png'), full: path.join(out, 'home-1440-full.png'), metrics: path.join(out, 'home-1440.json'), steps: [{ eval: INIT }, noSideways('1440')] },
+    { url: HOME, name: 'home-light', theme: 'light', out: path.join(out, 'home-1440-light.png'), steps: [{ eval: INIT }] },
+    { url: HOME, name: 'home-720', w: 720, h: 900, out: path.join(out, 'home-720.png'), full: path.join(out, 'home-720-full.png'), steps: [{ eval: INIT }, noSideways('720'),
       check('720: the rail and the pane stack', 'document.getElementById("lib-reader").getBoundingClientRect().top >= document.querySelector(".lib-rail").getBoundingClientRect().bottom - 1') ] },
-    { url: '/console/inbox', name: 'home-phone', mobile: true, out: path.join(out, 'home-phone.png'), full: path.join(out, 'home-phone-full.png'), metrics: path.join(out, 'home-phone.json'), steps: [{ eval: INIT }, noSideways('phone')] },
-    { url: '/console/inbox', on: 'E', name: 'home-empty', out: path.join(out, 'home-empty.png'), steps: [
+    { url: HOME, name: 'home-phone', mobile: true, out: path.join(out, 'home-phone.png'), full: path.join(out, 'home-phone-full.png'), metrics: path.join(out, 'home-phone.json'), steps: [{ eval: INIT }, noSideways('phone')] },
+    { url: HOME, on: 'E', name: 'home-empty', out: path.join(out, 'home-empty.png'), steps: [
       { eval: `(document.querySelector('[data-empty="home"]') ? 'ok   ' : 'FAIL ') + 'an empty queue is a state of its own -- ' + document.querySelector('.main').innerText.replace(/\\s+/g, ' ').slice(0, 120)` } ] },
     {
-      url: '/console/inbox', name: 'home-live', steps: [
+      url: HOME, name: 'home-briefing', out: path.join(out, 'home-item.png'), steps: [
+        { eval: INIT },
+        stash('posts', '(W.s.n = 0, document.addEventListener("submit", () => { W.s.n++; }, true), 0)'),
+        check('briefing: Home opens on it, with no row selected', 'W.brief()', 'document.getElementById("home-brief-title").textContent.trim()'),
+        check('briefing: at most six sentences, one link each', 'document.querySelectorAll(".home-say").length <= 6 && [...document.querySelectorAll(".home-say")].every((s) => s.querySelectorAll("a").length === 1)', 'document.querySelectorAll(".home-say").length + " sentences"'),
+        { keys: 'a x' },
+        check('briefing: a and x decide nothing on it', 'W.s.n === 0 && !W.armed() && W.brief()'),
+        { key: 'j', after: 900 },
+        check('briefing: j opens the first row', 'W.aimed() && W.ae() === W.rows()[0] && location.pathname.endsWith(W.pane())', 'W.pane()'),
+        { key: 'j', after: 900 },
+        check('briefing: j again opens the second', 'W.aimed() && W.ae() === W.rows()[1]', 'W.pane()'),
+        { key: 'Escape', after: 1500 },
+        check('briefing: Esc returns to it, and the row that was open keeps the focus without opening again', 'W.brief() && W.ae() === W.rows()[1]', 'location.pathname + " title " + document.title'),
+        { keys: 'a x' },
+        check('briefing: a and x still decide nothing', 'W.s.n === 0 && !W.armed() && W.brief()'),
+        { key: 'j', after: 900 },
+        check('briefing: j goes on from there', 'W.aimed() && W.ae() === W.rows()[2]', 'W.pane()'),
+        { eval: 'history.back(), "back"' }, { wait: 900 },
+        check('briefing: the browser\'s Back returns to it', 'W.brief()', 'location.pathname'),
+        { eval: 'W.rows()[0].click(), "a press on the first row"' }, { wait: 900 },
+        check('briefing: a press opens a row', 'W.pane() === W.rows()[0].getAttribute("data-home-id")', 'W.pane()'),
+        { eval: 'W.rows()[0].focus(), "focus on it"' }, { key: 'n', after: 300 }, { key: 'Escape', after: 300 },
+        check('briefing: Esc in an answer goes to its row first', 'W.aimed()', 'W.pane()'),
+        { key: 'Escape', after: 1200 },
+        check('briefing: and to the briefing next', 'W.brief()'),
+        { eval: 'document.querySelector(".home-ready-row").focus(), "focus on what can start"' }, { key: 'Enter', after: 1200 },
+        check('briefing: a task that can start opens beside it', 'SeamPanel.isOpen()'),
+        { key: 'Escape', after: 600 },
+        check('briefing: Esc closes the panel, and the briefing is still there', '!SeamPanel.isOpen() && W.brief()'),
+        // A g-chord's landing asks for the first row that waits (rows.js).
+        { eval: 'sessionStorage.setItem("seamless-land", "1"), "a g-chord\'s mark"' }, { goto: HOME }, { eval: INIT },
+        check('briefing: a g-chord lands on it, not on a row', 'W.brief() && W.ae().id === "home-brief-title"', 'W.ae().tagName + "#" + W.ae().id'),
+        { key: 'j', after: 900 },
+        check('briefing: and j opens the first row', 'W.aimed() && W.ae() === W.rows()[0]', 'W.pane()'),
+      ],
+    },
+    {
+      url: HOME, name: 'home-live', steps: [
         { eval: INIT },
         { key: 'j', after: 900 }, stash('at', 'W.pane()'), stash('order', 'W.ids()'),
         check('live: j aims at the first row', 'W.aimed()', 'W.pane()'),
@@ -190,7 +233,7 @@ function jobs(out) {
         check('refusal: a pressed before the pane arrives decides nothing', 'W.s.n === 0 && !W.armed()'),
       ],
     },
-    { url: '/console/inbox', name: 'home-walk', steps: walk },
+    { url: HOME, name: 'home-walk', steps: walk },
   ];
 }
 

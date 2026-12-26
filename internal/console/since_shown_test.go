@@ -1,10 +1,13 @@
 package console
 
 import (
+	"fmt"
 	"html"
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -27,10 +30,10 @@ func snAt(t *testing.T, page string) string {
 
 // Caught up marks what the page showed. The page holds its updates back while
 // the owner types in it, so what is recorded meanwhile is not on it: pressed
-// there, on the Overview and on Plans, the press leaves that new, and says
+// there, on the Overview, on Home and on Plans, the press leaves that new, and says
 // so; the next page, drawn with it, marks it.
 func TestSinceCaughtUp_LeavesNewWhatThePageDidNotShow(t *testing.T) {
-	for _, path := range []string{"/console/", "/console/plans"} {
+	for _, path := range []string{"/console/", homePath, "/console/plans"} {
 		t.Run(path, func(t *testing.T) {
 			db, mux := newConsole(t)
 			now := time.Now().UTC()
@@ -105,7 +108,8 @@ func TestSinceCaughtUp_FromAnEmptyPageAndFromAnOldOne(t *testing.T) {
 
 // What a page asks of the span is what it shows, and it says what the whole
 // span says: the board's cards, a plan's page, a project's tab and the Tasks
-// list, with a stamp weeks old and other projects busy since.
+// list, with a stamp weeks old and other projects busy since. Home's briefing
+// tells the same change of every plan, with the count it started from.
 func TestSince_EveryPageSaysWhatTheWholeSpanSays(t *testing.T) {
 	db, mux := newConsole(t)
 	now := time.Now().UTC()
@@ -133,6 +137,7 @@ func TestSince_EveryPageSaysWhatTheWholeSpanSays(t *testing.T) {
 	require.Len(t, whole.Plans, 4)
 	require.Len(t, whole.Tasks, 10)
 
+	home := hbOf(t, getHTMLBody(t, mux, homePath))
 	board := getHTMLBody(t, mux, "/console/plans?w=all")
 	ops := getHTMLBody(t, mux, "/console/plans?w=all&project=example-ops")
 	require.Contains(t, board, "<span>4 plans moved since you caught up")
@@ -145,7 +150,14 @@ func TestSince_EveryPageSaysWhatTheWholeSpanSays(t *testing.T) {
 		if p.Shipped {
 			require.Contains(t, line, "Shipped: 2 steps closed, 2 of 2 now")
 		}
+		now := fmt.Sprintf(", %d of %d now", p.End.Closed, p.End.Total)
+		require.Contains(t, p.Line, now)
+		told := strings.Replace(p.Line, now, fmt.Sprintf(", %d of %d to %d of %d", p.Start.Closed, p.Start.Total, p.End.Closed, p.End.Total), 1)
+		at := slices.IndexFunc(home.Says, func(s hbSaid) bool { return s.Href == planHref(p.Project, p.Slug) })
+		require.GreaterOrEqual(t, at, 0, "Home tells of %s in %s", p.Slug, p.Project)
+		require.Contains(t, strings.ToLower(home.Says[at].Text), strings.ToLower(told))
 	}
+	require.Contains(t, home.texts(), "Outside a plan: 2 tasks claimed.")
 	tab := getHTMLBody(t, mux, "/console/projects/example-ops?tab=tasks")
 	require.Contains(t, tab, "Loose example-ops was claimed")
 	require.NotContains(t, tab, "loose example-web")

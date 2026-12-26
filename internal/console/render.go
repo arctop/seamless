@@ -683,7 +683,7 @@ func parseTemplates() (pages, fragments map[string]*template.Template, err error
 		}
 		// The task blocks (task_shared.html): the tasks page's own, and the
 		// id chip and the gate's question every page that lists tasks draws.
-		if name == "tasks" || name == "projectdetail" || name == "plans" || name == "now" || name == "overview" {
+		if name == "tasks" || name == "projectdetail" || name == "plans" || name == "now" || name == "overview" || name == "inbox" {
 			files = append(files, "templates/task_shared.html")
 		}
 		// A scope warrant's renewal chain, beside the warrant's page

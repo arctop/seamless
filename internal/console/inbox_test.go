@@ -163,7 +163,7 @@ func TestHome_TheHeadIsTheOneCount(t *testing.T) {
 
 // Three lanes: what an agent or a plan waits on the owner for, oldest first;
 // the loose ends; and housekeeping, one line per group. Each row is a link
-// to its own address with a stable id, and the first is open.
+// to its own address with a stable id, and none is open on the bare address.
 func TestHome_ThreeLanes(t *testing.T) {
 	c := ndNew(t, "advanced", ndAllOn)
 	s := ndFixture(t, c)
@@ -184,12 +184,15 @@ func TestHome_ThreeLanes(t *testing.T) {
 	require.Equal(t, homeLaneLoose, hmRowOf(t, rows, needs.ItemID(needs.Lapsed, s.lapsedID)).Lane)
 	require.NotContains(t, page, s.otherGateID, "a gate on someone else does not wait on the owner")
 
-	require.True(t, rows[0].Selected, "the bare address opens the first row")
-	for _, r := range rows[1:] {
-		require.False(t, r.Selected, r.ID)
+	for _, r := range rows {
+		require.False(t, r.Selected, "%s: the bare address opens no row", r.ID)
 	}
-	require.Contains(t, page, `data-auto-url="`+rows[0].Href+`"`, "library.js pins the open item, so a live refresh keeps it")
-	require.Contains(t, page, `data-home-item="`+rows[0].ID+`"`)
+	require.Contains(t, page, `data-home-brief="`, "the pane is the briefing")
+	one := sbPage(t, c.mux, rows[1].Href)
+	for _, r := range hmRows(t, one) {
+		require.Equal(t, r.ID == rows[1].ID, r.Selected, "%s: an item's own address opens that one", r.ID)
+	}
+	require.Contains(t, one, `data-home-item="`+rows[1].ID+`"`)
 	order := regexp.MustCompile(`data-home-order="([^"]*)"`).FindStringSubmatch(page)
 	require.NotNil(t, order)
 	var ids []string
@@ -281,7 +284,7 @@ func TestHome_ADecisionLandsOnTheNextItem(t *testing.T) {
 
 	// A request that does not follow gets the same landing as a redirect.
 	third := hmGate(t, c, "Third question", "answer three", "", now)
-	page = sbPage(t, c.mux, homePath)
+	page = sbPage(t, c.mux, homeItemHref(needs.ItemID(needs.Gates, third)))
 	f = hmFormTo(t, page, "/console/tasks/"+third+"/gate/clear")
 	rr := postForm(c.mux, f.Action, f.Fields.Encode())
 	require.Equal(t, http.StatusSeeOther, rr.Code)
@@ -553,8 +556,9 @@ func TestHome_WhatNoLongerWaitsSaysSo(t *testing.T) {
 	}
 }
 
-// An empty queue is a good state with its own words, from the shared empty
-// partial; and housekeeping alone leaves the pane at rest, not opened.
+// An empty queue is a good state. While nothing at all is recorded the page
+// says how it fills, from the shared empty partial; once something is, the
+// pane is the briefing, and housekeeping alone opens nothing.
 func TestHome_AnEmptyQueueIsAGoodState(t *testing.T) {
 	c := ndNew(t, "advanced", ndAllOn)
 	page := sbPage(t, c.mux, homePath)
@@ -570,7 +574,8 @@ func TestHome_AnEmptyQueueIsAGoodState(t *testing.T) {
 	require.Len(t, rows, 1)
 	require.Equal(t, homeLaneTend, rows[0].Lane)
 	require.False(t, rows[0].Selected, "housekeeping is not opened for the owner")
-	require.Contains(t, page, `data-empty="home"`, "the pane is at rest")
+	require.NotContains(t, page, `data-empty="home"`)
+	require.Contains(t, page, `data-home-brief="`+spanNever+`"`, "the pane is the briefing")
 	require.Contains(t, page, `<span class="mv2-count">Nothing waits on you</span>`, "housekeeping is never counted")
 
 	// The line opens like any row, and leads to the screen that tends it.
@@ -654,11 +659,24 @@ func TestHome_TheScript(t *testing.T) {
 	require.NotContains(t, js, "'keydown'")
 	require.NotContains(t, js, "'keyup'")
 	require.NotContains(t, js, "'keypress'")
-	require.Equal(t, 3, strings.Count(js, "K.register({"), "decide's, n's and Esc's")
+	require.Equal(t, 4, strings.Count(js, "K.register({"), "decide's, n's and the two of Esc")
 	require.Contains(t, js, "key: 'Escape', typing: true, group: 'Home'")
 	require.Contains(t, js, "decide('a',")
 	require.Contains(t, js, "decide('x',")
 	require.Contains(t, js, "key: 'n', group: 'Home'")
+
+	// Esc leaves the answer for the row first, and the item for the briefing
+	// next. The row it leaves keeps the focus and does not open by itself
+	// again; j opens the next one.
+	lvInOrder(t, js, "key: 'Escape', typing: true, group: 'Home'", "key: 'Escape', group: 'Home', label: 'Home: back to the briefing'",
+		"when: function () { var el = reader(); return !!el && !!el.querySelector('[data-home-item]') && !inAnswer(); },",
+		"left = row.id;", "rest.click();")
+	lvInOrder(t, js, "if (row.id !== left) left = '';", "if (row.classList.contains('selected') || left) return;")
+	// An answer being written outlives the first live refresh of a pane that
+	// was opened in place.
+	require.Contains(t, js, "e.target.toggleAttribute('data-live-skip', !!e.target.value);")
+	// A g-chord's landing on the first row that waits opens no item.
+	require.Contains(t, js, "if (briefing() && rowAt(document.activeElement)) focusBriefing();")
 
 	lvInOrder(t, lvBody(t, js, "function decide(key, label) {"),
 		"when: function () { return !!page() && !!control(key) && aimed(); },",
@@ -708,8 +726,8 @@ func TestHomeLanding(t *testing.T) {
 
 // TestHomeScale_Statements measures Home on a copy of a seeded database
 // (HOME_SCALE_DB, the review harness's instance A: the owner's scale): the
-// statements and bytes of the page, of one item's fragment and of the
-// Overview beside them. A measurement, run by hand: without the variable it
+// statements and bytes of the page with the briefing of the longest span, of
+// one item's fragment and of the Overview beside them. A measurement, run by hand: without the variable it
 // does nothing.
 //
 //	HOME_SCALE_DB=/abs/copy/of/seam.db go test -run TestHomeScale_Statements -v ./internal/console/
@@ -736,11 +754,13 @@ func TestHomeScale_Statements(t *testing.T) {
 	mux := http.NewServeMux()
 	svc.Register(mux)
 
+	// The longest span the stamp allows: the briefing tells ninety days.
+	snSetStamp(t, counted, time.Now().UTC().Add(-sinceMaxAge+time.Hour))
 	first := ""
 	if rows := hmRows(t, getPeek(t, mux, homePath).Body.String()); len(rows) > 0 {
 		first = rows[0].Href
 	}
-	for _, p := range []string{"/console/", homePath, first, first + "?reader=1"} {
+	for _, p := range []string{"/console/", homePath, homePath + "?reader=1", first, first + "?reader=1"} {
 		if p == "" || p == "?reader=1" {
 			continue
 		}

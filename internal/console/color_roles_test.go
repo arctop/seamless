@@ -273,6 +273,7 @@ func TestColorRoles_TheTableIsTheOnlyPlace(t *testing.T) {
 // color of something the owner has nothing to do about, which is how it stopped
 // meaning anything (plan:console-next, G9).
 var crAmber = map[string]string{
+	".home-say[data-says=\"waits\"]":  "a sentence of the briefing about what waits on the owner",
 	".home-ask":                       "the question the open item asks the owner",
 	".home-new":                       "what came to wait on the owner while Home's rail was held",
 	".work-gate[data":                 "an owner's gate, over the task",
