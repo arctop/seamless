@@ -66,11 +66,11 @@ const (
 	// out a little different with the clock: which local day a session falls
 	// on, which weekday the fixture's history starts on. Measured on the
 	// review fixture over 27 time zones an hour apart and over the seven
-	// weekdays, every page but the Diary stayed within 2.2% (Sessions 2.2%,
-	// Retrieval 1.9%, Mishaps 1.5%, the rest under 1%). It is not room to
-	// grow into: a step that grows a page records the new measure. A record
-	// is stale, and must be lowered, when its page comes out more than twice
-	// the drift under it.
+	// weekdays, every page but the Diary and the Sessions list stayed within
+	// 1.9% (Retrieval 1.9%, Mishaps 1.5%, the rest under 1%). It is not room
+	// to grow into: a step that grows a page records the new measure. A
+	// record is stale, and must be lowered, when its page comes out more
+	// than twice the drift under it.
 	budgetPageDriftPct = 5
 	// budgetBareShell is the path of the page that is the shell and nothing
 	// else: the not-found page (a 404; every other row answers 200).
@@ -89,6 +89,15 @@ var budgetPageDrift = map[string]int{
 // elements. In a path, {task} is a task of the fixture and {project} its
 // busiest project; a path that names {day} is measured on each of the last
 // fourteen days, and its row is their mean.
+//
+// The Sessions row is the all-time view, not the page's default. The default
+// view lists the last 24 hours, and the fixture's history has sessions at
+// fixed hours of the UTC day (demokit's seeder), so what that window holds
+// turns on the hour the test runs at: 40 to 54 rows over a week, measured
+// every two hours with the seeder's clock moved, which is 14% of the page
+// and far past any drift. A row recorded at 23:00 UTC failed on the same
+// tree from 00:30 to about 16:00 UTC. The all-time view lists the cap's 200
+// rows at any hour.
 var budgetPages = []budgetPage{
 	{"the bare shell", budgetBareShell, 49_985, 462, 49_987, 462},
 	{"overview", "/console/", 190_890, 1_870, 743_097, 5_033},
@@ -98,7 +107,7 @@ var budgetPages = []budgetPage{
 	{"a task", "/console/tasks/{task}", 54_587, 510, 54_589, 510},
 	{"projects", "/console/projects", 144_566, 1_802, 167_811, 2_080},
 	{"a project", "/console/projects/{project}", 126_667, 1_337, 155_052, 1_708},
-	{"sessions", "/console/sessions", 204_721, 2_463, 249_146, 2_995},
+	{"sessions, all time", "/console/sessions?w=all", 530_170, 6_252, 533_587, 6_332},
 	{"memories", "/console/memories", 104_959, 1_143, 121_331, 1_307},
 	{"notes", "/console/notes", 96_429, 1_070, 114_520, 1_259},
 	{"search", "/console/search?q=deploy", 68_068, 682, 239_737, 2_713},

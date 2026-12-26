@@ -45,6 +45,11 @@ import (
 // budgetPageDriftPct is the room a page has over its recorded measure for
 // that, and budgetPageDrift the pages that need more; it is not room to grow
 // into.
+//
+// A row never measures a list over a rolling window: what a fixture's last 24
+// hours hold moves with the hour by far more than any drift (the Sessions row
+// in budget_ceilings_test.go says how much). Such a page is measured on a
+// view that lists a fixed number of rows.
 
 // The fixtures a run can measure.
 const (
