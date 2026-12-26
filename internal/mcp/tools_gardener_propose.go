@@ -20,11 +20,9 @@ import (
 //
 // The calling agent is already a model that can read the memories (recall,
 // memory_read), so it supplies the operations themselves and the daemon makes
-// no model call: this tool works with no chat provider configured. What it
-// files is what gardener_request and gardener_split file (gardener.ProposeOps
-// builds the payloads with their functions), and it only ever proposes: the
-// agents switch and automatic apply are not consulted, because nothing here
-// resolves a proposal.
+// no model call: this tool works with no provider configured. It only ever
+// proposes: the agents switch and automatic apply are not consulted, because
+// nothing here resolves a proposal.
 //
 // The handler's own work is the boundary: the shape of each operation, the
 // memory each reference names, and the fences. A memory an operation names
@@ -33,8 +31,8 @@ import (
 // proposal carries the caller's words -- a reason, a consolidated body --
 // into that project's review queue, and applying it changes the memory. A
 // destination (a move's project, a split's new projects) must be writable,
-// as gardener_request asks of a move's destination: moving knowledge into a
-// confidential project from outside is how it gets there.
+// and no more: moving knowledge into a confidential project from outside is
+// how it gets there.
 
 // proposeOpFields is what each operation takes, beside op. An operation that
 // carries any other field is refused: a misspelled or misplaced field would
@@ -172,8 +170,7 @@ func memoryKindNames() []string {
 }
 
 func (s *Server) handleGardenerPropose(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-	// The owner's curation, as at gardener_request and for its reason: a
-	// proposal carries no origin an apply could judge, so an owner's apply
+	// The owner's curation, as gardener_apply is: a proposal carries no origin an apply could judge, so an owner's apply
 	// would land a restricted account's rekind or consolidated body as a
 	// binding memory that never met the held queue. Refused before any lookup,
 	// so no answer can tell one project, or one memory, from another.
@@ -591,8 +588,8 @@ func (r *proposeResolver) nameScope() (string, error) {
 	// names and refuses to guess between ambient projects.
 	project, err := r.s.resolveReadScope(r.ctx, r.explicit)
 	if err == nil && r.explicit != "" && project != "" {
-		// Existence, for a slug the caller named, as at gardener_request: a
-		// typo would otherwise read as "no memory of that name".
+		// Existence, for a slug the caller named: a typo would otherwise read
+		// as "no memory of that name".
 		_, found, perr := store.ProjectBySlug(r.ctx, r.s.cfg.DB, project)
 		switch {
 		case perr != nil:

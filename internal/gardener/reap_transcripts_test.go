@@ -33,7 +33,7 @@ func TestReapStaleSessions_SettlesTranscriptsEveryPass(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
 	now := time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)
-	g := New(db, nil, nil, nil, events.NewRecorder(db), Config{SessionIdle: 30 * time.Minute}, slog.Default())
+	g := New(db, nil, nil, events.NewRecorder(db), Config{SessionIdle: 30 * time.Minute}, slog.Default())
 	g.now = func() time.Time { return now }
 	var cutoffs []time.Time
 	g.SetTranscripts(keeperFunc(func(cutoff time.Time) { cutoffs = append(cutoffs, cutoff) }))
@@ -85,7 +85,7 @@ func TestReapStaleSessions_KeepsAReapedFlaggedTranscript(t *testing.T) {
 			crashed := mk("cc/crashed", now.Add(-2*time.Hour))
 			live := mk("cc/live", now.Add(-time.Minute))
 
-			g := New(db, nil, nil, nil, rec, Config{SessionIdle: 30 * time.Minute}, slog.Default())
+			g := New(db, nil, nil, rec, Config{SessionIdle: 30 * time.Minute}, slog.Default())
 			g.now = func() time.Time { return now }
 			g.SetTranscripts(copies)
 			g.reapStaleSessions(ctx)

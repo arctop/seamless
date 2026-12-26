@@ -22,7 +22,7 @@ const (
 	restrictedProjectCreateDesc = "Not available to this restricted account, so a call is refused: the owner creates projects " +
 		"and maps repositories to them. Use project_list to see the projects it may write to."
 	restrictedGardenerPlanDesc = "Not available to this restricted account, so a call is refused: reorganizing memory is " +
-		"the owner's curation. Use gardener_proposals to review what is pending; the owner raises and resolves proposals " +
+		"the owner's curation. Use gardener_proposals to review what is pending; the owner decides proposals " +
 		"on the console's Gardener screen."
 
 	sessionUnknownSlugCreates = "an unknown slug creates that project."
@@ -39,7 +39,7 @@ func restrictedToolText(tools []mcp.Tool, shaped bool) []mcp.Tool {
 		switch t.Name {
 		case "project_create":
 			t.Description = restrictedProjectCreateDesc
-		case "gardener_request", "gardener_split", "gardener_propose":
+		case "gardener_propose":
 			t.Description = restrictedGardenerPlanDesc
 		}
 		if prop, ok := t.InputSchema.Properties["project"].(map[string]any); ok {

@@ -110,14 +110,14 @@ func TestGardenerProposeSchemaIsTheHandlersTables(t *testing.T) {
 	require.NotContains(t, strings.ToLower(tool.Description), "read-only")
 }
 
-// A restricted account is told the tool is not for it, in the words it reads
-// for the two request tools, and the owner's list is untouched.
+// A restricted account is told the tool is not for it, and the owner's list is
+// untouched.
 func TestGardenerProposeRestrictedText(t *testing.T) {
 	tools := Catalog()
 	shown := restrictedToolText(tools, false)
 	for i, tool := range tools {
 		switch tool.Name {
-		case "gardener_propose", "gardener_request", "gardener_split":
+		case "gardener_propose":
 			require.Equal(t, restrictedGardenerPlanDesc, shown[i].Description, tool.Name)
 			require.NotEqual(t, restrictedGardenerPlanDesc, tool.Description, "the shared list is copied, never written through")
 		case "gardener_proposals", "gardener_apply":

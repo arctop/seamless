@@ -38,12 +38,12 @@ func TestPruneDeliveredNotices_OnTheToolEventWindow(t *testing.T) {
 		return n
 	}
 
-	off := New(db, nil, nil, nil, nil, Config{ToolEventRetentionDays: 0}, slog.Default())
+	off := New(db, nil, nil, nil, Config{ToolEventRetentionDays: 0}, slog.Default())
 	off.now = func() time.Time { return now }
 	off.pruneDeliveredNotices(ctx)
 	require.Equal(t, 2, count(), "retention 0 prunes nothing")
 
-	g := New(db, nil, nil, nil, nil, Config{ToolEventRetentionDays: 30}, slog.Default())
+	g := New(db, nil, nil, nil, Config{ToolEventRetentionDays: 30}, slog.Default())
 	g.now = func() time.Time { return now }
 	g.pruneDeliveredNotices(ctx)
 	require.Equal(t, 1, count(), "the delivered notice is pruned")

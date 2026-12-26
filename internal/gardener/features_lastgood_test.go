@@ -22,7 +22,7 @@ func TestToolRulesOn_AFailedReadKeepsTheLastOverride(t *testing.T) {
 	db, err := storetest.OpenFresh(t, filepath.Join(t.TempDir(), "seam.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
-	g := New(db, nil, nil, nil, events.NewRecorder(db), Config{}, slog.Default())
+	g := New(db, nil, nil, events.NewRecorder(db), Config{}, slog.Default())
 	ctx := context.Background()
 	ended, cancel := context.WithCancel(ctx)
 	cancel()

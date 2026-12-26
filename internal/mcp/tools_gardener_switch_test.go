@@ -35,7 +35,7 @@ func aaRequireRefused(t *testing.T, ctx context.Context, cli interface {
 		isErr, text := callErr(t, ctx, cli, "gardener_apply", map[string]any{"id": id, "action": action})
 		require.True(t, isErr, action)
 		require.Contains(t, text, "not open to agents: the owner has switched agents' applying off (gardener.agents_may_apply)", action)
-		require.Contains(t, text, "the owner raises and resolves them on the console's Gardener screen", action)
+		require.Contains(t, text, "the owner decides them on the console's Gardener screen", action)
 	}
 	// An id that names nothing is refused the same way: the answer says
 	// nothing about the id.
@@ -77,7 +77,7 @@ func TestAaGardenerSwitch_ConsoleOffRefusesAgents(t *testing.T) {
 func TestAaGardenerSwitch_FileOffIsFinal(t *testing.T) {
 	ctx := context.Background()
 	url, db, _, _ := newServerFiles(t, func(c *mcpserver.Config) {
-		c.Gardener = gardener.New(c.DB, c.Files, nil, nil, c.Events, gardener.Config{AgentsMayApply: new(false)}, nil)
+		c.Gardener = gardener.New(c.DB, c.Files, nil, c.Events, gardener.Config{AgentsMayApply: new(false)}, nil)
 	})
 	cli := dialClient(t, ctx, url, testKey)
 	wrote := callJSON(t, ctx, cli, "memory_write", map[string]any{

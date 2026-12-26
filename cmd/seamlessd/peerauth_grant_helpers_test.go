@@ -228,7 +228,7 @@ func newGMRig(t *testing.T, peer, requests bool) *gmRig {
 	ret := retrieve.New(db, nil, config.Defaults().Budgets, nil)
 	ret.SetBodyReader(mgr.Store())
 	r.rec = events.NewRecorder(db)
-	garden := gardener.New(db, mgr, nil, nil, r.rec, gardener.Config{}, nil)
+	garden := gardener.New(db, mgr, nil, r.rec, gardener.Config{}, nil)
 	// Research on, so the trial tools are registered and probed; screening
 	// built and off, as serve builds it.
 	feats := config.Features{Research: true, RepoLocks: true}
@@ -752,8 +752,6 @@ func gmWriteProbes(it gmItems) map[string][]map[string]any {
 		"tasks_claim":      {{"id": it.openTaskID}, {"id": it.taskID}},
 		"tasks_release":    {{"id": it.taskID}},
 		"trial_record":     {{"lab": it.lab, "project": p, "title": "probe"}},
-		"gardener_request": {{"request": "tidy", "project": p}},
-		"gardener_split":   {{"source": p}},
 		"gardener_propose": gmProposeProbes(it),
 		"gardener_apply":   {{"id": it.proposalID}, {"id": it.proposalID, "action": "dismiss"}, {"id": it.proposalID, "action": "hide"}},
 		"capture_url":      {{"url": "https://example.invalid/x", "project": p}},

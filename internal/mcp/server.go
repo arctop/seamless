@@ -58,14 +58,16 @@ const (
 	// board_channel (tools_board.go) = 41; session_tell retired with the tell
 	// feature, which the message board replaced = 40; the repo locks' landing
 	// queue, locks_land (tools_locks_land.go) = 41; gardener_propose, the
-	// structured intake (tools_gardener_propose.go) = 42.
+	// structured intake (tools_gardener_propose.go) = 42; gardener_request and
+	// gardener_split, which asked a chat model for what gardener_propose
+	// files, retired = 40.
 	//
 	// It is the count of every server that registers no access_request: one
 	// under peer_auth that locks no project. A server that registers it
 	// (RegistersAccessRequest: a project locked, or no peer_auth, where it is
 	// listed only while access requests are on) also registers the tools in
 	// LockedOnlyTools: LockedToolCount.
-	ToolCount = 42
+	ToolCount = 40
 
 	// LockedToolCount is the number of MCP tools a server registers while it
 	// registers access_request (RegistersAccessRequest): ToolCount plus
@@ -84,11 +86,10 @@ const (
 	// on-disk directory name -- is accepted as a synonym.
 	globalNamespace = validate.GlobalProject
 
-	// allProjectsToken is the reserved project token that widens a read to every
-	// project on the machine. Only gardener_request interprets it, and only
-	// because scanning everything is a real reorganization workflow -- but one
-	// that must be asked for. It exists so that capability could survive being
-	// taken off the empty project, where it was the silent default.
+	// allProjectsToken is the reserved word an agent reaches for when it means
+	// every project on the machine. No tool takes it as one, so it is refused
+	// wherever a project is named: as an ordinary slug, a write that meant
+	// "everywhere" would register a project called "all" and land in that.
 	allProjectsToken = validate.AllProjects
 )
 
@@ -244,13 +245,11 @@ func normalizeProject(explicit string) string {
 // another tree's files. Every tool taking a project/slug argument resolves it
 // through here (via resolveReadScope/resolveWriteScope or directly).
 //
-// It also rejects the widening token, which project_create has always refused for
-// the same reason: gardener_request reads "all" as every project, so a project
-// slugged "all" is permanently unaddressable through it. Shape validation alone
-// used to let the token through here as an ordinary slug -- harmless only while
-// nothing acted on it, and no longer, now that resolveWriteScope registers the
-// slug it is handed. The two ways to name a project scope agree on what a project
-// may be called.
+// It also rejects "all" (allProjectsToken), as project_create does: the word
+// says every project, no tool takes it as one, and resolveWriteScope registers
+// the slug it is handed, so letting it through would answer "write this
+// everywhere" with a new project of that name. The two ways to name a project
+// scope agree on what a project may be called.
 func validateProjectArg(explicit string) (string, error) {
 	return validate.Project(explicit)
 }
@@ -672,8 +671,6 @@ func (s *Server) registerTools() {
 	s.addTool(trialQueryTool(), s.handleTrialQuery)
 
 	s.addTool(gardenerProposalsTool(), s.handleGardenerProposals)
-	s.addTool(gardenerRequestTool(), s.handleGardenerRequest)
-	s.addTool(gardenerSplitTool(), s.handleGardenerSplit)
 	s.addTool(gardenerProposeTool(), s.handleGardenerPropose)
 	s.addTool(gardenerApplyTool(), s.handleGardenerApply)
 

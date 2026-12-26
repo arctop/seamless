@@ -278,18 +278,27 @@ func TestTriggers_AClearIsRecorded(t *testing.T) {
 		"name": "no-make-install", "kind": "gotcha", "description": "d", "body": "b", "triggers": refuseInstallArg,
 	})
 	id, _ := w["id"].(string)
-	plain := callJSON(t, ctx, cli, "memory_write", map[string]any{"name": "plain-rule", "kind": "gotcha", "description": "d", "body": "b"})
-	plainID, _ := plain["id"].(string)
+	callJSON(t, ctx, cli, "memory_write", map[string]any{"name": "plain-rule", "kind": "gotcha", "description": "d", "body": "b"})
 
-	removals, err := store.TriggerRemovals(ctx, db, []string{id, plainID})
-	require.NoError(t, err)
-	require.Empty(t, removals, "writing triggers removes none")
+	// cleared is each write marked as a clear: its memory, and its session.
+	cleared := func() map[string]string {
+		t.Helper()
+		rows, err := db.QueryContext(ctx, `SELECT item_id, session_id FROM events WHERE kind = ? AND json_extract(payload, ?) IS 1`,
+			string(core.EventMemoryWritten), "$."+store.PayloadTriggersCleared)
+		require.NoError(t, err)
+		defer func() { require.NoError(t, rows.Close()) }()
+		out := map[string]string{}
+		for rows.Next() {
+			var item, session string
+			require.NoError(t, rows.Scan(&item, &session))
+			out[item] = session
+		}
+		require.NoError(t, rows.Err())
+		return out
+	}
+	require.Empty(t, cleared(), "writing triggers clears none")
 
 	callJSON(t, ctx, cli, "memory_edit", map[string]any{"name": "no-make-install", "triggers_clear": true})
 	callJSON(t, ctx, cli, "memory_edit", map[string]any{"name": "plain-rule", "triggers_clear": true})
-	removals, err = store.TriggerRemovals(ctx, db, []string{id, plainID})
-	require.NoError(t, err)
-	require.Len(t, removals, 1, "the plain memory had nothing to remove")
-	require.Equal(t, sess["session_id"], removals[id].SessionID)
-	require.WithinDuration(t, time.Now(), removals[id].At, time.Minute)
+	require.Equal(t, map[string]string{id: sess["session_id"].(string)}, cleared(), "the plain memory had nothing to remove")
 }

@@ -233,7 +233,7 @@ func dgNewDaemon(t *testing.T) *dgDaemon {
 	ret.SetFeaturesConfig(cfg.Features)
 	rec := events.NewRecorder(db)
 	rec.ArmMilestones()
-	garden := gardener.New(db, mgr, nil, nil, rec, gardener.FromConfig(cfg.Gardener), logger)
+	garden := gardener.New(db, mgr, nil, rec, gardener.FromConfig(cfg.Gardener), logger)
 	screeningOn := func(ctx context.Context) bool {
 		fc, _, ferr := store.FeaturesConfig(ctx, db, cfg.Features)
 		if ferr != nil {
@@ -781,7 +781,8 @@ func dgRunScript(t *testing.T, s *dgScript) {
 	// Nothing is locked: access_request is not a tool.
 	s.rpcRefused(a, "refuse-access-request-tool", "access_request", map[string]any{"project": dgConf, "reason": "example"})
 	s.refused(a, "refuse-memory-read-missing", "memory_read", map[string]any{"name": "example-no-such-memory"})
-	s.refused(a, "refuse-gardener-request-no-llm", "gardener_request", map[string]any{"request": "tidy the example cache memories"})
+	// Retired: what a client that still holds an earlier release's list is told.
+	s.rpcRefused(a, "refuse-retired-gardener-request", "gardener_request", map[string]any{"request": "tidy the example cache memories"})
 	s.ok(a, "session-start-cwd", "session_start", map[string]any{"cwd": dgRepoA})
 
 	// ---- A2A, healthz, the agent card ---------------------------------

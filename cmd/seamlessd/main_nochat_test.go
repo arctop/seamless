@@ -1,7 +1,6 @@
 package main
 
 import (
-	"go/ast"
 	"go/parser"
 	"go/token"
 	"io/fs"
@@ -14,36 +13,9 @@ import (
 )
 
 // The daemon builds no chat client: a provider key means embeddings and
-// nothing else. serve hands the gardener a literal nil where its chat client
-// goes, whatever the config says, and no file of this command names the
-// client's constructor or its type.
-func TestNochat_ServeHandsTheGardenerNoChatClient(t *testing.T) {
-	fset := token.NewFileSet()
-	file, err := parser.ParseFile(fset, "main.go", nil, 0)
-	require.NoError(t, err)
-	calls := 0
-	ast.Inspect(file, func(n ast.Node) bool {
-		call, ok := n.(*ast.CallExpr)
-		if !ok {
-			return true
-		}
-		sel, ok := call.Fun.(*ast.SelectorExpr)
-		if !ok || sel.Sel.Name != "New" {
-			return true
-		}
-		if pkg, ok := sel.X.(*ast.Ident); !ok || pkg.Name != "gardener" {
-			return true
-		}
-		calls++
-		// gardener.New(db, files, embedder, chat, events, cfg, logger)
-		require.Len(t, call.Args, 7, "gardener.New's arguments moved: find the chat client's place again")
-		chat, ok := call.Args[3].(*ast.Ident)
-		require.True(t, ok, "the chat client argument at %s is an expression, not nil", fset.Position(call.Args[3].Pos()))
-		require.Equal(t, "nil", chat.Name, "serve passes the gardener a chat client at %s", fset.Position(chat.Pos()))
-		return true
-	})
-	require.Equal(t, 1, calls, "serve builds the gardener once")
-
+// nothing else. No file of this command names the client's constructor or its
+// type.
+func TestNochat_ServeNamesNoChatClient(t *testing.T) {
 	entries, err := os.ReadDir(".")
 	require.NoError(t, err)
 	for _, e := range entries {

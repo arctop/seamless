@@ -99,7 +99,7 @@ func lockedListRemedy(slug string, ways access.Ways) string {
 
 func projectCreateTool() mcp.Tool {
 	return mcp.NewTool("project_create", hintSet(),
-		mcp.WithDescription("Register a project up front, with a human-readable name and an optional description. You rarely need this: any durable write naming an unknown project slug (memory_write, notes_create, tasks_add, capture_url, trial_record) already registers that project, and a git repo maps itself to one on its first session. Reach for this only to give a project a proper name and description BEFORE anything is written into it, or to create one you will not write to yet -- an auto-registered project is named after its own slug until someone fixes it. Call project_list first: coining a near-duplicate of an existing slug is the failure mode here. To divide an existing project into children, use gardener_split rather than creating them by hand. The slug defaults to a slugified name; \"global\" and \"all\" are reserved, and an existing slug is an error, not an update -- this never renames or edits a project."),
+		mcp.WithDescription("Register a project up front, with a human-readable name and an optional description. You rarely need this: any durable write naming an unknown project slug (memory_write, notes_create, tasks_add, capture_url, trial_record) already registers that project, and a git repo maps itself to one on its first session. Reach for this only to give a project a proper name and description BEFORE anything is written into it, or to create one you will not write to yet -- an auto-registered project is named after its own slug until someone fixes it. Call project_list first: coining a near-duplicate of an existing slug is the failure mode here. To divide an existing project into children, file a split with gardener_propose rather than creating them by hand. The slug defaults to a slugified name; \"global\" and \"all\" are reserved, and an existing slug is an error, not an update -- this never renames or edits a project."),
 		mcp.WithString("name", mcp.Required(), mcp.Description("human-readable project name")),
 		mcp.WithString("slug", mcp.Description("optional explicit slug")),
 		mcp.WithString("description", mcp.Description("optional one-line description")),
@@ -126,11 +126,10 @@ func (s *Server) handleProjectCreate(ctx context.Context, req mcp.CallToolReques
 	if normalizeProject(slug) == "" {
 		return errResult("project_create", fmt.Errorf("slug %q is reserved for the global namespace", slug))
 	}
-	// Without this, a project could take the name of the widening token and then
-	// be permanently unreachable through it -- gardener_request reads "all" before
-	// it resolves anything as a slug.
+	// validateProjectArg refuses the word on every other surface, so a project
+	// created under it could never be named again.
 	if slug == allProjectsToken {
-		return errResult("project_create", fmt.Errorf("slug %q is reserved: gardener_request reads it as every project", slug))
+		return errResult("project_create", fmt.Errorf("slug %q is reserved: it says every project, so no call that names a project takes it", slug))
 	}
 	// The slug becomes a directory under the memory/ and notes/ trees; reject
 	// separators and ".." so no later write can escape its tree.

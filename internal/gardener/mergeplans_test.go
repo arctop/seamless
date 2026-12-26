@@ -36,7 +36,7 @@ func newMergeEnv(t *testing.T) *mergeEnv {
 	t.Cleanup(func() { _ = mgr.Close() })
 
 	now := time.Date(2026, 8, 7, 0, 0, 0, 0, time.UTC)
-	g := New(db, mgr, nil, nil, events.NewRecorder(db), Config{StalePlanDays: 14}, slog.Default())
+	g := New(db, mgr, nil, events.NewRecorder(db), Config{StalePlanDays: 14}, slog.Default())
 	g.now = func() time.Time { return now }
 	return &mergeEnv{g: g, mgr: mgr, now: now}
 }

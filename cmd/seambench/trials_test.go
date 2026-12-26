@@ -50,7 +50,7 @@ func throwawayInstance(t *testing.T) (string, *sql.DB) {
 		Files:    mgr,
 		Retrieve: retrieve.New(db, nil, config.Budgets{MaxBriefingTokens: 1500, RecallBudgetTokens: 1000}, nil),
 		Events:   rec,
-		Gardener: gardener.New(db, mgr, nil, nil, rec, gardener.Config{}, nil),
+		Gardener: gardener.New(db, mgr, nil, rec, gardener.Config{}, nil),
 		APIKey:   throwawayKey,
 		// seambench records its results as a trial, so this throwaway instance
 		// must expose the research tools: they are an optional feature and ship

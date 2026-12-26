@@ -46,7 +46,7 @@ func newAaConsole(t *testing.T, base config.Gardener) aaConsole {
 	t.Cleanup(func() { _ = mgr.Close() })
 	rec := events.NewRecorder(db)
 	base.IntervalMinutes = 60
-	garden := gardener.New(db, mgr, nil, nil, rec, gardener.FromConfig(base), slog.Default())
+	garden := gardener.New(db, mgr, nil, rec, gardener.FromConfig(base), slog.Default())
 	svc, err := New(Config{DB: db, Files: mgr, Gardener: garden, Events: rec, DataDir: dataDir, APIKey: testKey,
 		Level: "advanced", GardenerCfg: base})
 	require.NoError(t, err)

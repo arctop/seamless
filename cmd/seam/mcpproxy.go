@@ -131,8 +131,8 @@ func runMCPProxy(ctx context.Context, e *env, o *mcpProxyOpts, _ []string) error
 		return fmt.Errorf("load config: %w", err)
 	}
 	// No whole-request deadline (see config.Config.HTTPClient): a tool call may
-	// be LLM-backed and legitimately slow, and codex has its own
-	// tool_timeout_sec for that.
+	// wait on the embeddings provider and be legitimately slow, and codex has
+	// its own tool_timeout_sec for that.
 	client, err := cfg.HTTPClient(0)
 	if err != nil {
 		return err
@@ -189,8 +189,8 @@ type bridge struct {
 func newBridge(endpoint, apiKey string, client *http.Client) *bridge {
 	if client == nil {
 		// A dial timeout so a down daemon fails fast, but no response timeout:
-		// a tool call may be LLM-backed (recall embeddings, gardener_request)
-		// and legitimately slow.
+		// a tool call may wait on the embeddings provider (recall) and be
+		// legitimately slow.
 		client = &http.Client{
 			Transport: &http.Transport{
 				DialContext: (&net.Dialer{Timeout: config.DialTimeout}).DialContext,

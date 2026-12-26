@@ -56,8 +56,6 @@ func Catalog() []mcp.Tool {
 		trialQueryTool(),
 
 		gardenerProposalsTool(),
-		gardenerRequestTool(),
-		gardenerSplitTool(),
 		gardenerProposeTool(),
 		gardenerApplyTool(),
 

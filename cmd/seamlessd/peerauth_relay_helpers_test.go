@@ -257,7 +257,7 @@ func newRelayvDaemon(t *testing.T, tweaks ...func(*config.PeerAuth)) *relayvDaem
 	ret := retrieve.New(db, nil, config.Defaults().Budgets, nil)
 	ret.SetBodyReader(mgr.Store())
 	rec := events.NewRecorder(db)
-	garden := gardener.New(db, mgr, nil, nil, rec, gardener.Config{}, nil)
+	garden := gardener.New(db, mgr, nil, rec, gardener.Config{}, nil)
 	screen := screening.New(screening.Config{DB: db, Files: mgr, Events: rec, Gardener: garden,
 		Enabled: func(context.Context) bool { return false }})
 	rpID, origins := cfg.RelyingParty()

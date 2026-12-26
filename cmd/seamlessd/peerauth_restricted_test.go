@@ -148,7 +148,7 @@ func newRADaemonFor(t *testing.T, cfg config.PeerAuth) *raDaemon {
 	ret := retrieve.New(db, nil, config.Defaults().Budgets, nil)
 	ret.SetBodyReader(mgr.Store())
 	rec := events.NewRecorder(db)
-	garden := gardener.New(db, mgr, nil, nil, rec, gardener.Config{}, nil)
+	garden := gardener.New(db, mgr, nil, rec, gardener.Config{}, nil)
 	feats := config.Features{Research: true} // write screening OFF
 	ret.SetFeaturesConfig(feats)
 	screen := screening.New(screening.Config{DB: db, Files: mgr, Events: rec, Gardener: garden,

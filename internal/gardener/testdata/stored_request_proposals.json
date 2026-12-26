@@ -1,0 +1,226 @@
+{
+  "a move": [
+    {
+      "kind": "reproject",
+      "payload": {
+        "from": "example-app",
+        "id": "01JTESTMEM0000000000000001",
+        "key": "reproject:01JTESTMEM0000000000000001",
+        "name": "ios-dfu",
+        "rationale": "iOS-specific",
+        "request_text": "the ios-dfu memory belongs in example-ios",
+        "source": "request",
+        "to": "example-ios"
+      }
+    }
+  ],
+  "a rekind": [
+    {
+      "kind": "rekind",
+      "payload": {
+        "from": "constraint",
+        "id": "01JTESTMEM0000000000000001",
+        "key": "rekind:01JTESTMEM0000000000000001:convention",
+        "name": "wordmark-rule",
+        "project": "seamless",
+        "rationale": "project-local branding fact",
+        "request_text": "the wordmark memory is a convention, not a constraint",
+        "source": "request",
+        "to": "convention"
+      }
+    }
+  ],
+  "a merge and an archive": [
+    {
+      "kind": "archive",
+      "payload": {
+        "description": "stale-thing description",
+        "id": "01JTESTMEM0000000000000003",
+        "key": "archive:01JTESTMEM0000000000000003",
+        "kind": "reference",
+        "name": "stale-thing",
+        "project": "",
+        "reason": "obsolete",
+        "request_text": "keep-me and drop-me are duplicates; retire stale-thing",
+        "source": "request"
+      }
+    },
+    {
+      "kind": "merge",
+      "payload": {
+        "drop": {
+          "description": "drop-me description",
+          "id": "01JTESTMEM0000000000000002",
+          "kind": "gotcha",
+          "name": "drop-me",
+          "project": ""
+        },
+        "keep": {
+          "description": "keep-me description",
+          "id": "01JTESTMEM0000000000000001",
+          "kind": "gotcha",
+          "name": "keep-me",
+          "project": ""
+        },
+        "key": "merge:01JTESTMEM0000000000000001|01JTESTMEM0000000000000002",
+        "request_text": "keep-me and drop-me are duplicates; retire stale-thing",
+        "source": "request"
+      }
+    }
+  ],
+  "a consolidate": [
+    {
+      "kind": "consolidate",
+      "payload": {
+        "body": "# Unified\ncombined",
+        "description": "one flow",
+        "key": "consolidate:01JTESTMEM0000000000000001|01JTESTMEM0000000000000002|01JTESTMEM0000000000000003",
+        "kind": "runbook",
+        "model": "fake-chat",
+        "name": "unified",
+        "project": "",
+        "request_text": "the three memories are really one -- consolidate them",
+        "source": "request",
+        "sources": [
+          {
+            "id": "01JTESTMEM0000000000000001",
+            "name": "keep-me"
+          },
+          {
+            "id": "01JTESTMEM0000000000000002",
+            "name": "drop-me"
+          },
+          {
+            "id": "01JTESTMEM0000000000000003",
+            "name": "stale-thing"
+          }
+        ]
+      }
+    }
+  ],
+  "a split": [
+    {
+      "kind": "split",
+      "payload": {
+        "children": [
+          {
+            "label": "Example iOS",
+            "slug": "example-ios"
+          },
+          {
+            "label": "Example Android",
+            "slug": "example-android"
+          }
+        ],
+        "family": "example-mobile-apps",
+        "key": "split:example-app",
+        "plan": "split-example-app",
+        "request_text": "split into ios and android, keep cross-platform shared",
+        "retire_source": true,
+        "shared": {
+          "label": "Example Mobile",
+          "slug": "example-mobile-apps"
+        },
+        "source": "request",
+        "source_project": "example-app"
+      }
+    },
+    {
+      "kind": "reproject",
+      "payload": {
+        "from": "example-app",
+        "id": "01JTESTMEM0000000000000001",
+        "key": "reproject:01JTESTMEM0000000000000001",
+        "name": "ios-thing",
+        "plan": "split-example-app",
+        "rationale": "iOS",
+        "request_text": "split into ios and android, keep cross-platform shared",
+        "source": "request",
+        "to": "example-ios"
+      }
+    },
+    {
+      "kind": "reproject",
+      "payload": {
+        "from": "example-app",
+        "id": "01JTESTMEM0000000000000002",
+        "key": "reproject:01JTESTMEM0000000000000002",
+        "name": "android-thing",
+        "plan": "split-example-app",
+        "rationale": "Android",
+        "request_text": "split into ios and android, keep cross-platform shared",
+        "source": "request",
+        "to": "example-android"
+      }
+    },
+    {
+      "kind": "reproject",
+      "payload": {
+        "from": "example-app",
+        "id": "01JTESTMEM0000000000000003",
+        "key": "reproject:01JTESTMEM0000000000000003",
+        "name": "shared-thing",
+        "plan": "split-example-app",
+        "rationale": "shared",
+        "request_text": "split into ios and android, keep cross-platform shared",
+        "source": "request",
+        "to": "example-mobile-apps"
+      }
+    }
+  ],
+  "an archive without a reason": [
+    {
+      "kind": "archive",
+      "payload": {
+        "description": "stale-thing description",
+        "id": "01JTESTMEM0000000000000001",
+        "key": "archive:01JTESTMEM0000000000000001",
+        "kind": "reference",
+        "name": "stale-thing",
+        "project": "",
+        "reason": "requested",
+        "request_text": "retire stale-thing",
+        "source": "request"
+      }
+    }
+  ],
+  "a split without a shared parent": [
+    {
+      "kind": "split",
+      "payload": {
+        "children": [
+          {
+            "label": "example-ios",
+            "slug": "example-ios"
+          },
+          {
+            "label": "Example Android",
+            "slug": "example-android"
+          }
+        ],
+        "family": "",
+        "key": "split:example-app",
+        "plan": "split-example-app",
+        "request_text": "",
+        "retire_source": true,
+        "shared": {},
+        "source": "request",
+        "source_project": "example-app"
+      }
+    },
+    {
+      "kind": "reproject",
+      "payload": {
+        "from": "example-app",
+        "id": "01JTESTMEM0000000000000001",
+        "key": "reproject:01JTESTMEM0000000000000001",
+        "name": "ios-thing",
+        "plan": "split-example-app",
+        "rationale": "",
+        "request_text": "",
+        "source": "request",
+        "to": "example-ios"
+      }
+    }
+  ]
+}

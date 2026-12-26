@@ -39,12 +39,12 @@ func TestHousekeep_PrunesBoardMessagesOnlyWithRetention(t *testing.T) {
 		return ok
 	}
 
-	off := New(db, nil, nil, nil, nil, Config{}, slog.Default())
+	off := New(db, nil, nil, nil, Config{}, slog.Default())
 	off.now = func() time.Time { return now }
 	off.Housekeep(ctx)
 	require.True(t, kept(old), "no retention keeps every message")
 
-	g := New(db, nil, nil, nil, nil, Config{BoardRetention: 7 * 24 * time.Hour}, slog.Default())
+	g := New(db, nil, nil, nil, Config{BoardRetention: 7 * 24 * time.Hour}, slog.Default())
 	g.now = func() time.Time { return now }
 	g.Housekeep(ctx)
 	require.False(t, kept(old), "older than the retention, waiting for nobody")

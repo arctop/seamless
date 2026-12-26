@@ -49,7 +49,7 @@ func gtConsole(t *testing.T, locked ...string) gtFixture {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = mgr.Close() })
 	rec := events.NewRecorder(db)
-	garden := gardener.New(db, mgr, nil, nil, rec, gardener.FromConfig(config.Gardener{}), slog.Default())
+	garden := gardener.New(db, mgr, nil, rec, gardener.FromConfig(config.Gardener{}), slog.Default())
 	cfg := Config{DB: db, Files: mgr, Gardener: garden, Events: rec, DataDir: dataDir, APIKey: testKey, Level: "advanced"}
 	if len(locked) > 0 {
 		view, err := store.OpenView(path, locked)
@@ -477,8 +477,7 @@ func TestGtGroupDismiss_HonorsTheSourceFilter(t *testing.T) {
 // destination before (from) and after (to). A retarget to where it already
 // goes writes and records nothing.
 func TestGtRetarget_RecordsItsEvent(t *testing.T) {
-	ctx, db, mux := newConsoleForSplit(t, stubChat{out: splitConsoleJSON})
-	require.Equal(t, http.StatusSeeOther, postForm(mux, "/console/gardener/split", "source=example-app").Code)
+	ctx, db, mux := newConsoleForSplit(t)
 	reps, err := store.PendingProposals(ctx, db, store.ProposalReproject)
 	require.NoError(t, err)
 	require.NotEmpty(t, reps)
@@ -761,18 +760,8 @@ func TestGtReader_WordsKeysAndInPageConfirms(t *testing.T) {
 }
 
 // The queue comes first: under the head sit the status line and one line of
-// tools, the contract. No ask box, with a chat client behind the gardener or
-// without one, and no line about asking.
+// tools, the contract. No ask box, and no line about asking.
 func TestGtQueue_ComesFirst(t *testing.T) {
-	_, _, mux := newConsoleWithChat(t, `{"ops":[]}`)
-	for _, path := range []string{"/console/gardener", "/console/gardener?split=split+the+app"} {
-		page := getPeek(t, mux, path).Body.String()
-		require.NotContains(t, page, "gardener-composer", path)
-		require.NotContains(t, page, "gardener-ask", path)
-		require.NotContains(t, page, `action="/console/gardener/request"`, path)
-		require.NotContains(t, page, `action="/console/gardener/split"`, path)
-	}
-
 	f := gtConsole(t)
 	gtQueue(t, f)
 	body := getPeek(t, f.mux, "/console/gardener").Body.String()

@@ -45,7 +45,7 @@ func TestProposeStaleStages(t *testing.T) {
 	// An old non-stage memory must not concern this pass.
 	writeMem(t, mgr, "old-gotcha", "", "7", core.KindGotcha, old, "not a stage")
 
-	g := New(db, mgr, nil, nil, events.NewRecorder(db), Config{StaleStageDays: 14}, slog.Default())
+	g := New(db, mgr, nil, events.NewRecorder(db), Config{StaleStageDays: 14}, slog.Default())
 
 	created, err := g.proposeStaleStages(ctx, seenKeys{})
 	require.NoError(t, err)
@@ -85,7 +85,7 @@ func TestProposeStaleStages_Disabled(t *testing.T) {
 	writeMem(t, mgr, "landed-breadcrumb", "", "1", core.KindStage,
 		time.Now().UTC().Add(-300*24*time.Hour), "no header, ancient")
 
-	g := New(db, mgr, nil, nil, events.NewRecorder(db), Config{}, slog.Default())
+	g := New(db, mgr, nil, events.NewRecorder(db), Config{}, slog.Default())
 	created, err := g.proposeStaleStages(ctx, seenKeys{})
 	require.NoError(t, err)
 	require.Equal(t, 0, created, "StaleStageDays 0 disables the pass")

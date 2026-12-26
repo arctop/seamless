@@ -138,8 +138,6 @@ func (d *cmDaemon) postTargets(t *testing.T, pendingID string) []struct {
 				"/console/projects/{slug}/isolation":   {"state": {loosen}, "confirm": {"1"}},
 				"/console/favorites/{kind}/{id}":       {"favorite": {"1"}},
 				"/console/gardener/{id}/retarget":      {"to": {cmOpen}},
-				"/console/gardener/request":            {"request": {"tidy " + p}, "project": {p}},
-				"/console/gardener/split":              {"source": {p}},
 				"/console/families/save":               {"name": {"fam"}, "members": {p + "," + cmOpen}},
 				"/console/families/delete":             {"original_name": {"fam"}},
 				"/console/settings/briefing/preview":   {"project": {p}},
@@ -900,7 +898,7 @@ func TestPeerAuthMatrix_ConsoleGardenerRun(t *testing.T) {
 	var garden *gardener.Service
 	d := cmNewDaemon(t, access.Account{UID: cmUIDOwner, Name: cmOwnerName, Home: "/Users/" + cmOwnerName}, nil,
 		func(c *console.Config) {
-			garden = gardener.New(c.WriteDB, c.Files, nil, nil, events.NewRecorder(c.WriteDB),
+			garden = gardener.New(c.WriteDB, c.Files, nil, events.NewRecorder(c.WriteDB),
 				gardener.Config{Propose: true, StalePlanDays: 14, StaleStageDays: 14}, nil)
 			runCtx, cancel := context.WithCancel(ctx)
 			garden.Start(runCtx)

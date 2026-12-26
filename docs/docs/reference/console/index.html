@@ -375,16 +375,6 @@ nothing, and their rows say so.</p>
 <td>Toggles the same starred flag the <code>favorite_set</code> MCP tool sets: a starred memory pins into briefings and gets a post-fusion recall boost. For memories and notes the star lives in frontmatter; it never bumps <code>updated</code>. A plan's star is its narrative note's, in the project <code>?project=</code> names (<code>global</code> for the global scope); without it, the slug's earliest note in any project.</td>
 </tr>
 <tr>
-<td>Ask the gardener for proposals</td>
-<td><code>POST /console/gardener/request</code></td>
-<td>Interprets a natural-language maintenance request into <strong>pending proposals</strong>. It never mutates a memory. Refused since no chat model runs: an agent files the change with <code>gardener_propose</code>.</td>
-</tr>
-<tr>
-<td>Plan a project split</td>
-<td><code>POST /console/gardener/split</code></td>
-<td>Interprets a split request into a plan batch of <strong>pending proposals</strong> (one split setup plus one reproject per memory). Also never mutates a memory. Refused, as above.</td>
-</tr>
-<tr>
 <td>Apply one proposal</td>
 <td><code>POST /console/gardener/{id}/apply</code></td>
 <td>Carries out that proposal's effect. The answer names the proposal, and where the decision can be taken back the toast offers <strong>Undo</strong> for eight seconds (the same holds for dismiss and hide). While agents may not apply proposals (Settings, Gardener), this and every other Gardener decision - dismiss, hide, unhide, retarget, undo, dismissing a group, applying a plan - refuse (403) a request from an agent's process on the peer_auth socket and one from a paired device; your browser, your own terminal and the bearer key keep working.</td>

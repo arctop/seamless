@@ -167,12 +167,10 @@ func TestGlobalWriteRegistersNothing(t *testing.T) {
 	require.Empty(t, slugs, "a global write registers no project at all")
 }
 
-// TestWriteRejectsReservedAllToken verifies the widening token cannot be written
-// into. project_create has always refused the slug -- gardener_request reads "all"
-// as every project, so a project named for it is unaddressable there -- but shape
-// validation let a write pass it through as an ordinary slug. Harmless only while
-// nothing acted on it; now that a write registers what it is handed, it would mint
-// exactly the row project_create forbids.
+// TestWriteRejectsReservedAllToken verifies "all" cannot be written into. It says
+// every project, and no tool takes it as one: as an ordinary slug, a write that
+// meant "everywhere" would register a project of that name, the row project_create
+// forbids, and land in it.
 func TestWriteRejectsReservedAllToken(t *testing.T) {
 	ctx := context.Background()
 	url, _ := newServer(t)
@@ -181,7 +179,7 @@ func TestWriteRejectsReservedAllToken(t *testing.T) {
 	isErr, txt := callErr(t, ctx, cli, "memory_write", map[string]any{
 		"name": "x", "kind": "reference", "description": "d", "body": "b", "project": "all",
 	})
-	require.True(t, isErr, "the widening token is not a writable project")
+	require.True(t, isErr, "\"all\" is not a writable project")
 	require.Contains(t, txt, "reserved")
 	require.Empty(t, projectSlugs(callJSON(t, ctx, cli, "project_list", nil)),
 		"the rejected write registers nothing")

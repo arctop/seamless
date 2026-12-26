@@ -273,7 +273,7 @@ func newLMDaemon(t *testing.T) *lmDaemon {
 	ret := retrieve.New(db, nil, config.Defaults().Budgets, nil)
 	ret.SetBodyReader(mgr.Store())
 	rec := events.NewRecorder(db)
-	garden := gardener.New(db, mgr, nil, nil, rec, gardener.Config{}, nil)
+	garden := gardener.New(db, mgr, nil, rec, gardener.Config{}, nil)
 	// Write screening OFF: the lease rows are about reach; the screens have
 	// their own matrix rows, and a restricted account's binding rules are
 	// held whether or not screening is on.
@@ -622,8 +622,6 @@ func lmToolProbes(it lmItems) map[string][]map[string]any {
 		"trial_record":       {{"lab": it.lab, "project": it.project, "title": "probe"}},
 		"trial_query":        {{"lab": it.lab}, {"lab": it.lab, "session": it.sessName}, {}},
 		"gardener_proposals": {{}, {"kind": "archive"}},
-		"gardener_request":   {{"request": "tidy", "project": it.project}, {"request": "tidy", "project": "all"}},
-		"gardener_split":     {{"source": it.project}},
 		"gardener_propose":   lmProposeProbes(it),
 		"gardener_apply":     {{"id": it.proposalID}, {"id": it.proposalID, "action": "dismiss"}, {"id": it.proposalID, "action": "hide"}},
 		"capture_url":        {{"url": "https://example.invalid/x", "project": it.project}},

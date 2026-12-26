@@ -287,9 +287,9 @@ func TestUsageSummaryDescriptionRecordsTotalsDecision(t *testing.T) {
 // 29 with gardener_request; 30 with gardener_split; 31 with favorite_set;
 // 33 with memory_edit + notes_edit; 41 with the repo locks, session_tell and
 // the message board's three; 40 with session_tell retired; 41 with locks_land;
-// 42 with gardener_propose).
+// 42 with gardener_propose; 40 with gardener_request and gardener_split retired).
 func TestToolCountMatchesRegistered(t *testing.T) {
 	srv := mcpserver.New(mcpserver.Config{})
 	require.Equal(t, mcpserver.ToolCount, srv.NumTools())
-	require.Equal(t, 42, mcpserver.ToolCount)
+	require.Equal(t, 40, mcpserver.ToolCount)
 }

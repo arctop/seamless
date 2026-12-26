@@ -99,7 +99,7 @@ func newFF8OffRig(t *testing.T, feats config.Features) *ff8OffRig {
 	require.NoError(t, err)
 	ret := retrieve.New(db, nil, config.Budgets{MaxBriefingTokens: 1500, RecallBudgetTokens: 1000}, nil)
 	rec := events.NewRecorder(db)
-	garden := gardener.New(db, mgr, nil, nil, rec, gardener.Config{}, nil)
+	garden := gardener.New(db, mgr, nil, rec, gardener.Config{}, nil)
 	srv := mcpserver.New(mcpserver.Config{DB: db, Files: mgr, Retrieve: ret, Events: rec, Gardener: garden, APIKey: testKey,
 		LocalHost: "laptop", Features: feats})
 	r := &ff8OffRig{t: t, ctx: ctx, db: db, srv: srv, policy: policy, items: map[string]ff8OffItem{}}

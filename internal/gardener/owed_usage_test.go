@@ -79,7 +79,7 @@ func (e *owedEnv) endedBySessionEnd(sess core.Session, at time.Time) {
 // peer_auth as peerAuth says.
 func (e *owedEnv) upkeep(peerAuth bool) {
 	e.t.Helper()
-	g := New(e.db, nil, nil, nil, events.NewRecorder(e.db), Config{SessionIdle: 30 * time.Minute,
+	g := New(e.db, nil, nil, events.NewRecorder(e.db), Config{SessionIdle: 30 * time.Minute,
 		LocalHost: owedHost, PeerAuth: peerAuth}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	g.now = func() time.Time { return e.now }
 	g.reapStaleSessions(context.Background())

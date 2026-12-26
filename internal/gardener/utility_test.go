@@ -80,7 +80,7 @@ func TestProposeDeadWeight(t *testing.T) {
 	insertUtilityEvent(t, db, core.EventInjected, "sr", "p", "",
 		fmt.Sprintf(`{"item_ids":[%q],"source":"recall"}`, demanded), recent)
 
-	g := New(db, mgr, nil, nil, events.NewRecorder(db), Config{}, slog.Default())
+	g := New(db, mgr, nil, events.NewRecorder(db), Config{}, slog.Default())
 	seen := seenKeys{}
 	n, err := g.proposeDeadWeight(ctx, seen)
 	require.NoError(t, err)
@@ -124,7 +124,7 @@ func TestEvaluateUtilityActivation(t *testing.T) {
 			now.Add(-24*time.Hour))
 	}
 
-	g := New(db, nil, nil, nil, events.NewRecorder(db), Config{}, slog.Default())
+	g := New(db, nil, nil, events.NewRecorder(db), Config{}, slog.Default())
 	g.now = func() time.Time { return now }
 	g.evaluateUtilityActivation(ctx)
 

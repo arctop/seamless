@@ -80,22 +80,18 @@ func TestPasses_FindingsAndReportsRaiseNothing(t *testing.T) {
 	require.Empty(t, ps)
 }
 
-// Only what Request and Split need names a chat model in this package: no pass
-// does. The two files, and the field and parameter they read, go together.
+// Nothing in this package names a chat client: every pass is computed.
 func TestPasses_NoneNamesAChatModel(t *testing.T) {
 	entries, err := os.ReadDir(".")
 	require.NoError(t, err)
 	for _, ent := range entries {
 		name := ent.Name()
-		if !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") || name == "request.go" || name == "split.go" {
+		if !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
 			continue
 		}
 		src, err := os.ReadFile(name)
 		require.NoError(t, err)
 		require.NotContains(t, string(src), ".Complete(", name)
-		require.NotContains(t, string(src), "s.chat", name)
-		if name != "gardener.go" {
-			require.NotContains(t, string(src), "llm.Chat", name)
-		}
+		require.NotContains(t, string(src), "llm.Chat", name)
 	}
 }

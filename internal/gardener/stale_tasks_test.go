@@ -44,7 +44,7 @@ func newWgEnv(t *testing.T) *wgEnv {
 	rec := events.NewRecorder(db)
 	rec.ArmMilestones()
 	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
-	g := New(db, mgr, nil, nil, rec, Config{StaleTaskDays: 60, StalledPlanDays: 30}, slog.Default())
+	g := New(db, mgr, nil, rec, Config{StaleTaskDays: 60, StalledPlanDays: 30}, slog.Default())
 	g.now = func() time.Time { return now }
 	return &wgEnv{ctx: context.Background(), g: g, db: db, mgr: mgr, rec: rec, now: now}
 }

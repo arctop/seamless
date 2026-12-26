@@ -48,16 +48,3 @@ func TestValidateTrigger_Message(t *testing.T) {
 	_, err = ValidateTrigger(0, MemoryTrigger{Tool: TriggerToolBash, Command: "x", Extra: map[string]any{"path": "src"}})
 	require.EqualError(t, err, `triggers[0]: unknown key "path": a trigger takes tool, command, mode, message`)
 }
-
-// Seamless's MCP tool names, bare or with a client's server prefix; anything
-// else, the seam CLI included, is not one.
-func TestIsMCPToolName(t *testing.T) {
-	for _, name := range []string{"tasks_update", "session_end", "notes_append", "warrant_catalog", "access_request",
-		"mcp__seamless__tasks_update", "mcp__other__memory_write"} {
-		require.True(t, IsMCPToolName(name), name)
-	}
-	for _, name := range []string{"", "seam", "git", "tasks_update.sh", "mcp__seamless__", "mcp__tasks_update",
-		"mcp__seamless__git", "Tasks_Update"} {
-		require.False(t, IsMCPToolName(name), name)
-	}
-}

@@ -17391,7 +17391,7 @@ whatever the call is bound to ([home versus binding](/concepts/sessions/#home)).
 
 ## The tool surface
 
-Seamless registers **42 tools**, and a 43rd, `access_request`, on a daemon whose
+Seamless registers **40 tools**, and a 41st, `access_request`, on a daemon whose
 `peer_auth` locks a project, or on any daemon without `peer_auth`, which lists
 it only while access requests are on (`isolation.requests`, or the
 `family_fences` feature). They are documented in groups:
@@ -17401,7 +17401,7 @@ it only while access requests are on (`isolation.requests`, or the
 | Sessions, memory, and recall | `session_start`, `session_update`, `session_end`, `memory_write`, `memory_append`, `memory_edit`, `memory_read`, `memory_delete`, `recall` |
 | Notes, projects, and capture | `notes_create`, `notes_read`, `notes_update`, `notes_edit`, `notes_append`, `notes_delete`, `project_list`, `project_create`, `capture_url`, `access_request` (locked projects, or access requests without `peer_auth`) |
 | [Tasks](/reference/mcp/tasks/) | `tasks_add`, `tasks_update`, `tasks_ready`, `tasks_list`, `tasks_claim`, `tasks_release` |
-| Lab, gardener, and usage | `lab_open`, `trial_record`, `trial_query`, `gardener_proposals`, `gardener_request`, `gardener_split`, `gardener_propose`, `gardener_apply`, `usage_summary`, `favorite_set` |
+| Lab, gardener, and usage | `lab_open`, `trial_record`, `trial_query`, `gardener_proposals`, `gardener_propose`, `gardener_apply`, `usage_summary`, `favorite_set` |
 | [Repo locks](/reference/mcp/locks/) | `locks_list`, `locks_declare`, `locks_acquire`, `locks_release`, `locks_land` (an optional feature) |
 | [Message board](/reference/mcp/board/) | `board_post`, `board_read`, `board_channel` (an optional feature) |
 
@@ -17410,7 +17410,7 @@ smaller. Tools belonging to an
 [optional feature](/reference/console/#optional-features) are hidden from
 `tools/list` while that feature is off, and a call to one is refused as an
 unknown tool. Optional features ship off, so a fresh install advertises fewer
-than 42 until you turn one on - each affected tool says so on its own reference
+than 40 until you turn one on - each affected tool says so on its own reference
 page. Nothing about registration changes: the catalog these pages are generated
 from, and the registered-tool count `seamlessd doctor` asserts, stay the full
 set either way.
@@ -18043,7 +18043,7 @@ List every project (slug, name, description, isolation). Use it to learn the exa
 
 ## project_create {#project_create}
 
-Register a project up front, with a human-readable name and an optional description. You rarely need this: any durable write naming an unknown project slug (memory_write, notes_create, tasks_add, capture_url, trial_record) already registers that project, and a git repo maps itself to one on its first session. Reach for this only to give a project a proper name and description BEFORE anything is written into it, or to create one you will not write to yet -- an auto-registered project is named after its own slug until someone fixes it. Call project_list first: coining a near-duplicate of an existing slug is the failure mode here. To divide an existing project into children, use gardener_split rather than creating them by hand. The slug defaults to a slugified name; "global" and "all" are reserved, and an existing slug is an error, not an update -- this never renames or edits a project.
+Register a project up front, with a human-readable name and an optional description. You rarely need this: any durable write naming an unknown project slug (memory_write, notes_create, tasks_add, capture_url, trial_record) already registers that project, and a git repo maps itself to one on its first session. Reach for this only to give a project a proper name and description BEFORE anything is written into it, or to create one you will not write to yet -- an auto-registered project is named after its own slug until someone fixes it. Call project_list first: coining a near-duplicate of an existing slug is the failure mode here. To divide an existing project into children, file a split with gardener_propose rather than creating them by hand. The slug defaults to a slugified name; "global" and "all" are reserved, and an existing slug is an error, not an update -- this never renames or edits a project.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -19067,27 +19067,13 @@ project's own rule. Every operation but `split` takes an optional `reason`, one
 line for you to read on the proposal, and `request` says in one line what the
 whole call is for.
 
-`gardener_request` takes a request in natural language ("fold the two console
-theme memories together") and turns it into the same reviewable proposals. It can
-also **reproject** a memory filed under the wrong project - moving it to a
-different project that already exists - and **rekind** a memory filed under the
-wrong kind, reclassifying it in place (most often demoting a project-local
-constraint to a convention, or the reverse).
-
-Its `project` argument scopes the memories it may reference: a project slug (that
-project plus globals), `global` for globals only, or `all` for every project on
-the machine. Omit it and the scope resolves the way every other read does - from
-the session - rather than quietly widening to everything. A slug that is not a
-project is an error, not an empty result.
-
 ## Splits are a different thing
 
 Moving a memory into a project that does not exist yet is not a reproject - it is
-a split. `gardener_propose` files one the agent planned itself (its `split`
-operation: the children, the shared parent, and where each memory goes), and
-`gardener_split` plans one from a sentence. Splitting one project into new children
-creates those projects and a shared parent, so it is planned as a unit rather
-than as a pile of individual moves.
+a split, and `gardener_propose` files it as one operation, `split`: the children,
+the shared parent, and where each memory goes. Splitting one project into new
+children creates those projects and a shared parent, so it is planned as a unit
+rather than as a pile of individual moves.
 
 ## usage_summary
 
@@ -19175,26 +19161,6 @@ List pending gardener proposals (merge/consolidate duplicate memories, archive s
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `kind` | string | no | filter by proposal kind (default: all pending). One of: `merge`, `archive`, `digest`, `consolidate`, `reproject`, `split`, `abandon_plan`, `memory_wanted`, `tool_error`, `rekind`, `ship_plan`, `relocate`, `merge_plans`, `stale_task`, `settle_plan`, `add_trigger`. |
-| `session` | string | no | the session to act as: the name session_start returned, the cc/&lt;id&gt; or cx/&lt;id&gt; on your briefing's 'Seam session' line, or a session ULID. It scopes and credits this call. Defaults to this connection's session; pass it on every call when session_start reports the connection as stateless |
-
-## gardener_request {#gardener_request}
-
-The natural-language entry point for REORGANIZING memory. Describe the change in plain language and it returns reviewable pending proposals -- fold duplicates together ("these two memories are duplicates -- keep the newer"), retire stale memories ("archive anything about the old port 8080"), synthesize several into one ("combine the three auth-flow notes"), move a mis-filed memory to another EXISTING project ("the iOS DFU memory belongs in example-ios"), or reclassify a memory's kind ("the wordmark memory is a convention, not a constraint"). Use this whenever the user describes how they want their knowledge organized; if the intended change is ambiguous, ask them a clarifying question first. It NEVER mutates memories: it only creates pending proposals -- review with gardener_proposals, resolve with gardener_apply. If the request is to split one project into NEW child projects, it recognizes that and returns guidance (splitSource) pointing you at gardener_split instead. Needs an LLM chat client.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `request` | string | **yes** | the reorganization request in plain language |
-| `project` | string | no | scope candidate memories: a project slug (its memories + globals), "global" for globals only, or "all" for every project on the machine. Omit to use the session's project. |
-| `session` | string | no | the session to act as: the name session_start returned, the cc/&lt;id&gt; or cx/&lt;id&gt; on your briefing's 'Seam session' line, or a session ULID. It scopes and credits this call. Defaults to this connection's session; pass it on every call when session_start reports the connection as stateless |
-
-## gardener_split {#gardener_split}
-
-Plan a project SPLIT: divide one existing project into two or more NEW child projects, keeping cross-platform memories in a shared parent (e.g. split example-app into example-ios + example-android with shared example-mobile-apps). Use this when the user wants to break one project into several -- gardener_request points you here (via splitSource) when it detects that intent. It NEVER creates a project or moves a memory: it only creates reviewable pending proposals -- one 'split' setup proposal plus one 'reproject' per memory, all under plan 'split-&lt;source&gt;'. Review with gardener_proposals, then apply each with gardener_apply (or retarget a memory first in the console). Needs an LLM chat client and a known source project slug (see project_list).
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `source` | string | **yes** | the project slug to split (its own memories are classified into the children/shared parent) |
-| `instruction` | string | no | optional guidance: which children, what stays shared |
 | `session` | string | no | the session to act as: the name session_start returned, the cc/&lt;id&gt; or cx/&lt;id&gt; on your briefing's 'Seam session' line, or a session ULID. It scopes and credits this call. Defaults to this connection's session; pass it on every call when session_start reports the connection as stateless |
 
 ## gardener_propose {#gardener_propose}
@@ -26383,8 +26349,6 @@ nothing, and their rows say so.
 | Begin a proposed tasks' passkey ceremony | `POST /console/tasks/approve/begin` | Only under peer_auth, from a signed-in browser, with family fences on: the selection and its hashes as above. Returns a WebAuthn challenge that is the batch's hash (`store.TaskApprovalBatchHash` over each task's id and hash), bound to that selection for five minutes. Writes nothing. Refused from an agent's process and from a paired device. |
 | Approve proposed tasks with your passkey | `POST /console/tasks/approve/finish` | Verifies the assertion for that ceremony over the same selection and batch hash, records the passkey's use, then approves as the confirm route does, with `proof: passkey` and the passkey's credential in each `task.approved` event. A batch whose tasks moved since the begin is refused (409) with a fresh preview. |
 | Star / unstar an entity | `POST /console/favorites/{kind}/{id}` | Toggles the same starred flag the `favorite_set` MCP tool sets: a starred memory pins into briefings and gets a post-fusion recall boost. For memories and notes the star lives in frontmatter; it never bumps `updated`. A plan's star is its narrative note's, in the project `?project=` names (`global` for the global scope); without it, the slug's earliest note in any project. |
-| Ask the gardener for proposals | `POST /console/gardener/request` | Interprets a natural-language maintenance request into **pending proposals**. It never mutates a memory. Refused since no chat model runs: an agent files the change with `gardener_propose`. |
-| Plan a project split | `POST /console/gardener/split` | Interprets a split request into a plan batch of **pending proposals** (one split setup plus one reproject per memory). Also never mutates a memory. Refused, as above. |
 | Apply one proposal | `POST /console/gardener/{id}/apply` | Carries out that proposal's effect. The answer names the proposal, and where the decision can be taken back the toast offers **Undo** for eight seconds (the same holds for dismiss and hide). While agents may not apply proposals (Settings, Gardener), this and every other Gardener decision - dismiss, hide, unhide, retarget, undo, dismissing a group, applying a plan - refuse (403) a request from an agent's process on the peer_auth socket and one from a paired device; your browser, your own terminal and the bearer key keep working. |
 | Dismiss a proposal | `POST /console/gardener/{id}/dismiss` | Drops it without acting. The pattern is raised again if new evidence for it arrives after the decision. |
 | Hide a proposal forever | `POST /console/gardener/{id}/hide` | Drops it without acting and blocks the pattern permanently - no recurrence re-raises it. Listed under **Hidden forever**. |

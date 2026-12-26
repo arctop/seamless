@@ -6,8 +6,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -22,46 +22,11 @@ import (
 	"github.com/arctop/seamless/internal/events"
 	"github.com/arctop/seamless/internal/files"
 	"github.com/arctop/seamless/internal/gardener"
-	"github.com/arctop/seamless/internal/llm"
 	mcpserver "github.com/arctop/seamless/internal/mcp"
 	"github.com/arctop/seamless/internal/retrieve"
 	"github.com/arctop/seamless/internal/store"
 	"github.com/arctop/seamless/internal/store/storetest"
 )
-
-// gpChat stands in for the chat model behind gardener_request and
-// gardener_split. Its answer names memories as "@name"; like the model it
-// reads the numbered candidate list out of the prompt and answers with each
-// memory's [N].
-type gpChat struct{ answer string }
-
-var gpCandidate = regexp.MustCompile(`(?m)^\[(\d+)\] (\S+) \(`)
-
-func (c gpChat) Model() string { return "example-chat" }
-
-func (c gpChat) Complete(_ context.Context, _, user string) (string, error) {
-	out := c.answer
-	for _, m := range gpCandidate.FindAllStringSubmatch(user, -1) {
-		out = strings.ReplaceAll(out, `"@`+m[2]+`"`, m[1])
-	}
-	if strings.Contains(out, `"@`) {
-		return "", fmt.Errorf("the prompt lists no candidate for a memory the answer names: %s", out)
-	}
-	return out, nil
-}
-
-var _ llm.Chat = gpChat{}
-
-// gpServer is the shared MCP fixture; with an answer, its gardener has a chat
-// client that gives it, and without one it has none.
-func gpServer(t *testing.T, answer string) (string, *sql.DB) {
-	t.Helper()
-	return newServerCfg(t, func(c *mcpserver.Config) {
-		if answer != "" {
-			c.Gardener = gardener.New(c.DB, c.Files, nil, gpChat{answer: answer}, c.Events, gardener.Config{}, nil)
-		}
-	})
-}
 
 // gpMem is one memory a scenario seeds: its name and its project ("" is the
 // global scope).
@@ -93,7 +58,7 @@ func gpSeed(t *testing.T, ctx context.Context, cli *mcpclient.Client, mems ...gp
 }
 
 // gpQueue is every pending proposal as kind and payload, with each memory id
-// written as its name, so the queues of two stores compare. strip names the
+// written as its name, so a queue compares with the stored one. strip names the
 // payload fields the comparison leaves out.
 func gpQueue(t *testing.T, ctx context.Context, db *sql.DB, ids map[string]string, strip ...string) map[string]string {
 	t.Helper()
@@ -119,16 +84,42 @@ func gpQueue(t *testing.T, ctx context.Context, db *sql.DB, ids map[string]strin
 	return out
 }
 
-// The scenarios of the two old tools' own tests (internal/gardener's
-// request_test.go and split_test.go): the memories, the model's answer, the
-// old tool call, and the same change as gardener_propose operations.
+// gpStored is the queue gardener_request and gardener_split stored for a
+// scenario (internal/gardener's record of the last build that had both), in
+// gpQueue's form: each memory id written as its name. That record's fixture
+// numbers its memories, so ids name them by position.
+func gpStored(t *testing.T, scenario string, mems []gpMem) map[string]string {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join("..", "gardener", "testdata", "stored_request_proposals.json"))
+	require.NoError(t, err)
+	named := func(text string) string {
+		for i, m := range mems {
+			text = strings.ReplaceAll(text, fmt.Sprintf("01JTESTMEM%016d", i+1), "<"+m.name+">")
+		}
+		return text
+	}
+	var all map[string][]map[string]any
+	require.NoError(t, json.Unmarshal(raw, &all))
+	require.NotEmpty(t, all[scenario], scenario)
+	out := map[string]string{}
+	for _, p := range all[scenario] {
+		payload := p["payload"].(map[string]any)
+		// A consolidated body's model was the chat client's there; it is the
+		// calling session's here (this fixture's session records none).
+		delete(payload, "model")
+		line, err := json.Marshal(p)
+		require.NoError(t, err)
+		out[p["kind"].(string)+" "+named(payload["key"].(string))] = named(string(line))
+	}
+	return out
+}
+
+// gpScenarios are the changes those stored proposals ask for, as
+// gardener_propose operations over the same memories.
 func gpScenarios() []struct {
 	name     string
 	mems     []gpMem
 	projects []string
-	answer   string
-	oldTool  string
-	oldArgs  map[string]any
 	// propose builds the gardener_propose arguments from the seeded ids.
 	propose func(ids map[string]string) map[string]any
 } {
@@ -136,20 +127,14 @@ func gpScenarios() []struct {
 		name     string
 		mems     []gpMem
 		projects []string
-		answer   string
-		oldTool  string
-		oldArgs  map[string]any
 		propose  func(ids map[string]string) map[string]any
 	}
 	three := []gpMem{{name: "keep-me"}, {name: "drop-me"}, {name: "stale-thing", kind: "reference"}}
 	return []scenario{
 		{
-			name:     "TestRequest_ReprojectMovesToExistingProject",
+			name:     "a move",
 			mems:     []gpMem{{name: "ios-dfu", project: "example-app", kind: "runbook"}},
 			projects: []string{"example-ios"},
-			answer:   `{"ops":[{"op":"reproject","target":"@ios-dfu","to":"example-ios","reason":"iOS-specific"}]}`,
-			oldTool:  "gardener_request",
-			oldArgs:  map[string]any{"request": "the ios-dfu memory belongs in example-ios", "project": "all"},
 			propose: func(ids map[string]string) map[string]any {
 				return map[string]any{"request": "the ios-dfu memory belongs in example-ios", "ops": []any{
 					map[string]any{"op": "reproject", "target": ids["ios-dfu"], "to": "example-ios", "reason": "iOS-specific"},
@@ -157,23 +142,17 @@ func gpScenarios() []struct {
 			},
 		},
 		{
-			name:    "TestRequest_RekindReclassifiesKind",
-			mems:    []gpMem{{name: "wordmark-rule", project: "example-site", kind: "constraint"}},
-			answer:  `{"ops":[{"op":"rekind","target":"@wordmark-rule","kind":"convention","reason":"project-local branding fact"}]}`,
-			oldTool: "gardener_request",
-			oldArgs: map[string]any{"request": "the wordmark memory is a convention, not a constraint", "project": "all"},
+			name: "a rekind",
+			mems: []gpMem{{name: "wordmark-rule", project: "seamless", kind: "constraint"}},
 			propose: func(map[string]string) map[string]any {
 				// By name, looked up in the project the call names.
-				return map[string]any{"request": "the wordmark memory is a convention, not a constraint", "project": "example-site",
+				return map[string]any{"request": "the wordmark memory is a convention, not a constraint", "project": "seamless",
 					"ops": []any{map[string]any{"op": "rekind", "target": "wordmark-rule", "kind": "convention", "reason": "project-local branding fact"}}}
 			},
 		},
 		{
-			name:    "TestRequest_CreatesMergeAndArchive",
-			mems:    three,
-			answer:  `{"ops":[{"op":"merge","keep":"@keep-me","drop":"@drop-me"},{"op":"archive","target":"@stale-thing","reason":"obsolete"}]}`,
-			oldTool: "gardener_request",
-			oldArgs: map[string]any{"request": "keep-me and drop-me are duplicates; retire stale-thing", "project": "all"},
+			name: "a merge and an archive",
+			mems: three,
 			propose: func(ids map[string]string) map[string]any {
 				// Global memories by name: the session's project misses, the
 				// global scope answers.
@@ -184,12 +163,8 @@ func gpScenarios() []struct {
 			},
 		},
 		{
-			name: "TestRequest_CreatesConsolidate",
+			name: "a consolidate",
 			mems: three,
-			answer: `{"ops":[{"op":"consolidate","name":"unified","kind":"runbook","description":"one flow","body":"# Unified\ncombined",` +
-				`"sources":["@keep-me","@drop-me","@stale-thing"]}]}`,
-			oldTool: "gardener_request",
-			oldArgs: map[string]any{"request": "the three memories are really one -- consolidate them", "project": "all"},
 			propose: func(ids map[string]string) map[string]any {
 				return map[string]any{"request": "the three memories are really one -- consolidate them", "ops": []any{
 					map[string]any{"op": "consolidate", "name": "unified", "kind": "runbook", "description": "one flow",
@@ -198,16 +173,9 @@ func gpScenarios() []struct {
 			},
 		},
 		{
-			name: "TestSplit_CreatesSetupAndReprojects",
+			name: "a split",
 			mems: []gpMem{{name: "ios-thing", project: "example-app"}, {name: "android-thing", project: "example-app"},
 				{name: "shared-thing", project: "example-app", kind: "reference"}},
-			answer: `{"children":[{"slug":"example-ios","label":"Example iOS"},{"slug":"example-android","label":"Example Android"}],` +
-				`"shared":{"slug":"example-mobile-apps","label":"Example Mobile"},` +
-				`"assignments":[{"memory":"@ios-thing","to":"example-ios","rationale":"iOS"},` +
-				`{"memory":"@android-thing","to":"example-android","rationale":"Android"},` +
-				`{"memory":"@shared-thing","to":"example-mobile-apps","rationale":"shared"}]}`,
-			oldTool: "gardener_split",
-			oldArgs: map[string]any{"source": "example-app", "instruction": "split into ios and android, keep cross-platform shared"},
 			propose: func(ids map[string]string) map[string]any {
 				// Assignments by name are memories of the source, whatever
 				// project the session is in.
@@ -227,42 +195,25 @@ func gpScenarios() []struct {
 	}
 }
 
-// An agent files, through gardener_propose and with no chat provider, the
-// proposals gardener_request and gardener_split file from a model's answer:
-// the same kinds, keys and payloads. What its proposals add is who filed
-// them: the calling session, by name.
-func TestGardenerPropose_FilesWhatTheOldToolsFile(t *testing.T) {
+// An agent files, through gardener_propose, the proposals gardener_request and
+// gardener_split stored: the same kinds, keys and payloads. What its
+// proposals add is who filed them: the calling session, by name.
+func TestGardenerPropose_FilesTheStoredShapes(t *testing.T) {
 	ctx := context.Background()
 	for _, tc := range gpScenarios() {
 		t.Run(tc.name, func(t *testing.T) {
-			start := func(url string) (*mcpclient.Client, map[string]string, string) {
-				cli := dialClient(t, ctx, url, testKey)
-				sess := callJSON(t, ctx, cli, "session_start", map[string]any{"cwd": "/work/demo"})
-				for _, slug := range tc.projects {
-					callJSON(t, ctx, cli, "project_create", map[string]any{"name": slug, "slug": slug})
-				}
-				return cli, gpSeed(t, ctx, cli, tc.mems...), sess["name"].(string)
+			url, db := newServer(t)
+			cli := dialClient(t, ctx, url, testKey)
+			session := callJSON(t, ctx, cli, "session_start", map[string]any{"cwd": "/work/demo"})["name"].(string)
+			for _, slug := range tc.projects {
+				callJSON(t, ctx, cli, "project_create", map[string]any{"name": slug, "slug": slug})
 			}
+			ids := gpSeed(t, ctx, cli, tc.mems...)
 
-			oldURL, oldDB := gpServer(t, tc.answer)
-			oldCli, oldIDs, _ := start(oldURL)
-			old := callJSON(t, ctx, oldCli, tc.oldTool, tc.oldArgs)
-			require.Empty(t, old["skipped"], "the model's answer was taken whole")
-			// A consolidated body's model is the chat client's there, and the
-			// calling session's here (this fixture's session records none).
-			want := gpQueue(t, ctx, oldDB, oldIDs, "model")
-			require.NotEmpty(t, want)
-
-			url, db := gpServer(t, "")
-			cli, ids, session := start(url)
-			isErr, text := callErr(t, ctx, cli, tc.oldTool, tc.oldArgs)
-			require.True(t, isErr, "this server has no chat provider: the old tool cannot answer")
-			require.Contains(t, text, "gardener_propose", "the refusal names the tool that files it")
-
+			want := gpStored(t, tc.name, tc.mems)
 			res := callJSON(t, ctx, cli, "gardener_propose", tc.propose(ids))
 			require.Empty(t, res["skipped"])
-			require.Equal(t, old["total"], res["total"])
-			require.Equal(t, old["byKind"], res["byKind"])
+			require.EqualValues(t, len(want), res["total"])
 
 			for _, p := range mustPendingProposals(t, ctx, db) {
 				require.Equal(t, session, p.Payload[gardener.PayloadProposedBy], "%s names the session that filed it", p.Kind)
@@ -360,7 +311,7 @@ func TestGardenerPropose_TheDescriptionsExample(t *testing.T) {
 }
 
 // The owner's switch stops agents resolving proposals, never filing them:
-// gardener_propose only proposes, so it stays open, as the request tools do.
+// gardener_propose only proposes, so it stays open.
 func TestGardenerPropose_StaysOpenWhileAgentsMayNotApply(t *testing.T) {
 	f := newGPFixture(t)
 	ctx := f.ctx
@@ -631,8 +582,8 @@ func TestGardenerPropose_Fences(t *testing.T) {
 	require.Len(t, proposalIDs(t, callJSON(t, ctx, legal, "gardener_proposals", nil)), 1)
 	require.Len(t, proposalIDs(t, callJSON(t, ctx, vault, "gardener_proposals", nil)), 1)
 
-	// Into a confidential project a memory may be moved from outside, as
-	// gardener_request allows: that is how knowledge gets behind the fence.
+	// Into a confidential project a memory may be moved from outside: that is
+	// how knowledge gets behind the fence.
 	// The session that filed it does not read the proposal back.
 	res = callJSON(t, ctx, outside, "gardener_propose", map[string]any{"ops": []any{
 		map[string]any{"op": "reproject", "target": "open-other", "to": "example-legal", "reason": "it is the legal team's"}}})
@@ -705,7 +656,7 @@ func gpStampRig(t *testing.T) *stampRig {
 	r.grants = approval.NewGrants(approval.GrantsConfig{DB: db, Events: rec, LeaseCap: 8 * time.Hour, Now: clock})
 	ts := httptest.NewServer(mcpserver.New(mcpserver.Config{
 		DB: db, Files: mgr, Retrieve: ret, Events: rec, APIKey: testKey, Now: clock,
-		Gardener: gardener.New(db, mgr, nil, nil, rec, gardener.Config{}, nil),
+		Gardener: gardener.New(db, mgr, nil, rec, gardener.Config{}, nil),
 		Grants:   r.grants, IsolationRequests: true,
 	}).Handler())
 	t.Cleanup(ts.Close)

@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
@@ -62,41 +61,6 @@ func TestRestricted_CapturedNoteLabeled(t *testing.T) {
 		require.NoError(t, err)
 		require.Empty(t, n.Account)
 	}
-}
-
-// gardener_request's handler refuses a restricted account first; the scope
-// resolver behind it still holds the account's reach on its own: a project it
-// may not reach (or that does not exist) is refused with one text, and the
-// whole-machine token stays a token (the candidate scan then filters by the
-// same reach, store.CanRead).
-func TestRestricted_GardenerRequestScope(t *testing.T) {
-	ctx := context.Background()
-	db, err := storetest.OpenFresh(t, filepath.Join(t.TempDir(), "seam.db"))
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = db.Close() })
-	for _, slug := range []string{"example-open", "example-conf"} {
-		_, err := store.EnsureProject(ctx, db, slug, slug)
-		require.NoError(t, err)
-	}
-	require.NoError(t, store.SetProjectIsolation(ctx, db, "example-conf", core.IsolationConfidential))
-	s := New(Config{DB: db, APIKey: "test-key"})
-	agent, _ := kaViews(t)
-
-	got, err := s.gardenerRequestScope(agent, "example-open")
-	require.NoError(t, err)
-	require.Equal(t, "example-open", got.Project)
-	var texts []string
-	for _, slug := range []string{"example-conf", "example-missing"} {
-		_, err := s.gardenerRequestScope(agent, slug)
-		require.Error(t, err)
-		texts = append(texts, err.Error())
-	}
-	require.Contains(t, texts[0], "is not reachable from account _example_agent")
-	require.Equal(t, texts[0], strings.ReplaceAll(texts[1], "example-missing", "example-conf"),
-		"a closed project and a missing one are refused with one text")
-	all, err := s.gardenerRequestScope(agent, "all")
-	require.NoError(t, err)
-	require.True(t, all.AllProjects)
 }
 
 // A restricted account's supersede that meets a briefing-injected target

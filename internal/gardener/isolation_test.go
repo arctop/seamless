@@ -67,7 +67,7 @@ func TestProposeMerges_SkipsPairsSpanningAnIsolatedProject(t *testing.T) {
 	isolate(t, db, "conf", core.IsolationConfidential)
 	isolate(t, db, "vault", core.IsolationSealed)
 
-	g := New(db, mgr, fakeEmbedder{}, nil, events.NewRecorder(db),
+	g := New(db, mgr, fakeEmbedder{}, events.NewRecorder(db),
 		Config{DedupThreshold: 0.88}, slog.Default())
 
 	created, err := g.proposeMerges(ctx, seenKeys{})
@@ -86,149 +86,26 @@ func TestProposeMerges_SkipsPairsSpanningAnIsolatedProject(t *testing.T) {
 	require.Equal(t, []string{"conf-a|conf-b", "open-a|open-b"}, pairs)
 }
 
-// The all-projects scan runs unbound, so it reads as the global scope: fenced
-// projects drop out of it entirely. A scan bound to a project reads as that
-// project, which is what drops the globals for a sealed one.
-func TestRequestCandidates_IsolationFence(t *testing.T) {
-	ctx, db, mgr, g := newReorgGardener(t, "")
-	now := time.Now().UTC()
-	writeMem(t, mgr, "a-global", "", "1", core.KindReference, now, "global body")
-	writeMem(t, mgr, "in-alpha", "alpha", "1", core.KindReference, now, "alpha body")
-	writeMem(t, mgr, "in-conf", "conf", "1", core.KindReference, now, "confidential body")
-	writeMem(t, mgr, "in-vault", "vault", "1", core.KindReference, now, "sealed body")
-
-	isolate(t, db, "conf", core.IsolationConfidential)
-	isolate(t, db, "vault", core.IsolationSealed)
-
-	names := func(mems []core.Memory) []string {
-		out := make([]string, 0, len(mems))
-		for _, m := range mems {
-			out = append(out, m.Name)
-		}
-		slices.Sort(out)
-		return out
-	}
-
-	for _, tc := range []struct {
-		name  string
-		scope RequestScope
-		want  []string
-	}{
-		{
-			"all projects excludes every fenced project",
-			RequestScope{AllProjects: true},
-			[]string{"a-global", "in-alpha"},
-		},
-		{
-			"a confidential scope still reads its own plus the globals",
-			RequestScope{Project: "conf"},
-			[]string{"a-global", "in-conf"},
-		},
-		{
-			"a sealed scope reads only itself",
-			RequestScope{Project: "vault"},
-			[]string{"in-vault"},
-		},
-		{
-			"an open scope is unaffected",
-			RequestScope{Project: "alpha"},
-			[]string{"a-global", "in-alpha"},
-		},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			mems, err := g.requestCandidates(ctx, tc.scope)
-			require.NoError(t, err)
-			require.Equal(t, tc.want, names(mems))
-		})
-	}
-}
-
-// The destination half of the fence: what a request may propose moving a memory
-// INTO. Inbound to a confidential project is allowed (relocating knowledge into
-// the fence is how it gets there); a sealed project admits nothing, and a pass
-// running as a fenced project may write nowhere but itself.
-func TestWritableProjects_IsolationFence(t *testing.T) {
-	ctx, db, _, g := newReorgGardener(t, "")
-	for _, slug := range []string{"alpha", "conf", "vault"} {
-		_, err := store.EnsureProject(ctx, db, slug, slug)
-		require.NoError(t, err)
-	}
-	isolate(t, db, "conf", core.IsolationConfidential)
-	isolate(t, db, "vault", core.IsolationSealed)
-
-	projects, err := store.ListProjects(ctx, db)
-	require.NoError(t, err)
-
-	slugs := func(ps []core.Project) []string {
-		out := make([]string, 0, len(ps))
-		for _, p := range ps {
-			out = append(out, p.Slug)
-		}
-		slices.Sort(out)
-		return out
-	}
-
-	for _, tc := range []struct {
-		name  string
-		scope RequestScope
-		want  []string
-	}{
-		{"unbound: everything but the sealed project", RequestScope{AllProjects: true}, []string{"alpha", "conf"}},
-		{"open scope: same", RequestScope{Project: "alpha"}, []string{"alpha", "conf"}},
-		{"confidential scope writes only itself", RequestScope{Project: "conf"}, []string{"conf"}},
-		{"sealed scope writes only itself", RequestScope{Project: "vault"}, []string{"vault"}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			got, err := g.writableProjects(ctx, tc.scope, projects)
-			require.NoError(t, err)
-			require.Equal(t, tc.want, slugs(got))
-		})
-	}
-}
-
-// End to end through Request: the fenced memory is the newest, so without the
-// fence it would be candidate [1] and the archive would land on it.
-func TestRequest_AllProjectsNeverProposesAgainstAFencedMemory(t *testing.T) {
-	ctx, db, mgr, g := newReorgGardener(t, `{"ops":[{"op":"archive","target":1,"reason":"obsolete"}]}`)
-	now := time.Now().UTC()
-	writeMem(t, mgr, "secret-thing", "conf", "1", core.KindGotcha, now, "fenced body")
-	writeMem(t, mgr, "public-thing", "alpha", "2", core.KindGotcha, now.Add(-time.Hour), "open body")
-	isolate(t, db, "conf", core.IsolationConfidential)
-
-	res, err := g.Request(ctx, "clean up what is obsolete", RequestScope{AllProjects: true})
-	require.NoError(t, err)
-	require.Equal(t, 1, res.Total)
-
-	archives, err := store.PendingProposals(ctx, db, store.ProposalArchive)
-	require.NoError(t, err)
-	require.Len(t, archives, 1)
-	require.Equal(t, "public-thing", archives[0].Payload["name"],
-		"the fenced memory was never a candidate")
-}
-
 // A split relocates the source's memories into new projects and leaves it with
-// children, so an isolated source is refused outright rather than partly planned.
+// children, so an isolated source is refused outright rather than partly filed.
 func TestSplit_RefusesAnIsolatedSource(t *testing.T) {
 	for _, state := range []core.Isolation{core.IsolationConfidential, core.IsolationSealed} {
 		t.Run(string(state), func(t *testing.T) {
-			ctx, db, g := newSplitGardener(t, splitJSON)
+			ctx, db, _, g := poAll(t)
 			isolate(t, db, "example-app", state)
 
-			_, err := g.Split(ctx, "example-app", "split into ios and android")
+			_, err := g.ProposeOps(ctx, OpsInput{Ops: []Op{poSplit()}})
 			require.ErrorIs(t, err, ErrIsolatedProject)
 			require.Contains(t, err.Error(), string(state))
-
-			all, err := store.PendingProposals(ctx, db, "")
-			require.NoError(t, err)
-			require.Empty(t, all, "a refused split plans nothing")
+			require.Empty(t, poProposals(t, ctx, db), "a refused split files nothing")
 		})
 	}
 
 	// The same source splits fine once it is open again.
-	ctx, db, g := newSplitGardener(t, splitJSON)
+	ctx, db, _, g := poAll(t)
 	isolate(t, db, "example-app", core.IsolationConfidential)
 	require.NoError(t, store.SetProjectIsolation(ctx, db, "example-app", core.IsolationOpen))
-	res, err := g.Split(ctx, "example-app", "split into ios and android")
+	res, err := g.ProposeOps(ctx, OpsInput{Ops: []Op{poSplit()}})
 	require.NoError(t, err)
 	require.Equal(t, 4, res.Total)
 }

@@ -16,24 +16,20 @@ import (
 )
 
 // Seamless runs no chat model. The Gardener screen therefore has no box to
-// ask for a cleanup in words, with a chat client behind the gardener or
-// without one, and nothing on it names a chat model.
-func TestNochatGardener_NoComposerWhateverTheGardenerHolds(t *testing.T) {
-	_, _, withChat := newConsoleWithChat(t, `{"ops":[]}`)
+// ask for a cleanup in words, and nothing on it names a chat model.
+func TestNochatGardener_NoComposer(t *testing.T) {
 	f := gtConsole(t)
 	gtQueue(t, f)
-	for name, mux := range map[string]*http.ServeMux{"a chat client": withChat, "no chat client": f.mux} {
-		for _, path := range []string{"/console/gardener", "/console/gardener?split=split+the+app"} {
-			page := getPeek(t, mux, path).Body.String()
-			for _, gone := range []string{
-				"gardener-composer", "gardener-ask", "gardener-request-card", "gardener-split-controls",
-				`action="/console/gardener/request"`, `action="/console/gardener/split"`,
-				"Ask for a cleanup", "data-request-example", "chat model",
-			} {
-				require.NotContains(t, page, gone, "%s, %s", name, path)
-			}
-			require.Contains(t, page, `class="gardener-tools"`, "%s, %s: the contract line stays", name, path)
+	for _, path := range []string{"/console/gardener", "/console/gardener?split=split+the+app"} {
+		page := getPeek(t, f.mux, path).Body.String()
+		for _, gone := range []string{
+			"gardener-composer", "gardener-ask", "gardener-request-card", "gardener-split-controls",
+			`action="/console/gardener/request"`, `action="/console/gardener/split"`,
+			"Ask for a cleanup", "data-request-example", "chat model",
+		} {
+			require.NotContains(t, page, gone, path)
 		}
+		require.Contains(t, page, `class="gardener-tools"`, "%s: the contract line stays", path)
 	}
 }
 
@@ -109,24 +105,27 @@ func TestNochatGardener_StatusLineNamesOnlyWhatTheOwnerCanFix(t *testing.T) {
 	}
 }
 
-// The old routes stay registered until gardener_request and gardener_split
-// go. With no chat client, which is every daemon, a hand-made POST is refused
-// in words that name gardener_propose, and files nothing.
-func TestNochatGardener_OldRoutesRefuseAndFileNothing(t *testing.T) {
+// The routes that asked for proposals in words went with gardener_request and
+// gardener_split: a page an earlier release drew posts to nothing, and files
+// nothing. The page model lost what fed that page's box.
+func TestNochatGardener_OldRoutesAreGone(t *testing.T) {
 	f := gtConsole(t)
 	gtMemory(t, f, "example-ops", "nochat-a", "body a", "", time.Now().UTC())
 	for path, form := range map[string]string{
 		"/console/gardener/request": "request=archive+nochat-a&project=",
 		"/console/gardener/split":   "source=example-ops&instruction=by+platform",
 	} {
-		param, msg := gdFlash(t, postForm(f.mux, path, form))
-		require.Equal(t, "error", param, path)
-		require.Contains(t, msg, "gardener_propose", path)
-		require.Contains(t, msg, "no chat model", path)
+		require.Equal(t, http.StatusMethodNotAllowed, postForm(f.mux, path, form).Code, path)
 	}
 	pending, err := store.PendingProposals(f.ctx, f.db, "")
 	require.NoError(t, err)
 	require.Empty(t, pending)
+
+	var model map[string]any
+	require.NoError(t, json.Unmarshal(getPeek(t, f.mux, "/console/gardener?split=split+the+app&format=json").Body.Bytes(), &model))
+	require.Contains(t, model, "pendingCount")
+	require.NotContains(t, model, "canRequest")
+	require.NotContains(t, model, "splitReq")
 }
 
 // A proposal an agent filed through gardener_propose carries proposed_by.

@@ -1,6 +1,6 @@
 # Lab, gardener & usage
 
-> Research trials, the gardener (propose-only unless you opt in), the usage summary, and favorites - the ten tools for keeping the store honest.
+> Research trials, the gardener (propose-only unless you opt in), the usage summary, and favorites - the eight tools for keeping the store honest.
 
 ## The research lab
 
@@ -104,27 +104,13 @@ project's own rule. Every operation but `split` takes an optional `reason`, one
 line for you to read on the proposal, and `request` says in one line what the
 whole call is for.
 
-`gardener_request` takes a request in natural language ("fold the two console
-theme memories together") and turns it into the same reviewable proposals. It can
-also **reproject** a memory filed under the wrong project - moving it to a
-different project that already exists - and **rekind** a memory filed under the
-wrong kind, reclassifying it in place (most often demoting a project-local
-constraint to a convention, or the reverse).
-
-Its `project` argument scopes the memories it may reference: a project slug (that
-project plus globals), `global` for globals only, or `all` for every project on
-the machine. Omit it and the scope resolves the way every other read does - from
-the session - rather than quietly widening to everything. A slug that is not a
-project is an error, not an empty result.
-
 ## Splits are a different thing
 
 Moving a memory into a project that does not exist yet is not a reproject - it is
-a split. `gardener_propose` files one the agent planned itself (its `split`
-operation: the children, the shared parent, and where each memory goes), and
-`gardener_split` plans one from a sentence. Splitting one project into new children
-creates those projects and a shared parent, so it is planned as a unit rather
-than as a pile of individual moves.
+a split, and `gardener_propose` files it as one operation, `split`: the children,
+the shared parent, and where each memory goes. Splitting one project into new
+children creates those projects and a shared parent, so it is planned as a unit
+rather than as a pile of individual moves.
 
 ## usage_summary
 
@@ -212,26 +198,6 @@ List pending gardener proposals (merge/consolidate duplicate memories, archive s
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `kind` | string | no | filter by proposal kind (default: all pending). One of: `merge`, `archive`, `digest`, `consolidate`, `reproject`, `split`, `abandon_plan`, `memory_wanted`, `tool_error`, `rekind`, `ship_plan`, `relocate`, `merge_plans`, `stale_task`, `settle_plan`, `add_trigger`. |
-| `session` | string | no | the session to act as: the name session_start returned, the cc/&lt;id&gt; or cx/&lt;id&gt; on your briefing's 'Seam session' line, or a session ULID. It scopes and credits this call. Defaults to this connection's session; pass it on every call when session_start reports the connection as stateless |
-
-## gardener_request {#gardener_request}
-
-The natural-language entry point for REORGANIZING memory. Describe the change in plain language and it returns reviewable pending proposals -- fold duplicates together ("these two memories are duplicates -- keep the newer"), retire stale memories ("archive anything about the old port 8080"), synthesize several into one ("combine the three auth-flow notes"), move a mis-filed memory to another EXISTING project ("the iOS DFU memory belongs in example-ios"), or reclassify a memory's kind ("the wordmark memory is a convention, not a constraint"). Use this whenever the user describes how they want their knowledge organized; if the intended change is ambiguous, ask them a clarifying question first. It NEVER mutates memories: it only creates pending proposals -- review with gardener_proposals, resolve with gardener_apply. If the request is to split one project into NEW child projects, it recognizes that and returns guidance (splitSource) pointing you at gardener_split instead. Needs an LLM chat client.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `request` | string | **yes** | the reorganization request in plain language |
-| `project` | string | no | scope candidate memories: a project slug (its memories + globals), "global" for globals only, or "all" for every project on the machine. Omit to use the session's project. |
-| `session` | string | no | the session to act as: the name session_start returned, the cc/&lt;id&gt; or cx/&lt;id&gt; on your briefing's 'Seam session' line, or a session ULID. It scopes and credits this call. Defaults to this connection's session; pass it on every call when session_start reports the connection as stateless |
-
-## gardener_split {#gardener_split}
-
-Plan a project SPLIT: divide one existing project into two or more NEW child projects, keeping cross-platform memories in a shared parent (e.g. split example-app into example-ios + example-android with shared example-mobile-apps). Use this when the user wants to break one project into several -- gardener_request points you here (via splitSource) when it detects that intent. It NEVER creates a project or moves a memory: it only creates reviewable pending proposals -- one 'split' setup proposal plus one 'reproject' per memory, all under plan 'split-&lt;source&gt;'. Review with gardener_proposals, then apply each with gardener_apply (or retarget a memory first in the console). Needs an LLM chat client and a known source project slug (see project_list).
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `source` | string | **yes** | the project slug to split (its own memories are classified into the children/shared parent) |
-| `instruction` | string | no | optional guidance: which children, what stays shared |
 | `session` | string | no | the session to act as: the name session_start returned, the cc/&lt;id&gt; or cx/&lt;id&gt; on your briefing's 'Seam session' line, or a session ULID. It scopes and credits this call. Defaults to this connection's session; pass it on every call when session_start reports the connection as stateless |
 
 ## gardener_propose {#gardener_propose}

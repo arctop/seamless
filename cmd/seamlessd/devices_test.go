@@ -77,7 +77,7 @@ func deviceNewDaemon(t *testing.T, peerAuth bool) *deviceDaemon {
 	ret := retrieve.New(db, nil, config.Defaults().Budgets, nil)
 	ret.SetBodyReader(mgr.Store())
 	rec := events.NewRecorder(db)
-	garden := gardener.New(db, mgr, nil, nil, rec, gardener.Config{}, nil)
+	garden := gardener.New(db, mgr, nil, rec, gardener.Config{}, nil)
 	// Under peer_auth a pairing waits for the owner; these tests approve it in
 	// the store, as the passkey ceremony's write does (internal/approval).
 	pairing := devices.New(devices.Config{DB: db, Events: rec, LocalHost: host, PeerAuth: peerAuth,
