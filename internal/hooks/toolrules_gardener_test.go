@@ -15,41 +15,28 @@ import (
 	"github.com/arctop/seamless/internal/store"
 )
 
-// triggerChat drafts one pattern, as the gardener's chat model would.
-type triggerChat struct{ out string }
-
-func (c triggerChat) Model() string { return "fake-chat" }
-func (c triggerChat) Complete(context.Context, string, string) (string, error) {
-	return c.out, nil
-}
-
-// The mishap-trigger pass end to end: a memory three mishap reports named
-// gets a warn trigger proposed; once the owner applies it, the PreToolUse hook
-// shows the memory, with the proposal's why as the trigger's message, beside a
-// Bash command the pattern matches, and stays quiet for one it does not.
+// An add_trigger proposal end to end: one that was waiting when the pass that
+// raised them went, applied by the owner, puts its trigger on the memory, and
+// the PreToolUse hook then shows the memory, with the proposal's why as the
+// trigger's message, beside a Bash command the pattern matches, and stays quiet
+// for one it does not.
 func TestPreToolUse_AGardenerTriggerWarns(t *testing.T) {
 	e := newToolRulesEnv(t, true)
 	ctx := context.Background()
 	m := e.remember(lkOps, core.KindGotcha, "no-make-install")
-	rec := events.NewRecorder(e.db)
-	for i := range 3 {
-		_, err := rec.Record(ctx, core.Event{Kind: core.EventAgentMishap, TS: time.Now().UTC().Add(-time.Duration(i+1) * time.Hour),
-			ProjectSlug: lkOps, Payload: map[string]any{
-				"description": "shell-trap: ran `make install` on the shared host", "type": "shell-trap",
-				"item_ids": []string{m.ID},
-			}})
-		require.NoError(t, err)
-	}
+	p, err := store.CreateProposal(ctx, e.db, store.ProposalAddTrigger, map[string]any{
+		"key": "add_trigger:" + m.ID, "id": m.ID, "project": lkOps, "name": m.Name,
+		"trigger": map[string]any{"tool": "Bash", "command": `\bmake\s+install\b`, "mode": "warn"},
+		"why":     "make install replaces the live daemon: run make build.",
+		"reports": []any{map[string]any{"id": "01M93REPORTNEWAAAAAAAAAAAA", "at": core.FormatTime(time.Now().UTC().Add(-time.Hour)),
+			"project": lkOps, "type": "shell-trap", "text": "shell-trap: ran `make install` on the shared host"}},
+		"report_count": 3, "window_days": 30, "surfaced": 0, "model": "example-model",
+	})
+	require.NoError(t, err)
 
-	g := gardener.New(e.db, e.mgr, nil, triggerChat{out: `{"pattern": "\\bmake\\s+install\\b", "why": "make install replaces the live daemon: run make build."}`}, rec,
-		gardener.Config{TriggerMishaps: 3, TriggerMishapDays: 30, Features: config.Features{ToolRules: true}}, slog.Default())
-	res, err := g.Propose(ctx)
-	require.NoError(t, err)
-	require.Equal(t, 1, res.Triggers)
-	ps, err := store.PendingProposals(ctx, e.db, store.ProposalAddTrigger)
-	require.NoError(t, err)
-	require.Len(t, ps, 1)
-	_, err = g.Apply(gardener.WithActor(ctx, gardener.ByOwner), ps[0].ID)
+	g := gardener.New(e.db, e.mgr, nil, nil, events.NewRecorder(e.db),
+		gardener.Config{Features: config.Features{ToolRules: true}}, slog.Default())
+	_, err = g.Apply(gardener.WithActor(ctx, gardener.ByOwner), p.ID)
 	require.NoError(t, err)
 
 	out := decision(t, e.bash("", "ops-1", "/work/ops", "sudo make install"))

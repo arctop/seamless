@@ -38,3 +38,31 @@ func retiredKeysCheck(cfg config.Config, lookupEnv func(string) (string, bool)) 
 	return check{statusInfo, "retired keys", strings.Join(named, "; ") +
 		": momentum and gamification are always on, so these switch nothing -- remove them"}, true
 }
+
+// retiredChatKeysCheck is doctor's row for the chat keys Seamless no longer
+// reads (config.RetiredChatKeys): the models and credentials of a chat client
+// it does not have, and the windows of the two gardener passes that asked one.
+// It names each key the file sets and each override in this environment, once,
+// as info: a file seeded from an older seamless.yaml.example sets most of them,
+// and nothing is wrong with the daemon. ok is false when nothing names one: no
+// row.
+func retiredChatKeysCheck(cfg config.Config, lookupEnv func(string) (string, bool)) (check, bool) {
+	var named []string
+	if keys := cfg.RetiredChatKeysSet(); len(keys) > 0 {
+		named = append(named, fmt.Sprintf("%s in %s", strings.Join(keys, ", "), cfg.SourcePath()))
+	}
+	var env []string
+	for _, k := range config.RetiredChatKeys {
+		if _, set := lookupEnv(k.Env); set {
+			env = append(env, k.Env)
+		}
+	}
+	if len(env) > 0 {
+		named = append(named, strings.Join(env, ", ")+" in the environment")
+	}
+	if len(named) == 0 {
+		return check{}, false
+	}
+	return check{statusInfo, "retired chat keys", strings.Join(named, "; ") +
+		": Seamless runs no chat model, so nothing reads these -- remove them"}, true
+}

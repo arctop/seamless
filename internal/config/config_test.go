@@ -26,7 +26,6 @@ func TestDefaults(t *testing.T) {
 	require.Equal(t, ProviderOpenAI, d.LLM.Provider)
 	require.Equal(t, "text-embedding-3-large", d.LLM.OpenAI.EmbeddingModel)
 	require.Equal(t, 3072, d.LLM.OpenAI.EmbeddingDims)
-	require.Equal(t, "https://api.anthropic.com", d.LLM.Anthropic.BaseURL)
 	require.Equal(t, 1500, d.Budgets.MaxBriefingTokens)
 	require.Equal(t, 1000, d.Budgets.RecallBudgetTokens)
 	require.Equal(t, 0, d.Budgets.ToolEventMaxChars) // 0 = unlimited
@@ -34,7 +33,6 @@ func TestDefaults(t *testing.T) {
 	require.Equal(t, 60, d.Gardener.IntervalMinutes)
 	require.Equal(t, 0.88, d.Gardener.DedupThreshold)
 	require.Equal(t, 90, d.Gardener.StalenessDays)
-	require.Equal(t, 30, d.Gardener.DigestDays)
 	require.Equal(t, 30, d.Gardener.ToolEventRetentionDays)
 	require.Equal(t, 14, d.Gardener.StalePlanDays)
 	require.Equal(t, 14, d.Gardener.StaleStageDays)
@@ -137,24 +135,6 @@ func TestLoadFrom_EnvOnlyNoFile(t *testing.T) {
 	require.Equal(t, "", cfg.SourcePath())
 }
 
-func TestLoadFrom_AnthropicBaseURL(t *testing.T) {
-	path := writeConfig(t, `
-llm:
-  anthropic:
-    base_url: "http://127.0.0.1:9911"
-`)
-	cfg, err := LoadFrom(path)
-	require.NoError(t, err)
-	require.Equal(t, "http://127.0.0.1:9911", cfg.LLM.Anthropic.BaseURL)
-	// Absent sibling keys keep their defaults.
-	require.Equal(t, "claude-sonnet-5", cfg.LLM.Anthropic.ChatModel)
-
-	t.Setenv("SEAMLESS_ANTHROPIC_BASE_URL", "http://127.0.0.1:9922")
-	cfg, err = LoadFrom(path)
-	require.NoError(t, err)
-	require.Equal(t, "http://127.0.0.1:9922", cfg.LLM.Anthropic.BaseURL, "env wins over file")
-}
-
 func TestLoadFrom_ExpandsHome(t *testing.T) {
 	path := writeConfig(t, `data_dir: "~/seamless-home-test"`)
 	cfg, err := LoadFrom(path)
@@ -235,7 +215,6 @@ func TestLoadFrom_ExplicitInvalidNumericDoesNotDefault(t *testing.T) {
 		{"zero gardener interval", "gardener:\n  interval_minutes: 0\n", "gardener.interval_minutes"},
 		{"zero gardener dedup threshold", "gardener:\n  dedup_threshold: 0\n", "gardener.dedup_threshold"},
 		{"zero gardener staleness", "gardener:\n  staleness_days: 0\n", "gardener.staleness_days"},
-		{"zero gardener digest window", "gardener:\n  digest_days: 0\n", "gardener.digest_days"},
 		{"zero session idle", "gardener:\n  session_idle_minutes: 0\n", "gardener.session_idle_minutes"},
 		{"NaN gardener dedup threshold", "gardener:\n  dedup_threshold: .nan\n", "gardener.dedup_threshold"},
 		{"infinite semantic floor", "search:\n  semantic_floor: .inf\n", "search.semantic_floor"},
@@ -257,7 +236,6 @@ func TestLoadFrom_ExplicitInvalidNumericDoesNotDefault(t *testing.T) {
 		require.Equal(t, 60, cfg.Gardener.IntervalMinutes)
 		require.Equal(t, 0.88, cfg.Gardener.DedupThreshold)
 		require.Equal(t, 90, cfg.Gardener.StalenessDays)
-		require.Equal(t, 30, cfg.Gardener.DigestDays)
 		require.Equal(t, 45, cfg.Gardener.SessionIdleMinutes)
 	})
 
@@ -667,7 +645,6 @@ func TestValidate(t *testing.T) {
 		{"zero-gardener-dedup", func(c *Config) { c.Gardener.DedupThreshold = 0 }, true},
 		{"NaN-gardener-dedup", func(c *Config) { c.Gardener.DedupThreshold = math.NaN() }, true},
 		{"zero-gardener-staleness", func(c *Config) { c.Gardener.StalenessDays = 0 }, true},
-		{"zero-gardener-digest", func(c *Config) { c.Gardener.DigestDays = 0 }, true},
 		{"zero-session-idle", func(c *Config) { c.Gardener.SessionIdleMinutes = 0 }, true},
 		{"negative-session-idle", func(c *Config) { c.Gardener.SessionIdleMinutes = -1 }, true},
 		{"zero-openai-dims-auto-ok", func(c *Config) { c.LLM.OpenAI.EmbeddingDims = 0 }, false},
@@ -745,14 +722,6 @@ func TestValidate(t *testing.T) {
 		{"zero-stalled-plan-days-ok", func(c *Config) { c.Gardener.StalledPlanDays = 0 }, false},
 		{"negative-stalled-plan-days", func(c *Config) { c.Gardener.StalledPlanDays = -1 }, true},
 		{"overflowing-stalled-plan-days", func(c *Config) { c.Gardener.StalledPlanDays = int(maxDurationDays) + 1 }, true},
-
-		// The mishap-trigger pass: 0 in either knob turns it off, a negative
-		// count or window is refused, and so is an overflowing window.
-		{"zero-trigger-mishaps-ok", func(c *Config) { c.Gardener.TriggerMishaps = 0 }, false},
-		{"negative-trigger-mishaps", func(c *Config) { c.Gardener.TriggerMishaps = -1 }, true},
-		{"zero-trigger-mishap-days-ok", func(c *Config) { c.Gardener.TriggerMishapDays = 0 }, false},
-		{"negative-trigger-mishap-days", func(c *Config) { c.Gardener.TriggerMishapDays = -1 }, true},
-		{"overflowing-trigger-mishap-days", func(c *Config) { c.Gardener.TriggerMishapDays = int(maxDurationDays) + 1 }, true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -945,34 +914,4 @@ func TestGdLoadFrom_WorkRecordPassWindows(t *testing.T) {
 	t.Setenv("SEAMLESS_GARDENER_STALE_TASK_DAYS", "-1")
 	_, err = LoadFrom(path)
 	require.ErrorContains(t, err, "gardener.stale_task_days must be >= 0")
-}
-
-// The mishap-trigger pass (gardener.trigger_mishaps, gardener.trigger_mishap_days):
-// 3 reports in 30 days by default, a file value over the default, an env value
-// over the file, 0 from either turns the pass off, and a negative is refused.
-func TestGdLoadFrom_MishapTriggerKnobs(t *testing.T) {
-	isolateUpdateEnv(t)
-	require.Equal(t, 3, Defaults().Gardener.TriggerMishaps)
-	require.Equal(t, 30, Defaults().Gardener.TriggerMishapDays)
-
-	path := writeConfig(t, "gardener:\n  trigger_mishaps: 0\n  trigger_mishap_days: 14\n")
-	cfg, err := LoadFrom(path)
-	require.NoError(t, err)
-	require.Zero(t, cfg.Gardener.TriggerMishaps, "0 is a valid value: the pass is off")
-	require.Equal(t, 14, cfg.Gardener.TriggerMishapDays)
-
-	t.Setenv("SEAMLESS_GARDENER_TRIGGER_MISHAPS", "5")
-	t.Setenv("SEAMLESS_GARDENER_TRIGGER_MISHAP_DAYS", "0")
-	cfg, err = LoadFrom(path)
-	require.NoError(t, err)
-	require.Equal(t, 5, cfg.Gardener.TriggerMishaps, "env wins over file")
-	require.Zero(t, cfg.Gardener.TriggerMishapDays, "env wins over file")
-
-	t.Setenv("SEAMLESS_GARDENER_TRIGGER_MISHAPS", "-1")
-	_, err = LoadFrom(path)
-	require.ErrorContains(t, err, "gardener.trigger_mishaps must be >= 0")
-	t.Setenv("SEAMLESS_GARDENER_TRIGGER_MISHAPS", "3")
-	t.Setenv("SEAMLESS_GARDENER_TRIGGER_MISHAP_DAYS", "-2")
-	_, err = LoadFrom(path)
-	require.ErrorContains(t, err, "gardener.trigger_mishap_days must be >= 0")
 }

@@ -5,12 +5,10 @@
 // demand (dead-weight), captured plans that were never approved (stale-plan),
 // recall queries that keep missing because nobody wrote the memory
 // (memory-wanted), errors agents keep hitting on tool calls or hook stages
-// (tool-error), stamped copies whose cited source changed since (stale-copy)
-// or whose sources all lie in one other project (copy-relocate; both in
-// copies.go), memories agents' mishap reports keep naming that carry no
-// tool-time rule yet (mishap-trigger, only while tool-time rules are on), and
-// rolls recent sessions into a monthly digest. Every pass
-// only ever writes a gardener_proposals row for the owner to apply or dismiss
+// (tool-error), and stamped copies whose cited source changed since
+// (stale-copy) or whose sources all lie in one other project (copy-relocate;
+// both in copies.go). Every pass is computed, with no chat model, and only
+// ever writes a gardener_proposals row for the owner to apply or dismiss
 // -- it never mutates a memory on its own. The one exception is the owner's
 // opt-in (gardener.auto_apply, auto.go): a new proposal of a kind the owner
 // named, from the four AutoSafe ones, is applied at the end of the pass that
@@ -43,11 +41,7 @@ import (
 const (
 	defaultDedupThreshold = 0.88
 	defaultStalenessDays  = 90
-	defaultDigestDays     = 30
 	defaultInterval       = time.Hour
-	// minDigestSessions is the fewest completed sessions in a project's window
-	// worth rolling into a digest (a single session is already its own finding).
-	minDigestSessions = 2
 )
 
 // Config parameterizes the gardener passes.
@@ -57,7 +51,6 @@ type Config struct {
 	Propose        bool
 	DedupThreshold float64
 	StalenessDays  int
-	DigestDays     int
 	Interval       time.Duration
 	// ToolEventRetentionDays prunes transport-level Interactions events
 	// (tool.call, hook.prompt, recall.miss, hook.error) older than this many
@@ -82,17 +75,10 @@ type Config struct {
 	// or an empty one (a narrative note and no steps). 0 disables the pass --
 	// same contract as StalePlanDays.
 	StalledPlanDays int
-	// TriggerMishaps and TriggerMishapDays drive the mishap-trigger pass
-	// (mishap_triggers.go): an active memory without triggers that at least
-	// TriggerMishaps mishap reports of the last TriggerMishapDays days named is
-	// proposed for a warn trigger, drafted by the chat model. 0 in either
-	// disables the pass -- same contract as StalePlanDays.
-	TriggerMishaps    int
-	TriggerMishapDays int
 	// Features is the file/env optional-features config (features:), the BASE
-	// the stored console override is layered over each time a pass asks
-	// (store.LiveFeaturesConfig). The mishap-trigger pass exists only while
-	// tool-time rules are on.
+	// the stored console override is layered over each time an apply asks
+	// (store.LiveFeaturesConfig): an add_trigger proposal applies only while
+	// tool-time rules are on (add_trigger.go).
 	Features config.Features
 	// SessionIdle is the no-activity age past which the reaper expires an
 	// active session that holds no live claim. Non-positive falls back to
@@ -130,9 +116,6 @@ func (c Config) withDefaults() Config {
 	if c.StalenessDays <= 0 {
 		c.StalenessDays = defaultStalenessDays
 	}
-	if c.DigestDays <= 0 {
-		c.DigestDays = defaultDigestDays
-	}
 	if c.Interval <= 0 {
 		c.Interval = defaultInterval
 	}
@@ -148,15 +131,12 @@ func FromConfig(g config.Gardener) Config {
 		Propose:                g.Enabled,
 		DedupThreshold:         g.DedupThreshold,
 		StalenessDays:          g.StalenessDays,
-		DigestDays:             g.DigestDays,
 		Interval:               time.Duration(g.IntervalMinutes) * time.Minute,
 		ToolEventRetentionDays: g.ToolEventRetentionDays,
 		StalePlanDays:          g.StalePlanDays,
 		StaleStageDays:         g.StaleStageDays,
 		StaleTaskDays:          g.StaleTaskDays,
 		StalledPlanDays:        g.StalledPlanDays,
-		TriggerMishaps:         g.TriggerMishaps,
-		TriggerMishapDays:      g.TriggerMishapDays,
 		SessionIdle:            time.Duration(g.SessionIdleMinutes) * time.Minute,
 		LocalHost:              config.Hostname(),
 		AgentsMayApply:         g.AgentsMayApply,
@@ -169,7 +149,7 @@ type Service struct {
 	db       *sql.DB
 	files    *files.Manager
 	embedder llm.Embedder // nil => dedup pass is skipped (no vectors to compare)
-	chat     llm.Chat     // nil => digest pass is skipped (no summarizer)
+	chat     llm.Chat     // Request and Split alone read it (request.go, split.go): goes with them
 	events   *events.Recorder
 	cfg      Config
 	logger   *slog.Logger
@@ -202,14 +182,6 @@ type Service struct {
 	// next is when the schedule's next tick is due; housekept is when upkeep
 	// last finished. Both zero until the loop gets there.
 	next, housekept time.Time
-
-	// draftMu guards draftFailed, the mishap-trigger pass's memory of the
-	// drafts that came to nothing (mishap_triggers.go): memory id -> the
-	// newest report the failed draft read. A memory is drafted again only
-	// once a newer report names it. In memory only: a restart drafts once
-	// more.
-	draftMu     sync.Mutex
-	draftFailed map[string]time.Time
 }
 
 // TranscriptKeeper is what the reaper needs of the session flag's transcript
@@ -225,9 +197,10 @@ type TranscriptKeeper interface {
 // pass. Call it before Start.
 func (s *Service) SetTranscripts(t TranscriptKeeper) { s.transcripts = t }
 
-// New builds a gardener Service. embedder and chat may each be nil, disabling
-// the pass that needs them (dedup and digest respectively); staleness always
-// runs. events may be nil (proposal telemetry is then skipped).
+// New builds a gardener Service. embedder may be nil, which skips the dedup
+// pass (no vectors to compare). No pass takes chat: it is what Request and
+// Split ask, is nil in every daemon, and goes with them. events may be nil
+// (proposal telemetry is then skipped).
 func New(db *sql.DB, mgr *files.Manager, embedder llm.Embedder, chat llm.Chat, rec *events.Recorder, cfg Config, logger *slog.Logger) *Service {
 	if logger == nil {
 		logger = slog.Default()
@@ -253,16 +226,12 @@ const (
 	PassStaleStage   = "stale-stage"
 	PassDeadWeight   = "dead-weight"
 	PassStaleCopy    = "stale-copy"
-	PassDigest       = "digest"
 	PassStalePlan    = "stale-plan"
 	PassMemoryWanted = "memory-wanted"
 	PassToolError    = "tool-error"
 	PassCopyRelocate = "copy-relocate"
 	PassStalledPlan  = "stalled-plan"
 	PassStaleTask    = "stale-task"
-	// PassMishapTrigger exists only while tool-time rules are on: off, it is
-	// neither run nor listed as skipped, exactly as before the pass existed.
-	PassMishapTrigger = "mishap-trigger"
 )
 
 // SkippedPass is a pass that did not run, and why, in the owner's words.
@@ -272,18 +241,12 @@ type SkippedPass struct {
 }
 
 // Skips lists the passes this service cannot run, or was told not to, in run
-// order: dedup without an embedder, digest without a chat model, and a pass
-// its config turns off. A skipped pass proposes nothing, which looks exactly
-// like a pass that found nothing; this is what tells them apart before a pass
-// has run. The mishap-trigger pass is listed only while tool-time rules are
-// on (read live, so ctx).
-func (s *Service) Skips(ctx context.Context) []SkippedPass {
-	names := []string{PassDedup, PassStaleStage, PassDigest, PassStalePlan, PassStalledPlan, PassStaleTask}
-	if s.toolRulesOn(ctx) {
-		names = append(names, PassMishapTrigger)
-	}
+// order: dedup without an embedder, and a pass its config turns off. A skipped
+// pass proposes nothing, which looks exactly like a pass that found nothing;
+// this is what tells them apart before a pass has run.
+func (s *Service) Skips() []SkippedPass {
 	var out []SkippedPass
-	for _, name := range names {
+	for _, name := range []string{PassDedup, PassStaleStage, PassStalePlan, PassStalledPlan, PassStaleTask} {
 		if why := s.skipReason(name); why != "" {
 			out = append(out, SkippedPass{Pass: name, Reason: why})
 		}
@@ -299,18 +262,6 @@ func (s *Service) skipReason(name string) string {
 	case PassDedup:
 		if s.embedder == nil {
 			return "no embeddings"
-		}
-	case PassDigest:
-		if s.chat == nil {
-			return "no chat model"
-		}
-	case PassMishapTrigger:
-		// Asked only while tool-time rules are on (Skips, propose).
-		if s.cfg.TriggerMishaps <= 0 || s.cfg.TriggerMishapDays <= 0 {
-			return "off in the config"
-		}
-		if s.chat == nil {
-			return "no chat model"
 		}
 	case PassStalePlan:
 		if s.cfg.StalePlanDays <= 0 {
@@ -336,7 +287,6 @@ func (s *Service) skipReason(name string) string {
 type PassResult struct {
 	Merges       int `json:"merges"`
 	Archives     int `json:"archives"`
-	Digests      int `json:"digests"`
 	StalePlans   int `json:"stalePlans"`
 	MemoryWanted int `json:"memoryWanted"`
 	ToolError    int `json:"toolError"`
@@ -348,8 +298,6 @@ type PassResult struct {
 	// stale_task proposals.
 	StalledPlans int `json:"stalledPlans"`
 	StaleTasks   int `json:"staleTasks"`
-	// Triggers counts the mishap-trigger pass's add_trigger proposals.
-	Triggers int `json:"triggers"`
 	// AutoApplied counts the new proposals this pass applied by itself
 	// (gardener.auto_apply, auto.go), and KeptForReview the new ones of an
 	// enabled kind it left pending for the owner instead. Both are among the
@@ -367,8 +315,8 @@ type PassResult struct {
 
 // Total is the number of proposals created across all passes.
 func (r PassResult) Total() int {
-	return r.Merges + r.Archives + r.Digests + r.StalePlans + r.MemoryWanted + r.ToolError + r.Relocations +
-		r.StalledPlans + r.StaleTasks + r.Triggers
+	return r.Merges + r.Archives + r.StalePlans + r.MemoryWanted + r.ToolError + r.Relocations +
+		r.StalledPlans + r.StaleTasks
 }
 
 // OK reports whether every pass ran to completion. A zero Total means "nothing
@@ -493,18 +441,12 @@ func (s *Service) propose(ctx context.Context) (PassResult, error) {
 	// twice. It and copy-relocate read only memories that carry a provenance
 	// stamp (isolation.requests): with no stamps they find nothing.
 	res.Archives += run(PassStaleCopy, s.proposeStaleCopies)
-	res.Digests = run(PassDigest, s.proposeDigests)
 	res.StalePlans = run(PassStalePlan, s.proposeStalePlans)
 	// The work record's passes: composed plans first, then the steps a
 	// settle_plan proposal does not already cover (a plan's steps are asked
 	// about once, as a plan).
 	res.StalledPlans = run(PassStalledPlan, s.proposeStalledPlans)
 	res.StaleTasks = run(PassStaleTask, s.proposeStaleTasks)
-	// Tool-time rules' pass exists only while the feature is on: off, it is
-	// neither run nor recorded as skipped.
-	if s.toolRulesOn(ctx) {
-		res.Triggers = run(PassMishapTrigger, s.proposeMishapTriggers)
-	}
 	res.MemoryWanted = run(PassMemoryWanted, s.proposeMemoryWanted)
 	res.ToolError = run(PassToolError, s.proposeToolError)
 	res.Relocations = run(PassCopyRelocate, s.proposeSourceRelocations)
@@ -517,14 +459,14 @@ func (s *Service) propose(ctx context.Context) (PassResult, error) {
 		// Every failure was warned above with its cause; this says how much of
 		// the run's output to trust, which no single pass warning can convey.
 		s.logger.Warn("gardener pass incomplete", "failed", res.Failed, "merges", res.Merges,
-			"archives", res.Archives, "digests", res.Digests, "stale_plans", res.StalePlans,
+			"archives", res.Archives, "stale_plans", res.StalePlans,
 			"memory_wanted", res.MemoryWanted, "tool_errors", res.ToolError, "relocations", res.Relocations,
-			"stalled_plans", res.StalledPlans, "stale_tasks", res.StaleTasks, "triggers", res.Triggers)
+			"stalled_plans", res.StalledPlans, "stale_tasks", res.StaleTasks)
 	case res.Total() > 0:
 		s.logger.Info("gardener pass complete", "merges", res.Merges, "archives", res.Archives,
-			"digests", res.Digests, "stale_plans", res.StalePlans, "memory_wanted", res.MemoryWanted,
+			"stale_plans", res.StalePlans, "memory_wanted", res.MemoryWanted,
 			"tool_errors", res.ToolError, "relocations", res.Relocations,
-			"stalled_plans", res.StalledPlans, "stale_tasks", res.StaleTasks, "triggers", res.Triggers,
+			"stalled_plans", res.StalledPlans, "stale_tasks", res.StaleTasks,
 			"auto_applied", res.AutoApplied, "kept_for_review", res.KeptForReview)
 	}
 	return res, nil
@@ -692,8 +634,8 @@ func loadSeen(ctx context.Context, db *sql.DB) (seenKeys, error) {
 }
 
 // blocked reports whether key is suppressed for a pass whose proposals carry no
-// evidence clock. Merge, archive, digest and the request-driven kinds are all
-// like this: their key already encodes the content, so a changed world mints a
+// evidence clock. Merge, archive and the kinds an agent files are all like
+// this: their key already encodes the content, so a changed world mints a
 // new key rather than re-raising the old one, and any block at all holds.
 func (s seenKeys) blocked(key string) bool { return s.blockedSince(key, time.Time{}) }
 

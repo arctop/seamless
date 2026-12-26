@@ -260,7 +260,7 @@ var c=q.get("client")||localStorage.getItem("clients")||"";var cs=c.split(",").f
   
   <details class="toc-inline"><summary>On this page</summary>
     <ul>
-      <li class="lvl-2"><a href="#where-the-config-comes-from">Where the config comes from</a></li><li class="lvl-2"><a href="#precedence">Precedence</a></li><li class="lvl-3"><a href="#the-console-level">The console level</a></li><li class="lvl-3"><a href="#the-update-check">The update check</a></li><li class="lvl-3"><a href="#backups">Scheduled backups</a></li><li class="lvl-3"><a href="#peer-auth">Peer-user authentication</a></li><li class="lvl-3"><a href="#isolation-requests">Access requests at a confidential fence</a></li><li class="lvl-3"><a href="#warrants">Warrants</a></li><li class="lvl-3"><a href="#security-monitor">Feeding a security monitor</a></li><li class="lvl-2"><a href="#generating-a-key">Generating a key</a></li><li class="lvl-2"><a href="#every-key">Every key</a></li><li class="lvl-2"><a href="#annotated-example">Annotated example</a></li>
+      <li class="lvl-2"><a href="#where-the-config-comes-from">Where the config comes from</a></li><li class="lvl-2"><a href="#precedence">Precedence</a></li><li class="lvl-3"><a href="#the-console-level">The console level</a></li><li class="lvl-3"><a href="#the-update-check">The update check</a></li><li class="lvl-3"><a href="#retired-chat-keys">Retired chat keys</a></li><li class="lvl-3"><a href="#backups">Scheduled backups</a></li><li class="lvl-3"><a href="#peer-auth">Peer-user authentication</a></li><li class="lvl-3"><a href="#isolation-requests">Access requests at a confidential fence</a></li><li class="lvl-3"><a href="#warrants">Warrants</a></li><li class="lvl-3"><a href="#security-monitor">Feeding a security monitor</a></li><li class="lvl-2"><a href="#generating-a-key">Generating a key</a></li><li class="lvl-2"><a href="#every-key">Every key</a></li><li class="lvl-2"><a href="#annotated-example">Annotated example</a></li>
     </ul>
   </details>
   <p>Seamless reads a single YAML file. Every key also has a <code>SEAMLESS_*</code> environment
@@ -431,6 +431,28 @@ seamlessd releases before a key refuse config keys they do not know, so a file
 that sets one runs only with a release that knows it. The example file spells
 out the keys whose default has a value and leaves <code>check</code>, <code>auto</code> and
 <code>release_signers</code>, whose default is unset, commented out.</p>
+<h3 id="retired-chat-keys">Retired chat keys</h3>
+<p>Seamless runs no chat model: <code>llm:</code> configures embeddings, and nothing else.
+The keys that named a chat model, and those of the two gardener passes that
+asked one, are retired:</p>
+<ul>
+<li><code>llm.openai.chat_model</code> (<code>SEAMLESS_OPENAI_CHAT_MODEL</code>) and
+<code>llm.ollama.chat_model</code> (<code>SEAMLESS_OLLAMA_CHAT_MODEL</code>)</li>
+<li><code>llm.anthropic.api_key</code>, <code>llm.anthropic.base_url</code> and
+<code>llm.anthropic.chat_model</code> (<code>SEAMLESS_ANTHROPIC_API_KEY</code>,
+<code>SEAMLESS_ANTHROPIC_BASE_URL</code>, <code>SEAMLESS_ANTHROPIC_CHAT_MODEL</code>)</li>
+<li><code>gardener.digest_days</code> (<code>SEAMLESS_GARDENER_DIGEST_DAYS</code>)</li>
+<li><code>gardener.trigger_mishaps</code> (<code>SEAMLESS_GARDENER_TRIGGER_MISHAPS</code>) and
+<code>gardener.trigger_mishap_days</code> (<code>SEAMLESS_GARDENER_TRIGGER_MISHAP_DAYS</code>)</li>
+</ul>
+<p>A file that still sets them loads as before. The daemon reads none of them, no
+number they hold can stop it, and the environment variables do nothing.
+<code>seamlessd doctor</code> names each one it finds, in the file and in its own
+environment, on its <code>retired chat keys</code> row, so you can remove them.</p>
+<p><code>llm.provider: anthropic</code> still loads too. Anthropic has no embeddings API, so
+it turns embeddings off: recall and search match words only, and the
+gardener's near-duplicate pass has nothing to compare. Doctor's <code>llm</code> row says
+so; set <code>openai</code> or <code>ollama</code> to turn embeddings on.</p>
 <h3 id="backups">Scheduled backups</h3>
 <p>The <code>backup:</code> block drives <a href="../../guides/data/#backups-in-the-console">scheduled backups</a>:</p>
 <ul>
@@ -1096,11 +1118,6 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 <td><code>https://api.openai.com/v1</code></td>
 </tr>
 <tr>
-<td><code>llm.openai.chat_model</code></td>
-<td>string</td>
-<td><code>gpt-4o</code></td>
-</tr>
-<tr>
 <td><code>llm.openai.embedding_model</code></td>
 <td>string</td>
 <td><code>text-embedding-3-large</code></td>
@@ -1116,11 +1133,6 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 <td><code>http://127.0.0.1:11434</code></td>
 </tr>
 <tr>
-<td><code>llm.ollama.chat_model</code></td>
-<td>string</td>
-<td><code>llama3.3:latest</code></td>
-</tr>
-<tr>
 <td><code>llm.ollama.embedding_model</code></td>
 <td>string</td>
 <td><code>qwen3-embedding:8b</code></td>
@@ -1129,21 +1141,6 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 <td><code>llm.ollama.embedding_dims</code></td>
 <td>int</td>
 <td>-</td>
-</tr>
-<tr>
-<td><code>llm.anthropic.api_key</code></td>
-<td>string</td>
-<td>-</td>
-</tr>
-<tr>
-<td><code>llm.anthropic.base_url</code></td>
-<td>string</td>
-<td><code>https://api.anthropic.com</code></td>
-</tr>
-<tr>
-<td><code>llm.anthropic.chat_model</code></td>
-<td>string</td>
-<td><code>claude-sonnet-5</code></td>
 </tr>
 <tr>
 <td><code>gardener.enabled</code></td>
@@ -1164,11 +1161,6 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 <td><code>gardener.staleness_days</code></td>
 <td>int</td>
 <td><code>90</code></td>
-</tr>
-<tr>
-<td><code>gardener.digest_days</code></td>
-<td>int</td>
-<td><code>30</code></td>
 </tr>
 <tr>
 <td><code>gardener.tool_event_retention_days</code></td>
@@ -1207,16 +1199,6 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 </tr>
 <tr>
 <td><code>gardener.stalled_plan_days</code></td>
-<td>int</td>
-<td><code>30</code></td>
-</tr>
-<tr>
-<td><code>gardener.trigger_mishaps</code></td>
-<td>int</td>
-<td><code>3</code></td>
-</tr>
-<tr>
-<td><code>gardener.trigger_mishap_days</code></td>
 <td>int</td>
 <td><code>30</code></td>
 </tr>
@@ -1841,8 +1823,9 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="nt">semantic_floor</span><span class="p">:</span><span class="w"> </span><span class="m">0.3</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="nt">llm</span><span class="p">:</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># Primary provider for chat (session digests) and embeddings. OpenAI is the</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># default and the first-class provider. One of: openai | ollama | anthropic.</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># The provider Seamless asks for embeddings, which semantic search and the</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># near-duplicate checks read; it runs no chat model. OpenAI is the default and</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># the first-class provider. One of: openai | ollama.</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># env: SEAMLESS_LLM_PROVIDER</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="nt">provider</span><span class="p">:</span><span class="w"> </span><span class="s2">&#34;openai&#34;</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">
@@ -1850,8 +1833,6 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 </span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="c"># env: SEAMLESS_OPENAI_API_KEY</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="nt">api_key</span><span class="p">:</span><span class="w"> </span><span class="s2">&#34;&#34;</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="nt">base_url</span><span class="p">:</span><span class="w"> </span><span class="s2">&#34;https://api.openai.com/v1&#34;</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="c"># Any OpenAI chat model; set to your preferred one.</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="nt">chat_model</span><span class="p">:</span><span class="w"> </span><span class="s2">&#34;gpt-4o&#34;</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="nt">embedding_model</span><span class="p">:</span><span class="w"> </span><span class="s2">&#34;text-embedding-3-large&#34;</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="c"># Native dimensionality of the embedding model. 0 = auto-detect from the</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="c"># first embedding response (the store records dims per row regardless).</span><span class="w">
@@ -1860,25 +1841,15 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 </span></span></span><span class="line"><span class="cl"><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="nt">ollama</span><span class="p">:</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="nt">base_url</span><span class="p">:</span><span class="w"> </span><span class="s2">&#34;http://127.0.0.1:11434&#34;</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="nt">chat_model</span><span class="p">:</span><span class="w"> </span><span class="s2">&#34;llama3.3:latest&#34;</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="nt">embedding_model</span><span class="p">:</span><span class="w"> </span><span class="s2">&#34;qwen3-embedding:8b&#34;</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="c"># 0 = auto-detect; maximum 65536.</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="nt">embedding_dims</span><span class="p">:</span><span class="w"> </span><span class="m">0</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="nt">anthropic</span><span class="p">:</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="c"># env: SEAMLESS_ANTHROPIC_API_KEY</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="nt">api_key</span><span class="p">:</span><span class="w"> </span><span class="s2">&#34;&#34;</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="c"># env: SEAMLESS_ANTHROPIC_BASE_URL</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="nt">base_url</span><span class="p">:</span><span class="w"> </span><span class="s2">&#34;https://api.anthropic.com&#34;</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="nt">chat_model</span><span class="p">:</span><span class="w"> </span><span class="s2">&#34;claude-sonnet-5&#34;</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="c"># Anthropic has no embeddings API; when provider=anthropic, embeddings fall</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="c"># back to OpenAI if its api_key is set, else Ollama.</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="nt">gardener</span><span class="p">:</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># Background suggestions. On, each pass looks for duplicates, stale memories,</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># finished plans, knowledge gaps and recurring errors and files proposals;</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># nothing changes until a proposal is applied. Off, no background pass</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># proposes anything (requests on the console or gardener_request still do).</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># proposes anything (an agent&#39;s gardener_propose still does).</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># Either way the same schedule runs the upkeep: idle sessions are reaped and</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># their claims returned, old tool events pruned, retrieval stats refreshed and</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># proposals whose memory is gone settled. Safe to leave enabled.</span><span class="w">
@@ -1886,8 +1857,8 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># Minutes between gardener passes: the upkeep, then, when enabled, the</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># proposal passes (dedup, staleness, stale-stage, dead-weight, stale-copy,</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># digest, stale-plan, stalled-plan, stale-task, mishap-trigger, memory-wanted,</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># tool-error, copy-relocate).</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># stale-plan, stalled-plan, stale-task, memory-wanted, tool-error,</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># copy-relocate).</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># env: SEAMLESS_GARDENER_INTERVAL_MINUTES</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="nt">interval_minutes</span><span class="p">:</span><span class="w"> </span><span class="m">60</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># Cosine similarity at/above which two active memories are proposed for a merge.</span><span class="w">
@@ -1898,9 +1869,6 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># (dead stages are handled by stale_stage_days below).</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># env: SEAMLESS_GARDENER_STALENESS_DAYS</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="nt">staleness_days</span><span class="p">:</span><span class="w"> </span><span class="m">90</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># Trailing window of completed sessions rolled into a monthly digest proposal.</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># env: SEAMLESS_GARDENER_DIGEST_DAYS</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="nt">digest_days</span><span class="p">:</span><span class="w"> </span><span class="m">30</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># Age (days) beyond which transport-level Interactions events (tool.call,</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># hook.prompt) are pruned, and so are claim notices delivered that long ago.</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># 0 disables the prune. Domain events and pending notices are never pruned.</span><span class="w">
@@ -1951,17 +1919,6 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># note marked abandoned. Captured plans are stale_plan_days&#39; business.</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># env: SEAMLESS_GARDENER_STALLED_PLAN_DAYS</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># stalled_plan_days: 30</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># The mishap-trigger pass, shown at its defaults; 0 in either key disables</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># it. It runs only while features.tool_rules is on and a chat model is</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># configured. An active memory without triggers that agents&#39; mishap reports</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># name at least trigger_mishaps times within trigger_mishap_days days is</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># proposed for a warn trigger whose pattern the chat model drafts from the</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># reports. Both keys stay commented out here: a release older than them would</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># refuse them.</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># env: SEAMLESS_GARDENER_TRIGGER_MISHAPS</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># trigger_mishaps: 3</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># env: SEAMLESS_GARDENER_TRIGGER_MISHAP_DAYS</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># trigger_mishap_days: 30</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="nt">capture</span><span class="p">:</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># Destination ports the capture_url tool may dial, enforced in the dialer on</span><span class="w">
@@ -2371,7 +2328,7 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
   <aside class="docs-toc" aria-label="On this page">
     <p class="toc-head">On this page</p>
     <ul>
-      <li class="lvl-2"><a href="#where-the-config-comes-from">Where the config comes from</a></li><li class="lvl-2"><a href="#precedence">Precedence</a></li><li class="lvl-3"><a href="#the-console-level">The console level</a></li><li class="lvl-3"><a href="#the-update-check">The update check</a></li><li class="lvl-3"><a href="#backups">Scheduled backups</a></li><li class="lvl-3"><a href="#peer-auth">Peer-user authentication</a></li><li class="lvl-3"><a href="#isolation-requests">Access requests at a confidential fence</a></li><li class="lvl-3"><a href="#warrants">Warrants</a></li><li class="lvl-3"><a href="#security-monitor">Feeding a security monitor</a></li><li class="lvl-2"><a href="#generating-a-key">Generating a key</a></li><li class="lvl-2"><a href="#every-key">Every key</a></li><li class="lvl-2"><a href="#annotated-example">Annotated example</a></li>
+      <li class="lvl-2"><a href="#where-the-config-comes-from">Where the config comes from</a></li><li class="lvl-2"><a href="#precedence">Precedence</a></li><li class="lvl-3"><a href="#the-console-level">The console level</a></li><li class="lvl-3"><a href="#the-update-check">The update check</a></li><li class="lvl-3"><a href="#retired-chat-keys">Retired chat keys</a></li><li class="lvl-3"><a href="#backups">Scheduled backups</a></li><li class="lvl-3"><a href="#peer-auth">Peer-user authentication</a></li><li class="lvl-3"><a href="#isolation-requests">Access requests at a confidential fence</a></li><li class="lvl-3"><a href="#warrants">Warrants</a></li><li class="lvl-3"><a href="#security-monitor">Feeding a security monitor</a></li><li class="lvl-2"><a href="#generating-a-key">Generating a key</a></li><li class="lvl-2"><a href="#every-key">Every key</a></li><li class="lvl-2"><a href="#annotated-example">Annotated example</a></li>
     </ul>
   </aside>
   

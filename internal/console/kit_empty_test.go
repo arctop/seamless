@@ -115,9 +115,9 @@ func TestKitEmpty_GardenerPromisesOnlyWhatItDoes(t *testing.T) {
 		"and list here what they would change. Nothing changes until someone applies it.", e.How)
 	require.Nil(t, e.Link)
 
-	skips := &gardenerStatusView{Proposing: true, Empty: "Nothing to review, though some checks did not run: dedup and digest.",
+	skips := &gardenerStatusView{Proposing: true, Empty: "Nothing to review, though some checks did not run: dedup and stale-plan.",
 		Line: []statusPiece{{Text: "Last pass 12m ago"}, {Text: gardener.PassDedup + " skipped: no embeddings"},
-			{Text: gardener.PassDigest + " skipped: no chat model"}}}
+			{Text: gardener.PassStalePlan + " skipped: off in the config"}}}
 	e = gardenerEmpty(skips, false)
 	require.NotContains(t, e.How, "duplicate", "no pass looks for duplicates without embeddings")
 	require.Contains(t, e.How, "Background passes look for stale and unused memories")
@@ -135,7 +135,7 @@ func TestKitEmpty_GardenerPromisesOnlyWhatItDoes(t *testing.T) {
 	// The status's own sentence for skipped checks names the checks, not why:
 	// the status line above it does, and the empty state says nothing of a model.
 	last := &gardener.Run{Finished: time.Now().Add(-time.Minute), Result: gardener.PassResult{Skipped: []gardener.SkippedPass{
-		{Pass: gardener.PassDedup, Reason: "no embeddings"}, {Pass: gardener.PassDigest, Reason: "no chat model"}}}}
+		{Pass: gardener.PassDedup, Reason: "no embeddings"}}}}
 	st := statusView(gardener.Status{Proposing: true, Interval: time.Hour, Last: last}, time.Now())
 	require.Equal(t, "Nothing to review, though some checks did not run: dedup.", st.Empty)
 

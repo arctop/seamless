@@ -66,21 +66,10 @@ func TestNochatGardener_ComposerStylesAndScriptAreGone(t *testing.T) {
 	require.Contains(t, tpl, "window.SEAM_NO_LIVE_REFRESH = true;", "a review in progress still holds the page")
 }
 
-// The status line names the checks a pass skips that the owner can fix. A
-// pass that needs a chat model is skipped by every run, whatever the owner
-// sets, so the line and the empty text say nothing of it, and a run that
-// skipped nothing else left a tidy garden.
+// The status line names every check a pass skips, each one the owner's to fix,
+// and none waits on a chat model: with everything on, tool-time rules included,
+// a run that skipped nothing left a tidy garden.
 func TestNochatGardener_StatusLineNamesOnlyWhatTheOwnerCanFix(t *testing.T) {
-	require.True(t, chatOnlyPass(gardener.PassDigest))
-	require.True(t, chatOnlyPass(gardener.PassMishapTrigger))
-	for _, pass := range []string{
-		gardener.PassDedup, gardener.PassStaleness, gardener.PassStaleStage, gardener.PassDeadWeight, gardener.PassStaleCopy,
-		gardener.PassStalePlan, gardener.PassMemoryWanted, gardener.PassToolError, gardener.PassCopyRelocate,
-		gardener.PassStalledPlan, gardener.PassStaleTask,
-	} {
-		require.False(t, chatOnlyPass(pass), pass)
-	}
-
 	now := time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC)
 	texts := func(v *gardenerStatusView) string {
 		var out []string
@@ -89,12 +78,8 @@ func TestNochatGardener_StatusLineNamesOnlyWhatTheOwnerCanFix(t *testing.T) {
 		}
 		return strings.Join(out, " | ")
 	}
-	chatOnly := []gardener.SkippedPass{
-		{Pass: gardener.PassDigest, Reason: "no chat model"},
-		{Pass: gardener.PassMishapTrigger, Reason: "no chat model"},
-	}
-	mixed := append([]gardener.SkippedPass{{Pass: gardener.PassDedup, Reason: "no embeddings"}}, chatOnly...)
-	mixed = append(mixed, gardener.SkippedPass{Pass: gardener.PassStalePlan, Reason: "off in the config"})
+	mixed := []gardener.SkippedPass{{Pass: gardener.PassDedup, Reason: "no embeddings"},
+		{Pass: gardener.PassStalePlan, Reason: "off in the config"}}
 
 	before := statusView(gardener.Status{Proposing: true, Interval: time.Hour, Skips: mixed}, now)
 	require.Equal(t, "No pass yet since the daemon started | dedup skipped: no embeddings | stale-plan skipped: off in the config", texts(before))
@@ -106,27 +91,17 @@ func TestNochatGardener_StatusLineNamesOnlyWhatTheOwnerCanFix(t *testing.T) {
 	require.Equal(t, "Nothing to review, though some checks did not run: dedup and stale-plan.", ran.Empty)
 	require.False(t, ran.Tidy)
 
-	// The mishap-trigger pass's other reason is no more the owner's to fix:
-	// with both knobs above 0 it still asks a chat model that is not there.
-	tidy := statusView(gardener.Status{Proposing: true, Interval: time.Hour,
-		Last: &gardener.Run{Finished: finished, Result: gardener.PassResult{Skipped: []gardener.SkippedPass{
-			chatOnly[0], {Pass: gardener.PassMishapTrigger, Reason: "off in the config"},
-		}}}}, now)
+	tidy := statusView(gardener.Status{Proposing: true, Interval: time.Hour, Last: &gardener.Run{Finished: finished}}, now)
 	require.Equal(t, "Last pass 12m ago", texts(tidy))
 	require.True(t, tidy.Tidy)
 	require.Equal(t, "Nothing to review: the garden is tidy.", tidy.Empty)
 
-	// End to end, on a gardener as the daemon builds it (no chat client) with
-	// tool-time rules on, so both chat-only passes are in its skips.
-	cfg := gardener.Config{Propose: true, DigestDays: 30, TriggerMishaps: 3, TriggerMishapDays: 30}
+	// End to end, on a gardener as the daemon builds it with tool-time rules
+	// on: the page says what the gardener lists, and nothing of a chat model.
+	cfg := gardener.Config{Propose: true, StalePlanDays: 14, StaleStageDays: 14, StaleTaskDays: 60, StalledPlanDays: 30}
 	cfg.Features.ToolRules = true
-	ctx, _, garden, mux := gdConsole(t, cfg, nil, true)
-	var passes []string
-	for _, sk := range garden.Skips(ctx) {
-		passes = append(passes, sk.Pass)
-	}
-	require.Subset(t, passes, []string{gardener.PassDedup, gardener.PassDigest, gardener.PassMishapTrigger},
-		"the gardener still lists them: the screens leave them out")
+	_, _, garden, mux := gdConsole(t, cfg, nil, true)
+	require.Equal(t, []gardener.SkippedPass{{Pass: gardener.PassDedup, Reason: "no embeddings"}}, garden.Skips())
 	page := getPeek(t, mux, "/console/gardener").Body.String()
 	require.Contains(t, page, "dedup skipped: no embeddings")
 	for _, gone := range []string{"digest skipped", "mishap-trigger skipped", "chat model"} {

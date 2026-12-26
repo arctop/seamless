@@ -332,11 +332,10 @@ func TestCopyRelocate_OutOfASealedHome(t *testing.T) {
 	require.Equal(t, "example-sealed", ps[0].Payload["from"])
 }
 
-// A digest folding stamped findings writes a note carrying their stamps; a
-// digest of unstamped sessions carries no key at all.
-func TestDigest_UnionsTheFoldedFindingsStamps(t *testing.T) {
+// Applying a digest proposal filed before the pass went writes a note carrying
+// the stamps its findings had.
+func TestDigest_TheNoteCarriesTheProposalsStamps(t *testing.T) {
 	e := p7NewEnv(t)
-	e.g.chat = fakeChat{out: "## Digest\n- did things"}
 	// The stamp names the conversation's own session in example-legal (a
 	// fenced home's native flow), so the index derives its kind as a stamp
 	// read back from item_provenance always does.
@@ -346,32 +345,13 @@ func TestDigest_UnionsTheFoldedFindingsStamps(t *testing.T) {
 		CreatedAt: e.now, UpdatedAt: e.now,
 	}))
 	legal := core.Stamp{Project: p7Legal, Via: core.StampViaSession, Ref: home}
-	var stamped string
-	for i, project := range []string{p7Ops, p7Ops, p7Finance, p7Finance} {
-		id := mustID(t)
-		require.NoError(t, store.CreateSession(e.ctx, e.g.db, core.Session{
-			ID: id, Name: "cc/p7-" + string(rune('a'+i)), ProjectSlug: project, Status: core.SessionCompleted,
-			Findings: "a finding", CreatedAt: e.now, UpdatedAt: e.now,
-		}))
-		if i == 0 {
-			stamped = id
-		}
-	}
-	require.NoError(t, store.StampWorkItem(e.ctx, e.g.db, core.ItemKindSession, stamped, p7Ops, []core.Stamp{legal}, e.now))
-
-	require.Equal(t, 2, e.p7Run().Digests)
-	var opsDigest store.Proposal
-	for _, p := range e.p7Proposals(store.ProposalDigest) {
-		switch p.Payload["project"] {
-		case p7Ops:
-			opsDigest = p
-		case p7Finance:
-			_, has := p.Payload[payloadStampsKey]
-			require.False(t, has, "a digest of unstamped findings carries no stamps key")
-		}
-	}
-	require.NotEmpty(t, opsDigest.ID)
-	res, err := e.g.Apply(e.ctx, opsDigest.ID)
+	p, err := store.CreateProposal(e.ctx, e.g.db, store.ProposalDigest, map[string]any{
+		"key": "digest:example-ops:2026-11", "project": p7Ops, "title": "Session digest: example-ops -- 2026-11",
+		"body": "## November\n- things", "month": "2026-11", "session_count": 2, "model": "example-model",
+		payloadStampsKey: []core.Stamp{legal},
+	})
+	require.NoError(t, err)
+	res, err := e.g.Apply(e.ctx, p.ID)
 	require.NoError(t, err)
 	note, ok, err := store.NoteByID(e.ctx, e.g.db, res["note_id"].(string))
 	require.NoError(t, err)
@@ -379,6 +359,7 @@ func TestDigest_UnionsTheFoldedFindingsStamps(t *testing.T) {
 	full, err := e.mgr.Store().ReadNote(note.FilePath)
 	require.NoError(t, err)
 	require.Equal(t, []core.Stamp{legal}, full.MayContain)
+	require.Equal(t, "example-model", full.Model, "the note names the model that wrote it")
 	stamps, err := store.ProvenanceForItem(e.ctx, e.g.db, core.ItemKindNote, note.ID)
 	require.NoError(t, err)
 	require.Len(t, stamps, 1, "the note's stamp is mirrored into the index")

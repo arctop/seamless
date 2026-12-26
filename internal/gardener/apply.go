@@ -34,7 +34,7 @@ var Decisions = []string{DecisionApply, DecisionDismiss, DecisionHide}
 // merge supersedes the "drop" memory by the "keep" memory, a digest writes the
 // summary as a note, a memory_wanted opens a task to write the missing
 // knowledge, a rekind reclassifies the memory's kind in place, and an
-// add_trigger gives the memory its drafted warn trigger (mishap_triggers.go);
+// add_trigger gives the memory its drafted warn trigger (add_trigger.go);
 // on the work record, a stale_task drops the task (or marks it done on
 // evidence) and a settle_plan drops a stalled plan's open steps or marks an
 // empty plan's narrative abandoned. A proposal whose memory went inactive
@@ -271,7 +271,7 @@ func (s *Service) applyDigest(ctx context.Context, p store.Proposal, now time.Ti
 	}
 	project := payloadString(p.Payload, "project")
 	// The findings the body summarizes carried these stamps when it was
-	// written (proposeDigests), so the note carries them too.
+	// written, so the note carries them too.
 	folded, err := payloadStamps(p.Payload, payloadStampsKey)
 	if err != nil {
 		return nil, err

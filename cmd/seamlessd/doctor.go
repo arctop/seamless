@@ -128,6 +128,9 @@ func doctorOn(args []string, m doctorMachine) error {
 	if row, ok := retiredKeysCheck(cfg, os.LookupEnv); ok {
 		checks = append(checks, row)
 	}
+	if row, ok := retiredChatKeysCheck(cfg, os.LookupEnv); ok {
+		checks = append(checks, row)
+	}
 	// A relay on this computer (its data directory exists): no rows anywhere else.
 	checks = append(checks, relayDoctorChecks(context.Background(), m.relay)...)
 	// A move to peer_auth (seamlessd peer-auth setup): no row on a computer
@@ -284,9 +287,9 @@ func doctorPeerAuthChecks(ctx context.Context, cfg config.Config, d doctorDB, en
 //     all read the local seam.db, which a client does not have.
 //   - gardener -- a maintenance loop that runs inside the daemon; naming its
 //     ticker here would describe the server's configuration from the wrong file.
-//   - llm, embedder -- the SERVER embeds and calls the model. Warning a client
-//     that "recall degrades to FTS" would report a degradation that is neither
-//     this machine's nor, on a properly configured server, true.
+//   - llm, embedder -- the SERVER embeds. Warning a client that "recall
+//     degrades to FTS" would report a degradation that is neither this
+//     machine's nor, on a properly configured server, true.
 //   - bind, tls -- transportChecks already refuses to report a bind address an
 //     install never binds, or a server certificate it does not hold.
 //
@@ -1395,8 +1398,8 @@ func gardenerCheck(cfg config.Config) check {
 			g.IntervalMinutes)}
 	}
 	return check{statusOK, "gardener", fmt.Sprintf(
-		"enabled (every %dm; dedup>=%.2f, staleness %dd, digest %dd)",
-		g.IntervalMinutes, g.DedupThreshold, g.StalenessDays, g.DigestDays)}
+		"enabled (every %dm; dedup>=%.2f, staleness %dd)",
+		g.IntervalMinutes, g.DedupThreshold, g.StalenessDays)}
 }
 
 // gardenerSwitchesCheck reports the gardener's two switches in force: whether
@@ -1685,18 +1688,19 @@ func apiKeyCheck(cfg config.Config) check {
 	return check{statusOK, "mcp.api_key", "set"}
 }
 
-// llmCheck warns when the selected provider is missing the credential it needs.
+// llmCheck warns when the selected provider cannot embed, which is all Seamless
+// asks one for: a missing credential, or anthropic, which still loads and has no
+// embeddings API.
 func llmCheck(cfg config.Config) check {
 	p := cfg.LLM.Provider
 	switch p {
 	case config.ProviderOpenAI:
 		if strings.TrimSpace(cfg.LLM.OpenAI.APIKey) == "" {
-			return check{statusWarn, "llm", "provider=openai but openai.api_key empty (chat + embeddings will fail)"}
+			return check{statusWarn, "llm", "provider=openai but openai.api_key empty (embeddings will fail)"}
 		}
 	case config.ProviderAnthropic:
-		if strings.TrimSpace(cfg.LLM.Anthropic.APIKey) == "" {
-			return check{statusWarn, "llm", "provider=anthropic but anthropic.api_key empty"}
-		}
+		return check{statusWarn, "llm", "provider=anthropic still loads but turns embeddings off: " +
+			"Anthropic has no embeddings API, and Seamless asks a provider for nothing else -- set llm.provider to openai or ollama"}
 	case config.ProviderOllama:
 		// Local; no credential required.
 	}

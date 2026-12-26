@@ -59,14 +59,13 @@
       {{/* The cadence and its tuning: the config file's, read at start. */}}
       <div class="gs-card gs-cadence{{if $cfg.Enabled}} is-live{{end}}">
         <span class="gs-cadence-ico">{{icon "clock"}}</span>
-        <span class="gs-cadence-line">Runs every <strong>{{$cfg.IntervalMinutes}} min</strong>{{if $cfg.Enabled}}{{hintFor "the gardener’s cadence" "Each pass looks for duplicates, stale or unused memories, finished and stale plans, knowledge gaps and recurring errors, and files a proposal for each. Upkeep runs on the same clock even with suggestions off: idle sessions are reaped, old tool events pruned and retrieval stats refreshed. The cadence and the tuning come from the config file, read at start."}}{{else}}{{hintFor "the gardener’s cadence" "gardener.enabled is false, so no pass proposes anything. Upkeep still runs on this clock: idle sessions are reaped, old tool events pruned and retrieval stats refreshed. The cadence and the tuning come from the config file, read at start."}}{{end}}</span>
+        <span class="gs-cadence-line">Runs every <strong>{{$cfg.IntervalMinutes}} min</strong>{{if $cfg.Enabled}}{{hintFor "the gardener’s cadence" "Each pass runs 11 checks and files a proposal for what each finds: duplicate memories (dedup), untouched ones (staleness), stages that gate nothing (stale-stage), memories no agent asks for (dead-weight), copies whose source changed or that belong elsewhere (stale-copy, copy-relocate), plans nobody approved or that stopped (stale-plan, stalled-plan), tasks nobody touches (stale-task), knowledge gaps (memory-wanted) and recurring errors (tool-error). Upkeep runs on the same clock even with suggestions off: idle sessions are reaped, old tool events pruned and retrieval stats refreshed. The cadence and the tuning come from the config file, read at start."}}{{else}}{{hintFor "the gardener’s cadence" "gardener.enabled is false, so no pass proposes anything. Upkeep still runs on this clock: idle sessions are reaped, old tool events pruned and retrieval stats refreshed. The cadence and the tuning come from the config file, read at start."}}{{end}}</span>
         <span class="gs-cadence-chips">{{if $cfg.Enabled}}<span class="badge compact ok">suggestions on</span>{{else}}<span class="badge compact quiet">suggestions off</span>{{end}}<span class="badge compact quiet">upkeep always</span></span>
         <details class="gs-tuning">
           <summary>Tuning, from the config file</summary>
           <dl>
             <div><dt>Dedup threshold</dt><dd>{{$cfg.DedupThreshold}}</dd></div>
             <div><dt>Memory stale after</dt><dd>{{$cfg.StalenessDays}} d</dd></div>
-            <div><dt>Digest window</dt><dd>{{$cfg.DigestDays}} d</dd></div>
             <div><dt>Tool events kept</dt><dd>{{if $cfg.ToolEventRetentionDays}}{{$cfg.ToolEventRetentionDays}} d{{else}}off{{end}}</dd></div>
             <div><dt>Stale plan after</dt><dd>{{if $cfg.StalePlanDays}}{{$cfg.StalePlanDays}} d{{else}}off{{end}}</dd></div>
             <div><dt>Session idle after</dt><dd>{{if $cfg.SessionIdleMinutes}}{{$cfg.SessionIdleMinutes}} m{{else}}45 m{{end}}</dd></div>

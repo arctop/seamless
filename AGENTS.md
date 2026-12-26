@@ -877,9 +877,9 @@ any of it.
   it writes; supersession unions through `lifecycle.UnionStamps` (memory_write,
   the gardener, screening release); flag flips stamp nothing; reads name only
   `View.Listed` projects; a gardener write that folds stamped items carries
-  their union (merge, consolidate with retired sources, the digest, whose
-  proposal records its findings' stamps under `may_contain`, and add_trigger,
-  whose proposal records those of the sessions its reports came from).
+  their union (merge, consolidate with retired sources, and the two kinds no
+  pass files any more: a digest records its findings' stamps under
+  `may_contain`, an add_trigger those of the sessions its reports came from).
 - **Source references are body text in one form, and the gardener reads them
   only from stamped memories** (`isolation.requests`; `core.Citations`,
   `gardener/copies.go`). An item names another project's item as
@@ -928,8 +928,8 @@ any of it.
   (`store.CanReadSession`, `store.ReadsUnboundSessions`, `View.SessionVisible`;
   owner decision 2026-12-03). A read that serves session rows applies it in its
   query, not after a limit: the fts leg (`FTSSearchSnippetsSince`'s caller),
-  `RecentFindings`, recall's final guard; the gardener's digest skips them, and
-  its memory-wanted probe names the project it asks for.
+  `RecentFindings`, recall's final guard; the gardener's memory-wanted probe
+  names the project it asks for.
 - **Lists filter.** Anything that enumerates projects or sessions applies
   `access.Visible` (project_list, scope-error project lists, ambient
   candidates). A project a restricted account cannot reach is not listed for
@@ -1776,27 +1776,26 @@ docs-src/concepts/memory.md#triggers.
 - **Carry-over.** A `memory_write` that does not name `triggers` keeps the
   file's; a supersede copies none to the replacement; a gardener merge keeps
   the survivor's (`lifecycle.UnionStamps` never unions them).
-- **The gardener proposes a warn trigger, never a refuse**
-  (`internal/gardener/mishap_triggers.go`). The mishap-trigger pass exists
-  only while the feature is on: off, it is neither run nor listed among the
-  skips, so the Gardener status of an install without the feature is
-  unchanged. It drafts only for a memory whose file holds no trigger at all
-  (`hasAnyTrigger`: an invalid entry or a raw value counts), from reports
-  whose project may write into the memory's (`store.CanWrite`; a project-less
-  report counts for nothing), and keeps a draft only when
-  `core.ValidateTrigger` passes, neither the empty command nor a bare `ls` or
-  `pwd` matches (`ordinaryCommands`), and, when the reports quote commands,
-  one of them that is no Seamless MCP tool call does (`mcpToolCall` over
-  `core.MCPToolNames`, a leaf list `TestMCPToolNames_MatchTheCatalog` pins to
-  `mcp.Catalog` and the warrant tools; `seam call` runs in the shell). Apply
-  writes that one trigger as `warn` whatever the payload says, with the
-  payload's `why` as its `message`; the owner's apply or undo re-stamps a
-  confirmation the memory still read as (`store.ConfirmedViaGardener`), and an
-  agent's lets it lapse. A recorded removal of a memory's triggers (the
-  `memory.written` mark of `memory_edit`'s `triggers_clear` or of the undo,
-  `store.TriggerRemovals`) holds the memory like a dismissal made at the
-  removal, and lifts an applied add_trigger's hard block once it came after
-  the apply (`triggerBlocked`); a hand edit records none.
+- **The gardener applies a warn trigger, never a refuse, and proposes none**
+  (`internal/gardener/add_trigger.go`). The pass that raised add_trigger had a
+  chat model draft the pattern and went with it; the kind stays, so a proposal
+  filed before still applies, undoes and goes moot from its payload alone.
+  Apply runs only while the feature is on (`toolRulesOn`; off, the proposal
+  stays pending), writes that one trigger as `warn` whatever the payload says,
+  with the payload's `why` as its `message`, and settles as moot when the
+  memory's file holds any trigger by then (`hasAnyTrigger`: an invalid entry or
+  a raw value counts); the owner's apply or undo re-stamps a confirmation the
+  memory still read as (`store.ConfirmedViaGardener`), and an agent's lets it
+  lapse.
+- **What that pass computed is a signal, not a proposal**
+  (`internal/gardener/mishap_unruled.go`). `UnruledMemories` lists the active
+  memories without a trigger that at least 3 mishap reports of the last 30 days
+  name, counting only reports whose project may write into the memory's
+  (`store.CanWrite`; a project-less report counts for nothing). The Gardener
+  shows it as one line while the feature is on, read through the request's
+  handle; the rule itself is suggested by the impact review on Mishaps
+  (`internal/console/mishaps_impact.go`) and written by whoever knows the
+  command.
 - **A trigger's message is part of what the owner confirmed.**
   `core.MemoryDigest` digests an entry's `message` after its other fields,
   marked so no text shifts between entries, and only when it has one: a

@@ -182,7 +182,7 @@ func ResolveProposalScope(ctx context.Context, db *sql.DB, p store.Proposal) (Pr
 	case store.ProposalAddTrigger:
 		// One memory, as for archive and rekind, plus every listed report's
 		// project: the payload carries each report's text, and the pattern
-		// was drafted from their words (mishap-trigger). A proposal listing no
+		// was drafted from their words (add_trigger.go). A proposal listing no
 		// report names evidence nothing can attribute, so it fails closed, as
 		// does a report without its project key.
 		if err := set.addAnchored(ctx, db, p.Payload, "id", "project", memoryAnchor); err != nil {

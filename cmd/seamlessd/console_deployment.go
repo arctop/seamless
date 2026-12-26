@@ -12,9 +12,8 @@ import (
 
 // consoleDeployment describes how this daemon runs for the console's System
 // and Privacy screens: facts the console cannot read from a request. bind is
-// the address the listener took, tools the MCP tools the owner is offered,
-// and chat whether a chat model is configured.
-func consoleDeployment(cfg config.Config, bind string, tools int, chat bool) console.Deployment {
+// the address the listener took, and tools the MCP tools the owner is offered.
+func consoleDeployment(cfg config.Config, bind string, tools int) console.Deployment {
 	d := console.Deployment{
 		Addr:          bind,
 		PeerAuth:      cfg.PeerAuth.Enabled,
@@ -38,22 +37,5 @@ func consoleDeployment(cfg config.Config, bind string, tools int, chat bool) con
 			}
 		}
 	}
-	if chat {
-		d.ChatModel = chatModel(cfg.LLM)
-	}
 	return d
-}
-
-// chatModel is the chat model the configured provider uses, or "" for an
-// unknown provider.
-func chatModel(l config.LLM) string {
-	switch l.Provider {
-	case "openai":
-		return l.OpenAI.ChatModel
-	case "ollama":
-		return l.Ollama.ChatModel
-	case "anthropic":
-		return l.Anthropic.ChatModel
-	}
-	return ""
 }

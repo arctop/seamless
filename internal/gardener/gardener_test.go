@@ -12,6 +12,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/arctop/seamless/internal/config"
 	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/events"
 	"github.com/arctop/seamless/internal/files"
@@ -40,7 +41,8 @@ func (fakeEmbedder) Embed(_ context.Context, text string) ([]float32, error) {
 	return vec, nil
 }
 
-// fakeChat returns a fixed completion, standing in for the digest summarizer.
+// fakeChat returns a fixed completion for Request's and Split's tests, the only
+// ones that ask a chat model (request_test.go, split_test.go): it goes with them.
 type fakeChat struct{ out string }
 
 func (f fakeChat) Model() string { return "fake-chat" }
@@ -325,31 +327,14 @@ func TestPropose_ProducesAllThreeProposalKinds(t *testing.T) {
 	writeMem(t, mgr, "referenced-old", "", "6", core.KindGotcha, now.Add(-200*24*time.Hour), "keep me")
 	writeMem(t, mgr, "linker", "", "7", core.KindReference, now, "see [[referenced-old]] for context")
 
-	// Digest: two completed sessions with findings in one project -> one digest.
-	// Two project-less ones make none: their digest would be a global note,
-	// and a project-less session is no global item (store.CanReadSession).
-	for i := range 2 {
-		require.NoError(t, store.CreateSession(ctx, db, core.Session{
-			ID: mustID(t), Name: "cc/sess" + strconv.Itoa(i), ProjectSlug: "proj-x",
-			Status: core.SessionCompleted, Findings: "finding number " + strconv.Itoa(i),
-			CreatedAt: now, UpdatedAt: now,
-		}))
-		require.NoError(t, store.CreateSession(ctx, db, core.Session{
-			ID: mustID(t), Name: "cc/unbound" + strconv.Itoa(i),
-			Status: core.SessionCompleted, Findings: "unbound finding " + strconv.Itoa(i),
-			CreatedAt: now, UpdatedAt: now,
-		}))
-	}
-
 	rec := events.NewRecorder(db)
-	g := New(db, mgr, fakeEmbedder{}, fakeChat{out: "## Digest\n- did things"}, rec,
-		Config{DedupThreshold: 0.88, StalenessDays: 90, DigestDays: 30}, slog.Default())
+	g := New(db, mgr, fakeEmbedder{}, nil, rec,
+		Config{DedupThreshold: 0.88, StalenessDays: 90}, slog.Default())
 
 	res, err := g.Propose(ctx)
 	require.NoError(t, err)
 	require.Equal(t, 1, res.Merges, "one duplicate pair")
 	require.Equal(t, 1, res.Archives, "one stale unreferenced memory")
-	require.Equal(t, 1, res.Digests, "one project digest")
 
 	// Verify the proposals landed with the right kinds.
 	merges, err := store.PendingProposals(ctx, db, store.ProposalMerge)
@@ -359,10 +344,6 @@ func TestPropose_ProducesAllThreeProposalKinds(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, archives, 1)
 	require.Equal(t, "ancient", archives[0].Payload["name"], "only the unreferenced, non-constraint stale memory")
-	digests, err := store.PendingProposals(ctx, db, store.ProposalDigest)
-	require.NoError(t, err)
-	require.Len(t, digests, 1)
-	require.Equal(t, "proj-x", digests[0].Payload["project"])
 
 	// Idempotent: a second pass re-proposes nothing (all keys already exist).
 	res2, err := g.Propose(ctx)
@@ -396,7 +377,7 @@ func TestPropose_UnreadableBodyBlocksArchivesRatherThanFalselyProposing(t *testi
 	// protection it provides is now invisible to the scan.
 	require.NoError(t, os.Remove(filepath.Join(dir, "memory", "_global", "linker.md")))
 
-	g := New(db, mgr, nil, nil, events.NewRecorder(db), Config{StalenessDays: 90, DigestDays: 30}, slog.Default())
+	g := New(db, mgr, nil, nil, events.NewRecorder(db), Config{StalenessDays: 90}, slog.Default())
 
 	res, err := g.Propose(ctx)
 	require.NoError(t, err, "one failing pass must not abort the run")
@@ -424,7 +405,7 @@ func TestPropose_OKWhenEveryPassRuns(t *testing.T) {
 
 	writeMem(t, mgr, "readable", "", "1", core.KindGotcha, time.Now().UTC(), "nothing stale here")
 
-	g := New(db, mgr, nil, nil, events.NewRecorder(db), Config{StalenessDays: 90, DigestDays: 30}, slog.Default())
+	g := New(db, mgr, nil, nil, events.NewRecorder(db), Config{StalenessDays: 90}, slog.Default())
 
 	res, err := g.Propose(context.Background())
 	require.NoError(t, err)
@@ -433,7 +414,7 @@ func TestPropose_OKWhenEveryPassRuns(t *testing.T) {
 	require.Equal(t, 0, res.Total(), "a genuine nothing-to-propose zero")
 }
 
-func TestPropose_DegradesWithoutEmbedderOrChat(t *testing.T) {
+func TestPropose_DegradesWithoutAnEmbedder(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
 	db, err := storetest.OpenFresh(t, filepath.Join(dir, "seam.db"))
@@ -443,7 +424,7 @@ func TestPropose_DegradesWithoutEmbedderOrChat(t *testing.T) {
 	require.NoError(t, err)
 	defer func() { _ = mgr.Close() }()
 
-	// No embedder, no chat: dedup and digest are skipped; staleness still runs.
+	// No embedder: dedup is skipped; staleness still runs.
 	now := time.Now().UTC()
 	mgr.SetEmbedder(fakeEmbedder{})
 	writeMem(t, mgr, "ancient", "", "2", core.KindGotcha, now.Add(-120*24*time.Hour), "old")
@@ -452,44 +433,28 @@ func TestPropose_DegradesWithoutEmbedderOrChat(t *testing.T) {
 	res, err := g.Propose(ctx)
 	require.NoError(t, err)
 	require.Equal(t, 0, res.Merges)
-	require.Equal(t, 0, res.Digests)
 	require.Equal(t, 1, res.Archives)
-	// The two zeros are no findings: the run names them as skipped, with why,
-	// and so does the service before any pass has run.
-	want := []SkippedPass{{Pass: PassDedup, Reason: "no embeddings"}, {Pass: PassDigest, Reason: "no chat model"}}
+	// The zero is no finding: the run names the pass as skipped, with why, and
+	// so does the service before any pass has run.
+	want := []SkippedPass{{Pass: PassDedup, Reason: "no embeddings"}}
 	require.Equal(t, want, res.Skipped)
 	require.True(t, res.OK(), "a skipped pass is not a failed one")
-	require.Equal(t, want, g.Skips(ctx), "tool-time rules are off, so the mishap-trigger pass is not there to skip")
+	require.Equal(t, want, g.Skips())
 }
 
 // A pass the config turns off is skipped with that reason, in run order.
 func TestSkips_ConfigOffPasses(t *testing.T) {
-	ctx := context.Background()
-	g := New(nil, nil, fakeEmbedder{}, fakeChat{}, nil, Config{StalePlanDays: 0, StaleStageDays: 0}, slog.Default())
+	g := New(nil, nil, fakeEmbedder{}, nil, nil, Config{StalePlanDays: 0, StaleStageDays: 0}, slog.Default())
 	require.Equal(t, []SkippedPass{
 		{Pass: PassStaleStage, Reason: "off in the config"},
 		{Pass: PassStalePlan, Reason: "off in the config"},
 		{Pass: PassStalledPlan, Reason: "off in the config"},
 		{Pass: PassStaleTask, Reason: "off in the config"},
-	}, g.Skips(ctx))
-	on := Config{StalePlanDays: 14, StaleStageDays: 14, StaleTaskDays: 60, StalledPlanDays: 30}
-	g = New(nil, nil, fakeEmbedder{}, fakeChat{}, nil, on, slog.Default())
-	require.Empty(t, g.Skips(ctx))
-
-	// The mishap-trigger pass is listed only while tool-time rules are on:
-	// then a 0 in either knob turns it off, and so does a missing chat model.
-	on.Features.ToolRules = true
-	g = New(nil, nil, fakeEmbedder{}, fakeChat{}, nil, on, slog.Default())
-	require.Equal(t, []SkippedPass{{Pass: PassMishapTrigger, Reason: "off in the config"}}, g.Skips(ctx))
-	on.TriggerMishaps, on.TriggerMishapDays = 3, 0
-	g = New(nil, nil, fakeEmbedder{}, fakeChat{}, nil, on, slog.Default())
-	require.Equal(t, []SkippedPass{{Pass: PassMishapTrigger, Reason: "off in the config"}}, g.Skips(ctx))
-	on.TriggerMishapDays = 30
+	}, g.Skips())
+	// Everything on, tool-time rules included: nothing is skipped, and no pass
+	// asks for a chat model.
+	on := Config{StalePlanDays: 14, StaleStageDays: 14, StaleTaskDays: 60, StalledPlanDays: 30,
+		Features: config.Features{ToolRules: true}}
 	g = New(nil, nil, fakeEmbedder{}, nil, nil, on, slog.Default())
-	require.Equal(t, []SkippedPass{
-		{Pass: PassDigest, Reason: "no chat model"},
-		{Pass: PassMishapTrigger, Reason: "no chat model"},
-	}, g.Skips(ctx))
-	g = New(nil, nil, fakeEmbedder{}, fakeChat{}, nil, on, slog.Default())
-	require.Empty(t, g.Skips(ctx))
+	require.Empty(t, g.Skips())
 }

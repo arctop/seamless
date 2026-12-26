@@ -14,10 +14,10 @@ import (
 	"github.com/arctop/seamless/internal/store/storetest"
 )
 
-// A pass whose features read fails keeps the handle's last good override
-// (store.LiveFeaturesConfig): the mishap-trigger pass of tool-time rules the
-// owner turned on only in the console still runs; a read that succeeds
-// replaces it, so the owner's off stops the pass from the next run.
+// An apply whose features read fails keeps the handle's last good override
+// (store.LiveFeaturesConfig): an add_trigger proposal still applies while
+// tool-time rules are on only in the console; a read that succeeds replaces
+// it, so the owner's off refuses the next apply.
 func TestToolRulesOn_AFailedReadKeepsTheLastOverride(t *testing.T) {
 	db, err := storetest.OpenFresh(t, filepath.Join(t.TempDir(), "seam.db"))
 	require.NoError(t, err)

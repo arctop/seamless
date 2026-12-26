@@ -10,8 +10,8 @@ const (
 	// initialDelay lets the server finish starting before the first tick runs, so
 	// startup latency never waits on gardening.
 	initialDelay = 20 * time.Second
-	// passTimeout bounds a single proposal pass; the digest step may call an
-	// LLM, so it is generous relative to the cadence. Upkeep gets one of its own.
+	// passTimeout bounds a single proposal pass; the work record's passes read
+	// repositories on disk, so it is generous. Upkeep gets one of its own.
 	passTimeout = 5 * time.Minute
 )
 
@@ -71,15 +71,13 @@ type Status struct {
 }
 
 // Status reports the pass bookkeeping as of now. The runs are copies: a caller
-// may keep them. ctx is for the skips' live feature read (Skips), done before
-// the bookkeeping lock is taken.
-func (s *Service) Status(ctx context.Context) Status {
-	skips := s.Skips(ctx)
+// may keep them.
+func (s *Service) Status() Status {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	st := Status{
 		Proposing: s.cfg.Propose, Scheduled: s.scheduled, Interval: s.cfg.Interval,
-		Next: s.next, Housekept: s.housekept, Skips: skips,
+		Next: s.next, Housekept: s.housekept, Skips: s.Skips(),
 	}
 	if s.pass != nil {
 		r := *s.pass

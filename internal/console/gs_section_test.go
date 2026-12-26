@@ -95,7 +95,7 @@ func TestGsRegistry_GardenerAtBasicAfterBackups(t *testing.T) {
 // At Basic the section opens in its place in the sub-nav, with no level
 // banner, and draws both switch forms, saving at once, and the cadence card.
 func TestGsSection_RendersAtBasic(t *testing.T) {
-	c := gsConsole(t, config.Gardener{Enabled: true, DedupThreshold: 0.88, StalenessDays: 90, DigestDays: 30,
+	c := gsConsole(t, config.Gardener{Enabled: true, DedupThreshold: 0.88, StalenessDays: 90,
 		ToolEventRetentionDays: 0, StalePlanDays: 14, SessionIdleMinutes: 50}, "basic")
 	rr := getPeek(t, c.mux, "/console/settings?s=gardener")
 	require.Equal(t, http.StatusOK, rr.Code)
@@ -141,10 +141,18 @@ func TestGsSection_RendersAtBasic(t *testing.T) {
 	require.Contains(t, sec, `<summary>Tuning, from the config file</summary>`)
 	for _, fact := range []string{
 		"<dt>Dedup threshold</dt><dd>0.88</dd>", "<dt>Memory stale after</dt><dd>90 d</dd>",
-		"<dt>Digest window</dt><dd>30 d</dd>", "<dt>Tool events kept</dt><dd>off</dd>",
+		"<dt>Tool events kept</dt><dd>off</dd>",
 		"<dt>Stale plan after</dt><dd>14 d</dd>", "<dt>Session idle after</dt><dd>50 m</dd>",
 	} {
 		require.Contains(t, sec, fact)
+	}
+	require.NotContains(t, sec, "igest", "no pass writes a digest, so nothing tunes one")
+	// The cadence's hint names every pass.
+	require.Contains(t, sec, "Each pass runs 11 checks")
+	for _, pass := range []string{gardener.PassDedup, gardener.PassStaleness, gardener.PassStaleStage, gardener.PassDeadWeight,
+		gardener.PassStaleCopy, gardener.PassStalePlan, gardener.PassMemoryWanted, gardener.PassToolError,
+		gardener.PassCopyRelocate, gardener.PassStalledPlan, gardener.PassStaleTask} {
+		require.Regexp(t, `[(\s]`+pass+`[,)]`, sec)
 	}
 
 	// Suggestions off: the card says so, and upkeep keeps the clock.

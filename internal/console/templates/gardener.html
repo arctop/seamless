@@ -7,7 +7,7 @@
   <header class="mv2-bar">
     <h1 id="gardener-review-title">{{icon "sprout"}}Gardener</h1>{{about "Knowledge stewardship: the gardener prepares changes, and none reaches your agents until it is applied."}}
     <span class="mv2-count" aria-label="{{.PendingCount}} proposals awaiting your decision">
-      <strong>{{.PendingCount}}</strong>pending<small>{{.RequestedCount}} asked by you &middot; {{.BackgroundCount}} background</small>
+      <strong>{{.PendingCount}}</strong>pending<small>{{.RequestedCount}} filed by agents &middot; {{.BackgroundCount}} background</small>
     </span>
     <button type="button" class="mv2-filter-toggle" data-filters-toggle aria-expanded="false" aria-controls="mv2-controls">{{icon "sliders"}}<span>Filters</span></button>
     <span class="mv2-spacer"></span>
@@ -22,14 +22,14 @@
         <a class="{{if eq .TypeFilter "cleanup"}}on{{end}}" href="/console/gardener?group=cleanup&amp;src={{.SrcFilter}}">Memory cleanup</a>
         <a class="{{if eq .TypeFilter "plans"}}on{{end}}" href="/console/gardener?group=plans&amp;src={{.SrcFilter}}">Plan settlements</a>
         <a class="{{if eq .TypeFilter "tasks"}}on{{end}}" href="/console/gardener?group=tasks&amp;src={{.SrcFilter}}">Task cleanup</a>
-        <a class="{{if eq .TypeFilter "digests"}}on{{end}}" href="/console/gardener?group=digests&amp;src={{.SrcFilter}}">Digests</a>
+        {{if .ShowDigests}}<a class="{{if eq .TypeFilter "digests"}}on{{end}}" href="/console/gardener?group=digests&amp;src={{.SrcFilter}}">Digests</a>{{end}}
       </div>
     </div>
     <div class="mv2-sort">
       <span class="mv2-sort-label">Source</span>
       <div class="seg" data-seam-query>
         <a class="{{if eq .SrcFilter "all"}}on{{end}}" href="/console/gardener?group={{.TypeFilter}}">All</a>
-        <a class="{{if eq .SrcFilter "you"}}on{{end}}" href="/console/gardener?group={{.TypeFilter}}&amp;src=you">Asked by you</a>
+        <a class="{{if eq .SrcFilter "you"}}on{{end}}" href="/console/gardener?group={{.TypeFilter}}&amp;src=you" title="Filed with gardener_propose. One you asked for in words, while the gardener still read those, is here too.">Filed by agents</a>
         <a class="{{if eq .SrcFilter "auto"}}on{{end}}" href="/console/gardener?group={{.TypeFilter}}&amp;src=auto">Background</a>
       </div>
     </div>
@@ -50,6 +50,8 @@
     </form>
     {{end}}
     {{with .Note}}<p class="gst-note">{{.}}</p>{{end}}
+    {{- /* A computed fact, never a proposal: gardener.UnruledMemories. */ -}}
+    {{with $.Data.Unruled}}<p class="gst-note" id="gardener-unruled">In the last {{.Days}} days, mishap reports kept naming {{if and (eq (len .Named) 1) (not .More)}}a memory{{else}}memories{{end}} with no tool-time rule: {{range $i, $m := .Named}}{{if $i}}, {{end}}<a href="/console/memories/{{$m.ID}}" data-peek>{{$m.Name}}</a> ({{plural $m.Reports "report" "reports"}}){{end}}{{if .More}} and {{.More}} more{{end}}. The review on <a href="/console/mishaps">Mishaps</a> suggests the rule to add.</p>{{end}}
   </section>
   {{end}}{{end}}
 
