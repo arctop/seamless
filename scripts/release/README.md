@@ -87,7 +87,11 @@ the repository root, an OpenSSH allowed_signers file in the namespace
 1. **Prepare.** The prep commit (`docs: prepare vX.Y.Z`) is on main, and CI on
    it is green. Main takes changes only through pull requests, the owner's
    included, so it lands as a pull request merged once its required checks
-   pass.
+   pass. On that commit, also hold the console's pages to their budgets at the
+   owner's scale, which no gate does (it seeds for a minute or two):
+   `BUDGET_FIXTURE=scale go test -run TestBudgetPages -count=1 -timeout 20m
+   ./internal/console/`. A red row is a page that grew: fix it before the tag,
+   or raise its ceiling in a commit that says why.
 2. **Build the macOS half:** `SEAMLESS_RELEASE_SIGNER=<helper> scripts/release/macos.sh
    vX.Y.Z`. It checks that:
    - the tree is clean;
