@@ -14,6 +14,7 @@ instances.mjs     build, seed and serve the four instances; stop them by process
 shot.mjs          the browser tool: screenshots, page metrics, visible text, steps
 pages.mjs         the sweep's job list: 52 pages, three modes
 sweep.mjs         the whole sweep in one command (make console-review)
+keys-walk.mjs     the keyboard walk: each daily screen with keys only, as steps for shot.mjs
 guard.mjs         the refusals all of them share
 review.test.mjs   tests of the above (no browser, no daemon)
 ```
@@ -190,6 +191,21 @@ node $T --instances $I --on B --url /console/ --out /abs/since.png --steps \
 That is a write: the stamp is that instance's for every capture after it, in
 every browser, and it never moves back. Pressing **Caught up** in a later
 run clears the marks again.
+
+### The keyboard walk
+
+```bash
+node scripts/console-review/keys-walk.mjs --instances /the/root/instances.json --out /a/folder
+```
+
+It walks Overview, Tasks, Plans, a project's Plans & tasks and the Diary with
+keys only (move, read, back, copy, decide, undo), then the `?` sheet against
+the key registry, the palette's Actions, and the cases in which no key may act
+(typing, a modifier, an editable element, an input method composing). Each
+step prints `ok` or `FAIL` and the run exits 1 on a failure; the captures, the
+batch it gave `shot.mjs` and the log are in `--out`. It posts decisions and
+takes each back but one (a gate marked as handled), so give it instances of
+its own.
 
 ## The browser
 

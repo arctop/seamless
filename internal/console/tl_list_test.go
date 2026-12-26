@@ -138,9 +138,7 @@ func TestTlRecentlyClosedIsTheLastWeek(t *testing.T) {
 func TestTlLibraryJSTakesTheTaskRows(t *testing.T) {
 	js := string(libraryJS)
 	for _, want := range []string{
-		"var rows = Array.prototype.slice.call(document.querySelectorAll('.main [data-ml-list] a.ml-row'));\n    if (rows.length) return rows;",
-		"document.querySelectorAll('.main [data-ml-list] a[data-list-row]')",
-		"var LIST_ROW = 'a.ml-row, a[data-list-row]';",
+		"var FOCUS = '[data-row][tabindex], a[data-list-row], a[href],",
 		"if (!e.detail || e.detail.source !== 'mutation') return;",
 		"row.closest('.main [data-ml-list] details:not([open])')",
 	} {
@@ -150,8 +148,10 @@ func TestTlLibraryJSTakesTheTaskRows(t *testing.T) {
 	src, err := templateFS.ReadFile("templates/tasks.html")
 	require.NoError(t, err)
 	page := string(src)
-	require.Contains(t, page, `<section class="ml-list tl-list" id="tl-list" aria-label="Tasks" data-ml-list>`)
+	require.Contains(t, page, `<section class="ml-list tl-list" id="tl-list" aria-label="Tasks" data-ml-list data-rows>`)
 	require.Contains(t, page, `<a class="tl-title" id="tl-a-{{.ID}}" href="{{.Href}}" data-peek data-list-row>`)
+	require.Contains(t, string(rowsJS), "return row.matches('a, [tabindex]') ? row : row.querySelector('a[data-list-row], summary') || row;",
+		"a task row's focus sits on its title link (rows.js)")
 	require.Contains(t, page, `<div class="tl-row row-link" id="tl-{{.ID}}" data-href="{{.Href}}"`,
 		"a click on the row reads the title's task: the panel steps through the rows")
 	require.Contains(t, page, `{{template "project-switcher" $v.Scope}}`)

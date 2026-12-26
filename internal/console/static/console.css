@@ -9243,6 +9243,9 @@ tbody tr.row-link[data-panel-current] td:first-child { box-shadow: inset 2px 0 0
 .ml-group .tl-row:last-child { border-bottom: 0; }
 .tl-row:hover { background: color-mix(in oklab, var(--ink) 4%, var(--surface)); }
 .tl-row:has(.tl-title:focus-visible), .tl-row[data-panel-current] { background: var(--brand-soft); box-shadow: inset 3px 0 0 var(--brand); }
+/* The row in focus, on every list (rows.js): an outline, which a card's own
+   parts cannot cover. */
+[data-row]:focus-visible, [data-row] > summary:focus-visible { background-color: var(--brand-soft); box-shadow: none; outline: 2px solid var(--brand); outline-offset: -2px; }
 .tl-mark {
   flex: none; box-sizing: border-box; width: 9px; height: 9px; border: 2px solid var(--muted); border-radius: 50%;
 }

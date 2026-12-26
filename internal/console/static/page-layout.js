@@ -381,7 +381,7 @@
     location.href = row.getAttribute('data-href');
   });
 
-  document.addEventListener('keydown', function (e) { var p = pane(); if (e.key === 'Escape' && !e.defaultPrevented && p && !p.hidden) requestClose(); });
+  window.SeamKeys.scope({ name: 'pane', rank: 10, kind: 'esc', isOpen: function () { var p = pane(); return !!p && !p.hidden; }, close: requestClose });
   // Browser Back/Forward: reflect the URL's #peek= state in the pane.
   window.addEventListener('popstate', function () {
     if (panelEntry()) return;

@@ -74,7 +74,7 @@ func opPlanSteps(t *testing.T, db *sql.DB, sess string) []string {
 }
 
 // opRowRE matches a step row's opening tag, and an off-plan group's key.
-var opRowRE = regexp.MustCompile(`data-group="([a-z-]+)"|<details class="step [^"]*" id="([0-9A-Z]{26})">`)
+var opRowRE = regexp.MustCompile(`data-group="([a-z-]+)"|<details class="step [^"]*" data-row data-href="[^"]*" id="([0-9A-Z]{26})">`)
 
 // opCard is the page's off-plan card: from its id to the end of the tasks
 // panel (it is the panel's last card).
@@ -142,7 +142,7 @@ func TestOpOffPlan_ClaimMovesToInProgress(t *testing.T) {
 	require.NoError(t, err)
 	page = getHTMLBody(t, mux, "/console/projects/demo?tab=tasks")
 	require.Equal(t, map[string]string{id: "in-progress"}, opGroups(t, page), "claimed, it is still on the tab, in progress")
-	require.Contains(t, page, `<details class="step doing" id="`+id+`">`)
+	require.Contains(t, page, `<details class="step doing" data-row data-href="/console/tasks/`+id+`" id="`+id+`">`)
 	row := opRow(t, page, id)
 	require.Contains(t, row, `data-word="in-progress"`)
 	require.Contains(t, row, `<a href="/console/sessions/`+sess+`">cc/op-worker</a>`, "the holder, linked")
@@ -226,7 +226,7 @@ func TestOpOffPlan_PillEqualsTheOpenRows(t *testing.T) {
 	page := getHTMLBody(t, mux, "/console/projects/demo?tab=tasks")
 	panel := tabPanel(t, page, "tasks")
 	plansPart := panel[:strings.Index(panel, `id="offplan"`)]
-	planOpen := len(regexp.MustCompile(`<details class="step (open|doing|blocked|waiting)[^"]*" id=`).FindAllString(plansPart, -1))
+	planOpen := len(regexp.MustCompile(`<details class="step (open|doing|blocked|waiting)[^"]*" data-row data-href="[^"]*" id=`).FindAllString(plansPart, -1))
 	offOpen := 0
 	for _, group := range opGroups(t, page) {
 		if group != "closed" {
@@ -383,7 +383,7 @@ func TestOpOffPlan_LockedBlockersUnderBlocked(t *testing.T) {
 	require.Equal(t, "ready", groups[prep])
 	for _, id := range []string{waits, both, gated} {
 		require.Equal(t, "blocked", groups[id], "%s: a task a locked project blocks is never ready", id)
-		require.Contains(t, page, `<details class="step blocked" id="`+id+`">`)
+		require.Contains(t, page, `<details class="step blocked" data-row data-href="/console/tasks/`+id+`" id="`+id+`">`)
 		row := opRow(t, page, id)
 		require.Contains(t, row, `data-locked-blocker="`+lockedSlug+`"`)
 		require.Contains(t, row, "a task in locked project "+lockedSlug+" blocks this one")

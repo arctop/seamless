@@ -309,7 +309,7 @@ func TestOverview_MishapCardOpensTheMishapsScreen(t *testing.T) {
 	db, mux := newConsole(t)
 	seedMishapFleet(t, db)
 	body := getHTMLBody(t, mux, "/console/")
-	require.Contains(t, body, `<div class="ov2-attn-line" id="need-mishaps" data-sev="danger" data-need="mishaps">`)
+	require.Contains(t, body, `<div class="ov2-attn-line" data-row tabindex="-1" id="need-mishaps" data-sev="danger" data-need="mishaps">`)
 	require.Contains(t, body, `<a class="ov2-attn-main" href="/console/mishaps">`)
 	require.Contains(t, body, "6 mishaps to review", "every report, the nine-day-old one included")
 	require.Contains(t, body, "latest shell-trap ")

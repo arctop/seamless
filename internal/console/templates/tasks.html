@@ -47,7 +47,7 @@
   <a{{with .PillClass}} class="{{.}}"{{end}} href="#tl-g-{{.Key}}" data-pill="{{.Key}}" title="{{.Gloss}}">{{if eq .Key "inprogress"}}<span class="live-dot"></span>{{end}}{{.Total}} {{.Pill}}</a>
   {{- end}}
 </nav>
-<section class="ml-list tl-list" id="tl-list" aria-label="Tasks" data-ml-list>
+<section class="ml-list tl-list" id="tl-list" aria-label="Tasks" data-ml-list data-rows>
   {{- range .Groups}}
   {{- if .Fold}}
   <details class="ml-group tl-group tl-fold" id="tl-g-{{.Key}}" data-group="{{.Key}}"{{if .Open}} open{{end}}>
@@ -75,7 +75,7 @@
     {{- end}}
   </footer>
 </section>
-<p class="ml-keys" aria-hidden="true"><span><kbd>j</kbd> <kbd>k</kbd> move</span><span><kbd>Enter</kbd> opens the task</span><span><kbd>c</kbd> copies its whole id</span><span><kbd>/</kbd> filters</span><span><kbd>p</kbd> picks a project</span></p>
+<p class="ml-keys" aria-hidden="true"><span><kbd>j</kbd> <kbd>k</kbd> move</span><span><kbd>Enter</kbd> reads the task</span><span><kbd>a</kbd> decides</span><span><kbd>c</kbd> copies its whole id</span><span><kbd>/</kbd> filters</span><span><kbd>p</kbd> picks a project</span></p>
 {{- else}}{{template "tasks-none" $d}}{{end}}{{else}}{{template "tasks-none" $d}}{{end}}
 </div><!-- .lib-page -->
 {{end}}
@@ -108,7 +108,7 @@
      move through the titles (library.js, a[data-list-row]), and c copies the
      focused row's id (data-work-row, shell.js). */}}
 {{define "task-row"}}{{$w := .Work}}
-    <div class="tl-row row-link" id="tl-{{.ID}}" data-href="{{.Href}}" data-mark="{{.Mark}}"{{with .Need}} data-need="{{.}}"{{end}} data-work-row>
+    <div class="tl-row row-link" id="tl-{{.ID}}" data-href="{{.Href}}" data-mark="{{.Mark}}"{{with .Need}} data-need="{{.}}"{{end}} data-row data-work-row>
       <span class="tl-mark" aria-hidden="true"></span>
       <span class="tl-main">
         <a class="tl-title" id="tl-a-{{.ID}}" href="{{.Href}}" data-peek data-list-row>{{if .Favorite}}<span class="ml-star" title="Starred">{{icon "star"}}</span>{{end}}{{shownTitle .Title}}</a>

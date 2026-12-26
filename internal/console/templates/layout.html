@@ -44,14 +44,14 @@
          place (navigation.js syncs both from the patch layout below). */ -}}
     <div class="side-head">
       {{block "chrome-brand" .}}<a class="brand" href="/console/" title="Seamless{{if not .BylineHidden}} by Arctop{{end}}"><span class="dot"></span><span class="brand-word">Seamless</span></a>{{end}}
-      <button class="side-toggle" type="button" id="side-toggle" aria-label="Collapse sidebar" title="Collapse sidebar ([)" aria-controls="sidebar" aria-expanded="true">{{icon "panel-left"}}</button>
+      <button class="side-toggle" type="button" id="side-toggle" aria-label="Collapse sidebar" title="Collapse sidebar (\)" aria-keyshortcuts="\" aria-controls="sidebar" aria-expanded="true">{{icon "panel-left"}}</button>
       <button class="side-toggle drawer-close" type="button" id="drawer-close" aria-label="Close navigation">{{icon "x"}}</button>
     </div>
     {{block "chrome-byline" .}}<div class="brand-by"{{if .BylineHidden}} hidden{{end}}>by <span>Arctop</span></div>{{end}}
     {{/* The palette is the fastest way anywhere, so it leads the sidebar as a
          field-shaped trigger rather than hiding behind a shortcut. On Search it
          carries the active marker the old nav row did. */}}
-    <button type="button" class="side-search{{if eq .Active "search"}} active{{end}}"{{if eq .Active "search"}} aria-current="page"{{end}} data-cmdk-open data-tip="Search" aria-label="Search or jump to (Cmd+K)"><span class="side-search-ico">{{icon "search"}}</span><span class="side-search-label">Search or jump to&hellip;</span><kbd class="kbd-hint">&#8984;K</kbd></button>
+    <button type="button" class="side-search{{if eq .Active "search"}} active{{end}}"{{if eq .Active "search"}} aria-current="page"{{end}} data-cmdk-open data-tip="Search" aria-label="Search or jump to (Cmd+K)" aria-keyshortcuts="Meta+K Control+K"><span class="side-search-ico">{{icon "search"}}</span><span class="side-search-label">Search or jump to&hellip;</span><kbd class="kbd-hint">&#8984;K</kbd></button>
     {{block "chrome-nav" .}}{{/* Rendered from the screen registry (screens.go), which decides the order,
          the groups, and what this level and feature state offer: grouped by the
          owner's job, not by table -- what is happening (Live), what the fleet
@@ -257,42 +257,17 @@
     </div>
   </div>
 </div>
-{{/* The ? sheet. shell.js fills the "Go to" group from the nav's data-key links
-     at open time, so it always matches the sections this console exposes. */}}
+{{/* The ? sheet. Its rows are the key registry's (static/keys.js fill): the
+     keys of this page first, then the rest by group, drawn when it opens.
+     shell.js fills the "Go to" group from the nav's data-key links, so it
+     always matches the sections this console exposes. */}}
 <div id="keys" class="keys-overlay" hidden>
   <div class="keys" role="dialog" aria-modal="true" aria-labelledby="keys-title">
     <header class="keys-head">
       <h2 id="keys-title">{{icon "keyboard"}}Keyboard shortcuts</h2>
       <button type="button" class="keys-close" data-keys-close aria-label="Close">{{icon "x"}}</button>
     </header>
-    <div class="keys-body">
-      <section>
-        <h3>Anywhere</h3>
-        <dl>
-          <div><dt><kbd>&#8984;</kbd><kbd>K</kbd></dt><dd>Search or jump to a page</dd></div>
-          <div><dt><kbd>/</kbd></dt><dd>Filter this page (search when it has no filter)</dd></div>
-          <div><dt><kbd>?</kbd></dt><dd>This sheet</dd></div>
-          <div><dt><kbd>[</kbd></dt><dd>Collapse or expand the sidebar</dd></div>
-          <div><dt><kbd>esc</kbd></dt><dd>Close a panel, sheet, or search</dd></div>
-        </dl>
-      </section>
-      <section>
-        <h3>Lists and readers</h3>
-        <dl>
-          <div><dt><kbd>j</kbd></dt><dd>Next item</dd></div>
-          <div><dt><kbd>k</kbd></dt><dd>Previous item</dd></div>
-          <div><dt><kbd>enter</kbd></dt><dd>Open the focused row's page (Memories, Notes, Tasks)</dd></div>
-          <div><dt><kbd>c</kbd></dt><dd>Copy the whole id of the task in focus: a row, a plan step, the open panel, or the task's page</dd></div>
-          <div><dt><kbd>p</kbd></dt><dd>Choose a project (Memories, Notes, Tasks, Plans)</dd></div>
-        </dl>
-      </section>
-      <section>
-        <h3>Gardener</h3>
-        <dl>
-          <div><dt><kbd>a</kbd></dt><dd>Apply the row in focus (press again to confirm a change that cannot be undone)</dd></div>
-          <div><dt><kbd>x</kbd></dt><dd>Dismiss the row in focus</dd></div>
-        </dl>
-      </section>
+    <div class="keys-body" id="keys-list">
       <section>
         <h3>Go to <small>press <kbd>g</kbd>, then</small></h3>
         <dl id="keys-goto"></dl>
@@ -309,6 +284,8 @@
      changes, and as the page goes out of sight. */ -}}
 <script src="{{static "page-attend.js"}}" data-attention="{{static "attention.js"}}"></script>
 <script src="{{static "build.js"}}"></script>
+<script src="{{static "keys.js"}}"></script>
+<script src="{{static "rows.js"}}"></script>
 <script src="{{static "interactions.js"}}"></script>
 <script src="{{static "search.js"}}"></script>
 <script src="{{static "library.js"}}"></script>

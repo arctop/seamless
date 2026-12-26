@@ -596,9 +596,12 @@ func TestA11yLayers_ThePageBehindIsInert(t *testing.T) {
 	require.Less(t, strings.Index(closed, "drawerBehind();"), strings.Index(closed, "opener.focus();"))
 
 	// Tab goes round inside the open layer.
-	require.Contains(t, js, "var layer = keys && !keys.hidden ? keys : drawerOpen() ? sidebar : null;")
-	require.Contains(t, js, "var edge = stops[e.shiftKey ? 0 : stops.length - 1];")
-	require.Contains(t, js, "var to = stops[e.shiftKey ? stops.length - 1 : 0];")
+	// (keys.js: Tab stays inside the layer of the top scope that names one.)
+	require.Contains(t, js, "K.scope({ name: 'sheet', rank: 80, kind: 'modal', isOpen: function () { return !!keys && !keys.hidden; }, close: closeKeys, layer: function () { return keys; } });")
+	require.Contains(t, js, "K.scope({ name: 'drawer', rank: 45, kind: 'esc', isOpen: drawerOpen, close: function () { closeDrawer(true); }, layer: function () { return sidebar; } });")
+	trap := lvBody(t, string(keysJS), "function trap(e, layer) {")
+	require.Contains(t, trap, "var edge = stops[e.shiftKey ? 0 : stops.length - 1];")
+	require.Contains(t, trap, "var to = stops[e.shiftKey ? stops.length - 1 : 0];")
 
 	// A morph leaves inert alone, as it leaves a details open: it is the
 	// shell's state, never the server's.

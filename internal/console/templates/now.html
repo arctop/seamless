@@ -41,7 +41,7 @@
       <a href="/console/sessions">All sessions {{icon "arrow-right"}}</a>
     </header>
     {{if .Agents}}
-    <div class="now-agents">
+    <div class="now-agents" data-rows>
       {{range .Agents}}
       <article class="now-agent" data-fresh="{{.Fresh}}" id="ag-{{.ID}}">
         {{/* The card is headed by the agent's title (the task it holds, else
@@ -73,7 +73,7 @@
         {{if .Claims}}
         <div class="now-claims">
           {{range .Claims}}{{$w := .Work.At $back}}
-          <div class="now-claim row-link" id="cl-{{.ID}}" data-href="/console/tasks/{{.ID}}" data-work-row>
+          <div class="now-claim row-link" data-row tabindex="-1" id="cl-{{.ID}}" data-href="/console/tasks/{{.ID}}" data-work-row>
             {{icon "list-checks"}}
             <a class="t" href="/console/tasks/{{.ID}}" title="{{shownTitle .Title}}">{{shownTitle .Title}}</a>
             {{if .PlanSlug}}<span class="now-chip plan" title="plan:{{.PlanSlug}}">plan:{{.PlanSlug}}</span>{{end}}
@@ -87,7 +87,7 @@
         {{/* A claim this agent let lapse reads as Loose ends reads it; its
              gate, when it has one, is answered there. */}}
         {{range .Lapsed}}
-        <div class="now-lapsed row-link" id="cl-lapsed-{{.ID}}" data-href="/console/tasks/{{.ID}}" data-work-row>
+        <div class="now-lapsed row-link" data-row tabindex="-1" id="cl-lapsed-{{.ID}}" data-href="/console/tasks/{{.ID}}" data-work-row>
           <span class="w">{{taskChip .Word}}{{with .LapsedAt}} {{timeAs . (agoPhrase .)}}{{end}}:</span>
           <a class="t" href="/console/tasks/{{.ID}}" title="{{shownTitle .Title}}">{{shownTitle .Title}}</a>
           {{template "work-id" .Work}}
@@ -123,13 +123,13 @@
       <h2>Loose ends<strong>{{len .Loose}}</strong></h2>
       <span class="now-zone-note">in flight, but no live agent is carrying it</span>
     </header>
-    <div class="now-loose-list">
+    <div class="now-loose-list" data-rows>
       {{range .Loose}}
       {{/* One state phrase per row, in the task vocabulary: "claim lapsed
            12m ago", "unclaimed", or "in progress" for a live claim whose holder
            went quiet -- only that one still counts its lease down. */}}
       {{$w := .Work.At $back}}
-      <div class="now-loose" data-state="{{.State}}" id="lo-{{.ID}}" data-work-row>
+      <div class="now-loose" data-state="{{.State}}" data-row tabindex="-1" id="lo-{{.ID}}" data-work-row>
         {{icon "triangle-alert"}}
         <a class="t" href="/console/tasks/{{.ID}}">{{shownTitle .Title}}</a>
         <span class="now-chip proj" title="{{.Project}}">{{.Project}}</span>
@@ -186,9 +186,9 @@
         <a href="/console/tasks">All tasks {{icon "arrow-right"}}</a>
       </header>
       {{if .UpNext}}
-      <div class="now-ready-list">
+      <div class="now-ready-list" data-rows>
         {{range .UpNext}}
-        <div class="now-ready" id="up-{{.ID}}" data-work-row>
+        <div class="now-ready" data-row tabindex="-1" id="up-{{.ID}}" data-work-row>
           <span class="dot"></span>
           <a class="t" href="/console/tasks/{{.ID}}">{{shownTitle .Title}}</a>
           <span class="now-chip proj" title="{{.Project}}">{{.Project}}</span>

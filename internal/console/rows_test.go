@@ -113,7 +113,7 @@ func rowsAsk(page, id string) string {
 // rowsAnswerRe reads a row's Mark as handled form: its route, where it
 // returns, the question it answers (store.GateMark), its field (a gate that asks nothing has none) and its button's
 // hint.
-var rowsAnswerRe = regexp.MustCompile(`(?s)<form class="gate-handle work-gate-form" method="post" action="([^"]+)" data-gate-answer>\s*<input type="hidden" name="next" value="([^"]+)">\s*<input type="hidden" name="mark" value="([0-9a-f]{12})">\s*(<input class="gate-handle-note" id="gate-answer-[0-9A-Z]{26}-[0-9a-f]{12}" type="text" name="note" maxlength="2000" autocomplete="off" data-live-skip placeholder="[^"]+" aria-label="[^"]+">)?\s*<button class="ract" type="submit" data-task-act="handle" title="([^"]+)">.*?Mark as handled</button>\s*</form>`)
+var rowsAnswerRe = regexp.MustCompile(`(?s)<form class="gate-handle work-gate-form" method="post" action="([^"]+)" data-gate-answer>\s*<input type="hidden" name="next" value="([^"]+)">\s*<input type="hidden" name="mark" value="([0-9a-f]{12})">\s*(<input class="gate-handle-note" id="gate-answer-[0-9A-Z]{26}-[0-9a-f]{12}" type="text" name="note" maxlength="2000" autocomplete="off" data-live-skip placeholder="[^"]+" aria-label="[^"]+">)?\s*<button class="ract" data-row-key="a" aria-keyshortcuts="a" type="submit" data-task-act="handle" title="([^"]+)">.*?Mark as handled</button>\s*</form>`)
 
 // rowsAnswer is the Mark as handled form in markup (a gate block, or a row
 // of the Tasks list): its action, its next (unescaped), its field's markup,
@@ -206,7 +206,7 @@ func TestRowsChip_EveryPlaceDrawsTheOneChip(t *testing.T) {
 		"tasks":    `<div class="tl-row row-link" id="tl-%s" `,
 		"plans":    `" id="%s">`,
 		"now":      `id="cl-%s" data-href="/console/tasks/%[1]s" data-work-row>`,
-		"overview": `<li id="mo-rd-%s" data-work-row>`,
+		"overview": `<li data-row tabindex="-1" id="mo-rd-%s" data-work-row>`,
 	}
 	ids := map[string]string{"tasks": f.ready, "plans": f.gate, "now": f.held, "overview": f.ready}
 	for place, pattern := range rowOf {
@@ -216,8 +216,8 @@ func TestRowsChip_EveryPlaceDrawsTheOneChip(t *testing.T) {
 	tasks := getHTMLBody(t, f.mux, rowsPlaces()["tasks"])
 	require.Regexp(t, `<div class="tl-row row-link" id="tl-`+f.ready+`"[^>]* data-work-row>`, tasks)
 	now := getHTMLBody(t, f.mux, rowsPlaces()["now"])
-	require.Contains(t, now, `<div class="now-loose" data-state="claimless" id="lo-`+f.loose+`" data-work-row>`)
-	require.Contains(t, now, `<div class="now-ready" id="up-`+f.ready+`" data-work-row>`)
+	require.Contains(t, now, `<div class="now-loose" data-state="claimless" data-row tabindex="-1" id="lo-`+f.loose+`" data-work-row>`)
+	require.Contains(t, now, `<div class="now-ready" data-row tabindex="-1" id="up-`+f.ready+`" data-work-row>`)
 	require.NotRegexp(t, `<a class="now-(claim|lapsed)"`, now, "a button never sits inside a link: a claim is a row with a title link")
 
 	// A task's peek and its own page are work rows too.
@@ -584,10 +584,10 @@ func TestRowsFlash_ANoticeHasAKeyedSlotThatIsAlwaysThere(t *testing.T) {
 // handler, which asks the work rows first and tells them after; the mark is
 // kept in this browser and nothing is posted.
 func TestRowsScript_OneKeyOneHandlerNoServerWrite(t *testing.T) {
-	shell := string(shellJS)
-	at := strings.Index(shell, "\n/* Work rows:")
-	require.Greater(t, at, 0, "the work rows block")
-	block := shell[at:]
+	shell := string(rowsJS)
+	at := strings.Index(shell, "/* Work rows:")
+	require.Equal(t, 0, at, "the work rows block opens rows.js")
+	block := shell[:strings.Index(shell, "\n/* Rows: one row model")]
 	for _, want := range []string{
 		"var KEY = 'seamless-copied-ids';",
 		"var ROW = '[data-work-row], details.step';",
@@ -604,18 +604,19 @@ func TestRowsScript_OneKeyOneHandlerNoServerWrite(t *testing.T) {
 	for _, never := range []string{"fetch(", "XMLHttpRequest", "sendBeacon", ".submit(", "location."} {
 		require.NotContains(t, block, never, "the copied mark is this browser's: the block writes nothing to the server")
 	}
-	require.Contains(t, shell, "if (e.key === 'c' && !e.repeat && window.SeamRows && window.SeamRows.copyFocused()) { e.preventDefault(); return; }")
-	chord, key := strings.Index(shell, "if (chording) {"), strings.Index(shell, "if (e.key === 'c' && !e.repeat")
-	require.True(t, chord > 0 && key > chord, "g then c stays a chord: the key is read after it")
-	typing := strings.Index(shell, "if (e.metaKey || e.ctrlKey || e.altKey || typing(e.target) || overlayOpen()) { endChord(); return; }")
-	require.True(t, typing > 0 && key > typing, "c in a field types, and the browser keeps its own copy shortcut")
+	// c is one registered key (keys.js): a shell key, so g then c stays a
+	// chord (modal), c in a field types, and Cmd-C is the browser's.
+	require.Contains(t, shell, "key: 'c', scope: 'shell', group: 'Rows',")
+	require.Contains(t, shell, "run: function () { return window.SeamRows.copyFocused(); }")
+	require.Equal(t, 1, strings.Count(shell, "key: 'c'"))
+	require.NotContains(t, string(shellJS), "copyFocused")
 
 	layout, err := templateFS.ReadFile("templates/layout.html")
 	require.NoError(t, err)
 	src := cspInlined(t, string(layout))
 	require.Contains(t, src, "if (rows && rows.holds(btn)) return;")
 	require.Contains(t, src, "var done = function () { flash(btn); if (rows) rows.copied(btn); };")
-	require.Contains(t, src, `<div><dt><kbd>c</kbd></dt><dd>Copy the whole id of the task in focus: a row, a plan step, the open panel, or the task's page</dd></div>`)
+	require.Contains(t, shell, "label: 'Copy the id of the row in focus, or of the task shown',", "the ? sheet's row")
 	require.Contains(t, src, "btn.setAttribute('aria-label', btn.seamCopyLabel || 'Copy');", "a chip gets its own label back after the flash")
 }
 
@@ -646,7 +647,7 @@ func TestRowsDocs_TheReferenceSaysWhatTheRowsDo(t *testing.T) {
 	doc, err := os.ReadFile("../../docs-src/reference/console.md")
 	require.NoError(t, err)
 	ref := strings.Join(strings.Fields(string(doc)), " ") // the prose wraps
-	require.Contains(t, ref, "| `c` | Copy the whole id of the task in focus")
+	require.Contains(t, ref, "| `c` | Copy the id of the row in focus (a task's whole id,")
 	require.NotContains(t, ref, "elsewhere a copy button beside it stays quiet until you hover or focus the row", "a task's id is no longer quiet until hover")
 	require.Contains(t, ref, "copied 3m ago, not claimed yet")
 	require.Contains(t, ref, "Your answer: the agent reads it")

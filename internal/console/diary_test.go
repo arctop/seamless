@@ -576,7 +576,7 @@ func TestDiary_StartedLinkCountsWhatSessionsShows(t *testing.T) {
 // and the usage panel, and today's entry live.
 func TestDiary_RenderedDay(t *testing.T) {
 	_, mux, fx := dySeeded(t, config.Features{Diary: true, Research: true})
-	cardID := regexp.MustCompile(`<article class="dy-card[^"]*" id="([^"]+)"`)
+	cardID := regexp.MustCompile(`<article class="dy-card[^"]*" data-row tabindex="-1" id="([^"]+)"`)
 	var busiest, short *dyDay
 	days := dyAllDays(t, mux, fx)
 	// The fixture anchors on the clock: a run that straddles local midnight
@@ -596,7 +596,7 @@ func TestDiary_RenderedDay(t *testing.T) {
 		}
 		require.Equal(t, want, got, "%s: one card per spotlight thread, most significant first", key)
 		for _, th := range d.data.Also {
-			require.Contains(t, main, `<li class="dy-also-row" id="`+dyElementID(th.Key)+`">`, key)
+			require.Contains(t, main, `<li class="dy-also-row" data-row tabindex="-1" id="`+dyElementID(th.Key)+`">`, key)
 		}
 		// Short sessions fold into one collapsed row, one line each.
 		if n := d.data.Short.Count; n > 0 {
@@ -898,8 +898,8 @@ func TestDiaryJS_StaysOnTheSharedPaths(t *testing.T) {
 		"setAttribute('data-live-skip', '')",         // an open peek is held out of the morph
 		"removeAttribute('data-live-skip')",          // and released after it
 		"document.addEventListener('seam:content-updated'",
-		"document.querySelector('.chord-hint')", // a g-chord's next key is shell.js's
-		"follow('[data-diary-prev]')", "follow('[data-diary-next]')", "follow('[data-diary-today]')",
+		"window.SeamKeys.register({", // page keys: a g-chord, the panel and the palette hold them (keys.js)
+		"day('ArrowLeft', '[data-diary-prev]',", "day('ArrowRight', '[data-diary-next]',", "day('t', '[data-diary-today]',",
 		// A peek keeps the clicked link in place: noted in the capture phase,
 		// put back when the split opens.
 		"closest('.main .dy-page [data-peek]')", "}, true);",
@@ -918,8 +918,8 @@ func TestDiaryJS_StaysOnTheSharedPaths(t *testing.T) {
 	_, mux = newConsoleFeatures(t, config.Features{Diary: true})
 	page := dyPage(t, mux, dyDayPath(dyMidnight(time.Now()).AddDate(0, 0, -1)))
 	require.Regexp(t, `<nav class="dy-nav" aria-label="Days" data-seam-query>\s*<a class="dy-nav-step" href="[^"]+" data-diary-prev`, page)
-	require.Contains(t, page, `data-diary-today>Today</a>`)
-	require.Contains(t, page, ` data-diary-next aria-label=`)
+	require.Contains(t, page, `data-diary-today aria-keyshortcuts="t">Today</a>`)
+	require.Contains(t, page, ` data-diary-next aria-keyshortcuts="ArrowRight" aria-label=`)
 }
 
 // The rail names a run of quiet days by its oldest and its newest day, however

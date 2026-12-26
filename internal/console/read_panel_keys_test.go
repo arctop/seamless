@@ -26,12 +26,11 @@ func TestKeysSheet_EveryRowSitsInItsList(t *testing.T) {
 	last := strings.LastIndex(sheet, "</dl>")
 	require.Greater(t, last, 0)
 	require.NotContains(t, sheet[last:], "<dt>", "a row after the sheet's last list sits outside every list")
-	for _, row := range []string{
-		`<div><dt><kbd>p</kbd></dt><dd>Choose a project (Memories, Notes, Tasks, Plans)</dd></div>`,
-		`<div><dt><kbd>enter</kbd></dt><dd>Open the focused row's page (Memories, Notes, Tasks)</dd></div>`,
-	} {
-		require.Equal(t, 1, strings.Count(sheet, row), "the sheet lists %s once", row)
-	}
+	// The rows are the registry's, drawn when the sheet opens (keys.js
+	// fill): the layout writes none but the "Go to" list shell.js fills.
+	require.NotContains(t, sheet, "<dt>", "the layout writes no key row of its own")
+	require.Equal(t, 1, strings.Count(sheet, `<dl id="keys-goto"></dl>`))
+	require.Contains(t, sheet, `<div class="keys-body" id="keys-list">`)
 	lists := regexp.MustCompile(`(?s)<dl[^>]*>.*?</dl>`).FindAllString(sheet, -1)
 	rows := 0
 	for _, l := range lists {
@@ -44,18 +43,23 @@ func TestKeysSheet_EveryRowSitsInItsList(t *testing.T) {
 // behind it leave that page alone: the Gardener's a and x (library.js asks
 // shellHoldsKey) and the / that focuses the page's filter (search.js).
 func TestReadPanel_KeysBehindItStayPut(t *testing.T) {
-	guard := `if (window.SeamPanel && window.SeamPanel.isOpen()) return`
+	// The panel is a layer scope: a key of the page's scope (the default)
+	// waits while it is open (keys.js allows).
+	keys := string(keysJS)
+	require.Contains(t, keys, "def.scope = def.scope || 'page';")
+	require.Contains(t, keys, "return name === s.name || name === 'shell';")
+	require.Contains(t, string(panelJS), "K.scope({ name: 'panel', rank: 30, kind: 'layer', typing: false, isOpen: isOpen, close: close });")
 	lib := string(libraryJS)
-	at := strings.Index(lib, "function shellHoldsKey()")
+	at := strings.Index(lib, "function decide(key, label) {")
 	require.GreaterOrEqual(t, at, 0)
 	body := lib[at : at+strings.Index(lib[at:], "\n  }\n")]
-	require.Contains(t, body, guard+" true;", "an open panel holds the Gardener's a and x")
+	require.NotContains(t, body, "scope:", "an open panel holds the Gardener's a and x")
 
 	search := string(searchJS)
-	slash := strings.Index(search, `if (e.key === '/'`)
+	slash := strings.Index(search, `key: '/',`)
 	require.GreaterOrEqual(t, slash, 0)
-	branch := search[slash : slash+strings.Index(search[slash:], "e.preventDefault();")]
-	require.Contains(t, branch, guard+";", "an open panel keeps / from focusing the filter behind it")
+	branch := search[slash : slash+strings.Index(search[slash:], "run: function")]
+	require.NotContains(t, branch, "scope:", "an open panel keeps / from focusing the filter behind it")
 }
 
 // A peek fragment, what the panel draws, gets the hint-id pass a page

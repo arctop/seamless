@@ -440,7 +440,7 @@ func TestNwNow_EachLooseEndSaysItsStateOnce(t *testing.T) {
 	require.NotContains(t, c, "claimed by")
 	require.NotContains(t, c, ">claimless<", "the state key is not printed as a word")
 
-	require.Contains(t, body, `data-state="quiet-holder" id="lo-`+quiet+`"`)
+	require.Contains(t, body, `data-state="quiet-holder" data-row tabindex="-1" id="lo-`+quiet+`"`)
 	q := row(quiet)
 	require.Contains(t, q, `data-word="in-progress"`)
 	require.Contains(t, q, "claimed by <a href=\"/console/sessions/"+gone+"\">cc/nwgone</a>, which went quiet")

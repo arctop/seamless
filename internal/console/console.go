@@ -326,6 +326,8 @@ func (s *Service) Register(mux *http.ServeMux) {
 	gated := func(key features.Key, h http.HandlerFunc) http.HandlerFunc { return s.gate(key, h) }
 
 	handle("GET /console/static/console.css", staticFiles.serve)
+	handle("GET /console/static/keys.js", staticFiles.serve)
+	handle("GET /console/static/rows.js", staticFiles.serve)
 	handle("GET /console/static/interactions.js", staticFiles.serve)
 	handle("GET /console/static/search.js", staticFiles.serve)
 	handle("GET /console/static/library.js", staticFiles.serve)

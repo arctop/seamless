@@ -1128,7 +1128,7 @@ Settings and the account row (the server the console runs on, by its machine
 name, the theme, sign out) close the sidebar. Only the groups scroll, with a fade at an edge that has more
 beyond it, so the search field, Settings and the account row stay on screen
 at any window height. The sidebar collapses to an icon rail (the header
-button, or <code>[</code>) and remembers that per browser. In a window between 721 and
+button, or <code>\</code>) and remembers that per browser. In a window between 721 and
 1100px wide it starts as the rail, so the page keeps its room, until you
 expand it there. Under 720px it becomes a drawer behind the menu button, with
 every section's label and badge: it lies over the page, which takes no focus
@@ -1266,6 +1266,9 @@ session shows the line that matched, and a query that finds nothing offers the
 nearest indexed words under <strong>Did you mean</strong>; choosing one searches again
 without closing the palette.</p>
 <h3 id="keyboard">Keyboard</h3>
+<p>One key means one thing on every screen. Lists share their row keys: the
+Overview's Needs you and Work in motion, Tasks, Plans, a project's Plans &amp;
+tasks, the Diary, and the Memories and Notes lists.</p>
 <div class="table-wrap">
 <table>
 <thead>
@@ -1277,7 +1280,7 @@ without closing the palette.</p>
 <tbody>
 <tr>
 <td><code>Cmd/Ctrl+K</code></td>
-<td>Search or jump to a section</td>
+<td>Search or jump to a section. The palette's <strong>Actions</strong> are the keys that would act now, by name: on the row in focus (<strong>Mark as handled: ...</strong>, <strong>Copy the id ...</strong>) and on the page</td>
 </tr>
 <tr>
 <td><code>/</code></td>
@@ -1285,47 +1288,97 @@ without closing the palette.</p>
 </tr>
 <tr>
 <td><code>g</code> then a key</td>
-<td>Go to a section (pressing <code>g</code> shows every key it can take, until your next key, <code>Esc</code> or a click): <code>a</code> Access requests, <code>k</code> Approvers, <code>o</code> Overview, <code>n</code> Now, <code>i</code> Interactions, <code>f</code> Mishaps, <code>d</code> Diary, <code>w</code> Projects, <code>p</code> Plans, <code>t</code> Tasks, <code>s</code> Sessions, <code>b</code> Locks, <code>j</code> Board, <code>m</code> Memories, <code>e</code> Notes, <code>r</code> Retrieval, <code>g</code> Gardener, <code>h</code> Held, <code>l</code> Labs, <code>x</code> Trials, <code>u</code> Warrants, <code>y</code> System, <code>v</code> Privacy, <code>z</code> Families, <code>c</code> Devices, <code>,</code> Settings</td>
+<td>Go to a section (pressing <code>g</code> shows every key it can take, until your next key, <code>Esc</code> or a click): <code>a</code> Access requests, <code>k</code> Approvers, <code>o</code> Overview, <code>n</code> Now, <code>i</code> Interactions, <code>f</code> Mishaps, <code>d</code> Diary, <code>w</code> Projects, <code>p</code> Plans, <code>t</code> Tasks, <code>s</code> Sessions, <code>b</code> Locks, <code>j</code> Board, <code>m</code> Memories, <code>e</code> Notes, <code>r</code> Retrieval, <code>g</code> Gardener, <code>h</code> Held, <code>l</code> Labs, <code>x</code> Trials, <code>u</code> Warrants, <code>y</code> System, <code>v</code> Privacy, <code>z</code> Families, <code>c</code> Devices, <code>,</code> Settings. Where the screen you land on has a row that waits on you, the focus starts on it</td>
 </tr>
 <tr>
 <td><code>j</code> / <code>k</code></td>
-<td>Next / previous item in a library rail (Gardener, Labs, Trials), the Memories list, the Notes list or the Tasks list, or, on <a href="#item-page">an item's own page</a>, in the list it is in</td>
+<td>The next / previous row of a list. From a row, <code>Down</code> / <code>Up</code> do the same; with no row in focus they scroll the page</td>
 </tr>
 <tr>
-<td><code>Enter</code></td>
-<td>On the Memories, Notes or Tasks list, open the focused row's own page</td>
+<td><code>]</code> / <code>[</code></td>
+<td>The first row of the next / previous group (a lane, a fold, a section of the list)</td>
+</tr>
+<tr>
+<td><code>Home</code> / <code>End</code></td>
+<td>From a row: the first / last row</td>
+</tr>
+<tr>
+<td><code>Right</code> / <code>Left</code></td>
+<td>Into a row's own rows (a plan card's steps; a fold opens first) / back out to the row above</td>
+</tr>
+<tr>
+<td><code>Enter</code>, <code>o</code></td>
+<td>Read the row in focus in place, in the <a href="#read-in-place">reading panel</a>. <code>Enter</code> on a button or a link inside the row presses that instead</td>
+</tr>
+<tr>
+<td><code>Shift+Enter</code></td>
+<td>Open the row's own page</td>
 </tr>
 <tr>
 <td><code>c</code></td>
-<td>Copy the whole id of the task in focus: the row that holds the focus on the Tasks list, on a plan card, in the Overview's Work in motion or on Now; else the task the <a href="#read-in-place">reading panel</a> shows; else the task whose own page is open. See <a href="#tasks">the id chip</a></td>
+<td>Copy the id of the row in focus (a task's whole id, a plan's <code>plan:</code> tag); with no row in focus, the task the reading panel shows, else the task whose own page is open. See <a href="#tasks">the id chip</a></td>
+</tr>
+<tr>
+<td><code>a</code></td>
+<td>The row's decision: <strong>Mark as handled</strong>, <strong>Mark done</strong>, <strong>Approve</strong>, a Needs you card's action. On a gate the key first puts the caret in the answer, and Enter sends it. A gate with no question, and any other decision that cannot be taken back, asks in the page first; press <code>a</code> again, or Enter, to confirm</td>
+</tr>
+<tr>
+<td><code>x</code></td>
+<td><strong>Drop</strong> the row's task. It asks first</td>
+</tr>
+<tr>
+<td><code>r</code></td>
+<td><strong>Release</strong> the row's claim. It asks first</td>
+</tr>
+<tr>
+<td><code>s</code></td>
+<td>Star or unstar the row (a plan card)</td>
+</tr>
+<tr>
+<td><code>z</code></td>
+<td>Press the button of the notice while it shows: <strong>Undo</strong>, <strong>Try again</strong>, <strong>Copy again</strong></td>
 </tr>
 <tr>
 <td><code>p</code></td>
-<td>Open the project switcher on Memories, Notes, Tasks and Plans</td>
+<td>Open the project switcher on a screen that has one</td>
+</tr>
+<tr>
+<td><code>t</code>, <code>Left</code> / <code>Right</code></td>
+<td>On the Diary: today, the day before / after</td>
 </tr>
 <tr>
 <td><code>a</code> / <code>x</code></td>
 <td>On the Gardener: apply / dismiss the proposal in focus, only while its row in the queue or the reader holds the focus (<code>j</code> or <code>k</code>, or choosing the row, puts it there). With the focus anywhere else the keys do nothing. An apply that cannot be undone asks in the page first; press <code>a</code> again to confirm</td>
 </tr>
 <tr>
-<td><code>[</code></td>
+<td><code>j</code> / <code>k</code></td>
+<td>In a library rail (Gardener, Labs, Trials): the next / previous item. On <a href="#item-page">an item's own page</a>: the next / previous item of the list it is in</td>
+</tr>
+<tr>
+<td><code>\</code></td>
 <td>Collapse or expand the sidebar</td>
 </tr>
 <tr>
 <td><code>?</code></td>
-<td>The shortcut sheet</td>
+<td>The shortcut sheet: this page's keys first, then the rest</td>
 </tr>
 <tr>
 <td><code>Esc</code> / <code>k</code> / <code>j</code></td>
-<td>In the <a href="#read-in-place">reading panel</a>: close it / the previous / the next item of the list it was opened from</td>
+<td>In the <a href="#read-in-place">reading panel</a>: close it, back to the row / the previous / the next item of the list it was opened from</td>
 </tr>
 <tr>
 <td><code>Esc</code></td>
-<td>Close the palette, a menu, a <a href="#shared-parts">hint</a>, the sheet, or the drawer</td>
+<td>Close the top thing, one at a time: the palette, the sheet, a menu, a <a href="#shared-parts">hint</a>, an armed Confirm, the drawer, the reading panel</td>
 </tr>
 </tbody>
 </table>
 </div>
+<p>A decision key acts only on the row that shows the focus ring, and only on a
+button you can see: a plan step's actions are inside the step, so open it
+first (<code>Space</code>). After a decision the ring moves to the row that took its
+place, and a row keeps the ring through a live refresh. No key acts while you
+type in a field, while a modifier is held (but for <code>Cmd/Ctrl+K</code> and
+<code>Shift+Enter</code>), or while an input method is composing.</p>
 <p>The <code>g</code> map is read from the sidebar itself, so a section switched off in
 Settings - or one the <a href="#choose-how-much-you-see">level</a> leaves out of the
 sidebar - takes its shortcut with it, and brings it back when it returns.</p>
@@ -3365,8 +3418,8 @@ and it can be restored. An archived or superseded memory says so in a banner
 at the top of the page, and the banner carries <strong>Restore</strong>, unless a memory
 that replaced it is still active, which the banner links instead, or
 <a href="#held">Held writes</a> holds it, which the banner says.</p>
-<p><code>j</code> and <code>k</code> move a focus ring through the rows, <code>Enter</code> opens the focused
-memory's page, <code>/</code> focuses the filter and <code>p</code> opens the switcher. A memory
+<p><code>j</code> and <code>k</code> move a focus ring through the rows, <code>Enter</code> reads the focused
+memory in place (<code>Shift+Enter</code> opens its page), <code>/</code> focuses the filter and <code>p</code> opens the switcher. A memory
 written while the page is open joins its group as the page refreshes in place,
 without a reload, and the row in focus keeps the ring.</p>
 <h2 id="notes">Notes</h2>
@@ -3420,8 +3473,8 @@ editor link. Its actions are the <strong>star</strong> and <strong>Delete</stron
 page first and removes the note for good. A note that is a plan's narrative
 says so, and also needs the box beside Delete ticked; while <a href="#held">Held writes</a>
 holds the note, the page says why instead.</p>
-<p><code>j</code> and <code>k</code> move a focus ring through the rows, <code>Enter</code> opens the focused
-note's page, <code>/</code> focuses the filter and <code>p</code> opens the switcher.</p>
+<p><code>j</code> and <code>k</code> move a focus ring through the rows, <code>Enter</code> reads the focused
+note in place (<code>Shift+Enter</code> opens its page), <code>/</code> focuses the filter and <code>p</code> opens the switcher.</p>
 <h2 id="tasks">Tasks</h2>
 <p><code>/console/tasks</code>, <code>/console/tasks/{id}</code></p>
 <p>The backlog, as one list, full width, with no rail and no reader. By default
@@ -3463,8 +3516,9 @@ holds offers neither. Each posts to the route the task's own page posts to,
 and lands back on the list at the row, wherever its new group puts it, with
 the filters kept and a line that says what it did. The title, or a click on
 the row, opens the task in the <a href="#read-in-place">reading panel</a>; <code>j</code> and <code>k</code>
-move a focus ring through the titles, <code>Enter</code> opens the focused task's own
-page, <code>c</code> copies its whole id, <code>/</code> focuses the filter and <code>p</code> opens the
+move a focus ring through the titles, <code>Enter</code> reads the focused task in place
+(<code>Shift+Enter</code> opens its own page), <code>a</code> presses the row's action, <code>c</code> copies
+its whole id, <code>/</code> focuses the filter and <code>p</code> opens the
 switcher.</p>
 <p>A row whose task has an open gate of its own shows the gate as a question
 under it: the decision its agent asks for, quoted in the agent's words, and

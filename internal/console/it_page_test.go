@@ -283,8 +283,9 @@ func TestItStepLinksPointAtTheNeighbours(t *testing.T) {
 
 	js := string(libraryJS)
 	require.Contains(t, js, `'.item-page a[data-item-step="' + which + '"]'`, "k and j press the page's own links")
-	require.Contains(t, js, "stepItemPage(e);")
-	require.Contains(t, js, "if (e.repeat) return;\n    link.click();")
+	require.Contains(t, js, "itemStep('j', 'next',")
+	require.Contains(t, js, "itemStep('k', 'prev',")
+	require.Contains(t, js, "run: function () { link().click(); }", "a held key does not repeat: the key has no repeat (keys.js)")
 }
 
 // A task's page leads with its whole id and Copy id: the owner hands a task

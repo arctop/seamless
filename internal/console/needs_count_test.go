@@ -55,7 +55,7 @@ func ncHead(t *testing.T, body string) (number, tip, lane string) {
 
 // ncNeedRe reads every card and line of the strip in page order: its
 // element (card or line), its id and its kind.
-var ncNeedRe = regexp.MustCompile(`<div class="ov2-attn-(card|line)" id="([^"]+)" data-sev="[a-z]+" data-need="([a-z-]+)"`)
+var ncNeedRe = regexp.MustCompile(`<div class="ov2-attn-(card|line)" data-row tabindex="-1" id="([^"]+)" data-sev="[a-z]+" data-need="([a-z-]+)"`)
 
 // ncDrawn lists what the strip draws, as "card:<kind>" or "line:<kind>".
 func ncDrawn(body string) (drawn, ids []string) {
@@ -340,7 +340,7 @@ func TestNcStrip_DrawsTheLanes(t *testing.T) {
 	}
 
 	body := ndMain(t, getHTMLBody(t, c.mux, "/console/"))
-	strip := body[strings.Index(body, `<section class="ov2-attn" id="needs" aria-label="Needs you">`):]
+	strip := body[strings.Index(body, `<section class="ov2-attn" id="needs" data-rows aria-label="Needs you">`):]
 	strip = strip[:strings.Index(strip, "</section>")]
 	drawn, ids := ncDrawn(strip)
 	require.Equal(t, []string{
@@ -379,11 +379,11 @@ func TestNcStrip_DrawsTheLanes(t *testing.T) {
 	}
 	require.NotContains(t, strip, "<details class=\"ov2-attn-fold\" id=\"needs-tend-more\" open", "the page never opens the fold itself: the browser keeps it as the owner left it")
 	// The gate on someone else keeps the owner's own action one click away.
-	require.Contains(t, strip, `<div class="ov2-attn-line" id="need-gates-others" data-sev="info" data-need="gates-others"><a class="ov2-attn-main" href="/console/tasks/`+s.otherGateID+`">`)
+	require.Contains(t, strip, `<div class="ov2-attn-line" data-row tabindex="-1" id="need-gates-others" data-sev="info" data-need="gates-others"><a class="ov2-attn-main" href="/console/tasks/`+s.otherGateID+`">`)
 	require.Contains(t, strip, "1 gate waits on reviewer:dana")
 	// The rest of a group is on the Tasks list, which every level offers, at
 	// the first of its claims.
-	require.Contains(t, strip, `<div class="ov2-attn-card" id="need-claims-lapsed-more" data-sev="danger" data-need="claims-lapsed" data-blocking>`)
+	require.Contains(t, strip, `<div class="ov2-attn-card" data-row tabindex="-1" id="need-claims-lapsed-more" data-sev="danger" data-need="claims-lapsed" data-blocking>`)
 	require.Regexp(t, `id="need-claims-lapsed-more"[^>]*>\s*<a class="ov2-attn-main" href="/console/tasks#tl-[0-9A-Z]{26}">`, strip)
 	require.Contains(t, strip, `<strong title="&#43;1 more">&#43;1 more</strong><span title="4 claims lapsed">4 claims lapsed</span>`)
 
@@ -499,11 +499,11 @@ func TestNcGate_IsDrawnAsItsQuestion(t *testing.T) {
 	require.Contains(t, body, `<q class="ov2-attn-q" title="Saturday night or Sunday morning?">Saturday night or Sunday morning?</q>`)
 	// The field keeps what was typed through a live refresh: the morph skips
 	// it (data-live-skip), and its id and its card's are the task's.
-	require.Contains(t, body, `<div class="ov2-attn-card" id="need-gates-`+asked+`" data-sev="warn" data-need="gates" data-blocking>`)
+	require.Contains(t, body, `<div class="ov2-attn-card" data-row tabindex="-1" id="need-gates-`+asked+`" data-sev="warn" data-need="gates" data-blocking>`)
 	require.Contains(t, body, `<form class="ov2-attn-act" method="post" action="/console/tasks/`+asked+`/gate/clear">
           <input type="hidden" name="next" value="/console/#needs"><input type="hidden" name="mark" value="`+mark+`">
           <input class="ov2-attn-answer" id="need-answer-`+asked+`-`+mark+`" type="text" name="note" maxlength="2000" autocomplete="off" data-live-skip placeholder="Your answer: the agent reads it" aria-label="Your answer to: Saturday night or Sunday morning?">
-          <button class="btn small" type="submit" data-need-act title="The gate is cleared with your answer as its note, and what waits on it goes ahead once nothing else blocks it">`)
+          <button class="btn small" data-row-key="a" aria-keyshortcuts="a" type="submit" data-need-act title="The gate is cleared with your answer as its note, and what waits on it goes ahead once nothing else blocks it">`)
 	require.Equal(t, 1, strings.Count(body, `class="ov2-attn-answer"`), "the gate that asks nothing has no field")
 	require.NotContains(t, body, `id="need-answer-`+plain)
 
@@ -736,7 +736,7 @@ func TestNcOthers_SeveralOpenTheTasksGroup(t *testing.T) {
 	require.Equal(t, "Nothing waits on you", lane)
 	require.Contains(t, body, `<span class="ov2-attn-lane">Waiting on others</span><span class="ov2-attn-note">not counted</span>`)
 	require.NotContains(t, body, `<span class="ov2-attn-lane">To tend</span>`, "and they are not filed under upkeep")
-	require.Contains(t, body, `<div class="ov2-attn-line" id="need-gates-others" data-sev="info" data-need="gates-others"><a class="ov2-attn-main" href="/console/tasks?steps=1#tl-g-waiting">`)
+	require.Contains(t, body, `<div class="ov2-attn-line" data-row tabindex="-1" id="need-gates-others" data-sev="info" data-need="gates-others"><a class="ov2-attn-main" href="/console/tasks?steps=1#tl-g-waiting">`)
 
 	list := getHTMLBody(t, c.mux, "/console/tasks?steps=1")
 	at := strings.Index(list, `id="tl-g-waiting"`)

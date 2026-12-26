@@ -347,7 +347,7 @@ func TestNdStrip_OrdersWhatNeedsYou(t *testing.T) {
 	require.Equal(t, 5, acts, "the lock, the gate, the plan and both claims")
 
 	body := ndMain(t, getHTMLBody(t, c.mux, "/console/"))
-	require.Contains(t, body, `<div class="ov2-attn-card" id="need-gates-`+s.gateID+`" data-sev="warn" data-need="gates" data-blocking>`)
+	require.Contains(t, body, `<div class="ov2-attn-card" data-row tabindex="-1" id="need-gates-`+s.gateID+`" data-sev="warn" data-need="gates" data-blocking>`)
 	require.Contains(t, body, `<form class="ov2-attn-act" method="post" action="/console/tasks/`+s.gateID+`/gate/clear">`)
 	require.Contains(t, body, `<input type="hidden" name="next" value="/console/#needs">`)
 	require.Contains(t, body, `Needs you<strong title="Counts what an agent or a plan waits on you for: 1 write held for your review, `+

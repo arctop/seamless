@@ -109,7 +109,7 @@
        card and line carries an id (its kind, then its thing's id): the live
        morph matches by id, so it updates the card it means. */}}
   {{if .Attention}}
-  <section class="ov2-attn" id="needs" aria-label="Needs you">
+  <section class="ov2-attn" id="needs" data-rows aria-label="Needs you">
     {{- $strip := .Needs}}
     <h2 class="ov2-attn-head">
       <span class="ov2-attn-label">Needs you{{if .NeedsTotal}}<strong title="{{.NeedsTip}}">{{compactNum .NeedsTotal}}</strong>{{end}}</span>
@@ -118,7 +118,7 @@
     {{- with $strip.Waiting}}
     <div class="ov2-attn-waiting" data-need-lane="waiting">
       {{- range $card := .}}
-      <div class="ov2-attn-card" id="need-{{.Kind}}{{with .ID}}-{{.}}{{end}}" data-sev="{{.Sev}}" data-need="{{.Kind}}" data-blocking>
+      <div class="ov2-attn-card" data-row tabindex="-1" id="need-{{.Kind}}{{with .ID}}-{{.}}{{end}}" data-sev="{{.Sev}}" data-need="{{.Kind}}" data-blocking>
         {{template "need-main" .}}
         {{- with .Action}}
         <form class="ov2-attn-act" method="post" action="{{.Post}}">
@@ -126,7 +126,7 @@
           {{- with .Answer}}
           <input class="ov2-attn-answer" id="need-answer-{{$card.ID}}-{{.Mark}}" type="text" name="{{.Name}}" maxlength="{{.Max}}" autocomplete="off" data-live-skip placeholder="{{.Placeholder}}" aria-label="{{.Label}}">
           {{- end}}
-          <button class="btn small" type="submit" data-need-act{{with .Title}} title="{{.}}"{{end}}{{with .Confirm}} data-confirm="{{.}}"{{end}}{{with .ConfirmLabel}} data-confirm-label="{{.}}"{{end}}>{{icon .Icon}}{{.Label}}</button>
+          <button class="btn small" data-row-key="a" aria-keyshortcuts="a" type="submit" data-need-act{{with .Title}} title="{{.}}"{{end}}{{with .Confirm}} data-confirm="{{.}}"{{end}}{{with .ConfirmLabel}} data-confirm-label="{{.}}"{{end}}>{{icon .Icon}}{{.Label}}</button>
         </form>
         {{- end}}
       </div>
@@ -202,9 +202,9 @@
       <div class="ov2-motion-col" data-motion="plans">
         <h3>Plans in progress<strong>{{.PlansHeld}}</strong></h3>
         {{if .Plans}}
-        <ul class="ov2-motion-list">
+        <ul class="ov2-motion-list" data-rows>
           {{range .Plans}}
-          <li id="mo-pl-{{.Project}}-{{.Slug}}">
+          <li data-row tabindex="-1" id="mo-pl-{{.Project}}-{{.Slug}}">
             <span class="ov2-motion-t" title="plan:{{.Slug}}">{{if .Linked}}<a class="mono" href="{{.Href}}">plan:{{.Slug}}</a>{{else}}<span class="mono">plan:{{.Slug}}</span>{{end}}</span>
             <span class="now-bar"><i class="done" style="width:{{.DonePct}}%"></i><i class="doing" style="width:{{.DoingPct}}%"></i></span>
             <span class="ov2-motion-meta">{{if .Project}}{{.Project}}{{else}}global{{end}} &middot; {{.Done}}/{{.Total}} done &middot; claimed by {{range $i, $h := .Holders}}{{if $i}}, {{end}}<a href="/console/sessions/{{$h.ID}}">{{$h.Name}}</a>{{end}}</span>
@@ -217,9 +217,9 @@
       <div class="ov2-motion-col" data-motion="loose">
         <h3>Loose ends<strong>{{.LooseN}}</strong></h3>
         {{if .Loose}}
-        <ul class="ov2-motion-list">
+        <ul class="ov2-motion-list" data-rows>
           {{range .Loose}}
-          <li id="mo-lo-{{.ID}}" data-work-row>
+          <li data-row tabindex="-1" id="mo-lo-{{.ID}}" data-work-row>
             <span class="ov2-motion-t" title="{{shownTitle .Title}}">{{if .Linked}}<a href="{{.Href}}">{{shownTitle .Title}}</a>{{else}}<span>{{shownTitle .Title}}</span>{{end}}</span>
             <span class="ov2-motion-meta">{{template "work-id" .Work}}{{with .Word}}{{taskChip .}} {{end}}{{if .Project}}{{.Project}}{{else}}global{{end}}{{with .PlanSlug}} &middot; plan:{{.}}{{end}}</span>
           </li>
@@ -231,9 +231,9 @@
       <div class="ov2-motion-col" data-motion="ready">
         <h3>Ready next<strong>{{.ReadyN}}</strong></h3>
         {{if .Ready}}
-        <ul class="ov2-motion-list">
+        <ul class="ov2-motion-list" data-rows>
           {{range .Ready}}
-          <li id="mo-rd-{{.ID}}" data-work-row>
+          <li data-row tabindex="-1" id="mo-rd-{{.ID}}" data-work-row>
             <span class="ov2-motion-t" title="{{shownTitle .Title}}">{{if .Linked}}<a href="{{.Href}}">{{shownTitle .Title}}</a>{{else}}<span>{{shownTitle .Title}}</span>{{end}}</span>
             <span class="ov2-motion-meta">{{template "work-id" .Work}}{{if .Project}}{{.Project}}{{else}}global{{end}}{{with .PlanSlug}} &middot; plan:{{.}}{{end}}</span>
           </li>
@@ -462,7 +462,7 @@
 
 {{/* A lane's quiet lines: one per card, keyed like the cards. */}}
 {{define "need-lines"}}{{range .}}
-      <div class="ov2-attn-line" id="need-{{.Kind}}{{with .ID}}-{{.}}{{end}}" data-sev="{{.Sev}}" data-need="{{.Kind}}">{{template "need-main" .}}</div>
+      <div class="ov2-attn-line" data-row tabindex="-1" id="need-{{.Kind}}{{with .ID}}-{{.}}{{end}}" data-sev="{{.Sev}}" data-need="{{.Kind}}">{{template "need-main" .}}</div>
 {{- end}}{{end}}
 
 {{/* The health strip's facts, each a link to where it is explained. Its dot is

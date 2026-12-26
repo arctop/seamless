@@ -84,13 +84,17 @@ type staticSet map[string]*staticFile
 var staticFiles = withPageScripts(staticSet{
 	"console.css": newStaticFile(cssType, consoleCSS),
 	"favicon.svg": newStaticFile(svgType, faviconSVG),
-	// The scripts every page loads: the Interactions client (value rendering
+	// The scripts every page loads: the key registry and the row model
+	// (keys.js and rows.js, ahead of every script that registers a key), the
+	// Interactions client (value rendering
 	// and the volume histogram), the command palette, the library screens'
 	// rail and in-place reader, the project switcher, the chart hover
 	// readout, the in-place data navigation (navigation.js, which the live
 	// refresh shares), the reload a new build asks for (build.js), the
 	// console chrome (sidebar, drawer, shortcuts,
 	// toasts) and read in place (panel.js).
+	"keys.js":         newStaticFile(jsType, keysJS),
+	"rows.js":         newStaticFile(jsType, rowsJS),
 	"interactions.js": newStaticFile(jsType, interactionsJS),
 	"search.js":       newStaticFile(jsType, searchJS),
 	"library.js":      newStaticFile(jsType, libraryJS),

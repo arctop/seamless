@@ -208,26 +208,27 @@ func TestPnClicksLeaveTheirOwnersAlone(t *testing.T) {
 // open, takes Esc, j and k only, and leaves the key to whatever holds it.
 func TestPnKeysTakeEscJAndKOnly(t *testing.T) {
 	js := pnJS()
-	body, capture := pnListener(t, js, "document.addEventListener('keydown', function (e) {")
-	require.True(t, capture, "the capture phase, after search.js's and the shell's own capture listeners")
-	lvInOrder(t, body,
-		"if (!isOpen() || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;",
-		"if (e.key !== 'Escape' && e.key !== 'j' && e.key !== 'k') return;",
-		"if (typing(e.target) || othersHoldKeys()) return;",
-		"e.preventDefault();",
-		"e.stopPropagation();",
-		"if (e.key === 'Escape') close();",
-		"else if (!e.repeat) stepBy(e.key === 'j' ? 1 : -1);")
-	holds := lvBody(t, js, "function othersHoldKeys() {")
-	for _, part := range []string{"var ids = ['cmdk', 'keys'];", "hasAttribute('data-drawer')", "querySelector('.chord-hint')", "querySelector('button[data-armed]')"} {
-		require.Contains(t, holds, part, "the sheet, the drawer, a g-chord and an armed confirm let go of Esc in the bubble phase")
+	// The panel's three keys, as a scope and two registered keys (keys.js):
+	// Esc closes it, not from a text field; j and k step it, and a held key
+	// does not repeat (neither names repeat).
+	lvInOrder(t, js,
+		"K.scope({ name: 'panel', rank: 30, kind: 'layer', typing: false, isOpen: isOpen, close: close });",
+		"K.register({ key: 'j', scope: 'panel', group: 'Reading panel', label: 'Next item', palette: false, page: isOpen, run: function () { stepBy(1); } });",
+		"K.register({ key: 'k', scope: 'panel', group: 'Reading panel', label: 'Previous item', palette: false, page: isOpen, run: function () { stepBy(-1); } });")
+	require.Equal(t, 2, strings.Count(js, "K.register("), "Esc, j and k only")
+	// What sits above the panel takes Esc first: each is a scope of a
+	// higher rank, and Esc closes the top one alone.
+	for _, above := range []string{
+		"K.scope({ name: 'sheet', rank: 80,", "K.scope({\n    name: 'chord', rank: 70,", "K.scope({\n    name: 'menu', rank: 60,",
+		"K.scope({ name: 'hint', rank: 55,", "K.scope({ name: 'confirm', rank: 50,", "K.scope({ name: 'drawer', rank: 45,",
+	} {
+		require.Contains(t, string(shellJS), above, "the sheet, a g-chord, a menu, a hint, an armed confirm and the drawer rank above the panel")
 	}
-	// The palette closes on Esc first, in its own capture listener, and
-	// cancels the key: the panel then leaves it alone.
-	search := string(searchJS)
-	require.Contains(t, search, "if (isOpen() && e.key === 'Escape') {\n      e.preventDefault();\n      e.stopPropagation();\n      close();")
-	// The Diary's day keys stand down while the panel is open.
-	require.Contains(t, string(diaryJS), "if (window.SeamPanel && window.SeamPanel.isOpen()) return;")
+	require.Contains(t, string(searchJS), "K.scope({ name: 'palette', rank: 90, kind: 'modal', isOpen: isOpen, close: close });")
+	esc := lvBody(t, string(keysJS), "if (c === 'Escape') {")
+	lvInOrder(t, esc, "if (!s.close || (busy && s.typing === false)) continue;", "s.close();", "done(e);", "return;")
+	// The Diary's day keys are page keys: they wait while the panel is open.
+	require.NotContains(t, lvBody(t, string(diaryJS), "function day(key, selector, label) {"), "scope:")
 }
 
 // History: opening adds one #peek= entry, a link inside the panel one more,

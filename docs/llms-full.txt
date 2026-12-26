@@ -26793,7 +26793,7 @@ Settings and the account row (the server the console runs on, by its machine
 name, the theme, sign out) close the sidebar. Only the groups scroll, with a fade at an edge that has more
 beyond it, so the search field, Settings and the account row stay on screen
 at any window height. The sidebar collapses to an icon rail (the header
-button, or `[`) and remembers that per browser. In a window between 721 and
+button, or `\`) and remembers that per browser. In a window between 721 and
 1100px wide it starts as the rail, so the page keeps its room, until you
 expand it there. Under 720px it becomes a drawer behind the menu button, with
 every section's label and badge: it lies over the page, which takes no focus
@@ -26921,20 +26921,42 @@ without closing the palette.
 
 ### Keyboard
 
+One key means one thing on every screen. Lists share their row keys: the
+Overview's Needs you and Work in motion, Tasks, Plans, a project's Plans &
+tasks, the Diary, and the Memories and Notes lists.
+
 | Keys | Does |
 |---|---|
-| `Cmd/Ctrl+K` | Search or jump to a section |
+| `Cmd/Ctrl+K` | Search or jump to a section. The palette's **Actions** are the keys that would act now, by name: on the row in focus (**Mark as handled: ...**, **Copy the id ...**) and on the page |
 | `/` | Focus this screen's filter; open the palette where there is none. `Esc` leaves the filter again, back to the row the focus came from |
-| `g` then a key | Go to a section (pressing `g` shows every key it can take, until your next key, `Esc` or a click): `a` Access requests, `k` Approvers, `o` Overview, `n` Now, `i` Interactions, `f` Mishaps, `d` Diary, `w` Projects, `p` Plans, `t` Tasks, `s` Sessions, `b` Locks, `j` Board, `m` Memories, `e` Notes, `r` Retrieval, `g` Gardener, `h` Held, `l` Labs, `x` Trials, `u` Warrants, `y` System, `v` Privacy, `z` Families, `c` Devices, `,` Settings |
-| `j` / `k` | Next / previous item in a library rail (Gardener, Labs, Trials), the Memories list, the Notes list or the Tasks list, or, on [an item's own page](#item-page), in the list it is in |
-| `Enter` | On the Memories, Notes or Tasks list, open the focused row's own page |
-| `c` | Copy the whole id of the task in focus: the row that holds the focus on the Tasks list, on a plan card, in the Overview's Work in motion or on Now; else the task the [reading panel](#read-in-place) shows; else the task whose own page is open. See [the id chip](#tasks) |
-| `p` | Open the project switcher on Memories, Notes, Tasks and Plans |
+| `g` then a key | Go to a section (pressing `g` shows every key it can take, until your next key, `Esc` or a click): `a` Access requests, `k` Approvers, `o` Overview, `n` Now, `i` Interactions, `f` Mishaps, `d` Diary, `w` Projects, `p` Plans, `t` Tasks, `s` Sessions, `b` Locks, `j` Board, `m` Memories, `e` Notes, `r` Retrieval, `g` Gardener, `h` Held, `l` Labs, `x` Trials, `u` Warrants, `y` System, `v` Privacy, `z` Families, `c` Devices, `,` Settings. Where the screen you land on has a row that waits on you, the focus starts on it |
+| `j` / `k` | The next / previous row of a list. From a row, `Down` / `Up` do the same; with no row in focus they scroll the page |
+| `]` / `[` | The first row of the next / previous group (a lane, a fold, a section of the list) |
+| `Home` / `End` | From a row: the first / last row |
+| `Right` / `Left` | Into a row's own rows (a plan card's steps; a fold opens first) / back out to the row above |
+| `Enter`, `o` | Read the row in focus in place, in the [reading panel](#read-in-place). `Enter` on a button or a link inside the row presses that instead |
+| `Shift+Enter` | Open the row's own page |
+| `c` | Copy the id of the row in focus (a task's whole id, a plan's `plan:` tag); with no row in focus, the task the reading panel shows, else the task whose own page is open. See [the id chip](#tasks) |
+| `a` | The row's decision: **Mark as handled**, **Mark done**, **Approve**, a Needs you card's action. On a gate the key first puts the caret in the answer, and Enter sends it. A gate with no question, and any other decision that cannot be taken back, asks in the page first; press `a` again, or Enter, to confirm |
+| `x` | **Drop** the row's task. It asks first |
+| `r` | **Release** the row's claim. It asks first |
+| `s` | Star or unstar the row (a plan card) |
+| `z` | Press the button of the notice while it shows: **Undo**, **Try again**, **Copy again** |
+| `p` | Open the project switcher on a screen that has one |
+| `t`, `Left` / `Right` | On the Diary: today, the day before / after |
 | `a` / `x` | On the Gardener: apply / dismiss the proposal in focus, only while its row in the queue or the reader holds the focus (`j` or `k`, or choosing the row, puts it there). With the focus anywhere else the keys do nothing. An apply that cannot be undone asks in the page first; press `a` again to confirm |
-| `[` | Collapse or expand the sidebar |
-| `?` | The shortcut sheet |
-| `Esc` / `k` / `j` | In the [reading panel](#read-in-place): close it / the previous / the next item of the list it was opened from |
-| `Esc` | Close the palette, a menu, a [hint](#shared-parts), the sheet, or the drawer |
+| `j` / `k` | In a library rail (Gardener, Labs, Trials): the next / previous item. On [an item's own page](#item-page): the next / previous item of the list it is in |
+| `\` | Collapse or expand the sidebar |
+| `?` | The shortcut sheet: this page's keys first, then the rest |
+| `Esc` / `k` / `j` | In the [reading panel](#read-in-place): close it, back to the row / the previous / the next item of the list it was opened from |
+| `Esc` | Close the top thing, one at a time: the palette, the sheet, a menu, a [hint](#shared-parts), an armed Confirm, the drawer, the reading panel |
+
+A decision key acts only on the row that shows the focus ring, and only on a
+button you can see: a plan step's actions are inside the step, so open it
+first (`Space`). After a decision the ring moves to the row that took its
+place, and a row keeps the ring through a live refresh. No key acts while you
+type in a field, while a modifier is held (but for `Cmd/Ctrl+K` and
+`Shift+Enter`), or while an input method is composing.
 
 The `g` map is read from the sidebar itself, so a section switched off in
 Settings - or one the [level](#choose-how-much-you-see) leaves out of the
@@ -28635,8 +28657,8 @@ at the top of the page, and the banner carries **Restore**, unless a memory
 that replaced it is still active, which the banner links instead, or
 [Held writes](#held) holds it, which the banner says.
 
-`j` and `k` move a focus ring through the rows, `Enter` opens the focused
-memory's page, `/` focuses the filter and `p` opens the switcher. A memory
+`j` and `k` move a focus ring through the rows, `Enter` reads the focused
+memory in place (`Shift+Enter` opens its page), `/` focuses the filter and `p` opens the switcher. A memory
 written while the page is open joins its group as the page refreshes in place,
 without a reload, and the row in focus keeps the ring.
 
@@ -28699,8 +28721,8 @@ page first and removes the note for good. A note that is a plan's narrative
 says so, and also needs the box beside Delete ticked; while [Held writes](#held)
 holds the note, the page says why instead.
 
-`j` and `k` move a focus ring through the rows, `Enter` opens the focused
-note's page, `/` focuses the filter and `p` opens the switcher.
+`j` and `k` move a focus ring through the rows, `Enter` reads the focused
+note in place (`Shift+Enter` opens its page), `/` focuses the filter and `p` opens the switcher.
 
 ## Tasks
 
@@ -28745,8 +28767,9 @@ holds offers neither. Each posts to the route the task's own page posts to,
 and lands back on the list at the row, wherever its new group puts it, with
 the filters kept and a line that says what it did. The title, or a click on
 the row, opens the task in the [reading panel](#read-in-place); `j` and `k`
-move a focus ring through the titles, `Enter` opens the focused task's own
-page, `c` copies its whole id, `/` focuses the filter and `p` opens the
+move a focus ring through the titles, `Enter` reads the focused task in place
+(`Shift+Enter` opens its own page), `a` presses the row's action, `c` copies
+its whole id, `/` focuses the filter and `p` opens the
 switcher.
 
 A row whose task has an open gate of its own shows the gate as a question

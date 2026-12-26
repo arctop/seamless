@@ -761,10 +761,14 @@
   }, true);
   // Escape lets go of a selected star -- after the shell has had its turn, so
   // closing an open sheet or drawer does not also drop the selection.
-  document.addEventListener('keydown', function (e) {
-    var t = e.target;
-    if (e.key !== 'Escape' || e.defaultPrevented || !state.sel) return;
-    if (t === document.body || (t && t.closest && t.closest('#sky'))) choose(null);
+  window.SeamKeys.register({
+    key: 'Escape', group: 'Overview', label: 'Let go of the selected star', palette: false,
+    page: function () { return !!sky(); },
+    when: function () {
+      var t = document.activeElement;
+      return !!state.sel && !!sky() && (t === document.body || !!(t && t.closest && t.closest('#sky')));
+    },
+    run: function () { choose(null); }
   });
 
   /* ---- Live ------------------------------------------------------------------ */

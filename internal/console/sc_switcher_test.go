@@ -426,9 +426,10 @@ func TestScScriptFiltersInThePage(t *testing.T) {
 	require.Contains(t, js, "try {\n      var list = JSON.parse(localStorage.getItem(RECENT_KEY)")
 	require.Contains(t, js, "try { localStorage.setItem(RECENT_KEY,")
 	require.Contains(t, js, "var RECENT_KEY = 'seamless-scope-recent';")
-	require.Contains(t, js, "if (document.querySelector('.chord-hint')) return true;")
-	require.Contains(t, js, "if (typing(e.target) || typing(document.activeElement) || shellHoldsKey()) return;")
-	require.Contains(t, js, "if (e.key !== 'p' || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;")
+	// p is a registered shell key (keys.js): never in a g-chord (g p is
+	// Plans), never while typing, with a modifier, or under a modal scope.
+	require.Contains(t, js, "window.SeamKeys.register({\n    key: 'p', scope: 'shell', label: 'Choose a project',")
+	require.Equal(t, 1, strings.Count(js, "addEventListener('keydown'"), "the field's own keys only")
 	require.Contains(t, js, "document.addEventListener('seam:content-updated', init);")
 
 	layout, err := templateFS.ReadFile("templates/layout.html")
@@ -436,9 +437,9 @@ func TestScScriptFiltersInThePage(t *testing.T) {
 	page := string(layout)
 	scope, shell := strings.Index(page, `{{static "scope.js"}}`), strings.Index(page, `{{static "shell.js"}}`)
 	require.Positive(t, scope)
-	require.Less(t, scope, shell, "scope.js's key listener runs before the shell's")
-	require.NotContains(t, string(shellJS), "e.key === 'p'", "the shell binds no bare p")
-	require.Contains(t, string(shellJS), "if (e.defaultPrevented) return;", "a p scope.js took does not reach the chord")
+	require.Less(t, scope, shell)
+	require.NotContains(t, string(shellJS), "key: 'p'", "the shell binds no bare p")
+	require.Contains(t, string(shellJS), "name: 'chord', rank: 70, kind: 'modal',", "a chord is modal: its next key is its own")
 }
 
 // g p is Plans: the chord's second key is read from the nav, and Plans

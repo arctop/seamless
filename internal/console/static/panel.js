@@ -104,31 +104,11 @@
     url.searchParams.set('peek', '1');
     return url.pathname + url.search;
   }
-  function typing(el) {
-    if (!el) return false;
-    var tag = el.tagName;
-    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || !!el.isContentEditable;
-  }
   // A closed fold's rows still report boxes where the browser only skips
   // drawing them (content-visibility), so ask checkVisibility where it is.
   function shown(el) {
     if (!el || !el.getClientRects) return false;
     return el.checkVisibility ? el.checkVisibility() : !!el.getClientRects().length;
-  }
-
-  // Something else holds Esc, j and k this instant: the palette or the
-  // shortcut sheet over the panel, the phone drawer, a g-chord waiting for
-  // its key, or a confirm armed in the panel. Each lets go of the key itself.
-  function othersHoldKeys() {
-    var ids = ['cmdk', 'keys'];
-    for (var i = 0; i < ids.length; i++) {
-      var el = document.getElementById(ids[i]);
-      if (el && !el.hidden) return true;
-    }
-    if (document.documentElement.hasAttribute('data-drawer')) return true;
-    if (document.querySelector('.chord-hint')) return true;
-    var p = panel();
-    return !!(p && p.querySelector('button[data-armed]'));
   }
 
   /* ---- State ---------------------------------------------------------------- */
@@ -448,6 +428,9 @@
     markRow();
     from = null;
     // Focus goes back to the link that opened it, without moving the page.
+    // In a list, that is its row, where the row keys keep the focus (rows.js).
+    var row = back && window.SeamRows.at(back);
+    if (row) back = window.SeamRows.target(row);
     if (back && hadFocus && typeof back.focus === 'function') {
       try { back.focus({ preventScroll: true }); } catch (e) {}
     }
@@ -542,15 +525,14 @@
 
   /* ---- Keys ----------------------------------------------------------------- */
 
-  document.addEventListener('keydown', function (e) {
-    if (!isOpen() || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
-    if (e.key !== 'Escape' && e.key !== 'j' && e.key !== 'k') return;
-    if (typing(e.target) || othersHoldKeys()) return;
-    e.preventDefault();
-    e.stopPropagation();
-    if (e.key === 'Escape') close();
-    else if (!e.repeat) stepBy(e.key === 'j' ? 1 : -1);
-  }, true);
+  // The panel is a layer scope (keys.js): while it is open the page's keys
+  // wait, Esc closes it (not from a text field), and j and k step it. What
+  // sits above it (the palette, the ? sheet, a g-chord, an open menu or
+  // hint, an armed Confirm, the drawer) takes Esc first, one at a time.
+  var K = window.SeamKeys;
+  K.scope({ name: 'panel', rank: 30, kind: 'layer', typing: false, isOpen: isOpen, close: close });
+  K.register({ key: 'j', scope: 'panel', group: 'Reading panel', label: 'Next item', palette: false, page: isOpen, run: function () { stepBy(1); } });
+  K.register({ key: 'k', scope: 'panel', group: 'Reading panel', label: 'Previous item', palette: false, page: isOpen, run: function () { stepBy(-1); } });
 
   /* ---- Actions inside the panel --------------------------------------------- */
 
