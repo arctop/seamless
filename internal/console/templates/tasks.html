@@ -108,22 +108,22 @@
      move through the titles (library.js, a[data-list-row]), and c copies the
      focused row's id (data-work-row, shell.js). */}}
 {{define "task-row"}}{{$w := .Work}}
-    <div class="tl-row row-link" id="tl-{{.ID}}" data-href="{{.Href}}" data-mark="{{.Mark}}"{{with .Need}} data-need="{{.}}"{{end}} data-row data-work-row>
-      <span class="tl-mark" aria-hidden="true"></span>
-      <span class="tl-main">
-        <a class="tl-title" id="tl-a-{{.ID}}" href="{{.Href}}" data-peek data-list-row>{{if .Favorite}}<span class="ml-star" title="Starred">{{icon "star"}}</span>{{end}}{{shownTitle .Title}}</a>
-        <span class="tl-line"{{with .Tone}} data-tone="{{.}}"{{end}} data-word="{{.Word.Key}}">{{template "task-row-line" .}}</span>
+    <div class="kit-row is-list row-link" id="tl-{{.ID}}" data-href="{{.Href}}" data-mark="{{.Mark}}"{{with .Need}} data-need="{{.}}"{{end}} data-row data-work-row>
+      <span class="kit-mark" aria-hidden="true"></span>
+      <span class="kit-main">
+        <a class="kit-title" id="tl-a-{{.ID}}" href="{{.Href}}" data-peek data-list-row>{{if .Favorite}}<span class="ml-star" title="Starred">{{icon "star"}}</span>{{end}}{{shownTitle .Title}}</a>
+        <span class="kit-sub"{{with .Tone}} data-tone="{{.}}"{{end}} data-word="{{.Word.Key}}">{{template "task-row-line" .}}</span>
       </span>
       {{- with .SinceNew}}<span class="kind brand" data-since-new title="{{.}}">new</span>{{end}}
       {{template "work-id" $w}}
-      <span class="ml-proj tl-proj">{{if .Project}}{{.Project}}{{else}}global{{end}}</span>
+      <span class="ml-proj">{{if .Project}}{{.Project}}{{else}}global{{end}}</span>
       {{- with .Plan}}
-      <a class="tl-plan" href="{{$.PlanHref}}" data-plan="{{.}}" data-seam-query title="Show this plan's steps">plan:{{.}}</a>
+      <a class="kit-tag" href="{{$.PlanHref}}" data-plan="{{.}}" data-seam-query title="Show this plan's steps">plan:{{.}}</a>
       {{- end}}
       {{- with .Account}}
       <span class="kind faint" data-account="{{.}}" title="Written by a restricted local account (peer_auth.restricted)">written by account {{.}}</span>
       {{- end}}
-      <span class="tl-act">{{if and $w.Ask $w.Ask.Aside}}{{template "work-gate-form" $w}}{{else}}{{template "task-row-act" .}}{{end}}</span>
+      <span class="kit-end">{{if and $w.Ask $w.Ask.Aside}}{{template "work-gate-form" $w}}{{else}}{{template "task-row-act" .}}{{end}}</span>
       {{- template "work-gate" $w}}
     </div>
 {{- end}}

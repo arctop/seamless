@@ -222,7 +222,7 @@ func seedOwnerWork(t *testing.T, db *sql.DB, now time.Time) {
 var rowTags = [][2]string{
 	{`<a class="rail-item`, "</a>"},
 	{`<a class="ml-row`, "</a>"},
-	{`<div class="tl-row`, "</div>"},
+	{`<div class="kit-row is-list`, "</div>"},
 	{`<div class="id-line"`, "</div>"},
 	{`<article class="now-agent"`, "</header>"},
 }

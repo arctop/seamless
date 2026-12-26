@@ -21,3 +21,52 @@
      (console.css, UX 42: the Approvers and sign-in steps). */}}
 {{define "source-chip"}}{{with .}}<span class="src-chip is-{{.Source}}">{{if eq .Source "locked"}}{{icon "lock"}}{{else}}<span class="src-chip-dot" aria-hidden="true"></span>{{end}}<span class="src-chip-label">{{.Label}}</span>{{with .Note}}{{hintFor "where this comes from" .}}{{end}}{{with .Reset}}<button class="btn small src-chip-reset" type="submit" form="{{.}}"{{with $.Confirm}} data-confirm="{{.}}" data-confirm-label="Reset it"{{end}}>Reset</button>{{end}}</span>{{end}}{{end}}
 {{define "steps"}}<ol class="steps">{{range $i, $s := .}}{{$state := .State}}{{if eq $state "doing"}}{{$state = "now"}}{{end}}<li class="steps-item is-{{$state}}"{{if eq $state "now"}} aria-current="step"{{end}}><span class="steps-mark" aria-hidden="true">{{if eq $state "done"}}{{icon "check"}}{{else}}{{add $i 1}}{{end}}</span><span class="steps-label">{{.Label}}{{if eq $state "done"}}<span class="steps-sr"> (done)</span>{{end}}</span></li>{{end}}</ol>{{end}}
+
+{{/* The kit's parts: one way to draw each thing every screen shows. Their
+     look is console.css's kit layer; a screen adds only what is its own, in
+     its own file (AGENTS.md, "Console stylesheets"). The models are
+     kit_parts.go's, and a variant the kit lacks fails the render.
+
+     Row: one item of a list. It carries slots, so it is written by hand:
+       <div class="kit-row"> .kit-main (.kit-title over .kit-sub), then
+       .kit-when and .kit-end (the actions) </div>, inside .kit-rows or a
+       .kit-sec. Variant .kit-row.is-list is a work list's row on two lines:
+       .kit-mark first, whose shape and color follow data-mark on the row
+       (gate, lapsed, claimless, live, blocked, waiting, done, dropped,
+       proposed), and data-tone="warn|danger" on .kit-sub colors its line.
+       tasks.html's task-row is the example.
+
+     Chip: a state in a word. Tones plain, ok, wait, danger, brand, quiet.
+     (A bare class="kit-chip" is the older look, a value in mono.)
+       {{template "kit-chip" (kitChip "wait" "Waiting")}}
+     Tag: an entity's name, its link when it has a page. One that carries
+     more attributes writes class="kit-tag" by hand (task-row's plan).
+       {{template "kit-tag" (kitTag "plan:console-next" "/console/plans/console-next")}}
+     Count: how many, at the end of a head or beside a word.
+       {{template "kit-count" 12}}
+
+     Button: a class on a button or a link: .kit-btn, 28 px high, .is-24 or
+     .is-32; default, .is-primary, .is-ghost or .is-danger; .is-icon for a
+     glyph alone (with an aria-label).
+       <button class="kit-btn is-primary" type="submit">Approve</button>
+
+     Section head: the head of a .kit-sec: glyph, title, gloss, count.
+       {{template "kit-head" (kitHead "list-checks" "Ready" "Nothing blocks these." 4)}}
+     Stat tile: a label over one number, and what moved; "hero" is larger.
+       {{template "kit-stat" (kitStat "Open tasks" 12 "3 more than last week")}}
+     Notice: one thing the reader must know. Kinds info, attention, danger, ok.
+       {{template "kit-notice" (kitNotice "attention" "The claim lapsed an hour ago.")}}
+     Progress: a bar of what is done and what is under way, each of a hundred;
+     the third word is said to a reader who cannot see the bar (none: the
+     words beside it say it already).
+       {{template "kit-progress" (kitProgress 60 20 "")}}
+     Facts: keys and values, a pair on a line; a pair with no value is left out.
+       {{template "kit-facts" (kitFacts "Project" "webshop" "Plan" "checkout")}} */}}
+{{define "kit-chip"}}<span class="kit-chip{{with .Tone}} is-{{.}}{{end}}">{{.Label}}</span>{{end}}
+{{define "kit-tag"}}{{if .Href}}<a class="kit-tag" href="{{.Href}}">{{.Label}}</a>{{else}}<span class="kit-tag">{{.Label}}</span>{{end}}{{end}}
+{{define "kit-count"}}<span class="kit-count">{{.}}</span>{{end}}
+{{define "kit-head"}}<header class="kit-head"><h2>{{with .Icon}}{{icon .}}{{end}}{{.Title}}</h2>{{with .Gloss}}<p class="kit-gloss">{{.}}</p>{{end}}{{if .Count}}{{template "kit-count" .Count}}{{end}}</header>{{end}}
+{{define "kit-stat"}}<div class="kit-stat{{if .Hero}} is-hero{{end}}"><span class="kit-stat-label">{{.Label}}</span><span class="kit-stat-num">{{.Num}}</span>{{with .Delta}}<span class="kit-stat-delta">{{.}}</span>{{end}}</div>{{end}}
+{{define "kit-notice"}}<div class="kit-notice is-{{.Kind}}"{{if eq .Kind "danger"}} role="alert"{{else}} role="status"{{end}}>{{icon .Icon}}<p>{{.Text}}</p></div>{{end}}
+{{define "kit-progress"}}<svg class="kit-progress" viewBox="0 0 100 4" preserveAspectRatio="none"{{if .Label}} role="img" aria-label="{{.Label}}"{{else}} aria-hidden="true"{{end}}><rect class="kit-progress-done" width="{{.Done}}" height="4"/><rect class="kit-progress-doing" x="{{.Done}}" width="{{.Doing}}" height="4"/></svg>{{end}}
+{{define "kit-facts"}}{{with .}}<dl class="kit-facts">{{range .}}<dt>{{.Key}}</dt><dd>{{.Value}}</dd>{{end}}</dl>{{end}}{{end}}

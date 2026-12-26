@@ -3048,7 +3048,10 @@ layers (`internal/console/kit_styles.go`, `kit_styles_test.go`).
   `templates/kit_shared.html`, with a comment that says what it is for, its
   variants and one example. So a rule belongs to the kit when a second screen
   would otherwise copy it; a screen's layer only places and sizes kit parts,
-  and never redraws one.
+  and never redraws one. A part's model is a func of `kit_parts.go`, which
+  refuses a variant the kit lacks, so a template mistake fails the render. A
+  kit class keeps its look once screens use it: a new look is a new variant
+  (`.kit-row.is-list`), never a change under the old name.
 - **What layers change.** A rule outside every layer beats all four: write
   none (`TestStyles_EveryRuleStandsInALayer`). `!important` turns the order
   round, so it stays in `legacy` and its count only goes down. `@font-face`,

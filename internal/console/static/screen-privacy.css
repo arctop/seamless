@@ -20,8 +20,6 @@
 .pv-page .pv-big .mono { font-size: inherit; }
 .pv-panel { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-sm); }
 .pv-band { display: grid; gap: 12px; }
-.pv-head h2 { margin: 0; font-family: var(--font-serif); font-weight: 560; font-size: var(--text-xl); letter-spacing: -0.015em; line-height: 1.12; }
-.pv-head > p:not(.pv-kicker) { margin: 4px 0 0; max-width: 68ch; color: var(--ink-2); }
 .pv-kicker { margin: 0 0 6px; font: 600 var(--text-xs)/1 var(--font-sans); letter-spacing: var(--tracking-wide); text-transform: uppercase; color: var(--muted); }
 
 .pv-posture { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); overflow: hidden; }
@@ -49,8 +47,6 @@
 .pv-modes { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between; }
 .pv-seg { display: inline-flex; flex-wrap: wrap; padding: 3px; border-radius: var(--radius-md); background: var(--surface-2); border: 1px solid var(--border); gap: 2px; }
 .pv-seg button { font: 600 var(--text-xs)/1.2 var(--font-sans); padding: 8px 12px; border-radius: 9px; border: 0; background: transparent; color: var(--ink-2); cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
-.pv-seg button:hover { color: var(--ink); }
-.pv-seg button[aria-pressed="true"] { background: var(--surface-solid); color: var(--ink); box-shadow: var(--shadow-sm); }
 .pv-seg button:disabled { cursor: default; }
 .pv-here { font: 600 var(--text-xs)/1 var(--font-sans); color: var(--brand-ink); background: var(--brand); padding: 3px 5px; border-radius: 4px; }
 .pv-switch { display: inline-flex; align-items: center; gap: 10px; font: 600 var(--text-xs)/1.2 var(--font-sans); color: var(--ink-2); cursor: pointer; padding: 6px 4px; border: 0; background: none; }
@@ -189,7 +185,6 @@ a.pv-fnode:hover .body, a.pv-fnode:focus-visible .body { stroke-width: 3; }
 .pv-answer > p { margin: 0; color: var(--ink-2); font-size: var(--text-sm); }
 .pv-answer > .pv-kicker { color: var(--muted); font-size: var(--text-xs); }
 .pv-answer .pv-verdict { font-family: var(--font-serif); font-size: var(--text-xl); line-height: 1.1; font-weight: 560; color: var(--ink); }
-.pv-answer .pv-verdict em { font-style: normal; color: var(--fc, var(--brand)); }
 
 .pv-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .pv-step { border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }

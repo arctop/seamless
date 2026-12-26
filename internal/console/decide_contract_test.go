@@ -213,8 +213,8 @@ func TestDcRelease_AsksFirstOnHomeAsOnTheRow(t *testing.T) {
 // button, so the armed rule's ink shows.
 func TestDcArmedConfirm_TheRowsDangerInkLeavesTheArmedButtonAlone(t *testing.T) {
 	css := string(consoleCSS)
-	require.Contains(t, css, ".tl-act .ract.danger:not([data-armed]) { color: var(--danger); }")
-	require.NotContains(t, css, ".tl-act .ract.danger {")
+	require.Contains(t, css, ".kit-row.is-list > .kit-end .ract.danger:not([data-armed]) { color: var(--danger); }")
+	require.NotContains(t, css, ".kit-end .ract.danger {")
 	require.Contains(t, css, ".ract[data-armed], .ract.danger[data-armed]:hover { color: var(--danger-ink); background: var(--danger);")
 }
 

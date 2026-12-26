@@ -44,7 +44,7 @@
   {{- template "plan-answer" .}}
   {{- template "plan-since" .Since}}
   {{- if not .NoteOnly}}
-  <div class="plan-bar"><span class="done" style="width:{{.DonePct}}%"></span><span class="doing" style="width:{{.DoingPct}}%"></span></div>
+  {{template "kit-progress" (kitProgress .DonePct .DoingPct "")}}
   {{if .Lazy}}<details class="plan-lazy" id="lazy-{{.CardID}}"><summary data-work-row>{{with .NextStep}}<span class="plan-next">Next up <a href="/console/tasks/{{.ID}}">{{shownTitle .Title}}</a>{{template "work-id" .Work}}{{if not .Claimable}}{{taskChip .Word}}{{end}}</span>{{end}}<span>Show the {{.Total}} step{{if ne .Total 1}}s{{end}}</span></summary><div class="plan-lazy-box" id="lazybox-{{.CardID}}" data-live-skip data-plan-steps="{{.StepsURL}}"><a class="link-act" href="{{.Href}}">open the plan to read its steps</a></div></details>{{else}}{{template "plan-card-steps" .}}{{end}}
   {{- end}}
 </div>

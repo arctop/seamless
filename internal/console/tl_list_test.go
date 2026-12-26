@@ -16,7 +16,7 @@ import (
 // to the row's close (a row holds no <div> of its own).
 func tlRow(t *testing.T, page, id string) string {
 	t.Helper()
-	at := strings.Index(page, `<div class="tl-row row-link" id="tl-`+id+`"`)
+	at := strings.Index(page, `<div class="kit-row is-list row-link" id="tl-`+id+`"`)
 	require.GreaterOrEqual(t, at, 0, "no row for %s", id)
 	end := strings.Index(page[at:], "</div>")
 	require.Greater(t, end, 0)
@@ -32,7 +32,7 @@ func tlRowNamed(t *testing.T, page, title string) string {
 		at = strings.Index(page, `</span>`+title+`</a>`)
 	}
 	require.GreaterOrEqual(t, at, 0, "no row is titled %q", title)
-	start := strings.LastIndex(page[:at], `<div class="tl-row`)
+	start := strings.LastIndex(page[:at], `<div class="kit-row is-list`)
 	require.GreaterOrEqual(t, start, 0)
 	end := strings.Index(page[at:], "</div>")
 	require.Greater(t, end, 0)
@@ -61,11 +61,11 @@ func tlGroupIDs(page, key string) []string {
 	var ids []string
 	group := tlGroup(page, key)
 	for {
-		at := strings.Index(group, `<div class="tl-row row-link" id="tl-`)
+		at := strings.Index(group, `<div class="kit-row is-list row-link" id="tl-`)
 		if at < 0 {
 			return ids
 		}
-		group = group[at+len(`<div class="tl-row row-link" id="tl-`):]
+		group = group[at+len(`<div class="kit-row is-list row-link" id="tl-`):]
 		ids = append(ids, group[:strings.Index(group, `"`)])
 	}
 }
@@ -149,10 +149,10 @@ func TestTlLibraryJSTakesTheTaskRows(t *testing.T) {
 	require.NoError(t, err)
 	page := string(src)
 	require.Contains(t, page, `<section class="ml-list tl-list" id="tl-list" aria-label="Tasks" data-ml-list data-rows>`)
-	require.Contains(t, page, `<a class="tl-title" id="tl-a-{{.ID}}" href="{{.Href}}" data-peek data-list-row>`)
+	require.Contains(t, page, `<a class="kit-title" id="tl-a-{{.ID}}" href="{{.Href}}" data-peek data-list-row>`)
 	require.Contains(t, string(rowsJS), "return row.matches('a, [tabindex]') ? row : row.querySelector('a[data-list-row], summary') || row;",
 		"a task row's focus sits on its title link (rows.js)")
-	require.Contains(t, page, `<div class="tl-row row-link" id="tl-{{.ID}}" data-href="{{.Href}}"`,
+	require.Contains(t, page, `<div class="kit-row is-list row-link" id="tl-{{.ID}}" data-href="{{.Href}}"`,
 		"a click on the row reads the title's task: the panel steps through the rows")
 	require.Contains(t, page, `{{template "project-switcher" $v.Scope}}`)
 	require.NotContains(t, page, `lib-rail`)

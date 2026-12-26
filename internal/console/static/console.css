@@ -2121,10 +2121,6 @@ tr:hover .copy-btn, tr:focus-within .copy-btn,
 .plan-card .plan-head .nm:hover { color: var(--brand); }
 .plan-card .plan-head .prog { margin-left: auto; font-size: var(--text-2xs); color: var(--muted); font-variant-numeric: tabular-nums; }
 .plan-card .plan-head .prog .ready-n { color: var(--ink-2); font-weight: 700; }
-.plan-bar { height: 4px; background: var(--surface-3); display: flex; }
-.plan-bar span { height: 100%; display: block; }
-.plan-bar .done { background: var(--role-good); }
-.plan-bar .doing { background: var(--role-active); }
 /* What a plan did since the owner last pressed Caught up (since.go). */
 .plan-since { display: flex; align-items: baseline; gap: 8px; padding: 6px 14px; border-bottom: 1px solid var(--border); font-size: var(--text-xs); color: var(--ink-2); }
 .plan-since-all { margin: 0 0 12px; padding: 0; border: 0; }
@@ -3236,6 +3232,11 @@ a.kind:hover { color: var(--brand); border-color: var(--border-strong); text-dec
   color: var(--faint); font-size: var(--text-2xs); font-weight: 600; letter-spacing: var(--tracking-wide); text-transform: uppercase;
 }
 .runtime-icon.ok { color: var(--ok); background: var(--ok-soft); }
+.brief-actions {
+  position: sticky; bottom: 12px; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  margin-top: 12px; padding: 11px 12px; border: 1px solid var(--border); border-radius: var(--radius-md);
+  background: color-mix(in oklab, var(--surface) 94%, transparent); box-shadow: var(--shadow-md); backdrop-filter: blur(14px);
+}
 .is-dirty .state-dot { background: var(--role-wait); box-shadow: 0 0 0 4px var(--role-wait-soft); }
 .registry-overview > span, .registry-overview > a { display: inline-flex; align-items: center; gap: 5px; padding: 5px 8px; border: 1px solid var(--border); border-radius: var(--radius-pill); color: var(--muted); background: var(--surface); font-size: var(--text-2xs); }
 .registry-overview .ico { width: 12px; height: 12px; color: var(--faint); }
@@ -3245,6 +3246,7 @@ a.kind:hover { color: var(--brand); border-color: var(--border-strong); text-dec
 .registry-panel { overflow: hidden; min-width: 0; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-sm); }
 .registry-panel-head > div { display: flex; flex-direction: column; min-width: 0; }
 .registry-panel-head p { margin: 2px 0 0; color: var(--faint); font-size: var(--text-2xs); line-height: 1.35; }
+.registry-count { margin-left: auto; padding: 3px 8px; border-radius: var(--radius-pill); color: var(--muted); background: var(--surface); border: 1px solid var(--border); font-family: var(--font-mono); font-size: var(--text-2xs); white-space: nowrap; flex: none; }
 .workspace-columns span { padding: 7px 14px; color: var(--faint); font-size: var(--text-2xs); font-weight: 600; letter-spacing: var(--tracking-wide); text-transform: uppercase; }
 .workspace-row:hover { background: color-mix(in oklab, var(--brand) 3%, var(--surface)); }
 .workspace-row.is-referenced { box-shadow: inset 2px 0 0 var(--role-wait); background: color-mix(in oklab, var(--role-wait) 3%, var(--surface)); }
@@ -3264,6 +3266,7 @@ a.kind:hover { color: var(--brand); border-color: var(--border-strong); text-dec
 a.workspace-tag:hover { border-color: var(--brand); color: var(--brand); text-decoration: none; }
 .workspace-tag.parent a { color: inherit; }
 .workspace-tag .referenced { color: var(--role-wait); }
+.workspace-unbound { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-top: 1px solid var(--role-wait-line); background: var(--role-wait-soft); }
 .workspace-unbound-icon .ico { width: 16px; height: 16px; }
 .workspace-unbound strong { font-size: var(--text-xs); }
 .workspace-unbound p { margin: 2px 0 6px; color: var(--muted); font-size: var(--text-2xs); }
@@ -5183,6 +5186,11 @@ a:focus-visible, button:focus-visible, summary:focus-visible, [tabindex]:focus-v
    precedence note where a form has an override, and a save bar that appears
    only once a form is dirty (without script it stays, so saving still works). */
 .nav-jumps[hidden] { display: none; }
+.settings-subnav {
+  position: sticky; top: 14px; display: flex; flex-direction: column; gap: 3px; padding: 6px;
+  border: 1px solid var(--border); border-radius: var(--radius-lg);
+  background: color-mix(in oklab, var(--ink) 3%, var(--surface-solid)); box-shadow: inset 0 1px 0 var(--sheen);
+}
 .settings-subnav a {
   display: flex; align-items: flex-start; gap: 10px; min-width: 0; padding: 9px 10px; border-radius: var(--radius-md);
   color: var(--ink-2); transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
@@ -5195,6 +5203,10 @@ a:focus-visible, button:focus-visible, summary:focus-visible, [tabindex]:focus-v
 }
 .settings-subnav-ico .ico { width: 16px; height: 16px; }
 .settings-subnav a.active .settings-subnav-ico { color: var(--brand); }
+.settings-section-head h2 {
+  margin: 1px 0 0; font-family: var(--font-serif); font-weight: 560; font-variation-settings: "SOFT" 60, "opsz" 48;
+  font-size: var(--text-xl); letter-spacing: -0.015em; line-height: 1.15;
+}
 .settings-section-head p { margin: 4px 0 0; color: var(--muted); font-size: var(--text-sm); max-width: 72ch; }
 .settings-lede { color: var(--ink-2); font-size: var(--text-sm); }
 html:not(.js) [data-form-discard] { display: none; }
@@ -5207,6 +5219,10 @@ html:not(.js) [data-form-discard] { display: none; }
 .setup-facts dt { color: var(--faint); font-size: var(--text-xs); font-weight: 600; }
 .setup-facts dd { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin: 0; min-width: 0; color: var(--ink-2); font-size: var(--text-sm); overflow-wrap: anywhere; }
 @media (max-width: 720px) {
+  .settings-subnav {
+    position: static; flex-direction: row; gap: 6px; padding: 0 0 4px; overflow-x: auto;
+    border: 0; background: none; box-shadow: none; scrollbar-width: none;
+  }
   .settings-subnav a {
     flex: none; align-items: center; gap: 6px; padding: 6px 11px; border: 1px solid var(--border);
     border-radius: var(--radius-pill); background: color-mix(in oklab, var(--ink) 4%, var(--surface-solid));
@@ -5224,6 +5240,11 @@ html:not(.js) [data-form-discard] { display: none; }
 .ov-health-fact[data-tone="ok"] .ico { color: var(--ok); }
 .ov-health-fact[data-tone="warn"] .ico { color: var(--role-wait); }
 .ov-health-sep { color: var(--faint); }
+.level-card {
+  display: flex; flex-direction: column; gap: 10px; min-width: 0; margin: 0; padding: 14px 15px 15px;
+  border: 1px solid var(--border); border-radius: var(--radius-lg);
+  background: color-mix(in oklab, var(--ink) 3%, var(--surface)); box-shadow: inset 0 1px 0 var(--sheen);
+}
 .level-card-items li {
   padding: 2px 8px; border: 1px solid var(--border); border-radius: var(--radius-pill);
   background: color-mix(in oklab, var(--ink) 4%, transparent); color: var(--ink-2); line-height: 1.5;
@@ -5270,6 +5291,18 @@ html:not(.js) [data-form-discard] { display: none; }
   .level-welcome-cards { grid-template-columns: minmax(0, 1fr); }
   .level-welcome-head { flex-direction: column; }
 }
+
+/* ---- Briefing presets (console levels) ---------------------------------------
+   Three one-choice recipes lead the section, Fine-tune below them (UX 38). A
+   preset only fills the form -- the save bar does the saving -- and editing
+   any knob re-marks the match. */
+.brief-presets { margin: 0 0 14px; padding: 0; border: 0; min-width: 0; }
+.brief-preset {
+  position: relative; display: flex; flex-direction: column; gap: 5px; min-width: 0; padding: 12px 13px;
+  border: 1px solid var(--border); border-radius: var(--radius-md); cursor: pointer;
+  background: color-mix(in oklab, var(--ink) 3%, var(--surface-solid));
+  transition: border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+}
 .brief-preset input { position: absolute; opacity: 0; pointer-events: none; }
 .brief-preset:has(input:checked) {
   border-color: color-mix(in oklab, var(--brand) 55%, var(--border));
@@ -5277,6 +5310,10 @@ html:not(.js) [data-form-discard] { display: none; }
   box-shadow: 0 0 0 1px color-mix(in oklab, var(--brand) 25%, transparent);
 }
 .brief-preset:has(input:focus-visible) { box-shadow: var(--shadow-focus); }
+.brief-preset-custom {
+  display: flex; align-items: center; gap: 8px; margin: 10px 0 0; padding: 8px 11px; border-radius: var(--radius-sm);
+  border: 1px dashed var(--role-active-line); color: var(--muted); font-size: var(--text-xs);
+}
 .brief-preset-custom[hidden] { display: none; }
 .brief-preset-custom .ico { width: 14px; height: 14px; color: var(--brand); }
 .updates-error .ico { flex: none; width: 14px; height: 14px; margin-top: 1px; }
@@ -5284,6 +5321,11 @@ html:not(.js) [data-form-discard] { display: none; }
 .updates-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px 2px 0; }
 .updates-actions form { margin: 0; }
 .updates-actions .btn:disabled { opacity: 0.5; cursor: not-allowed; box-shadow: none; }
+.updates-note, .updates-alert {
+  display: flex; align-items: flex-start; gap: 8px; margin: 12px 0 0; padding: 10px 12px;
+  border: 1px solid var(--border); border-radius: var(--radius-md);
+  background: color-mix(in oklab, var(--ink) 3%, transparent); color: var(--muted); font-size: var(--text-xs);
+}
 .updates-note .ico, .updates-alert .ico { flex: none; width: 15px; height: 15px; margin-top: 1px; }
 .updates-alert .ico { color: var(--danger); }
 
@@ -5416,6 +5458,7 @@ html:not(.js) [data-form-discard] { display: none; }
    links, buttons and summaries, so the box gets the house ring here. */
 .level-welcome-optin:has(input:focus-visible) { box-shadow: var(--shadow-focus); }
 .level-welcome-optin small { display: block; color: var(--muted); font-size: var(--text-xs); line-height: 1.45; }
+.sys-tally button:hover, .sys-tally button[aria-pressed="true"] { border-color: var(--border-strong); background: var(--surface-2); color: var(--ink); }
 .sys-tally strong { font-family: var(--font-mono); font-weight: 500; color: var(--ink); }
 .sys-sw.on { background: var(--live); }
 .sys-sw.idle { background: color-mix(in oklab, var(--live) 45%, var(--surface-3)); }
@@ -5427,6 +5470,7 @@ html:not(.js) [data-form-discard] { display: none; }
 .sys-pill.on, .sys-pill.idle { color: var(--ok); background: var(--ok-soft); }
 .sys-pill.warn { color: var(--role-wait); background: var(--role-wait-soft); }
 .sys-code, .pv-code { margin: 0; padding: 9px 11px; border-radius: var(--radius-sm); background: var(--surface-2); border: 1px solid var(--border); font: var(--text-xs)/1.55 var(--font-mono); color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.sys-ring h2 { margin: 0 8px; font: 600 var(--text-xs)/1 var(--font-sans); letter-spacing: var(--tracking-wide); text-transform: uppercase; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; }
 .sys-ring summary { display: grid; grid-template-columns: 9px minmax(0, 1fr) auto; align-items: center; gap: 1px 10px; padding: 6px 8px; border-radius: var(--radius-sm); color: var(--ink-2); cursor: pointer; list-style: none; }
 .sys-ring summary::-webkit-details-marker { display: none; }
 .sys-ring summary:hover { background: var(--surface-2); color: var(--ink); }
@@ -5439,10 +5483,15 @@ html:not(.js) [data-form-discard] { display: none; }
 @media (max-width: 760px) {
   .sys-readout.open { transform: none; }
 }
+.pv-head h2 { margin: 0; font-family: var(--font-serif); font-weight: 560; font-size: var(--text-xl); letter-spacing: -0.015em; line-height: 1.12; }
+.pv-head > p:not(.pv-kicker) { margin: 4px 0 0; max-width: 68ch; color: var(--ink-2); }
 .pv-mode.ok { color: var(--ok); background: var(--ok-soft); }
 .pv-layer .ix { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; font: 500 var(--text-xs)/1 var(--font-mono); color: var(--muted); border: 1.5px dashed var(--border-strong); }
+.pv-seg button:hover { color: var(--ink); }
+.pv-seg button[aria-pressed="true"] { background: var(--surface-solid); color: var(--ink); box-shadow: var(--shadow-sm); }
 .pv-reach li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 8px; font-size: var(--text-sm); color: var(--ink-2); }
 a.pv-fnode:focus-visible { outline: none; }
+.pv-answer .pv-verdict em { font-style: normal; color: var(--fc, var(--brand)); }
 .pv-step summary { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 13px 14px; cursor: pointer; list-style: none; border-radius: var(--radius-md); }
 .pv-step summary::-webkit-details-marker { display: none; }
 .pv-step summary:hover { background: var(--surface-2); }
@@ -5453,12 +5502,22 @@ a.pv-fnode:focus-visible { outline: none; }
 .pv-step .more { padding: 0 14px 14px 52px; display: grid; gap: 8px; font-size: var(--text-sm); color: var(--ink-2); }
 .pv-step .more a { justify-self: start; display: inline-flex; gap: 6px; align-items: center; font-weight: 600; }
 .bk-card h2 .ico { flex: none; width: 15px; height: 15px; margin-right: 7px; vertical-align: -2px; color: var(--brand); }
+.bk-card h2 .h2-meta { font-family: var(--font-sans); font-size: var(--text-xs); font-weight: 400; }
 .bk-actions form { margin: 0; }
 .bk-actions .btn:disabled, .bk-row-acts .btn:disabled { opacity: 0.5; cursor: not-allowed; box-shadow: none; }
 .bk-foot .ico { width: 13px; height: 13px; vertical-align: -2px; }
 .bk-wait:empty { display: none; }
+.bk-chip {
+  display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border: 1px solid var(--border);
+  border-radius: var(--radius-pill); background: color-mix(in oklab, var(--ink) 4%, var(--surface));
+  color: var(--ink-2); font: inherit; font-size: var(--text-xs); cursor: pointer;
+}
 .bk-chip .ico { width: 13px; height: 13px; color: var(--faint); }
 .bk-chip.is-current .ico { color: var(--brand); }
+.bk-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 14px; padding: 11px 12px;
+  border: 1px solid var(--border); border-radius: var(--radius-md); background: color-mix(in oklab, var(--ink) 3%, transparent);
+}
 .bk-row-main p { margin: 0; }
 .bk-row-main .bk-row-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 4px; color: var(--muted); font-size: var(--text-xs); }
 .bk-row-main .bk-note { display: flex; align-items: flex-start; gap: 6px; margin-top: 5px; color: var(--role-wait); font-size: var(--text-xs); }
@@ -5469,6 +5528,14 @@ a.pv-fnode:focus-visible { outline: none; }
 .bk-details[open] summary { margin-bottom: 8px; }
 .bk-projects th, .bk-projects td { padding: 5px 8px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
 .bk-projects thead th { color: var(--faint); font-size: var(--text-2xs); font-weight: 600; text-transform: none; }
+.bk-projects th[scope="row"], .bk-projects thead th:first-child { text-align: left; white-space: normal; color: var(--ink-2); font-weight: 600; }
+.bk-projects th[scope="row"] { font-family: var(--font-sans); font-size: var(--text-xs); letter-spacing: 0; text-transform: none; overflow-wrap: anywhere; }
+.bk-projects td.bk-vs { color: var(--muted); }
+.bk-modes { display: grid; gap: 8px; min-width: 0; margin: 0 0 10px; padding: 0; border: 0; }
+.bk-mode {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 10px; padding: 10px 12px;
+  border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); cursor: pointer;
+}
 .bk-mode input { margin: 3px 0 0; }
 .bk-mode strong { display: block; color: var(--ink); font-size: var(--text-sm); }
 .bk-mode:has(input:checked) { border-color: color-mix(in oklab, var(--brand) 50%, var(--border)); background: color-mix(in oklab, var(--brand) 6%, var(--surface)); }
@@ -5476,6 +5543,11 @@ a.pv-fnode:focus-visible { outline: none; }
 .bk-mode.is-off { cursor: not-allowed; opacity: 0.62; }
 .bk-gate .ico { flex: none; width: 15px; height: 15px; margin-top: 2px; color: var(--brand); }
 .bk-command .mono { padding: 4px 8px; border-radius: var(--radius-sm); background: color-mix(in oklab, var(--ink) 6%, transparent); color: var(--ink); overflow-wrap: anywhere; }
+
+.bk-result {
+  padding: 11px 14px; border: 1px solid var(--border); border-radius: var(--radius-md);
+  background: color-mix(in oklab, var(--ink) 3%, var(--surface)); color: var(--ink-2); font-size: var(--text-sm);
+}
 .bk-result-copy .ico { flex: none; width: 16px; height: 16px; margin-top: 2px; }
 .bk-result-copy strong { color: var(--ink); font-weight: 600; }
 .bk-result.is-ok { border-color: color-mix(in oklab, var(--ok) 36%, var(--border)); background: color-mix(in oklab, var(--ok) 7%, var(--surface)); }
@@ -5763,7 +5835,12 @@ a.chart-tile:hover .ov2-vital-label .ico-arrow-down { transform: translateY(2px)
 }
 .dy-took > summary::-webkit-details-marker { display: none; }
 .dy-took-fig > .ico { width: 13px; height: 13px; color: var(--muted); }
+.dy-took-fig strong { font-weight: 600; color: var(--text-primary); }
 .dy-took-more > .ico { width: 14px; height: 14px; transform: rotate(-90deg); }
+.dy-panel-head h2, .dy-also h3 {
+  margin: 0; font-family: var(--font-sans); font-size: var(--text-xs); font-weight: 600; letter-spacing: var(--tracking-wide);
+  text-transform: uppercase; color: var(--text-muted);
+}
 .dy-panel-foot > .ico { flex: none; width: 14px; height: 14px; margin-top: 2px; }
 .dy-kind .ico { width: 12px; height: 12px; }
 a.dy-card-name:hover { color: var(--brand); }
@@ -5804,6 +5881,7 @@ a.dy-commit:hover { text-decoration: none; }
 .dy-items li.is-shipped > .ico { color: var(--ok); }
 .dy-items li.is-mishap > .ico { color: var(--danger); }
 .dy-empty-ico .ico { width: 20px; height: 20px; }
+.dy-empty strong { font-family: var(--font-serif); font-size: var(--text-lg); font-weight: 560; color: var(--text-primary); }
 
 /* Sessions: a focused day's link to its page in the Diary. */
 .dy-open-chip {
@@ -5864,7 +5942,9 @@ body:has(.build-notice-card:not([hidden])) .main { padding-bottom: calc(112px + 
 }
 .ms-page .tabs a .pill.is-due { background: var(--role-count-soft); color: var(--role-count); }
 .ms-eyebrow .ico { width: 13px; height: 13px; color: var(--brand); }
+.ms-gloss strong { color: var(--ink-2); }
 .ms-empty-line .ico { width: 15px; height: 15px; color: var(--ok); }
+.ms-card-head h2 { margin: 0; color: var(--ink); font-family: var(--font-display); font-size: var(--text-md); font-weight: 600; line-height: 1.3; }
 
 /* Shared with the Diary's mishap moments and the Overview: a type badge is
    data, mono and lowercase; a relayed report names who it is for. */
@@ -5903,10 +5983,12 @@ body:has(.build-notice-card:not([hidden])) .main { padding-bottom: calc(112px + 
 .ms-measure a:hover { color: var(--ink); text-decoration: none; }
 .ms-measure a.on { background: var(--surface-solid); color: var(--ink); box-shadow: 0 0 0 1px color-mix(in oklab, var(--brand) 38%, transparent); }
 a.ms-tile:hover { border-color: color-mix(in oklab, var(--chart-c, var(--ink)) 55%, var(--border)); background: color-mix(in oklab, var(--chart-c, var(--ink)) 7%, var(--surface-solid)); text-decoration: none; }
+.ms-tile-fig strong { color: var(--ink); font-size: var(--text-xl); line-height: 1.2; }
 .ms-ask > .ico { width: 15px; height: 15px; color: var(--brand); }
 .ms-ask a { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
 .ms-ask a .ico { width: 13px; height: 13px; }
 .ms-mem-name .ico { flex: none; width: 12px; height: 12px; color: var(--faint); }
+.ms-mem-figs strong { color: var(--ink-2); }
 .ms-more > summary { cursor: pointer; color: var(--brand); font-size: var(--text-xs); font-weight: 600; }
 .ms-search > .ico { position: absolute; left: 10px; width: 14px; height: 14px; color: var(--faint); pointer-events: none; }
 .ms-pill > .ico { width: 12px; height: 12px; color: var(--faint); }
@@ -5925,6 +6007,7 @@ a.ms-tile:hover { border-color: color-mix(in oklab, var(--chart-c, var(--ink)) 5
 .ms-pager .ico { width: 14px; height: 14px; }
 .ms-old .ico { width: 13px; height: 13px; color: var(--muted); }
 .ms-since > .ico { width: 13px; height: 13px; }
+.ms-sec-head h2 { display: inline-flex; align-items: center; gap: 8px; margin: 0; color: var(--ink); font-family: var(--font-display); font-size: var(--text-lg); font-weight: 600; }
 .ms-sec-head h2 .ico { width: 17px; height: 17px; color: var(--brand); }
 .ms-kind .ico, .ms-again .ico, .ms-state .ico { width: 12px; height: 12px; color: var(--brand); }
 .ms-again .ico { color: var(--role-broken); }
@@ -5932,10 +6015,13 @@ a.ms-tile:hover { border-color: color-mix(in oklab, var(--chart-c, var(--ink)) 5
 .ms-instr > summary:hover { color: var(--ink); }
 .ms-effect .ico { flex: none; width: 14px; height: 14px; margin-top: 1px; }
 .copy-btn.ms-copy .ico { width: 14px; height: 14px; }
+.ms-cause-n strong { color: var(--ink-2); }
+.ms-prevent strong { color: var(--ink); }
 .ms-cause-meta .ico { width: 12px; height: 12px; color: var(--faint); }
 .ms-link .ico { width: 12px; height: 12px; }
 .ms-verdicts li .ms-verdict { margin: 0 8px 0 0; }
 .ms-promise .ico { flex: none; width: 18px; height: 18px; margin-top: 2px; color: var(--brand); }
+.ms-promise strong { color: var(--ink); }
 .ms-run-box h3 .ico { width: 16px; height: 16px; color: var(--brand); }
 .ms-choices > input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none; }
 .ms-choices > label {
@@ -6362,8 +6448,6 @@ a.lib-active-filter.project-attn-chip:hover { text-decoration: none; box-shadow:
 .work-gate-q { color: var(--ink); font-size: var(--text-sm); font-weight: 600; overflow-wrap: anywhere; }
 .work-gate-ready { color: var(--muted); font-size: var(--text-xs); }
 .work-gate .work-gate-form { margin: 2px 0 0; justify-content: flex-end; }
-.tl-act > .work-gate-form { margin: 0; }
-.tl-row > .work-gate { flex: 1 1 100%; margin: 0 0 4px 25px; }
 .step:has(+ .work-gate) { border-bottom: 0; }
 .step + .work-gate { padding: 0 14px 12px 46px; border-bottom: 1px solid var(--border); }
 .step + .work-gate:last-child { border-bottom: 0; }
@@ -6786,7 +6870,6 @@ a.item-step:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
   .ov2-vitals:not(.dy-tiles) .ov2-vital-foot { flex-wrap: wrap; }
   .ov2-vitals:not(.dy-tiles) .ov2-spark { width: 72px; }
 }
-
 /* UX 31: read in place -- one wide panel over the page for every item link
    (static/panel.js; its markup is in layout.html, outside .main). It slides
    in from the right over a scrim that leaves the sidebar clear, and takes the
@@ -7004,6 +7087,11 @@ tbody tr.row-link[data-panel-current] td:first-child { box-shadow: inset 2px 0 0
 .src-chip .src-chip-reset { padding: 2px 10px; border-radius: var(--radius-pill); }
 .src-chip:has(.confirm-note) { border-radius: var(--radius-md); white-space: normal; }
 .src-chip .confirm-note { flex-basis: 100%; padding: 0 0 4px; font-weight: 400; }
+.set-row {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; min-width: 0;
+  padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-md);
+  background: color-mix(in oklab, var(--paper) 55%, var(--surface-solid));
+}
 .set-row-label > strong { font-weight: 600; }
 .set-row-sub { display: block; margin-top: 2px; color: var(--muted); font-size: var(--text-xs); line-height: 1.45; }
 [data-autosave] [aria-busy="true"] { cursor: progress; }
@@ -7026,6 +7114,12 @@ tbody tr.row-link[data-panel-current] td:first-child { box-shadow: inset 2px 0 0
 .set-seg input:focus-visible + span { box-shadow: var(--shadow-focus); }
 .set-seg input:disabled { cursor: not-allowed; }
 .set-seg input:disabled + span { opacity: 0.5; }
+
+/* A number with its unit. */
+.set-unit {
+  display: inline-flex; align-items: stretch; overflow: hidden;
+  border: 1px solid var(--border-strong); border-radius: var(--radius-sm); font-size: var(--text-sm);
+}
 .set-unit input {
   width: 5.5em; min-width: 0; padding: 5px 8px; border: 0; background: var(--paper);
   color: var(--ink); font: inherit; text-align: right;
@@ -7158,37 +7252,9 @@ tbody tr.row-link[data-panel-current] td:first-child { box-shadow: inset 2px 0 0
    reads it in place (.row-link); j and k move the focus ring through the
    titles (library.js). The pills under the bar jump to the groups. */
 .tl-pills { margin: 0 0 12px; }
-.tl-row {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; min-height: 56px; padding: 8px 16px;
-  border-bottom: 1px solid color-mix(in oklab, var(--border) 70%, transparent); color: var(--ink-2);
-  cursor: pointer; scroll-margin-block: 12px;
-}
-.ml-group .tl-row:last-child { border-bottom: 0; }
-.tl-row:hover { background: color-mix(in oklab, var(--ink) 4%, var(--surface)); }
-.tl-row:has(.tl-title:focus-visible), .tl-row[data-panel-current] { background: var(--brand-soft); box-shadow: inset 3px 0 0 var(--brand); }
 /* The row in focus, on every list (rows.js): an outline, which a card's own
    parts cannot cover. */
 [data-row]:focus-visible, [data-row] > summary:focus-visible { background-color: var(--brand-soft); box-shadow: none; outline: 2px solid var(--brand); outline-offset: -2px; }
-.tl-mark {
-  flex: none; box-sizing: border-box; width: 9px; height: 9px; border: 2px solid var(--muted); border-radius: 50%;
-}
-.tl-row[data-mark="gate"] .tl-mark { border-color: var(--role-wait); border-radius: 3px; }
-.tl-row[data-mark="lapsed"] .tl-mark, .tl-row[data-mark="claimless"] .tl-mark { border-color: var(--role-broken); background: var(--role-broken); }
-.tl-row[data-mark="live"] .tl-mark { border-color: var(--role-active); background: var(--role-active); box-shadow: 0 0 0 3px var(--brand-soft); }
-.tl-row[data-mark="blocked"] .tl-mark { border-style: dashed; }
-.tl-row[data-mark="waiting"] .tl-mark { border-radius: 3px; }
-.tl-row[data-mark="done"] .tl-mark { border-color: var(--role-good); background: var(--role-good); }
-.tl-row[data-mark="dropped"] .tl-mark { border-color: var(--faint); }
-.tl-main { display: flex; flex: 999 1 300px; flex-direction: column; gap: 1px; min-width: 0; }
-.tl-title { color: var(--ink); font-size: var(--text-base); font-weight: 600; overflow-wrap: anywhere; }
-.tl-title:hover { color: var(--ink); }
-.tl-title:focus { outline: none; }
-.tl-line { color: var(--muted); font-size: var(--text-sm); overflow-wrap: anywhere; }
-.tl-line[data-tone="warn"]:not([data-word="ready"]) { color: var(--role-wait); }
-.tl-line[data-tone="danger"] { color: var(--role-broken); }
-.tl-line a { color: var(--brand-strong); }
-.tl-line .ico { width: 12px; height: 12px; vertical-align: -1px; }
-.tl-row[data-mark="dropped"] .tl-title, .tl-row[data-mark="done"] .tl-title { color: var(--ink-2); font-weight: 400; }
 /* A task's id, the same chip wherever a list shows the task (task_shared.html's
    work-id: the Tasks list, a plan's steps, a project's tab, the Overview's
    Work in motion, Now, the task's peek): the last 8 characters, always
@@ -7213,17 +7279,6 @@ tbody tr.row-link[data-panel-current] td:first-child { box-shadow: inset 2px 0 0
 .id-chip.copy-btn.copied { border-color: color-mix(in oklab, var(--ok) 45%, transparent); color: var(--ok); }
 .id-trail { color: var(--muted); font-size: var(--text-xs); font-weight: 600; white-space: nowrap; }
 .item-id .id-trail { padding-right: 8px; }
-.tl-plan {
-  flex: none; max-width: 28ch; overflow: hidden; padding: 1px 8px; border: 1px solid color-mix(in oklab, var(--brand) 40%, transparent);
-  border-radius: var(--radius-pill); color: var(--brand-strong); font-family: var(--font-mono); font-size: var(--text-2xs);
-  text-overflow: ellipsis; white-space: nowrap;
-}
-.tl-plan:hover { border-color: var(--brand); text-decoration: none; }
-.tl-row .kind[data-account] { flex: none; }
-.tl-act { display: inline-flex; flex: none; justify-content: flex-end; min-width: 118px; }
-.tl-act:empty { visibility: hidden; }
-.tl-act form { display: inline-flex; margin: 0; }
-.tl-act .ract.danger:not([data-armed]) { color: var(--danger); }
 .tl-more, .tl-none {
   margin: 0; padding: 10px 16px; border-top: 1px solid color-mix(in oklab, var(--border) 70%, transparent);
   color: var(--muted); font-size: var(--text-sm);
@@ -7240,16 +7295,6 @@ tbody tr.row-link[data-panel-current] td:first-child { box-shadow: inset 2px 0 0
 .tl-fold:not([open]) > summary { border-bottom: 0; }
 .tl-pager { display: inline-flex; flex-wrap: wrap; gap: 8px; }
 .tl-pager .ico { width: 14px; height: 14px; }
-@media (max-width: 720px) {
-  /* A phone reads the title and its line first, then one row of the id,
-     the project, the plan and the action. */
-  .tl-row { gap: 6px 10px; padding: 10px 14px; scroll-margin-top: 64px; }
-  .tl-main { order: -1; flex-basis: calc(100% - 20px); }
-  .tl-mark { order: -2; align-self: flex-start; margin-top: 6px; }
-  .tl-act { min-width: 0; margin-left: auto; }
-  .tl-act:empty { display: none; }
-  .tl-row > .work-gate { margin-left: 19px; }
-}
 
 
 /* UX 41: Access requests and one request (templates/access.html and
@@ -7446,6 +7491,8 @@ tbody tr.row-link[data-panel-current] td:first-child { box-shadow: inset 2px 0 0
   .ax-facts { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .ax-facts dd { margin-bottom: 6px; }
 }
+.settings-section-head h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
+.settings-section-head h2 .hint { vertical-align: 0; }
 .updates-actions form:has(> .src-chip) { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
 
@@ -7897,6 +7944,8 @@ tbody tr.row-link[data-panel-current] td:first-child { box-shadow: inset 2px 0 0
 /* A card of setting rows, divided by rules: the switches in Updates, the
    schedule in Backups. */
 .up-rows { display: grid; margin: 0 0 14px; padding: 0; }
+.up-rows > .set-row { border: 0; border-radius: 0; background: none; padding: 13px 18px; }
+.up-rows .set-row-control form { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
 .up-warn { display: flex; align-items: flex-start; gap: 6px; color: var(--role-wait); }
 .up-warn > .ico { flex: none; width: 13px; height: 13px; margin-top: 2px; }
 .up-warn .hint { vertical-align: -6px; }
@@ -7904,11 +7953,31 @@ tbody tr.row-link[data-panel-current] td:first-child { box-shadow: inset 2px 0 0
 /* Backups' first card: a mark in the state's tone, when it last ran, wha
    comes next, the folder as a short chip with Copy, and Back up now. */
 .bk-hero { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; margin: 0 0 14px; padding: 18px 20px; }
+.bk-hero-mark .ico { width: 22px; height: 22px; }
+.bk-hero-title .hint { vertical-align: -3px; }
+.bk-folder-chip > .ico { flex: none; width: 13px; height: 13px; color: var(--faint); }
 .bk-hero-act { margin: 0 0 0 auto; }
+.bk-dir-input {
+  flex: 1 1 100%; box-sizing: border-box; min-width: 0; padding: 7px 10px;
+  border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--paper);
+  color: var(--ink); font-size: var(--text-xs);
+}
+.bk-list h2 .hint { vertical-align: -6px; text-transform: none; letter-spacing: 0; }
+.setup-row dd .faint { font-size: var(--text-xs); }
+.setup-row dd .hint { vertical-align: -6px; }
 @media (max-width: 720px) {
   .up-hero, .bk-hero { padding: 14px 16px; }
   .up-alert-acts, .bk-hero-act { margin-left: 0; }
 }
+.gs-card { display: grid; gap: 8px; margin: 0 0 14px; }
+.gs-card-head .hint { vertical-align: 0; }
+.gs-cadence {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 12px 14px;
+  border: 1px solid var(--border); border-radius: var(--radius-md);
+  background: color-mix(in oklab, var(--paper) 55%, var(--surface-solid));
+}
+.gs-cadence-ico .ico { width: 16px; height: 16px; }
+.gs-cadence-line strong { font-weight: 600; }
 
 /* UX 39: Settings > Workspaces filter and toggle. */
 
@@ -7918,6 +7987,58 @@ tbody tr.row-link[data-panel-current] td:first-child { box-shadow: inset 2px 0 0
    the family dialogs' options need the same to let their filter narrow
    them. Without a Family column the route takes the room. Tokens only. */
 .workspace-row[hidden], .workspace-tools[hidden], .workspace-none[hidden], .family-project-option[hidden] { display: none; }
+.workspace-find {
+  display: flex; flex: 1 1 240px; align-items: center; gap: 7px; min-width: 0; max-width: 420px; padding: 0 10px;
+  border: 1px solid var(--border-strong); border-radius: var(--radius-sm); color: var(--faint); background: var(--surface-2);
+}
+.workspace-find .ico { flex: none; width: 14px; height: 14px; }
+html:not(.js) .brief-preview { display: none; }
+@container briefing (min-width: 780px) {
+  .brief-preview-text { max-height: calc(100vh - 220px); }
+}
+
+/* Fine-tune: the knobs in compact groups, each an icon and a name, each
+   knob a label with its hint and a number whose unit slot says what a 0
+   means (brand-toned while it does). */
+.brief-customize {
+  min-width: 0; border: 1px solid var(--border); border-radius: var(--radius-lg);
+  background: var(--surface); box-shadow: inset 0 1px 0 var(--sheen), var(--shadow-sm);
+}
+.brief-set-h .ico { flex: none; width: 13px; height: 13px; }
+.brief-knob {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px;
+  min-height: 38px; padding: 5px 0; border-top: 1px solid var(--border);
+}
+.brief-knob-label .hint { vertical-align: -6px; }
+.brief-knob .set-unit input {
+  width: 3.4em; padding: 4px 6px; font-family: var(--font-mono); font-variant-numeric: tabular-nums;
+  -moz-appearance: textfield; appearance: textfield;
+}
+.brief-knob .set-unit > span { min-width: 4.6em; padding: 4px 7px; white-space: nowrap; transition: color var(--dur-fast) var(--ease-out); }
+.brief-preview-card {
+  min-width: 0; overflow: hidden; border: 1px solid color-mix(in oklab, var(--brand) 22%, var(--border));
+  border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-sm);
+}
+.brief-preview-head > .ico { flex: none; width: 15px; height: 15px; color: var(--brand); }
+.brief-preview-meter > p:first-child {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 10px;
+  margin: 0; color: var(--ink-2); font-size: var(--text-xs);
+}
+.brief-preview-meter strong { color: var(--ink); font-family: var(--font-mono); font-size: var(--text-sm); }
+.brief-preview-text {
+  max-height: 460px; margin: 0; padding: 12px 14px 16px; overflow: auto; border-top: 1px solid var(--border);
+  background: var(--surface-2); color: var(--ink-2); font-family: var(--font-mono); font-size: var(--text-xs); line-height: 1.6;
+  white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2;
+}
+.eng-card > * + *, .ur-fold > .set-row { border-top: 1px solid var(--border); }
+.eng-restart .ico { flex: none; width: 13px; height: 13px; margin-top: 2px; }
+.eng-models td:first-child { color: var(--ink-2); }
+.eng-card-head .hint { vertical-align: 0; }
+.eng-note > .ico { flex: none; width: 14px; height: 14px; margin-top: 1px; color: var(--role-wait); }
+.eng-note strong { color: var(--ink-2); }
+.ur-fold > summary > .ico { flex: none; width: 14px; height: 14px; transition: transform var(--dur-fast) var(--ease-out); }
+.eng-storage-ico .ico { width: 14px; height: 14px; }
+.eng-storage-row .hint { vertical-align: 0; }
 
 /* UX 24: the final walk's phone-width fixes. A session row's title (what the
    session is doing) gets its own line or two under 720px instead of an
@@ -7934,7 +8055,6 @@ tbody tr.row-link[data-panel-current] td:first-child { box-shadow: inset 2px 0 0
 /* FF6: a proposed step in a plan's timeline (proposals.go) wears a dotted
    mark; the family page and the approval panel are drawn below, on the ki
    (UX 43). */
-.tl-row[data-mark="proposed"] .tl-mark { border-color: var(--role-wait); border-style: dotted; }
 .step.proposed .dot { border-color: var(--role-wait); border-style: dotted; }
 }
 @layer kit {
@@ -8000,11 +8120,19 @@ tbody tr.row-link[data-panel-current] td:first-child { box-shadow: inset 2px 0 0
 .kit-end { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 8px; margin: 0 0 0 auto; }
 .kit-end form { display: inline-flex; margin: 0; }
 .kit-when { color: var(--faint); font-size: var(--text-xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.kit-chip {
+  display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 1px 8px; border: 1px solid var(--border);
+  border-radius: var(--radius-pill); background: color-mix(in oklab, var(--ink) 4%, transparent); color: var(--ink-2);
+  font-family: var(--font-mono); font-size: var(--text-2xs); line-height: 1.6; overflow-wrap: anywhere;
+}
+a.kit-chip:hover { border-color: color-mix(in oklab, var(--brand) 40%, var(--border)); color: var(--brand); text-decoration: none; }
 }
 @layer legacy {
 .kit-chip .ico { flex: none; width: 10px; height: 10px; }
 }
 @layer kit {
+.kit-chip.is-confidential { border-color: var(--role-active-line); background: var(--brand-soft); color: var(--brand); }
+.kit-chip.is-sealed { border-color: var(--violet-line); background: var(--violet-soft); color: var(--violet-ink); }
 .kit-empty { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 16px; color: var(--muted); font-size: var(--text-sm); line-height: 1.55; }
 }
 @layer legacy {
@@ -8039,6 +8167,7 @@ tbody tr.row-link[data-panel-current] td:first-child { box-shadow: inset 2px 0 0
 .kit-foot a .ico { width: 12px; height: 12px; }
 }
 @layer kit {
+.kit-note { margin: 0; padding: 10px 16px 0; color: var(--muted); font-size: var(--text-sm); line-height: 1.55; }
 /* Why a ready row stands where it does (ready.go), on Now and on Home. */
 .row-why { color: var(--text-muted); }
 .row-why .ok { color: var(--role-good); }
@@ -8061,17 +8190,184 @@ tbody tr.row-link[data-panel-current] td:first-child { box-shadow: inset 2px 0 0
   color: var(--faint); font-family: var(--font-sans); font-size: var(--text-2xs); font-weight: 600;
   letter-spacing: var(--tracking-wide); line-height: 1.3; text-transform: uppercase;
 }
+.kit-checks { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.kit-checks > legend { padding: 0; margin: 0 0 6px; }
+.kit-check { position: relative; display: inline-flex; max-width: 100%; }
+.kit-check > input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.kit-check > span {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px 4px 9px; border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill); background: color-mix(in oklab, var(--ink) 3%, transparent); color: var(--ink-2);
+  font-family: var(--font-mono); font-size: var(--text-xs); line-height: 1.5; overflow-wrap: anywhere;
+  transition: border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+.kit-check > span::before {
+  content: ""; flex: none; box-sizing: border-box; width: 12px; height: 12px; border: 1.5px solid var(--border-strong);
+  border-radius: 4px; background: var(--surface-solid);
+}
+.kit-check:hover > span { border-color: color-mix(in oklab, var(--brand) 45%, var(--border-strong)); }
+.kit-check > input:checked + span { border-color: color-mix(in oklab, var(--brand) 55%, transparent); background: var(--brand-soft); color: var(--ink); }
+.kit-check > input:checked + span::before {
+  border-color: var(--brand);
+  background: var(--brand) linear-gradient(135deg, transparent 0 100%);
+  box-shadow: inset 0 0 0 2px var(--surface-solid);
+}
+.kit-check > input:focus-visible + span { box-shadow: var(--shadow-focus); }
+.kit-check[hidden] { display: none; }
 /* An "add one" strip at a card's foot: a GET form whose fields sit in a line
    and whose button opens the change's preview. */
 .kit-add {
   display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; margin: 0; padding: 12px 16px 14px;
   border-radius: 0 0 var(--radius-lg) var(--radius-lg); background: color-mix(in oklab, var(--paper) 45%, transparent);
 }
+.kit-add > .kit-label { flex-basis: 100%; }
+.kit-add .kit-checks { align-self: center; }
 @media (max-width: 720px) {
   .kit-row { padding: 12px 14px; }
   .kit-head, .kit-foot, .kit-add { padding-right: 14px; padding-left: 14px; }
   .kit-end { margin-left: 0; }
   .kit-count { margin-left: auto; }
+}
+}
+@layer kit {
+/* The kit's parts (templates/kit_shared.html says what each is for and
+   shows one). A screen composes these and adds only what is its own, in its
+   own file's screen layer (AGENTS.md, "Console stylesheets"). */
+
+/* The list row (.kit-row.is-list): one item of a work list on two lines, the
+   state mark, the title over the line that says what holds it, its chips and
+   tags, then the action. The row's state is data-mark on the row. Tasks is
+   drawn from it. */
+.kit-row.is-list {
+  gap: 6px 16px; min-height: 56px; padding: 8px 16px;
+  border-bottom: 1px solid color-mix(in oklab, var(--border) 70%, transparent); color: var(--ink-2);
+  cursor: pointer; scroll-margin-block: 12px;
+}
+.kit-row.is-list + .kit-row { border-top: 0; }
+.kit-row.is-list:last-child { border-bottom: 0; }
+.kit-row.is-list:hover { background: color-mix(in oklab, var(--ink) 4%, var(--surface)); }
+.kit-row.is-list:has(.kit-title:focus-visible), .kit-row.is-list[data-panel-current] { background: var(--brand-soft); box-shadow: inset 3px 0 0 var(--brand); }
+.kit-row.is-list:focus-visible { background-color: var(--brand-soft); box-shadow: none; }
+.kit-mark {
+  flex: none; box-sizing: border-box; width: 9px; height: 9px; border: 2px solid var(--muted); border-radius: 50%;
+}
+.kit-row[data-mark="gate"] .kit-mark { border-color: var(--role-wait); border-radius: 3px; }
+.kit-row[data-mark="lapsed"] .kit-mark, .kit-row[data-mark="claimless"] .kit-mark { border-color: var(--role-broken); background: var(--role-broken); }
+.kit-row[data-mark="live"] .kit-mark { border-color: var(--role-active); background: var(--role-active); box-shadow: 0 0 0 3px var(--brand-soft); }
+.kit-row[data-mark="blocked"] .kit-mark { border-style: dashed; }
+.kit-row[data-mark="waiting"] .kit-mark { border-radius: 3px; }
+.kit-row[data-mark="done"] .kit-mark { border-color: var(--role-good); background: var(--role-good); }
+.kit-row[data-mark="dropped"] .kit-mark { border-color: var(--faint); }
+.kit-row[data-mark="proposed"] .kit-mark { border-color: var(--role-wait); border-style: dotted; }
+.kit-row.is-list > .kit-main { display: flex; flex: 999 1 300px; flex-direction: column; gap: 1px; }
+.kit-row.is-list .kit-title { line-height: inherit; }
+.kit-row.is-list .kit-title:focus { outline: none; }
+.kit-row.is-list .kit-sub { margin: 0; font-size: var(--text-sm); line-height: inherit; }
+.kit-row.is-list .kit-sub[data-tone="warn"]:not([data-word="ready"]) { color: var(--role-wait); }
+.kit-row.is-list .kit-sub[data-tone="danger"] { color: var(--role-broken); }
+.kit-row.is-list .kit-sub a { color: var(--brand-strong); }
+.kit-row.is-list .kit-sub .ico { width: 12px; height: 12px; vertical-align: -1px; }
+.kit-row[data-mark="dropped"] .kit-title, .kit-row[data-mark="done"] .kit-title { color: var(--ink-2); font-weight: 400; }
+.kit-row.is-list .kind[data-account] { flex: none; }
+.kit-row.is-list > .kit-end { flex: none; flex-wrap: nowrap; align-items: normal; gap: normal; min-width: 118px; margin: 0; }
+.kit-row.is-list > .kit-end:empty { visibility: hidden; }
+.kit-row.is-list > .kit-end .ract.danger:not([data-armed]) { color: var(--danger); }
+.kit-row.is-list > .kit-end > .work-gate-form { margin: 0; }
+.kit-row.is-list > .work-gate { flex: 1 1 100%; margin: 0 0 4px 25px; }
+
+/* The chip says a state in a word. With a tone (is-plain, is-ok, is-wait,
+   is-danger, is-brand, is-quiet) it is the state chip: 22 px high, the sans
+   face. A bare .kit-chip is the older look, a value in mono (Families). The
+   tag names an entity and is usually its link: mono, a pill. The count is
+   .kit-count. */
+.kit-chip:is(.is-plain, .is-ok, .is-wait, .is-danger, .is-brand, .is-quiet) {
+  flex: none; gap: 4px; box-sizing: border-box; min-height: 22px; border-color: var(--role-plain-line); border-radius: var(--radius-xs);
+  background: none; color: var(--role-plain); font-family: var(--font-sans); font-size: var(--text-xs); font-weight: 600;
+  line-height: 1.3; white-space: nowrap;
+}
+.kit-chip.is-ok { border-color: var(--role-good-line); color: var(--role-good); }
+.kit-chip.is-wait { border-color: var(--role-wait-line); color: var(--role-wait); }
+.kit-chip.is-danger { border-color: var(--role-broken-line); color: var(--role-broken); }
+.kit-chip.is-brand { border-color: var(--role-active-line); color: var(--role-active); }
+.kit-chip.is-quiet { border-color: transparent; color: var(--faint); }
+.kit-tag {
+  flex: none; max-width: 28ch; overflow: hidden; padding: 1px 8px; border: 1px solid color-mix(in oklab, var(--brand) 40%, transparent);
+  border-radius: var(--radius-pill); color: var(--brand-strong); font-family: var(--font-mono); font-size: var(--text-2xs);
+  text-overflow: ellipsis; white-space: nowrap;
+}
+a.kit-tag:hover { border-color: var(--brand); text-decoration: none; }
+
+/* The button: 28 px high, or is-24 and is-32; default, is-primary, is-ghost
+   or is-danger; is-icon is a square with a 24 px target at least. */
+.kit-btn {
+  display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; min-height: 28px;
+  margin: 0; padding: 3px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-xs); background: var(--surface);
+  color: var(--ink); font-family: var(--font-sans); font-size: var(--text-sm); font-weight: 600; line-height: 1.3; white-space: nowrap; cursor: pointer;
+}
+.kit-btn:hover { background: var(--surface-2); text-decoration: none; }
+.kit-btn:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+.kit-btn .ico { flex: none; width: 14px; height: 14px; }
+.kit-btn.is-24 { min-height: 24px; padding: 1px 8px; font-size: var(--text-xs); }
+.kit-btn.is-32 { min-height: 32px; padding: 5px 14px; }
+.kit-btn.is-primary { border-color: var(--brand); background: var(--brand); color: var(--brand-ink); }
+.kit-btn.is-primary:hover { border-color: var(--brand-strong); background: var(--brand-strong); }
+.kit-btn.is-ghost { border-color: transparent; background: transparent; color: var(--ink-2); }
+.kit-btn.is-ghost:hover { background: var(--surface-2); color: var(--ink); }
+.kit-btn.is-danger { border-color: var(--danger); background: var(--danger-soft); color: var(--danger); }
+.kit-btn.is-danger:hover { background: var(--danger); color: var(--danger-ink); }
+.kit-btn.is-icon { min-width: 28px; padding: 0; }
+.kit-btn.is-icon.is-24 { min-width: 24px; }
+.kit-btn.is-icon.is-32 { min-width: 32px; }
+
+/* The stat tile: a label over one number, with what moved under it; is-hero
+   is the page's one large number. */
+.kit-stat { display: flex; flex-direction: column; gap: 2px; min-width: 0; margin: 0; padding: 12px 16px; }
+.kit-stat-label {
+  color: var(--faint); font-family: var(--font-sans); font-size: var(--text-2xs); font-weight: 600;
+  letter-spacing: var(--tracking-wide); line-height: 1.3; text-transform: uppercase;
+}
+.kit-stat-num { color: var(--ink); font-size: var(--text-xl); font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.kit-stat.is-hero .kit-stat-num { font-size: var(--text-3xl); line-height: 1.1; }
+.kit-stat-delta { color: var(--muted); font-size: var(--text-xs); font-variant-numeric: tabular-nums; line-height: 1.4; }
+
+/* The notice: one thing the reader must know, with its mark; is-info,
+   is-attention, is-danger or is-ok. */
+.kit-notice {
+  display: flex; align-items: flex-start; gap: 10px; min-width: 0; margin: 0; padding: 10px 14px;
+  border: 1px solid var(--role-plain-line); border-radius: var(--radius-sm); color: var(--ink-2);
+  font-size: var(--text-sm); line-height: 1.5;
+}
+.kit-notice > .ico { flex: none; width: 16px; height: 16px; margin-top: 2px; color: var(--role-plain); }
+.kit-notice > p { flex: 1 1 0; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.kit-notice.is-info { border-color: var(--role-active-line); }
+.kit-notice.is-info > .ico { color: var(--role-active); }
+.kit-notice.is-attention { border-color: var(--role-wait-line); }
+.kit-notice.is-attention > .ico { color: var(--role-wait); }
+.kit-notice.is-danger { border-color: var(--role-broken-line); }
+.kit-notice.is-danger > .ico { color: var(--role-broken); }
+.kit-notice.is-ok { border-color: var(--role-good-line); }
+.kit-notice.is-ok > .ico { color: var(--role-good); }
+
+/* Progress: a bar in two parts, what is done and what is under way, of a
+   hundred. It is drawn as shapes, so it needs no style attribute. A plan's
+   card is drawn with it. */
+.kit-progress { display: block; width: 100%; height: 4px; background: var(--surface-3); }
+.kit-progress-done { fill: var(--role-good); }
+.kit-progress-doing { fill: var(--role-active); }
+
+/* Facts: an item's keys and values, each pair on a line. */
+.kit-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; margin: 0; font-size: var(--text-sm); line-height: 1.5; }
+.kit-facts dt { color: var(--faint); }
+.kit-facts dd { min-width: 0; margin: 0; color: var(--ink-2); overflow-wrap: anywhere; }
+
+@media (max-width: 720px) {
+  /* A phone reads the title and its line first, then one row of the id,
+     the project, the plan and the action. */
+  .kit-row.is-list { gap: 6px 10px; padding: 10px 14px; scroll-margin-top: 64px; }
+  .kit-row.is-list > .kit-main { order: -1; flex-basis: calc(100% - 20px); }
+  .kit-row.is-list > .kit-mark { order: -2; align-self: flex-start; margin-top: 6px; }
+  .kit-row.is-list > .kit-end { min-width: 0; margin-left: auto; }
+  .kit-row.is-list > .kit-end:empty { display: none; }
+  .kit-row.is-list > .work-gate { margin-left: 19px; }
 }
 }
 @layer legacy {
