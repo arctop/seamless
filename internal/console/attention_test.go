@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/arctop/seamless/internal/core"
+	"github.com/arctop/seamless/internal/needs"
 	"github.com/arctop/seamless/internal/ownerneeds"
 )
 
@@ -38,16 +39,18 @@ func atAsks(t *testing.T) map[string]struct{ Text, Href, Label string } {
 }
 
 // Every kind the count holds has its fixed words and the screen that acts on
-// it, and no other kind has: one list, kept by the console's needs table, the
-// count (ownerneeds) and the toasts' words.
+// it, and no other kind has: one list, kept by the count (ownerneeds), the
+// model's items and the toasts' words.
 func TestAttention_EveryKindHasItsWordsAndItsScreen(t *testing.T) {
 	asks := atAsks(t)
 	var said, table []string
 	for kind := range asks {
 		said = append(said, kind)
 	}
-	for kind := range needBadges {
-		table = append(table, kind)
+	for _, kind := range needs.Kinds {
+		if needs.Blocks(kind) {
+			table = append(table, kind)
+		}
 	}
 	require.ElementsMatch(t, ownerneeds.Kinds, table)
 	require.ElementsMatch(t, ownerneeds.Kinds, said)
@@ -89,9 +92,9 @@ func atSum(needs map[string]int) int {
 
 var atQueueRe = regexp.MustCompile(`<span class="count"[^>]*data-badge="queue"[^>]*>(\d+)</span>`)
 
-// One count: the kinds of the frame add up to the sidebar's queue badges,
-// which the title and the icon show (navigation.js's waitingNow), and to the
-// Home's head. The request a hidden tab makes answers the bytes the
+// One count: the kinds of the frame add up to the sidebar's one queue badge,
+// Home's, which the title and the icon show (navigation.js's waitingNow), and
+// to Home's head. The request a hidden tab makes answers the bytes the
 // stream carries, from one function, and ends.
 func TestAttention_OneCount(t *testing.T) {
 	c := ndNew(t, "advanced", ndAllOn)
@@ -122,11 +125,10 @@ func TestAttention_OneCount(t *testing.T) {
 	require.Equal(t, counts.Data, body, "the stream's own bytes")
 }
 
-// The frame counts what its sidebar offers, at Basic too: what waits for the
-// owner on a screen of a higher level puts that screen into the sidebar (a
-// lock declaration, needs_level_test.go), so the frame, the badges and the
-// title are one number, and what nothing waits on stays out of both.
-func TestAttention_AFrameCountsWhatItsSidebarOffers(t *testing.T) {
+// The frame counts everything that waits on the owner at every level: a lock
+// declaration at Basic, whose sidebar has no Repo locks, is an item of Home
+// there as anywhere. So the frame, Home's badge and the title are one number.
+func TestAttention_AFrameCountsWhatWaitsAtEveryLevel(t *testing.T) {
 	c := ndNew(t, "basic", ndAllOn)
 	ndFixture(t, c)
 	frame, _ := atCounts(t, func(r *http.Request) *httptest.ResponseRecorder { return do(c.mux, r) }, atKeyed("/console/events?feed=counts"))
@@ -138,33 +140,17 @@ func TestAttention_AFrameCountsWhatItsSidebarOffers(t *testing.T) {
 	}
 	require.Positive(t, drawn)
 	require.Equal(t, drawn, atSum(frame.Needs))
-	require.Contains(t, frame.Links, "/console/locks")
+	require.NotContains(t, frame.Links, "/console/locks", "Repo locks is a Standard screen, with no number of its own")
 	require.Equal(t, 1, frame.Needs[ownerneeds.Locks])
 
 	_, err := c.db.ExecContext(context.Background(), `UPDATE repo_locks SET state = 'active' WHERE state = 'requested'`)
 	require.NoError(t, err)
 	frame, _ = atCounts(t, func(r *http.Request) *httptest.ResponseRecorder { return do(c.mux, r) }, atKeyed("/console/events?feed=counts"))
-	require.NotContains(t, frame.Links, "/console/locks", "no declaration waits: Repo locks is a Standard screen again")
 	require.NotContains(t, frame.Needs, ownerneeds.Locks)
 }
 
 // A browser that is signed out is told so in one answer the script can read:
 // 401, and it stops. Nothing of the count is in it.
-// A frame may carry a link this page's sidebar has no row for yet (a screen
-// that shows once something waits there): only a patch adds the row, and a
-// hidden tab gets none. Its queue counts from the frame until then. Each frame
-// says it anew, and a patch, which brings the whole nav, ends it.
-func TestAttention_ALinkTheSidebarLacksStillCounts(t *testing.T) {
-	nav := string(navigationJS)
-	lvInOrder(t, lvBody(t, nav, "function syncBadges(frame) {"),
-		"holder.innerHTML = frame.links;",
-		"syncCount(links[i], fresh);", "fresh.remove();", "return;", // one the sidebar has counts there alone
-		"offNav = holder.content;",
-		"sayWaiting();")
-	require.Contains(t, lvBody(t, nav, "function waitingNow() {"), `if (offNav) offNav.querySelectorAll('.count[data-badge="queue"]').forEach(add);`)
-	lvInOrder(t, lvBody(t, nav, "function syncNav(currentNav, freshNav) {"), "offNav = null;", "navShape(currentNav) !== navShape(freshNav)")
-}
-
 func TestAttention_ASignedOutBrowserGetsNoCount(t *testing.T) {
 	c := ndNew(t, "advanced", ndAllOn)
 	ndFixture(t, c)
@@ -327,7 +313,7 @@ func TestAttention_NotificationsAreAskedForAndFixed(t *testing.T) {
 	require.Contains(t, atBody(t, "function notifying() {"), "Notification.permission === 'granted' && localStorage.getItem(NOTIFY) === 'on'")
 	require.Equal(t, 1, strings.Count(js, "new Notification("))
 	lvInOrder(t, atBody(t, "function notify(kind) {"), "if (!ASKS[kind] || notes[kind]) return;",
-		"new Notification('Seamless', { body: ASKS[kind].text, tag: 'seamless-' + kind })", "window.focus();", "act(ASKS[kind].href);")
+		"new Notification('Seamless: ' + shell.needWords(), { body: ASKS[kind].text, tag: 'seamless-' + kind })", "window.focus();", "act(ASKS[kind].href);")
 	require.Contains(t, atBody(t, "function say(rose) {"), "if (document.hidden && done && notifying()) {", "from the one tab that asks for all")
 	require.NotContains(t, js, "innerHTML")
 }

@@ -94,10 +94,13 @@ func onSeed(t *testing.T, db *sql.DB, project string, now time.Time) time.Time {
 		Tier: store.WarrantTierSigned, State: store.WarrantRequested, Project: project, RequesterAccount: "_example_agent",
 		RequesterSession: "01SESSION", CreatedAt: now.UTC(), ExpiresAt: now.Add(time.Hour)},
 		store.WarrantActor{Kind: store.WarrantByRequester, ID: "_example_agent"}))
+	onConversation(t, db, project, now)
 	return live
 }
 
-// onQueues adds the two queues that are the owner's own, whatever the view.
+// onQueues adds the queues that are the owner's own, whatever the view: an
+// access request, a lock declaration, a device pairing that waits beside a
+// paired one, and a relay approved in place (onDesk).
 func onQueues(t *testing.T, db *sql.DB, now time.Time) {
 	t.Helper()
 	ctx := context.Background()
@@ -110,6 +113,31 @@ func onQueues(t *testing.T, db *sql.DB, now time.Time) {
 	_, err = store.DeclareRepoLock(ctx, db, store.RepoLockDeclaration{Name: "main", Aliases: aliases, Projects: []string{onApp},
 		State: core.RepoLockRequested, CreatedBy: "test", Account: "_example_agent"}, now)
 	require.NoError(t, err)
+	for _, name := range []string{"example-laptop", "example-server", onDesk} {
+		code, _, err := store.MintPairingCode(ctx, db, store.DeviceByConsole, now)
+		require.NoError(t, err)
+		sum := sha256.Sum256([]byte(name))
+		_, err = store.PairDevice(ctx, db, code, store.NewDevice{Kind: store.DeviceRelayKind, Name: name,
+			Fingerprint: store.ApproverKeyFingerprint([]byte(name)), PublicKey: []byte(name), KeyHash: hex.EncodeToString(sum[:]),
+			SecretHash: hex.EncodeToString(sum[:16]) + hex.EncodeToString(sum[:16]), OwnerUID: 501, Pending: name == "example-laptop"}, now)
+		require.NoError(t, err)
+	}
+}
+
+// onDesk is the relay every names as approved in place.
+const onDesk = "example-desk"
+
+// onConversation has an agent of another project ask for a conversation into
+// project.
+func onConversation(t *testing.T, db *sql.DB, project string, now time.Time) {
+	t.Helper()
+	ctx := context.Background()
+	const home = "example-tools"
+	sess := core.Session{ID: onID(t), Name: "cc/" + project, ProjectSlug: home, Status: core.SessionActive, CreatedAt: now, UpdatedAt: now}
+	require.NoError(t, store.CreateSession(ctx, db, sess))
+	_, _, err := store.RequestBoardConversation(ctx, db, store.BoardConversationRequest{Project: project, Reason: "compare notes",
+		Duration: "1h", Requester: store.BoardConversationParty{Session: sess.ID, Home: home}, TTL: 40 * time.Minute}, now)
+	require.NoError(t, err)
 }
 
 func onDB(t *testing.T) *sql.DB {
@@ -121,7 +149,8 @@ func onDB(t *testing.T) *sql.DB {
 }
 
 // every is a daemon with every queue.
-var every = Sources{Access: true, Held: true, Locks: true, Proposed: true, Warrants: true}
+var every = Sources{Access: true, Held: true, Locks: true, Proposed: true, Warrants: true, Conversations: true, Devices: true,
+	InPlace: func(d store.Device) bool { return d.Name == onDesk }}
 
 // Every kind is counted once, by its own predicate, and nothing beside it is:
 // a gate on someone else, a closed one, a live claim, a draft and a ready task
@@ -133,14 +162,15 @@ func TestReader_CountsEveryKindOnce(t *testing.T) {
 	reader := Reader{DB: db, Now: now, Failed: func(what string, err error) { t.Errorf("%s: %v", what, err) }}
 
 	got, lapse := reader.Count(context.Background(), every)
-	want := Counts{Gates: 2, Access: 1, Held: 2, Locks: 1, Proposed: 1, Warrants: 1, Plans: 1, Lapsed: 1, Unclaimed: 1}
+	want := Counts{Gates: 2, Access: 1, Held: 2, Locks: 1, Proposed: 1, Warrants: 1, Plans: 1, Lapsed: 1, Unclaimed: 1,
+		Conversation: 1, Device: 2}
 	require.Equal(t, want, got)
 	require.True(t, live.Equal(lapse), "the live claim's lease end: %s, got %s", live, lapse)
 	for _, kind := range Kinds {
 		require.NotZero(t, got[kind], "%s is a kind, and seeded here", kind)
 	}
 	require.Len(t, got, len(Kinds))
-	require.Equal(t, 11, got.Total(Kinds...))
+	require.Equal(t, 14, got.Total(Kinds...))
 	require.Equal(t, 4, got.Total(Gates, Lapsed, Unclaimed))
 
 	// At the lease's own end the claim is lapsed (core.Task.ClaimLive).
@@ -158,7 +188,7 @@ func TestReader_CountsEveryKindOnce(t *testing.T) {
 
 // A caller on the daemon's own handle passes its view's rule, and counts what
 // that view may see and no more: a locked project's rows of every kind are
-// absent. The owner's own two queues are counted either way. It is the count
+// absent. The owner's own queues are counted either way. It is the count
 // the console's filtered handle gives.
 func TestReader_CountsThroughTheView(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "seam.db")
@@ -172,7 +202,7 @@ func TestReader_CountsThroughTheView(t *testing.T) {
 	both, _ := Reader{DB: db, Now: now}.Count(context.Background(), every)
 	require.Equal(t, 2*alone.Total(Kinds...), both.Total(Kinds...))
 	onQueues(t, db, now)
-	alone[Access], alone[Locks] = 1, 1
+	alone[Access], alone[Locks], alone[Device] = 1, 1, 2
 
 	judged, _ := Reader{DB: db, Now: now, Visible: func(p string) bool { return p != onLocked }}.Count(context.Background(), every)
 	require.Equal(t, alone, judged)
@@ -186,8 +216,8 @@ func TestReader_CountsThroughTheView(t *testing.T) {
 	// No view reaches everything (peer_auth off).
 	ctx := context.Background()
 	open, _ := Reader{DB: db, Now: now, Visible: func(p string) bool { return access.Visible(ctx, p) }}.Count(ctx, every)
-	require.Equal(t, both.Total(Gates, Held, Proposed, Warrants, Plans, Lapsed, Unclaimed),
-		open.Total(Gates, Held, Proposed, Warrants, Plans, Lapsed, Unclaimed))
+	require.Equal(t, both.Total(Gates, Held, Proposed, Warrants, Plans, Lapsed, Unclaimed, Conversation),
+		open.Total(Gates, Held, Proposed, Warrants, Plans, Lapsed, Unclaimed, Conversation))
 }
 
 // A failed read costs its own count: it is told, and the rest stands.
@@ -212,7 +242,7 @@ func TestReader_AFailedReadCostsItsCount(t *testing.T) {
 // Which queues exist follows the features and the wiring, as the console's
 // screens do.
 func TestSourcesFor(t *testing.T) {
-	all := config.Features{Screening: true, RepoLocks: true, FamilyFences: true, Warrants: true}
+	all := config.Features{Screening: true, RepoLocks: true, FamilyFences: true, Warrants: true, MessageBoard: true}
 	cases := []struct {
 		name  string
 		feats config.Features
@@ -227,6 +257,9 @@ func TestSourcesFor(t *testing.T) {
 		{name: "read_grants_bring_them_when_requests_are_on", d: Daemon{Grants: true, Requests: true}, want: Sources{Access: true}},
 		{name: "grants_with_requests_off_bring_none", d: Daemon{Grants: true}},
 		{name: "restricted_accounts_bring_their_proposals", d: Daemon{Restricted: true}, want: Sources{Proposals: true}},
+		{name: "board_conversations_need_their_approver", d: Daemon{Conversations: true}, feats: config.Features{MessageBoard: true}, want: Sources{Conversations: true}},
+		{name: "board_conversations_need_the_board", d: Daemon{Conversations: true}},
+		{name: "device_pairings_wait_where_a_passkey_approves_them", d: Daemon{Devices: true}, want: Sources{Devices: true}},
 		{name: "write_screening_holds_them_with_the_rest", feats: config.Features{Screening: true}, d: Daemon{Restricted: true}, want: Sources{Held: true}},
 	}
 	for _, tc := range cases {

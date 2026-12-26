@@ -1081,27 +1081,23 @@ func sumValues(m map[string]int) int {
 }
 
 // navCounts fills the sidebar badges (plan:console-ux-pass UX 13,
-// plan:console-next H1): the queues an agent or a plan waits on the owner
-// for, the two housekeeping sizes (the gardener's proposals, the mishaps to
-// review), and the live-agent pulse. No inventory total is a badge; those
-// stay in each screen's head.
+// plan:console-next H1 and S1): what waits on the owner, on Home's row; the
+// two housekeeping sizes (the gardener's proposals, the mishaps to review),
+// each on its own screen's; and the live-agent pulse on Agents'. No inventory
+// total is a badge; those stay in each screen's head.
 //
-// The queues are counted by internal/ownerneeds, kind by kind, which the
-// owner's briefings read too (retrieve's NEEDS YOU line). Each badge counts
-// what Home's matching rows count (needs.go: needBadges names each queue's
-// kinds, needTendBadges each housekeeping size's), from the same rows and
-// through the same predicates (ownerGateOpen, looseClaim,
-// ownerneeds.PlanAwaits, unreviewedMishaps), without building the rows: the
-// sidebar is drawn on every page and every live refresh. So the queues add up
-// to Home's head. The Tasks badge is the sum of four kinds: the gates
-// waiting on the owner, the lapsed claims, the claimless starts and, under
-// family fences, the proposed tasks.
+// What waits is counted by internal/ownerneeds, kind by kind, which the
+// owner's briefings read too (retrieve's NEEDS YOU line). It is what Home's
+// counted rows are, from the same rows and through the same predicates
+// (ownerGateOpen, looseClaim, ownerneeds.PlanAwaits, ConversationAwaits,
+// DeviceAwaits), without building them: the sidebar is drawn on every page
+// and every live refresh. So Home's badge is Home's head at every level. The
+// housekeeping sizes are its two lines' (needTendBadges).
 //
 // Every read goes through the request's handle, so a locked project's gates,
-// claims, plans, proposals and mishaps are absent from the read itself. A badge whose
-// optional feature is off is not read at all. Best-effort one read at a
-// time: a read that fails costs its badge, which then draws nothing, never
-// the page.
+// claims, plans, proposals and mishaps are absent from the read itself. A
+// queue whose optional feature is off is not read at all. Best-effort one
+// read at a time: a read that fails costs its count, never the page.
 func (s *Service) navCounts(ctx context.Context, feats config.Features) navCounts {
 	db := s.db(ctx)
 	now := time.Now().UTC()
@@ -1118,11 +1114,6 @@ func (s *Service) navCounts(ctx context.Context, feats config.Features) navCount
 	counts.Needs, counts.NextLapse = ownerneeds.Reader{DB: db, Now: now, Failed: func(what string, err error) {
 		s.logger.Warn("console: nav "+what, "error", err)
 	}}.Count(ctx, s.ownerQueues(feats))
-	for kind, badge := range needBadges {
-		if dest := counts.queue(badge); dest != nil {
-			*dest += counts.Needs[kind]
-		}
-	}
 	// The Mishaps badge counts the reports since the owner last marked them
 	// reviewed, through Home's mishap line's own read.
 	if s.cfg.Events != nil {
@@ -1131,7 +1122,7 @@ func (s *Service) navCounts(ctx context.Context, feats config.Features) navCount
 			return n, err
 		})
 	}
-	// The Now badge is the live agent count: the sidebar's one pulse.
+	// Agents' badge is the live agent count: the sidebar's one pulse.
 	ttl := s.cfg.SessionIdleTTL
 	if ttl <= 0 {
 		ttl = core.SessionIdleTTL
@@ -1145,10 +1136,15 @@ func (s *Service) navCounts(ctx context.Context, feats config.Features) navCount
 // read. With write screening off and restricted accounts configured, the held
 // queue is their proposals alone, as its screen is (heldModeFor).
 func (s *Service) ownerQueues(feats config.Features) ownerneeds.Sources {
-	return ownerneeds.SourcesFor(feats, ownerneeds.Daemon{
+	d := ownerneeds.Daemon{
 		Locked: s.cfg.Approvals != nil, Grants: s.cfg.Grants != nil, Requests: s.cfg.IsolationRequests,
 		Restricted: s.cfg.RestrictedAccounts, Warrants: s.cfg.Warrants != nil,
-	})
+	}
+	_, d.Conversations = s.conversations()
+	if s.cfg.Devices != nil && s.cfg.Devices.Approvals() != nil {
+		d.Devices, d.InPlace = true, s.cfg.Devices.InPlace
+	}
+	return ownerneeds.SourcesFor(feats, d)
 }
 
 // ownerGateOpen reports whether t waits on the owner as Home's gates count
@@ -1164,8 +1160,8 @@ const (
 
 // ownerNeed says why t waits on the owner, once (ownerneeds.Reason): the gate
 // on the owner first, else its loose claim, else "". Home (internal/needs),
-// the Tasks badge (navCounts) and the Tasks list's Needs you (taskNeed) all
-// take a task this way, so Home's head stays the queue badges added up.
+// Home's badge (navCounts) and the Tasks list's Needs you (taskNeed) all
+// take a task this way, so they stay one number.
 func ownerNeed(t core.Task, now time.Time) string { return ownerneeds.Reason(t, now) }
 
 // looseClaim names the claim Home's Loose ends count for t:
@@ -1174,46 +1170,20 @@ func ownerNeed(t core.Task, now time.Time) string { return ownerneeds.Reason(t, 
 // here, as Now lists it; what counts takes it as the gate alone (ownerNeed).
 func looseClaim(t core.Task, now time.Time) string { return ownerneeds.LooseClaim(t, now) }
 
-// navCounts are the sidebar badge numbers. Every one but Labs and Trials is a
-// registry badge (screens.go's count maps the names); those two are no
-// badge: the Settings feature cards report them (featureDataKept), and
-// navCounts leaves them zero.
+// navCounts are the sidebar badge numbers (screens.go's count maps the badge
+// names). Held, Labs and Trials are no badge: the Settings feature cards
+// report them (featureDataKept), and the navCounts read leaves them zero.
 type navCounts struct {
 	Now       int // pulse: live agents right now
-	Tasks     int // queue: gates waiting on the owner, lapsed claims and claimless starts
 	Proposals int // tend: gardener proposals waiting for review
-	Plans     int // queue: captured plans awaiting the owner's approval
-	Held      int // queue: writes held for the owner (write screening, or restricted accounts' proposals)
-	Access    int // queue: access requests waiting (only while a project is locked or read grants are on)
-	Warrants  int // queue: warrants waiting for the owner's signature (only under peer_auth, with the feature on)
-	Locks     int // queue: repo lock declarations waiting for the owner
 	Mishaps   int // tend: agent-reported mishaps since the owner last marked them reviewed
+	Held      int // the Settings feature card's data line only
 	Labs      int // the Settings feature card's data line only
 	Trials    int // the Settings feature card's data line only
 
-	// Needs is what waits on the owner kind by kind, which the queues above
-	// add up (needBadges), and NextLapse when the next live claim's lease
-	// runs out: what the event stream tells an open page (sse.go).
+	// Needs is what waits on the owner kind by kind, which Home's badge adds
+	// up, and NextLapse when the next live claim's lease runs out: what the
+	// event stream tells an open page (sse.go).
 	Needs     ownerneeds.Counts
 	NextLapse time.Time
-}
-
-// queue is the field a queue badge of needBadges counts into, nil for a name
-// that has none.
-func (n *navCounts) queue(badge string) *int {
-	switch badge {
-	case "tasks":
-		return &n.Tasks
-	case "plans":
-		return &n.Plans
-	case "held":
-		return &n.Held
-	case "access":
-		return &n.Access
-	case "warrants":
-		return &n.Warrants
-	case "locks":
-		return &n.Locks
-	}
-	return nil
 }

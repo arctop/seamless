@@ -91,20 +91,17 @@
     }
   }
 
-  // Go to: the sidebar's own links and their letters.
+  // Go to: the sidebar's own links and their letters, place by place.
   function fillGoto() {
-    S.gotoLinks().forEach(function (a) {
-      var row = document.createElement('div');
-      var dt = document.createElement('dt');
-      var kbd = document.createElement('kbd');
-      kbd.textContent = a.getAttribute('data-key');
-      dt.appendChild(kbd);
-      var dd = document.createElement('dd');
-      var label = a.querySelector('.nav-label');
-      dd.textContent = label ? label.textContent : a.getAttribute('data-tip') || a.getAttribute('href');
-      row.appendChild(dt);
-      row.appendChild(dd);
-      $('keys-goto').appendChild(row);
+    S.byPlace(function (name, links) {
+      var list = S.el('dl', links.map(function (a) {
+        return S.el('div', [S.el('dt', S.el('kbd', a.dataset.key)), S.el('dd', a.dataset.tip)]);
+      }));
+      if (name) {
+        list.setAttribute('aria-label', name);
+        $('keys-goto').append(S.el('h4', name));
+      }
+      $('keys-goto').append(list);
     });
   }
 

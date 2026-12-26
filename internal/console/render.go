@@ -144,8 +144,7 @@ type pageData struct {
 	Title  string
 	Active string // nav key to highlight
 	// Screen is the registry screen this page IS, for the level banner, when
-	// that differs from the nav entry it highlights (Context highlights
-	// Projects but is its own, advanced, screen). Empty means Active.
+	// that differs from the nav entry it highlights. Empty means Active.
 	Screen   string
 	Nav      navCounts
 	Host     string // machine this console runs on, for the sidebar account row
@@ -164,12 +163,12 @@ type pageData struct {
 	Level level
 	// LevelOverridden reports a stored level row in force (else file/env).
 	LevelOverridden bool
-	// Screens are the screens offered at this level and feature state, in
-	// registry order; NavGroups lays the ones with a nav row out as sidebar
-	// sections, whose Waiting marks the nav while a queue has something in it.
+	// Screens are the screens offered at this level and feature state, place
+	// by place; NavPlaces lays the ones with a nav row out as the sidebar's
+	// places, whose Waiting marks the nav while something waits on the owner.
 	// A screen missing here keeps working by URL.
 	Screens   []screen
-	NavGroups navSections
+	NavPlaces navPlaces
 	// LevelBanner is set when this page's screen is above the current level:
 	// it still renders in full, under a note offering the switch.
 	LevelBanner *levelBanner
@@ -225,7 +224,7 @@ type jumpEntry struct {
 }
 
 // jumpEntries lists the palette rows with no sidebar link at this level: the
-// visible screens without a nav row (Search, Context), then the visible
+// visible screens without a nav row (Search), then the visible
 // Settings sections as "Settings > <section>".
 func jumpEntries(visible []screen, lvl level) []jumpEntry {
 	var out []jumpEntry
@@ -279,8 +278,8 @@ func levelBannerFor(id string, current level) *levelBanner {
 }
 
 // withChrome fills the per-request chrome every layout-wrapped page shares: the
-// effective features, the level and the screens it offers, the sidebar
-// sections and badges, the host, the sidebar's byline, the one-day "updated"
+// effective features, the level and the screens it offers, the sidebar's
+// places and badges, the host, the sidebar's byline, the one-day "updated"
 // banner and the automatic-update trouble banner.
 func (s *Service) withChrome(ctx context.Context, pd pageData) pageData {
 	pd.Features = s.effectiveFeatures(ctx)
@@ -288,7 +287,7 @@ func (s *Service) withChrome(ctx context.Context, pd pageData) pageData {
 	pd.Level, pd.LevelOverridden = lvl.Level, lvl.Overridden
 	pd.Screens = s.offeredScreens(ctx, pd.Features, pd.Level)
 	pd.Nav = s.navCounts(ctx, pd.Features)
-	pd.NavGroups = navGroups(pd.Screens, pd.Active, pd.Nav)
+	pd.NavPlaces = navPlacesOf(pd.Screens, pd.Active, pd.Nav)
 	pd.VisibleScopes = strings.Join(slices.DeleteFunc(searchScopesFor(pd.Features, pd.Level),
 		func(scope string) bool { return scope == "all" }), " ")
 	pd.Jumps = jumpEntries(pd.Screens, pd.Level)
@@ -298,8 +297,8 @@ func (s *Service) withChrome(ctx context.Context, pd pageData) pageData {
 		if id == "" {
 			id = pd.Active
 		}
-		// A screen the sidebar offers below its level (Repo locks while a
-		// declaration waits) is in the sidebar, so no banner says otherwise.
+		// A screen the sidebar offers below its level (Families while a
+		// fence stands) is in the sidebar, so no banner says otherwise.
 		if !slices.ContainsFunc(pd.Screens, func(sc screen) bool { return sc.ID == id }) {
 			pd.LevelBanner = levelBannerFor(id, pd.Level)
 		}

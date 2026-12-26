@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -73,8 +74,7 @@ func TestNiList_IsTheModelHomeDraws(t *testing.T) {
 		require.NotEmpty(t, it.Screen, it.ID)
 		require.True(t, strings.HasPrefix(it.Screen, "/console/"), it.ID)
 		require.Regexp(t, `^sha256:[0-9a-f]{64}$`, it.Hash, it.ID)
-		_, counted := needBadges[it.Kind]
-		require.Equal(t, counted, it.Blocks, "%s: blocking is the badge table's word", it.ID)
+		require.Equal(t, slices.Contains(ownerneeds.Kinds, it.Kind), it.Blocks, "%s: blocking is the count's word", it.ID)
 		if it.Blocks {
 			blocking++
 		}
@@ -251,24 +251,24 @@ func needsCounts(t *testing.T, c *ndConsole) ownerneeds.Counts {
 	return got
 }
 
-// The two kinds nothing counts are rows of the Waiting lane: a requested
-// board conversation and a device pairing are requests with a decision and no
-// count. The head does not count them, and the Board keeps no badge.
-func TestNiHome_TheTwoKindsNothingCounts(t *testing.T) {
+// A requested board conversation and a device pairing are requests with a
+// decision: rows of the Waiting lane that block, counted as every other
+// (ownerneeds.Kinds). The Board keeps no badge.
+func TestNiHome_ConversationsAndPairingsCount(t *testing.T) {
 	since := time.Now().Add(-3 * time.Minute)
 	rows := homeRows([]needs.Item{
-		{ID: needs.ItemID(needs.Conversation, "01C"), Kind: needs.Conversation, Thing: "01C", Project: "example-finance", Since: since},
-		{ID: needs.ItemID(needs.Device, "01D"), Kind: needs.Device, Thing: "01D", Title: "example-laptop", Since: since.Add(time.Minute)},
+		{ID: needs.ItemID(needs.Conversation, "01C"), Kind: needs.Conversation, Thing: "01C", Project: "example-finance", Since: since,
+			Blocks: needs.Blocks(needs.Conversation)},
+		{ID: needs.ItemID(needs.Device, "01D"), Kind: needs.Device, Thing: "01D", Title: "example-laptop", Since: since.Add(time.Minute),
+			Blocks: needs.Blocks(needs.Device)},
 	})
 	require.Len(t, rows, 2)
 	require.Equal(t, "A conversation into example-finance", rows[0].Title)
 	require.Equal(t, "example-laptop", rows[1].Title)
 	for _, row := range rows {
 		require.Equal(t, homeLaneWaiting, homeKinds[row.Kind].Lane)
-		require.True(t, row.NotCounted, row.Kind)
-		require.False(t, row.Blocking, row.Kind)
-		_, counted := needBadges[row.Kind]
-		require.False(t, counted, "%s has no badge", row.Kind)
+		require.True(t, row.Blocking, row.Kind)
+		require.Contains(t, ownerneeds.Kinds, row.Kind)
 		_, tended := needTendBadges[row.Kind]
 		require.False(t, tended, row.Kind)
 	}

@@ -394,12 +394,12 @@
   }
 
   // navShape is the sidebar's link set, with the count of the row that says how
-  // much the levels above add. It is stable across ordinary navigation and
-  // changes only when an optional feature is toggled in Settings and its
-  // entries appear or disappear.
+  // much the levels above add, and which place's list is open. It is stable
+  // while a page is open and changes only when an optional feature is toggled
+  // in Settings and its entries appear or disappear.
   function navShape(nav) {
     return Array.prototype.map.call(nav.querySelectorAll('a'), function (link) {
-      return link.getAttribute('href') + (link.hasAttribute('data-more') ? link.textContent : '');
+      return link.getAttribute('href') + (link.hasAttribute('data-more') ? link.textContent : '') + (link.parentNode.hidden ? ' -' : '');
     }).join('\n');
   }
 
@@ -415,7 +415,6 @@
   // in Settings would leave the sidebar offering its screens until the next
   // full page load, and switching one on would hide them just as long.
   function syncNav(currentNav, freshNav) {
-    offNav = null;
     if (navShape(currentNav) !== navShape(freshNav)) {
       morphNode(currentNav, freshNav);
       return;
@@ -466,24 +465,17 @@
   // frame holds the sidebar links that can carry a badge, each as the
   // server draws it, and whether the nav is marked waiting. This applies
   // them and decides nothing: a link's badge, or its absence, is taken as it
-  // is drawn (syncCount), whatever its kind. A link this sidebar does not
-  // have is left for the next patch, which carries the whole nav; until then
-  // offNav holds it, and what waits there counts.
+  // is drawn (syncCount), whatever its kind. A place's row comes before its
+  // screens' and is the one the frame means where both lead to one address.
   function syncBadges(frame) {
     var nav = document.querySelector('nav.nav');
     if (!nav || !frame || typeof frame.links !== 'string') return;
     var holder = document.createElement('template');
     holder.innerHTML = frame.links;
-    var links = nav.querySelectorAll('a[href]');
-    Array.prototype.forEach.call(holder.content.querySelectorAll('a[href]'), function (fresh) {
-      for (var i = 0; i < links.length; i++) {
-        if (links[i].getAttribute('href') !== fresh.getAttribute('href')) continue;
-        syncCount(links[i], fresh);
-        fresh.remove();
-        return;
-      }
+    holder.content.querySelectorAll('a[href]').forEach(function (fresh) {
+      var row = nav.querySelector('a[href="' + fresh.getAttribute('href') + '"]');
+      if (row) syncCount(row, fresh);
     });
-    offNav = holder.content;
     if (nav.hasAttribute('data-waiting') !== !!frame.waiting) nav.toggleAttribute('data-waiting', !!frame.waiting);
     sayWaiting();
     stripAnimations();
@@ -491,17 +483,17 @@
     learn(frame.needs || {});
   }
 
-  /* What waits, said aloud (#live-say): one polite line when the sidebar's
-     queue badges, added up (Home's count), change. Read
-     off the nav (and offNav) after a patch or a counts frame; silent while it
-     stands. */
-  var offNav = null; // the last frame's links that this sidebar has no row for
+  /* What waits, said aloud (#live-say): one polite line when Home's badge
+     changes. Read off the nav after a patch or a counts frame; silent while
+     it stands. */
   function waitingNow() {
-    var total = 0;
-    function add(count) { total += parseInt(count.textContent, 10) || 0; }
-    document.querySelectorAll('nav.nav .count[data-badge="queue"]').forEach(add);
-    if (offNav) offNav.querySelectorAll('.count[data-badge="queue"]').forEach(add);
-    return total;
+    var count = document.querySelector('nav.nav .count[data-badge="queue"]');
+    return count ? parseInt(count.textContent, 10) || 0 : 0;
+  }
+  // needWords says it as Home's head does, wherever the number has words.
+  function needWords() {
+    var now = waitingNow();
+    return now + (now === 1 ? ' needs you' : ' need you');
   }
   var waiting = waitingNow();
   function sayWaiting() {
@@ -511,7 +503,7 @@
     tabTitle();
     attend();
     var say = document.getElementById('live-say');
-    if (say) say.textContent = now ? 'Needs you: ' + now + '.' : 'Nothing waits on you.';
+    if (say) say.textContent = now ? needWords() + '.' : 'Nothing waits on you.';
   }
 
   /* The tab says it too: "(3) Home · Seamless". pageName is the page's own
@@ -1205,6 +1197,7 @@
     heldViews: heldViews,
     load: load,
     morph: morph,
+    needWords: needWords,
     needsView: needsView,
     news: news,
     noticeBuild: noticeBuild,

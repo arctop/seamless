@@ -4,7 +4,6 @@ import (
 	"html/template"
 	"net/http"
 	"net/http/httptest"
-	"regexp"
 	"strings"
 	"testing"
 
@@ -16,20 +15,12 @@ import (
 // text in the overlay, outside every <dl>.
 func TestKeysSheet_EveryRowSitsInItsList(t *testing.T) {
 	sheet := lvBetween(t, lvTemplate(t, "help.html"), `<div class="help-tab" role="tabpanel" tabindex="0" id="help-keys"`, "{{end}}")
-	last := strings.LastIndex(sheet, "</dl>")
-	require.Greater(t, last, 0)
-	require.NotContains(t, sheet[last:], "<dt>", "a row after the sheet's last list sits outside every list")
 	// The rows are the registry's, drawn when Help opens (keys.js fill): the
-	// template writes none but the "Go to" list help.js fills.
+	// template writes none, and the "Go to" part is a list for each place.
 	require.NotContains(t, sheet, "<dt>", "the template writes no key row of its own")
-	require.Equal(t, 1, strings.Count(sheet, `<dl id="keys-goto"></dl>`))
+	require.Equal(t, 1, strings.Count(sheet, `<div id="keys-goto"></div>`), "help.js puts a list per place in it")
 	require.Contains(t, sheet, `<div class="keys-body" id="keys-list">`)
-	lists := regexp.MustCompile(`(?s)<dl[^>]*>.*?</dl>`).FindAllString(sheet, -1)
-	rows := 0
-	for _, l := range lists {
-		rows += strings.Count(l, "<dt>")
-	}
-	require.Equal(t, strings.Count(sheet, "<dt>"), rows, "every row is inside a <dl>")
+	require.Contains(t, string(helpJS), "var list = S.el('dl', links.map(function (a) {", "each place's rows are in a list of their own")
 }
 
 // While the read-in-place panel is open, the keys that act on the page

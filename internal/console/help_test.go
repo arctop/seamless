@@ -187,7 +187,7 @@ func TestHelpSheet_ThisScreen(t *testing.T) {
 	}
 	m := sheet("/console/memories/01M7W4E7NMFYPK6RT63ZCBRRZC?sort=name")
 	sc, _ := screenByID("memories")
-	require.Contains(t, m, `</svg>Memories</h3>`)
+	require.Contains(t, m, `</svg>Memories <small>in Library</small></h3>`)
 	require.Contains(t, m, html.EscapeString(sc.Purpose))
 	require.Contains(t, m, `<a class="btn small primary" href="/console/help/reference/console?s=memories">Read more about Memories</a>`)
 	require.Contains(t, m, `data-help-word="Supersede"`)
@@ -312,7 +312,7 @@ func TestHelpFind_ThePaletteReadsIt(t *testing.T) {
 	require.Contains(t, js, "label: 'Not in your sidebar'")
 	require.Contains(t, lvBody(t, js, "function placeRow(p) {"), "title: p.title, desc: p.about, meta: p.where, href: p.href")
 	require.Contains(t, lvBody(t, js, "function ranked(items, q, strict) {"), "starts(it.about, q)")
-	require.Contains(t, lvBody(t, js, "function pages() {"), "if (a.hasAttribute('data-more')) return;")
+	require.Contains(t, lvBody(t, js, "function pages(q) {"), "if (a.hasAttribute('data-more')) return;")
 	sec, _ := settingsSectionByID("setup")
 	require.True(t, strings.HasPrefix(sec.Blurb, "Version"), "\"version\" finds Your setup by its line")
 }

@@ -215,8 +215,8 @@ The Warrants screen lists what waits for your signature, each with its action,
 executor, requester, time left, the start of its hash and the executor's
 precheck flags; then the automatic warrants waiting for their executor, the
 signed ones not yet claimed, the claimed ones waiting for a receipt, and the
-history. The sidebar's Warrants count and Home's rows for them are
-the same warrants. A warrant filed from a project you locked is absent
+history. Each warrant that waits for you is an item of Home too, in the count on
+Home's row in the sidebar. A warrant filed from a project you locked is absent
 until you unlock that project in the browser.
 
 Your own agents hear of them too. While any warrant waits for your signature,

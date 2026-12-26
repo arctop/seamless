@@ -171,7 +171,7 @@ corpus as it stands - the held text reaches no agent.
 
 ## Review on the Held writes screen {#review-on-the-held-screen}
 
-**Held writes** (in the sidebar while the feature is on, at every console level)
+**Held writes** (in the sidebar's Library while the feature is on, at every console level)
 lists each waiting write with what it would do, who wrote it, the reason codes
 in plain words, and the text exactly as an agent would read it: every hidden
 character is spelled out (`[U+200B]`), and secrets are redacted, so the screen

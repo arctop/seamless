@@ -811,12 +811,16 @@ func runServe(args []string) error {
 		// party is checked as peer_auth's start checks it.
 		warnPasskeyOrigin(ctx, cfg, db, logger)
 	}
-	// The owner's briefings count what the console's badges count (the NEEDS
+	// The owner's briefings count what the console's Home counts (the NEEDS
 	// YOU line), so they are told of the same queues.
-	ret.SetOwnerQueues(ownerneeds.Daemon{
+	ownerQueues := ownerneeds.Daemon{
 		Locked: approvals != nil, Grants: consoleGrants != nil, Requests: cfg.Isolation.Requests,
-		Restricted: peer != nil && peer.policy.HasRestricted(), Warrants: warrantSvc != nil,
-	})
+		Restricted: peer != nil && peer.policy.HasRestricted(), Warrants: warrantSvc != nil, Conversations: approvalSvc != nil,
+	}
+	if consoleDevices != nil && consoleDevices.Approvals() != nil {
+		ownerQueues.Devices, ownerQueues.InPlace = true, consoleDevices.InPlace
+	}
+	ret.SetOwnerQueues(ownerQueues)
 	consoleSrv, err := console.New(console.Config{
 		DB: consoleDB, WriteDB: consoleWriteDB, Files: mgr, Gardener: garden, Events: consoleEvents, Retrieve: ret,
 		Screening: screen,

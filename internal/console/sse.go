@@ -70,25 +70,24 @@ func pageFrames(r *http.Request, interactions bool) bool {
 // navBadgeFrame is the counts frame: what the server draws on the sidebar
 // for this request, so the script applies it and decides nothing.
 type navBadgeFrame struct {
-	// Waiting is the nav's data-waiting mark: a queue on the sidebar has
-	// something in it (navSections.Waiting).
+	// Waiting is the nav's data-waiting mark: something waits on the owner
+	// (navPlaces.Waiting).
 	Waiting bool `json:"waiting"`
 	// Links are the sidebar links that can carry a badge, one after the
 	// other, each drawn by the layout's own "nav-link" template from the
-	// values navGroups computes for a page, without its icon. The script
+	// values navPlacesOf computes for a page, without its icon. The script
 	// takes each link's badge, or its absence, as it is: the number, the
 	// kind and the tooltip are whatever the template draws.
 	Links string `json:"links"`
-	// Needs is what those links' queues count, kind by kind (ownerneeds): the
+	// Needs is what Home's badge counts, kind by kind (ownerneeds): the
 	// toast and the notification say which kind rose (attention.go). Kinds
 	// and numbers only, never a name, a title or a project. A kind with
-	// nothing waiting, or whose screen this sidebar does not offer, is
-	// absent, so the numbers add up to the queue badges.
+	// nothing waiting is absent, and the numbers add up to the badge.
 	Needs map[string]int `json:"needs"`
 }
 
 // navBadges is the counts frame for the request in ctx: the same counts
-// (navCounts), screens (offeredScreens) and layout (navGroups) a page's
+// (navCounts), screens (offeredScreens) and layout (navPlacesOf) a page's
 // sidebar is drawn from, read through the same handle.
 func (s *Service) navBadges(ctx context.Context) ([]byte, error) {
 	frame, _, err := s.navBadgesUntil(ctx)
@@ -104,26 +103,18 @@ func (s *Service) navBadgesUntil(ctx context.Context) (frame []byte, lapse time.
 	}
 	feats := s.effectiveFeatures(ctx)
 	counts := s.navCounts(ctx, feats)
-	groups := navGroups(s.offeredScreens(ctx, feats, s.consoleLevel(ctx).Level), "", counts)
-	needs := map[string]int{}
+	nav := navPlacesOf(s.offeredScreens(ctx, feats, s.consoleLevel(ctx).Level), "", counts)
 	var links bytes.Buffer
-	for _, group := range groups {
-		for _, entry := range group.Entries {
-			if entry.Badge == "" {
-				continue
-			}
-			for kind, badge := range needBadges {
-				if badge == entry.Badge && counts.Needs[kind] > 0 {
-					needs[kind] = counts.Needs[kind]
-				}
-			}
-			entry.Icon = "" // the page keeps the icon it has
-			if err := tmpl.ExecuteTemplate(&links, "nav-link", entry); err != nil {
-				return nil, time.Time{}, fmt.Errorf("console: nav badges: %w", err)
-			}
+	for _, entry := range nav.entries() {
+		if entry.Badge == "" {
+			continue
+		}
+		entry.Icon = "" // the page keeps the icon it has
+		if err := tmpl.ExecuteTemplate(&links, "nav-link", entry); err != nil {
+			return nil, time.Time{}, fmt.Errorf("console: nav badges: %w", err)
 		}
 	}
-	frame, err = json.Marshal(navBadgeFrame{Waiting: groups.Waiting() > 0, Links: links.String(), Needs: needs})
+	frame, err = json.Marshal(navBadgeFrame{Waiting: nav.Waiting(), Links: links.String(), Needs: counts.Needs})
 	return frame, counts.NextLapse, err
 }
 
@@ -192,7 +183,7 @@ func (s *Service) recentKinds(ctx context.Context) (recentFrame, error) {
 	}
 	for _, e := range evs { // newest first
 		at := e.TS.UnixMilli()
-		if group := eventGroupFor(e); group == "" {
+		if group := eventGroupOf(e.Kind); group == "" {
 			frame.Other = max(frame.Other, at)
 		} else if _, seen := frame.Groups[group]; !seen {
 			frame.Groups[group] = at
@@ -205,7 +196,7 @@ func (s *Service) recentKinds(ctx context.Context) (recentFrame, error) {
 }
 
 // streamRow is one event as the default feed sends it: the display row, and
-// the sorted group it is in (eventGroupFor) when it has one, by which
+// the sorted group it is in (eventGroupOf) when it has one, by which
 // a page knows whether the event changes what it shows.
 type streamRow struct {
 	eventRow
@@ -397,7 +388,7 @@ func (s *Service) sse(w http.ResponseWriter, r *http.Request) {
 				// with gap-filled rows built from fresh lookups.
 				payload, err = json.Marshal(toInteractionRow(e, s.sessionNamer(ctx)))
 			} else {
-				payload, err = json.Marshal(streamRow{eventRow: toEventRow(e), Group: eventGroupFor(e)})
+				payload, err = json.Marshal(streamRow{eventRow: toEventRow(e), Group: eventGroupOf(e.Kind)})
 			}
 			if err != nil {
 				s.logger.Warn("console: sse marshal", "error", err)

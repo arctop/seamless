@@ -6,17 +6,17 @@ package console
 // that lists everything that waits on the owner as items of the one model
 // (internal/needs), in lanes, and decides each where it is read:
 //
-//   - Waiting on you: what an agent or a plan waits on the owner for. A board
-//     conversation and a device pairing are drawn here too, marked "not
-//     counted": they are requests with a decision that no badge counts yet.
+//   - Waiting on you: what an agent or a plan waits on the owner for, a board
+//     conversation and a device pairing among them.
 //   - Loose ends: claims that lapsed and work in progress nobody holds.
 //   - Waiting on others: the gates on someone else, one line, never counted.
 //   - Housekeeping: the owner's upkeep, one line per group, never counted
 //     (the lines of needs.go).
 //
-// The head's number is the count every other surface says
-// (ownerneeds.Reader.Count, through the blocking items): the first two lanes
-// added up. Nothing here counts or judges again.
+// The head's number is the count every other surface says ("12 need you";
+// ownerneeds.Reader.Count, through the blocking items): the first two lanes
+// added up, so it wears neither lane's words. Nothing here counts or judges
+// again.
 //
 // A decision posts to the route its own screen posts to (needPost), with the
 // origin check, the follow contract and the proof that route takes; this
@@ -144,9 +144,8 @@ type homeRow struct {
 	Title, Sub  string
 	// Since is when it began to wait; zero for a line that says none.
 	Since time.Time
-	// Blocking marks a row the head counts; NotCounted one that waits in the
-	// Waiting lane and is counted nowhere yet.
-	Blocking, NotCounted bool
+	// Blocking marks a row the head counts.
+	Blocking bool
 	// Sev is a Housekeeping line's tone ("danger", "warn", "info").
 	Sev      string
 	Selected bool
@@ -268,8 +267,8 @@ type homeDecided struct {
 
 // homeData is the page.
 type homeData struct {
-	// Count is how many things an agent or a plan waits on the owner for:
-	// the blocking rows, which is the number the sidebar's queues add up to.
+	// Count is how many things need the owner: the blocking rows of the first
+	// two lanes, which is the number on Home's row in the sidebar.
 	Count    int
 	CountTip string
 	Lanes    []homeLane
@@ -382,7 +381,7 @@ func homeRows(items []needs.Item) []homeRow {
 		k := homeKinds[it.Kind]
 		row := homeRow{
 			ID: it.ID, Dom: homeDom(it.ID), Href: homeItemHref(it.ID), Kind: it.Kind, Label: k.Label, Icon: k.Icon,
-			Title: homeTitle(it), Sub: homeSub(it), Since: it.Since, Blocking: it.Blocks, NotCounted: !it.Blocks,
+			Title: homeTitle(it), Sub: homeSub(it), Since: it.Since, Blocking: it.Blocks,
 		}
 		if k.Lane == homeLaneLoose {
 			loose = append(loose, row)
@@ -518,7 +517,7 @@ func (s *Service) homePageData(r *http.Request, want string, since *sinceView) h
 	data.Lanes = lanes
 	data.Order = strings.Join(order, " ")
 	if data.Count > 0 {
-		data.CountTip = "What an agent or a plan waits on you for: Waiting on you and Loose ends. The same number as the sidebar's queues added up. Housekeeping is not counted."
+		data.CountTip = "Waiting on you and Loose ends added up: the number on Home's row in the sidebar and in the tab's title. Housekeeping is not counted."
 	}
 	data.Recent = s.homeRecent(r)
 	if want != "" {
@@ -647,15 +646,19 @@ func homePaneOf(q homeRead) *homePane {
 	it := q.one
 	k := homeKinds[it.Kind]
 	row := homeRow{ID: it.ID, Dom: homeDom(it.ID), Href: homeItemHref(it.ID), Kind: it.Kind, Label: k.Label, Icon: k.Icon,
-		Title: homeTitle(it), Sub: homeSub(it), Since: it.Since, Blocking: it.Blocks, NotCounted: !it.Blocks, Selected: true}
+		Title: homeTitle(it), Sub: homeSub(it), Since: it.Since, Blocking: it.Blocks, Selected: true}
 	p := &homePane{Row: row, Project: it.Project, Plan: it.Value("plan"), Hash: it.Hash}
 	if p.Plan != "" {
 		p.PlanHref = planHref(it.Project, p.Plan)
 	}
 	p.Asked, p.AskedHref = homeAsker(it.Asker)
-	p.Screen = needScreen(it)
-	p.Linked = q.offer.offers(p.Screen)
-	p.ScreenLabel = "Open its page"
+	// The page of a thing that waits on the owner is offered at every level.
+	// Where the level's sidebar has no row for its screen (Repo locks at
+	// Basic), the link says which level has.
+	p.Screen, p.Linked, p.ScreenLabel = needScreen(it), true, "Open its page"
+	if above := aboveLevel(p.Screen, q.offer.lvl); above != "" {
+		p.ScreenLabel += " (" + above + ")"
+	}
 	p.Next = homeNextOf(q.rows, it.ID)
 	p.NextHref = homeItemHref(p.Next)
 

@@ -375,10 +375,11 @@ func (r *wrtRig) proofOf(id string) store.WarrantProof {
 	return proofs[0]
 }
 
-var wrtNavBadge = regexp.MustCompile(`href="/console/warrants"[^>]*>.*?<span class="count" data-badge="queue"[^>]*>(\d+)</span>`)
+// wrtNavBadge is Home's badge, where a warrant that waits is counted.
+var wrtNavBadge = regexp.MustCompile(`href="/console/" data-key="o"[^>]*>.*?<span class="count" data-badge="queue"[^>]*>(\d+)</span>`)
 
 // The queue lists what waits for a signature, each batchable one with a box
-// to choose it into a batch; the sidebar's queue badge counts them; a signed
+// to choose it into a batch; Home's badge counts them; a signed
 // warrant moves to its own section, and a declined one to the history.
 func TestWr_QueueAndBadge(t *testing.T) {
 	r := newWRT(t)
@@ -390,7 +391,7 @@ func TestWr_QueueAndBadge(t *testing.T) {
 	body := r.page(warrantsPath)
 	require.Contains(t, body, `data-warrants`)
 	got := wrtNavBadge.FindStringSubmatch(body)
-	require.NotNil(t, got, "the sidebar offers Warrants with its queue badge")
+	require.NotNil(t, got, "what waits is counted on Home's row")
 	require.Equal(t, "2", got[1])
 	require.Contains(t, body, `data-key="u"`)
 	require.Contains(t, body, `value="`+a.ID+`" data-wr-pick`, "create_change is batchable")

@@ -67,9 +67,8 @@ const familiesPath = "/console/families"
 // shows from Standard (the level Settings > Workspaces, their home before it,
 // shows at); and while family fences are on, or a fenced family still holds,
 // it shows at every level as the feature's screen, which Settings > Features'
-// Family fences row links. familiesNav chooses; withFamiliesScreen places it,
-// in the Server group (what agents can reach). Its chord is z.
-var familiesScreen = screen{ID: "families", Label: "Families", Icon: "folder-tree", Href: familiesPath, Group: groupServer, Key: "z",
+// Family fences row links. familiesNav chooses. Its chord is z.
+var familiesScreen = screen{ID: "families", Label: "Families", Icon: "folder-tree", Href: familiesPath, Key: "z",
 	Purpose: "Projects grouped because they work together: their agents see each other's recent findings in their briefings. A fence isolates a family as one unit, and every change to it shows its preview first.",
 	Doc:     "reference/console#family-fences", Words: []string{"Family", "Isolation", "Confidential", "Sealed"},
 	Min: levelBasic, Feature: features.FamilyFences, NavRow: true}
@@ -90,32 +89,6 @@ func (s *Service) familiesNav(ctx context.Context, feats config.Features, lvl le
 		return familiesScreen, true
 	}
 	return familiesCoreScreen, lvl >= familiesCoreScreen.Min
-}
-
-// withFamiliesScreen returns visible with the Families screen (the feature's
-// entry) after the Server group's last entry, as placeFamiliesScreen places
-// it, when shown, or visible itself.
-func withFamiliesScreen(visible []screen, shown bool) []screen {
-	return placeFamiliesScreen(visible, familiesScreen, shown)
-}
-
-// placeFamiliesScreen returns visible with sc after the Server group's last
-// entry (ahead of Settings when the level shows no Server screen) when shown,
-// or visible itself.
-func placeFamiliesScreen(visible []screen, sc screen, shown bool) []screen {
-	if !shown {
-		return visible
-	}
-	at := -1
-	for i, v := range visible {
-		if v.Group == groupServer {
-			at = i
-		}
-	}
-	if at < 0 {
-		return beforeTail(visible, []screen{sc})
-	}
-	return slices.Concat(visible[:at+1:at+1], []screen{sc}, visible[at+1:])
 }
 
 // familiesOffered is familiesVisible for the sidebar, failure-soft like the

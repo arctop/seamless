@@ -27,7 +27,7 @@ func wr6Home(t *testing.T, r *wrtRig) homeData {
 	return d
 }
 
-// The Warrants badge counts Home's warrant rows,
+// Home's badge counts its warrant rows, the one kind this fixture has,
 // through one predicate (store.Warrant.AwaitsSignature) and one read:
 // the signed tier's requested warrants, not the automatic ones, not one
 // signed, declined or withdrawn, and not a locked project's. Nothing waiting
@@ -42,7 +42,7 @@ func TestWr6Needs_TheBadgeEqualsTheItem(t *testing.T) {
 	equal := func(want int) {
 		t.Helper()
 		page := r.page("/console/")
-		badge := sbBadges(t, page)["/console/warrants"]
+		badge := sbBadges(t, page)[homePath]
 		rows := ndOf(wr6Home(t, r), needWarrantSignature)
 		if want == 0 {
 			require.False(t, badge.Drawn, "a queue badge hides at zero")

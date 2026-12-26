@@ -20,7 +20,6 @@ import (
 	"github.com/arctop/seamless/internal/approval"
 	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/devices"
-	"github.com/arctop/seamless/internal/features"
 	"github.com/arctop/seamless/internal/needs"
 	"github.com/arctop/seamless/internal/store"
 )
@@ -43,19 +42,10 @@ func (s *Service) needsReader(ctx context.Context, now time.Time) needs.Reader {
 }
 
 // needsSources says which queues the model reads for this request: the
-// owner's queues the badges count (ownerQueues), board conversations while
-// the message board is on and they can be decided (peer_auth), and device
-// pairings while they wait for a passkey. reviews adds the two review items.
+// owner's queues, as the count reads them (ownerQueues). reviews adds the two
+// review items.
 func (s *Service) needsSources(ctx context.Context, reviews bool) needs.Sources {
-	feats := s.effectiveFeatures(ctx)
-	src := needs.Sources{Sources: s.ownerQueues(feats), Mishaps: reviews && s.cfg.Events != nil, Gardener: reviews}
-	if _, ok := s.conversations(); ok && features.Enabled(feats, features.MessageBoard) {
-		src.Conversations = true
-	}
-	if s.cfg.Devices != nil && s.cfg.Devices.Approvals() != nil {
-		src.Devices, src.InPlace = true, s.cfg.Devices.InPlace
-	}
-	return src
+	return needs.Sources{Sources: s.ownerQueues(s.effectiveFeatures(ctx)), Mishaps: reviews && s.cfg.Events != nil, Gardener: reviews}
 }
 
 // needsModel reads the model for this request. Home leaves the reviews to its
@@ -247,7 +237,7 @@ type needItemJSON struct {
 }
 
 // needsListJSON is the list route's answer: the items, and how many of them
-// block, which is the number the sidebar's queues add up to.
+// block, which is the number on Home's row.
 type needsListJSON struct {
 	Count int            `json:"count"`
 	Items []needItemJSON `json:"items"`

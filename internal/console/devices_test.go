@@ -171,13 +171,9 @@ func TestDevices_DeviceCredentialIsBearerAndSignsNoBrowserIn(t *testing.T) {
 	require.Contains(t, rr.Body.String(), "invalid key")
 }
 
-// The Devices screen is placed only when the console pairs devices.
+// The Devices screen is no part of a console that pairs nothing
+// (TestPlaces_EachDeploymentsScreens says when it is offered).
 func TestDevices_ScreenOnlyWhenOn(t *testing.T) {
-	base := []screen{screens[0], {ID: "settings", NavRow: true}}
-	require.Equal(t, base, withDevicesScreen(base, false))
-	on := withDevicesScreen(base, true)
-	require.Len(t, on, 3)
-	require.Equal(t, "devices", on[1].ID, "ahead of the pinned Settings entry")
 	for _, sc := range screens {
 		require.NotEqual(t, "devices", sc.ID, "not in the registry: a console that pairs nothing never names it")
 		require.NotEqual(t, devicesScreen.Key, sc.Key, "its g-chord is its own")
@@ -188,7 +184,7 @@ func TestDevices_ScreenOnlyWhenOn(t *testing.T) {
 }
 
 // With pairing on, the sidebar links the Devices page (the screen render.go
-// places through withDevicesScreen).
+// is drawn from).
 func TestDevices_NavLinkWhenOn(t *testing.T) {
 	_, _, mux := deviceConsole(t)
 	home := getPeek(t, mux, "/console/")

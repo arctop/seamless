@@ -141,8 +141,9 @@ func nrQueues(t *testing.T, db *sql.DB, now time.Time, home, project string) (co
 
 // nrEvery is a daemon with every queue.
 var nrEvery = Sources{
-	Sources:       ownerneeds.Sources{Access: true, Held: true, Locks: true, Proposed: true, Warrants: true},
-	Conversations: true, Devices: true, Mishaps: true, Gardener: true,
+	Sources: ownerneeds.Sources{Access: true, Held: true, Locks: true, Proposed: true, Warrants: true,
+		Conversations: true, Devices: true},
+	Mishaps: true, Gardener: true,
 }
 
 func nrReader(t *testing.T, db *sql.DB, now time.Time) Reader {
@@ -182,16 +183,20 @@ func TestList_TheCountIsTheBlockingItems(t *testing.T) {
 	}
 
 	// Every kind is seeded, so the equality is over every kind.
-	want, _ := ownerneeds.Reader{DB: db, Now: now}.Count(ctx, nrEvery.Sources)
+	inPlace := nrEvery.Sources
+	inPlace.InPlace = func(d store.Device) bool { return d.Name == "example-desk" }
+	want, _ := ownerneeds.Reader{DB: db, Now: now}.Count(ctx, inPlace)
+	require.Equal(t, want, nrReader(t, db, now).List(ctx, Sources{Sources: inPlace}).Blocking(), "a relay approved in place too")
 	for _, kind := range ownerneeds.Kinds {
 		require.NotZero(t, want[kind], "%s is seeded here", kind)
 	}
-	require.Equal(t, ownerneeds.Counts{Gates: 6, Access: 1, Held: 4, Locks: 1, Proposed: 2, Warrants: 2, Plans: 2, Lapsed: 2, Unclaimed: 2}, want)
+	require.Equal(t, ownerneeds.Counts{Gates: 6, Access: 1, Held: 4, Locks: 1, Proposed: 2, Warrants: 2, Plans: 2, Lapsed: 2, Unclaimed: 2,
+		Conversation: 1, Device: 2}, want)
 }
 
-// The two kinds that had no card, and the two reviews, are items; none of
-// them blocks, so the count is as it was.
-func TestList_RequestsAndReviewsAreItemsNotCounted(t *testing.T) {
+// A board conversation and a device pairing are requests with a decision:
+// items that block, and are counted. The two reviews are items that do not.
+func TestList_RequestsAreCountedAndReviewsAreNot(t *testing.T) {
 	ctx := context.Background()
 	db, now := nrDB(t), time.Now()
 	nrSeed(t, db, nrApp, now)
@@ -227,16 +232,22 @@ func TestList_RequestsAndReviewsAreItemsNotCounted(t *testing.T) {
 	require.Equal(t, "1", res.Of(Proposals)[0].Value("count"))
 
 	want, _ := ownerneeds.Reader{DB: db, Now: now}.Count(ctx, src.Sources)
-	require.Equal(t, want, res.Blocking(), "none of them is counted")
+	require.Equal(t, want, res.Blocking())
+	require.Equal(t, []int{1, 2, 0, 0}, []int{want[Conversation], want[Device], want[Mishaps], want[Proposals]},
+		"the requests are counted, the reviews are not")
 	require.Len(t, res.Others, 1, "the gate on someone else is named beside the items, and is none")
 
 	// A request past its deadline and a pairing past its window wait no more.
 	later := nrReader(t, db, now.Add(time.Hour)).List(ctx, src)
 	require.Empty(t, later.Of(Conversation))
 	require.Len(t, later.Of(Device), 1, "only the relay in place")
+	after, _ := ownerneeds.Reader{DB: db, Now: now.Add(time.Hour)}.Count(ctx, src.Sources)
+	require.Equal(t, after, later.Blocking(), "and the count agrees")
 
-	// A surface that leaves a queue off never reads it.
-	off := reader.List(ctx, Sources{Sources: src.Sources})
+	// A daemon without a queue never reads it.
+	bare := src.Sources
+	bare.Conversations, bare.Devices = false, false
+	off := reader.List(ctx, Sources{Sources: bare})
 	for _, kind := range []string{Conversation, Device, Mishaps, Proposals} {
 		require.Empty(t, off.Of(kind), kind)
 	}

@@ -75,6 +75,9 @@ type updateBanner struct {
 	// the banner names seamlessd install-hooks, which re-wires the agents. It
 	// is the attempt's flag, never its error text.
 	Rewire bool
+	// Places is one sentence on where the screens went, on the upgrade that
+	// brought the places alone (places.go upgradePlaces).
+	Places string
 }
 
 // updateBannerFor builds the banner from st, or nil when the daemon did not
@@ -89,6 +92,7 @@ func updateBannerFor(st update.Status, now time.Time) *updateBanner {
 		Ago: agoPhrase(u.At), At: ts(u.At),
 		NotesURL:   update.ReleaseURL(u.To),
 		CodexHooks: u.CodexHooks,
+		Places:     upgradePlaces(u.From),
 	}
 	if a := st.LastAttempt; a != nil && a.Outcome == update.OutcomeApplied && a.Warnings && a.To == u.To {
 		b.Rewire = true

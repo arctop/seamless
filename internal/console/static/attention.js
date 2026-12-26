@@ -31,8 +31,8 @@
   'use strict';
   if (window.SeamAttention) return;
 
-  // The kinds, by the needs model's keys (needs.go's needBadges; a test
-  // holds the two together), each with its words and its screen.
+  // The kinds (ownerneeds.Kinds; a test holds the two together), each with its
+  // words and its screen.
   var ASKS = {
     'gates': { text: 'A gate waits on you.', href: '/console/tasks', label: 'Answer it' },
     'access': { text: 'An agent asks for access.', href: '/console/access', label: 'Review requests' },
@@ -42,7 +42,9 @@
     'warrant-signature': { text: 'A warrant waits for your signature.', href: '/console/warrants', label: 'Review warrants' },
     'plan-approval': { text: 'A plan awaits your approval.', href: '/console/plans', label: 'Review plans' },
     'claims-lapsed': { text: 'A claim lapsed.', href: '/console/tasks', label: 'Review claims' },
-    'claims-unclaimed': { text: 'A task is in progress with no claim.', href: '/console/tasks', label: 'Review tasks' }
+    'claims-unclaimed': { text: 'A task is in progress with no claim.', href: '/console/tasks', label: 'Review tasks' },
+    'board-conversation': { text: 'An agent asks for a board conversation.', href: '/console/board', label: 'Review it' },
+    'device-pairing': { text: 'A computer waits to be paired.', href: '/console/devices', label: 'Review devices' }
   };
   var ASK_EVERY = 60000;    // one request a minute
   var ASK_TIMEOUT = 10000;
@@ -214,7 +216,7 @@
   function notify(kind) {
     if (!ASKS[kind] || notes[kind]) return;
     var note;
-    try { note = new Notification('Seamless', { body: ASKS[kind].text, tag: 'seamless-' + kind }); } catch (e) { return; }
+    try { note = new Notification('Seamless: ' + shell.needWords(), { body: ASKS[kind].text, tag: 'seamless-' + kind }); } catch (e) { return; }
     notes[kind] = note;
     note.onclick = function () {
       window.focus();

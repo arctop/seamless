@@ -13,7 +13,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -972,30 +971,16 @@ func TestLockScreens_OnlyWhileLocked(t *testing.T) {
 		}
 	}
 	for _, lock := range lockScreens {
-		if lock.Badge != "" {
-			_, ok := navCounts{}.count(lock.Badge)
-			require.True(t, ok, lock.Badge)
-			require.Equal(t, badgeQueue, lock.BadgeKind, "%s waits on the owner", lock.ID)
-		}
+		require.Empty(t, lock.Badge, "%s: a waiting request is an item of Home, never a badge of its own", lock.ID)
+		p, ok := screenPlace(lock.ID)
+		require.True(t, ok)
+		require.Equal(t, "system", p.ID, lock.ID)
 	}
-	for _, lvl := range []level{levelBasic, levelStandard, levelAdvanced} {
-		visible := visibleScreens(featuresAll(true), lvl)
-		require.Equal(t, visible, withLockScreens(visible, false), "off: the same screens")
-		with := withLockScreens(visible, true)
-		require.Len(t, with, len(visible)+len(lockScreens))
-		ids := make([]string, len(with))
-		for i, sc := range with {
-			ids[i] = sc.ID
-		}
-		at := slices.Index(ids, "access")
-		require.Zero(t, at, "the access screens are the first group (plan:console-ux-pass UX 14)")
-		require.Equal(t, "approvers", ids[at+1])
-		require.Equal(t, visible, with[at+2:], "the registry's screens follow, in order")
-		groups := navGroups(with, "", navCounts{})
-		seen := map[string]bool{}
-		for _, g := range groups {
-			require.False(t, seen[g.Label], "group %q is contiguous", g.Label)
-			seen[g.Label] = true
+	for _, lvl := range allLevels() {
+		for _, sc := range visibleScreens(featuresAll(true), lvl) {
+			for _, lock := range lockScreens {
+				require.NotEqual(t, lock.ID, sc.ID, "%s: only a deployment that locks a project has it", lvl)
+			}
 		}
 	}
 }

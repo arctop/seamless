@@ -266,13 +266,15 @@ func TestBoardPage_LockedProjectIsAbsent(t *testing.T) {
 	require.NotRegexp(t, `href="/console/board"[^>]*>.*?<span class="count"`, regexpNav(lkGet(t, mux, "/console/settings")))
 }
 
-// The Board screen is a Basic screen of the Work group, after Locks, with no
+// The Board screen is a Basic screen of Agents, after Sessions, with no
 // badge: the board is the agents' channel, and nothing on it waits on the
 // owner.
 func TestBoardScreen_InTheSidebarWithNoBadge(t *testing.T) {
 	sc, ok := screenByID("board")
 	require.True(t, ok)
-	require.Equal(t, groupWork, sc.Group)
+	p, ok := screenPlace("board")
+	require.True(t, ok)
+	require.Equal(t, "agents", p.ID)
 	require.Equal(t, levelBasic, sc.Min)
 	require.Equal(t, features.MessageBoard, sc.Feature)
 	require.Empty(t, sc.Badge)

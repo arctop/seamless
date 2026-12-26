@@ -5,9 +5,9 @@ package console
 // static/attention.js; the server's part is one frame.
 //
 //   - The count. What waits is counted once (internal/ownerneeds, through
-//     navCounts), drawn as the sidebar's queue badges, and carried to an open
-//     page by the event stream's counts frame (sse.go's navBadges). The tab's
-//     title and its icon show those badges added up (navigation.js's
+//     navCounts), drawn as the badge on Home's row in the sidebar, and carried
+//     to an open page by the event stream's counts frame (sse.go's navBadges).
+//     The tab's title and its icon show that badge (navigation.js's
 //     waitingNow), so they can say no other number than the sidebar does. The
 //     title is a page's name with the count ahead of it only as it is shown:
 //     SeamConsole.title sets and gives the name alone.

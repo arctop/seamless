@@ -2,7 +2,7 @@
    with no filter of its own opens a search-or-jump overlay on every console
    page. It answers in three layers:
 
-   - instantly, from the page itself: the sidebar's sections ("Jump to"), a few
+   - instantly, from the page itself: the sidebar's screens ("Jump to"), a few
      actions, and the recently opened entities shell.js remembers; and, from
      one read as it opens (GET /console/help/find, help.go), what the sidebar
      leaves out -- a screen or a Settings section above the level, an optional
@@ -81,25 +81,30 @@
 
   /* ---- Local sources: pages, actions, recents ------------------------------ */
 
-  // Pages come from the sidebar. The pages with no nav row (Search, Context)
-  // and the Settings sections ride along as hidden [data-jump] links inside
-  // the same nav, rendered from the registries. What the sidebar does not
-  // offer comes from the server (askFind), named with where it lives.
-  function pages() {
-    var out = [];
+  // Pages come from the sidebar, a closed place's list included: each screen
+  // says its place, and Home how many need the owner. A place with a list is a
+  // row only once something is typed, after the screens: "System" is the screen
+  // first. Search and the Settings sections ride along as hidden [data-jump]
+  // links inside the same nav. What the sidebar does not offer comes from the
+  // server (askFind), named with where it lives.
+  function pages(q) {
+    var out = [], tops = [];
     document.querySelectorAll('nav.nav a[href]').forEach(function (a) {
       if (a.hasAttribute('data-more')) return;
-      var label = a.querySelector('.nav-label');
-      out.push({
-        title: a.getAttribute('data-jump') || (label ? label.textContent : a.getAttribute('data-tip') || a.getAttribute('href')),
-        hint: a.getAttribute('data-hint') || '',
+      var list = a.closest('.nav-list'), below = a.nextElementSibling;
+      var holds = !list && below && below.classList.contains('nav-list');
+      if (holds && !q) return;
+      (holds ? tops : out).push({
+        title: a.getAttribute('data-jump') || a.getAttribute('data-tip'),
+        hint: a.getAttribute('data-hint') || (list ? list.getAttribute('aria-label') : holds ? 'opens ' + below.querySelector('a').dataset.tip :
+          a.querySelector('[data-badge="queue"]') ? window.SeamConsole.needWords() : ''),
         about: a.getAttribute('data-hint') || found.screens[a.getAttribute('href')] || '',
         href: a.getAttribute('href'),
         key: a.getAttribute('data-key'),
         icon: a.querySelector('svg')
       });
     });
-    return out;
+    return out.concat(tops);
   }
   // found is GET /console/help/find's last answer. It is asked for again each
   // time the palette opens, so it follows the level and the features; until it
@@ -175,7 +180,7 @@
   function items(list) { return list.map(function (x) { return x.it; }); }
   function localGroups(q) {
     var groups = [];
-    var jump = ranked(pages(), q);
+    var jump = ranked(pages(q), q);
     var acts = actions().filter(function (a) { return score(a.title, q) > 0; });
     if (!q) {
       var rec = recents();

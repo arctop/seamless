@@ -15,7 +15,7 @@ import (
 // the owner right now, kind by kind, and the screen that answers them. An
 // agent or a plan is stopped behind each one, and the owner's agents are
 // where the owner is looking, so it reaches them with no browser open. It is
-// the count the console's sidebar badges and its tab title show, from the
+// the count the console's Home badge and its tab title show, from the
 // same predicates (internal/ownerneeds), through the caller's view.
 
 // needsYouPath is where the console lists what waits on the owner: Home, its
@@ -36,6 +36,8 @@ var needsYouWords = []struct{ kind, one, many string }{
 	{ownerneeds.Plans, "plan to approve", "plans to approve"},
 	{ownerneeds.Lapsed, "lapsed claim", "lapsed claims"},
 	{ownerneeds.Unclaimed, "task with no claim", "tasks with no claim"},
+	{ownerneeds.Conversation, "board conversation", "board conversations"},
+	{ownerneeds.Device, "device pairing", "device pairings"},
 }
 
 // SetOwnerQueues says which of the owner's queues this daemon has, as the

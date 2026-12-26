@@ -538,7 +538,7 @@
     "kind": "board-conversation",
     "thing": "01CONV",
     "project": "example-finance",
-    "blocks": false,
+    "blocks": true,
     "since": "2026-12-26T11:59:00Z",
     "asker": {
       "session": "01SESSA",
@@ -593,13 +593,13 @@
         "proof": "hands"
       }
     ],
-    "hash": "sha256:d6d59c51703895d7e062014eed76caa4b3875dd2ec470929fdf034e257279089"
+    "hash": "sha256:a83d8966bd2d5dae31606d1dfdea4397df87c1df2ca4c1a5eba89898ad594508"
   },
   {
     "id": "device-pairing:01DEVICE",
     "kind": "device-pairing",
     "thing": "01DEVICE",
-    "blocks": false,
+    "blocks": true,
     "since": "2026-12-26T11:58:00Z",
     "asker": {},
     "title": "example-laptop",
@@ -631,13 +631,13 @@
         "proof": "hands"
       }
     ],
-    "hash": "sha256:50c194964412bece55ee2223a2682ba248883271f65f4231725301b37f5cc2b9"
+    "hash": "sha256:53f0e1e7f45e11b419c38a90d22eb031ebb0e66ceaeb93d44f19c2b5ccef6740"
   },
   {
     "id": "device-pairing:01INPLACE",
     "kind": "device-pairing",
     "thing": "01INPLACE",
-    "blocks": false,
+    "blocks": true,
     "since": "2026-12-25T21:00:00Z",
     "asker": {},
     "title": "example-desk",
@@ -669,7 +669,7 @@
         "proof": "hands"
       }
     ],
-    "hash": "sha256:429a8e4ea57511d1446af43cb59025b32451c1a19d9a290311e8de14169d6919"
+    "hash": "sha256:88a707ef2653a167ad5a5d25ba26dfd312437db182a8b3bf801dca71d02d3bc0"
   },
   {
     "id": "mishaps:review",

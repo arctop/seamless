@@ -70,13 +70,12 @@ type WarrantsView interface {
 
 // warrantsScreen is the Warrants screen's registry entry. Like Devices it is
 // not in screens: a console without peer_auth has no such page, so its
-// sidebar, palette and docs matrix never name it. withWarrantsScreen places
-// it, in the Work group, while the feature is on. Its chord is u.
-var warrantsScreen = screen{ID: "warrants", Label: "Warrants", Icon: "shield-check", Href: warrantsPath, Group: groupWork, Key: "u",
+// sidebar, palette and docs matrix never name it (places.go's offered). Its
+// chord is u.
+var warrantsScreen = screen{ID: "warrants", Label: "Warrants", Icon: "shield-check", Href: warrantsPath, Key: "u",
 	Purpose: "Requests to run one action of a program outside Seamless, each waiting for your signature. Seamless records and shows a warrant and never runs its action, so read it on its own page before you sign.",
 	Doc:     "reference/console#warrants", Words: []string{"Approver"},
-	Min: levelBasic, Feature: features.Warrants, NavRow: true, Badge: "warrants", BadgeKind: badgeQueue,
-	BadgeTitle: "Warrants waiting for your signature"}
+	Min: levelBasic, Feature: features.Warrants, NavRow: true}
 
 // warrantsPath is the screen's address; a warrant's or a batch's page is
 // warrantsPath/<id>.
@@ -89,24 +88,6 @@ const warrantsOffWords = "warrants need peer_auth, which runs the daemon as an a
 // (the service exists) and so is the feature.
 func (s *Service) warrantsOn(feats config.Features) bool {
 	return s.cfg.Warrants != nil && features.Enabled(feats, features.Warrants)
-}
-
-// withWarrantsScreen returns visible with the Warrants screen after the Work
-// group's last entry when on, or visible itself.
-func withWarrantsScreen(visible []screen, on bool) []screen {
-	if !on {
-		return visible
-	}
-	at := -1
-	for i, sc := range visible {
-		if sc.Group == groupWork {
-			at = i
-		}
-	}
-	if at < 0 {
-		return beforeTail(visible, []screen{warrantsScreen})
-	}
-	return slices.Concat(visible[:at+1:at+1], []screen{warrantsScreen}, visible[at+1:])
 }
 
 // warrantRoute guards every Warrants route, inside the feature's gate: a 404

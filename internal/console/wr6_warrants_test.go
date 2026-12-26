@@ -106,7 +106,7 @@ func TestWr6Feature_TogglesCleanlyBothWays(t *testing.T) {
 	wr6Switch(t, r, true)
 	page := r.page("/console/")
 	require.Contains(t, page, `href="/console/warrants"`)
-	require.Equal(t, 1, sbBadges(t, page)["/console/warrants"].Count)
+	require.Equal(t, 1, sbBadges(t, page)[homePath].Count)
 	require.Contains(t, r.page(warrantsPath), `href="/console/warrants/`+res.ID+`"`)
 
 	wr6Switch(t, r, false)

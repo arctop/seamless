@@ -211,31 +211,24 @@ func TestLocksPage_ReadsThroughTheFilteredHandle(t *testing.T) {
 	require.Equal(t, "", got.Holder, "the release landed on the write handle")
 }
 
-// The Locks screen is a Standard screen of the Work group, after Sessions,
-// whose badge counts the declarations waiting for the owner. (The Diary leads
-// the group, behind its own feature.)
-func TestLocksScreen_InTheSidebarWithItsBadge(t *testing.T) {
+// The Locks screen is a Standard screen of Work, its last row. It has no
+// number: a declaration that waits is an item of Home, which counts it.
+func TestLocksScreen_InTheSidebarUnderWork(t *testing.T) {
 	sc, ok := screenByID("locks")
 	require.True(t, ok)
-	require.Equal(t, groupWork, sc.Group)
 	require.Equal(t, levelStandard, sc.Min)
-	ids := []string{}
-	for _, s := range screenRegistry() {
-		if s.Group == groupWork {
-			ids = append(ids, s.ID)
-		}
-	}
-	require.Equal(t, []string{"diary", "projects", "plans", "tasks", "sessions", "locks", "board"}, ids)
-	n, found := navCounts{Locks: 2}.count("locks")
-	require.True(t, found)
-	require.Equal(t, 2, n)
+	require.Empty(t, sc.Badge)
+	work, ok := screenPlace("locks")
+	require.True(t, ok)
+	require.Equal(t, []string{"projects", "plans", "tasks", "locks"}, work.Screens)
 
 	db, mux := lkConsole(t)
 	lkSeedLock(t, db, "release", "/work/app", core.RepoLockRequested)
 	page := lkGet(t, mux, "/console/settings")
 	nav := regexpNav(page)
 	require.Contains(t, nav, `href="/console/locks"`)
-	require.Regexp(t, `href="/console/locks"[^>]*>.*?<span class="count"[^>]*>1</span>`, nav)
+	require.False(t, sbBadges(t, page)["/console/locks"].Drawn)
+	require.Equal(t, sbBadge{Drawn: true, Kind: "queue", Count: 1}, sbBadges(t, page)[homePath], "the declaration waits on Home")
 
 	_, basic := newConsoleLevel(t, config.Features{Research: true, RepoLocks: true}, "basic")
 	require.NotContains(t, regexpNav(lkGet(t, basic, "/console/settings")), `href="/console/locks"`,

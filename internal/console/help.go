@@ -274,8 +274,10 @@ func helpWordNamed(words []helpWord, name string) (helpWord, bool) {
 // helpSheet is the ? dialog for one page.
 type helpSheet struct {
 	// Name, Icon and Purpose are the page's: its screen's, or its Settings
-	// section's. Name is empty on a page no screen owns.
+	// section's. Name is empty on a page no screen owns. Place is the
+	// sidebar's place the screen is in, "" where it is the place.
 	Name    string
+	Place   string
 	Icon    string
 	Purpose string
 	More    string
@@ -312,6 +314,9 @@ func (s *Service) helpSheetRoute(w http.ResponseWriter, r *http.Request) {
 	}
 	if sc, ok := screenForPath(knownScreens(), at.Path); ok {
 		sheet.Name, sheet.Icon, sheet.Purpose, sheet.More = sc.Label, sc.Icon, sc.Purpose, docHref(sc.Doc)
+		if p, ok := screenPlace(sc.ID); ok && !p.alone() {
+			sheet.Place = p.Label
+		}
 		for _, name := range sc.Words {
 			if word, ok := helpWordNamed(words, name); ok {
 				sheet.Used = append(sheet.Used, word)

@@ -387,48 +387,75 @@ ssh login is refused too.
 
 ## Getting around
 
-The sidebar groups the screens by the job they serve rather than by table,
-in this order:
+The sidebar is six **places**, one for each thing you open the console to do:
+**Home** is where you decide, **Work** where you follow the plans and tasks,
+the **Diary** where you look back, **Agents** where you watch them, the
+**Library** where the knowledge is, and **System** where the console is run
+from. The place you are in lists its screens under its name; the others are one
+row each, and a place's row opens the first screen it lists for you. The Diary
+is a place while that [optional feature](#optional-features) is on.
 
-| Group | Screens |
-|---|---|
-| **Access** | Access requests, Approvers (only while `peer_auth` locks a project; Access requests alone while read grants are on). Whenever it exists it is the first group: a waiting request is an agent waiting on you. |
-| **Live** | Home, Now, Interactions, Mishaps |
-| **Work** | Diary (only while that [optional feature](#optional-features) is on), Projects, Plans, Tasks, Sessions, Locks, Board (each only while its [optional feature](#optional-features) is on) |
-| **Knowledge** | Memories, Notes, Knowledge sky, Retrieval, Gardener, Held (only while [write screening](#held) is on, or restricted accounts are configured) |
-| **Research** | Labs, Trials (only while that [optional feature](#optional-features) is on) |
-| **Server** | System, Privacy, Devices (only on a server that [serves other computers](#devices)) |
+| Place | Screen | Key | From | When |
+|---|---|---|---|---|
+| **Home** | [Home](#home) | `g` `o` | Basic | |
+| **Work** | [Projects](#projects) | `g` `w` | Basic | |
+|  | [Plans](#plans) | `g` `p` | Basic | |
+|  | [Tasks](#tasks) | `g` `t` | Basic | |
+|  | [Repo locks](#locks) | `g` `b` | Standard | the feature is on |
+| **Diary** | [Diary](#diary) | `g` `d` | Basic | the feature is on |
+| **Agents** | [Now](#now) | `g` `n` | Standard | |
+|  | [Sessions](#sessions) | `g` `s` | Basic | |
+|  | [Board](#board) | `g` `j` | Basic | the message board is on |
+|  | [Interactions](#interactions) | `g` `i` | Advanced | |
+|  | [Mishaps](#mishaps) | `g` `f` | Basic | |
+| **Library** | [Memories](#memories) | `g` `m` | Basic | |
+|  | [Notes](#notes) | `g` `e` | Basic | |
+|  | [Knowledge sky](#knowledge-sky) | `g` `q` | Basic | |
+|  | [Gardener](#gardener) | `g` `g` | Basic | |
+|  | [Held writes](#held) | `g` `h` | Basic | write screening is on, or restricted accounts are configured |
+|  | [Retrieval](#retrieval) | `g` `r` | Advanced | |
+|  | [Labs](#labs) | `g` `l` | Standard | research is on |
+|  | [Trials](#trials) | `g` `x` | Standard | research is on |
+|  | [Context](#context) | no key | Advanced | |
+|  | [Search](#search) | no key | no row | the search field above the places opens it |
+| **System** | [Settings](#settings) | `g` `,` | Basic | |
+|  | [System](#system) | `g` `y` | Standard | |
+|  | [Privacy](#privacy) | `g` `v` | Standard | |
+|  | [Families](#family-fences) | `g` `z` | Standard | at every level while family fences are on or a family is fenced |
+|  | [Devices](#devices) | `g` `c` | Basic | a server that [serves other computers](#devices) |
+|  | [Approvers](#approvers) | `g` `k` | Basic | `peer_auth` locks a project |
+|  | [Access requests](/guides/peer-auth/#requests) | `g` `a` | Basic | `peer_auth` locks a project, or read grants are on |
+|  | [Warrants](#warrants) | `g` `u` | Basic | the feature is on, under `peer_auth` |
 
-That is the full list, at the Advanced [level](#choose-how-much-you-see); a
-lower level shows a subset, in the same order and under the same names. A
-screen above your level joins the sidebar while something on it stops an
-agent: Locks while a declaration waits for your approval, Held while a
-restricted account's proposal does, so the badges add up to Home's number
-at every level.
-Above the groups, a **Search or jump to** field opens the command palette;
-a quiet row that counts what the levels above yours add (**10 more screens**),
-Settings and the account row (the server the console runs on, by its machine
-name, the theme, [Help](#help), sign out) close the sidebar. Only the groups scroll, with a fade at an edge that has more
-beyond it, so the search field, Settings and the account row stay on screen
-at any window height. The sidebar collapses to an icon rail (the header
-button, or `\`) and remembers that per browser. In a window between 721 and
-1100px wide it starts as the rail, so the page keeps its room, until you
+**From** is the first [level](#choose-how-much-you-see) that lists the screen.
+A level only removes rows: the order, the names, the addresses and the keys are
+the same at each. A screen it leaves out still opens from a link, from the
+palette and from [Home](#home), which lists what waits on you at every level
+whatever screen it belongs to.
+
+Above the places, a **Search or jump to** field opens the command palette;
+a quiet row that counts what the levels above yours add (**10 more screens**)
+and the account row (the server the console runs on, by its machine
+name, the theme, [Help](#help), sign out) close the sidebar. With everything on
+it fits a window 900px tall; in a shorter one only the places scroll, with a
+fade at an edge that has more beyond it. The sidebar collapses to an icon rail
+(the header button, or `\`) and remembers that per browser. In a window between
+721 and 1100px wide it starts as the rail, so the page keeps its room, until you
 expand it there. Under 720px it becomes a drawer behind the menu button, with
-every section's label and badge: it lies over the page, which takes no focus
-while it is open, and it lists the sections that have something waiting on
-you first, under **Needs you**.
+every row's label and badge: it lies over the page, which takes no focus
+while it is open, and the open place's screens stand two in a line.
 
-A number beside a section is one of three kinds:
+A number beside a row is one of three kinds:
 
-| Kind | Sections | Shows |
+| Kind | Row | Shows |
 |---|---|---|
-| **Waiting on you** | Access requests, Plans (captured plans awaiting your approval), Tasks (gates waiting on you, lapsed claims, tasks in progress with no claim, and, while family fences are on, proposed tasks awaiting your approval), Locks (declarations waiting for your approval), Warrants (warrants waiting for your signature, under peer_auth with [warrants](#warrants) on), Held | A pill while an agent or a plan waits on you, and nothing at zero. Each counts the matching items of [Home](#home), and together they add up to the number in its head. |
-| **To tend** | Mishaps (reports since you last marked them reviewed), Gardener (proposals waiting for review) | A plain number while there is something to tend, and nothing at zero: the size of a housekeeping queue that no agent waits on. It is never part of Home's count. |
-| **Live** | Now | The agents live right now, dimmed at zero. |
+| **Need you** | Home | A pill while something waits on you, and nothing at zero: **Waiting on you** and **Loose ends** added up, the number in [Home](#home)'s head. It is the only counted badge in the sidebar, whichever screen the thing belongs to. |
+| **To tend** | Mishaps (reports since you last marked them reviewed), Gardener (proposals waiting for review) | A plain number while there is something to tend, and nothing at zero: the size of a housekeeping queue that no agent waits on, on the screen's own row while its place is open. It is never part of Home's count. |
+| **Live** | Agents | The agents live right now, dimmed at zero. |
 
-The other sections carry no number: their totals are at the head of each
-screen. On the collapsed rail a section with something waiting on you carries a dot on its icon, and on a
-phone the menu button carries one while anything in the drawer waits on you.
+The other rows carry no number: their totals are at the head of each
+screen. On the collapsed rail Home carries a dot on its icon while something waits on you, and on a
+phone the menu button carries one.
 Housekeeping lights neither. The badges follow the live refresh like the rest
 of the page.
 
@@ -545,11 +572,12 @@ Settings and the lock screens share a few parts.
 its own opens the palette. With nothing typed it offers **Recent** (the
 memories, notes, tasks, plans, sessions, projects, labs and trials you last
 opened in this browser, by their titles; an event page is never kept), **Jump
-to** (every section the sidebar offers, with its shortcut, plus Search,
-Context, and each Settings section the level shows), and **Actions** (switch
+to** (every screen the sidebar offers, a closed place's included, each with its
+place and its shortcut, plus Search and each Settings section the level shows;
+Home's row says how many need you), and **Actions** (switch
 theme, collapse the sidebar, [Help](#help), its words, the keyboard shortcuts,
 change the experience level, and lock a project: Privacy's Locked card).
-Typing matches sections and actions instantly, and a section also by a word of
+Typing matches screens, places and actions instantly, and a screen also by a word of
 the line that says what it is for: "version" finds Settings > Your setup. What
 the sidebar leaves out is named under **Not in your sidebar**, with where it
 lives: a screen or a Settings section above your
@@ -610,7 +638,9 @@ place, and a row keeps the ring through a live refresh. No key acts while you
 type in a field, while a modifier is held (but for `Cmd/Ctrl+K` and
 `Shift+Enter`), or while an input method is composing.
 
-The `g` map is read from the sidebar itself, so a section switched off in
+The `g` map is read from the sidebar itself, closed places included, and both
+lists of it (the hint `g` opens and [Help](#help)'s Keys tab) go place by
+place. A screen switched off in
 Settings - or one the [level](#choose-how-much-you-see) leaves out of the
 sidebar - takes its shortcut with it, and brings it back when it returns.
 
@@ -650,7 +680,8 @@ opens.
 
 The console shows activity without asking to be read. The line along the
 sidebar's edge - the Seam - carries each event from the live stream as a spark
-that travels to the section it belongs to and lights that section's icon:
+that travels to the row it belongs to (its place's, while that is closed) and
+lights that row's icon:
 cyan for context reaching an agent, green for knowledge written, red for
 something wrong, indigo for everything else. Each event also rings the daemon's
 dot in the sidebar and the page's live dots once, and the sky behind the pages
@@ -679,6 +710,11 @@ and, where the screen has rules of its own, that screen's
 (`/console/static/icons.svg`), which a page names once per icon and the
 browser fetches once. A static file asked for without its version, such as the
 worker's import of `browserkey.js`, is checked with the daemon on each use.
+
+For a day after an upgrade every page carries one line that says so, with a link
+to the release notes; **Got it** sets it aside in this browser. On the upgrade
+that brought the [places](#getting-around) the line also says where the
+screens went.
 
 A tab left open across an upgrade keeps the stylesheet and scripts it loaded
 first while its views update in place. When the daemon now serves different
@@ -826,8 +862,8 @@ screen that acts on it.
 
 ### What waits on you, beyond the page {#attention}
 
-The number of things waiting on you - the sidebar's queue badges added up,
-which is the number in [Home](#home)'s head - is also in the browser tab: ahead
+The number of things that need you - the number in [Home](#home)'s head and on
+its row in the sidebar - is also in the browser tab: ahead
 of the page's name ("(3) Home · Seamless"), and on the tab's icon, where a
 number past 99 is a dot. At nothing, both are plain again. The number is only
 in the tab: a page keeps its own name in the recent pages and everywhere else.
@@ -1021,9 +1057,8 @@ The queue has four lanes:
   counts once, as the gate, whatever became of the claim), proposed tasks
   awaiting your approval (with family fences on), warrants waiting for your
   signature (under peer_auth with [warrants](#warrants) on), and captured plans
-  presented and awaiting your approval. A requested [board
-  conversation](#board) and a [device](#devices) waiting for your passkey stand
-  here too, each marked **not counted**.
+  presented and awaiting your approval, a requested [board
+  conversation](#board) and a [device](#devices) waiting for your passkey.
 - **Loose ends** (counted): a claim that lapsed, and a task in progress nobody
   claims.
 - **Waiting on others** (not counted): the gates that wait on someone else,
@@ -1037,9 +1072,10 @@ The queue has four lanes:
   automatic apply applied, and memories going stale. A line is never opened
   for you.
 
-The number in the head is the count of the first two lanes: the sidebar's
-queue badges added up, and the number in the tab's title. Hover it for what it
-counted.
+The number in the head (**12 need you**) is the first two lanes added up, in
+words that are neither's. It is the number on Home's row in the sidebar and in
+the tab's title; a notification and the palette say it in the same words, and
+your agents' briefings list it kind by kind. Hover it for what it counted.
 
 - **The mishap line** counts every report since you last marked them reviewed
   on the [Mishaps](#mishaps) screen (every report before your first review),
@@ -1132,7 +1168,7 @@ Home is drawn from one model of everything that waits on you, and the same
 model answers as JSON on two reads of its own:
 
 - `GET /console/needs` answers `count` (how many items block an agent or a
-  plan: the number in Home's head and the sidebar's queues added up) and
+  plan: the number in Home's head and on its row in the sidebar) and
   `items`.
 - `GET /console/needs/{id}` answers one item, the same as the list's and
   with the same `hash`, and its `detail`; or 404 when nothing waits under
@@ -1150,7 +1186,7 @@ An item has:
 | --- | --- |
 | `id` | Stable: the kind, a colon, and the thing's own id (`gates:<task id>`). |
 | `kind`, `thing`, `project` | The kind's key (`access`, `held`, `lock-declarations`, `gates`, `step-approval`, `warrant-signature`, `plan-approval`, `claims-lapsed`, `claims-unclaimed`, `board-conversation`, `device-pairing`, `mishaps`, `proposals`), the thing's id, and its project when it has one. |
-| `blocks` | Whether an agent or a plan waits on you for it. A requested board conversation, a device pairing and the two reviews (`mishaps`, `proposals`) are items that are not counted. |
+| `blocks` | Whether an agent or a plan waits on you for it. The two reviews (`mishaps`, `proposals`) are items that are not counted. |
 | `since` | When it began to wait. |
 | `asker` | Who asks: `session`, its `name` when your view shows that session, the restricted `account`, and the `program` where the daemon read one. |
 | `title`, `question` | The thing's name, and for a gate the question it asks. |
@@ -1261,7 +1297,7 @@ it answers the stamp alone, or nothing.
 The exploded live view: what every agent is doing right now, across every
 project and plan at once. Where the project workspace is task-centric, Now is
 agent-centric - the unit is the live session, and everything it holds rides its
-card. The sidebar entry's badge is the live agent count, and the page refreshes
+card. The number on the sidebar's Agents row is the live agent count, and the page refreshes
 on **every** event kind (tool calls included - here they are the signal, not
 noise), morphing in place like every other screen.
 
@@ -1503,8 +1539,8 @@ telemetry stream has its own Interactions surface and would flood results.
 `/console/diary`, `/console/diary?day=YYYY-MM-DD`
 
 Only while the **Diary** [optional feature](#optional-features) is on. Then it
-shows at every [level](#choose-how-much-you-see), as the first row of the
-sidebar's Work group, and `g` then `d` opens it. It is a page for each day of
+shows at every [level](#choose-how-much-you-see), as a place of its own in the
+sidebar, and `g` then `d` opens it. It is a page for each day of
 work: what was worked on, which agents did it, and what it took in
 [busy time](#diary-run-time) and model tokens, with the meaningful work in the spotlight and short
 question-and-answer sessions folded away. A day runs from midnight to midnight
@@ -2099,7 +2135,7 @@ no card.
 `/console/mishaps`
 
 Every mishap agents reported at `session_end`, and what to do about them. Its
-sidebar row is under Live, at every level, with a count of the reports since
+sidebar row is in Agents, at every level, with a count of the reports since
 you last marked them reviewed (nothing at zero), and `g` then `f` opens it; [Home](#home)'s
 mishap line and the check-in's mishap count open it too. The header
 holds the count, the project in view and the window (24 hours, 7 days, 30 days
@@ -2474,7 +2510,7 @@ under the bar jump to them:
 
 - **Needs you**: a gate waiting on you, a claim whose lease lapsed, and a
   task marked in progress that no claim holds, the tasks [Home](#home)
-  lists and the sidebar's Tasks badge counts. A plan step that
+  lists and counts. A plan step that
   waits on you is here whatever **Plan steps too** says.
 - **Waiting for your approval**: the [proposed tasks](#family-fences), plan
   steps included whatever **Plan steps too** says. A proposed step already in
@@ -2626,8 +2662,8 @@ says the item is there and links back once you unlock it.
 `/console/locks`, `/console/locks/{id}`
 
 Only while the **Repo locks** [optional feature](#optional-features) is on; a
-Standard screen, in the sidebar at Basic too while a declaration waits for your
-approval. Every [repo lock](/concepts/repo-locks/), shown with its
+Standard screen. A declaration that waits for your approval is an item of
+[Home](#home) at every level, which opens it here. Every [repo lock](/concepts/repo-locks/), shown with its
 repository and its name (**LOCK seamless main**): the refs it guards, whether it
 is free, held (in the accent tone) or lapsed (in the warning tone), the session
 that holds it with since and until, or when it lapsed, each with its date (and
@@ -2646,7 +2682,7 @@ show", and such a listed project is left out.
 
 - **Waiting for your approval** - the declarations restricted accounts filed:
   nobody can hold one until you **Approve** it, and **Discard** leaves the
-  repository free to be declared again. The sidebar badge counts them.
+  repository free to be declared again. [Home](#home) lists and counts them.
 - **Force release** - on a held or lapsed lock: ends the hold whoever holds it,
   and every hold of a host lock. The agent that held it hears of it only at its
   next Seamless call, and may be in the middle of its work, so release a lock
@@ -2725,9 +2761,10 @@ The board reads as conversations, top to bottom:
   account (a restricted account, or your own).
 
 The board is the agents' channel, so the screen asks nothing of you: it has
-no sidebar badge and no read mark, and [Home](#home) lists none of it. What
-waits on you waits as a [gate](#tasks) on a task, which Home and the Tasks
-badge count, and which you clear on the task's page; the agent tells you
+no sidebar badge and no read mark, and [Home](#home) lists no message of it,
+only a conversation between accounts that waits for your yes. What else
+waits on you waits as a [gate](#tasks) on a task, which Home lists and
+counts, and which you clear there or on the task's page; the agent tells you
 in its own session too. A status an agent marked `needs_owner` is drawn where
 it was posted, with a line under it that says what became of it and where you
 act: **Needs you** and what its task's gate waits for, with **Answer on the
@@ -2895,7 +2932,7 @@ unit, at confidential or sealed. [Fence a family of
 projects](/guides/family-fences/) is the guide to fences: the layout, releases
 and tightenings, standing flows, restricted accounts and the clearance rule.
 
-The screen is in the sidebar's Server group from
+The screen is in the sidebar's System place from
 [Standard](#choose-how-much-you-see) up, and at every level while family
 fences are on or a fenced family exists; `g` then `z` opens it. [Settings >
 Workspaces](#workspaces) links it from its head, from its count of families
@@ -3345,7 +3382,7 @@ the same way with **Mark safe**, and offers **Re-run review**.
 **Sessions that read outside text** lists every session an agent guard
 marked, with its reason and a **Clear mark** button - the only way a mark
 comes off. **Recently decided** keeps the last twenty releases and discards,
-without their text. The sidebar badge counts what is waiting.
+without their text. [Home](#home) lists and counts what is waiting.
 
 **Proposals from restricted accounts.** Under `peer_auth`, a [restricted local
 account](/guides/peer-auth/#restricted-local-accounts)'s change to a
@@ -3355,7 +3392,7 @@ instead of Release. Promoting lands it exactly as written, still labeled with
 the account; `seam promote` does the same from your terminal. While write
 screening is off, a daemon that lists restricted accounts still serves this
 screen, showing the proposals only - no lockdown, review or session marks -
-and the sidebar badge counts the proposals.
+and [Home](#home) counts the proposals.
 
 Elsewhere on the console, a memory, note, task, session or trial that a
 restricted account wrote carries a small "written by account <name>" chip (a
@@ -3453,8 +3490,8 @@ elsewhere the screen and its routes do not exist (with the feature off they
 answer the switched-off page). A warrant asks to run one action of an executor's
 catalog: a program outside Seamless that verifies your signature offline, claims
 the warrant once, acts and sends a receipt. Seamless records warrants and never
-runs an action. The sidebar's count is the warrants waiting for your signature,
-as are Home's rows for them (`warrant-signature`) and the
+runs an action. The warrants waiting for your signature are items of
+[Home](#home) (`warrant-signature`), counted there, and the
 `WARRANTS:` line of your own agents' briefings.
 [Approve actions with warrants](/guides/warrants/) is the guide: the config,
 the automatic tier, signing, renewal and what Seamless cannot promise.
@@ -3568,8 +3605,8 @@ exist. The computers paired with this server, and how to pair another
   `none`, `behind`, `seen_at`), and this server's release as `server_build`.
 - **Revoked and expired** - what ended, when, and from where.
 
-It shows at every [level](#choose-how-much-you-see), in the sidebar's Server
-group; `g` then `c` opens it.
+It shows at every [level](#choose-how-much-you-see), in the sidebar's System
+place; `g` then `c` opens it.
 
 ## Warrant renewals {#warrant-renewals}
 
@@ -3734,7 +3771,7 @@ declare once and hold while they land changes. Turning it off deletes no lock
 and no declaration.
 
 **Diary** owns the [Diary](#diary) screen - a page for each day of work, at
-every level, the first row of the Work group - and one in-page surface, the
+every level, a place of its own in the sidebar - and one in-page surface, the
 **Open in Diary** link on a [Sessions](#sessions) day view. Turn it on here,
 or with `features.diary: true` in the config file or
 `SEAMLESS_FEATURES_DIARY=true`. Off (the default), there is no sidebar row,

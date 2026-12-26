@@ -228,7 +228,7 @@ function jobs(out) {
         check('live: the answer is still there', 'W.answer() && W.answer().value === "half an ans"', 'W.answer() && W.answer().value'),
         shot('home-live-shown'),
         // The refusals: with the focus outside the queue and the pane, a and x do nothing.
-        { eval: 'document.querySelector("nav a[href=\\"/console/tasks\\"]").focus(), "focus in the sidebar"' },
+        { eval: 'document.querySelector("nav a[href=\\"/console/projects\\"]").focus(), "focus in the sidebar, on Work"' },
         stash('posts', '(W.s.n = 0, document.addEventListener("submit", () => { W.s.n++; }, true), 0)'),
         { keys: 'a x' },
         check('refusal: a and x with the focus in the sidebar decide nothing', 'W.s.n === 0 && !W.armed() && SeamKeys.top() === "page" && /^\\/console\\/(inbox\\/.+)?$/.test(location.pathname)', 'SeamKeys.top()'),

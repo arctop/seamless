@@ -604,7 +604,8 @@ func TestNdLinks_NoneLeadsAboveTheLevel(t *testing.T) {
 			for _, path := range paths {
 				page := getHTMLBody(t, c.mux, path)
 				offered := sbBadges(t, page)
-				require.Contains(t, offered, "/console/locks", "a declaration that waits puts Repo locks into the sidebar")
+				_, locks := offered["/console/locks"]
+				require.Equal(t, lvl >= levelStandard, locks, "a declaration that waits is on Home, and moves no row")
 				links := ndHrefRe.FindAllStringSubmatch(ndMain(t, page), -1)
 				require.NotEmpty(t, links)
 				for _, m := range links {
@@ -616,6 +617,12 @@ func TestNdLinks_NoneLeadsAboveTheLevel(t *testing.T) {
 					require.NoError(t, err)
 					if sc, ok := screenForPath(knownScreens(), u.Path); ok {
 						_, inSidebar := offered[sc.Href]
+						if strings.HasPrefix(href, "/console/locks/") && !inSidebar {
+							// The page of a thing that waits is offered at every
+							// level, and the link says which level has its screen.
+							require.Contains(t, page, `<a href="`+href+`" data-no-panel>Open its page (Standard)</a>`)
+							continue
+						}
 						require.True(t, inSidebar || sc.visibleAt(ndAllOn, lvl), "%s links %s, the %s screen the %s sidebar hides", path, href, sc.Label, lvl)
 						if sc.ID == "settings" {
 							sec, found := settingsSectionByID(u.Query().Get("s"))
