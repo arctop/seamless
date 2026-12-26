@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/arctop/seamless/internal/core"
 )
@@ -31,8 +32,10 @@ type TaskFilter struct {
 	// steps beside the tasks outside a plan, and neither keeps those alone.
 	Plan  string
 	Steps bool
-	// Query keeps the tasks whose title or body contains it (any case), whose
-	// id it is, or -- 8 characters or more of a ULID's alphabet -- whose id
+	// Query keeps the tasks whose title and body hold each of its words, in
+	// any order and any case, as the finder reads a query (SearchWords); a
+	// single word is matched as typed. It also keeps the task whose id it is
+	// and -- 8 characters or more of a ULID's alphabet -- the ones whose id
 	// begins or ends with it: the console prints a task's last 8 characters,
 	// so a pasted short id finds its task.
 	Query string
@@ -86,13 +89,24 @@ func (f TaskFilter) WithOwnerQueue() TaskFilter {
 	return f
 }
 
-// taskTextPredicate matches q in a task's title or body, as its whole id, or
-// as the start or end of its id (taskIDPart).
+// taskTextPredicate matches q (trimmed) in a task's title and body, as its
+// whole id, or as the start or end of its id (taskIDPart).
+//
+// In the text, q matches by the finder's rule (SearchWords, wordsLikeSQL):
+// every word, each one in the title or the body, in any order. It also
+// matches as typed. That is all one word needs: "10%" and "v1.2" keep the
+// characters SearchWords drops from them. And it keeps a phrase finding what
+// it is written in where LIKE cannot fold its case (only ASCII's).
 func taskTextPredicate(alias, q string) (string, []any) {
-	needle := likeContains(q)
-	pred := alias + `.title LIKE ? ESCAPE '\' OR ` + alias + `.body LIKE ? ESCAPE '\' OR ` +
-		alias + `.id = ? COLLATE NOCASE`
-	args := []any{needle, needle, q}
+	text := []string{alias + ".title", alias + ".body"}
+	pred, args := wordsLikeSQL(text, []string{q})
+	if words := SearchWords(q); len(words) > 1 || len(words) == 1 && strings.ContainsFunc(q, unicode.IsSpace) {
+		each, wargs := wordsLikeSQL(text, words)
+		pred += " OR (" + each + ")"
+		args = append(args, wargs...)
+	}
+	pred += ` OR ` + alias + `.id = ? COLLATE NOCASE`
+	args = append(args, q)
 	if part, ok := taskIDPart(q); ok {
 		pred += ` OR ` + alias + `.id LIKE ? ESCAPE '\' OR ` + alias + `.id LIKE ? ESCAPE '\'`
 		args = append(args, escapeLikePrefix(part)+"%", "%"+escapeLikePrefix(part))
