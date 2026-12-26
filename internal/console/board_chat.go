@@ -131,7 +131,7 @@ type bdAct struct {
 // bdAsk is what became of a status that asked for the owner (needs_owner).
 // The board is the agents' channel and keeps no inbox: what waits on the
 // owner waits as a gate on a task, which the owner clears on the task's page
-// or the Overview, and the agent says so in its own session. So an ask is
+// or on Home, and the agent says so in its own session. So an ask is
 // drawn as what it is -- something an agent told the others -- with where it
 // stands now and where to act, not as a call for attention.
 type bdAsk struct {

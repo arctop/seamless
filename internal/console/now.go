@@ -156,9 +156,6 @@ type nowLooseVM struct {
 	LeaseExp  string     `json:"leaseExp,omitempty"`
 	LeaseLeft string     `json:"leaseLeft,omitempty"`
 	Since     time.Time  `json:"since"` // last movement (updated_at)
-	// Created is when the task was created: the order the Tasks list draws
-	// its claims in, which the Overview's claims cards link by (claimsAt).
-	Created time.Time `json:"-"`
 	// Releasable marks the states whose claim can be cleared without a confirm:
 	// the lease is already dead, so there is no live holder to interrupt.
 	Releasable bool `json:"releasable"`
@@ -180,7 +177,7 @@ type nowPlanVM struct {
 	Moving    bool      `json:"moving"` // a step moved within the last 24h
 	Last      time.Time `json:"lastActivity"`
 	// Href is the plan's page, its project named (planHref): one target for
-	// every card and every row of the Overview's Plans in progress. A plan of
+	// every card. A plan of
 	// steps with no narrative note has a page too, so none links to a 404.
 	Href string `json:"href"`
 	// Holders are the live agents holding a step of the plan with a live
@@ -340,8 +337,7 @@ func nowInScope(scope, project string) bool {
 	}
 }
 
-// nowWork is the work in motion, the model Now draws and the Overview's Work
-// in motion row and live strip summarize (plan:console-ux-pass UX 12): the
+// nowWork is the work in motion, the model Now draws: the
 // live fleet with the claims it holds, the loose ends, the unfinished plans
 // with the agents holding their steps, and the ready queue, read through the
 // request's handle, so a locked project's work is absent. It writes nothing
@@ -414,7 +410,7 @@ func (s *Service) nowWork(ctx context.Context, now time.Time, scope string) (now
 	for _, t := range looseTasks {
 		loose := nowLooseVM{
 			ID: t.ID, Title: t.Title, Project: t.ProjectSlug, PlanSlug: t.PlanSlug,
-			Since: t.UpdatedAt, Created: t.CreatedAt, Word: words[t.ID], Gate: gateView(t),
+			Since: t.UpdatedAt, Word: words[t.ID], Gate: gateView(t),
 		}
 		// looseClaim (console.go) is the one rule the Tasks badge counts by too.
 		switch looseClaim(t, now) {

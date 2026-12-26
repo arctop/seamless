@@ -24,11 +24,11 @@
 {{with .Locked}}<p class="mishap-locked">{{icon "lock"}}Mishaps in locked projects are not shown: {{joinAnd .}}</p>{{end}}
 
 {{/* The review: what came in since the owner last marked the reports
-     reviewed, whatever the filters. Mark reviewed clears the Overview's
-     mishap item until a new report arrives; it marks through the newest
+     reviewed, whatever the filters. Mark reviewed clears Home's
+     mishap line until a new report arrives; it marks through the newest
      report this page drew, so one that arrives while you read stays new.
      The stamp is that report's time, not when the mark was made, so the
-     line dates the report. Drawn on Overview and Reports. */}}
+     line dates the report. Drawn on the tabs Overview and Reports. */}}
 {{if ne .Tab "insights"}}{{with .Review}}{{if .New}}
 <section class="mishap-review" id="mishap-review" data-review-new="{{.New}}" aria-label="Your review">
   <span class="mishap-review-ico">{{icon "inbox"}}</span>
@@ -36,7 +36,7 @@
   <form method="post" action="/console/mishaps/reviewed">
     <input type="hidden" name="through" value="{{.Through}}">
     <input type="hidden" name="return" value="{{.Return}}">
-    <button class="btn small" type="submit" title="The Overview counts only the reports that arrive after this">{{icon "check"}}Mark reviewed</button>
+    <button class="btn small" type="submit" title="Home counts only the reports that arrive after this">{{icon "check"}}Mark reviewed</button>
   </form>
 </section>
 {{else}}{{with .At}}

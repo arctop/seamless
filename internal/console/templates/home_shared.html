@@ -1,0 +1,78 @@
+{{/* What Home draws around its queue (home_frame.go): the first run's level
+     choice above it and the health line at the page's foot. Parsed beside
+     inbox.html alone. */}}
+
+{{/* The first-run level choice: shown until the owner picks a level (any
+     card) or dismisses it, on any device -- the flag is server-side. One
+     form, one button per choice: a box below rides with whichever button
+     sends the card, so a tick is never lost to a click on a different form,
+     and Dismiss posts the same form elsewhere. The answer lands on Home,
+     where the morph drops the card. */}}
+{{define "home-welcome"}}{{with .}}
+  <section class="level-welcome" id="level-welcome" data-live-skip aria-labelledby="level-welcome-title">
+    <form method="post" action="/console/settings/level">
+    <input type="hidden" name="return" value="/console/">
+    <header class="level-welcome-head">
+      <div>
+        <h2 id="level-welcome-title">{{if .Seeded}}New: choose how much of the console you see{{else}}Choose how much of the console you want to see{{end}}</h2>
+        <p>{{if .Seeded}}This installation kept every screen through the upgrade. Pick a simpler level if you would rather see less.{{else}}Start with the essentials, or turn on more. Your agents get exactly the same either way.{{end}}</p>
+      </div>
+      <button class="btn small" type="submit" formaction="/console/settings/level/welcome">Dismiss</button>
+    </header>
+    <div class="level-welcome-cards">
+      {{range .Cards}}
+      <div class="level-welcome-card{{if .Current}} is-current{{end}}" data-level-card="{{.Level}}">
+        <button type="submit" name="level" value="{{.Level}}">
+          <span class="level-welcome-name"><strong>{{.Level.Label}}</strong>{{if .Current}}<span class="badge ok">Current</span>{{end}}</span>
+          <span class="level-welcome-line">{{.Line}}</span>
+        </button>
+      </div>
+      {{end}}
+    </div>
+    {{if .OfferScreening}}
+    <label class="level-welcome-optin" data-welcome-optin="screening">
+      <input type="checkbox" name="{{.ScreeningField}}" value="1">
+      <span><strong>Also turn on write screening</strong>
+        <small>Agent writes to memories and notes are screened, and suspicious ones are held until you release them on the Held writes screen. This changes what your agents receive, unlike the level. Off by default; Settings &rarr; Features turns it off again, and nothing is deleted either way.</small></span>
+    </label>
+    {{end}}
+    {{if .OfferMessageBoard}}
+    <label class="level-welcome-optin" data-welcome-optin="message_board">
+      <input type="checkbox" name="{{.MessageBoardField}}" value="1">
+      <span><strong>Also turn on the message board</strong>
+        <small>Agents' sessions can send each other short messages, to one session or to a channel they join, in your account or across accounts where the fences allow it; each arrives once, at the recipient's next prompt or Seamless tool call. This changes what your agents receive and can do, unlike the level. Off by default; Settings &rarr; Features turns it off again, and nothing is deleted either way.</small></span>
+    </label>
+    {{end}}
+    {{if .OfferToolRules}}
+    <label class="level-welcome-optin" data-welcome-optin="tool_rules">
+      <input type="checkbox" name="{{.ToolRulesField}}" value="1">
+      <span><strong>Also turn on tool-time rules</strong>
+        <small>A memory can carry triggers, patterns over the Bash commands agents run, and Claude Code shows the agent the memory a command matched. It takes effect once each computer's Claude Code has its hook: Settings &rarr; Features gives you a prompt that has an agent add it. Off by default; Settings &rarr; Features turns it off again, and nothing is deleted either way.</small></span>
+    </label>
+    {{end}}
+    {{if .OfferFamilyFences}}
+    <label class="level-welcome-optin" data-welcome-optin="family_fences">
+      <input type="checkbox" name="{{.FamilyFencesField}}" value="1">
+      <span><strong>Also turn on family fences</strong>
+        <small>A family of projects can be fenced as one unit on the console's family page, with compartments inside it that keep their own fence, and restricted accounts can reach a fenced family. This changes what your agents can reach, unlike the level. Off by default; Settings &rarr; Features turns it off again, a family you fenced stays fenced, and nothing is deleted either way.</small></span>
+    </label>
+    {{end}}
+    {{- /* trimmed: absent (no peer_auth), the card is byte for byte as before */}}
+    {{- if .OfferWarrants}}
+    <label class="level-welcome-optin" data-welcome-optin="warrants">
+      <input type="checkbox" name="{{.WarrantsField}}" value="1">
+      <span><strong>Also turn on warrants</strong>
+        <small>An agent your config lists can ask for an action a program outside Seamless carries out, such as merging a change, and the program acts only once you sign the request on the Warrants screen. Who may ask, and which programs act, is the warrants block of your config file. This changes what your agents can ask for, unlike the level. Off by default; Settings &rarr; Features turns it off again, and no warrant is deleted either way.</small></span>
+    </label>
+    {{end}}
+    <p class="level-welcome-foot">You can change this any time in <a href="/console/settings?s=experience">Settings</a>.</p>
+    </form>
+  </section>
+{{end}}{{end}}
+
+{{/* "Is it working?" in one quiet line: facts, each a link to where it is
+     explained. A dot is "fine" or "look here", never a number the owner has
+     to judge. */}}
+{{define "home-health"}}{{with .}}
+<footer class="ov-health quiet" id="home-health" aria-label="Is it working">{{range $i, $f := .}}{{if $i}}<span class="ov-health-sep" aria-hidden="true">&middot;</span>{{end}}<a class="ov-health-fact"{{with .Tone}} data-tone="{{.}}"{{end}} href="{{.Href}}"{{with .Title}} title="{{.}}"{{end}}>{{icon .Icon}}<span>{{.Text}}</span></a>{{end}}</footer>
+{{end}}{{end}}

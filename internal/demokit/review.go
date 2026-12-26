@@ -872,7 +872,7 @@ func (r *reviewSeeder) mishaps() error {
 // one, saves the analysis an agent wrote over them, and marks one of its
 // actions done, through the store calls the console's handlers make: the
 // Insights tab's hero, actions, causes and memory verdicts, and the
-// Overview's impact measure.
+// Overview tab's impact measure.
 func (r *reviewSeeder) mishapInsight() error {
 	by, err := r.recentFinished(0)
 	if err != nil {
@@ -1051,8 +1051,7 @@ var reviewMemories = []struct {
 const reviewMishapMemory = "ops-no-migrations-during-backups"
 
 // reviewMishaps are the agent.mishap reports: nine typed, one of each type
-// (one of them relayed for a subagent), and two untyped. The Overview's card
-// shows six.
+// (one of them relayed for a subagent), and two untyped.
 var reviewMishaps = []string{
 	"shell-trap: an unquoted == in zsh stopped the cleanup script halfway; reran it with the argument quoted.",
 	"wrong-target: restarted the staging alert router instead of the scratch one; it was back within a minute.",

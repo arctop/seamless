@@ -11,7 +11,7 @@ import (
 // vitalsLine is what agents got of the knowledge base in the last day, for a
 // level that shows no vitals: how many of the active memories reached one, and
 // how many of the day's sessions got at least one. The numbers are the
-// Overview's Memory reach and Sessions reached, over the same window. The
+// Knowledge sky's Memory reach and Sessions reached, over the same window. The
 // vitals-line partial (templates/vitals_shared.html) draws it.
 type vitalsLine struct {
 	Reached, Memories         int

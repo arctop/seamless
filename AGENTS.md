@@ -1423,7 +1423,7 @@ briefings. Plan family-fences-board-warrants; design note FF1.
   (`familiesWritable`). The Tasks list's Waiting for your approval is
   `store.FilteredProposedTasks` (`sqlProposedHeld`, TaskCounts.Proposed's
   rule: a proposed step in progress stays in progress), ranked
-  `taskRankProposed` in `TaskPlace`; the Overview's `step-approval` item and
+  `taskRankProposed` in `TaskPlace`; Home's `step-approval` items and
   the Tasks badge count every proposed task while the switch is on.
 - **A family-shaped restricted account's record is placed under its
   clearance at the hooks** (`Handler.judgesClearance`), whatever
@@ -2727,10 +2727,9 @@ rail's dot and the phone bar's menu button. A tend (Gardener, Mishaps) is
 housekeeping: its own number on its own row, drawn quietly only while
 non-zero, and it lights nothing. The one pulse (Now) is drawn at every
 value. The Board has no badge. One table decides which is which:
-`needBadges` in `needs.go` names every kind of needs card that blocks and
-the badge that counts it, `needsFor` sets each card's `Blocking` and `Lane`
-from it, and the Overview's head counts the blocking cards alone
-(`needsTotal`), so the head is the queue badges added up
+`needBadges` in `needs.go` names every kind of item that blocks and the badge
+that counts it, `homeKinds` (`inbox.go`) names each kind's lane, and Home's
+head counts the blocking rows alone, so the head is the queue badges added up
 (`TestNcHead_EqualsTheQueueBadges`, `TestNcBadges_KindsFollowTheTable`). A
 new kind that waits on the owner goes in that table, never on one surface.
 What stops an agent is reachable at every level: a screen above the level is
@@ -2738,14 +2737,13 @@ offered while it has something waiting (`withWaitingLocks`,
 `withProposalScreen`), so head, badges and tab agree at Basic too, and the
 event that starts or ends the wait has no group (`eventGroupFor`), since only
 a patch can add a sidebar row.
-Each badge counts what the Overview's matching needs cards count, from the
-same rows, with the predicates of `internal/ownerneeds` (`GateOpen`,
+Each badge counts what Home's matching rows count, from the same rows, with the predicates of `internal/ownerneeds` (`GateOpen`,
 `LooseClaim`, `PlanAwaits`; `console.go` names them beside `navCounts`), whose
 `Reader.Count` is the count itself, through the request's handle, one kind at
 a time: a read that fails costs its kind, never the page. A new badge names its kind
 (`TestSbBadges_EveryBadgeHasAKindAndAField`), and
 `TestSbQueues_EqualTheNeedsModel` holds the two surfaces equal. The Warrants
-badge, a peer_auth screen outside the registry, counts the Overview's
+badge, a peer_auth screen outside the registry, counts Home's
 `warrant-signature` items (over
 `store.WarrantsAwaitingSignature` and its predicate
 `store.Warrant.AwaitsSignature`), held equal by
@@ -2778,9 +2776,8 @@ evidence because every page reads it; `needs` reads the same rows through the
 same predicates, and `TestList_TheCountIsTheBlockingItems` holds the count
 equal to the blocking items over every kind. The package names things and
 decisions, never an address: `internal/console/needs_items.go` maps an item to
-its screen (`needScreen`) and a decision to its route (`needPost`), the strip's
-blocking cards are views of the items (`needsFor`), and `GET /console/needs`
-and `GET /console/needs/{id}` answer them as JSON through the request's handle.
+its screen (`needScreen`) and a decision to its route (`needPost`), Home's
+rows are views of the items (`homeRows`), and `GET /console/needs` and `GET /console/needs/{id}` answer them as JSON through the request's handle.
 A new kind is added in `needs` with its evidence and its row in `DecisionsFor`,
 then its screen and route, then its row in `needs_proof_test.go`, which holds
 every proof to how `console.go` registers the route; a kind that counts also
@@ -2808,8 +2805,17 @@ while no console tab is in sight; it stops when signed out, and must stay on
 that path, which the updater's activity count leaves out
 (`cmd/seamlessd/activity.go`).
 
-Home (`internal/console/inbox.go`, `/console/inbox`) is that model drawn as a
-queue and decided in place, and it decides nothing itself: it has no POST
+Home (`internal/console/inbox.go`, `homePath`, `/console/`) is that model drawn
+as a queue and decided in place, at every level, and the console's first
+screen; one item is at `/console/inbox/{id}` (`homeItemHref`), and
+`/console/inbox` alone leads to Home. What stands around the queue (the level
+chooser, the since line, the health line) is `home_frame.go`'s, and nothing that
+only describes the system is drawn on it: work in motion, live agents and
+events are Now's, the vitals and the star chart the Knowledge sky's
+(`TestHomeFrame_IsTheSamePageAtEveryLevel`). `homePath` is also what `safeNext`
+answers for an address it refuses, so a route with a page of its own to fall
+back on asks `nextAddress`, which tells the two apart
+(`TestHomeReturn_EveryRouteComesBackToHome`). Home decides nothing itself: it has no POST
 route, and never gets one. Each button posts to the item's own route
 (`needPost`), with `home_item`, `home_hash` and `home_next`; `fromHome`, inside
 `post()`, reads the item again and refuses a post whose hash is no longer the
@@ -2839,6 +2845,16 @@ with the Diary off (`TestHomeBrief_TellsWithTheDiaryOff`); yesterday's figures
 are `diaryTook`'s, behind the switch. The way back to the briefing is the
 rail's `a[data-lib-rest]`, which `library.js` swaps in as it does a row and
 `inbox.js`'s Esc presses.
+
+A section that is most of its page is lazy, as the Knowledge sky's chart is
+(`internal/console/sky_page.go`, `static/sky.js`): the page answers with the
+section's frame, whose `data-live-v` is `none`; its script asks for the section
+(`?part=`) after the first paint, once it is near the viewport or used, never
+while it is folded, and morphs it in; the frame keeps the section's shape, so
+nothing below it moves, and holds a link that draws the page whole for a
+browser that runs no script. A live refresh of a page that holds the frame is
+answered with the frame drawn against it, so an answer that crosses the
+section's arrival does not apply (`TestSkyPage_RefreshOfAFrameStaysAFrame`).
 
 "Since you caught up" is one stamp for the whole console
 (`internal/console/since.go`, `store/last_seen.go`: one `settings` key, as the
@@ -2983,8 +2999,8 @@ is placed beside the registry by a `with...Screen` in `offeredScreens` and
 added to `knownScreens`.
 
 What a screen reader is told is markup, and `internal/console/a11y_test.go`
-holds it for Overview, Plans, Tasks, a project's page and the Diary: one
-`main`, one `h1`, a name on every `nav` and `aside`, a heading for every group
+holds it for Home, the Knowledge sky, Plans, Tasks, a project's page and the
+Diary: one `main`, one `h1`, a name on every `nav` and `aside`, a heading for every group
 and every card with no level skipped, and a project's tabs as a tablist. The
 sidebar link of the page shown carries `aria-current="page"`
 (`navEntry.Current`); the links the event stream sends for their badges never

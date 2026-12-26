@@ -4,14 +4,15 @@ package console
 //
 // One screen on the Gardener's frame (a rail and a reader, static/library.js)
 // that lists everything that waits on the owner as items of the one model
-// (internal/needs), in three lanes, and decides each where it is read:
+// (internal/needs), in lanes, and decides each where it is read:
 //
 //   - Waiting on you: what an agent or a plan waits on the owner for. A board
 //     conversation and a device pairing are drawn here too, marked "not
 //     counted": they are requests with a decision that no badge counts yet.
 //   - Loose ends: claims that lapsed and work in progress nobody holds.
+//   - Waiting on others: the gates on someone else, one line, never counted.
 //   - Housekeeping: the owner's upkeep, one line per group, never counted
-//     (the Overview's To tend lines, from the same builders).
+//     (the lines of needs.go).
 //
 // The head's number is the count every other surface says
 // (ownerneeds.Reader.Count, through the blocking items): the first two lanes
@@ -38,9 +39,10 @@ package console
 // row is selected: a row opens when it is pressed or stepped to, Esc goes back
 // to the briefing, and after the last decision the briefing is what is left.
 //
-// The address is homePath. /console/ stays the Overview until step I5, which
-// swaps the two: the screen's entry (screens.go) and its two routes
-// (console.go) are the only places that name the address.
+// The address is homePath, the console's first screen, for a page and for
+// JSON. The queue's old address (homeItemsPath) still answers: a browser is
+// sent on, a client that asks for JSON is answered there. One item keeps its
+// address under it. The parts around the queue are home_frame.go's.
 
 import (
 	"cmp"
@@ -61,13 +63,15 @@ import (
 var inboxJS []byte
 
 const (
-	// homePath is where Home lives; one item is at homePath + "/" + its id.
-	homePath = "/console/inbox"
+	// homePath is where Home lives, the console's first address; one item is
+	// at homeItemsPath + "/" + its id (homeItemHref).
+	homePath      = "/console/"
+	homeItemsPath = "/console/inbox"
 	// homeScreenID is the screen's id in the registry.
 	homeScreenID = "home"
 	// homeTendPrefix leads the id of a Housekeeping line: its kind follows.
-	// Such a line is a group of the console's own (needs.go's To tend), no
-	// item of the model.
+	// Such a line is a group of the console's own (needs.go), no item of the
+	// model.
 	homeTendPrefix = "tend:"
 	// The fields a decision posted from Home carries (fromHome).
 	homeItemField = "home_item"
@@ -89,6 +93,7 @@ func init() {
 const (
 	homeLaneWaiting = "waiting"
 	homeLaneLoose   = "loose"
+	homeLaneOthers  = "others"
 	homeLaneTend    = "tend"
 )
 
@@ -244,9 +249,10 @@ type homePane struct {
 	// where the briefing is what is left.
 	Next, NextHref string
 	Hash           string
-	// Tend is a Housekeeping line's pane: its sentence and the screen that
-	// tends it.
+	// Tend is the pane of a line nothing counts: its sentence and the screen
+	// that answers it. Note says who it is left to.
 	Tend bool
+	Note string
 }
 
 // homeDecided is one line of Recently decided, from the event log.
@@ -280,6 +286,8 @@ type homeData struct {
 	// Empty is the page's state while nothing at all is recorded and no row
 	// is drawn.
 	Empty *emptyState
+	// Frame is what the page draws around the queue (home_frame.go).
+	Frame homeFrame `json:"-"`
 }
 
 // homeRest is Home before anything is recorded: nothing waits, and there is
@@ -294,7 +302,7 @@ func homeItemHref(id string) string {
 	if id == "" {
 		return homePath
 	}
-	return homePath + "/" + url.PathEscape(id)
+	return homeItemsPath + "/" + url.PathEscape(id)
 }
 
 // homeDom is a row's element id.
@@ -320,6 +328,8 @@ type homeRead struct {
 	now  time.Time
 	// offer is what this request's level links to.
 	offer linkOffer
+	// others is the open gates that wait on someone else.
+	others []core.Task
 }
 
 // homeQueue reads the queues once and builds the rail's rows. want names
@@ -330,6 +340,9 @@ func (s *Service) homeQueue(r *http.Request, want string) homeRead {
 	reader := s.needsReaderFor(ctx, now, false)
 	reader.Outside = s.needsOutside()
 	out := homeRead{now: now, offer: s.linkOfferFor(ctx)}
+	if wantsJSON(r) {
+		out.offer = s.linkOfferAt(ctx, levelAdvanced)
+	}
 	fromOwner := needsFromOwner(r)
 	drawn := func(it needs.Item) bool {
 		_, known := homeKinds[it.Kind]
@@ -343,7 +356,7 @@ func (s *Service) homeQueue(r *http.Request, want string) homeRead {
 				out.items = append(out.items, it)
 			}
 		}
-		out.rows = homeRows(out.items)
+		out.rows, out.others = homeRows(out.items), res.Others
 		if strings.HasPrefix(want, homeTendPrefix) {
 			return ""
 		}
@@ -409,11 +422,11 @@ func homeSub(it needs.Item) string {
 	return strings.Join(parts, " · ")
 }
 
-// homeTendCards is the Housekeeping lines: the Overview's To tend, from the
-// same builders, without the finish lines (good news is no upkeep).
-func (s *Service) homeTendCards(r *http.Request, now time.Time, offer linkOffer) []attnCard {
+// homeTendCards is the lines of the two lanes nothing counts: the gates that
+// wait on someone else, then the owner's upkeep.
+func (s *Service) homeTendCards(r *http.Request, now time.Time, others []core.Task) []attnCard {
 	ctx := r.Context()
-	in := needsInput{now: now, offer: offer, staleDays: s.staleDays()}
+	in := needsInput{now: now, staleDays: s.staleDays()}
 	if n, err := store.CountPendingProposals(ctx, s.db(ctx)); err != nil {
 		s.logger.Warn("console: home: gardener proposals", "error", err)
 	} else {
@@ -429,17 +442,17 @@ func (s *Service) homeTendCards(r *http.Request, now time.Time, offer linkOffer)
 	out = append(out, s.needUpdate(now)...)
 	out = append(out, s.needBackup(now)...)
 	out = append(out, s.needKnowledge(ctx, in)...)
-	out = slices.DeleteFunc(out, func(c attnCard) bool { return c.Kind == needFinishLine })
 	// One line per group, the danger lines first.
 	slices.SortStableFunc(out, func(a, b attnCard) int {
 		return cmp.Compare(btoi(b.Sev == "danger"), btoi(a.Sev == "danger"))
 	})
 	seen := map[string]bool{}
-	return slices.DeleteFunc(out, func(c attnCard) bool {
+	out = slices.DeleteFunc(out, func(c attnCard) bool {
 		dup := seen[c.Kind]
 		seen[c.Kind] = true
 		return dup
 	})
+	return append(needOthers(others), out...)
 }
 
 func btoi(b bool) int {
@@ -452,7 +465,11 @@ func btoi(b bool) int {
 // homeTendRow is a Housekeeping line as a row.
 func homeTendRow(c attnCard) homeRow {
 	id := homeTendPrefix + c.Kind
-	return homeRow{ID: id, Dom: homeDom(id), Href: homeItemHref(id), Kind: c.Kind, Label: "Housekeeping", Icon: c.Icon,
+	label := "Housekeeping"
+	if c.Kind == needGatesOthers {
+		label = "Waiting on others"
+	}
+	return homeRow{ID: id, Dom: homeDom(id), Href: homeItemHref(id), Kind: c.Kind, Label: label, Icon: c.Icon,
 		Title: c.Title, Sub: c.Sub, Sev: c.Sev}
 }
 
@@ -460,11 +477,15 @@ func homeTendRow(c attnCard) homeRow {
 // briefing. since is the briefing's view, taken before anything else was read.
 func (s *Service) homePageData(r *http.Request, want string, since *sinceView) homeData {
 	q := s.homeQueue(r, want)
-	tend := s.homeTendCards(r, q.now, q.offer)
+	tend := s.homeTendCards(r, q.now, q.others)
 	data := homeData{Home: homePath}
+	if !wantsJSON(r) {
+		data.Frame = s.homeFrameFor(r.Context())
+	}
 	lanes := []homeLane{
 		{Key: homeLaneWaiting, Label: "Waiting on you", Gloss: "an agent or a plan is stopped until you decide", Counted: true},
 		{Key: homeLaneLoose, Label: "Loose ends", Gloss: "claims that lapsed, and work in progress nobody holds", Counted: true},
+		{Key: homeLaneOthers, Label: "Waiting on others", Gloss: "gates on someone else, with work stopped behind them: never counted"},
 		{Key: homeLaneTend, Label: "Housekeeping", Gloss: "upkeep for when there is time: never counted"},
 	}
 	var order []string
@@ -483,7 +504,11 @@ func (s *Service) homePageData(r *http.Request, want string, since *sinceView) h
 	for _, c := range tend {
 		row := homeTendRow(c)
 		row.Selected = row.ID == want
-		lanes[2].Rows = append(lanes[2].Rows, row)
+		lane := &lanes[3]
+		if c.Kind == needGatesOthers {
+			lane = &lanes[2]
+		}
+		lane.Rows = append(lane.Rows, row)
 		order = append(order, row.ID)
 	}
 	data.Lanes = lanes
@@ -514,7 +539,11 @@ func (s *Service) homePane(q homeRead, tend []attnCard, want string) *homePane {
 			}
 			row := homeTendRow(c)
 			row.Selected = true
-			return &homePane{Row: row, Tend: true, Screen: c.Href, Linked: q.offer.offers(c.Href),
+			note := "No agent waits on this: tend it when there is time."
+			if c.Kind == needGatesOthers {
+				note = "Not waiting on you. When one is handled, mark it on its task: the work behind it goes on."
+			}
+			return &homePane{Row: row, Tend: true, Note: note, Screen: c.Href, Linked: q.offer.offers(c.Href),
 				ScreenLabel: "Open " + homeScreenName(c.Href)}
 		}
 		return homeGone(q, want)
@@ -807,8 +836,11 @@ const homeFinal = "The console cannot take this back: no route undoes it. A deci
 // answers them on (needPost): a form for one a POST settles, a link for a
 // ceremony. final is the sentence under them.
 func homeDecisions(it needs.Item, next string, every []needs.Fact) (out []homeDecision, final string) {
+	// next names Home, so that a route which answers its notice only to a
+	// page that says where it is (ownerNext) answers it here too: homeWriter
+	// reads the notice off the redirect.
 	fields := func(extra ...needField) []needField {
-		return append([]needField{{homeItemField, it.ID}, {homeHashField, it.Hash}, {homeNextField, next}}, extra...)
+		return append([]needField{{homeItemField, it.ID}, {homeHashField, it.Hash}, {homeNextField, next}, {"next", homePath}}, extra...)
 	}
 	cut := false // more than the pane shows: the whole of it is on its page
 	for _, f := range every {
@@ -936,16 +968,35 @@ func homeProofWords(d needs.Decision) string {
 	return what
 }
 
-// homePage is Home's bare address: the queue, and the briefing beside it; the
-// briefing alone for an in-place swap (?reader=1), which Esc and the
-// browser's Back ask for. A bare address opens no row.
+// homePage is GET /console/: the queue, and the briefing beside it; the
+// briefing alone for an in-place swap (?reader=1), which Esc and the browser's
+// Back ask for. A bare address opens no row.
+//
+// The address was the Overview's, whose window (?w=) judged the vitals: a
+// bookmark that names one goes to the page that has them now.
 func (s *Service) homePage(w http.ResponseWriter, r *http.Request) {
+	if win := r.URL.Query().Get("w"); win != "" {
+		http.Redirect(w, r, skyPath+"?"+r.URL.RawQuery, http.StatusFound)
+		return
+	}
 	since := s.sinceShown(r.Context()) // before anything the page shows is read
 	if r.URL.Query().Get("reader") == "1" {
 		s.renderReader(w, r, "inbox", "home-brief", s.homeBriefing(r, s.homeQueue(r, ""), since))
 		return
 	}
 	s.render(w, r, "inbox", pageData{Title: "Home", Active: homeScreenID, Data: s.homePageData(r, "", since), Since: since})
+}
+
+// homeAlias is GET /console/inbox, the items' address with no item: Home. A
+// page is sent to Home's own address with its query (a notice, an error); a
+// JSON caller, which may follow no redirect, is answered here.
+func (s *Service) homeAlias(w http.ResponseWriter, r *http.Request) {
+	if wantsJSON(r) {
+		s.homePage(w, r)
+		return
+	}
+	to := url.URL{Path: homePath, RawQuery: r.URL.RawQuery}
+	http.Redirect(w, r, to.String(), http.StatusFound)
 }
 
 // homeItemPage is GET /console/inbox/{id}: the queue with one item open; the
@@ -959,7 +1010,7 @@ func (s *Service) homeItemPage(w http.ResponseWriter, r *http.Request) {
 		q := s.homeQueue(r, id)
 		var tend []attnCard
 		if strings.HasPrefix(id, homeTendPrefix) {
-			tend = s.homeTendCards(r, q.now, q.offer)
+			tend = s.homeTendCards(r, q.now, q.others)
 		}
 		s.renderReader(w, r, "inbox", "home-reader", s.homePane(q, tend, id))
 		return

@@ -282,8 +282,6 @@ var crAmber = map[string]string{
 	".tl-row[data-mark=\"gate\"]":     "a task row's owner's gate",
 	".tl-row[data-mark=\"proposed\"]": "a task held for the owner's approval",
 	".tl-line[data-tone=\"warn\"]":    "a task row's line about an owner's gate",
-	".ov2-attn-card":                  "an item of Needs you",
-	"[data-sev=\"warn\"] > .ov2-attn": "its icon",
 	".ov-health-fact":                 "a health fact with something for the owner to do: an update, a backup",
 	".project-meta-warn":              "what a project needs from the owner",
 	".project-group-signals":          "the same, on a group",
@@ -320,7 +318,6 @@ var crAmber = map[string]string{
 
 // crCoral is the same for coral: a count the owner acts on.
 var crCoral = map[string]string{
-	".ov2-attn-label strong":                          "how many items Needs you holds",
 	".nav .count[data-badge=\"queue\"]":               "a sidebar queue's count",
 	".nav a.active .count[data-badge":                 "the same on the open screen",
 	".ms-due":                                         "mishap actions the owner has to take",

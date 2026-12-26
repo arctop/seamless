@@ -174,7 +174,7 @@ func (w Warrant) NoReceipt(now time.Time) bool {
 
 // AwaitsSignature reports whether the warrant waits for the owner's signature
 // now: requested at the signed tier, not expired. It is the one predicate
-// behind the console's Warrants queue, its sidebar badge, the Overview's
+// behind the console's Warrants queue, its sidebar badge, Home's
 // warrant-signature item and the WARRANTS line of the owner's briefing.
 func (w Warrant) AwaitsSignature(now time.Time) bool {
 	return w.State == WarrantRequested && w.Tier == WarrantTierSigned && now.Before(w.ExpiresAt)

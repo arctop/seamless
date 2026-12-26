@@ -29,7 +29,11 @@ if (!KEY) {
 const COOKIE = createHash('sha256').update(`seamless-console\0${KEY}`).digest('hex');
 
 const PAGES = [
-  { name: 'overview', url: '/console/?w=30d' },
+  // The console's first screen, Home. The asset keeps its name, as published
+  // and cached URLs hold it.
+  { name: 'overview', url: '/console/' },
+  // Whole (?chart=1): the chart is a lazy section of the page.
+  { name: 'sky', url: '/console/sky?w=30d&chart=1' },
   // Cross-project by default: the Now screen's whole point is the whole fleet.
   { name: 'now', url: '/console/now' },
   {
@@ -99,9 +103,8 @@ async function breach(page, mode) {
   await page.locator('.pv-machine').scrollIntoViewIfNeeded();
 }
 
-// A freshly seeded instance has never been welcomed, so the Overview opens
-// with the first-run level-choice card, which pushes the Knowledge sky below
-// the fold. Dismiss it once through its own form (the server keeps the
+// A freshly seeded instance has never been welcomed, so Home opens with the
+// first-run level-choice card, which pushes the queue below the fold. Dismiss it once through its own form (the server keeps the
 // choice, so both theme passes see the dismissed page).
 async function dismissWelcome(browser) {
   const context = await browser.newContext();

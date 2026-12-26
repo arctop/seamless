@@ -2,7 +2,7 @@ package console
 
 // Tests of the sidebar that fits the screen, with badges that mean "act"
 // (plan:console-ux-pass UX 13): every badge is a queue or a pulse, a queue
-// at zero draws nothing, the queues count what the Overview's needs model
+// at zero draws nothing, the queues count what Home's needs model
 // counts through the request's handle, a failed count costs its badge and
 // never the page, and the frame keeps its head and foot on screen.
 
@@ -188,7 +188,7 @@ func TestSbTasksBadge_CountsGatesOnTheOwnerAndLooseClaims(t *testing.T) {
 	require.Contains(t, sbNav(t, page), "data-waiting", "a queue with something in it marks the nav")
 }
 
-// One definition, two surfaces: each queue badge is the count the Overview's
+// One definition, two surfaces: each queue badge is the count Home's
 // matching needs item shows for the same state, the Tasks badge the sum of
 // its three. The fixture holds one of every item plus the cases the two could
 // disagree on: a gate on "Owner", an in-progress gate with no claim (a gate,
@@ -215,15 +215,8 @@ func TestSbQueues_EqualTheNeedsModel(t *testing.T) {
 		Created: now, Updated: now})
 	require.NoError(t, err)
 
-	ov := ndRead(t, c.mux)
-	need := func(kind string) int {
-		for _, card := range ov.Attention {
-			if card.Kind == kind {
-				return card.Count
-			}
-		}
-		return 0
-	}
+	d := ndRead(t, c.mux)
+	need := func(kind string) int { return len(ndOf(d, kind)) }
 	badges := sbBadges(t, sbPage(t, c.mux, "/console/"))
 	got := func(href string) int { return badges[href].Count }
 	require.Equal(t, need(needGates)+need(needLapsed)+need(needUnclaimed)+need(needStepApproval), got("/console/tasks"))

@@ -18,8 +18,9 @@ import (
 // the count the console's sidebar badges and its tab title show, from the
 // same predicates (internal/ownerneeds), through the caller's view.
 
-// needsYouPath is where the console lists what waits on the owner.
-const needsYouPath = "/console/#needs"
+// needsYouPath is where the console lists what waits on the owner: Home, its
+// first screen.
+const needsYouPath = "/console/"
 
 // needsYouWords is the line's kinds in the order it names them, each with its
 // singular and plural. Warrants are the one kind of ownerneeds.Kinds left out:

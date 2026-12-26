@@ -138,7 +138,7 @@ func TestBackupsSection_StaysOnTheSharedNoReloadPath(t *testing.T) {
 
 func TestQueryControls_AreWiredAcrossConsole(t *testing.T) {
 	wantMarkers := map[string]int{
-		"overview":  1,
+		"sky":       1,
 		"now":       1,
 		"retrieval": 1,
 		"projects":  4,
@@ -375,24 +375,24 @@ func TestNav_RendersExactlyTheVisibleScreensPerLevel(t *testing.T) {
 	// pinned Settings (plan:console-ux-pass UX 14).
 	basic := []string{"/console/", "/console/mishaps",
 		"/console/projects", "/console/plans", "/console/tasks", "/console/sessions",
-		"/console/memories", "/console/notes", "/console/gardener",
+		"/console/memories", "/console/notes", "/console/sky", "/console/gardener",
 		"/console/settings"}
 	standard := []string{"/console/", "/console/now", "/console/mishaps",
 		"/console/projects", "/console/plans", "/console/tasks", "/console/sessions",
-		"/console/memories", "/console/notes", "/console/gardener",
+		"/console/memories", "/console/notes", "/console/sky", "/console/gardener",
 		"/console/system", "/console/privacy", "/console/families", "/console/settings"}
 	standardResearch := []string{"/console/", "/console/now", "/console/mishaps",
 		"/console/projects", "/console/plans", "/console/tasks", "/console/sessions",
-		"/console/memories", "/console/notes", "/console/gardener",
+		"/console/memories", "/console/notes", "/console/sky", "/console/gardener",
 		"/console/labs", "/console/trials",
 		"/console/system", "/console/privacy", "/console/families", "/console/settings"}
 	advanced := []string{"/console/", "/console/now", "/console/interactions", "/console/mishaps",
 		"/console/projects", "/console/plans", "/console/tasks", "/console/sessions",
-		"/console/memories", "/console/notes", "/console/retrieval", "/console/gardener",
+		"/console/memories", "/console/notes", "/console/sky", "/console/retrieval", "/console/gardener",
 		"/console/system", "/console/privacy", "/console/families", "/console/settings"}
 	advancedResearch := []string{"/console/", "/console/now", "/console/interactions", "/console/mishaps",
 		"/console/projects", "/console/plans", "/console/tasks", "/console/sessions",
-		"/console/memories", "/console/notes", "/console/retrieval", "/console/gardener",
+		"/console/memories", "/console/notes", "/console/sky", "/console/retrieval", "/console/gardener",
 		"/console/labs", "/console/trials",
 		"/console/system", "/console/privacy", "/console/families", "/console/settings"}
 

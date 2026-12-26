@@ -289,7 +289,6 @@ func TestKeys_ADecisionKeyPressesTheRowsOwnButton(t *testing.T) {
 	require.Contains(t, plan, `data-row-key="a" aria-keyshortcuts="a" type="submit" data-confirm="Approve this plan?`)
 	require.Contains(t, plan, `data-row-key="r" aria-keyshortcuts="r" type="submit" data-confirm="Release the claim on this task?`)
 	require.Contains(t, plan, `data-row-key="s" aria-keyshortcuts="s" type="submit" aria-pressed=`)
-	require.Contains(t, lvTemplate(t, "overview.html"), `data-row-key="a" aria-keyshortcuts="a" type="submit" data-need-act`)
 }
 
 // Each control with a key says so: aria-keyshortcuts beside every key
@@ -330,7 +329,7 @@ var keysRowRe = regexp.MustCompile(`<(\w+)\b([^>]*\sdata-row(?:\s[^>]*)?)>`)
 func TestKeys_RowsAreMarkedOnTheDailyScreens(t *testing.T) {
 	f := rowsSeed(t)
 	places := rowsPlaces()
-	for _, place := range []string{"overview", "now", "tasks", "plans", "plan", "project"} {
+	for _, place := range []string{"now", "tasks", "plans", "plan", "project"} {
 		page := getHTMLBody(t, f.mux, places[place])
 		at := strings.Index(page, `<main class="main"`)
 		require.Greater(t, at, 0, place)
@@ -381,7 +380,7 @@ func TestKeys_RowsAreMarkedOnTheDailyScreens(t *testing.T) {
 		"var row = document.getElementById(last);", "if (row && row.matches(ROW)) target(row).focus({ preventScroll: true });")
 	// After a decision the focus goes to the row that took the place.
 	lib := string(libraryJS)
-	require.Contains(t, lib, "var ROW = '[data-row], [data-work-row], [data-need]';")
+	require.Contains(t, lib, "var ROW = '[data-row], [data-work-row]';")
 	require.Contains(t, lib, "if (el.hasAttribute('data-row')) el = window.SeamRows.target(el);")
 }
 

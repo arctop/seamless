@@ -345,9 +345,9 @@ test('down signals no process that is not the daemon it started', async () => {
 
 // ---- pages.mjs
 
-test('the sweep is 52 pages on the four instances', () => {
-  assert.equal(PAGES.length, 52);
-  assert.equal(new Set(PAGES.map((p) => p.name)).size, 52, 'names are unique');
+test('the sweep is 55 pages on the four instances', () => {
+  assert.equal(PAGES.length, 55);
+  assert.equal(new Set(PAGES.map((p) => p.name)).size, 55, 'names are unique');
   const letters = INSTANCES.map((i) => i.letter);
   for (const p of PAGES) {
     assert.match(p.name, /^[a-z0-9-]+$/);
@@ -357,7 +357,7 @@ test('the sweep is 52 pages on the four instances', () => {
     assert.equal(/\{(id|day)\}/.test(p.url), !!p.find, `${p.name}: a placeholder and a find rule go together`);
     if (p.find) assert.equal(Object.keys(p.find).length, 1);
   }
-  assert.deepEqual(Object.fromEntries(letters.map((l) => [l, PAGES.filter((p) => p.on === l).length])), { A: 44, D: 2, B: 3, E: 3 });
+  assert.deepEqual(Object.fromEntries(letters.map((l) => [l, PAGES.filter((p) => p.on === l).length])), { A: 45, D: 2, B: 4, E: 4 });
   assert.equal(PAGES.find((p) => p.name === 'notfound').expect, 404);
   assert.equal(PAGES.find((p) => p.name === 'login').noauth, true);
 });
@@ -373,12 +373,12 @@ test('every page in every mode is a job shot.mjs accepts, with files of its own'
       jobs++;
     }
   }
-  assert.equal(jobs, 156);
-  assert.equal(files.size, 156 * 4);
+  assert.equal(jobs, 165);
+  assert.equal(files.size, 165 * 4);
   assert.deepEqual(Object.keys(MODES), ['dark', 'light', 'phone']);
   assert.equal(jobFor(PAGES[0], '/console/', 'phone', '/out').mobile, true);
   assert.equal(jobFor(PAGES[0], '/console/', 'light', '/out').theme, 'light');
-  assert.equal(jobFor(PAGES[0], '/console/', 'dark', '/out').out, '/out/dark/overview.png');
+  assert.equal(jobFor(PAGES[0], '/console/', 'dark', '/out').out, '/out/dark/home.png');
 });
 
 test('an id comes from the first item a list links to, of the list\'s own kind', () => {

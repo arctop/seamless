@@ -1,6 +1,6 @@
 /* Work rows: a task's id chip wherever a list shows the task (templates/
    task_shared.html's work-id: the Tasks list, a plan's steps, a project's
-   tab, the Overview's Work in motion, Now, a task's peek and its own page).
+   tab, Now, a task's peek and its own page).
    The owner hands a task to an agent by its id, so:
 
    - c copies the whole id of the row that has the focus ([data-work-row],

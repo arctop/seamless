@@ -83,7 +83,7 @@ func runConsoleOpen(args []string) error {
 	signIn := fs.Bool("sign-in", false, "approve the terminal sign-in a browser began on the console's sign-in page, under passkey sign-in, after it shows that browser and asks (at a terminal; run as the daemon's account, through sudo -k)")
 	code := fs.String("code", "", "the code that browser's unlock or sign-in page shows (with --unlock or --sign-in; asked for when absent and stdin is a terminal)")
 	forFlag := fs.String("for", "", "how long the unlock lasts once approved (with --unlock; at most and by default 3h, capped by peer_auth.max_lease)")
-	pathFlag := fs.String("path", "", "the console page to land on, a path under /console/ (e.g. /console/approvers; default the console's home; not with --unlock or --sign-in)")
+	pathFlag := fs.String("path", "", "the console page to land on, a path under /console/ (e.g. /console/approvers; default Home; not with --unlock or --sign-in)")
 	if err := fs.Parse(args); err != nil {
 		return fmt.Errorf("seamlessd.console-open: %w", err)
 	}
@@ -284,7 +284,8 @@ func renderConsoleLoginPageAt(base, key, next string) (string, error) {
 	return b.String(), nil
 }
 
-// consoleHome is where console-open lands without --path.
+// consoleHome is where console-open lands without --path: Home, the console's
+// first screen.
 const consoleHome = "/console/"
 
 // consoleOpenPath checks --path: a console page, by the rule the login form's
@@ -293,7 +294,7 @@ const consoleHome = "/console/"
 // browser would rewrite into another path or another site -- a backslash, a
 // dot segment, a control or space character. A path the console would have
 // replaced with /console/ is refused here instead of opening somewhere else
-// than asked. "" is the console's home.
+// than asked. "" is Home.
 func consoleOpenPath(raw string) (string, error) {
 	if raw == "" {
 		return consoleHome, nil

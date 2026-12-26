@@ -119,7 +119,7 @@ func TestInteractionsJSMirrorsSeverityMapping(t *testing.T) {
 }
 
 // The reader chip warns past the staleness horizon it is given, whatever that
-// is: the same line the Overview's card and the sky's stale ring draw.
+// is: the same line Home's row and the sky's stale ring draw.
 func TestStReaderChip_WarnsPastTheHorizon(t *testing.T) {
 	now := time.Date(2026, 11, 21, 12, 0, 0, 0, time.UTC)
 	old := now.AddDate(0, 0, -400)

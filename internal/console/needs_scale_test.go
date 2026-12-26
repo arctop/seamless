@@ -19,7 +19,7 @@ import (
 
 // TestNeedsScale_Statements measures, on a copy of a seeded database
 // (NEEDS_SCALE_DB, the review harness's instance A: the owner's scale), how
-// many statements the Overview takes and how many the needs list takes. It
+// many statements Home takes and how many the needs list takes. It
 // is a measurement, run by hand: without the variable it does nothing.
 //
 //	NEEDS_SCALE_DB=/abs/copy/of/seam.db go test -run TestNeedsScale_Statements -v ./internal/console/

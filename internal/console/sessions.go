@@ -126,7 +126,7 @@ type sessionsData struct {
 	// Retained carries the ?retained drill-down: "yes" keeps only sessions
 	// that left a durable artifact behind (GetSessionCoverage's covered-ness
 	// test), "no" only those that retained nothing, "" applies no filter. The
-	// Overview's Knowledge continuity vital mints ?retained=no links.
+	// Knowledge sky's Knowledge continuity vital mints ?retained=no links.
 	Retained string `json:"retained,omitempty"`
 	// Calendar and Streak are the momentum capture calendar (a year of daily
 	// activity with covered-day marks) and its two quiet numbers. Both are nil
@@ -213,7 +213,7 @@ func (s *Service) sessionsList(w http.ResponseWriter, r *http.Request) {
 		s.badRequest(w, r, fmt.Sprintf("invalid sort %q: valid values are %s", sortKey, strings.Join(sessionSortKeys, ", ")))
 		return
 	}
-	// The ?retained filter: the Overview's Knowledge continuity vital links
+	// The ?retained filter: the Knowledge continuity vital (sky_page.go) links
 	// here with retained=no, so the card's click lands on the sessions that
 	// dropped knowledge. Present-but-uninterpretable is a loud 400 like a bad
 	// sort or day.
@@ -431,8 +431,7 @@ func (s *Service) sessionsProject(ctx context.Context, raw string) (slug string,
 // captureCalendar assembles the momentum capture calendar for the Sessions
 // page: a full year of daily session activity with covered-day marks, plus the
 // streak numbers. Sessions is the screen about daily rhythm, so the full-year
-// grid lives here rather than as a compact strip on Overview (the placement
-// call the plan left to the implementer). selected is the active ?day filter,
+// grid lives here. selected is the active ?day filter,
 // so the grid can outline the cell the list is currently answering about.
 // Failure-soft: a store error costs the calendar, never the page.
 func (s *Service) captureCalendar(ctx context.Context, now time.Time, selected string) (template.HTML, *captureStreak) {

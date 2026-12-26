@@ -302,27 +302,23 @@ func TestMishapsPage_RendersChipsRowsAndMemories(t *testing.T) {
 	require.Contains(t, empty, "No report matches these filters.")
 }
 
-// The Overview's mishap card counts every report not yet reviewed, at its
-// true count, names the latest report's type, and opens the Mishaps screen,
-// where Mark reviewed clears it.
-func TestOverview_MishapCardOpensTheMishapsScreen(t *testing.T) {
+// Home's mishap line counts every report not yet reviewed, at its true
+// count, names the latest report's type, and opens the Mishaps screen, where
+// Mark reviewed clears it.
+func TestHome_MishapLineOpensTheMishapsScreen(t *testing.T) {
 	db, mux := newConsole(t)
 	seedMishapFleet(t, db)
-	body := getHTMLBody(t, mux, "/console/")
-	require.Contains(t, body, `<div class="ov2-attn-line" data-row tabindex="-1" id="need-mishaps" data-sev="danger" data-need="mishaps">`)
-	require.Contains(t, body, `<a class="ov2-attn-main" href="/console/mishaps">`)
-	require.Contains(t, body, "6 mishaps to review", "every report, the nine-day-old one included")
-	require.Contains(t, body, "latest shell-trap ")
+	row := ndLine(t, ndRead(t, mux), needMishaps)
+	require.Equal(t, "6 mishaps to review", row.Title, "every report, the nine-day-old one included")
+	require.Contains(t, row.Sub, "latest shell-trap ")
+	require.Equal(t, "danger", row.Sev)
+	require.Equal(t, mishapsPath, ndPane(t, mux, row).Screen)
 
-	var ov struct {
-		Mishaps []struct {
-			ID, Type, Description string
-		}
-	}
-	getJSON(t, mux, "/console/?format=json", &ov)
-	require.NotEmpty(t, ov.Mishaps)
-	require.Equal(t, "shell-trap", ov.Mishaps[0].Type)
-	require.Equal(t, "shell-trap: a bare == in zsh died", ov.Mishaps[0].Description, "the overview keeps the text as recorded")
+	var ms mishapsData
+	getJSON(t, mux, mishapsPath+"?format=json", &ms)
+	require.NotEmpty(t, ms.Mishaps)
+	require.Equal(t, "shell-trap", ms.Mishaps[0].Type)
+	require.Equal(t, "shell-trap: a bare == in zsh died", ms.Mishaps[0].Description, "the report keeps the text as recorded")
 }
 
 // The activity line shows a report's type; an untyped one reads as before.

@@ -81,59 +81,6 @@ func TestPlanRollup_AtFinishLine(t *testing.T) {
 	require.Equal(t, "2 steps from shipped", PlanRollup{Done: 8, Total: 10}.FinishLinePhrase())
 }
 
-// TestFinishLinePlans covers the cross-project card query: only qualifying
-// active plans return, each with its exact remaining step titles oldest-first.
-func TestFinishLinePlans(t *testing.T) {
-	db := newTaskDB(t)
-	ctx := context.Background()
-	now := time.Date(2026, 8, 7, 9, 0, 0, 0, time.UTC)
-
-	seed := func(project, plan, title string, status core.TaskStatus, at time.Time) {
-		t.Helper()
-		id, err := core.NewID()
-		require.NoError(t, err)
-		require.NoError(t, CreateTask(ctx, db, core.Task{
-			ID: id, ProjectSlug: project, Title: title, Status: status,
-			PlanSlug: plan, CreatedAt: at, UpdatedAt: at,
-		}))
-	}
-	// "nearly" in demo: 4/5 done -- qualifies, one step left.
-	for i, st := range []core.TaskStatus{core.TaskDone, core.TaskDone, core.TaskDone, core.TaskDropped} {
-		seed("demo", "nearly", "closed step", st, now.Add(time.Duration(i)*time.Minute))
-	}
-	seed("demo", "nearly", "write the docs", core.TaskInProgress, now.Add(10*time.Minute))
-	// "halfway" in demo: 1/2 done -- does not qualify.
-	seed("demo", "halfway", "done half", core.TaskDone, now)
-	seed("demo", "halfway", "open half", core.TaskOpen, now)
-	// "done" in other: complete -- shipped plans get no card.
-	seed("other", "done", "all closed", core.TaskDone, now)
-	// "almost" in other: 4/5 with two orderings -- remaining titles oldest-first.
-	for i := range 4 {
-		seed("other", "almost", "closed step", core.TaskDone, now.Add(time.Duration(i)*time.Minute))
-	}
-	seed("other", "almost", "final review", core.TaskOpen, now.Add(20*time.Minute))
-
-	plans, err := FinishLinePlans(ctx, db)
-	require.NoError(t, err)
-	require.Len(t, plans, 2)
-	byKey := map[string]FinishLinePlan{}
-	for _, p := range plans {
-		byKey[p.Project+"/"+p.Slug] = p
-	}
-	nearly := byKey["demo/nearly"]
-	require.Equal(t, 5, nearly.Total)
-	require.Equal(t, 4, nearly.Done)
-	require.Equal(t, []string{"write the docs"}, nearly.Remaining)
-	require.Equal(t, "one step from shipped", nearly.FinishLinePhrase())
-	almost := byKey["other/almost"]
-	require.Equal(t, []string{"final review"}, almost.Remaining)
-
-	// The empty case is a nil slice, not an error: no card is the empty state.
-	empty, err := FinishLinePlans(ctx, newTaskDB(t))
-	require.NoError(t, err)
-	require.Empty(t, empty)
-}
-
 // A slug's steps name their projects once each, and the dropped steps are
 // counted per plan, keyed by project and slug: one slug in two projects is
 // two plans (plan:console-ux-pass UX 07).

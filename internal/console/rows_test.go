@@ -159,12 +159,11 @@ func rowsPost(t *testing.T, mux *http.ServeMux, action, next, mark, note string)
 // the plan's.
 func rowsPlaces() map[string]string {
 	return map[string]string{
-		"tasks":    "/console/tasks?steps=1",
-		"plans":    "/console/plans",
-		"plan":     "/console/plans/" + rowsPlan + "?project=" + rowsProject,
-		"project":  "/console/projects/" + rowsProject + "?tab=tasks",
-		"now":      "/console/now",
-		"overview": "/console/",
+		"tasks":   "/console/tasks?steps=1",
+		"plans":   "/console/plans",
+		"plan":    "/console/plans/" + rowsPlan + "?project=" + rowsProject,
+		"project": "/console/projects/" + rowsProject + "?tab=tasks",
+		"now":     "/console/now",
 	}
 }
 
@@ -176,12 +175,11 @@ func TestRowsChip_EveryPlaceDrawsTheOneChip(t *testing.T) {
 	planSteps := map[string]string{f.gate: claimGate, f.behind: claimOpen, f.ownGate: claimOpen, f.held: claimLive}
 	offPlan := map[string]string{f.plain: claimGate, f.other: claimOpen, f.loose: claimLoose, f.ready: claimOpen}
 	want := map[string]map[string]string{
-		"tasks":    {},
-		"plans":    planSteps,
-		"plan":     planSteps,
-		"project":  {},
-		"now":      {f.held: claimLive, f.loose: claimLoose, f.ready: claimOpen},
-		"overview": {f.loose: claimLoose, f.ready: claimOpen},
+		"tasks":   {},
+		"plans":   planSteps,
+		"plan":    planSteps,
+		"project": {},
+		"now":     {f.held: claimLive, f.loose: claimLoose, f.ready: claimOpen},
 	}
 	for id, claim := range planSteps {
 		want["tasks"][id], want["project"][id] = claim, claim
@@ -203,12 +201,11 @@ func TestRowsChip_EveryPlaceDrawsTheOneChip(t *testing.T) {
 	// The row c acts on: its own element, keyed by the task so a live
 	// refresh morphs it in place, or a plan's step (details.step).
 	rowOf := map[string]string{
-		"tasks":    `<div class="tl-row row-link" id="tl-%s" `,
-		"plans":    `" id="%s">`,
-		"now":      `id="cl-%s" data-href="/console/tasks/%[1]s" data-work-row>`,
-		"overview": `<li data-row tabindex="-1" id="mo-rd-%s" data-work-row>`,
+		"tasks": `<div class="tl-row row-link" id="tl-%s" `,
+		"plans": `" id="%s">`,
+		"now":   `id="cl-%s" data-href="/console/tasks/%[1]s" data-work-row>`,
 	}
-	ids := map[string]string{"tasks": f.ready, "plans": f.gate, "now": f.held, "overview": f.ready}
+	ids := map[string]string{"tasks": f.ready, "plans": f.gate, "now": f.held}
 	for place, pattern := range rowOf {
 		page := getHTMLBody(t, f.mux, rowsPlaces()[place])
 		require.Contains(t, page, strings.ReplaceAll(strings.ReplaceAll(pattern, "%[1]s", ids[place]), "%s", ids[place]), place)
@@ -297,7 +294,7 @@ func TestRowsAskOf_OffersWhatTheRouteTakes(t *testing.T) {
 // and on a project's tab, and Now. A gate that asks nothing shows who and
 // what and keeps the one-click action, with no field (on the Tasks list in
 // the row's action place); a gate on someone else shows its question and
-// takes no answer. The words are the Overview card's.
+// takes no answer.
 func TestRowsGate_TheQuestionAndTheAnswerWhereAGateIsListed(t *testing.T) {
 	f := rowsSeed(t)
 	pages := map[string]string{}
@@ -367,13 +364,11 @@ func TestRowsGate_TheQuestionAndTheAnswerWhereAGateIsListed(t *testing.T) {
 	require.Contains(t, tlRow(t, pages["tasks"], f.gate), "waits on you: approve the maintenance window")
 	require.Contains(t, tlRow(t, pages["tasks"], f.other), `waits on reviewer:dana: review the diff`)
 	require.Contains(t, pages["project"], `title="waits on owner: choose the deploy color"`)
-	// A step that only waits behind a gate shows no question of its own, and
-	// the Overview's Work in motion leaves gates to the Needs you cards.
+	// A step that only waits behind a gate shows no question of its own.
 	for place, page := range pages {
 		require.Empty(t, rowsAsk(page, f.behind), place)
 		require.Empty(t, rowsAsk(page, f.ready), place)
 	}
-	require.NotContains(t, pages["overview"], `class="work-gate"`)
 	// A row with the answer offers Mark as handled once, with the question.
 	require.NotContains(t, tlRow(t, pages["tasks"], f.gate), `<span class="tl-act"><form`)
 	require.Equal(t, 1, strings.Count(tlRow(t, pages["tasks"], f.plain), `data-task-act="handle"`))

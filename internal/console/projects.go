@@ -420,8 +420,8 @@ func (s *Service) projectsList(w http.ResponseWriter, r *http.Request) {
 // projectsShowReach reports whether the board draws knowledge reach at lvl:
 // the tile with its target, the Reach sort and window, each band's and each
 // row's figure. Reach is a judged number, and Basic draws it on no other
-// screen (Memories hides how often a memory surfaced, the Overview its
-// vitals), so the board draws it from Standard up. The page's template gates
+// screen (Memories hides how often a memory surfaced, the Knowledge
+// sky its vitals), so the board draws it from Standard up. The page's template gates
 // its own parts with the same level (templates/projects.html, registered in
 // screens.go surfaces); this is the answer its rows and bands carry. The
 // level only removes: a JSON caller, the sort and the window by URL are the

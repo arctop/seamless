@@ -12,7 +12,7 @@ before it lands.
 ```
 instances.mjs     build, seed and serve the four instances; stop them by process id
 shot.mjs          the browser tool: screenshots, page metrics, visible text, steps
-pages.mjs         the sweep's job list: 52 pages, three modes
+pages.mjs         the sweep's job list: 55 pages, three modes
 sweep.mjs         the whole sweep in one command (make console-review)
 keys-walk.mjs     the keyboard walk: each daily screen with keys only, as steps for shot.mjs
 home-walk.mjs     Home's walk: the queue decided with keys only, and the live refresh under it
@@ -38,7 +38,7 @@ node scripts/console-review/sweep.mjs --root /a/folder/outside/the/repo
 ```
 
 It builds `seamlessd` and `demoseed` from this tree, seeds and serves the four
-instances, opens the 52 pages of `pages.mjs` in dark (1440x900), light
+instances, opens the 55 pages of `pages.mjs` in dark (1440x900), light
 (1440x900) and phone (390x844, touch), and stops the instances. Without `OUT`
 it makes a new folder under the system's temporary folder and names it in its
 first line. The whole run took about eight and a half minutes on an Apple
@@ -74,7 +74,7 @@ Options, passed as `REVIEW_ARGS='...'` to make or straight to `sweep.mjs`:
 | --- | --- |
 | `--port N` | first of four ports in a row (default 8093) |
 | `--modes dark,light,phone` | only these modes |
-| `--pages overview,plans` | only these pages (names from `pages.mjs`) |
+| `--pages home,plans` | only these pages (names from `pages.mjs`) |
 | `--chrome PATH` | the browser binary |
 | `--fonts raw\|local\|block` | for an older build that asks a font host: see [Traps](#traps) |
 | `--wait MS` | settle time after each load (default 1500) |
@@ -178,7 +178,7 @@ debugging port: any process on the computer could attach to one with no
 credential, for as long as a sweep runs, and read this account's files through
 the browser. Never start a review's browser with `--remote-debugging-port`.
 
-"Since you caught up" on the Overview, and the **new** marks on Plans, a
+"Since you caught up" on Home, and the **new** marks on Plans, a
 project's tab and Tasks, count from one stamp the server keeps, which only
 **Caught up** moves. A seeded instance has none, so a plain capture shows the
 line's offer and no mark. To see them, mark a moment in the past, which the
@@ -199,7 +199,7 @@ run clears the marks again.
 node scripts/console-review/keys-walk.mjs --instances /the/root/instances.json --out /a/folder
 ```
 
-It walks Overview, Tasks, Plans, a project's Plans & tasks and the Diary with
+It walks Home, Now, Tasks, Plans, a project's Plans & tasks and the Diary with
 keys only (move, read, back, copy, decide, undo), then Help (`?`) and its keys against
 the key registry, the palette's Actions, and the cases in which no key may act
 (typing, a modifier, an editable element, an input method composing). Each
@@ -212,7 +212,7 @@ its own.
 node scripts/console-review/home-walk.mjs --instances /the/root/instances.json --out /a/folder
 ```
 
-Home (`/console/inbox`) on A: captures at 1440, 720 and phone width with no
+Home (`/console/`) on A: captures at 1440, 720 and phone width with no
 sideways scroll; the briefing it opens on, and the ways to a row and back; the
 live refresh while a row is aimed at and an answer is half typed (one item
 decided elsewhere and two arriving, by real posts to the console's own routes); the cases in which `a` and `x` decide nothing; then
@@ -276,9 +276,9 @@ browser.
   cookie to the others and is signed out there. The tool sets the right cookie
   for every job. A browser driven by hand needs a profile per instance, or one
   instance opened as `localhost` and another as `127.0.0.1`.
-- **A fresh instance has never been welcomed.** Every Overview, A's too, opens
+- **A fresh instance has never been welcomed.** Every Home, A's too, opens
   with the level-choice card, which pushes the rest down. That is what a new
-  installation shows. To see the Overview of a long-standing one, dismiss the
+  installation shows. To see the Home of a long-standing one, dismiss the
   card on that instance first; that is a write, and the card is then gone from
   that instance for good.
 - **The fixture moves while you watch.** Leases lapse and "minutes ago" grows,
@@ -311,7 +311,7 @@ A review that must cover them needs a daemon with `peer_auth` on, in an
 account layout of its own (`docs-src/guides/peer-auth.md`). This harness does
 not build one; say in the review what was only read in code.
 
-The sweep's 52 pages are the screens and lists, one item page of each main
+The sweep's 55 pages are the screens and lists, one item page of each main
 kind (project, plan, task, session, memory, note), the Settings sections, two
 days of the Diary fixture, and three pages each of B and E. Item pages of the
 other kinds (a lock, a held write, a proposal, a family, a lab, a trial, a board

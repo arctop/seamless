@@ -98,7 +98,7 @@ func (l level) AtLeast(name string) (bool, error) {
 }
 
 // levelState is the level in force for one request, with the facts the
-// Settings source chip and the Overview's welcome card read.
+// Settings source chip and Home's welcome card read.
 type levelState struct {
 	Level level
 	// Overridden reports a stored row setting the level (else file/env).
@@ -106,7 +106,7 @@ type levelState struct {
 	// Source says who set a stored level: store.ConsoleLevelChosen or
 	// store.ConsoleLevelSeeded ("" when not overridden).
 	Source string
-	// Welcomed reports whether the owner has seen the Overview's welcome card.
+	// Welcomed reports whether the owner has seen Home's welcome card.
 	Welcomed bool
 }
 
@@ -114,7 +114,7 @@ type levelState struct {
 // stored row layered over it. It returns no error on purpose, exactly like
 // featuresConfig: a corrupt row is logged and degrades to the base. The
 // degraded state counts as welcomed -- a row exists, so this is not a fresh
-// installation, and re-asking on every Overview load would nag about a fault
+// installation, and re-asking on every load of Home would nag about a fault
 // the owner cannot see; choosing a level in Settings rewrites the row.
 func (s *Service) consoleLevel(ctx context.Context) levelState {
 	name, overridden, source, welcomed, err := store.ConsoleLevel(ctx, s.db(ctx), s.baseLevel.String())
@@ -135,15 +135,12 @@ func (s *Service) consoleLevel(ctx context.Context) levelState {
 // screenForPath finds the registry screen a console path belongs to: the one
 // whose Href is the longest path-segment prefix of it, so /console/memories/X
 // is Memories. "/console/" matches only itself -- every console path starts
-// with it, and Overview owns nothing beneath it.
+// with it -- and Home's items live at an address of their own (screen.Items).
 func screenForPath(reg []screen, path string) (screen, bool) {
 	var best screen
 	found := false
 	for _, sc := range reg {
-		match := path == sc.Href
-		if !match && sc.Href != "/console/" {
-			match = strings.HasPrefix(path, strings.TrimSuffix(sc.Href, "/")+"/")
-		}
+		match := path == sc.Href || sc.holdsItem(path)
 		if match && (!found || len(sc.Href) > len(best.Href)) {
 			best, found = sc, true
 		}
@@ -151,25 +148,35 @@ func screenForPath(reg []screen, path string) (screen, bool) {
 	return best, found
 }
 
+// holdsItem reports whether path lies below the screen's own address, or is
+// where its items live: a page of the screen that is not the screen itself.
+func (sc screen) holdsItem(path string) bool {
+	below := func(at string) bool { return strings.HasPrefix(path, strings.TrimSuffix(at, "/")+"/") }
+	if sc.Items != "" {
+		return path == sc.Items || below(sc.Items)
+	}
+	return sc.Href != homePath && below(sc.Href)
+}
+
 // redirectAfterLevelChange decides where a level change lands, as the 303
 // target with its notice. When the new level shows the return path's screen --
 // or the path belongs to no level-gated screen at all (an event page) -- the
 // owner goes back where they were; switching UP always does. When the new level
 // hides it, standing on a bannered page would be a strange welcome to a level
-// just chosen, so the owner lands on the Overview with a note naming what left
-// the sidebar. A Settings section the new level hides lands on Experience
+// just chosen, so the owner lands on Home with a note naming what left the
+// sidebar. A Settings section the new level hides lands on Experience
 // instead, where the switch was most likely made. returnPath passes the login
 // open-redirect guard first.
 func redirectAfterLevelChange(reg []screen, newLevel level, returnPath string) string {
 	switched := "Switched to " + newLevel.Label() + "."
 	target, err := url.Parse(safeNext(returnPath))
 	if err != nil {
-		target = &url.URL{Path: "/console/"}
+		target = &url.URL{Path: homePath}
 	}
 	if sc, ok := screenForPath(reg, target.Path); ok && newLevel < sc.Min {
-		target = &url.URL{Path: "/console/"}
+		target = &url.URL{Path: homePath}
 		switched += " " + sc.Label + " is not in the " + newLevel.Label() +
-			" sidebar, so you are back on the Overview."
+			" sidebar, so you are back on Home."
 	} else if ok && sc.ID == "settings" {
 		if sec, found := settingsSectionByID(target.Query().Get("s")); found && newLevel < sec.Min {
 			target = &url.URL{Path: "/console/settings", RawQuery: "s=" + defaultSettingsSection}
@@ -193,7 +200,7 @@ func redirectAfterLevelReset(reg []screen, before, after level, returnPath strin
 	}
 	target, err := url.Parse(safeNext(returnPath))
 	if err != nil {
-		target = &url.URL{Path: "/console/"}
+		target = &url.URL{Path: homePath}
 	}
 	return withNotice(target, "Staying on "+after.Label()+". The level follows the config file again.")
 }
@@ -209,8 +216,8 @@ func withNotice(target *url.URL, notice string) string {
 	return target.RequestURI()
 }
 
-// levelCard is one level as the Experience section and the Overview's welcome
-// card offer it: the pitch, and what the level shows beyond the one below it.
+// levelCard is one level as the Experience section and Home's welcome card
+// offer it: the pitch, and what the level shows beyond the one below it.
 type levelCard struct {
 	Level level
 	// Line is the one-sentence pitch.
@@ -354,7 +361,7 @@ func levelSections(lvl level) []levelItem {
 }
 
 // levelAddsSurfaces names the in-page surfaces lvl adds, grouped by page:
-// "Overview: the vitals and ...".
+// "Knowledge sky: the vitals and ...".
 func levelAddsSurfaces(lvl level) []string {
 	var items []string
 	var where []string

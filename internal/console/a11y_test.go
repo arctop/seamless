@@ -242,7 +242,8 @@ func a11yDaily() []struct {
 		name, path, nav string
 		headed          []a11yHeaded
 	}{
-		{"Overview", "/console/", "/console/", []a11yHeaded{{"ov2-attn", 2, 1}, {"ov2-motion", 2, 1}, {"ov2-panel", 2, 3}}},
+		{"Home", homePath, homePath, []a11yHeaded{{"rail-group", 2, 3}, {"home-sheet", 2, 1}}},
+		{"the Knowledge sky", skyPath, skyPath, []a11yHeaded{{"ov2-panel", 2, 3}}},
 		{"Plans", "/console/plans", "/console/plans", []a11yHeaded{{"plan-group", 2, 1}, {"plan-card", 3, 1}}},
 		{"Tasks", "/console/tasks", "/console/tasks", []a11yHeaded{{"ml-group", 2, 1}}},
 		{"a project page", "/console/projects/" + demokit.ReviewOps, "/console/projects",
@@ -680,7 +681,7 @@ func TestA11yCSS_ForcedColorsTouchAndTheDrawer(t *testing.T) {
 		require.Contains(t, floor, control, "%s has a finger's height", control)
 	}
 	require.Contains(t, floor, "{ min-height: 44px !important;")
-	require.Contains(t, touch, ".mobile-act, .side-toggle, .account-act, .keys-close, .checkin-x, .page-about > summary { min-width: 44px !important; }", "an icon button is as wide")
+	require.Contains(t, touch, ".mobile-act, .side-toggle, .account-act, .keys-close, .page-about > summary { min-width: 44px !important; }", "an icon button is as wide")
 	require.NotContains(t, touch, "px;", "no size written out but the floor itself")
 
 	// The phone drawer.
@@ -725,8 +726,8 @@ func TestA11yPageNote_SpansItsTitleBarOnAPhone(t *testing.T) {
 	require.Contains(t, a11yRule(t, css, "\n.dy-head"), "position: relative;")
 
 	_, mux := a11yConsole(t)
-	overview := a11yParse(t, getHTMLBody(t, mux, "/console/"))
-	sections := a11yOne(t, a11yOne(t, overview, "sidebar", a11yHas("id", "sidebar")), "nav in the sidebar", a11yTag("nav"))
+	home := a11yParse(t, getHTMLBody(t, mux, homePath))
+	sections := a11yOne(t, a11yOne(t, home, "sidebar", a11yHas("id", "sidebar")), "nav in the sidebar", a11yTag("nav"))
 	notes := 0
 	for _, link := range a11yAll(sections, a11yTag("a")) {
 		href, _ := a11yAttr(link, "href")

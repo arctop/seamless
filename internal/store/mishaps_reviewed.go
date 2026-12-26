@@ -2,7 +2,7 @@ package store
 
 // The mishaps-reviewed stamp (plan:console-ux-pass UX 12): the newest
 // agent-reported mishap the owner has marked reviewed on the console's
-// Mishaps screen. The Overview's mishap item counts the reports recorded
+// Mishaps screen. Home's mishap line counts the reports recorded
 // after it, so marking them reviewed clears the item until a new report
 // arrives. One settings key holding a UTC time in core.TimeFormat; no
 // migration. The stamp never moves back: marking reviewed through an older

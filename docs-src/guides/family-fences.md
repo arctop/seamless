@@ -630,8 +630,7 @@ gate and claim changes never do, so the progress lines of the agent working it
 leave it approved.
 
 The Tasks list holds proposed tasks in their own group, right after Needs
-you, and while the feature is on the Overview's **Needs you** and the Tasks
-badge count them.
+you, and while the feature is on Home and the Tasks badge count them.
 
 ## When the switch is off
 

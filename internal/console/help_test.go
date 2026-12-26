@@ -280,7 +280,7 @@ func TestHelpFind_ThePaletteNamesWhatIsHidden(t *testing.T) {
 		require.Equal(t, want.Href, got.Href, title)
 		require.NotEmpty(t, got.Line, title)
 	}
-	for _, shown := range []string{"Overview", "Memories", "Settings", "Experience", "Backups"} {
+	for _, shown := range []string{"Home", "Memories", "Settings", "Experience", "Backups"} {
 		require.Nil(t, f.place(shown), "%s is in the sidebar", shown)
 	}
 	for _, never := range []string{"Access requests", "Approvers", "Devices"} {
@@ -430,17 +430,17 @@ func TestHelpLevels_NoUnlabeledLinkIntoAHiddenScreen(t *testing.T) {
 	require.Contains(t, gardenerEmpty((&gardenerStatusView{Proposing: true, Line: []statusPiece{{Text: "dedup skipped: no embeddings"}}}).at(levelBasic), false).Link.Label, "Advanced")
 }
 
-// At Basic the Overview says in one line what agents got of the knowledge
+// At Basic the Knowledge sky says in one line what agents got of the knowledge
 // base; the numbers are the vitals' own, and a level with the vitals has no
 // line beside them.
 func TestHelpVitalsLine(t *testing.T) {
 	db, mux := newConsoleLevel(t, config.Features{}, "basic")
-	require.NotContains(t, getHTMLBody(t, mux, "/console/"), "data-vitals-line", "nothing to say of an empty knowledge base")
+	require.NotContains(t, getHTMLBody(t, mux, skyPath), "data-vitals-line", "nothing to say of an empty knowledge base")
 	helpSeed(t, db)
-	page := getHTMLBody(t, mux, "/console/")
+	page := getHTMLBody(t, mux, skyPath)
 	require.Contains(t, page, "<span>1 of 2 memories reached an agent in the last 24 hours. 1 of 2 sessions got at least one.</span>")
 	setLevel(t, db, "standard")
-	page = getHTMLBody(t, mux, "/console/")
+	page = getHTMLBody(t, mux, skyPath)
 	require.NotContains(t, page, "data-vitals-line")
 	require.Contains(t, page, "1 of 2 active memories reached an agent", "the vitals say the same number")
 

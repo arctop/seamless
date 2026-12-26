@@ -107,7 +107,7 @@ var attentionJS []byte
 // layout so it can supply the "content" (and optional "scripts") blocks. Pages
 // are added here as their handlers land, phase by phase.
 var pageNames = []string{
-	"login", "overview", "now", "search", "interactions", "projects", "projectdetail", "context", "sessions", "session",
+	"login", "sky", "now", "search", "interactions", "projects", "projectdetail", "context", "sessions", "session",
 	"memories", "notes", "retrieval", "tasks", "plans", "labs", "trials", "gardener", "settings", "event", "error",
 	"feature_off", "held", "approvers", "access", "access_one", "unlock", "lock", "system", "privacy", "diary",
 	"mishaps",
@@ -385,7 +385,6 @@ var funcs = template.FuncMap{
 	"digits":         groupDigits,
 	"kindLegend":     kindLegend,
 	"kindBars":       kindBars,
-	"kindBar":        kindBar,
 	"sparkLine":      sparkLine,
 	"ptlTrack":       ptlTrack,
 	"areaChart":      areaChart,
@@ -683,7 +682,7 @@ func parseTemplates() (pages, fragments map[string]*template.Template, err error
 		}
 		// The task blocks (task_shared.html): the tasks page's own, and the
 		// id chip and the gate's question every page that lists tasks draws.
-		if name == "tasks" || name == "projectdetail" || name == "plans" || name == "now" || name == "overview" || name == "inbox" {
+		if name == "tasks" || name == "projectdetail" || name == "plans" || name == "now" || name == "inbox" {
 			files = append(files, "templates/task_shared.html")
 		}
 		// A scope warrant's renewal chain, beside the warrant's page
@@ -707,6 +706,10 @@ func parseTemplates() (pages, fragments map[string]*template.Template, err error
 		// The shared parts of Settings and the lock screens (kit_shared.html:
 		// the source chip, the steps list), beside every page.
 		files = append(files, "templates/kit_shared.html")
+		// What Home draws around its queue (home_frame.go).
+		if name == "inbox" {
+			files = append(files, "templates/home_shared.html")
+		}
 		// The vitals in one line (help_vitals.go), beside every page.
 		files = append(files, "templates/vitals_shared.html")
 		// The shared empty state (empty_shared.html, kit.go's emptyState),
@@ -894,7 +897,7 @@ type errorData struct {
 
 // errorDestinations are the screens the styled error page offers, in order,
 // by id: the places a lost reader most often means.
-var errorDestinations = []string{"overview", "memories", "sessions", "projects", "notes"}
+var errorDestinations = []string{homeScreenID, "memories", "sessions", "projects", "notes"}
 
 // errorLinks picks up to four destinations the level offers, so a Basic owner
 // is never sent to a screen their sidebar does not have.

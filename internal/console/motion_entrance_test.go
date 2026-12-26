@@ -31,7 +31,7 @@ var motionOnEvent = map[string]string{
 	".ix-row.ix-located":                                     "the owner located a row",
 	".ix-row.ix-located > summary":                           "the owner located a row",
 	".step.flash > .step-row, .step:target > .step-row":      "the owner jumped to a step",
-	".ov2-evt.mom-glint.live-in":                             "a moment arrived over the live stream",
+	".now-evt.mom-glint.live-in":                             "a moment arrived over the live stream",
 	".rail-item.mom-settle.live-in":                          "a plan shipped while the page was open",
 	".now-moment.new":                                        "a moment arrived over the live stream",
 	".now-confetti i":                                        "a record fell while the page was open",
@@ -195,23 +195,22 @@ func TestMotionEntrance_NothingWaitsOrFades(t *testing.T) {
 		}
 	}
 	require.Len(t, rules, 1, "one rule moves the page, so no block has a delay of its own")
-	require.Equal(t, ".reveal .main > div > :nth-child(n+2):not(a, button, .ov2-attn, .plan-board, .tl-list)", rules[0].selector)
+	require.Equal(t, ".reveal .main > div > :nth-child(n+2):not(a, button, .plan-board, .tl-list)", rules[0].selector)
 	require.Equal(t, "animation: settle-in var(--dur-med) var(--ease-out);", strings.TrimSpace(rules[0].body))
 	props := regexp.MustCompile(`([\w-]+)\s*:`).FindAllStringSubmatch(keyframesBody(t, "settle-in"), -1)
 	require.Len(t, props, 1)
 	require.Equal(t, "transform", props[0][1], "the entrance never fades a word")
 
-	// The three blocks the rule leaves alone are the pages' own.
+	// The blocks the rule leaves alone are the pages' own.
 	for name, block := range map[string]string{
-		"overview.html": `<section class="ov2-attn" id="needs"`,
-		"plans.html":    `class="plan-board"`,
-		"tasks.html":    `class="ml-list tl-list"`,
+		"plans.html": `class="plan-board"`,
+		"tasks.html": `class="ml-list tl-list"`,
 	} {
 		require.Contains(t, lvTemplate(t, name), block, "what waits on the owner on %s", name)
 	}
-	// The check-in line is on every Overview: it is there, it does not arrive.
+	// The sign-in page is there, it does not arrive.
 	for _, r := range cssRules(t) {
-		if strings.HasPrefix(r.selector, ".checkin") || strings.HasPrefix(r.selector, ".login-") {
+		if strings.HasPrefix(r.selector, ".login-") {
 			require.NotContains(t, r.body, "animation", "%s", r.selector)
 		}
 	}
@@ -222,7 +221,7 @@ func TestMotionEntrance_NothingWaitsOrFades(t *testing.T) {
 	require.Contains(t, lvBody(t, shell, "function countUp() {"), "Math.min(1, (t - t0) / 200)")
 	counted := regexp.MustCompile(`var COUNTED = '([^']+)';`).FindStringSubmatch(shell)
 	require.NotNil(t, counted)
-	for _, title := range []string{"mv2-count", "h1", "ov2-attn"} {
+	for _, title := range []string{"mv2-count", "h1"} {
 		require.NotContains(t, counted[1], title)
 	}
 }

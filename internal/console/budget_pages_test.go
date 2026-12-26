@@ -34,7 +34,7 @@ import (
 //   - scale (BUDGET_FIXTURE=scale, run by hand): the same fixture grown to the
 //     owner's size, `demoseed -review -scale`: about 1,500 memories, 700 notes
 //     and 55 projects. It is the one whose numbers the owner feels (the
-//     Overview at 737 KB and 4,958 elements), and it takes about forty seconds
+//     first screen once sent 737 KB and 4,958 elements), and it takes about forty seconds
 //     to seed, more under the race detector, which is why the suite does not
 //     run it. Run it when a step claims a win at scale, and before a release:
 //
@@ -147,7 +147,7 @@ func budgetElements(page string) int {
 	}
 }
 
-// What a screen sends for a first response. The Overview sent 737 KB and
+// What a screen sends for a first response. The first screen sent 737 KB and
 // 4,958 elements at the owner's scale, and Mishaps went from 65 KB to 276 KB
 // in 56 commits, with nothing to say so. Each screen's bytes and elements are
 // recorded in budgetPages and held there: a page may not grow past its record

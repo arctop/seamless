@@ -126,7 +126,7 @@ func (s *Service) eventDetail(w http.ResponseWriter, r *http.Request) {
 	data.Headline = eventHeadline(ev, data.Event.Summary, subjects)
 	data.Fields = scalarFields(ev.Payload, eventBodyPayloadKeys(ev.Kind)...)
 
-	// No Active nav key: the event detail is a leaf reached from Overview/
+	// No Active nav key: the event detail is a leaf reached from Now or
 	// Interactions via the crumb, so highlighting a nav item would mislead.
 	s.renderDetail(w, r, "event", pageData{Title: data.Headline, Data: data})
 }
@@ -597,13 +597,13 @@ func eventEyebrow(kind core.EventKind) string {
 }
 
 // eventReturnLink sends interaction events back to the trace they came from and
-// durable domain events back to the overview activity ledger. Recall twins are
-// hidden from Interactions, so their honest parent remains Overview.
+// durable domain events back to Now, whose wire lists them. Recall twins are
+// hidden from Interactions, so their honest parent is Now too.
 func eventReturnLink(ev core.Event) (href, label string) {
 	if isInteraction(ev) && !skipInteraction(ev) {
 		return "/console/interactions", "Interactions"
 	}
-	return "/console/", "Overview"
+	return "/console/now", "Now"
 }
 
 // eventSurfacesMemories reports whether an event's item ids point at memories in

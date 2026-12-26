@@ -176,7 +176,7 @@ func TestLayoutWedges_HoldWhileAScopeGainsAMemory(t *testing.T) {
 // skyVersion is the chart version a page's sky panel names.
 func skyVersion(t *testing.T, body string) string {
 	t.Helper()
-	m := regexp.MustCompile(`id="sky" aria-label="Knowledge sky" data-live-v="([0-9a-f]{16})"`).FindStringSubmatch(body)
+	m := regexp.MustCompile(`id="sky" aria-label="Every memory" data-live-v="([0-9a-f]{16})"`).FindStringSubmatch(body)
 	require.NotNil(t, m, "the page has a sky panel naming its chart")
 	return m[1]
 }
@@ -195,11 +195,11 @@ func liveGet(t *testing.T, mux *http.ServeMux, path, held string) *httptest.Resp
 	return rr
 }
 
-// The Overview's live refresh carries the sky only as far as it changed since
+// A live refresh of the sky's page carries the chart only as far as it changed since
 // the chart the page holds: a keep stub when nothing did, the one changed star
 // when a memory surfaced again. A version the daemon never drew, or one sent
 // outside the console's own fetches, gets the whole panel.
-func TestOverview_LiveRefreshSendsOnlyWhatChanged(t *testing.T) {
+func TestSkyPage_LiveRefreshSendsOnlyWhatChanged(t *testing.T) {
 	db, mgr, mux := newConsoleWithFiles(t)
 	ctx := context.Background()
 	rec := events.NewRecorder(db)
@@ -213,19 +213,19 @@ func TestOverview_LiveRefreshSendsOnlyWhatChanged(t *testing.T) {
 	}
 	surface(ids[3])
 
-	page := getPeek(t, mux, "/console/")
+	page := getPeek(t, mux, skyPath+"?part=chart") // as sky.js asks for it
 	require.Equal(t, http.StatusOK, page.Code)
 	held := skyVersion(t, page.Body.String())
 	require.Equal(t, 12, strings.Count(page.Body.String(), `<g id="s-`))
 
-	quiet := liveGet(t, mux, "/console/", held)
+	quiet := liveGet(t, mux, skyPath, held)
 	require.Equal(t, "no-store", quiet.Header().Get("Cache-Control"))
 	body := quiet.Body.String()
 	require.Contains(t, body, `<section class="ov2-panel sky-panel" id="sky" data-live-keep data-live-base="`+held+`"></section>`)
 	require.NotContains(t, body, `<g id="s-`)
 
 	surface(ids[3]) // the same memory again: still in the day ring
-	changed := liveGet(t, mux, "/console/", held).Body.String()
+	changed := liveGet(t, mux, skyPath, held).Body.String()
 	require.Contains(t, changed, `data-live-base="`+held+`"`)
 	require.Contains(t, changed, `<g class="sky-stars" id="sky-stars" data-live-patch>`)
 	require.Equal(t, 1, strings.Count(changed, `<g id="s-`))
@@ -233,11 +233,11 @@ func TestOverview_LiveRefreshSendsOnlyWhatChanged(t *testing.T) {
 	require.Contains(t, changed, `<div class="sky-summary" id="sky-summary" data-live-keep></div>`)
 	require.NotEqual(t, held, skyVersion(t, changed))
 
-	unknown := liveGet(t, mux, "/console/", "0000000000000000").Body.String()
+	unknown := liveGet(t, mux, skyPath, "0000000000000000").Body.String()
 	require.NotContains(t, unknown, "data-live-base")
 	require.Equal(t, 12, strings.Count(unknown, `<g id="s-`))
 
-	req := httptest.NewRequest(http.MethodGet, "/console/", nil)
+	req := httptest.NewRequest(http.MethodGet, skyPath+"?chart=1", nil)
 	req.Header.Set("Authorization", "Bearer "+testKey)
 	req.Header.Set(skyHeader, held)
 	plain := do(mux, req).Body.String()
@@ -250,7 +250,7 @@ func TestOverview_LiveRefreshSendsOnlyWhatChanged(t *testing.T) {
 // a later navigation could take for the page.
 func TestRender_PatchRequestsGetOnlyWhatTheMorphReads(t *testing.T) {
 	_, mux := newConsole(t)
-	for _, path := range []string{"/console/", "/console/memories", "/console/sessions", "/console/settings"} {
+	for _, path := range []string{homePath, skyPath, "/console/memories", "/console/sessions", "/console/settings"} {
 		full := getPeek(t, mux, path)
 		require.Equal(t, http.StatusOK, full.Code)
 		require.Contains(t, full.Body.String(), `<script src="`+staticLink(t, "navigation.js")+`"></script>`)
@@ -267,7 +267,7 @@ func TestRender_PatchRequestsGetOnlyWhatTheMorphReads(t *testing.T) {
 			for _, part := range []string{`<title>`, `<aside class="sidebar">`, `<nav class="nav"`, `<span class="account-copy">`, `<main class="main" id="main"`} {
 				require.Contains(t, body, part, "%s %s: patchPage reads %s", path, header, part)
 			}
-			for _, chrome := range []string{`/console/static/console.css`, `<script src="/console/static/navigation.js`, `<script src="/console/static/page-layout.js`, `id="cmdk"`, `id="live-pill"`, `class="mobile-bar"`} {
+			for _, chrome := range []string{`href="` + staticLink(t, "console.css") + `"`, `<script src="/console/static/navigation.js`, `<script src="/console/static/page-layout.js`, `id="cmdk"`, `id="live-pill"`, `class="mobile-bar"`} {
 				require.NotContains(t, body, chrome, "%s %s: a patch carries no %s", path, header, chrome)
 			}
 		}

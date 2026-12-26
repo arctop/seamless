@@ -179,7 +179,7 @@ func TestPnOnTheReviewFixture(t *testing.T) {
 // is UX 28's, walked by its own tests), and the screens that left the split.
 var pnWalkPages = []string{
 	"/console/projects/example-ops?tab=tasks", // a project's Plans & tasks tab, its plan cards
-	"/console/",             // the Overview
+	"/console/",             // Home
 	"/console/plans",        // the Plans board's plan cards
 	"/console/search?q=ops", // Search
 	"/console/sessions",     // Sessions
@@ -229,7 +229,7 @@ func pnDoneWalk(t *testing.T, mux *http.ServeMux) {
 // panel's header (a plan's link names it instead).
 func pnEveryFragmentFits(t *testing.T, mux *http.ServeMux) {
 	found := map[string]string{}
-	for _, page := range append(slices.Clone(pnWalkPages), "/console/trials") {
+	for _, page := range append(slices.Clone(pnWalkPages), "/console/now", "/console/trials") {
 		for _, href := range pnRead(t, pnGet(t, mux, page)) {
 			if k := pnKind(href); found[k] == "" {
 				found[k] = href

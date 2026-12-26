@@ -144,8 +144,8 @@ children, or a shared slug that is the name of a fenced family.
 `usage_summary` reports what the store actually contains and what retrieval has
 been doing: memory counts, retrieval statistics including the highest-utility
 memories by decayed demand, events by kind. It answers "is
-this thing working, and on how much?" - the same question the console's Overview
-answers, for an agent that cannot open a browser.
+this thing working, and on how much?" - the same question the console's Knowledge
+sky answers, for an agent that cannot open a browser.
 
 ## favorite_set
 

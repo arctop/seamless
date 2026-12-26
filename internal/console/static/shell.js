@@ -513,7 +513,8 @@
   var ROUTES = [
     [/^retrieval\./, '/console/retrieval', 'flow'],
     [/^(memory\.written|note\.written|trial\.recorded)$/, null, 'ok'],
-    [/^(agent\.mishap|hook\.error)$/, '/console/', 'danger'],
+    [/^agent\.mishap$/, '/console/mishaps', 'danger'],
+    [/^hook\.error$/, '/console/now', 'danger'],
     [/^memory\./, '/console/memories', 'brand'],
     [/^note\./, '/console/notes', 'brand'],
     [/^session\./, '/console/sessions', 'brand'],
@@ -611,7 +612,7 @@
   // --activity: events decay with a ~20s half-life; the rate maps onto 0..1
   // so a steady trickle glows faintly and a burst lights the sky. It lives on
   // :root, where every write restyles the whole document (~16 ms on a full
-  // Overview), so the level is quantised to twentieths and written only when
+  // page), so the level is quantised to twentieths and written only when
   // it changes: a few writes as each event settles, not one every 3 seconds.
   // The consumers' opacity transitions smooth the steps.
   var rate = 0, rateAt = Date.now(), level = '0.00';
@@ -669,73 +670,6 @@
   }
   revealActiveTabs();
   document.addEventListener('seam:content-updated', revealActiveTabs);
-
-  /* ---- Check-in: "since you caught up" -------------------------------------- */
-
-  // The stamp is the server's: when the owner last pressed Caught up, one for
-  // every browser (since.go). The Overview names it in data-since and draws
-  // the lead and the button; this fills the counts for it into the body,
-  // which is the client's (data-live-skip). The body remembers which stamp
-  // its counts answer and when they were read, so a morph that brings a new
-  // stamp, or a live refresh a while after, reads them again.
-  var CHECKIN_AGE = 30 * 1000;
-  function windowFor(ms) {
-    var h = ms / 3600000;
-    return h <= 24 ? '24h' : h <= 168 ? '7d' : h <= 720 ? '30d' : 'all';
-  }
-  function chip(n, one, many, href) {
-    var tag = document.createElement(href ? 'a' : 'span');
-    tag.className = 'checkin-chip';
-    if (href) tag.href = href;
-    var strong = document.createElement('strong');
-    strong.textContent = n;
-    tag.appendChild(strong);
-    tag.appendChild(document.createTextNode(' ' + (n === 1 ? one : many)));
-    return tag;
-  }
-  function renderCheckin(box, body, d, away) {
-    body.textContent = '';
-    var w = windowFor(away);
-    // A count links its screen only where this level's sidebar shows it: the
-    // page names those screens in data-checkin-offer (a page drawn before it
-    // carried the list links every count, as it always did).
-    var offer = box.getAttribute('data-checkin-offer');
-    var keys = offer === null ? null : offer.split(' ');
-    function offered(key) { return keys === null || keys.indexOf(key) >= 0; }
-    var items = [
-      [d.memoriesWritten, 'memory written', 'memories written', '/console/memories?sort=recent', 'memories'],
-      [d.sessions, 'session started', 'sessions started', '/console/sessions?w=' + w, 'sessions'],
-      [d.tasksClosed, 'task closed', 'tasks closed', '/console/tasks', 'tasks'],
-      [d.notesWritten, 'note written', 'notes written', '/console/notes', 'notes'],
-      [d.proposals, 'proposal to review', 'proposals to review', '/console/gardener', 'gardener'],
-      [d.mishaps, 'mishap reported', 'mishaps reported', '/console/mishaps', 'mishaps']
-    ].filter(function (it) { return it[0] > 0; });
-    if (!items.length) {
-      var quiet = document.createElement('span');
-      quiet.className = 'checkin-lead';
-      quiet.textContent = 'nothing new was recorded.';
-      body.appendChild(quiet);
-    } else {
-      items.forEach(function (it) { body.appendChild(chip(it[0], it[1], it[2], offered(it[4]) ? it[3] : '')); });
-    }
-  }
-  function checkin() {
-    var box = document.getElementById('checkin');
-    var body = box && box.querySelector('.checkin-body');
-    if (!body) return;
-    var since = box.getAttribute('data-since');
-    if (!since) { body.textContent = ''; body.removeAttribute('data-for'); return; }
-    var now = Date.now();
-    if (body.getAttribute('data-for') === since && now - (body.seamRead || 0) < CHECKIN_AGE) return;
-    body.setAttribute('data-for', since);
-    body.seamRead = now;
-    fetch('/console/since', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (d) { if (d && d.since && body.getAttribute('data-for') === since) renderCheckin(box, body, d, now - parseInt(since, 10)); })
-      .catch(function () {});
-  }
-  document.addEventListener('seam:content-updated', checkin);
-  checkin();
 
   /* ---- Recents for the palette --------------------------------------------- */
 

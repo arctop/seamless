@@ -428,7 +428,7 @@ func levelReturn(r *http.Request) *url.URL {
 	}
 	u, err := url.Parse(safeNext(raw))
 	if err != nil {
-		return &url.URL{Path: "/console/"}
+		return &url.URL{Path: homePath}
 	}
 	return u
 }

@@ -178,7 +178,7 @@ func TestLogin_CorrectKeySetsCookieAndGrantsAccess(t *testing.T) {
 	req2.AddCookie(cookie)
 	rr2 := do(mux, req2)
 	require.Equal(t, http.StatusOK, rr2.Code)
-	require.Contains(t, rr2.Body.String(), "Overview")
+	require.Contains(t, rr2.Body.String(), "<title>Home")
 }
 
 func TestLogout_ClearsCookie(t *testing.T) {
@@ -282,7 +282,7 @@ func TestGetNavCounts_EmptyDB(t *testing.T) {
 	require.Equal(t, store.NavCounts{}, n)
 }
 
-func TestOverview_CoverageInPayload(t *testing.T) {
+func TestSky_CoverageInPayload(t *testing.T) {
 	db, mux := newConsole(t)
 	ctx := context.Background()
 	now := time.Now().UTC()
@@ -297,8 +297,8 @@ func TestOverview_CoverageInPayload(t *testing.T) {
 		CreatedAt: now, UpdatedAt: now,
 	}))
 
-	var data overviewData
-	getJSON(t, mux, "/console/?w=all&format=json", &data)
+	var data skyPageData
+	getJSON(t, mux, "/console/sky?w=all&format=json", &data)
 
 	require.Equal(t, 1, data.Covered)
 	require.Equal(t, 2, data.CovTotal)
@@ -317,10 +317,10 @@ func TestOverview_CoverageInPayload(t *testing.T) {
 	require.Equal(t, 1, today.Covered)
 }
 
-func TestOverview_CoverageTrendEmptyWhenNoSessions(t *testing.T) {
+func TestSky_CoverageTrendEmptyWhenNoSessions(t *testing.T) {
 	_, mux := newConsole(t)
-	var data overviewData
-	getJSON(t, mux, "/console/?format=json", &data)
+	var data skyPageData
+	getJSON(t, mux, "/console/sky?format=json", &data)
 	require.Nil(t, data.CoverageTrend)
 }
 
@@ -380,7 +380,7 @@ func TestSidebarNamesTheServerHost(t *testing.T) {
 	require.NotContains(t, svc.host, "server ")
 }
 
-// The Overview's session counts are one set: the header counts the sessions
+// The Knowledge sky's session counts are one set: the header counts the sessions
 // updated in the window exactly as the Sessions screen's view does (and links
 // there), Sessions reached is a part of that set ("of 3 sessions in this
 // window", not an all-time "of N recorded"), and Knowledge continuity says
@@ -388,7 +388,7 @@ func TestSidebarNamesTheServerHost(t *testing.T) {
 // sessions observed" (started) beside "26 reached ... of 3973 recorded". It
 // never calls the window's sessions active: that word, like live, is the
 // idle threshold's alone ("63 sessions active" once stood beside 7 live).
-func TestOverview_SessionCountsAreOneSet(t *testing.T) {
+func TestSky_SessionCountsAreOneSet(t *testing.T) {
 	db, mux := newConsole(t)
 	ctx := context.Background()
 	now := time.Now().UTC()
@@ -402,15 +402,15 @@ func TestOverview_SessionCountsAreOneSet(t *testing.T) {
 		require.NoError(t, store.CreateSession(ctx, db, s))
 	}
 
-	var data overviewData
-	getJSON(t, mux, "/console/?w=24h&format=json", &data)
+	var data skyPageData
+	getJSON(t, mux, "/console/sky?w=24h&format=json", &data)
 	require.Equal(t, 3, data.SessInWindow, "updated in the window, as Sessions counts its view")
 	require.Equal(t, 2, data.CovTotal, "continuity counts the sessions started in the window")
 	var list sessionsData
 	getJSON(t, mux, "/console/sessions?w=24h&format=json", &list)
 	require.Len(t, list.Sessions, data.SessInWindow, "the header equals the Sessions screen it links to")
 
-	body := getHTMLBody(t, mux, "/console/?w=24h")
+	body := getHTMLBody(t, mux, "/console/sky?w=24h")
 	require.Contains(t, body, `<a class="ov2-observed" href="/console/sessions?w=24h"`)
 	require.Contains(t, body, "<strong>3</strong>sessions</a>")
 	require.NotContains(t, body, "sessions active", "all three ended: none is active")
@@ -418,6 +418,6 @@ func TestOverview_SessionCountsAreOneSet(t *testing.T) {
 	require.NotContains(t, body, "recorded</p>")
 
 	data.SessionsReached, data.SessInWindow = 2, 3
-	vitals := overviewVitals(data, store.RetrievalReport{}, nil, store.WindowVitals{}, false, store.RetrievalWindow{Key: "24h"})
+	vitals := skyVitals(data, store.RetrievalReport{}, nil, store.WindowVitals{}, false, store.RetrievalWindow{Key: "24h"})
 	require.Equal(t, "of 3 sessions in this window got at least one memory", vitals[3].Sub)
 }

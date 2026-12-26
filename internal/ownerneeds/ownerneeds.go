@@ -1,5 +1,5 @@
 // Package ownerneeds says what waits on the owner, once for every surface
-// that counts it: the console's sidebar badges and Overview (needs.go,
+// that counts it: the console's sidebar badges and Home (needs.go,
 // navCounts), the badge frame its pages take from the event stream (sse.go),
 // and the NEEDS YOU line of the owner's own briefings (internal/retrieve).
 //

@@ -1,5 +1,6 @@
-/* The knowledge sky (Overview): search, filters, focus, selection, and the
-   live layer over the star chart the server draws (constellation.go).
+/* The Knowledge sky's page: search, filters, focus, selection, and the live
+   layer over the star chart the server draws (constellation.go), which this
+   script asks for when the owner comes near it.
 
    The server owns the picture and every number. This script owns presentation
    state only -- what is searched, filtered, focused, hovered, or selected --
@@ -10,6 +11,14 @@
    panel's data-live-skip containers. After every morph, collect() re-reads the
    stars and everything is re-derived from the state, so a star that moved
    keeps its reticle and a newly written one joins an active search.
+
+   The page arrives with the panel's frame and no chart (sky_page.go): the
+   search and the readout work from the start, on no star yet. arm() asks for
+   the chart once the page has painted and the panel comes near the viewport,
+   a search or a filter asks at once, and a folded sky never asks. What was
+   typed or chosen meanwhile applies when the chart lands, because everything
+   is derived from the state. From then on a refresh carries only what changed
+   (navigation.js, held views).
 
    Every lookup starts from document.getElementById('sky'): the morph can
    replace nodes, and the panel itself appears only once a memory exists. */
@@ -51,6 +60,82 @@
   function sky() { return document.getElementById('sky'); }
   function part(sel) { var r = sky(); return r ? r.querySelector(sel) : null; }
   function calm() { return !!(reduce && reduce.matches); }
+
+  /* ---- The fold ----------------------------------------------------------- */
+
+  /* The sky folds per browser. The fold is an attribute on the root, set
+     before paint by page-head.js, so the live morph (which only touches
+     .main) never undoes it; the button's aria-expanded is re-read from it
+     after every morph. */
+  var FOLD = 'seamless-sky';
+  var page = document.documentElement;
+  function folded() { return page.getAttribute('data-sky') === 'folded'; }
+  function syncFold() {
+    document.querySelectorAll('[data-sky-fold]').forEach(function (b) {
+      b.setAttribute('aria-expanded', folded() ? 'false' : 'true');
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-sky-fold]');
+    if (!b) return;
+    var fold = !folded();
+    if (fold) page.setAttribute('data-sky', 'folded');
+    else page.removeAttribute('data-sky');
+    try { localStorage.setItem(FOLD, fold ? 'folded' : 'open'); } catch (err) {}
+    syncFold();
+    arm();
+    if (!fold) window.dispatchEvent(new Event('resize'));
+  });
+
+  /* ---- Asking for the chart ----------------------------------------------- */
+
+  var NEAR = '400px 0px';  // how far below the viewport the panel counts as near
+  var asking = false;      // the chart is on its way
+  var failed = false;      // the last ask failed: only the owner asks again
+  var nearing = null;      // watches the chart's place until it comes near
+
+  // waiting is the chart's place while no chart is in it.
+  function waiting() { return document.getElementById('sky-wait'); }
+
+  function arm() {
+    if (nearing) { nearing.disconnect(); nearing = null; }
+    var place = waiting();
+    if (!place || asking || failed || folded()) return;
+    if (!window.IntersectionObserver) { ask(); return; }
+    nearing = new IntersectionObserver(function (entries) {
+      if (entries[entries.length - 1].isIntersecting) ask();
+    }, { rootMargin: NEAR });
+    nearing.observe(place);
+  }
+
+  function ask() {
+    if (asking || !waiting() || folded()) return;
+    asking = true;
+    failed = false;
+    if (nearing) { nearing.disconnect(); nearing = null; }
+    fetch('/console/sky?part=chart', { credentials: 'same-origin', headers: { Accept: 'text/html' } })
+      .then(function (r) {
+        if (!r.ok || r.redirected) throw new Error('http ' + r.status);
+        return r.text();
+      })
+      .then(function (html) {
+        var fresh = new DOMParser().parseFromString(html, 'text/html').getElementById('sky');
+        if (!fresh || !fresh.querySelector('.sky-svg')) throw new Error('no chart');
+        // A refresh may have brought the chart meanwhile: that one is newer.
+        if (waiting()) {
+          window.SeamConsole.morph(sky(), fresh);
+          // It is what the owner came for, not something that just happened.
+          sky().querySelectorAll('.live-in').forEach(function (el) { el.classList.remove('live-in'); });
+        }
+      })
+      .catch(function () { failed = true; })
+      .then(function () {
+        asking = false;
+        var place = waiting();
+        if (place) place.classList.toggle('is-failed', failed);
+        refresh(true);
+      });
+  }
 
   /* ---- Reading the chart ---------------------------------------------- */
 
@@ -469,8 +554,12 @@
     var wrap = node('section', 'sky-results');
     var head = node('div', 'sky-results-head');
     var n = node('span', 'sky-results-n');
-    n.appendChild(node('strong', null, count(listed.length)));
-    n.appendChild(document.createTextNode(' of ' + count(stars.length)));
+    var wait = waiting();
+    if (wait) n.appendChild(document.createTextNode(failed ? 'No chart' : 'Drawing the sky'));
+    else {
+      n.appendChild(node('strong', null, count(listed.length)));
+      n.appendChild(document.createTextNode(' of ' + count(stars.length)));
+    }
     head.appendChild(n);
     if (state.scope !== null) head.appendChild(chip(scopeName(state.scope), 'scope'));
     if (state.band >= 0) head.appendChild(chip(bandLabel(state.band), 'band'));
@@ -492,6 +581,12 @@
       wrap.appendChild(go);
     }
 
+    if (wait) {
+      wrap.appendChild(node('p', 'sky-results-empty', failed
+        ? 'The sky did not load, so there is nothing to search yet. Choose Draw the sky to try again.'
+        : 'What matches is listed here as soon as the sky is drawn.'));
+      return wrap;
+    }
     if (!listed.length) {
       wrap.appendChild(node('p', 'sky-results-empty', 'Nothing in the sky matches. Try fewer words or another filter.'));
       return wrap;
@@ -603,7 +698,12 @@
     if (h) showTip(h);
   }
 
-  function commit() { cursor = -1; render(true); }
+  // A search or a filter needs the stars, wherever the panel stands.
+  function commit() {
+    cursor = -1;
+    if (filtering(state) && !failed) ask();
+    render(true);
+  }
 
   function choose(id) {
     state.sel = id && byId[id] ? id : null;
@@ -617,6 +717,14 @@
   document.addEventListener('click', function (e) {
     var t = e.target;
     if (!t || !t.closest || !t.closest('#sky')) return;
+
+    if (t.closest('[data-sky-load]')) {
+      if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+      e.preventDefault(); // the link is the way without this script
+      ask();
+      render(true);
+      return;
+    }
 
     if (t.closest('.sky-svg')) {
       var p = toUser(e.clientX, e.clientY);
@@ -762,7 +870,7 @@
   // Escape lets go of a selected star -- after the shell has had its turn, so
   // closing an open sheet or drawer does not also drop the selection.
   window.SeamKeys.register({
-    key: 'Escape', group: 'Overview', label: 'Let go of the selected star', palette: false,
+    key: 'Escape', group: 'Knowledge sky', label: 'Let go of the selected star', palette: false,
     page: function () { return !!sky(); },
     when: function () {
       var t = document.activeElement;
@@ -841,6 +949,13 @@
     syncScopesMore();
   }
 
-  document.addEventListener('seam:content-updated', function () { refresh(false); });
+  document.addEventListener('seam:content-updated', function () {
+    syncFold();
+    refresh(false);
+    arm();
+  });
+  syncFold();
   refresh(true);
+  // After the first paint: the numbers are what the page is wanted for first.
+  requestAnimationFrame(function () { setTimeout(arm, 0); });
 })();

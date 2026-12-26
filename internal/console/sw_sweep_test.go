@@ -71,13 +71,13 @@ func TestSwFeatureSwitchSaysWhatOffDoes(t *testing.T) {
 	require.Equal(t, "Turning this off hides nothing on its own.", featureWhenOff(features.Feature{}))
 }
 
-// Item 9: Settings says project and Overview where it said scope, workspace
-// and Home, and the backups list points up at the form that sits above it.
-func TestSwSettingsSaysProjectAndOverview(t *testing.T) {
+// Item 9: Settings says project where it said scope and workspace, and Home
+// for the first screen (plan:console-next I5), and the backups list points up at the form that sits above it.
+func TestSwSettingsSaysProjectAndHome(t *testing.T) {
 	_, mux := newConsole(t)
 	updates := getHTMLBody(t, mux, "/console/settings?s=updates")
-	require.Contains(t, updates, "tells you: here, on the Overview, and in your agents’ briefings.")
-	require.NotContains(t, updates, "on Home")
+	require.Contains(t, updates, "tells you: here, on Home, and in your agents’ briefings.")
+	require.NotContains(t, updates, "Overview")
 
 	ws := getHTMLBody(t, mux, "/console/settings?s=workspaces")
 	ws = ws[strings.Index(ws, `id="workspace-registry"`):]

@@ -5,13 +5,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="seamless-build" content="<hash:8>">
-<title>Overview &middot; Seamless</title>
+<title>Home &middot; Seamless</title>
 <link rel="icon" type="image/svg+xml" href="/console/static/favicon.svg?v=<hash:9>">
-<link rel="stylesheet" href="/console/static/console.css?v=<hash:10>">
+<link rel="stylesheet" href="/console/static/console.css?v=<hash:10>"><link rel="stylesheet" href="/console/static/screen-home.css?v=<hash:11>">
 
-<link rel="preload" href="/console/static/fonts/instrument-sans.woff2?v=<hash:11>" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/console/static/fonts/fraunces.woff2?v=<hash:12>" as="font" type="font/woff2" crossorigin>
-<script src="/console/static/page-head.js?v=<hash:13>"></script>
+<link rel="preload" href="/console/static/fonts/instrument-sans.woff2?v=<hash:12>" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/console/static/fonts/fraunces.woff2?v=<hash:13>" as="font" type="font/woff2" crossorigin>
+<script src="/console/static/page-head.js?v=<hash:14>"></script>
 
 <script type="speculationrules">
 {"prefetch":[{"source":"document","where":{"and":[{"href_matches":"/console/*"},{"not":{"href_matches":"/console/events"}},{"not":{"href_matches":"/console/logout"}},{"not":{"href_matches":"/console/static/*"}},{"not":{"selector_matches":"[data-seam-query] a, a[data-seam-query], a[download], a[target], a[data-no-prefetch]"}},{"not":{"href_matches":"/console/(memories|notes|tasks|plans|sessions|events|trials)/:item"}},{"not":{"href_matches":"/console/help/*"}}]},"eagerness":"moderate"}]}
@@ -39,7 +39,7 @@
     <nav class="nav" aria-label="Sections" data-scopes="memories notes tasks plans projects sessions">
       <div class="nav-scroll">
         <div class="nav-sec">Live</div>
-        <a href="/console/" data-key="o" data-tip="Overview" class="active" aria-current="page"><svg class="ico ico-layout-dashboard" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#layout-dashboard"/></svg><span class="nav-label">Overview</span></a>
+        <a href="/console/" data-key="o" data-tip="Home" class="active" aria-current="page"><svg class="ico ico-inbox" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#inbox"/></svg><span class="nav-label">Home</span></a>
         <a href="/console/mishaps" data-key="f" data-tip="Mishaps" class=""><svg class="ico ico-triangle-alert" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#triangle-alert"/></svg><span class="nav-label">Mishaps</span><span class="count" data-badge="tend" title="Mishaps reported since you last marked them reviewed">1</span></a>
         <div class="nav-sec">Work</div>
         <a href="/console/projects" data-key="w" data-tip="Projects" class=""><svg class="ico ico-table-2" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#table-2"/></svg><span class="nav-label">Projects</span></a>
@@ -49,6 +49,7 @@
         <div class="nav-sec">Knowledge</div>
         <a href="/console/memories" data-key="m" data-tip="Memories" class=""><svg class="ico ico-database" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#database"/></svg><span class="nav-label">Memories</span></a>
         <a href="/console/notes" data-key="e" data-tip="Notes" class=""><svg class="ico ico-file-text" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#file-text"/></svg><span class="nav-label">Notes</span></a>
+        <a href="/console/sky" data-key="q" data-tip="Knowledge sky" class=""><svg class="ico ico-sparkles" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#sparkles"/></svg><span class="nav-label">Knowledge sky</span></a>
         <a href="/console/gardener" data-key="g" data-tip="Gardener" class=""><svg class="ico ico-sprout" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#sprout"/></svg><span class="nav-label">Gardener</span></a>
       </div>
       <div class="nav-pinned">
@@ -56,7 +57,7 @@
         <a href="/console/settings" data-key="," data-tip="Settings" class="nav-settings"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="nav-label">Settings</span></a>
       </div>
       
-      <div class="nav-jumps" hidden><a href="/console/inbox" data-jump="Home" data-hint="Everything that waits on you, one item a row: read what it asks, then decide it here" tabindex="-1"><svg class="ico ico-inbox" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#inbox"/></svg></a><a href="/console/search" data-jump="Search" data-hint="Everything the console can link to, in one query, with every filter and sort" tabindex="-1"><svg class="ico ico-search" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#search"/></svg></a><a href="/console/settings?s=experience" data-jump="Settings › Experience" data-hint="How much of the console you see, and how it looks" tabindex="-1"><svg class="ico ico-sliders" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#sliders"/></svg></a><a href="/console/settings?s=features" data-jump="Settings › Features" data-hint="Optional features, for the console and agents alike" tabindex="-1"><svg class="ico ico-toggle-right" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#toggle-right"/></svg></a><a href="/console/settings?s=setup" data-jump="Settings › Your setup" data-hint="Version, files, and what is connected" tabindex="-1"><svg class="ico ico-server" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#server"/></svg></a><a href="/console/settings?s=updates" data-jump="Settings › Updates" data-hint="New releases, and whether this install checks for and installs them" tabindex="-1"><svg class="ico ico-refresh-cw" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#refresh-cw"/></svg></a><a href="/console/settings?s=backups" data-jump="Settings › Backups" data-hint="Automatic backups, the folder they go to, and restoring one" tabindex="-1"><svg class="ico ico-archive" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#archive"/></svg></a><a href="/console/settings?s=gardener" data-jump="Settings › Gardener" data-hint="Who may apply what the gardener suggests, and what applies by itself" tabindex="-1"><svg class="ico ico-sprout" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#sprout"/></svg></a></div>
+      <div class="nav-jumps" hidden><a href="/console/search" data-jump="Search" data-hint="Everything the console can link to, in one query, with every filter and sort" tabindex="-1"><svg class="ico ico-search" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#search"/></svg></a><a href="/console/settings?s=experience" data-jump="Settings › Experience" data-hint="How much of the console you see, and how it looks" tabindex="-1"><svg class="ico ico-sliders" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#sliders"/></svg></a><a href="/console/settings?s=features" data-jump="Settings › Features" data-hint="Optional features, for the console and agents alike" tabindex="-1"><svg class="ico ico-toggle-right" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#toggle-right"/></svg></a><a href="/console/settings?s=setup" data-jump="Settings › Your setup" data-hint="Version, files, and what is connected" tabindex="-1"><svg class="ico ico-server" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#server"/></svg></a><a href="/console/settings?s=updates" data-jump="Settings › Updates" data-hint="New releases, and whether this install checks for and installs them" tabindex="-1"><svg class="ico ico-refresh-cw" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#refresh-cw"/></svg></a><a href="/console/settings?s=backups" data-jump="Settings › Backups" data-hint="Automatic backups, the folder they go to, and restoring one" tabindex="-1"><svg class="ico ico-archive" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#archive"/></svg></a><a href="/console/settings?s=gardener" data-jump="Settings › Gardener" data-hint="Who may apply what the gardener suggests, and what applies by itself" tabindex="-1"><svg class="ico ico-sprout" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#sprout"/></svg></a></div>
     </nav>
     <div class="side-foot">
       <div class="account">
@@ -121,28 +122,28 @@
   </div>
 </div>
 
-<div id="help" class="keys-overlay" data-js="/console/static/help.js?v=<hash:14>" data-css="/console/static/help.css?v=<hash:15>" hidden></div>
+<div id="help" class="keys-overlay" data-js="/console/static/help.js?v=<hash:15>" data-css="/console/static/help.css?v=<hash:16>" hidden></div>
 
-<script src="/console/static/page-arrived.js?v=<hash:16>"></script>
-<script src="/console/static/page-attend.js?v=<hash:17>" data-attention="/console/static/attention.js?v=<hash:18>"></script>
-<script src="/console/static/build.js?v=<hash:19>"></script>
-<script src="/console/static/keys.js?v=<hash:20>"></script>
-<script src="/console/static/rows.js?v=<hash:21>"></script>
-<script src="/console/static/interactions.js?v=<hash:22>"></script>
-<script src="/console/static/search.js?v=<hash:23>"></script>
-<script src="/console/static/library.js?v=<hash:24>"></script>
-<script src="/console/static/scope.js?v=<hash:25>"></script>
-<script src="/console/static/charts.js?v=<hash:26>"></script>
-<script src="/console/static/navigation.js?v=<hash:27>"></script>
-<script src="/console/static/shell.js?v=<hash:28>"></script>
-<script src="/console/static/panel.js?v=<hash:29>"></script>
-<script src="/console/static/page-layout.js?v=<hash:30>"></script>
+<script src="/console/static/page-arrived.js?v=<hash:17>"></script>
+<script src="/console/static/page-attend.js?v=<hash:18>" data-attention="/console/static/attention.js?v=<hash:19>"></script>
+<script src="/console/static/build.js?v=<hash:20>"></script>
+<script src="/console/static/keys.js?v=<hash:21>"></script>
+<script src="/console/static/rows.js?v=<hash:22>"></script>
+<script src="/console/static/interactions.js?v=<hash:23>"></script>
+<script src="/console/static/search.js?v=<hash:24>"></script>
+<script src="/console/static/library.js?v=<hash:25>"></script>
+<script src="/console/static/scope.js?v=<hash:26>"></script>
+<script src="/console/static/charts.js?v=<hash:27>"></script>
+<script src="/console/static/navigation.js?v=<hash:28>"></script>
+<script src="/console/static/shell.js?v=<hash:29>"></script>
+<script src="/console/static/panel.js?v=<hash:30>"></script>
+<script src="/console/static/page-layout.js?v=<hash:31>"></script>
 
 </body>
 </html>
 
 ==== GET /console/ -> 200 ====
-<title>Overview &middot; Seamless</title>
+<title>Home &middot; Seamless</title>
 ==== /console/ main ====
   <main class="main" id="main" tabindex="-1">
     
@@ -160,19 +161,12 @@
     <div id="flash-slot"></div>
     
 
-
-<div class="overview-page" data-overview id="overview-page">
-
-  
-  <header class="ov2-titlebar topbar">
-    <h1><svg class="ico ico-layout-dashboard" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#layout-dashboard"/></svg>Overview</h1><details class="page-about"><summary aria-label="About this page" title="About this page"><svg class="ico ico-info" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#info"/></svg></summary><p class="page-about-pop" role="note">The check-in page: what needs you, the work in motion and who is doing it. Below that, whether stored knowledge reaches your agents, and what just happened. <a href="/console/help/reference/console?s=overview" aria-label="Read more about Overview">Read more</a></p></details>
-    <span class="live ov2-title-live"><span class="live-dot"></span>system live</span>
-    <span class="ov2-title-spacer"></span>
-    
+<div class="lib-page home-page" data-library="home" data-home-order="tend:mishaps">
+  <header class="mv2-bar">
+    <h1 id="home-title"><svg class="ico ico-inbox" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#inbox"/></svg>Home</h1><details class="page-about"><summary aria-label="About this page" title="About this page"><svg class="ico ico-info" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#info"/></svg></summary><p class="page-about-pop" role="note">Everything that waits on you, one item a row: read what it asks, then decide it here. Loose ends and housekeeping follow, and what you decided last. <a href="/console/help/reference/console?s=home" aria-label="Read more about Home">Read more</a></p></details>
+    <span class="mv2-count">Nothing waits on you</span>
+    <span class="mv2-spacer"></span>
   </header>
-
-  
-  
   
   <section class="level-welcome" id="level-welcome" data-live-skip aria-labelledby="level-welcome-title">
     <form method="post" action="/console/settings/level">
@@ -218,268 +212,139 @@
     <p class="level-welcome-foot">You can change this any time in <a href="/console/settings?s=experience">Settings</a>.</p>
     </form>
   </section>
-  
 
   
-  
-  <section class="ov2-attn" id="needs" data-rows aria-label="Needs you">
-    <h2 class="ov2-attn-head">
-      <span class="ov2-attn-label">Needs you</span>
-      <span class="ov2-attn-lane">Nothing waits on you</span>
+  <div class="lib-layout">
+    <nav class="lib-rail" aria-label="What waits on you">
       
-    </h2>
-    <div class="ov2-attn-head ov2-attn-lane-head"><span class="ov2-attn-lane">To tend</span><span class="ov2-attn-note">not counted</span></div>
-    <div class="ov2-attn-lines" data-need-lane="tend">
-      <div class="ov2-attn-line" data-row tabindex="-1" id="need-mishaps" data-sev="danger" data-need="mishaps"><a class="ov2-attn-main" href="/console/mishaps">
-          <span class="ov2-attn-ico"><svg class="ico ico-triangle-alert" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#triangle-alert"/></svg></span>
-          <span class="ov2-attn-copy"><strong title="1 mishap to review">1 mishap to review</strong><span title="latest <age> in example-open-alpha · review recurrence, then mark them reviewed">latest <age> in example-open-alpha · review recurrence, then mark them reviewed</span></span>
-          <svg class="ico ico-arrow-right" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#arrow-right"/></svg>
-        </a></div>
+      <a class="home-rest" id="home-rest" href="/console/" data-lib-rest data-title="Home" aria-current="page"><svg class="ico ico-compass" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#compass"/></svg><span>Briefing</span></a>
+      
+      <div class="rail-overview"><span>Queue</span><span class="home-gloss" data-home-gloss>Read the evidence, then decide</span><span class="home-new" data-home-new data-live-skip hidden></span></div>
+      <div class="rail-scroll">
+        <div class="rail-groups" id="home-rail" data-rows>
+          
+          
+          <section class="rail-group" id="hq-lane-tend" data-home-lane="tend" aria-labelledby="hq-lane-tend-title">
+            <h2 class="rail-group-hd" id="hq-lane-tend-title"><span class="hd-label" title="upkeep for when there is time: never counted">Housekeeping</span> <span class="n" title="Not counted">1</span></h2>
+            <div class="rail-items">
+              
+<a class="rail-item gardener-row home-row" id="hq-tend-mishaps" href="/console/inbox/tend:mishaps" data-row
+   data-home-id="tend:mishaps" data-title="1 mishap to review" data-context="Housekeeping" data-sev="danger"
+   >
+  <span class="gr-icon"><svg class="ico ico-triangle-alert" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#triangle-alert"/></svg></span>
+  <span class="gr-copy">
+    <span class="gr-title">1 mishap to review</span>
+    <span class="gr-detail">Housekeeping &middot; latest <age> in example-open-alpha · review recurrence, then mark them reviewed</span>
+  </span>
+  <span class="gr-meta">
+    
+    
+  </span>
+</a>
+
+            </div>
+          </section>
+          
+          
+          <details class="rail-group rail-collapse gardener-recent" id="hq-recent">
+            <summary class="rail-group-hd"><span class="hd-label"><svg class="ico ico-history" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#history"/></svg>Recently decided</span> <span class="n">1</span></summary>
+            <div class="gardener-recent-rows">
+              
+              <div class="gardener-recent-row" id="hq-done-<id:37>">
+                <span class="grr-icon"><svg class="ico ico-check" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#check"/></svg></span>
+                <span class="grr-copy">
+                  <span class="grr-title">Plan approved: plan:example-deploy-plan</span>
+                  <span class="grr-meta">by cc/dg-claud-393af69c59c44e2b &middot; <time datetime="<time>" data-clock="title" title="<time> UTC"><age></time> &middot; <a href="/console/plans/example-deploy-plan?project=example-open-alpha">open</a></span>
+                </span>
+                <span class="grr-final" title="No route takes this back: the console has no Undo for this kind of decision">no undo</span>
+              </div>
+              
+            </div>
+          </details>
+          
+        </div>
+      </div>
+    </nav>
+    <section class="lib-reader" id="lib-reader" data-base="/console/inbox" aria-live="polite" aria-label="Item">
+      
+<article class="reader-sheet home-sheet home-brief" id="home-brief" data-home-brief="never" aria-live="off" aria-labelledby="home-brief-title">
+  <header class="reader-head home-brief-head">
+    <div class="home-brief-copy">
+      <div class="reader-eyebrow"><span class="kind">briefing</span></div>
+      <h2 class="reader-title" id="home-brief-title" tabindex="-1">The last 24 hours</h2>
+      <p class="home-brief-note">Press Caught up once you have read this: from then on it tells what changed since.</p>
+      
     </div>
-  </section>
-  
-
-  
-  
-  <section class="ov-health lead" aria-label="Is it working"><a class="ov-health-fact" data-tone="ok" href="/console/sessions" title="Agent clients that have recorded sessions here"><svg class="ico ico-terminal" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#terminal"/></svg><span>Working with Claude Code (last active <age>)</span></a><span class="ov-health-sep" aria-hidden="true">&middot;</span><a class="ov-health-fact" href="/console/events/<id:37>" title="<time> UTC"><svg class="ico ico-arrow-down-to-line" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#arrow-down-to-line"/></svg><span>last briefing delivered <age></span></a><span class="ov-health-sep" aria-hidden="true">&middot;</span><a class="ov-health-fact" href="/console/settings?s=setup"><svg class="ico ico-info" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#info"/></svg><span>version 0.0.0-dg</span></a></section>
-  
-  <p class="ov-health quiet" data-vitals-line><svg class="ico ico-gauge" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#gauge"/></svg><span>5 of 6 memories reached an agent in the last 24 hours. 5 of 6 sessions got at least one.</span></p>
-
-  
-  <section class="checkin" id="checkin" data-checkin-offer="memories sessions tasks notes gardener mishaps" aria-label="Since you caught up">
-    <span class="checkin-ico"><svg class="ico ico-history" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#history"/></svg></span>
-    <span class="checkin-lead">Press Caught up once you have seen what is here: from then on this line says what changed since.</span>
-    <div class="checkin-body" data-live-skip></div>
-    <form method="post" action="/console/since">
+    <form class="home-caught" method="post" action="/console/since">
       <input type="hidden" name="next" value="/console/">
       <input type="hidden" name="at" value="<time>">
-      <button class="btn small" type="submit" title="Marks what this page shows as seen, in every browser: the counts here and the new marks on Plans and Tasks start again from here"><svg class="ico ico-check" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#check"/></svg>Caught up</button>
+      <button class="btn small" type="submit" title="Marks what this page shows as seen, in every browser: this briefing, and the new marks on Plans and Tasks, start again from here"><svg class="ico ico-check" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#check"/></svg>Caught up</button>
     </form>
-  </section>
+  </header>
+  
+  
+  <ul class="home-says" aria-label="What to know">
+    
+    <li class="home-say" id="hb-plan-example-open-alpha:example-deploy-plan" data-says="moved"><span class="home-say-ico"><svg class="ico ico-map" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#map"/></svg></span><p><a class="mono" href="/console/plans/example-deploy-plan?project=example-open-alpha">plan:example-deploy-plan</a> in example-open-alpha was approved; new plan: 1 step.</p></li>
+    
+    <li class="home-say" id="hb-plan-example-open-alpha:example-rollout" data-says="moved"><span class="home-say-ico"><svg class="ico ico-map" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#map"/></svg></span><p><a class="mono" href="/console/plans/example-rollout?project=example-open-alpha">plan:example-rollout</a> in example-open-alpha is new: 1 step.</p></li>
+    
+    <li class="home-say" id="hb-outside" data-says="outside"><span class="home-say-ico"><svg class="ico ico-list-checks" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#list-checks"/></svg></span><p><a href="/console/tasks">1 task closed</a> outside a plan: Example: stage the deploy.</p></li>
+    
+    <li class="home-say" id="hb-agents" data-says="agents"><span class="home-say-ico"><svg class="ico ico-terminal" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#terminal"/></svg></span><p><a href="/console/sessions">1 agent</a> works now.</p></li>
+    
+  </ul>
+  
+  
 
-  
-  
-  <section class="ov2-motion" id="motion" aria-labelledby="motion-title">
-    <header class="ov2-motion-head">
-      <h2 id="motion-title">Work in motion</h2>
-      <span class="ov2-motion-sum">1 live &middot; 0 in flight &middot; 5 ready</span>
+  <section class="home-ready" aria-labelledby="home-ready-title">
+    <h3 id="home-ready-title">Can start now <span class="n">5</span></h3>
+    
+    <ul class="home-ready-list" data-rows>
       
-    </header>
-    <div class="ov2-motion-cols">
-      <div class="ov2-motion-col" data-motion="plans">
-        <h3>Plans in progress<strong>0</strong></h3>
-        <p class="ov2-motion-none">No plan step is claimed.</p>
-      </div>
-      <div class="ov2-motion-col" data-motion="loose">
-        <h3>Loose ends<strong>0</strong></h3>
-        <p class="ov2-motion-none">Nothing in flight without a live agent.</p>
-      </div>
-      <div class="ov2-motion-col" data-motion="ready">
-        <h3>Ready next<strong>5</strong></h3>
-        
-        <ul class="ov2-motion-list" data-rows>
-          
-          <li data-row tabindex="-1" id="mo-rd-<id:10>" data-work-row>
-            <span class="ov2-motion-t" title="Example: promote the deploy"><a href="/console/tasks/<id:10>">Example: promote the deploy</a></span>
-            <span class="ov2-motion-meta"><span class="work-id"><button type="button" class="copy-btn id-chip" data-copy="<id:10>" data-work-id data-claim="open" data-work-title="Example: promote the deploy" title="Copies the whole id" aria-label="Copy the whole id of Example: promote the deploy"><span class="mono"><id:10>~8</span></button><span class="id-trail" data-live-skip hidden></span></span>example-open-alpha</span>
-          </li>
-          
-          <li data-row tabindex="-1" id="mo-rd-<id:12>" data-work-row>
-            <span class="ov2-motion-t" title="Example: wave one"><a href="/console/tasks/<id:12>">Example: wave one</a></span>
-            <span class="ov2-motion-meta"><span class="work-id"><button type="button" class="copy-btn id-chip" data-copy="<id:12>" data-work-id data-claim="open" data-work-title="Example: wave one" title="Copies the whole id" aria-label="Copy the whole id of Example: wave one"><span class="mono"><id:12>~8</span></button><span class="id-trail" data-live-skip hidden></span></span>example-open-alpha &middot; plan:example-rollout</span>
-          </li>
-          
-          <li data-row tabindex="-1" id="mo-rd-<id:23>" data-work-row>
-            <span class="ov2-motion-t" title="Example: close the confidential ledger"><a href="/console/tasks/<id:23>">Example: close the confidential ledger</a></span>
-            <span class="ov2-motion-meta"><span class="work-id"><button type="button" class="copy-btn id-chip" data-copy="<id:23>" data-work-id data-claim="open" data-work-title="Example: close the confidential ledger" title="Copies the whole id" aria-label="Copy the whole id of Example: close the confidential ledger"><span class="mono"><id:23>~8</span></button><span class="id-trail" data-live-skip hidden></span></span>example-confidential</span>
-          </li>
-          
-        </ul>
-        <p class="ov2-motion-more">+2 more on <a href="/console/tasks?ready=all&amp;steps=1">Tasks</a></p>
-        
-      </div>
-    </div>
-  </section>
-  
-
-  
-  
-  <section class="ov2-live" aria-label="Sessions live now">
-    <span class="ov2-live-label"><span class="live-dot"></span>Live now</span>
-    <a class="ov2-live-sess" href="/console/sessions/<id:1>"><span class="ov2-live-lead" title="example-open-alpha">example-open-alpha</span> <small><sess:1> &middot; <age></small></a>
+      <li class="home-ready-row" id="hb-rd-<id:10>" data-row tabindex="-1" data-work-row>
+        <a class="home-ready-title" href="/console/tasks/<id:10>">Example: promote the deploy</a>
+        <span class="home-ready-meta">example-open-alpha &middot; unblocks 1</span>
+        <span class="work-id"><button type="button" class="copy-btn id-chip" data-copy="<id:10>" data-work-id data-claim="open" data-work-title="Example: promote the deploy" title="Copies the whole id" aria-label="Copy the whole id of Example: promote the deploy"><span class="mono"><id:10>~8</span></button><span class="id-trail" data-live-skip hidden></span></span>
+      </li>
+      
+      <li class="home-ready-row" id="hb-rd-<id:12>" data-row tabindex="-1" data-work-row>
+        <a class="home-ready-title" href="/console/tasks/<id:12>">Example: wave one</a>
+        <span class="home-ready-meta">example-open-alpha &middot; plan:example-rollout</span>
+        <span class="work-id"><button type="button" class="copy-btn id-chip" data-copy="<id:12>" data-work-id data-claim="open" data-work-title="Example: wave one" title="Copies the whole id" aria-label="Copy the whole id of Example: wave one"><span class="mono"><id:12>~8</span></button><span class="id-trail" data-live-skip hidden></span></span>
+      </li>
+      
+      <li class="home-ready-row" id="hb-rd-<id:23>" data-row tabindex="-1" data-work-row>
+        <a class="home-ready-title" href="/console/tasks/<id:23>">Example: close the confidential ledger</a>
+        <span class="home-ready-meta">example-confidential</span>
+        <span class="work-id"><button type="button" class="copy-btn id-chip" data-copy="<id:23>" data-work-id data-claim="open" data-work-title="Example: close the confidential ledger" title="Copies the whole id" aria-label="Copy the whole id of Example: close the confidential ledger"><span class="mono"><id:23>~8</span></button><span class="id-trail" data-live-skip hidden></span></span>
+      </li>
+      
+      <li class="home-ready-row" id="hb-rd-<id:24>" data-row tabindex="-1" data-work-row>
+        <a class="home-ready-title" href="/console/tasks/<id:24>">Example: inbound confidential task</a>
+        <span class="home-ready-meta">example-confidential</span>
+        <span class="work-id"><button type="button" class="copy-btn id-chip" data-copy="<id:24>" data-work-id data-claim="open" data-work-title="Example: inbound confidential task" title="Copies the whole id" aria-label="Copy the whole id of Example: inbound confidential task"><span class="mono"><id:24>~8</span></button><span class="id-trail" data-live-skip hidden></span></span>
+      </li>
+      
+      <li class="home-ready-row" id="hb-rd-<id:30>" data-row tabindex="-1" data-work-row>
+        <a class="home-ready-title" href="/console/tasks/<id:30>">Implement plan: Example deploy plan</a>
+        <span class="home-ready-meta">example-open-alpha &middot; plan:example-deploy-plan</span>
+        <span class="work-id"><button type="button" class="copy-btn id-chip" data-copy="<id:30>" data-work-id data-claim="open" data-work-title="Implement plan: Example deploy plan" title="Copies the whole id" aria-label="Copy the whole id of Implement plan: Example deploy plan"><span class="mono"><id:30>~8</span></button><span class="id-trail" data-live-skip hidden></span></span>
+      </li>
+      
+    </ul>
     
     
   </section>
-  
 
   
-  
+</article>
 
-  
-
-  
-  
-  
-  <section class="ov2-panel sky-panel" id="sky" aria-label="Knowledge sky" data-live-v="<v>">
-    <header class="ov2-panel-head">
-      <h2>Knowledge sky</h2>
-      <span class="sky-sub">6 active memories, each placed by when it last reached an agent</span>
-      <a href="/console/memories">Memories <svg class="ico ico-arrow-right" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#arrow-right"/></svg></a>
-      <button type="button" class="sky-fold" data-sky-fold aria-expanded="true" aria-controls="sky-body" title="Fold the sky away or show it; this browser remembers"><svg class="ico ico-chevron-down" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#chevron-down"/></svg><span class="sky-fold-hide">Fold</span><span class="sky-fold-show">Show</span></button>
-    </header>
-    <div class="sky-body" id="sky-body">
-      <div class="sky-chart">
-        <svg class="sky-svg" viewBox="0 0 600 600" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Knowledge sky: 6 active memories in 4 projects, placed by when each last reached an agent: 5 in the last 24 hours, 0 within 7 days, 0 within 90 days, 0 longer ago, 1 never." data-c="300" data-core="38" data-rim="262"><defs id="sky-defs"><radialGradient id="sky-core-glow"><stop offset="0" class="sky-core-stop0"/><stop offset=".6" class="sky-core-stop1"/><stop offset="1" class="sky-core-stop2"/></radialGradient><radialGradient id="sky-h-constraint"><stop offset="0" style="stop-color:var(--k-constraint);stop-opacity:.5"/><stop offset=".45" style="stop-color:var(--k-constraint);stop-opacity:.14"/><stop offset="1" style="stop-color:var(--k-constraint);stop-opacity:0"/></radialGradient><radialGradient id="sky-h-convention"><stop offset="0" style="stop-color:var(--k-convention);stop-opacity:.5"/><stop offset=".45" style="stop-color:var(--k-convention);stop-opacity:.14"/><stop offset="1" style="stop-color:var(--k-convention);stop-opacity:0"/></radialGradient><radialGradient id="sky-h-runbook"><stop offset="0" style="stop-color:var(--k-runbook);stop-opacity:.5"/><stop offset=".45" style="stop-color:var(--k-runbook);stop-opacity:.14"/><stop offset="1" style="stop-color:var(--k-runbook);stop-opacity:0"/></radialGradient><radialGradient id="sky-h-protocol"><stop offset="0" style="stop-color:var(--k-protocol);stop-opacity:.5"/><stop offset=".45" style="stop-color:var(--k-protocol);stop-opacity:.14"/><stop offset="1" style="stop-color:var(--k-protocol);stop-opacity:0"/></radialGradient><radialGradient id="sky-h-gotcha"><stop offset="0" style="stop-color:var(--k-gotcha);stop-opacity:.5"/><stop offset=".45" style="stop-color:var(--k-gotcha);stop-opacity:.14"/><stop offset="1" style="stop-color:var(--k-gotcha);stop-opacity:0"/></radialGradient><radialGradient id="sky-h-decision"><stop offset="0" style="stop-color:var(--k-decision);stop-opacity:.5"/><stop offset=".45" style="stop-color:var(--k-decision);stop-opacity:.14"/><stop offset="1" style="stop-color:var(--k-decision);stop-opacity:0"/></radialGradient><radialGradient id="sky-h-refuted"><stop offset="0" style="stop-color:var(--k-refuted);stop-opacity:.5"/><stop offset=".45" style="stop-color:var(--k-refuted);stop-opacity:.14"/><stop offset="1" style="stop-color:var(--k-refuted);stop-opacity:0"/></radialGradient><radialGradient id="sky-h-reference"><stop offset="0" style="stop-color:var(--k-reference);stop-opacity:.5"/><stop offset=".45" style="stop-color:var(--k-reference);stop-opacity:.14"/><stop offset="1" style="stop-color:var(--k-reference);stop-opacity:0"/></radialGradient><radialGradient id="sky-h-stage"><stop offset="0" style="stop-color:var(--k-stage);stop-opacity:.5"/><stop offset=".45" style="stop-color:var(--k-stage);stop-opacity:.14"/><stop offset="1" style="stop-color:var(--k-stage);stop-opacity:0"/></radialGradient><path id="sky-lp-0" d="M322.1 578.1A279.0 279.0 0 0 0 343.6 24.4"/><path id="sky-lp-1" d="M74.4 464.1A279.0 279.0 0 0 0 308.0 578.9"/><path id="sky-lp-2" d="M42.2 193.3A279.0 279.0 0 0 0 66.4 452.5"/><path id="sky-lp-3" d="M54.3 183.4A272.0 272.0 0 0 1 257.4 31.3"/></defs><g class="sky-grid" id="sky-grid"><circle class="sky-field" cx="300" cy="300" r="262"/><circle class="sky-tint" data-b="3" cx="300" cy="300" r="233.5" stroke-width="8.6"/><circle class="sky-tint" data-b="4" cx="300" cy="300" r="249.9" stroke-width="24.2"/><circle class="sky-ring" data-b="0" cx="300" cy="300" r="214.0"/><circle class="sky-ring" data-b="1" cx="300" cy="300" r="223.2"/><circle class="sky-ring" data-b="2" cx="300" cy="300" r="229.2"/><circle class="sky-ring" data-b="3" cx="300" cy="300" r="237.8"/><circle class="sky-rim" cx="300" cy="300" r="262"/><path class="sky-spokes" d="M305.7 259.4L336.5 40.5M301.9 341.0L312.1 561.7M266.1 323.0L83.1 447.0M262.7 283.1L61.4 191.8M294.3 259.4L263.5 40.5"/></g><g class="sky-wedges" id="sky-wedges"><path id="sky-w-0" class="sky-wedge" data-w="0" data-p="example-open-alpha" data-a0="0.1396" data-a1="3.0796" d="M336.5 40.5A262.0 262.0 0 0 1 316.2 561.5L302.4 337.9A38.0 38.0 0 0 0 305.3 262.4Z"/><path id="sky-w-1" class="sky-wedge" data-w="1" data-p="" data-a0="3.0953" data-a1="4.1009" d="M312.1 561.7A262.0 262.0 0 0 1 85.5 450.4L268.9 321.8A38.0 38.0 0 0 0 301.8 338.0Z"/><path id="sky-w-2" class="sky-wedge" data-w="2" data-p="example-confidential" data-a0="4.1166" data-a1="5.1223" d="M83.1 447.0A262.0 262.0 0 0 1 59.7 195.6L265.1 284.9A38.0 38.0 0 0 0 268.5 321.3Z"/><path id="sky-w-3" class="sky-wedge" data-w="3" data-p="example-sealed" data-a0="5.1380" data-a1="6.1436" d="M61.4 191.8A262.0 262.0 0 0 1 263.5 40.5L294.7 262.4A38.0 38.0 0 0 0 265.4 284.3Z"/></g><g class="sky-ticks" id="sky-ticks"><text class="sky-tick" data-b="0" x="300" y="86.0">24h</text><text class="sky-tick" data-b="1" x="300" y="76.8">7d</text><text class="sky-tick" data-b="2" x="300" y="70.8">90d</text><text class="sky-tick" data-b="4" x="300" y="50.1">never</text></g><g class="sky-labels" id="sky-labels"><text class="sky-label" data-w="0"><textPath href="#sky-lp-0" startOffset="50%" text-anchor="middle">example-open-alpha<tspan class="sky-count" dx="5">3</tspan></textPath></text><text class="sky-label" data-w="1"><textPath href="#sky-lp-1" startOffset="50%" text-anchor="middle">global<tspan class="sky-count" dx="5">1</tspan></textPath></text><text class="sky-label" data-w="2"><textPath href="#sky-lp-2" startOffset="50%" text-anchor="middle">example-confidential<tspan class="sky-count" dx="5">1</tspan></textPath></text><text class="sky-label" data-w="3"><textPath href="#sky-lp-3" startOffset="50%" text-anchor="middle">example-sealed<tspan class="sky-count" dx="5">1</tspan></textPath></text></g><g class="sky-core" id="sky-core" data-sky-core><circle class="sky-core-glow" cx="300" cy="300" r="72.2"/><circle class="sky-core-ring" cx="300" cy="300" r="32"/><text class="sky-core-n" x="300" y="303">5</text><text class="sky-core-l" x="300" y="316">last 24h</text></g><g class="sky-stars" id="sky-stars"><g id="s-<id:2>" class="st warm new" style="transform:translate(<xy>);--d:<phase>" data-x="<n>" data-y="<n>" data-k="constraint" data-b="0" data-p="example-open-alpha" data-n="example-deploy-gate" data-d="Every example deploy goes through the staging gate first" data-g="deploy example" data-t="<unix>" data-c="<unix>" data-i="7" data-r="3"><circle class="dot" r="3.95"/><path class="spk" d="M-8.0 0H8.0M0 -8.0V8.0"/></g><g id="s-<id:3>" class="st warm new" style="transform:translate(<xy>);--d:<phase>" data-x="<n>" data-y="<n>" data-k="convention" data-b="0" data-p="example-open-alpha" data-n="example-layout-convention" data-d="Example services keep their configs under deploy/example" data-t="<unix>" data-c="<unix>" data-i="4" data-r="1"><circle class="dot" r="3.75"/><path class="spk" d="M-7.7 0H7.7M0 -7.7V7.7"/></g><g id="s-<id:4>" class="st warm new" style="transform:translate(<xy>);--d:<phase>" data-x="<n>" data-y="<n>" data-k="stage" data-b="0" data-p="example-open-alpha" data-n="example-migration-stage" data-d="The example data migration waits on the owner&#39;s sign-off" data-g="migration" data-t="<unix>" data-c="<unix>" data-i="4"><circle class="dot" r="3.40"/><path class="spk" d="M-7.4 0H7.4M0 -7.4V7.4"/></g><g id="s-<id:6>" class="st warm new" style="transform:translate(<xy>);--d:<phase>" data-x="<n>" data-y="<n>" data-k="reference" data-b="0" data-p="" data-n="example-style-reference" data-d="Where the shared example style guide lives" data-t="<unix>" data-c="<unix>" data-i="7"><circle class="dot" r="3.61"/><path class="spk" d="M-7.6 0H7.6M0 -7.6V7.6"/></g><g id="s-<id:21>" class="st warm new" style="transform:translate(<xy>);--d:<phase>" data-x="<n>" data-y="<n>" data-k="gotcha" data-b="0" data-p="example-confidential" data-n="example-confidential-gotcha" data-d="The confidential example ledger closes on the fifth" data-t="<unix>" data-c="<unix>" data-i="3"><circle class="dot" r="3.40"/><path class="spk" d="M-7.4 0H7.4M0 -7.4V7.4"/></g><g id="s-<id:26>" class="st new" style="transform:translate(<xy>)" data-x="<n>" data-y="<n>" data-k="gotcha" data-b="4" data-p="example-sealed" data-n="example-sealed-rule" data-d="The sealed example vault rotates keys weekly" data-c="<unix>"><circle class="dot" r="1.50"/><path class="spk" d="M-5.5 0H5.5M0 -5.5V5.5"/></g></g><g class="sky-fx" data-live-skip></g></svg>
-        <div class="sky-tip" data-live-skip hidden></div>
-      </div>
-      <aside class="sky-side" aria-label="Sky readout">
-        <div class="sky-find" data-live-skip>
-          <label class="sky-search"><svg class="ico ico-search" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#search"/></svg><input type="search" data-sky-q placeholder="Find a memory" autocomplete="off" spellcheck="false" aria-label="Find a memory by name, description, tag, or project"></label>
-        </div>
-        <div class="sky-view" data-live-skip aria-live="polite"></div>
-        
-        <div class="sky-summary" id="sky-summary">
-          <h3 class="sky-eyebrow">Last reached an agent</h3>
-          <div class="sky-bands">
-            
-            <button type="button" class="sky-band" data-sky-band="0" data-b="0" aria-pressed="false">
-              <i class="sky-swatch" data-b="0"></i>
-              <span class="sky-band-l">Last 24 hours</span>
-              <span class="sky-bar"><i data-b="0" style="width:100.0%"></i></span>
-              <b>5</b>
-            </button>
-            
-            <button type="button" class="sky-band" data-sky-band="1" data-b="1" aria-pressed="false">
-              <i class="sky-swatch" data-b="1"></i>
-              <span class="sky-band-l">1 to <age></span>
-              <span class="sky-bar"><i data-b="1" style="width:0.0%"></i></span>
-              <b>0</b>
-            </button>
-            
-            <button type="button" class="sky-band" data-sky-band="2" data-b="2" aria-pressed="false">
-              <i class="sky-swatch" data-b="2"></i>
-              <span class="sky-band-l">7 to <age></span>
-              <span class="sky-bar"><i data-b="2" style="width:0.0%"></i></span>
-              <b>0</b>
-            </button>
-            
-            <button type="button" class="sky-band" data-sky-band="3" data-b="3" aria-pressed="false">
-              <i class="sky-swatch" data-b="3"></i>
-              <span class="sky-band-l">Over <age></span>
-              <span class="sky-bar"><i data-b="3" style="width:0.0%"></i></span>
-              <b>0</b>
-            </button>
-            
-            <button type="button" class="sky-band" data-sky-band="4" data-b="4" aria-pressed="false">
-              <i class="sky-swatch" data-b="4"></i>
-              <span class="sky-band-l">Never reached an agent</span>
-              <span class="sky-bar"><i data-b="4" style="width:20.0%"></i></span>
-              <b>1</b>
-            </button>
-            
-          </div>
-          
-          <h3 class="sky-eyebrow">Projects <span>4</span></h3>
-          <div class="sky-scopes">
-            
-            <button type="button" class="sky-scope" data-sky-scope="example-open-alpha" data-name="example-open-alpha" data-href="/console/projects/example-open-alpha?tab=memories" aria-pressed="false">
-              <span class="sky-scope-name">example-open-alpha</span>
-              <b>3</b>
-              <span class="sky-mix" aria-hidden="true"><i data-b="0" style="width:100.0%"></i></span>
-            </button>
-            
-            <button type="button" class="sky-scope" data-sky-scope="" data-name="global" aria-pressed="false">
-              <span class="sky-scope-name">global</span>
-              <b>1</b>
-              <span class="sky-mix" aria-hidden="true"><i data-b="0" style="width:100.0%"></i></span>
-            </button>
-            
-            <button type="button" class="sky-scope" data-sky-scope="example-confidential" data-name="example-confidential" data-href="/console/projects/example-confidential?tab=memories" aria-pressed="false">
-              <span class="sky-scope-name">example-confidential</span>
-              <b>1</b>
-              <span class="sky-mix" aria-hidden="true"><i data-b="0" style="width:100.0%"></i></span>
-            </button>
-            
-            <button type="button" class="sky-scope" data-sky-scope="example-sealed" data-name="example-sealed" data-href="/console/projects/example-sealed?tab=memories" aria-pressed="false">
-              <span class="sky-scope-name">example-sealed</span>
-              <b>1</b>
-              <span class="sky-mix" aria-hidden="true"><i data-b="4" style="width:100.0%"></i></span>
-            </button>
-            
-          </div>
-          <p class="sky-scopes-more" data-sky-scopes-more hidden></p>
-        </div>
-      </aside>
-    </div>
-    <footer class="sky-legend">
-      
-      <div class="sky-kinds" id="sky-kinds" role="group" aria-label="Show only these kinds">
-        <button type="button" class="sky-kind" data-sky-kind="gotcha" aria-pressed="false"><i class="kdot" data-kind="gotcha"></i>gotcha<b>2</b></button><button type="button" class="sky-kind" data-sky-kind="constraint" aria-pressed="false"><i class="kdot" data-kind="constraint"></i>constraint<b>1</b></button><button type="button" class="sky-kind" data-sky-kind="convention" aria-pressed="false"><i class="kdot" data-kind="convention"></i>convention<b>1</b></button><button type="button" class="sky-kind" data-sky-kind="reference" aria-pressed="false"><i class="kdot" data-kind="reference"></i>reference<b>1</b></button><button type="button" class="sky-kind" data-sky-kind="stage" aria-pressed="false"><i class="kdot" data-kind="stage"></i>stage<b>1</b></button>
-      </div>
-      
-      
-      <div class="sky-key" id="sky-key" aria-hidden="true">
-        <span><svg viewBox="-9 -6 18 12"><circle class="k-dot" cx="-5" r="1.6"/><circle class="k-dot" cx="3" r="3.8"/></svg>bigger: agents ask for it more</span>
-        <span><svg viewBox="-6 -6 12 12"><circle class="k-hollow" r="3.2"/></svg>never reached an agent</span>
-        <span><svg viewBox="-6 -6 12 12"><circle class="k-dot" r="2.2"/><circle class="k-ring" r="4.8"/></svg>starred</span>
-        <span><svg viewBox="-6 -6 12 12"><circle class="k-dot" r="1.8"/><path class="k-spk" d="M-5 0H5M0 -5V5"/></svg>new today</span>
-      </div>
-    </footer>
-    <template id="sky-icons"><svg class="ico ico-x" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#x"/></svg><svg class="ico ico-arrow-right" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#arrow-right"/></svg><svg class="ico ico-star" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#star"/></svg><svg class="ico ico-timer" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#timer"/></svg><svg class="ico ico-folder-open" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#folder-open"/></svg></template>
-  </section>
+    </section>
+  </div>
   
   
-
-  <section class="ov2-panel" aria-label="Recent activity">
-    <header class="ov2-panel-head"><h2>Recent activity</h2></header>
-    
-    <div class="ov2-ledger">
-      
-      <a id="<id:38>" class="ov2-evt" data-sev="inject" href="/console/events/<id:38>">
-        <time datetime="<time>" data-clock="title" title="<time> UTC"><age></time>
-        <span class="kindchip" title="retrieval.injected"><svg class="ico ico-brain" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#brain"/></svg>Reached an agent</span>
-        <p>context reached the agent</p>
-        <span class="ov2-evt-scope">global</span>
-      </a>
-      
-      <a id="<id:39>" class="ov2-evt" data-sev="system" href="/console/events/<id:39>">
-        <time datetime="<time>" data-clock="title" title="<time> UTC"><age></time>
-        <span class="kindchip" title="session.ended"><svg class="ico ico-circle" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#circle"/></svg>Session ended</span>
-        <p>session ended <span class="mono-id"><id:44>~8</span></p>
-        <span class="ov2-evt-scope">example-confidential</span>
-      </a>
-      
-      <a id="<id:40>" class="ov2-evt" data-sev="system" href="/console/events/<id:40>">
-        <time datetime="<time>" data-clock="title" title="<time> UTC"><age></time>
-        <span class="kindchip" title="session.ended"><svg class="ico ico-circle" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#circle"/></svg>Session ended</span>
-        <p>session ended <span class="mono-id"><id:45>~8</span></p>
-        <span class="ov2-evt-scope">example-open-beta</span>
-      </a>
-      
-      <a id="<id:41>" class="ov2-evt" data-sev="system" href="/console/events/<id:41>">
-        <time datetime="<time>" data-clock="title" title="<time> UTC"><age></time>
-        <span class="kindchip" title="session.ended"><svg class="ico ico-circle" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#circle"/></svg>Session ended</span>
-        <p>session ended <span class="mono-id"><id:25>~8</span></p>
-        <span class="ov2-evt-scope">example-sealed</span>
-      </a>
-      
-      <a id="<id:42>" class="ov2-evt" data-sev="system" href="/console/events/<id:42>">
-        <time datetime="<time>" data-clock="title" title="<time> UTC"><age></time>
-        <span class="kindchip" title="session.ended"><svg class="ico ico-circle" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#circle"/></svg>Session ended</span>
-        <p>session ended <span class="mono-id"><id:20>~8</span></p>
-        <span class="ov2-evt-scope">example-confidential</span>
-      </a>
-      
-      <a id="<id:43>" class="ov2-evt" data-sev="system" href="/console/events/<id:43>">
-        <time datetime="<time>" data-clock="title" title="<time> UTC"><age></time>
-        <span class="kindchip" title="session.ended"><svg class="ico ico-circle" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#circle"/></svg>Session ended</span>
-        <p>session ended <span class="mono-id"><id:27>~8</span></p>
-        <span class="ov2-evt-scope">example-open-alpha</span>
-      </a>
-      
-    </div>
-    
-  </section>
+<footer class="ov-health quiet" id="home-health" aria-label="Is it working"><a class="ov-health-fact" data-tone="ok" href="/console/sessions" title="Agent clients that have recorded sessions here"><svg class="ico ico-terminal" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#terminal"/></svg><span>Working with Claude Code (last active <age>)</span></a><span class="ov-health-sep" aria-hidden="true">&middot;</span><a class="ov-health-fact" href="/console/events/<id:38>" title="<time> UTC"><svg class="ico ico-arrow-down-to-line" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#arrow-down-to-line"/></svg><span>last briefing delivered <age></span></a><span class="ov-health-sep" aria-hidden="true">&middot;</span><a class="ov-health-fact" href="/console/settings?s=setup"><svg class="ico ico-info" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#info"/></svg><span>version 0.0.0-dg</span></a></footer>
 
 </div>
 
@@ -532,25 +397,24 @@
   </div>
 </div>
 
-<div id="help" class="keys-overlay" data-js="/console/static/help.js?v=<hash:14>" data-css="/console/static/help.css?v=<hash:15>" hidden></div>
+<div id="help" class="keys-overlay" data-js="/console/static/help.js?v=<hash:15>" data-css="/console/static/help.css?v=<hash:16>" hidden></div>
 
-<script src="/console/static/page-arrived.js?v=<hash:16>"></script>
-<script src="/console/static/page-attend.js?v=<hash:17>" data-attention="/console/static/attention.js?v=<hash:18>"></script>
-<script src="/console/static/build.js?v=<hash:19>"></script>
-<script src="/console/static/keys.js?v=<hash:20>"></script>
-<script src="/console/static/rows.js?v=<hash:21>"></script>
-<script src="/console/static/interactions.js?v=<hash:22>"></script>
-<script src="/console/static/search.js?v=<hash:23>"></script>
-<script src="/console/static/library.js?v=<hash:24>"></script>
-<script src="/console/static/scope.js?v=<hash:25>"></script>
-<script src="/console/static/charts.js?v=<hash:26>"></script>
-<script src="/console/static/navigation.js?v=<hash:27>"></script>
-<script src="/console/static/shell.js?v=<hash:28>"></script>
-<script src="/console/static/panel.js?v=<hash:29>"></script>
-<script src="/console/static/page-layout.js?v=<hash:30>"></script>
+<script src="/console/static/page-arrived.js?v=<hash:17>"></script>
+<script src="/console/static/page-attend.js?v=<hash:18>" data-attention="/console/static/attention.js?v=<hash:19>"></script>
+<script src="/console/static/build.js?v=<hash:20>"></script>
+<script src="/console/static/keys.js?v=<hash:21>"></script>
+<script src="/console/static/rows.js?v=<hash:22>"></script>
+<script src="/console/static/interactions.js?v=<hash:23>"></script>
+<script src="/console/static/search.js?v=<hash:24>"></script>
+<script src="/console/static/library.js?v=<hash:25>"></script>
+<script src="/console/static/scope.js?v=<hash:26>"></script>
+<script src="/console/static/charts.js?v=<hash:27>"></script>
+<script src="/console/static/navigation.js?v=<hash:28>"></script>
+<script src="/console/static/shell.js?v=<hash:29>"></script>
+<script src="/console/static/panel.js?v=<hash:30>"></script>
+<script src="/console/static/page-layout.js?v=<hash:31>"></script>
 
-<script src="/console/static/page-overview.js?v=<hash:31>"></script>
-<script src="/console/static/sky.js?v=<hash:32>"></script>
+<script src="/console/static/inbox.js?v=<hash:32>"></script>
 
 </body>
 </html>
@@ -845,22 +709,22 @@
   </div>
 </div>
 
-<div id="help" class="keys-overlay" data-js="/console/static/help.js?v=<hash:14>" data-css="/console/static/help.css?v=<hash:15>" hidden></div>
+<div id="help" class="keys-overlay" data-js="/console/static/help.js?v=<hash:15>" data-css="/console/static/help.css?v=<hash:16>" hidden></div>
 
-<script src="/console/static/page-arrived.js?v=<hash:16>"></script>
-<script src="/console/static/page-attend.js?v=<hash:17>" data-attention="/console/static/attention.js?v=<hash:18>"></script>
-<script src="/console/static/build.js?v=<hash:19>"></script>
-<script src="/console/static/keys.js?v=<hash:20>"></script>
-<script src="/console/static/rows.js?v=<hash:21>"></script>
-<script src="/console/static/interactions.js?v=<hash:22>"></script>
-<script src="/console/static/search.js?v=<hash:23>"></script>
-<script src="/console/static/library.js?v=<hash:24>"></script>
-<script src="/console/static/scope.js?v=<hash:25>"></script>
-<script src="/console/static/charts.js?v=<hash:26>"></script>
-<script src="/console/static/navigation.js?v=<hash:27>"></script>
-<script src="/console/static/shell.js?v=<hash:28>"></script>
-<script src="/console/static/panel.js?v=<hash:29>"></script>
-<script src="/console/static/page-layout.js?v=<hash:30>"></script>
+<script src="/console/static/page-arrived.js?v=<hash:17>"></script>
+<script src="/console/static/page-attend.js?v=<hash:18>" data-attention="/console/static/attention.js?v=<hash:19>"></script>
+<script src="/console/static/build.js?v=<hash:20>"></script>
+<script src="/console/static/keys.js?v=<hash:21>"></script>
+<script src="/console/static/rows.js?v=<hash:22>"></script>
+<script src="/console/static/interactions.js?v=<hash:23>"></script>
+<script src="/console/static/search.js?v=<hash:24>"></script>
+<script src="/console/static/library.js?v=<hash:25>"></script>
+<script src="/console/static/scope.js?v=<hash:26>"></script>
+<script src="/console/static/charts.js?v=<hash:27>"></script>
+<script src="/console/static/navigation.js?v=<hash:28>"></script>
+<script src="/console/static/shell.js?v=<hash:29>"></script>
+<script src="/console/static/panel.js?v=<hash:30>"></script>
+<script src="/console/static/page-layout.js?v=<hash:31>"></script>
 
 <script src="/console/static/page-projects.js?v=<hash:33>"></script>
 
@@ -1191,22 +1055,22 @@
   </div>
 </div>
 
-<div id="help" class="keys-overlay" data-js="/console/static/help.js?v=<hash:14>" data-css="/console/static/help.css?v=<hash:15>" hidden></div>
+<div id="help" class="keys-overlay" data-js="/console/static/help.js?v=<hash:15>" data-css="/console/static/help.css?v=<hash:16>" hidden></div>
 
-<script src="/console/static/page-arrived.js?v=<hash:16>"></script>
-<script src="/console/static/page-attend.js?v=<hash:17>" data-attention="/console/static/attention.js?v=<hash:18>"></script>
-<script src="/console/static/build.js?v=<hash:19>"></script>
-<script src="/console/static/keys.js?v=<hash:20>"></script>
-<script src="/console/static/rows.js?v=<hash:21>"></script>
-<script src="/console/static/interactions.js?v=<hash:22>"></script>
-<script src="/console/static/search.js?v=<hash:23>"></script>
-<script src="/console/static/library.js?v=<hash:24>"></script>
-<script src="/console/static/scope.js?v=<hash:25>"></script>
-<script src="/console/static/charts.js?v=<hash:26>"></script>
-<script src="/console/static/navigation.js?v=<hash:27>"></script>
-<script src="/console/static/shell.js?v=<hash:28>"></script>
-<script src="/console/static/panel.js?v=<hash:29>"></script>
-<script src="/console/static/page-layout.js?v=<hash:30>"></script>
+<script src="/console/static/page-arrived.js?v=<hash:17>"></script>
+<script src="/console/static/page-attend.js?v=<hash:18>" data-attention="/console/static/attention.js?v=<hash:19>"></script>
+<script src="/console/static/build.js?v=<hash:20>"></script>
+<script src="/console/static/keys.js?v=<hash:21>"></script>
+<script src="/console/static/rows.js?v=<hash:22>"></script>
+<script src="/console/static/interactions.js?v=<hash:23>"></script>
+<script src="/console/static/search.js?v=<hash:24>"></script>
+<script src="/console/static/library.js?v=<hash:25>"></script>
+<script src="/console/static/scope.js?v=<hash:26>"></script>
+<script src="/console/static/charts.js?v=<hash:27>"></script>
+<script src="/console/static/navigation.js?v=<hash:28>"></script>
+<script src="/console/static/shell.js?v=<hash:29>"></script>
+<script src="/console/static/panel.js?v=<hash:30>"></script>
+<script src="/console/static/page-layout.js?v=<hash:31>"></script>
 
 <script src="/console/static/page-plan-steps.js?v=<hash:34>"></script>
 <script src="/console/static/page-projectdetail.js?v=<hash:35>"></script>
@@ -1965,11 +1829,11 @@
   <h2><span class="sess-group-title">Completed <span class="count">5</span></span><span class="sess-group-note">Findings kept for future work</span></h2>
   <div class="sess-list">
     
-    <div id="<id:44>" class="sess-row row-link" data-href="/console/sessions/<id:44>" data-peek>
+    <div id="<id:39>" class="sess-row row-link" data-href="/console/sessions/<id:39>" data-peek>
       <div class="sess-main">
         <span class="sess-state completed" aria-hidden="true"></span>
         <div class="sess-copy">
-          <div class="id-line"><a class="sess-headline is-prompt" href="/console/sessions/<id:44>" data-peek>Which day of the month the confidential ledger closes on?</a><button type="button" class="copy-btn" data-copy="<id:44>" aria-label="Copy" title="Copy"><svg class="ico ico-copy" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#copy"/></svg><svg class="ico ico-check" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#check"/></svg></button><span class="agent-pill cc" title="Claude Code">cc</span><span class="kind faint" title="Ran on another machine">dg-host.example</span></div>
+          <div class="id-line"><a class="sess-headline is-prompt" href="/console/sessions/<id:39>" data-peek>Which day of the month the confidential ledger closes on?</a><button type="button" class="copy-btn" data-copy="<id:39>" aria-label="Copy" title="Copy"><svg class="ico ico-copy" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#copy"/></svg><svg class="ico ico-check" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#check"/></svg></button><span class="agent-pill cc" title="Claude Code">cc</span><span class="kind faint" title="Ran on another machine">dg-host.example</span></div>
           <div class="find sess-name"><span class="mono">cc/dg-claud-e62f1f8d52a16194</span> &middot; its first prompt</div>
           <div class="find">(auto) session ended, no summary harvested</div>
         </div>
@@ -1978,11 +1842,11 @@
       <span class="when"><time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
     </div>
     
-    <div id="<id:45>" class="sess-row row-link" data-href="/console/sessions/<id:45>" data-peek>
+    <div id="<id:40>" class="sess-row row-link" data-href="/console/sessions/<id:40>" data-peek>
       <div class="sess-main">
         <span class="sess-state completed" aria-hidden="true"></span>
         <div class="sess-copy">
-          <div class="id-line"><a href="/console/sessions/<id:45>" data-peek>cc/dg-claud-84915c73e46aa6d5</a><button type="button" class="copy-btn" data-copy="<id:45>" aria-label="Copy" title="Copy"><svg class="ico ico-copy" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#copy"/></svg><svg class="ico ico-check" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#check"/></svg></button><span class="agent-pill cc" title="Claude Code">cc</span><span class="kind faint" title="Ran on another machine">dg-host.example</span></div>
+          <div class="id-line"><a href="/console/sessions/<id:40>" data-peek>cc/dg-claud-84915c73e46aa6d5</a><button type="button" class="copy-btn" data-copy="<id:40>" aria-label="Copy" title="Copy"><svg class="ico ico-copy" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#copy"/></svg><svg class="ico ico-check" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#check"/></svg></button><span class="agent-pill cc" title="Claude Code">cc</span><span class="kind faint" title="Ran on another machine">dg-host.example</span></div>
           <div class="find">(auto) session ended, no summary harvested</div>
         </div>
       </div>
@@ -2227,22 +2091,22 @@
   </div>
 </div>
 
-<div id="help" class="keys-overlay" data-js="/console/static/help.js?v=<hash:14>" data-css="/console/static/help.css?v=<hash:15>" hidden></div>
+<div id="help" class="keys-overlay" data-js="/console/static/help.js?v=<hash:15>" data-css="/console/static/help.css?v=<hash:16>" hidden></div>
 
-<script src="/console/static/page-arrived.js?v=<hash:16>"></script>
-<script src="/console/static/page-attend.js?v=<hash:17>" data-attention="/console/static/attention.js?v=<hash:18>"></script>
-<script src="/console/static/build.js?v=<hash:19>"></script>
-<script src="/console/static/keys.js?v=<hash:20>"></script>
-<script src="/console/static/rows.js?v=<hash:21>"></script>
-<script src="/console/static/interactions.js?v=<hash:22>"></script>
-<script src="/console/static/search.js?v=<hash:23>"></script>
-<script src="/console/static/library.js?v=<hash:24>"></script>
-<script src="/console/static/scope.js?v=<hash:25>"></script>
-<script src="/console/static/charts.js?v=<hash:26>"></script>
-<script src="/console/static/navigation.js?v=<hash:27>"></script>
-<script src="/console/static/shell.js?v=<hash:28>"></script>
-<script src="/console/static/panel.js?v=<hash:29>"></script>
-<script src="/console/static/page-layout.js?v=<hash:30>"></script>
+<script src="/console/static/page-arrived.js?v=<hash:17>"></script>
+<script src="/console/static/page-attend.js?v=<hash:18>" data-attention="/console/static/attention.js?v=<hash:19>"></script>
+<script src="/console/static/build.js?v=<hash:20>"></script>
+<script src="/console/static/keys.js?v=<hash:21>"></script>
+<script src="/console/static/rows.js?v=<hash:22>"></script>
+<script src="/console/static/interactions.js?v=<hash:23>"></script>
+<script src="/console/static/search.js?v=<hash:24>"></script>
+<script src="/console/static/library.js?v=<hash:25>"></script>
+<script src="/console/static/scope.js?v=<hash:26>"></script>
+<script src="/console/static/charts.js?v=<hash:27>"></script>
+<script src="/console/static/navigation.js?v=<hash:28>"></script>
+<script src="/console/static/shell.js?v=<hash:29>"></script>
+<script src="/console/static/panel.js?v=<hash:30>"></script>
+<script src="/console/static/page-layout.js?v=<hash:31>"></script>
 
 <script src="/console/static/page-plan-steps.js?v=<hash:34>"></script>
 
@@ -2402,22 +2266,22 @@
   </div>
 </div>
 
-<div id="help" class="keys-overlay" data-js="/console/static/help.js?v=<hash:14>" data-css="/console/static/help.css?v=<hash:15>" hidden></div>
+<div id="help" class="keys-overlay" data-js="/console/static/help.js?v=<hash:15>" data-css="/console/static/help.css?v=<hash:16>" hidden></div>
 
-<script src="/console/static/page-arrived.js?v=<hash:16>"></script>
-<script src="/console/static/page-attend.js?v=<hash:17>" data-attention="/console/static/attention.js?v=<hash:18>"></script>
-<script src="/console/static/build.js?v=<hash:19>"></script>
-<script src="/console/static/keys.js?v=<hash:20>"></script>
-<script src="/console/static/rows.js?v=<hash:21>"></script>
-<script src="/console/static/interactions.js?v=<hash:22>"></script>
-<script src="/console/static/search.js?v=<hash:23>"></script>
-<script src="/console/static/library.js?v=<hash:24>"></script>
-<script src="/console/static/scope.js?v=<hash:25>"></script>
-<script src="/console/static/charts.js?v=<hash:26>"></script>
-<script src="/console/static/navigation.js?v=<hash:27>"></script>
-<script src="/console/static/shell.js?v=<hash:28>"></script>
-<script src="/console/static/panel.js?v=<hash:29>"></script>
-<script src="/console/static/page-layout.js?v=<hash:30>"></script>
+<script src="/console/static/page-arrived.js?v=<hash:17>"></script>
+<script src="/console/static/page-attend.js?v=<hash:18>" data-attention="/console/static/attention.js?v=<hash:19>"></script>
+<script src="/console/static/build.js?v=<hash:20>"></script>
+<script src="/console/static/keys.js?v=<hash:21>"></script>
+<script src="/console/static/rows.js?v=<hash:22>"></script>
+<script src="/console/static/interactions.js?v=<hash:23>"></script>
+<script src="/console/static/search.js?v=<hash:24>"></script>
+<script src="/console/static/library.js?v=<hash:25>"></script>
+<script src="/console/static/scope.js?v=<hash:26>"></script>
+<script src="/console/static/charts.js?v=<hash:27>"></script>
+<script src="/console/static/navigation.js?v=<hash:28>"></script>
+<script src="/console/static/shell.js?v=<hash:29>"></script>
+<script src="/console/static/panel.js?v=<hash:30>"></script>
+<script src="/console/static/page-layout.js?v=<hash:31>"></script>
 
 <script src="/console/static/page-gardener.js?v=<hash:36>"></script>
 
@@ -2508,7 +2372,7 @@
           <input type="hidden" name="return" value="/console/settings?s=experience">
           <header class="level-card-head"><h3>Basic</h3><span class="badge ok">In use</span></header>
           <p class="level-card-line">Just the essentials: the work you follow and what your agents remember.</p>
-          <div class="level-card-items"><span class="level-card-lead" id="level-lead-basic">Shows</span><ul aria-labelledby="level-lead-basic"><li title="The check-in page: what needs you, the work in motion and who is doing it">Overview</li><li title="What agents reported going wrong, what each report cost, and what to change so it stops">Mishaps</li><li title="Where the work is: the live agents, plans and tasks of each project, and what needs you">Projects</li><li title="Every project&#39;s plans, one card each, grouped by the state the plan is in">Plans</li><li title="The backlog: what waits on you first, then every project&#39;s tasks by state">Tasks</li><li title="Every agent session: the ones running, and what each finished one found and left behind">Sessions</li><li title="What agents carry from one session to the next: constraints, decisions, runbooks and context">Memories</li><li title="Long-form work kept for later: research, meeting context, plans and other artifacts">Notes</li><li title="Upkeep of what agents know: the gardener prepares changes, and none reaches your agents until it is applied">Gardener</li><li title="How much of the console you see, what is switched on, and how this installation is set up">Settings</li><li title="Everything that waits on you, one item a row: read what it asks, then decide it here">Home</li><li title="Everything the console can link to, in one query, with every filter and sort">Search</li><li class="level-card-section" title="How much of the console you see, and how it looks"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Experience</li><li class="level-card-section" title="Optional features, for the console and agents alike"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Features</li><li class="level-card-section" title="Version, files, and what is connected"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Your setup</li><li class="level-card-section" title="New releases, and whether this install checks for and installs them"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Updates</li><li class="level-card-section" title="Automatic backups, the folder they go to, and restoring one"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Backups</li><li class="level-card-section" title="Who may apply what the gardener suggests, and what applies by itself"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Gardener</li></ul></div>
+          <div class="level-card-items"><span class="level-card-lead" id="level-lead-basic">Shows</span><ul aria-labelledby="level-lead-basic"><li title="Everything that waits on you, one item a row: read what it asks, then decide it here">Home</li><li title="What agents reported going wrong, what each report cost, and what to change so it stops">Mishaps</li><li title="Where the work is: the live agents, plans and tasks of each project, and what needs you">Projects</li><li title="Every project&#39;s plans, one card each, grouped by the state the plan is in">Plans</li><li title="The backlog: what waits on you first, then every project&#39;s tasks by state">Tasks</li><li title="Every agent session: the ones running, and what each finished one found and left behind">Sessions</li><li title="What agents carry from one session to the next: constraints, decisions, runbooks and context">Memories</li><li title="Long-form work kept for later: research, meeting context, plans and other artifacts">Notes</li><li title="Whether stored knowledge reaches your agents: every active memory as a star, placed by when it last reached one">Knowledge sky</li><li title="Upkeep of what agents know: the gardener prepares changes, and none reaches your agents until it is applied">Gardener</li><li title="How much of the console you see, what is switched on, and how this installation is set up">Settings</li><li title="Everything the console can link to, in one query, with every filter and sort">Search</li><li class="level-card-section" title="How much of the console you see, and how it looks"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Experience</li><li class="level-card-section" title="Optional features, for the console and agents alike"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Features</li><li class="level-card-section" title="Version, files, and what is connected"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Your setup</li><li class="level-card-section" title="New releases, and whether this install checks for and installs them"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Updates</li><li class="level-card-section" title="Automatic backups, the folder they go to, and restoring one"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Backups</li><li class="level-card-section" title="Who may apply what the gardener suggests, and what applies by itself"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Gardener</li></ul></div>
           
         </form>
         
@@ -2517,7 +2381,7 @@
           <input type="hidden" name="return" value="/console/settings?s=experience">
           <header class="level-card-head"><h3>Standard</h3></header>
           <p class="level-card-line">Watch your agents live, curate knowledge and look after the server.</p>
-          <div class="level-card-items"><span class="level-card-lead" id="level-lead-standard">Adds</span><dl style="display:grid;gap:9px;margin:0 0 10px;line-height:1.45"><div data-level-adds="Now"><dt style="color:var(--ink);font-weight:600">Now</dt><dd style="margin:0">Every live agent across every project, with the claims it holds</dd></div><div data-level-adds="Labs"><dt style="color:var(--ink);font-weight:600">Labs</dt><dd style="margin:0">Lines of investigation, each with its outcomes and experiments in one place</dd></div><div data-level-adds="Trials"><dt style="color:var(--ink);font-weight:600">Trials</dt><dd style="margin:0">Experiments on record: what was expected, what happened, and the numbers</dd></div><div data-level-adds="System"><dt style="color:var(--ink);font-weight:600">System</dt><dd style="margin:0">Every part of Seamless on this server: whether it runs, and what it did in the last day</dd></div><div data-level-adds="Privacy"><dt style="color:var(--ink);font-weight:600">Privacy</dt><dd style="margin:0">What your agents can reach on this server, and what one could do if it were compromised</dd></div><div data-level-adds="Families"><dt style="color:var(--ink);font-weight:600">Families</dt><dd style="margin:0">Projects grouped because they work together: their agents see each other&#39;s recent findings in their briefings</dd></div><div data-level-adds="Briefing"><dt style="color:var(--ink);font-weight:600">Settings &rsaquo; Briefing</dt><dd style="margin:0">What every new agent session starts with</dd></div><div data-level-adds="Workspaces"><dt style="color:var(--ink);font-weight:600">Settings &rsaquo; Workspaces</dt><dd style="margin:0">Projects, repo routes, and families</dd></div></dl><ul aria-labelledby="level-lead-standard"><li class="level-card-more"><span class="hint"><button type="button" class="hint-btn" aria-describedby="hint-46ace4a7">+7 details</button><span class="hint-pop" id="hint-46ace4a7" role="tooltip"><span class="level-card-detail">Overview: the observation window, the vitals, and the projects table and the knowledge rail</span><span class="level-card-detail">Projects: reach, the Reach sort and the Reach window</span><span class="level-card-detail">Sessions: the Kept filter, the Sort menu, and a session&#39;s review signals</span><span class="level-card-detail">Memories: the Reach and Asked for sorts, the Never reached filter, and the asked-for score in the reader</span><span class="level-card-detail">Gardener: the Type and Source filters, the Hidden forever list, Retarget on a proposal, and Hide forever on a proposal</span><span class="level-card-detail">Search: the Updated window and the Sort control</span><span class="level-card-detail">Settings › Features: the source chip and the agent tool names</span></span></span></li></ul></div>
+          <div class="level-card-items"><span class="level-card-lead" id="level-lead-standard">Adds</span><dl style="display:grid;gap:9px;margin:0 0 10px;line-height:1.45"><div data-level-adds="Now"><dt style="color:var(--ink);font-weight:600">Now</dt><dd style="margin:0">Every live agent across every project, with the claims it holds</dd></div><div data-level-adds="Labs"><dt style="color:var(--ink);font-weight:600">Labs</dt><dd style="margin:0">Lines of investigation, each with its outcomes and experiments in one place</dd></div><div data-level-adds="Trials"><dt style="color:var(--ink);font-weight:600">Trials</dt><dd style="margin:0">Experiments on record: what was expected, what happened, and the numbers</dd></div><div data-level-adds="System"><dt style="color:var(--ink);font-weight:600">System</dt><dd style="margin:0">Every part of Seamless on this server: whether it runs, and what it did in the last day</dd></div><div data-level-adds="Privacy"><dt style="color:var(--ink);font-weight:600">Privacy</dt><dd style="margin:0">What your agents can reach on this server, and what one could do if it were compromised</dd></div><div data-level-adds="Families"><dt style="color:var(--ink);font-weight:600">Families</dt><dd style="margin:0">Projects grouped because they work together: their agents see each other&#39;s recent findings in their briefings</dd></div><div data-level-adds="Briefing"><dt style="color:var(--ink);font-weight:600">Settings &rsaquo; Briefing</dt><dd style="margin:0">What every new agent session starts with</dd></div><div data-level-adds="Workspaces"><dt style="color:var(--ink);font-weight:600">Settings &rsaquo; Workspaces</dt><dd style="margin:0">Projects, repo routes, and families</dd></div></dl><ul aria-labelledby="level-lead-standard"><li class="level-card-more"><span class="hint"><button type="button" class="hint-btn" aria-describedby="hint-b4d8a9b6">+7 details</button><span class="hint-pop" id="hint-b4d8a9b6" role="tooltip"><span class="level-card-detail">Projects: reach, the Reach sort and the Reach window</span><span class="level-card-detail">Sessions: the Kept filter, the Sort menu, and a session&#39;s review signals</span><span class="level-card-detail">Memories: the Reach and Asked for sorts, the Never reached filter, and the asked-for score in the reader</span><span class="level-card-detail">Knowledge sky: the observation window, the vitals, and the memories that reached agents most</span><span class="level-card-detail">Gardener: the Type and Source filters, the Hidden forever list, Retarget on a proposal, and Hide forever on a proposal</span><span class="level-card-detail">Search: the Updated window and the Sort control</span><span class="level-card-detail">Settings › Features: the source chip and the agent tool names</span></span></span></li></ul></div>
           <button class="btn small" type="submit">Use Standard</button>
         </form>
         
@@ -2651,26 +2515,26 @@
   </div>
 </div>
 
-<div id="help" class="keys-overlay" data-js="/console/static/help.js?v=<hash:14>" data-css="/console/static/help.css?v=<hash:15>" hidden></div>
+<div id="help" class="keys-overlay" data-js="/console/static/help.js?v=<hash:15>" data-css="/console/static/help.css?v=<hash:16>" hidden></div>
 
-<script src="/console/static/page-arrived.js?v=<hash:16>"></script>
-<script src="/console/static/page-attend.js?v=<hash:17>" data-attention="/console/static/attention.js?v=<hash:18>"></script>
-<script src="/console/static/build.js?v=<hash:19>"></script>
-<script src="/console/static/keys.js?v=<hash:20>"></script>
-<script src="/console/static/rows.js?v=<hash:21>"></script>
-<script src="/console/static/interactions.js?v=<hash:22>"></script>
-<script src="/console/static/search.js?v=<hash:23>"></script>
-<script src="/console/static/library.js?v=<hash:24>"></script>
-<script src="/console/static/scope.js?v=<hash:25>"></script>
-<script src="/console/static/charts.js?v=<hash:26>"></script>
-<script src="/console/static/navigation.js?v=<hash:27>"></script>
-<script src="/console/static/shell.js?v=<hash:28>"></script>
-<script src="/console/static/panel.js?v=<hash:29>"></script>
-<script src="/console/static/page-layout.js?v=<hash:30>"></script>
+<script src="/console/static/page-arrived.js?v=<hash:17>"></script>
+<script src="/console/static/page-attend.js?v=<hash:18>" data-attention="/console/static/attention.js?v=<hash:19>"></script>
+<script src="/console/static/build.js?v=<hash:20>"></script>
+<script src="/console/static/keys.js?v=<hash:21>"></script>
+<script src="/console/static/rows.js?v=<hash:22>"></script>
+<script src="/console/static/interactions.js?v=<hash:23>"></script>
+<script src="/console/static/search.js?v=<hash:24>"></script>
+<script src="/console/static/library.js?v=<hash:25>"></script>
+<script src="/console/static/scope.js?v=<hash:26>"></script>
+<script src="/console/static/charts.js?v=<hash:27>"></script>
+<script src="/console/static/navigation.js?v=<hash:28>"></script>
+<script src="/console/static/shell.js?v=<hash:29>"></script>
+<script src="/console/static/panel.js?v=<hash:30>"></script>
+<script src="/console/static/page-layout.js?v=<hash:31>"></script>
 
 <script src="/console/static/passkey.js?v=<hash:38>"></script>
 <script src="/console/static/backups.js?v=<hash:39>"></script>
-<script src="/console/static/attention.js?v=<hash:18>"></script>
+<script src="/console/static/attention.js?v=<hash:19>"></script>
 
 </body>
 </html>

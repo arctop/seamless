@@ -758,7 +758,7 @@ func TestStatTile(t *testing.T) {
 	require.Empty(t, statTile(tileSpec{Value: "9"}), "a tile without a label renders nothing")
 
 	got := string(statTile(tileSpec{Label: "Agent time", Value: "6h 40m", Icon: "clock"}))
-	require.True(t, strings.HasPrefix(got, `<div class="ov2-vital chart-tile">`), "the Overview vital's markup, as a plain tile")
+	require.True(t, strings.HasPrefix(got, `<div class="ov2-vital chart-tile">`), "a Knowledge sky vital's markup, as a plain tile")
 	require.Contains(t, got, `<span class="ov2-vital-label"><svg class="ico ico-clock"`)
 	require.Contains(t, got, `<div class="ov2-vital-num"><strong>6h 40m</strong></div>`, "an absent comparison renders nothing")
 	require.NotContains(t, got, "ico-arrow-down")

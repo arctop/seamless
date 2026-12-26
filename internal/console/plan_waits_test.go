@@ -154,7 +154,7 @@ func TestPlanWaits_APlanThatWaitsOnSomebodyElseReadsWaiting(t *testing.T) {
 	page := getHTMLBody(t, c.mux, path)
 	require.Contains(t, page, `data-plan-state="ready">waiting</span>`)
 	require.Contains(t, page, "<b>Nothing can start.</b> 1 step waits on hardware.")
-	require.Zero(t, ncRead(t, c.mux).NeedsTotal, "and the Overview counts nothing for it")
+	require.Zero(t, ndRead(t, c.mux).Count, "and Home counts nothing for it")
 	pvbStep(t, c.db, "example-ops", "storage", "free", now, nil)
 	require.Contains(t, getHTMLBody(t, c.mux, path), `data-plan-state="ready">ready</span>`)
 }
@@ -202,11 +202,11 @@ func TestPlanPage_AnOldStampIsNotNoStamp(t *testing.T) {
 	since := func() string {
 		return ppBlock(t, getHTMLBody(t, mux, "/console/plans/storage?project=example-ops"), `data-plan-line="since"`, "</dd>")
 	}
-	require.Contains(t, since(), "Not counted yet: press Caught up on the Overview")
+	require.Contains(t, since(), "Not counted yet: press Caught up on Home")
 	snSetStamp(t, db, time.Now().UTC().Add(-100*24*time.Hour))
 	line := since()
 	require.NotContains(t, line, "Not counted yet")
-	require.Regexp(t, `<dd>You last caught up <time [^>]*>[^<]+ ago</time>, too long ago to count from: press Caught up on the Overview, and this line says what moves after it\.`, line)
+	require.Regexp(t, `<dd>You last caught up <time [^>]*>[^<]+ ago</time>, too long ago to count from: press Caught up on Home, and this line says what moves after it\.`, line)
 	snSetStamp(t, db, time.Now().UTC().Add(time.Second))
 	require.Contains(t, since(), "Nothing moved. You caught up ")
 }

@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -18,17 +19,14 @@ import (
 	"github.com/arctop/seamless/internal/store"
 )
 
-// tlNeedCards is the Overview's needs items for tasks (needs.go's
-// needGateCards and needClaims), by kind: each one's count and link.
-func tlNeedCards(t *testing.T, mux *http.ServeMux) map[string]attnCard {
+// tlNeeds is Home's rows for tasks, by kind: the tasks each stands for.
+func tlNeeds(t *testing.T, mux *http.ServeMux) map[string][]string {
 	t.Helper()
-	var ov struct{ Attention []attnCard }
-	getJSON(t, mux, "/console/?format=json", &ov)
-	out := map[string]attnCard{}
-	for _, c := range ov.Attention {
-		switch c.Kind {
+	out := map[string][]string{}
+	for _, row := range ndRows(ndRead(t, mux)) {
+		switch row.Kind {
 		case needGates, needLapsed, needUnclaimed:
-			out[c.Kind] = c
+			out[row.Kind] = append(out[row.Kind], strings.TrimPrefix(row.ID, row.Kind+":"))
 		}
 	}
 	return out
@@ -37,28 +35,23 @@ func tlNeedCards(t *testing.T, mux *http.ServeMux) map[string]attnCard {
 // tlBadgeRe is the sidebar's Tasks badge.
 var tlBadgeRe = regexp.MustCompile(`title="Gates waiting on you, claims that lapsed, tasks in progress with no claim and proposed tasks awaiting your approval">(\d+)<`)
 
-// tlNeedsMatch checks the Tasks list's Needs you against the needs model on
-// mux: as many of each kind as the Overview's item counts (gates on the
-// owner, lapsed claims, claimless starts), a lone item's link the row's
-// task, and the sidebar's Tasks badge their sum.
+// tlNeedsMatch checks the Tasks list's Needs you against Home on mux: the
+// same tasks of each kind (gates on the owner, lapsed claims, claimless
+// starts), and the sidebar's Tasks badge their sum.
 func tlNeedsMatch(t *testing.T, mux *http.ServeMux) []taskRow {
 	t.Helper()
-	cards := tlNeedCards(t, mux)
+	home := tlNeeds(t, mux)
 	data := bkPage(t, mux, "/console/tasks?format=json")
 	now := time.Now().UTC()
-	byKind := map[string][]taskRow{}
+	byKind := map[string][]string{}
 	for _, r := range data.NeedsYou {
 		need := taskNeed(r, now)
 		require.NotEmpty(t, need, "%s waits on the owner", r.Title)
 		kind := map[string]string{rowNeedGate: needGates, rowNeedLapsed: needLapsed, rowNeedClaimless: needUnclaimed}[need]
-		byKind[kind] = append(byKind[kind], r)
+		byKind[kind] = append(byKind[kind], r.ID)
 	}
 	for _, kind := range []string{needGates, needLapsed, needUnclaimed} {
-		card, rows := cards[kind], byKind[kind]
-		require.Equal(t, card.Count, len(rows), "%s: Needs you holds what the needs item counts", kind)
-		if len(rows) == 1 {
-			require.Equal(t, "/console/tasks/"+rows[0].ID, card.Href, "%s: the lone item is the row's task", kind)
-		}
+		require.ElementsMatch(t, home[kind], byKind[kind], "%s: Needs you holds what Home lists", kind)
 	}
 	page := getHTMLBody(t, mux, "/console/tasks")
 	m := tlBadgeRe.FindStringSubmatch(page)

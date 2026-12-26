@@ -20,18 +20,18 @@ import (
 	"github.com/arctop/seamless/internal/store"
 )
 
-// The Overview draws every active memory as a star in its scope's wedge, with
+// The Knowledge sky draws every active memory as a star in its scope's wedge, with
 // the readout -- rings, going stale, scopes, kinds -- as text beside it; the
 // JSON contract carries none of it.
-func TestOverview_RendersKnowledgeSky(t *testing.T) {
+func TestSkyPage_DrawsEveryActiveMemory(t *testing.T) {
 	_, mgr, mux := newConsoleWithFiles(t)
 	a := writeMemory(t, mgr, core.KindGotcha, "seamless", "sky-gotcha", "a gotcha")
 	b := writeMemory(t, mgr, core.KindDecision, "", "sky-global-decision", "a global decision")
 
-	page := getPeek(t, mux, "/console/")
+	page := getPeek(t, mux, skyPath+"?chart=1")
 	require.Equal(t, http.StatusOK, page.Code)
 	body := page.Body.String()
-	require.Regexp(t, `<section class="ov2-panel sky-panel" id="sky" aria-label="Knowledge sky" data-live-v="[0-9a-f]{16}">`, body,
+	require.Regexp(t, `<section class="ov2-panel sky-panel" id="sky" aria-label="Every memory" data-live-v="[0-9a-f]{16}">`, body,
 		"a whole panel names its chart, for the page's live refreshes to send back")
 	require.Contains(t, body, `class="sky-svg"`)
 	require.Contains(t, body, `id="s-`+a.ID+`"`)
@@ -45,7 +45,6 @@ func TestOverview_RendersKnowledgeSky(t *testing.T) {
 	}
 	require.Contains(t, body, `data-sky-kind="gotcha"`, "the kind legend filters the sky")
 	require.Contains(t, body, `<script src="`+staticLink(t, "sky.js")+`"></script>`)
-	require.NotContains(t, body, `aria-label="Memory fabric"`, "the sky replaces the separate kind panel")
 
 	// Everything the page script creates lives in nodes the live morph skips.
 	for _, owned := range []string{
@@ -56,7 +55,7 @@ func TestOverview_RendersKnowledgeSky(t *testing.T) {
 	}
 
 	var data map[string]any
-	getJSON(t, mux, "/console/?format=json", &data)
+	getJSON(t, mux, skyPath+"?format=json", &data)
 	_, hasSky := data["Sky"]
 	require.False(t, hasSky, "the sky is HTML-only")
 }
@@ -139,11 +138,10 @@ func TestBuildSky_RingsFollowTheConsoleThresholds(t *testing.T) {
 	}
 }
 
-// The readout's "going stale" count is the Overview attention card's, by
-// construction, and both are the rows Retrieval lists: one predicate (no
+// The readout's "going stale" count is Home's line, by construction, and both are the rows Retrieval lists: one predicate (no
 // update, injection, or read within gardener.staleness_days) over the same
 // stats, never a second opinion.
-func TestOverview_SkyStaleCountMatchesTheAttentionCard(t *testing.T) {
+func TestSkyPage_StaleCountMatchesHomesLine(t *testing.T) {
 	db, mgr, mux := newConsoleWithFiles(t)
 	ctx := context.Background()
 	now := time.Now().UTC()
@@ -173,14 +171,15 @@ func TestOverview_SkyStaleCountMatchesTheAttentionCard(t *testing.T) {
 	never := write("never-and-old", old, old)
 	write("never-but-new", now.AddDate(0, 0, -2), now.AddDate(0, 0, -2))
 
-	body := getPeek(t, mux, "/console/").Body.String() // rebuilds the stats from the event log
+	body := getPeek(t, mux, skyPath+"?chart=1").Body.String() // rebuilds the stats from the event log
 	want, err := store.CountStaleMemories(ctx, db, staleCutoff(now, stDefaultStaleDays))
 	require.NoError(t, err)
 	require.Equal(t, 2, want)
 	require.Contains(t, body, "<strong>2</strong> going stale", "the sky's readout")
 	require.Contains(t, body, fmt.Sprintf("not updated, not read and reached no agent in %d days", stDefaultStaleDays), "with the horizon it judges by")
-	require.Contains(t, body, "2 memories going stale", "the attention card")
-	require.Contains(t, body, fmt.Sprintf("not updated, not read and reached no agent in %dd", stDefaultStaleDays))
+	line := ndLine(t, ndRead(t, mux), needStale)
+	require.Equal(t, "2 memories going stale", line.Title, "Home's line")
+	require.Contains(t, line.Sub, fmt.Sprintf("not updated, not read and reached no agent in %dd", stDefaultStaleDays))
 	require.Equal(t, 2, strings.Count(body, `data-s="1"`), "and exactly those two stars are marked")
 	require.Contains(t, starTag(t, body, quiet.ID), `data-s="1"`)
 	require.Contains(t, starTag(t, body, never.ID), `data-s="1"`)
@@ -191,7 +190,7 @@ func TestOverview_SkyStaleCountMatchesTheAttentionCard(t *testing.T) {
 	for _, row := range ret.Stale {
 		listed = append(listed, row.Name)
 	}
-	require.ElementsMatch(t, []string{"quiet-for-four-months", "never-and-old"}, listed, "the card's number is Retrieval's rows")
+	require.ElementsMatch(t, []string{"quiet-for-four-months", "never-and-old"}, listed, "the number is Retrieval's rows")
 }
 
 // Every active memory is a star -- no cap, no sampling -- and a large, skewed

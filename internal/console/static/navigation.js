@@ -15,7 +15,7 @@
   var currentViewURL = new URL(location.href);
 
   /* Held views. A server-versioned island names its version in data-live-v
-     (the Overview's knowledge sky). A fetch of the page sends back the
+     (the Knowledge sky's chart). A fetch of the page sends back the
      versions it holds (heldViews), and the server answers with only what
      changed since, using four markers the morph below understands:
 
@@ -44,8 +44,9 @@
     if (sky) headers['X-Seam-Sky'] = sky.getAttribute('data-live-v');
     return headers;
   }
+  // No server knows this version, so the next answer is whole.
   function forgetHeldViews() {
-    document.querySelectorAll('.main [data-live-v]').forEach(function (el) { el.removeAttribute('data-live-v'); });
+    document.querySelectorAll('.main [data-live-v]').forEach(function (el) { el.setAttribute('data-live-v', 'lost'); });
   }
 
   /* What the server last said. A live refresh draws the same view again, and
@@ -491,7 +492,7 @@
   }
 
   /* What waits, said aloud (#live-say): one polite line when the sidebar's
-     queue badges, added up (the Overview's Needs you count), change. Read
+     queue badges, added up (Home's count), change. Read
      off the nav (and offNav) after a patch or a counts frame; silent while it
      stands. */
   var offNav = null; // the last frame's links that this sidebar has no row for
@@ -513,7 +514,7 @@
     if (say) say.textContent = now ? 'Needs you: ' + now + '.' : 'Nothing waits on you.';
   }
 
-  /* The tab says it too: "(3) Overview · Seamless". pageName is the page's own
+  /* The tab says it too: "(3) Home · Seamless". pageName is the page's own
      title and never holds the count: whatever sets it (a patch, the library's
      reader) or reads it (the recent pages, the panel's way back) asks here. */
   var pageName = document.title;
@@ -1173,18 +1174,17 @@
     if (typeof form.requestSubmit === 'function') form.requestSubmit();
   });
 
-  function surfaceBase() {
-    var reader = document.getElementById('lib-reader');
-    return reader && reader.getAttribute('data-base');
+  // The reader's own addresses: its items under data-base, and data-rest,
+  // where its pane at rest has an address outside that (Home's briefing).
+  function inReader(path) {
+    var reader = document.getElementById('lib-reader'), base = reader && reader.getAttribute('data-base');
+    if (!base) return path === currentViewURL.pathname;
+    return path === base || path.indexOf(base + '/') === 0 || path === reader.getAttribute('data-rest');
   }
   function needsView(rawURL) {
     var target = new URL(rawURL, location.href);
     if (target.origin !== location.origin || target.pathname.indexOf('/console/') !== 0) return false;
-    var base = surfaceBase();
-    var sameSurface = base
-      ? (target.pathname === base || target.pathname.indexOf(base + '/') === 0)
-      : target.pathname === currentViewURL.pathname;
-    return !sameSurface || target.search !== currentViewURL.search;
+    return !inReader(target.pathname) || target.search !== currentViewURL.search;
   }
 
   window.addEventListener('popstate', function () {

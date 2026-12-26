@@ -1,0 +1,182 @@
+{{define "styles"}}<link rel="stylesheet" href="{{static "screen-sky.css"}}">{{end}}
+{{/* The Knowledge sky: whether stored knowledge reaches the agents
+     (sky_page.go). The vitals over a window from Standard, one plain line
+     at Basic; the chart of every active memory at every level; and which
+     memories reached agents most. The screen's own styles are
+     static/screen-sky.css, its script static/sky.js. */}}
+{{define "content"}}
+{{with .Data}}
+<div class="overview-page sky-page" id="sky-page">
+
+  {{/* .topbar carries the live pill the SSE refresher toggles (layout.html
+       queries `.topbar .live`); keep both classes together if this moves. */}}
+  <header class="ov2-titlebar topbar">
+    <h1>{{icon "sparkles"}}Knowledge sky</h1>{{about "sky"}}
+    <span class="live ov2-title-live"><span class="live-dot"></span>system live</span>
+    <span class="ov2-title-spacer"></span>
+    {{if $.Level.AtLeast "standard"}}
+    <nav class="ov2-window-tabs" aria-label="Observation window" data-seam-query>
+      {{range .Windows}}<a class="{{if .Active}}active{{end}}"{{if .Active}} aria-current="page"{{end}} href="?w={{.Key}}">{{.Label}}</a>{{end}}
+    </nav>
+    {{if .Links "/console/sessions"}}<a class="ov2-observed" href="/console/sessions?w={{.Window}}" title="The sessions with activity in this window, as Sessions lists them"><strong>{{.SessInWindow}}</strong>session{{if ne .SessInWindow 1}}s{{end}}</a>{{else}}<span class="ov2-observed"><strong>{{.SessInWindow}}</strong>session{{if ne .SessInWindow 1}}s{{end}}</span>{{end}}
+    {{end}}
+  </header>
+  {{template "vitals-line" .VitalsLine}}
+
+  {{/* Each vital is a drill-down into the screen that explains its number,
+       keeping the active window, where the level shows that screen; below
+       it the vital is a plain card. Empty-state cards stay linked because
+       the destination states why there is nothing. */}}
+  {{if $.Level.AtLeast "standard"}}
+  <section class="ov2-vitals" aria-label="Vitals">
+    {{range .Vitals}}
+    {{if .Linked}}<a class="ov2-vital" href="{{.Href}}" title="{{.HrefTitle}}">{{else}}<div class="ov2-vital">{{end}}
+      <span class="ov2-vital-label">{{icon .Icon}}{{.Label}}{{if .Linked}}{{icon "arrow-right"}}{{end}}</span>
+      <div class="ov2-vital-num"><strong>{{if .Value}}{{.Value}}{{else}}n/a{{end}}</strong>{{deltaChip .Delta}}</div>
+      <span class="ov2-vital-sub">{{.Sub}}</span>
+      <div class="ov2-vital-foot">{{bandLine .Band}}{{sparkLine .Spark}}</div>
+    {{if .Linked}}</a>{{else}}</div>{{end}}
+    {{end}}
+  </section>
+  {{end}}
+
+  {{if .Sky}}
+  {{template "sky-panel" .Sky}}
+  {{else if .Memories}}
+  <section class="ov2-panel" aria-label="Every memory">
+    <header class="ov2-panel-head"><h2>Every memory</h2><a href="/console/memories">Memories {{icon "arrow-right"}}</a></header>
+    <div class="ov2-panel-empty">{{icon "sparkles"}}<span>The sky could not be drawn just now. Memories lists every one of them.</span></div>
+  </section>
+  {{else}}{{template "empty" (emptyFor "memories")}}{{end}}
+
+  {{if $.Level.AtLeast "standard"}}
+  <div class="sky-cards">
+    <section class="ov2-panel" aria-label="Reached agents most">
+      <header class="ov2-panel-head"><h2>Reached agents most</h2></header>
+      {{if .TopInjected}}
+      <ol class="ov2-reuse">
+        {{range .TopInjected}}<li><a href="/console/memories/{{.ID}}" title="{{.Name}}">{{.Name}}</a><strong>{{.Count}}&times;</strong></li>{{end}}
+      </ol>
+      {{else}}<div class="ov2-panel-empty">{{icon "brain"}}<span>No memory has reached an agent yet.</span></div>{{end}}
+    </section>
+    {{with .Spotlight}}
+    <section class="ov2-panel mom-spot" aria-label="Memory of the month">
+      <header class="ov2-panel-head"><h2>Memory of the month</h2></header>
+      {{if .Found}}
+      <a class="mom-spot-body" href="/console/memories/{{.Memory.ItemID}}">
+        <span class="mom-spot-name mono">{{.Memory.Name}}</span>
+        <span class="mom-spot-meta">{{memKind .Memory.Kind}}{{if .Memory.Project}} &middot; {{.Memory.Project}}{{end}}</span>
+        <span class="mom-spot-line">{{.Line}}</span>
+      </a>
+      {{else}}<div class="ov2-panel-empty">{{icon "brain"}}<span>No memory was read by an agent in the last 30 days yet.</span></div>{{end}}
+    </section>
+    {{end}}
+  </div>
+  {{end}}
+
+</div><!-- .sky-page -->
+{{end}}
+{{end}}
+
+{{/* sky-panel is the chart's panel, and, alone, the answer to ?part=chart.
+
+     The sky is a star chart of every active memory (constellation.go). Angle
+     is scope, radius is when it last reached an agent -- the core is the
+     last 24 hours, the rim belt never -- color is kind, size is demand. The
+     readout beside it states the same numbers as text; static/sky.js adds
+     search, filters, the selection card and the live beams. Everything the
+     script creates lives in the data-live-skip nodes, so a live morph
+     updates the chart and the counts without wiping what the owner is doing.
+
+     The page answers with the frame: this panel with no chart in it
+     (Waiting). sky.js asks for the chart when the panel comes near the
+     viewport or the owner uses the search or a filter, and never while the
+     sky is folded. The place it lands in holds its shape, so nothing below
+     moves when it comes; the link in it draws the page with its chart, for a
+     browser that runs no script, or after a fetch that failed.
+
+     data-live-v names the chart the page holds ("none" for the frame); a
+     page's live and in-place fetches send it back, and the answer carries
+     only what changed since (sky_live.go): a keep stub for the whole panel,
+     or the panel with every unchanged part a keep stub and only the changed
+     stars, its data-live-base naming the chart it was drawn against.
+
+     The panel folds: its button keeps the choice per browser (seamless-sky,
+     applied on the root before paint by layout.html, so a folded sky never
+     flashes open), and a fold lives on the root, outside the live morph's
+     reach. */}}
+{{define "sky-panel"}}{{with .}}
+  {{if .Keep}}<section class="ov2-panel sky-panel" id="sky" data-live-keep data-live-base="{{.Base}}"></section>
+  {{else}}
+  <section class="ov2-panel sky-panel" id="sky" aria-label="Every memory" data-live-v="{{.Version}}"{{with .Base}} data-live-base="{{.}}"{{end}}>
+    <header class="ov2-panel-head">
+      <h2>Every memory</h2>
+      <span class="sky-sub">{{.Total}} active, each placed by when it last reached an agent</span>
+      <a href="/console/memories">Memories {{icon "arrow-right"}}</a>
+      <button type="button" class="sky-fold" data-sky-fold aria-expanded="true" aria-controls="sky-body" title="Fold the sky away or show it; this browser remembers">{{icon "chevron-down"}}<span class="sky-fold-hide">Fold</span><span class="sky-fold-show">Show</span></button>
+    </header>
+    <div class="sky-body" id="sky-body">
+      <div class="sky-chart">
+        {{if .Waiting}}<div class="sky-wait" id="sky-wait" data-live-skip><a class="btn small" href="/console/sky?chart=1" data-sky-load data-no-panel>Draw the sky</a></div>{{else}}{{.SVG}}{{end}}
+        <div class="sky-tip" data-live-skip hidden></div>
+      </div>
+      <aside class="sky-side" aria-label="Sky readout">
+        <div class="sky-find" data-live-skip>
+          <label class="sky-search">{{icon "search"}}<input type="search" data-sky-q placeholder="Find a memory" autocomplete="off" spellcheck="false" aria-label="Find a memory by name, description, tag, or project"></label>
+        </div>
+        <div class="sky-view" data-live-skip aria-live="polite"></div>
+        {{if .KeepReadout}}<div class="sky-summary" id="sky-summary" data-live-keep></div>{{else}}
+        <div class="sky-summary" id="sky-summary">
+          <h3 class="sky-eyebrow">Last reached an agent</h3>
+          <div class="sky-bands">
+            {{range .Bands}}
+            <button type="button" class="sky-band" data-sky-band="{{.Band}}" data-b="{{.Band}}" aria-pressed="false">
+              <i class="sky-swatch" data-b="{{.Band}}"></i>
+              <span class="sky-band-l">{{.Label}}</span>
+              <span class="sky-bar"><i data-b="{{.Band}}" style="width:{{.W}}%"></i></span>
+              <b>{{.N}}</b>
+            </button>
+            {{end}}
+          </div>
+          {{if .Stale}}
+          <button type="button" class="sky-stale" data-sky-stale aria-pressed="false">
+            {{icon "timer"}}<span><strong>{{.Stale}}</strong> going stale</span><small>not updated, not read and reached no agent in {{.StaleDays}} days</small>
+          </button>
+          {{end}}
+          <h3 class="sky-eyebrow">Projects <span>{{len .Scopes}}</span></h3>
+          <div class="sky-scopes">
+            {{range .Scopes}}
+            <button type="button" class="sky-scope" data-sky-scope="{{.Slug}}" data-name="{{.Name}}"{{with .Href}} data-href="{{.}}"{{end}} aria-pressed="false">
+              <span class="sky-scope-name">{{.Name}}</span>
+              <b>{{.N}}</b>
+              <span class="sky-mix" aria-hidden="true">{{range .Segs}}<i data-b="{{.Band}}" style="width:{{.W}}%"></i>{{end}}</span>
+            </button>
+            {{end}}
+          </div>
+          <p class="sky-scopes-more" data-sky-scopes-more hidden></p>
+        </div>{{end}}
+      </aside>
+    </div>
+    <footer class="sky-legend">
+      {{if .KeepKinds}}<div class="sky-kinds" id="sky-kinds" data-live-keep></div>{{else}}
+      <div class="sky-kinds" id="sky-kinds" role="group" aria-label="Show only these kinds">
+        {{range .Kinds}}<button type="button" class="sky-kind" data-sky-kind="{{.Kind}}" aria-pressed="false"><i class="kdot" data-kind="{{.Kind}}"></i>{{.Kind}}<b>{{.N}}</b></button>{{end}}
+      </div>{{end}}
+      {{/* The key and the icons never change while the daemon runs, so an
+           answer drawn against a held chart keeps them as they are. */}}
+      {{if .Base}}<div class="sky-key" id="sky-key" data-live-keep></div>{{else}}
+      <div class="sky-key" id="sky-key" aria-hidden="true">
+        <span><svg viewBox="-9 -6 18 12"><circle class="k-dot" cx="-5" r="1.6"/><circle class="k-dot" cx="3" r="3.8"/></svg>bigger: agents ask for it more</span>
+        <span><svg viewBox="-6 -6 12 12"><circle class="k-hollow" r="3.2"/></svg>never reached an agent</span>
+        <span><svg viewBox="-6 -6 12 12"><circle class="k-dot" r="2.2"/><circle class="k-ring" r="4.8"/></svg>starred</span>
+        <span><svg viewBox="-6 -6 12 12"><circle class="k-dot" r="1.8"/><path class="k-spk" d="M-5 0H5M0 -5V5"/></svg>new today</span>
+      </div>{{end}}
+    </footer>
+    {{if .Base}}<template id="sky-icons" data-live-keep></template>{{else}}<template id="sky-icons">{{icon "x"}}{{icon "arrow-right"}}{{icon "star"}}{{icon "timer"}}{{icon "folder-open"}}</template>{{end}}
+  </section>
+  {{end}}
+{{end}}{{end}}
+
+{{define "scripts"}}
+<script src="{{static "sky.js"}}"></script>
+{{end}}

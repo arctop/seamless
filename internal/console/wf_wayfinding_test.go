@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -136,10 +137,10 @@ func TestWfAccessGroupFirst(t *testing.T) {
 		require.Equal(t, groupAccess, secs[0], "%s: the Access group comes first", lvl)
 		require.Equal(t, groupLive, secs[1], lvl)
 		nav := sbNav(t, page)
-		access, approvers, overview := strings.Index(nav, `href="/console/access"`),
+		access, approvers, home := strings.Index(nav, `href="/console/access"`),
 			strings.Index(nav, `href="/console/approvers"`), strings.Index(nav, `href="/console/"`)
-		require.True(t, access >= 0 && approvers > access && overview > approvers,
-			"%s: Access requests, then Approvers, then the Overview", lvl)
+		require.True(t, access >= 0 && approvers > access && home > approvers,
+			"%s: Access requests, then Approvers, then Home", lvl)
 	}
 
 	// Rendered, with read grants only (Config.Grants), at Basic.
@@ -162,17 +163,18 @@ func TestWfAccessGroupFirst(t *testing.T) {
 
 // The Mishaps badge follows the reviewed stamp: nothing at zero, a report
 // from before the stamp is not counted, one after it is, Mark reviewed clears
-// it, and it always equals the Overview's mishap item.
+// it, and it always equals the size of Home's mishap line.
 func TestWfMishapsBadge_FollowsTheReviewedStamp(t *testing.T) {
 	c := ndNew(t, "basic", config.Features{})
 	ctx := context.Background()
 	now := time.Now().UTC()
 	badge := func() sbBadge { return sbBadges(t, sbPage(t, c.mux, "/console/memories"))["/console/mishaps"] }
 	item := func() int {
-		for _, card := range ndRead(t, c.mux).Attention {
-			if card.Kind == needMishaps {
-				return card.Count
-			}
+		for _, row := range ndOf(ndRead(t, c.mux), needMishaps) {
+			size, _, _ := strings.Cut(row.Title, " ") // "2 mishaps to review"
+			n, err := strconv.Atoi(size)
+			require.NoError(t, err, row.Title)
+			return n
 		}
 		return 0
 	}
@@ -192,7 +194,7 @@ func TestWfMishapsBadge_FollowsTheReviewedStamp(t *testing.T) {
 	ndMishap(t, c.db, "example-ops", "wrong-target: the live config", now.Add(-time.Hour))
 	ndMishap(t, c.db, "", "other: a global one", now.Add(-30*time.Minute))
 	require.Equal(t, sbBadge{Drawn: true, Kind: "tend", Count: 2}, badge(), "the reports after the stamp")
-	require.Equal(t, item(), badge().Count, "the badge is the Overview's mishap item")
+	require.Equal(t, item(), badge().Count, "the badge is the size of Home's mishap line")
 	page = sbPage(t, c.mux, "/console/memories")
 	require.NotContains(t, sbNav(t, page), "data-waiting", "no agent waits on a review: reports to tend do not mark the nav")
 	require.Regexp(t, `href="/console/mishaps"[^>]*>.*?<span class="count" data-badge="tend" title="Mishaps reported since you last marked them reviewed">2</span>`,

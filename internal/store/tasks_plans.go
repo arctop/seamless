@@ -26,9 +26,7 @@ type PlanRollup struct {
 }
 
 // PlanFinishLinePct is the closed-step share at which an active plan is "at
-// the finish line" -- the qualification the momentum feature's Overview card
-// and briefing emphasis both derive from, so the two surfaces agree by
-// construction.
+// the finish line" -- what the briefing's plan line emphasizes.
 const PlanFinishLinePct = 80
 
 // AtFinishLine reports whether this rollup is an active plan within reach of
@@ -169,61 +167,6 @@ func allPlanRollups(ctx context.Context, db *sql.DB) ([]ProjectPlan, error) {
 		return nil, fmt.Errorf("store.allPlanRollups: %w", err)
 	}
 	return plans, nil
-}
-
-// FinishLinePlan is one near-done plan for the momentum finish-line card: its
-// rollup, the project it belongs to, and the exact remaining step titles.
-type FinishLinePlan struct {
-	PlanRollup
-	Project   string   `json:"project"`
-	Remaining []string `json:"remaining"`
-}
-
-// FinishLinePlans returns every active plan at the finish line (AtFinishLine)
-// across all projects, most recently active first, each carrying the titles of
-// its not-yet-closed steps oldest-first: momentum's finish-line cards.
-func FinishLinePlans(ctx context.Context, db *sql.DB) ([]FinishLinePlan, error) {
-	all, err := allPlanRollups(ctx, db)
-	if err != nil {
-		return nil, fmt.Errorf("store.FinishLinePlans: %w", err)
-	}
-	var plans []FinishLinePlan
-	for _, p := range all {
-		if p.AtFinishLine() {
-			plans = append(plans, FinishLinePlan{PlanRollup: p.PlanRollup, Project: p.Project})
-		}
-	}
-	for i := range plans {
-		if plans[i].Remaining, err = planRemainingTitles(ctx, db, plans[i].Project, plans[i].Slug); err != nil {
-			return nil, err
-		}
-	}
-	return plans, nil
-}
-
-// planRemainingTitles lists a plan's not-yet-closed step titles, oldest first --
-// the "exact remaining steps" the finish-line card names.
-func planRemainingTitles(ctx context.Context, db *sql.DB, project, plan string) ([]string, error) {
-	rows, err := db.QueryContext(ctx, `
-		SELECT title FROM tasks
-		 WHERE project_slug = ? AND plan_slug = ? AND status IN ('open','in_progress')
-		 ORDER BY created_at ASC`, project, plan)
-	if err != nil {
-		return nil, fmt.Errorf("store.planRemainingTitles: %w", err)
-	}
-	defer func() { _ = rows.Close() }()
-	var titles []string
-	for rows.Next() {
-		var t string
-		if err := rows.Scan(&t); err != nil {
-			return nil, fmt.Errorf("store.planRemainingTitles: scan: %w", err)
-		}
-		titles = append(titles, t)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("store.planRemainingTitles: %w", err)
-	}
-	return titles, nil
 }
 
 // PlanStepProjects names the projects holding a step of plan, each once, by

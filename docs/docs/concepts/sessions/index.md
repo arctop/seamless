@@ -330,7 +330,7 @@ Line by line:
   [lease](https://thereisnospoon.org/docs/guides/peer-auth/#leases-and-the-process-tree) on it. It competes
   for budget right after the `awaiting approval` rows. A restricted account's
   or an executor's session never gets it.
-- **`NEEDS YOU: 3 answers, 1 lock declaration -- the owner answers at /console/#needs`**
+- **`NEEDS YOU: 3 answers, 1 lock declaration -- the owner answers at /console/`**
   comes next in the owner's own sessions, only when something waits on the
   owner: gates to answer, access requests, held writes,
   lock declarations, proposed tasks, plans to approve, and claims that lapsed

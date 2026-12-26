@@ -3,7 +3,7 @@ package console
 // One "since you caught up" for the whole console (plan:console-next, step
 // P4). The owner's last-seen stamp is the server's (store/last_seen.go), one
 // for every browser and device, and it moves only when the owner presses
-// Caught up: POST /console/since. From it come the Overview's line (the six
+// Caught up: POST /console/since. From it come Home's line (the six
 // counts, GET /console/since), a plan's change line on its card and its
 // page, and the "new" mark on a plan's card and on a row of Tasks.
 //
@@ -42,7 +42,7 @@ import (
 
 // sinceMaxAge bounds "since you caught up": past it the span is no longer a
 // useful frame, so a stamp older than it draws no counts, no line and no
-// mark, and the Overview only offers Caught up again. A press from a page
+// mark, and Home only offers Caught up again. A press from a page
 // drawn longer ago than it is refused.
 const sinceMaxAge = 90 * 24 * time.Hour
 
@@ -411,7 +411,7 @@ type sinceJSON struct {
 }
 
 // sinceDigest answers GET /console/since: what the fleet recorded since the
-// owner last pressed Caught up, as the Overview's six counts and each moved
+// owner last pressed Caught up, as Home's six counts and each moved
 // plan's change line. JSON only: the page renders it. ?t=<unix ms> asks for
 // another span's start instead; a present t that is malformed, in the future
 // or older than sinceMaxAge is a 400 naming the problem, never a silently
@@ -518,5 +518,5 @@ func (s *Service) sinceCaughtUp(w http.ResponseWriter, r *http.Request) {
 	case unseen:
 		msg = "Caught up with what this page showed. What came after it is still new."
 	}
-	http.Redirect(w, r, ownerNext(r.PostFormValue("next"), "/console/?notice="+url.QueryEscape(msg), "notice", msg), http.StatusSeeOther)
+	http.Redirect(w, r, ownerNext(r.PostFormValue("next"), homePath+"?notice="+url.QueryEscape(msg), "notice", msg), http.StatusSeeOther)
 }

@@ -118,8 +118,11 @@ func watch(groups ...eventGroup) []eventGroup { return groups }
 // screenEvents says, per screen, which of the sorted kinds change what its
 // pages show. See the top of the file for how to write an entry.
 var screenEvents = map[string][]eventGroup{
-	// The Overview draws the event feed, the needs, the vitals and the sky.
-	"overview": everyEvent,
+	// Home adds its own entry beside its screen (inbox.go).
+	// The Knowledge sky: the memories, what reached an agent and their
+	// stars, what the vitals measure them against (the sessions, and what
+	// each left behind), and the gardener's changes.
+	skyScreenID: watch(evMemories, evReads, evInjected, evStars, evSessions, evNotes, evTrials, evGardener),
 	// Now is the fleet's pulse, transport rows included.
 	"now": everyEvent,
 	// Interactions keeps its own feed.
@@ -284,7 +287,7 @@ func (pd pageData) LiveQuiet() string {
 	switch {
 	case path == sc.Href:
 		return strings.Join(quietGroups(id, false), " ")
-	case sc.Href != "/console/" && strings.HasPrefix(path, strings.TrimSuffix(sc.Href, "/")+"/"):
+	case sc.holdsItem(path):
 		return strings.Join(quietGroups(id, true), " ")
 	}
 	return ""

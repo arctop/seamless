@@ -331,7 +331,7 @@ func TestNwInteractions_HistorySitsUnderTheArrivalDivider(t *testing.T) {
 }
 
 // The page opens with the five newest interactions (the owner's call: it
-// opened empty, so the Overview's "Full interaction stream" link landed on
+// opened empty, so a "Full interaction stream" link landed on
 // "Listening for new interactions"). The rows ride in the page itself, newest
 // first, without the recall twin the feed drops; the JSON answer has no
 // preload, and the script inserts them as history under the divider.

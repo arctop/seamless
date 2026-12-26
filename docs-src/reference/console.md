@@ -42,9 +42,9 @@ nothing, and their rows say so.
 | Mark a gate as handled | `POST /console/tasks/{id}/gate/clear` | **Mark as handled** on a task whose own gate is open, with an optional one-line `note=`: clears the gate as `tasks_update gate_clear` does, recording the owner as who cleared it and the note. A step's gate clears, and the step goes ahead once nothing else blocks it; a gate closes as done, which unblocks the tasks waiting on it. Records `task.transition` with `gate: cleared` and `by: console`. Refused (409) on a task with no gate, and refused while a live claim holds a gate (a step's gate clears over its holder's claim, which stays), from an agent's process on the peer_auth socket, and from a paired device. `mark=` names the question you answered: every form posts the one it shows, and a script reads it from the task (`gate.mark` with `?format=json`). When the gate asks something else by then, or waits on somebody else, nothing is stored and the answer (409) says what the task waits for now; a `note=` without a mark is refused the same way, and **Mark as handled** alone needs none. A gate already handled writes nothing: a second press says so, and an answer that comes after another one is refused (409), saying it was not stored. |
 | Say what a task waits on | `POST /console/tasks/{id}/gate` | **Waits on someone** on an open or in-progress task whose own gate is not open: `who=` and `what=` (one line each), with optional `decision=` and `ready_when=`. Sets the task's gate as `tasks_update gate_who` and `gate_what` do, so a ready step leaves the ready queue and waits on people until its gate is marked as handled; a gate already cleared opens again. Records `task.transition` with `gate: set` and `by: console`. Refused, naming the holder, while a live claim holds the task, and on a closed task; setting the gate the task already has writes nothing. |
 | Force-release a repo lock | `POST /console/locks/{id}/release` | [Repo locks](#locks): ends the hold a lock carries, live or lapsed, whoever holds it; the lock stays declared. What `seam lock release --force` sends. Refused when nobody holds it (409), from an agent's process on the peer_auth socket, and from a paired device. |
-| Approve a lock declaration | `POST /console/locks/{id}/approve` | Makes a restricted account's waiting declaration an active lock, which agents may then hold. With `next=` a console page (the Overview's **Approve**), it returns there; a lock decision without one returns to Locks. Refused for a lock already active (409), from an agent's process on the peer_auth socket, and from a paired device. |
+| Approve a lock declaration | `POST /console/locks/{id}/approve` | Makes a restricted account's waiting declaration an active lock, which agents may then hold. With `next=` a console page (Home's, say), it returns there; a lock decision without one returns to Locks. Refused for a lock already active (409), from an agent's process on the peer_auth socket, and from a paired device. |
 | Discard a lock declaration | `POST /console/locks/{id}/discard` | Deletes a restricted account's waiting declaration with its repository identities, so the repository may be declared again. An active lock is refused (409): no route removes one. Refused from an agent's process on the peer_auth socket, and from a paired device. |
-| Approve a captured plan | `POST /console/plans/{slug}/approve` | The escape hatch for a Claude Code approval whose `PostToolUse` never fired: flips the `cc-plan` note to `plan-status:approved` and creates the tracking task, exactly as the hook would have. Only applies to a CC capture. `?project=<slug>` names the capture's project (every card's **Approve** sends it); without it the slug's only capture is approved, and a slug captured in two projects is refused (409) with both named. The button asks in the page first, since no route takes an approval back. Returns to the plan's page, or with `next=` a console page (the Overview's **Approve**, a plan card's) there, with a notice. |
+| Approve a captured plan | `POST /console/plans/{slug}/approve` | The escape hatch for a Claude Code approval whose `PostToolUse` never fired: flips the `cc-plan` note to `plan-status:approved` and creates the tracking task, exactly as the hook would have. Only applies to a CC capture. `?project=<slug>` names the capture's project (every card's **Approve** sends it); without it the slug's only capture is approved, and a slug captured in two projects is refused (409) with both named. The button asks in the page first, since no route takes an approval back. Returns to the plan's page, or with `next=` a console page (a plan card's, Home's) there, with a notice. |
 | Approve proposed tasks | `POST /console/tasks/approve` | Only with [family fences](#family-fences) on, and only without peer_auth (under it, approving takes your passkey: the two routes below). **Approve** on one proposed task (`only=<id>`), or **Approve selected** over the checked ones (`approve=<id>`, repeated, at most 200), each with `hash.<id>=` the content hash the page showed and `confirm=1`, the in-page confirm. Every task is read again first: one that is no longer proposed, or whose hash moved, refuses the whole batch (409) with a fresh preview, and nothing is approved. Approving records each task's hash (`store.ApproveTasks`, the console acting as the owner) and a `task.approved` event per task (item: the task; payload: its `hash`, the `batch` id, the `batch_hash`, the `proof`, `by: console`). Refused from an agent's process and from a paired device. |
 | Begin a proposed tasks' passkey ceremony | `POST /console/tasks/approve/begin` | Only under peer_auth, from a signed-in browser, with family fences on: the selection and its hashes as above. Returns a WebAuthn challenge that is the batch's hash (`store.TaskApprovalBatchHash` over each task's id and hash), bound to that selection for five minutes. Writes nothing. Refused from an agent's process and from a paired device. |
 | Approve proposed tasks with your passkey | `POST /console/tasks/approve/finish` | Verifies the assertion for that ceremony over the same selection and batch hash, records the passkey's use, then approves as the confirm route does, with `proof: passkey` and the passkey's credential in each `task.approved` event. A batch whose tasks moved since the begin is refused (409) with a fresh preview. |
@@ -68,8 +68,8 @@ nothing, and their rows say so.
 | Mark a flagged item safe | `POST /console/held/corpus/safe` | `path=` the item's file. Safe as it reads now; a memory is also stamped owner-confirmed. |
 | Accept a file changed outside Seamless | `POST /console/held/corpus/accept` | `path=` the file. Records it as it stands, lifts its quarantine, and stamps a memory owner-confirmed. |
 | Set a project's isolation | `POST /console/projects/{slug}/isolation` | Changes how far a project's knowledge travels. A tightening that would cut existing context first renders a confirmation step; nothing is written until it is confirmed. |
-| Mark the mishaps reviewed | `POST /console/mishaps/reviewed` | [Mishaps](#mishaps): **Mark reviewed** stores when you reviewed the reports, through the newest one the page drew (`through=` its time; now when absent, never later than now). The Overview's mishap card then counts only the reports after it, and is gone until one arrives. The stamp never moves back: a mark through an older report writes nothing and says so. Records `mishaps.reviewed` with `by: console`. Refused from an agent's process on the peer_auth socket, and from a paired device. |
-| Mark the console caught up | `POST /console/since` | [Since you caught up](#since-you-caught-up): **Caught up**, on the Overview, on [Home](#home) and on Plans, moves the last-seen stamp to now, or, when something was recorded that the page you pressed it on had not shown, to that moment, so it stays new. The stamp is the server's, one for every browser and device, and nothing else moves it. `at=` is the moment the page showed everything through (a time; the console's forms post it, and without one everything up to now is seen); a value that is no time, one in the future, and one that would leave a stamp more than 90 days old are refused. The stamp never moves back: a press for a moment before the stamp writes nothing and says so. Refused from an agent's process on the peer_auth socket, and from a paired device. |
+| Mark the mishaps reviewed | `POST /console/mishaps/reviewed` | [Mishaps](#mishaps): **Mark reviewed** stores when you reviewed the reports, through the newest one the page drew (`through=` its time; now when absent, never later than now). Home's mishap line then counts only the reports after it, and is gone until one arrives. The stamp never moves back: a mark through an older report writes nothing and says so. Records `mishaps.reviewed` with `by: console`. Refused from an agent's process on the peer_auth socket, and from a paired device. |
+| Mark the console caught up | `POST /console/since` | [Since you caught up](#since-you-caught-up): **Caught up**, on Home and on Plans, moves the last-seen stamp to now, or, when something was recorded that the page you pressed it on had not shown, to that moment, so it stays new. The stamp is the server's, one for every browser and device, and nothing else moves it. `at=` is the moment the page showed everything through (a time; the console's forms post it, and without one everything up to now is seen); a value that is no time, one in the future, and one that would leave a stamp more than 90 days old are refused. The stamp never moves back: a press for a moment before the stamp writes nothing and says so. Refused from an agent's process on the peer_auth socket, and from a paired device. |
 | Rate mishap reports | `POST /console/mishaps/ratings` | `seam mishaps rate`'s route, for the [impact review](#mishaps), never a form: `doc=` a JSON document of ratings, each a report's `impact` (`near-miss`, `minor`, `major` or `severe`), a one-line `why`, its `cause` key and, for an untyped report, a `suggestedType`, with the rating `session` and `model`. Every rating is checked first and every problem answered at once; nothing is written unless all pass, and only a report the caller can read is rated. Writes one row per report beside its `agent.mishap` event, replacing an earlier rating; the event itself is never changed. Records `mishaps.rated`. |
 | Save a mishap analysis | `POST /console/mishaps/analyses` | `seam mishaps analysis`'s route, never a form: `doc=` the analysis an agent wrote over the rated reports of a window (`since`, `until`, an optional `project`): a headline, a summary, the recurring causes, the suggested actions and the memory verdicts, each checked (a trigger as a memory's `triggers` entry is). The server adds the counts from the ratings in the window and stores the whole as a new analysis that the Insights tab draws; nothing else changes. Refused (400) when the window holds no report. Records `mishaps.analyzed`. |
 | Decide a suggested action | `POST /console/mishaps/actions` | **Mark done**, **Dismiss** and **Open again** on an Insights action, and `seam mishaps action`: `key=` the action, `state=` `done`, `dismissed` or `open`, `analysis=` the analysis that suggested it. Stores the decision by key (open removes it), so a later analysis that suggests the same key shows it again marked **Back after done**. Writes nothing else. Returns to the page it came from. |
@@ -121,7 +121,7 @@ nothing, and their rows say so.
 | Re-embed everything | `POST /console/settings/embeddings/reembed` | Starts a background pass that re-embeds every memory and note with the active model. It changes vectors, never content. |
 | Choose the console level | `POST /console/settings/level` | Stores the [experience level](#choose-how-much-you-see) as a row that wins over file and env. Presentation only: nothing an agent receives changes. |
 | Reset the console level | `POST /console/settings/level/reset` | Clears that row, back to the file/env level. |
-| Dismiss the welcome card | `POST /console/settings/level/welcome` | Records that the Overview welcome card was seen, without choosing a level. With the card's write-screening, message-board, tool-time-rules, family-fences or warrants box ticked, it also turns that feature on, as a level choice with the box ticked does. |
+| Dismiss the welcome card | `POST /console/settings/level/welcome` | Records that Home's welcome card was seen, without choosing a level. With the card's write-screening, message-board, tool-time-rules, family-fences or warrants box ticked, it also turns that feature on, as a level choice with the box ticked does. |
 | Show or hide the sidebar byline | `POST /console/settings/byline` | Experience's **Sidebar byline** switch: `byline=on` shows the "by Arctop" line under the sidebar's Seamless name, `byline=off` hides it (`byline_set=1` alone, as the unchecked switch posts it, is off too). Hiding it stores a row, for every browser; showing it deletes the row. Presentation only. |
 | Save optional features | `POST /console/settings/features` | Writes every feature switch as a stored **override row** in the DB; a switch posts the whole form as soon as it changes. It changes what is exposed - console screens and the matching agent tools - and deletes nothing. |
 | Reset optional features | `POST /console/settings/features/reset` | Clears the override row, reverting to the file/env configuration - which, unless you set the keys there, means every optional feature is off again. Still deletes nothing. |
@@ -391,9 +391,9 @@ in this order:
 | Group | Screens |
 |---|---|
 | **Access** | Access requests, Approvers (only while `peer_auth` locks a project; Access requests alone while read grants are on). Whenever it exists it is the first group: a waiting request is an agent waiting on you. |
-| **Live** | Overview, Now, Interactions, Mishaps |
+| **Live** | Home, Now, Interactions, Mishaps |
 | **Work** | Diary (only while that [optional feature](#optional-features) is on), Projects, Plans, Tasks, Sessions, Locks, Board (each only while its [optional feature](#optional-features) is on) |
-| **Knowledge** | Memories, Notes, Retrieval, Gardener, Held (only while [write screening](#held) is on, or restricted accounts are configured) |
+| **Knowledge** | Memories, Notes, Knowledge sky, Retrieval, Gardener, Held (only while [write screening](#held) is on, or restricted accounts are configured) |
 | **Research** | Labs, Trials (only while that [optional feature](#optional-features) is on) |
 | **Server** | System, Privacy, Devices (only on a server that [serves other computers](#devices)) |
 
@@ -401,8 +401,8 @@ That is the full list, at the Advanced [level](#choose-how-much-you-see); a
 lower level shows a subset, in the same order and under the same names. A
 screen above your level joins the sidebar while something on it stops an
 agent: Locks while a declaration waits for your approval, Held while a
-restricted account's proposal does, so the badges add up to the Overview's
-number at every level.
+restricted account's proposal does, so the badges add up to Home's number
+at every level.
 Above the groups, a **Search or jump to** field opens the command palette;
 a quiet row that counts what the levels above yours add (**10 more screens**),
 Settings and the account row (the server the console runs on, by its machine
@@ -420,13 +420,12 @@ A number beside a section is one of three kinds:
 
 | Kind | Sections | Shows |
 |---|---|---|
-| **Waiting on you** | Access requests, Plans (captured plans awaiting your approval), Tasks (gates waiting on you, lapsed claims, tasks in progress with no claim, and, while family fences are on, proposed tasks awaiting your approval), Locks (declarations waiting for your approval), Warrants (warrants waiting for your signature, under peer_auth with [warrants](#warrants) on), Held | A pill while an agent or a plan waits on you, and nothing at zero. Each counts what the Overview's matching **Needs you** cards count, and together they add up to the number in its heading. |
-| **To tend** | Mishaps (reports since you last marked them reviewed), Gardener (proposals waiting for review) | A plain number while there is something to tend, and nothing at zero: the size of a housekeeping queue that no agent waits on. It is never part of the Overview's count. |
+| **Waiting on you** | Access requests, Plans (captured plans awaiting your approval), Tasks (gates waiting on you, lapsed claims, tasks in progress with no claim, and, while family fences are on, proposed tasks awaiting your approval), Locks (declarations waiting for your approval), Warrants (warrants waiting for your signature, under peer_auth with [warrants](#warrants) on), Held | A pill while an agent or a plan waits on you, and nothing at zero. Each counts the matching items of [Home](#home), and together they add up to the number in its head. |
+| **To tend** | Mishaps (reports since you last marked them reviewed), Gardener (proposals waiting for review) | A plain number while there is something to tend, and nothing at zero: the size of a housekeeping queue that no agent waits on. It is never part of Home's count. |
 | **Live** | Now | The agents live right now, dimmed at zero. |
 
-The other sections carry no number: their totals are on the
-[Overview](#overview) and at the head of each screen. On the collapsed rail a
-section with something waiting on you carries a dot on its icon, and on a
+The other sections carry no number: their totals are at the head of each
+screen. On the collapsed rail a section with something waiting on you carries a dot on its icon, and on a
 phone the menu button carries one while anything in the drawer waits on you.
 Housekeeping lights neither. The badges follow the live refresh like the rest
 of the page.
@@ -570,15 +569,15 @@ without closing the palette.
 
 ### Keyboard
 
-One key means one thing on every screen. Lists share their row keys: the
-Overview's Needs you and Work in motion, Tasks, Plans, a project's Plans &
-tasks, the Diary, and the Memories and Notes lists.
+One key means one thing on every screen. Lists share their row keys: Home,
+Now, Tasks, Plans, a project's Plans & tasks, the Diary, and the Memories and
+Notes lists.
 
 | Keys | Does |
 |---|---|
 | `Cmd/Ctrl+K` | Search or jump to a section. The palette's **Actions** are the keys that would act now, by name: on the row in focus (**Mark as handled: ...**, **Copy the id ...**) and on the page |
 | `/` | Focus this screen's filter; open the palette where there is none. `Esc` leaves the filter again, back to the row the focus came from |
-| `g` then a key | Go to a section (pressing `g` shows every key it can take, until your next key, `Esc` or a click): `a` Access requests, `k` Approvers, `o` Overview, `n` Now, `i` Interactions, `f` Mishaps, `d` Diary, `w` Projects, `p` Plans, `t` Tasks, `s` Sessions, `b` Locks, `j` Board, `m` Memories, `e` Notes, `r` Retrieval, `g` Gardener, `h` Held, `l` Labs, `x` Trials, `u` Warrants, `y` System, `v` Privacy, `z` Families, `c` Devices, `,` Settings. Where the screen you land on has a row that waits on you, the focus starts on it |
+| `g` then a key | Go to a section (pressing `g` shows every key it can take, until your next key, `Esc` or a click): `a` Access requests, `k` Approvers, `o` Home, `n` Now, `i` Interactions, `f` Mishaps, `d` Diary, `w` Projects, `p` Plans, `t` Tasks, `s` Sessions, `b` Locks, `j` Board, `m` Memories, `e` Notes, `q` Knowledge sky, `r` Retrieval, `g` Gardener, `h` Held, `l` Labs, `x` Trials, `u` Warrants, `y` System, `v` Privacy, `z` Families, `c` Devices, `,` Settings. Where the screen you land on has a row that waits on you, the focus starts on it |
 | `j` / `k` | The next / previous row of a list. From a row, `Down` / `Up` do the same; with no row in focus they scroll the page |
 | `]` / `[` | The first row of the next / previous group (a lane, a fold, a section of the list) |
 | `Home` / `End` | From a row: the first / last row |
@@ -586,7 +585,7 @@ tasks, the Diary, and the Memories and Notes lists.
 | `Enter`, `o` | Read the row in focus in place, in the [reading panel](#read-in-place). `Enter` on a button or a link inside the row presses that instead |
 | `Shift+Enter` | Open the row's own page |
 | `c` | Copy the id of the row in focus (a task's whole id, a plan's `plan:` tag); with no row in focus, the task the reading panel shows, else the task whose own page is open. See [the id chip](#tasks) |
-| `a` | The row's decision: **Mark as handled**, **Mark done**, **Approve**, a Needs you card's action. On a gate the key first puts the caret in the answer, and Enter sends it. A gate with no question, and any other decision that cannot be taken back, asks in the page first; press `a` again, or Enter, to confirm |
+| `a` | The row's decision: **Mark as handled**, **Mark done**, **Approve**. On a gate the key first puts the caret in the answer, and Enter sends it. A gate with no question, and any other decision that cannot be taken back, asks in the page first; press `a` again, or Enter, to confirm |
 | `x` | **Drop** the row's task. It asks first |
 | `r` | **Release** the row's claim. It asks first |
 | `s` | Star or unstar the row (a plan card) |
@@ -619,8 +618,8 @@ the page behind takes no focus; `Esc` closes it and gives the focus back.
 ### Screen readers, touch and contrast {#screen-readers-touch-contrast}
 
 - The sidebar says which page is shown, and a project's tabs say which one is
-  selected. Overview, Plans, Tasks, a project's page and the Diary have one
-  page title and a heading for every group and every card under it, with no
+  selected. Home, the Knowledge sky, Plans, Tasks, a project's page and the Diary
+  have one page title and a heading for every group and every card under it, with no
   level skipped.
 - When the number of things waiting on you changes while a page is open, it is
   said once, quietly ("Needs you: 3."). Nothing else about a live refresh is
@@ -697,16 +696,16 @@ your phone and your laptop agree.
 Claude Code or Codex and wants to know it works: the work the agents follow
 (Projects, Plans, Tasks), what they did (Sessions) and what went wrong
 (Mishaps), what they remember (Memories, Notes), cleanup suggestions to accept
-or decline (Gardener), and an Overview whose health strip, right under what
-needs you, says which agent clients are working here, whether semantic recall
-is on, when the last briefing went out, and the version (which says when a
-newer release is out), with one line under it for how much of what they
-remember reached them in the last day - plus the Experience, Features, Your setup, Updates,
-Backups and Gardener settings.
+or decline (Gardener), and what reached them (the Knowledge sky, with one line
+for the last day) - plus the Experience, Features, Your setup, Updates,
+Backups and Gardener settings. [Home](#home) is the same screen at every level:
+what waits on you, and at its foot one line that says which agent clients are
+working here, whether semantic recall is on, when the last briefing went out,
+and the version (which says when a newer release is out).
 
 **Standard** adds watching the agents live and looking after the server: Now
 (and Locks, and Labs and Trials, when their features are on), System and Privacy, the
-Overview's window, vitals, and projects table, the Briefing and Workspaces
+Knowledge sky's window and vitals, the Briefing and Workspaces
 settings, and the finer controls on the screens Basic already had.
 
 **Advanced** is every screen and every knob: Interactions (the tool-call
@@ -810,7 +809,7 @@ and time alone, so the open page refreshes its Access requests count.
 A page refreshes only for the events that change what it shows. Each screen
 lists them: a starred memory refreshes Memories and not Sessions or Locks, and
 an agent's read, which only moves a reach number, refreshes Memories and
-Retrieval and not Tasks or Plans. The Overview, Now and a few other screens
+Retrieval and not Tasks or Plans. Home, Now and a few other screens
 show every kind of event and refresh for all of them, and an event of a kind
 no screen has sorted refreshes every page. A sorted event's frame names its
 `group`, which is what a page goes by. The sidebar's counts do not wait for a
@@ -829,8 +828,8 @@ screen that acts on it.
 ### What waits on you, beyond the page {#attention}
 
 The number of things waiting on you - the sidebar's queue badges added up,
-which is the Overview's **Needs you** count - is also in the browser tab: ahead
-of the page's name ("(3) Overview · Seamless"), and on the tab's icon, where a
+which is the number in [Home](#home)'s head - is also in the browser tab: ahead
+of the page's name ("(3) Home · Seamless"), and on the tab's icon, where a
 number past 99 is a dot. At nothing, both are plain again. The number is only
 in the tab: a page keeps its own name in the recent pages and everywhere else.
 
@@ -869,11 +868,9 @@ answering "is this knowledge practice building on itself?" It has no screen
 or tool of its own, and it is always on (it used to be an optional feature,
 off by default):
 
-- **Plan finish-line cards** on the Overview attention strip: any plan at least
-  80% done gets one positive card naming the exact remaining steps ("seambench
-  -- one step from shipped"), linking to the plan, with a thin progress bar
-  drawn to the plan's exact done/total percent. The agent briefing's plan
-  line carries the same emphasis, so agents are nudged to close it too.
+- **Plan finish lines**: the agent briefing's plan line names the exact
+  remaining steps of any plan at least 80% done, so agents are nudged to close
+  it, and [Plans](#plans) draws each plan's exact done/total progress.
 - **The capture calendar** on Sessions: a year of daily activity, cell
   intensity from sessions per day, a distinct dot on days that captured
   knowledge (a session left findings, a memory, a note, or a trial), and two
@@ -888,8 +885,8 @@ off by default):
 - **Knowledge payoff moments**: the first time a memory is read by a session
   other than the one that wrote it, the moment lands in the activity ledger
   ("gotcha chroma-boot-race just paid off for the first time") -- once per
-  memory, ever -- and the Overview rail gains a **Memory of the month** panel
-  naming the last 30 days' top-utility memory with the counts behind the claim.
+  memory, ever -- and the [Knowledge sky](#knowledge-sky) has a **Memory of the month**
+  panel naming the last 30 days' top-utility memory with the counts behind the claim.
   The read history decides what counts as first: a memory another session had
   already read before the moment was recorded paid off then, so it is never
   announced now.
@@ -931,173 +928,176 @@ verifiable, empty states say so honestly, and there are no punishment mechanics
 -- an inactive day is an empty cell, never a warning, and nothing nags or
 expires.
 
-## Overview
+## Home {#home}
 
 `/console/`
 
-The check-in page. It answers what waits on you first, then what is in motion,
-then whether stored knowledge is reaching your agents. Top to bottom:
+The console's first screen, at every level: what waits on you, as a queue you
+work through. The items are on the left, the one you read is on the right, and
+its decision is under what you read. A decision made here comes back here. Top
+to bottom:
 
 - **The level chooser** - on a fresh installation, the one-time welcome card
   (see [Choose how much you see](#choose-how-much-you-see)).
-- **Needs you** - what waits on you, lane by lane. The number beside the
-  heading counts only what an agent or a plan is waiting on you for, the
-  first lane; hover it for what it counted. It is the sidebar's waiting
-  badges added up. With nothing in that lane the heading shows no number and
+- **The queue**, in its lanes (below), and beside it **your briefing** while no
+  item is open: what moved since you last looked. With nothing in the queue it
   says that nothing waits on you.
-  - **Waiting on you** (counted): access requests waiting for you (while a
-    project is locked or access requests are on), writes held for your
-    review (with write screening on, or restricted accounts' proposals),
-    lock declarations waiting for you (with repo locks on), gates
-    waiting on you (a step an agent still holds while it waits for your
-    answer included: it counts once, as the gate, whatever became of the
-    claim), proposed tasks awaiting your approval (with family
-    fences on), warrants waiting for your signature (under peer_auth with
-    [warrants](#warrants) on), captured plans presented and awaiting your
-    approval, claims that lapsed, and tasks marked in progress with no
-    claim. Each thing is a card of its own, the lapsed claims first, and
-    the step that settles it is on its card however many wait beside it:
-    **Mark as handled** for a gate, **Approve** for a plan or a lock
-    declaration, **Release claim** for a lapsed or claimless claim (it
-    asks in the page first: a release cannot be taken back). The
-    first three of a kind are cards; one more card counts the rest and
-    opens their list (for lapsed and claimless claims, the Tasks list at the
-    first of them). A gate that asks a question shows it in the asking
-    agent's words, with a field for your answer beside **Mark as handled**:
-    the answer is stored as the gate's note, which the waiting agent reads.
-    A gate that asks nothing says what it waits for and keeps the one-click
-    action. Each action posts to the same route the task, plan or lock page
-    posts to and comes back here: the strip redraws in place, without a
-    reload. Access requests, held writes, proposed tasks and warrants are
-    decided on their own pages (an approval or a signature is a passkey
-    ceremony; a held write and a proposed task are read first).
-  - **Waiting on others** (not counted): the gates that wait on
-    someone else, named, as one line. It opens the gate, where you can still
-    mark it as handled yourself, or the Tasks list's **Waiting on others**
-    when there are several.
-  - **To tend** (not counted): your upkeep, one quiet line each with its own
-    size: mishaps to review, an update that failed, rolled back or paused
-    itself, backups that are failing, stopped, missing, or older than a
-    week, gardener proposals, what automatic apply applied, memories going
-    stale, and [momentum's](#momentum) plans at the finish line. While more
-    than one row of cards waits on you, To tend keeps its first three lines,
-    trouble first, and folds the rest behind **Show all**.
+- **The health line** at the foot - which agent clients are working here,
+  whether semantic recall is on, when the last briefing went out, a warning
+  while there is no backup or the newest is older than a week, and the
+  version. Each part leads to the screen that explains it.
 
-  A card or line for a screen your level does not show names it without a
-  link, and one whose optional feature is off does not exist.
-- **Agent-reported mishaps** - the mishap line, under To tend, counts every
-  report since you last marked them reviewed on the [Mishaps](#mishaps)
-  screen (every report before your first review), at the true count, names
-  the latest report's type, age and project, and opens the Mishaps screen.
-  **Mark reviewed** there clears it until a new report arrives.
-- **Going stale** - the stale line, under To tend, counts the active memories
-  with no update, injection, or read in `gardener.staleness_days` (90 days by
-  default, the gardener's own staleness horizon), exactly the rows
-  [Retrieval](#retrieval)'s quiet-knowledge list shows, states the horizon,
-  and opens that list. When a gardener proposal already waits for some of
-  those memories, the line says how many. Changing the setting moves the
-  line, the list and their labels together.
-- **Work in motion** - the model [Now](#now) draws, as one row: the plans a
-  live claim holds a step of, each opening its plan's page, with the agents
-  holding them; the loose ends
-  (in progress, but no live agent carries them); and what an agent could claim
-  next, three of each with their true counts. A task's row carries
-  [its id chip](#tasks).
-- **Live now** - up to six live agents, each led by the task it holds with a
-  live claim, else by its project, then how many more, and **All N live** to
-  Now.
-- **Vitals** (Standard and up) - see below - closed by the health line.
-- **Recently active projects** (Standard and up) - the top projects by recent
-  activity, drawn from the same batched query the Projects board uses, so a
-  row here reconciles with a row there exactly, beside the
-  knowledge that reached agents most.
-- **Knowledge sky** - a star chart of every active memory, with no cap,
-  below the projects. **Fold** puts it away; this browser remembers, and a
-  folded sky stays folded on every visit. Each
-  project (and the global scope) owns a wedge sized by its share of memories,
-  largest first. Distance from the center is when the memory last reached an
-  agent: the core holds the last 24 hours, rings mark 7 days and the staleness
-  horizon, `gardener.staleness_days` (90 days by default; the same fresh and
-  stale lines the memory reader's "since reached" chip uses), and
-  the rim belt holds memories that have never reached an agent. Color is kind; size is
-  how much agents ask for it (the query-gated utility score, so a big star is one agents ask for, not
-  one the briefing merely shows). Hollow stars have never reached an agent, a ring marks
-  a starred memory, spikes mark one written today, and today's stars twinkle as
-  the chart appears.
-  Beside the chart, a readout states the same picture as text: each ring's
-  count, the going-stale count (memories with no update, injection, or read
-  within the staleness horizon: always the stale card's count and the rows
-  Retrieval's quiet-knowledge list shows), and, under **Projects**, every
-  project with its ring mix as a bar. Point at a star for its name and description
-  (the pointer snaps to the nearest star); click it for a card with its facts and
-  a link to open it; double-click to open it directly. Type in **Find a memory**
-  to light only the matches (name, description, tag, project, or kind) and list
-  them, with the arrow keys and Enter to step through; click a ring, the going-
-  stale line, a project, or a kind chip to filter the same way, and point at one
-  to preview it. The list shows the first 80 matches; with the going-stale
-  line chosen it links to the same memories in [Memories](#memories)
-  (`?stale=1`, with the project and the one kind chosen beside it), where
-  every one is listed. When an injection or a read lands on the live stream, each
-  memory it names sends a beam into the core, and the refresh that follows
-  glides the star to its new ring; a newly written memory appears with a flare.
-  A star keeps its place while its project and ring are unchanged, and the rings
-  and wedges resize in steps rather than with every memory, so a refresh moves
-  only what changed, and search, filters, and the selection survive it. The
-  refresh downloads only what changed, too: the stars that changed, arrived, or
-  left since the chart the page holds, and nothing of the sky when nothing in
-  it did. It is HTML only - the JSON answer carries no sky.
-- **Recent activity** - the latest events, each linking to its detail page.
+What describes the system rather than asking you something is on a screen of
+its own: what is in motion, who is live and what just happened on
+[Now](#now), the projects on [Projects](#projects), and whether stored
+knowledge reaches your agents on the [Knowledge sky](#knowledge-sky).
 
-At Basic the health line comes right after the cards: which agent clients are
-working here, whether semantic recall is on, when the last briefing went out,
-a warning while there is no backup or the newest is older than a week, and the
-version. One plain line under it says what the knowledge did in the last 24
-hours: "45 of 147 memories reached an agent in the last 24 hours. 51 of 58
-sessions got at least one." They are the numbers of the vitals Memory reach and
-Sessions reached, which the higher levels draw in full.
+It opens on your briefing, with no item selected. `j`, or a press on a row,
+opens an item; `Esc` goes back to the briefing, and so do **Briefing** above
+the queue and the browser's Back. After a decision the next item still opens,
+and the last one leaves the briefing.
 
-The four judged vitals (memory reach, knowledge kept, times
-reached, sessions reached) are drill-down links carrying the selected
-window: reach, times reached, and sessions reached land on the Retrieval screen
-whose hero and delivery funnel are the same numbers over the same report, and
-knowledge kept lands on the Sessions list filtered to `?retained=no` - the
-sessions that kept nothing. An empty-state card stays linked, because the
-destination explains why there is nothing. Below Advanced, where Retrieval is
-not in the sidebar, the three Retrieval vitals are plain cards.
+The briefing is at most six sentences about the time since you pressed
+**Caught up**: what waits on you, the longest wait first, and for how long;
+each plan that moved, with where it stood and where it stands ("2 of 5 to 3 of
+5"); a plan that stopped moving; what closed outside plans; and how many
+agents work now. Each has one link, a plan's to its page. Plans that do not
+fit are counted on one line. The same sentences are there with the
+[Diary](#diary) off, and no model writes them.
 
-**No link above your level.** A link whose screen your level's sidebar does
-not show - Now at Basic, and Locks while no declaration waits, Retrieval and
-Interactions below Advanced - is not offered as a link anywhere on this page: the card,
-the row or the count says the same thing as plain text. The screen still opens
-by URL, under the level note.
+- **Caught up** moves the [stamp](#since-you-caught-up) up to what the page showed,
+  never past it.
+- More than 14 days since you pressed it, the title says how long the time is
+  instead (**The last 40 days**). Before the first press, and once the last one
+  is more than 90 days old, the briefing tells the last 24 hours and says so.
+- **Can start now** lists the first five tasks an agent could claim, in
+  [Now](#now)'s order, each with its id to copy, and says how many more there
+  are.
+- While the Diary is on, one line has yesterday's four figures and leads to
+  that day.
 
-Live sessions are counted TTL-aware (active *and* heartbeated within the idle
-threshold, or holding a live claim), so the headline matches the Sessions
-screen rather than the raw `active` count that an idle session inflates until
-the reaper runs. The number beside the window tabs (Standard and up) is not a
-live count: it is every session updated in the window, the ones the Sessions
-screen lists for it, which the number opens, and the whole that **Sessions
-reached** is a part of. Only that one threshold says a session is live or
-active.
+The queue has four lanes:
 
-`?format=json` answers the page's model at every level: `Attention` is the
-needs-you list, each item with its `Kind` (a stable key: `access`, `held`,
-`lock-declarations`, `gates`, `gates-others`, `step-approval`,
-`warrant-signature`, `plan-approval`, `claims-lapsed`, `claims-unclaimed`,
-`board-conversation`, `device-pairing`,
-`mishaps`, `updates`, `backups`,
-`proposals`, `auto-applied`, `stale`, `finish-line`), `Count`, `Title`,
-`Sub`, `Href`, `Blocking` when an agent is blocked on it, and its `Action`
-(the route it posts and its fields) when one step settles it; `Motion` is
-Work in motion; `Live`, `LiveTotal` and `LiveMore` are the live strip.
+- **Waiting on you** (counted): what an agent or a plan waits on you for,
+  oldest first: access requests (while a project is locked or access requests
+  are on), writes held for your review (with write screening on, or restricted
+  accounts' proposals), lock declarations (with repo locks on), gates on you
+  (a step an agent still holds while it waits for your answer included: it
+  counts once, as the gate, whatever became of the claim), proposed tasks
+  awaiting your approval (with family fences on), warrants waiting for your
+  signature (under peer_auth with [warrants](#warrants) on), and captured plans
+  presented and awaiting your approval. A requested [board
+  conversation](#board) and a [device](#devices) waiting for your passkey stand
+  here too, each marked **not counted**.
+- **Loose ends** (counted): a claim that lapsed, and a task in progress nobody
+  claims.
+- **Waiting on others** (not counted): the gates that wait on someone else,
+  named, as one line. It leads to the gate, where you can still mark it as
+  handled yourself, or to the Tasks list's **Waiting on others** when there
+  are several.
+- **Housekeeping** (not counted): your upkeep, one line each with its own
+  size, trouble first, and each leading to the screen that tends it: mishaps
+  to review, an update that failed, rolled back or paused itself, backups that
+  are failing, stopped, missing, or older than a week, gardener proposals, what
+  automatic apply applied, and memories going stale. A line is never opened
+  for you.
+
+The number in the head is the count of the first two lanes: the sidebar's
+queue badges added up, and the number in the tab's title. Hover it for what it
+counted.
+
+- **The mishap line** counts every report since you last marked them reviewed
+  on the [Mishaps](#mishaps) screen (every report before your first review),
+  names the latest report's type, age and project, and leads there.
+  **Mark reviewed** clears it until a new report arrives.
+- **The stale line** counts the active memories with no update, injection, or
+  read in `gardener.staleness_days` (90 days by default, the gardener's own
+  staleness horizon), exactly the rows [Retrieval](#retrieval)'s quiet-knowledge
+  list shows, and states the horizon. When a gardener proposal already waits
+  for some of those memories, the line says how many. Changing the setting
+  moves the line, the list and their labels together. The line reads the reach
+  numbers as they stand: the daemon's upkeep brings them up to date, and so does
+  opening Retrieval or the Knowledge sky.
+
+A line for a screen your level does not show says the same thing without a
+link, and one whose optional feature is off does not exist.
+
+`j` and `k` move through the queue and the pane follows. Each item shows who
+asks, since when, the evidence the decision rests on, and an agent's words as
+the agent's. A gate is drawn as its question, with the tasks your answer
+releases and the answer field; a held write is shown whole before **Release**
+is offered, and one too long for the pane is released on its own page, read
+whole.
+
+Home has no route that decides anything. Every button posts to the item's own
+route in [the table above](#what-the-console-can-change), under the same
+rules, and adds three fields: `home_item` (the item), `home_hash` (the content
+hash the pane was drawn with) and `home_next` (the row below). They mean
+something only on a route that settles a decision of the item they name:
+
+- The item is read again first. When its content hash is no longer the one the
+  form carries, nothing is decided and you land on the item as it stands now:
+  **Nothing was decided: this changed after the page showed it.** For a gate
+  and a proposed task the route compares inside its own write as well (the
+  gate's `mark`, the task's content hash); for the other kinds the compare
+  runs before the write.
+- After a decision the next item opens, with the route's own notice, and after
+  the last one the briefing; after a refusal you stay on the item, with the
+  route's own error.
+
+A decision that takes a passkey or an approver's key (an access request, a
+warrant, a device, a board conversation, a proposed task under peer_auth) is
+a link to the item's own page, where the ceremony is. Back returns to the
+queue, which says the item no longer waits and offers the next one, or the
+briefing when nothing else waits.
+
+None of these decisions can be taken back by a route, so the pane says so
+before you press a key, and each asks in the page first; a gate asks only
+while its answer is empty. **Recently decided**, under the lanes, lists the
+last ten decisions made in the console or from a terminal, read from the event
+log, with who decided and when.
+
+While the pointer or the focus is in the queue a live update does not move
+its rows. What arrived meanwhile is said above the queue (**2 new items, 1
+decided elsewhere**) with **Show** to let them in, and an item decided
+elsewhere is struck through where it stands. An answer you are typing is never
+replaced. An address whose item no longer waits says so and opens nothing in
+its place, so a key pressed a moment later decides nothing you did not read.
+
+`/console/?format=json` answers the queue at every level: `Count`, the number
+in the head; `Lanes`, each with its `Key` (`waiting`, `loose`, `others`,
+`tend`), whether it is `Counted`, and its `Rows` (an `ID`, a stable `Kind`, the
+title, since when, its address on Home, and `Blocking` when it is counted);
+`Selected`, the item the pane shows; and `Recent`, the decisions made last. The
+items themselves, with their evidence and their content hash, are at
+[`/console/needs`](#needs-items). One item keeps an address of its own,
+`/console/inbox/{id}`; `/console/inbox` alone is Home's older address, and leads
+here.
+
+### What else the first screen drew {#overview}
+
+Until Home took its address, `/console/` was a status page that drew a little
+of everything, and answered all of it as one JSON document. Each part is on
+its own screen now, and its data with it:
+
+| It was | It is |
+| --- | --- |
+| What needs you (`Attention`) | Home, and as JSON [`/console/needs`](#needs-items) or `/console/?format=json` |
+| The work in motion, the live agents, the recent events (`Motion`, `Live`, `Recent`) | [Now](#now), `/console/now?format=json` |
+| The projects by recent activity (`Projects`) | [Projects](#projects), `/console/projects?format=json` |
+| The mishaps (`Mishaps`) | [Mishaps](#mishaps), `/console/mishaps?format=json` |
+| The vitals and their window, the counts, the reach and coverage trends, what reached agents most, the memory of the month, the star chart | [Knowledge sky](#knowledge-sky), `/console/sky?format=json`, under the same names |
+
+A bookmark with a window (`/console/?w=7d`) leads to the Knowledge sky at that
+window.
 
 ### What waits on you, as items {#needs-items}
 
-The strip is drawn from one model of everything that waits on you, and the
-same model answers as JSON on two reads of its own:
+Home is drawn from one model of everything that waits on you, and the same
+model answers as JSON on two reads of its own:
 
 - `GET /console/needs` answers `count` (how many items block an agent or a
-  plan: the number in the strip's head and the sidebar's queues added up) and
+  plan: the number in Home's head and the sidebar's queues added up) and
   `items`.
 - `GET /console/needs/{id}` answers one item, the same as the list's and
   with the same `hash`, and its `detail`; or 404 when nothing waits under
@@ -1107,14 +1107,14 @@ Both are read like every console page: signed in, and through your own view,
 so a locked project's gates, claims, plans and held writes are absent from the
 list, not blanked. They answer JSON to a caller that asks for it
 (`?format=json`, or an `Accept` header that wants JSON); a browser that asks
-for a page is sent to the strip, or to the item's own screen.
+for a page is sent to Home, or to the item's own screen.
 
 An item has:
 
 | Field | What it is |
 | --- | --- |
 | `id` | Stable: the kind, a colon, and the thing's own id (`gates:<task id>`). |
-| `kind`, `thing`, `project` | The kind's key (the list above, without the status lines), the thing's id, and its project when it has one. |
+| `kind`, `thing`, `project` | The kind's key (`access`, `held`, `lock-declarations`, `gates`, `step-approval`, `warrant-signature`, `plan-approval`, `claims-lapsed`, `claims-unclaimed`, `board-conversation`, `device-pairing`, `mishaps`, `proposals`), the thing's id, and its project when it has one. |
 | `blocks` | Whether an agent or a plan waits on you for it. A requested board conversation, a device pairing and the two reviews (`mishaps`, `proposals`) are items that are not counted. |
 | `since` | When it began to wait. |
 | `asker` | Who asks: `session`, its `name` when your view shows that session, the restricted `account`, and the `program` where the daemon read one. |
@@ -1176,102 +1176,10 @@ A requested [board conversation](#board) and a [device](#devices) waiting for
 your passkey are each one line under **To tend**. They are requests, not
 messages: the Board keeps no badge.
 
-### Home: the queue, decided in place {#home}
-
-`/console/inbox` is the same list as a queue you work through: the items on
-the left, the one you read on the right, and its decision under what you
-read. **Decide them in Home** on the Overview's Needs you opens it, and so
-does **Home** in the command palette; it has no sidebar row. It opens at every
-level.
-
-It opens on your briefing, with no item selected. `j`, or a press on a row,
-opens an item; `Esc` goes back to the briefing, and so do **Briefing** above
-the queue and the browser's Back. After a decision the next item still opens,
-and the last one leaves the briefing.
-
-The briefing is at most six sentences about the time since you pressed
-**Caught up**: what waits on you, the longest wait first, and for how long;
-each plan that moved, with where it stood and where it stands ("2 of 5 to 3 of
-5"); a plan that stopped moving; what closed outside plans; and how many
-agents work now. Each has one link, a plan's to its page. Plans that do not
-fit are counted on one line. The same sentences are there with the
-[Diary](#diary) off, and no model writes them.
-
-- **Caught up** is the button the Overview has, and moves the same stamp: up
-  to what the page showed, never past it.
-- More than 14 days since you pressed it, the title says how long the time is
-  instead (**The last 40 days**). Before the first press, and once the last one
-  is more than 90 days old, the briefing tells the last 24 hours and says so.
-- **Can start now** lists the first five tasks an agent could claim, in
-  [Now](#now)'s order, each with its id to copy, and says how many more there
-  are.
-- While the Diary is on, one line has yesterday's four figures and leads to
-  that day.
-
-It has three lanes:
-
-- **Waiting on you**: what an agent or a plan waits on you for, oldest first.
-  A requested [board conversation](#board) and a [device](#devices) waiting
-  for your passkey stand here too, each marked **not counted**.
-- **Loose ends**: a claim that lapsed, and a task in progress nobody claims.
-- **Housekeeping**: one line per group (mishap reports, gardener proposals, an
-  update, a backup, knowledge to review), each leading to the screen that
-  tends it. Never counted, and never opened for you.
-
-The number in the head is the count of [Needs you](#needs-items), the
-sidebar's queue badges added up and the number in the tab's title: every item
-of the first two lanes except the two marked not counted.
-
-`j` and `k` move through the queue and the pane follows. Each item shows who
-asks, since when, the evidence the decision rests on, and an agent's words as
-the agent's. A gate is drawn as its question, with the tasks your answer
-releases and the answer field; a held write is shown whole before **Release**
-is offered, and one too long for the pane is released on its own page, read
-whole.
-
-Home has no route that decides anything. Every button posts to the item's own
-route in [the table above](#what-the-console-can-change), under the same
-rules, and adds three fields: `home_item` (the item), `home_hash` (the content
-hash the pane was drawn with) and `home_next` (the row below). They mean
-something only on a route that settles a decision of the item they name:
-
-- The item is read again first. When its content hash is no longer the one the
-  form carries, nothing is decided and you land on the item as it stands now:
-  **Nothing was decided: this changed after the page showed it.** For a gate
-  and a proposed task the route compares inside its own write as well (the
-  gate's `mark`, the task's content hash); for the other kinds the compare
-  runs before the write.
-- After a decision the next item opens, with the route's own notice, and after
-  the last one the briefing; after a refusal you stay on the item, with the
-  route's own error.
-
-A decision that takes a passkey or an approver's key (an access request, a
-warrant, a device, a board conversation, a proposed task under peer_auth) is
-a link to the item's own page, where the ceremony is. Back returns to the
-queue, which says the item no longer waits and offers the next one, or the
-briefing when nothing else waits.
-
-None of these decisions can be taken back by a route, so the pane says so
-before you press a key, and each asks in the page first; a gate asks only
-while its answer is empty. **Recently decided**, under the lanes, lists the
-last ten decisions made in the console or from a terminal, read from the event
-log, with who decided and when.
-
-While the pointer or the focus is in the queue a live update does not move
-its rows. What arrived meanwhile is said above the queue (**2 new items, 1
-decided elsewhere**) with **Show** to let them in, and an item decided
-elsewhere is struck through where it stands. An answer you are typing is never
-replaced. An address whose item no longer waits says so and opens nothing in
-its place, so a key pressed a moment later decides nothing you did not read.
-
 ### Since you caught up
 
-A line under the cards answers the check-in question, what changed since I
-last looked, with counts: memories written, sessions started, tasks closed,
-notes written, gardener proposals raised, and mishaps reported since you last
-pressed **Caught up** ("nothing new was recorded" when nothing was). Each
-count links its screen - the mishaps count the [Mishaps](#mishaps) screen -
-where your level shows it.
+What changed since you last looked is told on Home, as its
+[briefing](#home), and marked on the screens you work from.
 
 "Last looked" is one stamp kept by the server, so every browser and device
 that opens this console counts from the same moment. Only **Caught up** moves
@@ -1280,9 +1188,8 @@ what the page showed you: a page holds its updates back while you type in it
 ("2 updates"), and what they would have brought stays new when you press it
 there ("Caught up with what this page showed. What came after it is still
 new.").
-Before the first press the line says what the button does (once the fleet has
-recorded a session), and a stamp older than 90 days counts nothing and offers
-the button again.
+A stamp older than 90 days counts nothing: press the button, and it counts from
+there again.
 
 The same stamp marks what moved on the screens you work from, with the
 [Diary](#diary) on or off, composed from task and plan events by code:
@@ -2040,7 +1947,7 @@ from **idle** (active but gone quiet past it, awaiting the reaper) from
 filterable by retention (`?retained=yes|no`): whether the session left a
 durable artifact behind - non-empty findings, or a written memory, note, or
 recorded trial, the same covered-ness test the coverage numbers apply. The
-Overview's Knowledge kept vital links straight to `?retained=no`, so its click
+Knowledge sky's Knowledge kept vital links straight to `?retained=no`, so its click
 answers "which sessions dropped knowledge".
 
 A row is titled by what the session is doing: the task it holds with a live
@@ -2132,8 +2039,8 @@ no card.
 
 Every mishap agents reported at `session_end`, and what to do about them. Its
 sidebar row is under Live, at every level, with a count of the reports since
-you last marked them reviewed (nothing at zero), and `g` then `f` opens it; the
-Overview's mishap card and the check-in's mishap count open it too. The header
+you last marked them reviewed (nothing at zero), and `g` then `f` opens it; [Home](#home)'s
+mishap line and the check-in's mishap count open it too. The header
 holds the count, the project in view and the window (24 hours, 7 days, 30 days
 or all time); three tabs sit under it.
 
@@ -2156,10 +2063,10 @@ vision rather than to step through one hue; a label always goes with the color.
 **Your review**, above the tabs on Overview and Reports, counts the reports
 that arrived since you last marked them reviewed, whatever the filters, with
 **Mark reviewed**, and a **new** mark on each. Marking them reviewed clears
-the Overview's mishap card until another report arrives; it marks through the
+Home's mishap line until another report arrives; it marks through the
 newest report the page drew, so one that arrives while you read stays new.
 
-### Overview
+### Overview {#mishaps-overview}
 
 - **The latest analysis**, at the top: its headline and how many of its
   actions are open, opening Insights. Before the first analysis, the
@@ -2360,7 +2267,7 @@ The bar holds the project switcher, the text filter (`/` focuses it),
 **Starred**, **Never reached** (memories that have never reached an agent's
 context, from the Standard level), **Going stale** (memories with no update
 and no read, that reached no agent, within the staleness horizon: the
-knowledge sky's going-stale count; drawn while there is one), **Sort**, and
+[Knowledge sky](#knowledge-sky)'s going-stale count; drawn while there is one), **Sort**, and
 **N archived and superseded**. Under it the kind chips filter by kind: **All kinds**, then each
 kind with a match. The filters combine, and every chip, toggle and switcher
 row counts what choosing it would show, the other filters applied. The text
@@ -2405,8 +2312,8 @@ memory's page return to that page with the list's state kept. `?format=json`
 answers every match, unpaged, in project and kind groups with the archived and
 superseded ones beside them, whatever the page draws.
 
-What reaches an agent's context has **reached** it here, the word the Overview
-and the knowledge sky use: a row reads "reached 43×" or "never reached", and
+What reaches an agent's context has **reached** it here, the word the Knowledge
+sky uses: a row reads "reached 43×" or "never reached", and
 a memory's page leads with how long since it last reached an agent, or says it never
 has. A kind's tooltip, on a row or a chip, is the same one-line meaning its
 group heading shows in a project's list.
@@ -2505,8 +2412,8 @@ groups in this order, each heading saying how many it holds, and the pills
 under the bar jump to them:
 
 - **Needs you**: a gate waiting on you, a claim whose lease lapsed, and a
-  task marked in progress that no claim holds, the tasks the Overview's
-  **Needs you** cards and the sidebar's Tasks badge count. A plan step that
+  task marked in progress that no claim holds, the tasks [Home](#home)
+  lists and the sidebar's Tasks badge counts. A plan step that
   waits on you is here whatever **Plan steps too** says.
 - **Waiting for your approval**: the [proposed tasks](#family-fences), plan
   steps included whatever **Plan steps too** says. A proposed step already in
@@ -2556,7 +2463,7 @@ not on its holder, and the claim stays. A gate on someone else shows its
 question and takes no answer on the row. Mark as handled returns to the list
 with no row to jump to: the page stays where you were reading, the handled
 gate leaves Needs you, and the next one moves into its place. A plan step,
-Now and the Overview's card show a gate and take its answer the same way.
+Now and Home show a gate and take its answer too.
 What you typed in an answer field stays there while the page updates, and
 when another action lands on the same page.
 
@@ -2626,8 +2533,7 @@ claim holds and `lapsed 3m ago` once it runs out.
 
 A task's id is the same chip wherever a list shows the task: a row of the
 Tasks list, a plan step and an off-plan row on a plan card and on a project's
-Plans & tasks tab, a row of the Overview's Work in motion, a claim and a row
-on Now, and the task's peek. The chip shows the last 8 characters of the id,
+Plans & tasks tab, a claim and a row on Now, and the task's peek. The chip shows the last 8 characters of the id,
 is always visible, and copies the whole id, the form you hand an agent
 (`run <id>`), on a click, or on `c` while its row holds the focus. A toast
 names the task whose id was copied. The row then reads "copied 3m ago, not
@@ -2756,9 +2662,9 @@ The board reads as conversations, top to bottom:
   account (a restricted account, or your own).
 
 The board is the agents' channel, so the screen asks nothing of you: it has
-no sidebar badge, no Overview card and no read mark. What waits on you waits
-as a [gate](#tasks) on a task, which the Overview's **Needs you** and the
-Tasks badge count, and which you clear on the task's page; the agent tells you
+no sidebar badge and no read mark, and [Home](#home) lists none of it. What
+waits on you waits as a [gate](#tasks) on a task, which Home and the Tasks
+badge count, and which you clear on the task's page; the agent tells you
 in its own session too. A status an agent marked `needs_owner` is drawn where
 it was posted, with a line under it that says what became of it and where you
 act: **Needs you** and what its task's gate waits for, with **Answer on the
@@ -2854,7 +2760,7 @@ gate of yours by its question and what it holds, the steps proposed for your
 approval, and each step in progress with no live claim; "Nothing." when there
 is none of these), **In hand** (the steps with a live claim, and who has them)
 and **Since you caught up** (what moved since you last pressed
-[Caught up](#overview), or when that was, when nothing did or it is more than
+[Caught up](#since-you-caught-up), or when that was, when nothing did or it is more than
 90 days ago). Then its steps, in the card's
 columns and in dependency order (a step below the steps it depends on,
 otherwise in the order they were written), each with its holder, its blockers
@@ -2864,7 +2770,7 @@ tasks tab at the plan when it has a workspace. A plan whose steps exist with
 no note tagged `plan:<slug>` in its project still opens: its page says it has
 no narrative note yet, and has nothing to star. Every plan
 link the console renders names its project (the board, the project tab, the
-plan's page, Overview, Now, the Diary, Search, a task's own page, notes and the
+plan's page, Home, Now, the Diary, Search, a task's own page, notes and the
 Gardener); a slug that is a plan in more than one project, opened without `?project=`,
 answers a chooser naming each project's plan (with `?format=json`, a 409 that
 names them), never one page holding both. A plan's source reads "captured from
@@ -3014,8 +2920,8 @@ the batch's hash; without it, a confirm. Approving records each task's hash,
 so a later change to its title, body or dependencies brings it back here. The
 Tasks list holds them in their own group, **Waiting for your approval**, right
 after Needs you, plan steps included, and a plan's counts say how many are
-proposed. While family fences are on, the Overview's `step-approval` item and
-the Tasks badge count them; switched off, they still show, marked proposed,
+proposed. While family fences are on, Home (`step-approval`) and the Tasks
+badge count them; switched off, they still show, marked proposed,
 with nothing to press.
 
 ## Labs
@@ -3077,6 +2983,86 @@ and preserves its query string.
 
 Reachable from the Projects board.
 
+## Knowledge sky {#knowledge-sky}
+
+`/console/sky`
+
+Whether what your agents saved reaches them. `g` then `q` opens it, at every
+level.
+
+- **The vitals** (Standard and up) - memory reach, knowledge kept, times
+  reached, sessions reached, over a window you choose (`?w=24h`, `7d`, `30d`
+  or `all`), each judged against its target or the window before.
+- **Every memory** - the sky itself, below.
+- **Reached agents most** and **Memory of the month** (Standard and up).
+
+At Basic one plain line stands where the vitals would, for the last 24 hours:
+"45 of 147 memories reached an agent in the last 24 hours. 51 of 58 sessions got
+at least one." They are the numbers of Memory reach and Sessions reached.
+
+Each vital is a link that carries the window: reach, times reached, and
+sessions reached land on the Retrieval screen whose hero and delivery funnel
+are the same numbers over the same report, and knowledge kept lands on the
+Sessions list filtered to `?retained=no` - the sessions that kept nothing. An empty-state card stays linked, because the
+destination explains why there is nothing. Below Advanced, where Retrieval is
+not in the sidebar, the three Retrieval vitals are plain cards.
+
+The number beside the window tabs is every session updated in the window, the
+ones the Sessions screen lists for it, which the number opens, and the whole
+that **Sessions reached** is a part of. It is not a live count: that is
+[Now](#now)'s.
+
+### Every memory {#every-memory}
+
+A star chart of every active memory, with no cap. Each project (and the global
+scope) owns a wedge sized by its share of memories,
+largest first. Distance from the center is when the memory last reached an
+agent: the core holds the last 24 hours, rings mark 7 days and the staleness
+horizon, `gardener.staleness_days` (90 days by default; the same fresh and
+stale lines the memory reader's "since reached" chip uses), and
+the rim belt holds memories that have never reached an agent. Color is kind; size is
+how much agents ask for it (the query-gated utility score, so a big star is one agents ask for, not
+one the briefing merely shows). Hollow stars have never reached an agent, a ring marks
+a starred memory, spikes mark one written today, and today's stars twinkle as
+the chart appears.
+
+Beside the chart, a readout states the same picture as text: each ring's
+count, the going-stale count (memories with no update, injection, or read
+within the staleness horizon: always [Home](#home)'s stale line and the rows
+Retrieval's quiet-knowledge list shows), and, under **Projects**, every
+project with its ring mix as a bar. Point at a star for its name and description
+(the pointer snaps to the nearest star); click it for a card with its facts and
+a link to open it; double-click to open it directly. Type in **Find a memory**
+to light only the matches (name, description, tag, project, or kind) and list
+them, with the arrow keys and Enter to step through; click a ring, the going-
+stale line, a project, or a kind chip to filter the same way, and point at one
+to preview it. The list shows the first 80 matches; with the going-stale
+line chosen it links to the same memories in [Memories](#memories)
+(`?stale=1`, with the project and the one kind chosen beside it), where
+every one is listed.
+
+When an injection or a read lands on the live stream, each
+memory it names sends a beam into the core, and the refresh that follows
+glides the star to its new ring; a newly written memory appears with a flare.
+A star keeps its place while its project and ring are unchanged, and the rings
+and wedges resize in steps rather than with every memory, so a refresh moves
+only what changed, and search, filters, and the selection survive it. The
+refresh downloads only what changed, too: the stars that changed, arrived, or
+left since the chart the page holds, and nothing of the sky when nothing in
+it did. The JSON answer carries no sky.
+
+The chart is most of the page, so it is not in the page's first answer: it is
+drawn once the page has appeared and the panel comes near the part of the page
+you see, or at once when you search or choose a filter, which work from the
+start and apply when the stars arrive. **Fold** puts it away; this browser
+remembers, a folded sky stays folded on every visit, and its chart is not
+fetched until you show it. `/console/sky?chart=1` is the page with its chart in
+the first answer, for a browser that runs no script.
+
+`?format=json` answers the page's numbers at every level: `Vitals`, `Window`,
+the counts, reach and coverage with their trends, `TopInjected`, `spotlight`,
+`StaleDays` and `StaleUnseen`.
+
 ## Retrieval
 
 `/console/retrieval`
@@ -3125,8 +3111,8 @@ Five zones below it:
    exempt as pinned-by-design) - the evidence behind the gardener's dead-weight
    archive proposals. Its rows link to a waiting proposal the same way.
 
-Reachable from the Overview's reach, times-reached and sessions-reached vitals
-and its going-stale card, at Advanced.
+Reachable from the [Knowledge sky](#knowledge-sky)'s reach, times-reached and
+sessions-reached vitals and from [Home](#home)'s stale line, at Advanced.
 
 ## Gardener
 
@@ -3230,7 +3216,7 @@ It names the kinds - from `memory_wanted`, `tool_error`, `abandon_plan` and
 `ship_plan`, each reversible and only opening a task or retagging a plan note -
 that a pass applies by itself the moment it raises one. Such a decision is
 recorded as automatic apply, listed in the decision history with Undo, and
-counted on the Overview (**N proposals applied automatically**, since your last
+counted on [Home](#home) (**N proposals applied automatically**, since your last
 decision here). It waits for you instead while write screening's lockdown is
 on, when screening would hold the task text it lands, and for a proposal about a
 locked or fenced project. Only a pass's new proposals are applied by
@@ -3405,7 +3391,7 @@ answer the switched-off page). A warrant asks to run one action of an executor's
 catalog: a program outside Seamless that verifies your signature offline, claims
 the warrant once, acts and sends a receipt. Seamless records warrants and never
 runs an action. The sidebar's count is the warrants waiting for your signature,
-as is the Overview's **Needs you** card for them (`warrant-signature`) and the
+as are Home's rows for them (`warrant-signature`) and the
 `WARRANTS:` line of your own agents' briefings.
 [Approve actions with warrants](/guides/warrants/) is the guide: the config,
 the automatic tier, signing, renewal and what Seamless cannot promise.
@@ -3606,7 +3592,7 @@ level adds inside pages fold into a **+N details** chip, whose
 registries the sidebar and the page gates read, so a card cannot promise
 something the level does not do. Choosing one is the card's **Use** button
 (**Use Standard**, say), and it applies at once: the sidebar and the page update in place, and if the new level
-hides the screen you were on you land on the Overview with a note. The source chip
+hides the screen you were on you land on Home with a note. The source chip
 says **Config file**, or **Set here** once a level is stored, whether you chose it
 in this console or the upgrade set it (its hint says which); **Reset** hands the
 choice back to `console.level`. Below the cards, one card holds four rows:
@@ -3785,7 +3771,7 @@ each row is for - it reports the feature's own rows whether it is on or off.
 
 | Surface | When |
 |---|---|
-| The console | Immediately - nav entries, screens, the search scope, and the overview tiles appear or disappear on the next render. |
+| The console | Immediately - nav entries, screens, the search scope, and what a page shows of the feature appear or disappear on the next render. |
 | A tool call | Immediately - a disabled feature's tool is refused as an unknown tool, whatever list the caller is holding. |
 | A hook | Immediately - the Diary's mid-session usage read follows the switch from the next Claude Code prompt, turn's end or subagent, with no restart; a session's edits follow it within an hour. |
 | The agent briefing | The next session start - repo locks' LOCK lines and write screening's marks read the same stored override the console gates on. |
@@ -3910,7 +3896,7 @@ reads **Config file decides**, the switches are locked, and saving checks on is
 refused - `false` promises no update traffic at all. `update.auto: false` is
 final for its own switch, so its **Config file decides** chip sits beside it.
 
-When a newer release is out, the Overview health strip's version fact turns into
+When a newer release is out, the version fact of Home's health line turns into
 `v0.7.2 -- v0.7.3 available` and links here - its hover says whether it installs
 by itself, and when - and a toast announces it if the console is open when the
 daemon finds it. While an update runs, the fact reads `v0.7.2 -- updating to

@@ -8,8 +8,8 @@ package console
 //
 // The board is the agents' channel, not the owner's inbox (task
 // 01M9HSP7CMP8YCYXSN7GZ1B23G): the screen asks for no attention -- no badge,
-// no Needs you card, no read mark. What waits on the owner waits as a gate on
-// a task, where the owner can act (the task's page, the Overview), and the
+// no item on Home, no read mark. What waits on the owner waits as a gate on
+// a task, where the owner can act (the task's page, Home), and the
 // agent says so in its own session; a status that asked for the owner
 // (needs_owner) is drawn where it was posted, with what became of it
 // (bdAskOf).

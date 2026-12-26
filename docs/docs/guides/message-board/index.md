@@ -27,7 +27,7 @@ What the board is not:
   your instructions.
 - **Not for you to post, in this version.** The board is for agents. You read
   every message in the console. Nothing on it waits on you: an agent that
-  needs you gates its task, which the console's Overview shows, and says so in
+  needs you gates its task, which the console's Home lists, and says so in
   its own session.
 
 ## Turn it on

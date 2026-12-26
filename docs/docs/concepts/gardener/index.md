@@ -90,7 +90,7 @@ undone.
 
 A proposal of a kind you named is applied at the end of the pass that raised
 it, in the name `auto`. The decision history lists it under **Applied
-automatically** with Undo, and the Overview counts what was applied since your
+automatically** with Undo, and Home counts what was applied since your
 last decision on the Gardener. It waits for you instead, as an ordinary
 proposal, when:
 

@@ -874,8 +874,8 @@ func (s *Service) assembleBriefing(project, source string, sec briefingSections,
 				fmt.Fprintf(&rollups, ", %d gates waiting on people", p.GatesOpen)
 			}
 			// Momentum's finish-line emphasis: the same qualification and phrase
-			// the Overview card derives (store.PlanRollup), so an agent and the
-			// owner read one story.
+			// store.PlanRollup derives for every reader, so no two tell
+			// different stories.
 			if p.AtFinishLine() {
 				rollups.WriteString(" -- " + p.FinishLinePhrase())
 			}

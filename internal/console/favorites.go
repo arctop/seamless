@@ -111,8 +111,8 @@ func (s *Service) favoriteToggle(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"kind": kind, "id": id, "favorite": fav})
 		return
 	}
-	next := safeNext(r.PostForm.Get("next"))
-	if next == "/console/" {
+	next, ok := nextAddress(r.PostForm.Get("next"))
+	if !ok {
 		next = listPage
 	}
 	http.Redirect(w, r, next, http.StatusSeeOther)

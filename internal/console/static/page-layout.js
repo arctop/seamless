@@ -1,5 +1,5 @@
 (function () {
-  // Static "live" pills (Overview, Projects topbar). #ix-live is excluded --
+  // Static "live" pills (Knowledge sky, Projects topbar). #ix-live is excluded --
   // the Interactions screen drives it from its own feed=interactions stream.
   // Re-queried each call (not cached): the topbar lives inside .main, so a morph
   // can replace these nodes and a held reference would go stale.
@@ -68,7 +68,7 @@
   function apply(manual) {
     if (busy) { again = true; return; }
     busy = true;
-    // The page names the server-versioned views it holds (the Overview's sky),
+    // The page names the server-versioned views it holds (the Knowledge sky's chart),
     // so the answer carries only what changed in them.
     var headers = { 'X-Seam-Live': '1' };
     if (window.SeamConsole) window.SeamConsole.heldViews(headers);
@@ -223,8 +223,7 @@
   if (pill) pill.onclick = function () { apply(true); };
 })();
 (function () {
-  /* Whole-row clicks: a .row-link[data-href] row (the Overview's projects, a
-     project's tabs, Sessions, Search, Mishaps, a plan's steps in the reading
+  /* Whole-row clicks: a .row-link[data-href] row (a project's tabs, Sessions, Search, Mishaps, a plan's steps in the reading
      panel) opens what it names. An item reads in the panel (static/panel.js:
      SeamPanel.open answers false for anything it does not read); anything
      else opens as its page. Inner links, buttons and forms act on their own,

@@ -291,11 +291,11 @@ CGO_ENABLED=0 go build -tags osusergo -o /tmp/seamlessd-demo ./cmd/seamlessd
 # 2. serve it on a port that is NOT your live daemon. SEAMLESS_FEATURES_RESEARCH
 #    is load-bearing: optional features ship off and this throwaway data dir is
 #    a new installation, so without it the seeded history is hidden -- research
-#    takes the Overview's Labs/Trials tiles and Trials coverage row. (Momentum
+#    takes the Labs and Trials screens and their coverage row. (Momentum
 #    and the Now screen's arcade are always on and need no flag.)
 #    SEAMLESS_CONSOLE_LEVEL=advanced is load-bearing
 #    for the same reason: a new installation's console starts at basic, which
-#    drops Now, Interactions, Retrieval, and the Overview vitals from what the
+#    drops Now, Interactions, Retrieval, and the Knowledge sky's vitals from what the
 #    shots capture. (This flow does not go through scripts/fixture/harness.sh,
 #    which sets research and the level for its own instances.)
 #    SEAMLESS_CONFIG must name a throwaway file (it can be empty): env vars only
@@ -336,10 +336,10 @@ make site-stamp && make site-check
 
 `console-shots.js` mints the console cookie from the API key itself (the same
 `sha256("seamless-console\0" + key)` digest `internal/console` expects), so no
-login step is needed. Before capturing it dismisses the Overview's first-run
+login step is needed. Before capturing it dismisses Home's first-run
 level-choice card through the card's own Dismiss button (a submit button whose
 `formaction` posts to `/console/settings/level/welcome`): a freshly seeded instance has never
-been welcomed, and the card pushes the Knowledge sky below the fold. It waits on `load` rather than `networkidle` because the
+been welcomed, and the card pushes Home's queue below the fold. It waits on `load` rather than `networkidle` because the
 console's SSE stream never goes idle.
 
 A page entry may carry a `prepare(page)` hook, run after load and before the

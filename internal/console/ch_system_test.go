@@ -81,7 +81,7 @@ func TestChSystemWithoutWebGLIsItsList(t *testing.T) {
 	}
 }
 
-// On a phone the Overview's four vitals sit two by two, not stacked one per
+// On a phone the Knowledge sky's four vitals sit two by two, not stacked one per
 // row (about 600px of the first screen); the Diary's tiles keep sizing by
 // their own container.
 func TestChPhoneVitalsTwoByTwo(t *testing.T) {
@@ -93,7 +93,7 @@ func TestChPhoneVitalsTwoByTwo(t *testing.T) {
 			phone = b
 		}
 	}
-	require.NotEmpty(t, phone, "the Overview's phone block")
+	require.NotEmpty(t, phone, "the vitals' phone block")
 	require.Contains(t, phone, ".ov2-vitals { grid-template-columns: repeat(2, minmax(0, 1fr)); }")
 
 	var tight string

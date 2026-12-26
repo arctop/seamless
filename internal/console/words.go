@@ -136,7 +136,7 @@ var canon = []canonWord{
 	{
 		Say: "waits on you",
 		Means: "A gate: the task waits on a person to do something outside Seamless, and no agent can " +
-			"move it until the gate is marked as handled. Needs you, on the Overview, lists what waits on you.",
+			"move it until the gate is marked as handled. Home lists what waits on you.",
 		Examples: []string{"3 gates wait on you", "waits on the owner: sign the release"},
 		Retired: []retiredWord{
 			{Word: "open gates", Pattern: `\bopen gates?\b`},

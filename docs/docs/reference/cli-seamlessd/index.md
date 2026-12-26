@@ -1494,7 +1494,7 @@ pasting a key.
 another browser is the default). It is **macOS only** and is rejected with an
 error on other platforms rather than silently opening the default browser.
 
-`--path` lands on a console page instead of the console's home, for example
+`--path` lands on a console page instead of Home, for example
 `--path /console/approvers`, which `seamlessd peer-auth setup` ends by naming
 to enroll an approver. It takes only a path under `/console/`, by the rule the
 sign-in form's own `next` follows; anything else - another host, `//`, a dot

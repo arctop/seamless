@@ -14,7 +14,7 @@ import (
 // CountProposalsAppliedSince counts the applied proposals resolved_by names
 // by whose resolved_at is after since; a zero since counts all of them. The
 // rows are the ones ProposalsAppliedBy(ctx, db, by) lists (status applied,
-// resolved_by = by), windowed by when they were decided, so the Overview's
+// resolved_by = by), windowed by when they were decided, so Home's
 // "applied automatically" card and the decision history's section count the
 // same proposals. An undone apply is pending again and leaves both.
 func CountProposalsAppliedSince(ctx context.Context, db *sql.DB, by string, since time.Time) (int, error) {
