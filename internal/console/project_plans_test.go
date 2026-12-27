@@ -314,7 +314,12 @@ func TestProjectWorkspace_LapsedClaimOffersIntervention(t *testing.T) {
 	require.Contains(t, strip, `data-claim-strip="claim-lapsed"`, "the intervention cue")
 	require.Contains(t, strip, "<b>claim lapsed</b>", "worded in the task vocabulary")
 	require.Contains(t, body, `action="/console/tasks/`+id+`/release"`, "the inline release form")
-	release := between(t, body, `action="/console/tasks/`+id+`/release"`, "<form", "</form>")
+	// The claim is released in two places of the tab, each back to its own
+	// row: first among what waits on the owner, and on the step's strip.
+	first := between(t, body, `action="/console/tasks/`+id+`/release"`, "<form", "</form>")
+	require.Contains(t, first, `name="next" value="/console/projects/seamless?tab=tasks#ww-claims-lapsed-`+id+`"`,
+		"the row that waits comes first, and its release returns to it")
+	release := between(t, body[strings.Index(body, `<div class="step-alert"`):], `action="/console/tasks/`+id+`/release"`, "<form", "</form>")
 	require.Contains(t, release, `name="next" value="/console/projects/seamless?tab=tasks#`+id+`"`,
 		"releasing returns to this workspace at the row, not the tasks library")
 	// The strip must sit outside the row: a form nested in a <summary> would

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -61,8 +62,8 @@ func paRows(part string) []string {
 	return ids
 }
 
-// The plan with two steps that can start says so in one text, and says it on
-// the board, on its project's tab, on its own page, in the reading panel and
+// The plan with two steps that can start says so in one text, and says it in
+// its opened line on the board, on its project's tab, on its own page, in the reading panel and
 // in its JSON, in the same words (plans.AnswerFor's). One press copies both
 // ids and nothing else.
 func TestPaAnswer_OneTextOnEverySurface(t *testing.T) {
@@ -75,7 +76,8 @@ func TestPaAnswer_OneTextOnEverySurface(t *testing.T) {
 
 	page := "/console/plans/pages?project=example-web"
 	for name, path := range map[string]string{
-		"the board": "/console/plans", "the project's tab": "/console/projects/example-web?tab=tasks", "its page": page,
+		// The board says it in the plan's opened line, loaded when it opens.
+		"the board's opened line": page + "&steps=1", "the project's tab": "/console/projects/example-web?tab=tasks", "its page": page,
 		"the card alone": page + "&reader=1",
 	} {
 		body := getHTMLBody(t, mux, path)
@@ -237,9 +239,10 @@ func TestPaNameBlockers(t *testing.T) {
 	require.Zero(t, away.ChainMore)
 }
 
-// A folded card names its next step on the line that opens it: of the steps
-// that can start, the one that unblocks the most.
-func TestPaFoldedCard_NamesItsNextStep(t *testing.T) {
+// A plan is one line on the board: its counts by their words, a fold that is
+// shut, and its steps left to load. It names no step until it is opened; what
+// can start is said by the plan's own answer, under the line.
+func TestPaPlanLine_IsFoldedAndLoadsItsSteps(t *testing.T) {
 	db, mux := newConsole(t)
 	quiet := time.Now().UTC().AddDate(0, 0, -9)
 	at := func(m int) time.Time { return quiet.Add(time.Duration(m) * time.Minute) }
@@ -247,27 +250,35 @@ func TestPaFoldedCard_NamesItsNextStep(t *testing.T) {
 	head := pvbStep(t, db, "example-ops", "quiet", "the first of three", at(1), nil)
 	next := pvbStep(t, db, "example-ops", "quiet", "the second", at(2), func(k *core.Task) { k.DependsOn = []string{head} })
 	pvbStep(t, db, "example-ops", "quiet", "the third", at(3), func(k *core.Task) { k.DependsOn = []string{next} })
-	// Nothing of this plan can start: its next step is the first in line, with
-	// its word.
+	// Nothing of this plan can start.
 	outside := opTask(t, db, "example-web", "work elsewhere", nil)
-	waits := pvbStep(t, db, "example-ops", "stuck", "after the work elsewhere", at(0), func(k *core.Task) { k.DependsOn = []string{outside} })
+	pvbStep(t, db, "example-ops", "stuck", "after the work elsewhere", at(0), func(k *core.Task) { k.DependsOn = []string{outside} })
 
 	board := getHTMLBody(t, mux, "/console/plans")
-	summary := func(slug string) string {
-		card := pvbCard(t, board, "example-ops", slug)
-		require.Contains(t, card, `<details class="plan-lazy"`, "%s is folded", slug)
-		return ppBlock(t, card, "<summary data-work-row>", "</summary>")
+	line := func(slug string) (card, summary string) {
+		card = pvbCard(t, board, "example-ops", slug)
+		require.Contains(t, card, `<details class="plan-fold" id="fold-`+planAnchor("example-ops", slug)+`">`, "%s is folded", slug)
+		return card, ppBlock(t, card, `<summary class="plan-line-sum">`, "</summary>")
 	}
-	quietLine := summary("quiet")
-	require.Contains(t, quietLine, `Next up <a href="/console/tasks/`+head+`">the first of three</a>`)
-	require.Contains(t, quietLine, `data-copy="`+head+`" data-work-id`, "its id to copy, and c copies it from the line")
-	require.NotContains(t, quietLine, "data-word", "the sentence says it can start")
-	require.Contains(t, quietLine, "Show the 4 steps")
+	quietCard, quietLine := line("quiet")
+	require.Contains(t, quietLine, `data-plan-summary>0/4 done &middot; <b data-count="ready">2 ready</b>`)
+	require.Contains(t, quietLine, `class="kit-progress"`, "its progress is on the line")
+	require.NotContains(t, quietLine, "<form", "a form in a summary would toggle the fold")
+	require.NotContains(t, quietCard, "the first of three", "no step is in the page until the line is opened")
+	require.NotContains(t, quietCard, "plan-answer", "nor is anything else the opened plan shows")
+	require.Contains(t, quietCard, `data-copy="plan:quiet"`, "the plan's tag is copied from the shut line")
+	require.Contains(t, quietCard, `data-plan-steps="/console/plans/quiet?project=example-ops&amp;steps=1"`)
+	opened := getPeek(t, mux, "/console/plans/quiet?project=example-ops&steps=1&next="+url.QueryEscape("/console/plans?project=example-ops")).Body.String()
+	require.Contains(t, opened, "the first of three")
+	ids := regexp.MustCompile(`data-copy="([^"]+)" data-copy-ids`).FindStringSubmatch(opened)
+	require.NotNil(t, ids, "the ids of what can start are copied from the opened line")
+	require.Contains(t, ids[1], head)
+	require.Len(t, strings.Fields(ids[1]), 2, "both of them, and nothing else")
 
-	stuckLine := summary("stuck")
-	require.Contains(t, stuckLine, `<a href="/console/tasks/`+waits+`">after the work elsewhere</a>`)
-	require.Contains(t, stuckLine, `data-word="blocked"`)
-	require.Contains(t, pvbCard(t, board, "example-ops", "stuck"), `<b>Nothing can start.</b> 1 step waits on work outside the plan.</p>`)
+	_, stuckLine := line("stuck")
+	require.Contains(t, stuckLine, `data-count="blocked"`)
+	require.Contains(t, getPeek(t, mux, "/console/plans/stuck?project=example-ops&steps=1").Body.String(),
+		`<b>Nothing can start.</b> 1 step waits on work outside the plan.</p>`)
 }
 
 // An active plan's page opens with four lines: what the plan answers, what
@@ -388,7 +399,10 @@ func TestPaTab_OneGraphReadForEveryPlan(t *testing.T) {
 	}
 	loose := opTask(t, db, "example-ops", "a loose task", nil)
 	opTask(t, db, "example-web", "waits on the loose task", func(k *core.Task) { k.DependsOn = []string{loose} })
-	plan("one", 4)
+	// Five steps: the fifth waits behind the fourth, a gate. The rows that
+	// wait on the owner (the tab's frame) read what a gate holds once
+	// something does, so the small tab has such a step too.
+	plan("one", 5)
 	const tab = "/console/projects/example-ops?tab=tasks"
 	few := pgStatements(t, mux, log, tab)
 	require.Equal(t, 2, pgWalks(few), "the plans' graphs, and what waits on the loose tasks")

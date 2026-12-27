@@ -2092,9 +2092,6 @@ tr:hover .copy-btn, tr:focus-within .copy-btn,
 .plan-answer b { color: var(--ink); }
 .plan-answer .copy-btn { margin-left: 6px; font-family: inherit; }
 .plan-noteonly .plan-answer { border-bottom: 0; }
-.plan-next { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; margin-right: auto; font-size: var(--text-xs); }
-.plan-next > a { color: var(--ink); font-weight: 600; }
-.plan-lazy[open] .plan-next { display: none; }
 
 /* A plan's steps in columns by layer (plan-card-steps): side by side while
    each has 210px, then two and one a line. A row is compact here: its dot in
@@ -6441,15 +6438,6 @@ a.lib-active-filter.project-attn-chip:hover { text-decoration: none; box-shadow:
 .plan-group-hd { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin: 14px 0 10px; font-size: var(--text-sm); font-weight: 700; color: var(--ink); }
 .plan-group-hd .n { font-size: var(--text-2xs); font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
 .plan-group-hint { font-size: var(--text-2xs); font-weight: 400; color: var(--faint); }
-.plan-lazy > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; padding: 9px 14px; font-size: var(--text-2xs); color: var(--muted); }
-.plan-lazy > summary::-webkit-details-marker { display: none; }
-.plan-lazy > summary::after { content: "+"; color: var(--faint); font-weight: 400; }
-.plan-lazy > summary > span:last-child { flex: none; margin-left: auto; }
-.plan-lazy[open] > summary::after { content: "\2212"; }
-.plan-lazy[open] > summary { border-bottom: 1px solid var(--border); }
-.plan-lazy > summary:hover { background: var(--surface-2); color: var(--ink-2); }
-.plan-lazy-box:not([data-loaded]) { padding: 10px 14px; font-size: var(--text-xs); }
-.plan-lazy-box.dossier-error { padding: 10px 14px; font-size: var(--text-xs); color: var(--role-broken); }
 .plan-shipped > summary .ico { width: 13px; height: 13px; color: var(--ok); }
 .plan-shipped .done-plan { flex-wrap: wrap; }
 .plan-shipped .done-plan > a:first-child { font-family: inherit; }
@@ -8146,6 +8134,10 @@ a.kit-chip:hover { border-color: color-mix(in oklab, var(--brand) 40%, var(--bor
 .kit-row.is-list > .kit-end .ract.danger:not([data-armed]) { color: var(--danger); }
 .kit-row.is-list > .kit-end > .work-gate-form { margin: 0; }
 .kit-row.is-list > .work-gate { flex: 1 1 100%; margin: 0 0 4px 25px; }
+/* The Work board's frame (work-frame, task_shared.html): lenses, then what waits. */
+.work-lens { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 12px; }
+.work-waits { margin: 0 0 16px; }
+.kit-row.is-list > .work-wait-ask { display: flex; flex: 1 1 100%; flex-direction: column; gap: 4px; margin: 0 0 4px 25px; cursor: default; }
 
 /* The list frame: a work list is one card (.kit-sec.is-list) of groups
    (.kit-group), each under its head (.kit-head.is-group), over the list's

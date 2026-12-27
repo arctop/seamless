@@ -367,16 +367,16 @@ func TestA11yDailyScreens(t *testing.T) {
 				outline = append(outline, h.Data+" "+a11yText(h))
 			}
 		}
-		require.Len(t, outline, 3)
+		require.Len(t, outline, 4)
 		require.True(t, strings.HasPrefix(outline[0], "h1 "), "the project's name")
-		require.Equal(t, []string{"h2 Plans", "h2 Off-plan tasks"}, outline[1:])
+		require.Equal(t, []string{"h2 Waits on you", "h2 Plans", "h2 Off-plan tasks"}, outline[1:], "what waits on the owner in the project comes first")
 		plans := a11yOne(t, doc, "Plans heading", func(n *html.Node) bool { return a11yIs(n, "h2", "sr-only") })
 		require.Equal(t, "Plans", a11yText(plans), "a heading for a screen reader alone: the cards need no title on screen")
 		for _, card := range a11yAll(doc, a11yTag("div", "plan-card")) {
 			if a11yIs(card, "", "offplan-card") {
 				continue
 			}
-			head := a11yOne(t, card, "plan head", a11yTag("div", "kit-head", "is-item"))
+			head := a11yOne(t, card, "plan head", a11yTag("summary", "plan-line-sum"))
 			title := a11yOne(t, head, "heading in a plan card's head", func(n *html.Node) bool { return a11yLevel(n) > 0 })
 			require.Equal(t, "h3", title.Data)
 			link := a11yOne(t, title, "link in a card's title", a11yTag("a"))

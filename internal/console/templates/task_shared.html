@@ -210,3 +210,56 @@
     <p class="muted">Older history is not shown.</p>{{end}}
   </section>
 {{end}}{{end}}
+
+{{/* work-frame is what the Work board draws above its rows on Plans, Tasks
+     and a project's Plans & tasks tab (a workFrame, plans_work.go): the
+     lenses, each a link that keeps the scope, then the rows that wait on the
+     owner in the scope, from the model Home draws. A row leads to its item
+     on Home; a gate's answer, a lapsed claim's release and a plan's approval
+     are forms on the row, to the route Home posts to, in Home's words, back
+     to this page at the row. */}}
+{{define "work-frame"}}{{with .}}
+<nav class="work-lens" aria-label="{{if .Tab}}This project on the Work board{{else}}Lens{{end}}">
+  {{- if .Tab}}<span class="muted">On the board</span>{{end}}
+  <div class="seg">
+    {{- range .Lenses}}<a{{if .On}} class="on" aria-current="page"{{end}} href="{{.Href}}" data-lens="{{.Key}}" title="{{.Title}}">{{.Label}}</a>{{end -}}
+  </div>
+</nav>
+{{- if .Waits}}
+<section class="kit-sec is-list work-waits" id="work-waits" aria-label="Waits on you" data-rows>
+  <div class="kit-group" data-group="waits">
+    <header class="kit-head is-group"><h2>Waits on you</h2><p class="kit-gloss">{{if .Scoped}}In {{.Project}}, from{{else}}From{{end}} Home's queue: answer here, or open the item to read what it rests on.</p><span class="kit-count">{{len .Waits}}</span></header>
+    {{- range .Waits}}{{$w := .}}
+    <div class="kit-row is-list" id="{{.Dom}}" data-row tabindex="-1" data-work-wait="{{.Kind}}"{{if .Blocking}} data-blocking{{end}} data-mark="{{.Mark}}">
+      <span class="kit-mark" aria-hidden="true"></span>
+      <span class="kit-main">
+        <a class="kit-title" href="{{.Href}}">{{.Title}}</a>
+        <span class="kit-sub">{{.Label}}{{with .Sub}} &middot; {{.}}{{end}}{{if not .Since.IsZero}} &middot; {{timeAs .Since (print "waits since " (agoPhrase .Since))}}{{end}}</span>
+      </span>
+      <span class="kit-end">
+        {{- range .Decisions}}{{if not .Answer}}
+        <form method="post" action="{{.Post}}">
+          {{- range .Fields}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
+          <button class="ract" type="submit" data-row-key="{{.Key}}" aria-keyshortcuts="{{.Key}}"{{with .Title}} title="{{.}}"{{end}}{{if .Confirm}} data-confirm="{{.Confirm}}" data-confirm-label="{{.ConfirmLabel}}"{{end}}>{{icon .Icon}}{{.Label}}</button>
+        </form>
+        {{- end}}{{end}}
+        {{- if not .Decisions}}<a class="link-act" href="{{.Href}}" data-work-open>Read and decide{{icon "arrow-right"}}</a>{{end}}
+      </span>
+      {{- range .Decisions}}{{$d := .}}{{with .Answer}}
+      <div class="work-wait-ask" id="{{$w.Dom}}-ask">
+        {{- with $w.Question}}
+        <q class="work-gate-q" data-gate-decision>{{.}}</q>
+        {{- end}}
+        <form class="gate-handle work-gate-form" method="post" action="{{$d.Post}}" data-gate-answer>
+          {{- range $d.Fields}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
+          <input class="gate-handle-note work-wait-note" id="ww-note-{{$w.Dom}}-{{.Mark}}" type="text" name="{{.Name}}" maxlength="{{.Max}}" autocomplete="off" data-live-skip placeholder="{{.Placeholder}}" aria-label="{{.Label}}">
+          <button class="ract" type="submit" data-row-key="{{$d.Key}}" aria-keyshortcuts="{{$d.Key}}" title="{{$d.Title}}">{{icon $d.Icon}}{{$d.Label}}</button>
+        </form>
+      </div>
+      {{- end}}{{end}}
+    </div>
+    {{- end}}
+  </div>
+</section>
+{{- end}}
+{{end}}{{end}}

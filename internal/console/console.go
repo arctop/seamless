@@ -361,6 +361,7 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("GET /console/static/attention.js", staticFiles.serve)
 	handle("GET /console/static/inbox.js", staticFiles.serve)
 	handle("GET /console/static/screen-home.css", staticFiles.serve)
+	handle("GET /console/static/screen-work.css", staticFiles.serve)
 	handle("GET /console/static/screen-sky.css", staticFiles.serve)
 	// The page scripts: what was a template's inline block (csp_pages.go).
 	handle("GET /console/static/page-access-one.js", staticFiles.serve)

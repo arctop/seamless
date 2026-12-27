@@ -26,6 +26,9 @@ type taskItem struct {
 	// Approval is a proposed task's approval panel (proposals.go), nil for
 	// every other task.
 	Approval *proposalsPanel
+	// Suggest is the Gardener's waiting suggestion about the task
+	// (suggest.go), decided here; nil for none.
+	Suggest *suggestion
 }
 
 // taskItemPage answers a task's own URL in HTML: the item page, its place in
@@ -42,6 +45,7 @@ func (s *Service) taskItemPage(w http.ResponseWriter, r *http.Request, t core.Ta
 		Star: itemStar{Action: "/console/favorites/task/" + d.ID, Next: self, On: d.Favorite, Noun: "task"},
 	}
 	item := &taskItem{taskDetail: &d}
+	item.Suggest = s.suggestionsFor(ctx, []string{d.ID})[d.ID].At(self)
 	if t.PlanSlug != "" {
 		card, err := s.taskPlanCard(ctx, t, now)
 		if err != nil {

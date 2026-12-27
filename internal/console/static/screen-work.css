@@ -1,0 +1,31 @@
+@layer tokens, legacy, kit, screen;
+@layer screen {
+/* A plan as one line that opens in place (plan_shared.html's plan-line), on
+   Plans and a project's Plans & tasks tab. The board's frame is the kit's. */
+.plan-line { margin-bottom: 3px; }
+.plan-line-sum { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 4px 14px; cursor: pointer; list-style: none; }
+.plan-line-sum::-webkit-details-marker { display: none; }
+.plan-line-sum::after { content: "+"; flex: none; color: var(--faint); }
+.plan-fold[open] > .plan-line-sum::after { content: "\2212"; }
+.plan-fold[open] > .plan-line-sum { border-bottom: 1px solid var(--border); background: var(--surface-2); }
+.plan-line-sum:hover { background: var(--surface-2); }
+.plan-line-sum:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+.plan-line-sum > .ico { flex: none; width: 14px; height: 14px; color: var(--muted); }
+.plan-line-sum > .kit-title { flex: 0 1 auto; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-sm); font-weight: 600; }
+.plan-line-sum > .kit-title a { color: var(--ink); }
+.plan-line-sum > .kit-tag, .plan-line-sum > .kit-chip { flex: none; }
+.plan-line-bar { flex: none; width: 72px; margin-left: auto; }
+.plan-line-sum > .kit-sub { flex: none; color: var(--muted); font-size: var(--text-xs); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.plan-noteonly .plan-line-sum > .kit-sub { margin-left: auto; }
+.plan-line-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 14px; border-bottom: 1px solid var(--border); font-size: var(--text-xs); }
+.plan-line-acts form { display: inline-flex; margin: 0; }
+.plan-line-body > .kit-foot { border-bottom: 1px solid var(--border); }
+.plan-lazy-box:not([data-loaded="1"]) { padding: 10px 14px; font-size: var(--text-xs); }
+.plan-lazy-box.dossier-error { color: var(--role-broken); }
+@media (max-width: 860px) {
+  .plan-line-sum { flex-wrap: wrap; }
+  .plan-line-sum > .kit-title { flex: 1 1 60%; white-space: normal; }
+  .plan-line-bar { margin-left: 0; }
+  .plan-line-sum > .kit-sub { flex: 1 1 100%; white-space: normal; }
+}
+}

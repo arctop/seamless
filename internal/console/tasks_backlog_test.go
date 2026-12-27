@@ -83,9 +83,10 @@ func bkError(t *testing.T, body string) string {
 }
 
 // The default list holds no plan step but the ones waiting on the owner,
-// which Needs you draws whatever the toggle says; the toggle adds the rest,
-// each with its plan chip, and the header's counts follow it.
-func TestBkDefaultListIsOffPlan_StepsToggleAddsThem(t *testing.T) {
+// which Needs you draws; the list has no switch that adds the rest (they are
+// read in the Plans lens). ?steps=1, which other screens' links name, still
+// adds them, each with its plan chip, which leads to the plan's line.
+func TestBkDefaultListIsOffPlan_StepsAreReadInPlans(t *testing.T) {
 	db, mux := newConsole(t)
 	bkTask(t, db, "example-ops", "", "loose task", nil)
 	bkTask(t, db, "example-ops", "ship-plan", "plan step one", nil)
@@ -106,7 +107,8 @@ func TestBkDefaultListIsOffPlan_StepsToggleAddsThem(t *testing.T) {
 	require.NotContains(t, page, "plan step behind the gate")
 	require.Equal(t, []string{gate}, tlGroupIDs(page, "needs"), "the plan's gate on the owner needs the owner")
 	require.Contains(t, tlRow(t, page, gate), `data-plan="ship-plan"`)
-	require.Contains(t, page, `href="/console/tasks?steps=1" data-task-steps`)
+	require.NotContains(t, page, "data-task-steps", "the list has no switch for plan steps: they are read in the Plans lens")
+	require.Contains(t, page, `<a href="/console/plans" data-lens="plans"`, "which is one press away")
 
 	data = bkPage(t, mux, "/console/tasks?format=json&steps=1")
 	require.Equal(t, []string{"loose task", "plan step one"}, bkTitles(data.Ready))
@@ -114,8 +116,9 @@ func TestBkDefaultListIsOffPlan_StepsToggleAddsThem(t *testing.T) {
 	require.Equal(t, taskCounts{Open: 4, Ready: 2, Waiting: 2}, data.Counts, "the counts follow the toggle")
 	page = getHTMLBody(t, mux, "/console/tasks?steps=1")
 	row := tlRowNamed(t, page, "plan step one")
-	require.Contains(t, row, `<a class="kit-tag" href="/console/tasks?plan=ship-plan" data-plan="ship-plan" data-seam-query title="Show this plan's steps">plan:ship-plan</a>`)
-	require.Contains(t, page, `class="lib-flag on" href="/console/tasks" data-task-steps`, "the toggle turns them off again")
+	require.Contains(t, row, `<a class="kit-tag" href="/console/plans?project=example-ops#plan-example-ops:ship-plan" data-plan="ship-plan" title="A step of this plan: open the plan on Plans">plan:ship-plan</a>`,
+		"a step says which plan it is in and leads there")
+	require.NotContains(t, page, "data-task-steps")
 	require.Contains(t, page, `>1 needs you</a>`, "the gate")
 	require.Contains(t, page, `>1 blocked</a>`, "the step it holds")
 	require.Contains(t, page, `href="/console/tasks/`+data.Ready[1].ID+`?steps=1"`, "each row keeps the state")

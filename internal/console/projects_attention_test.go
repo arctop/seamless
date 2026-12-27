@@ -442,7 +442,18 @@ func TestBdLockedProjectKeepsToCounts(t *testing.T) {
 	require.Equal(t, data.OpenTasks, data.InProgress+data.Ready+data.Blocked+data.Waiting+data.LockedTasks,
 		"the breakdown, locked part included, is the total")
 	require.Contains(t, html, "4 in locked projects</small>")
-	require.Equal(t, data.Memories-data.LockedMemories, data.Active, "the reach reads every memory outside locked projects")
 	require.Contains(t, html, "active memories (1 in locked projects)")
-	require.Contains(t, html, "reached an agent outside locked projects")
+
+	// The reach is over projects with a session in the window. The locked
+	// project's session is not read, so it opens no reach for the others;
+	// one outside it does.
+	require.False(t, data.HasReach)
+	require.Zero(t, data.Active)
+	require.Contains(t, html, "no project had a session in ")
+	require.NoError(t, store.CreateSession(context.Background(), lc.db, core.Session{ID: "01BDREACHSESSION0000000000", Name: "cc/bd-reach",
+		ProjectSlug: openSlug, Status: core.SessionCompleted, CreatedAt: now, UpdatedAt: now}))
+	require.NoError(t, json.Unmarshal([]byte(get("/console/projects?format=json&group=flat")), &data))
+	require.True(t, data.HasReach)
+	require.Equal(t, data.Memories-data.LockedMemories, data.Active, "the reach reads every memory outside locked projects")
+	require.Contains(t, get("/console/projects?group=flat"), "reached an agent outside locked projects")
 }

@@ -1892,8 +1892,9 @@ progress, ready, blocked, waiting on people, any lapsed or unclaimed claims,
 and those in locked projects, so the parts add up to the total), the plans
 moving (a plan with a step still open that moved in the last 7 days, out of
 every plan with a step open, the rest stalled), then the knowledge base and
-its reach over the **Reach window** the header picks (`?w=`), judged against
-no target: what can be decided about it is on [Review](#gardener)'s ledger. A locked project's memories count in the knowledge base, which
+its reach over the **Reach window** the header picks (`?w=`): of the memories
+in projects with a session in the window, how many reached an agent. It has no
+target; what can be decided about it is on [Review](#gardener)'s ledger. A locked project's memories count in the knowledge base, which
 says how many, but not in the reach, which reads only what is outside locked
 projects. Reach is drawn from the Standard level up: at Basic the board has no
 reach tile, no Reach sort or window, and no reach figure on a band or a row,
@@ -1955,7 +1956,10 @@ a sort wins. A fresh browser starts on Activity, sorted by Recent.
 Selecting a project opens the **project workspace** - a seven-tab page over that
 project alone. It opens on Plans & tasks (`?tab=tasks`), and a load reads and
 renders only the tab it shows: the header and the tab counts come from the
-project's board row. A tab is a `?tab=` link that loads in place, so switching
+project's board row. Under its name the header says, in one line, what the
+project's row on Projects says: what needs you (a lapsed claim, a gate that
+waits on you, a plan to approve), then its plans moving or stalled and its
+tasks by their words. A tab is a `?tab=` link that loads in place, so switching
 keeps the page, back and forward walk the tabs, and a live refresh redraws
 only the tab on screen. The bar is a tablist: the Left and Right arrows (and
 Home and End) move between its tabs, and Enter or Space opens the one in
@@ -1969,7 +1973,7 @@ bar, and a `?tab=` link still opens them, under the level note.
 
 | Tab | Shows |
 |---|---|
-| Plans & tasks | One card per plan. Its head is titled by the plan's narrative note (by its slug when it has none), with `plan:<slug>` beside it to copy, the status in words (draft, awaiting approval, approved), a **narrative** link to the note, and a line that counts the steps by their [status words](#tasks) ("2/6 done · 1 in progress · 1 blocked · 2 waiting on owner"). **stalled 10d** marks a plan with open steps, none in progress, that nothing moved for 7 days. Under the head the plan [says what can start](#plans). A captured plan that is a draft or awaits approval, or is approved with no steps yet, is a card too, with no steps; **Approve**, on a capture that awaits it, lands back on its card. Then each plan's steps [in columns](#plans), **Now**, **Next**, **Then** and **Done**: each step's word, claiming session, lease countdown, and blocking dependency. A step a gate holds is *waiting*: it says who must act and what must happen ("waits on owner: approve the window") and is never claimable, and a gate's row has a square mark and says what it holds ("holds 2 steps"). A row whose own gate is open shows the gate's question under it and, while the gate waits on you, takes your answer beside **Mark as handled**, as [a row of the Tasks list](#tasks) does; the page stays where you were reading. The completed plans fold below the cards; past the first 20, **N older** opens Plans for the project. Then **Off-plan tasks**: every task of the project outside a plan, once, grouped *In progress* (holder and lease), *Ready*, *Blocked* (the first blocker named and linked), *Waiting on people* (who must act, and what must happen), *Gates* (what each one holds: every unfinished task that waits for it, through the whole chain) and, folded, the ten most recently closed, whose **all closed** opens the Tasks screen on the project's closed tasks. Its line ("8 open: 5 in plans, 3 off-plan") counts what the tab lists, the number on the tab's pill. Every row, a step or an off-plan task, expands into the task's dossier in place and carries [the id chip](#tasks), which copies its task's whole id, and each plan's head copies `plan:<slug>`. A task in progress that no live claim holds carries a strip under its row: **claim lapsed** offers *release claim*, which lands back on the row, **unclaimed** (marked in progress with no claim at all) opens the task under its row. |
+| Plans & tasks | The [Work board](#work-board) with this project as its scope: first what waits on you in the project, then one line per plan, which [opens in place](#plans); a plan that waits on you starts open. A line is titled by the plan's narrative note (by its slug when it has none) and counts the steps by their [status words](#tasks) ("2/6 done · 1 in progress · 1 blocked · 2 waiting on owner"); opened, it has `plan:<slug>` to copy, the status in words (draft, awaiting approval, approved) and a **narrative** link to the note. **stalled 10d** marks a plan with open steps, none in progress, that nothing moved for 7 days. Opened, the plan [says what can start](#plans). A captured plan that is a draft or awaits approval, or is approved with no steps yet, is a card too, with no steps; **Approve**, on a capture that awaits it, lands back on its card. Then each plan's steps [in columns](#plans), **Now**, **Next**, **Then** and **Done**: each step's word, claiming session, lease countdown, and blocking dependency. A step a gate holds is *waiting*: it says who must act and what must happen ("waits on owner: approve the window") and is never claimable, and a gate's row has a square mark and says what it holds ("holds 2 steps"). A row whose own gate is open shows the gate's question under it and, while the gate waits on you, takes your answer beside **Mark as handled**, as [a row of the Tasks list](#tasks) does; the page stays where you were reading. The completed plans fold below the cards; past the first 20, **N older** opens Plans for the project. Then **Off-plan tasks**: every task of the project outside a plan, once, grouped *In progress* (holder and lease), *Ready*, *Blocked* (the first blocker named and linked), *Waiting on people* (who must act, and what must happen), *Gates* (what each one holds: every unfinished task that waits for it, through the whole chain) and, folded, the ten most recently closed, whose **all closed** opens the Tasks screen on the project's closed tasks. Its line ("8 open: 5 in plans, 3 off-plan") counts what the tab lists, the number on the tab's pill. Every row, a step or an off-plan task, expands into the task's dossier in place and carries [the id chip](#tasks), which copies its task's whole id, and each plan's head copies `plan:<slug>`. A task in progress that no live claim holds carries a strip under its row: **claim lapsed** offers *release claim*, which lands back on the row, **unclaimed** (marked in progress with no claim at all) opens the task under its row. |
 | Overview | The project's metrics, memory kinds, injection trend, its Isolation card, and its own recent events. |
 | Sessions | The project's sessions counted by state (live, idle, completed, expired), the newest 60 of them, and a link to all of them on the Sessions screen. Each row is titled as the Sessions screen titles it (the task a live session holds, else its first prompt), with its name under it, and a live session names each task it holds by title, linked to the task. |
 | Memories | The project's memories with a lineage cell - provenance session, or a supersession pointer - plus the memories it *inherits* from a parent that a strict per-slug count excludes. |
@@ -2501,19 +2505,22 @@ note in place (`Shift+Enter` opens its page), `/` focuses the filter and `p` ope
 
 `/console/tasks`, `/console/tasks/{id}`
 
-The backlog, as one list, full width, with no rail and no reader. By default
-it lists every project's tasks outside a plan, which is what `tasks_ready`
-means for an agent; **Plan steps too** adds the plan steps, each with its
-`plan:<slug>` chip, and the header's count follows it. The list draws its
+The Loose tasks lens of the [Work board](#work-board): one list, full width,
+with no rail and no reader. It lists every project's tasks outside a plan,
+which is what `tasks_ready` means for an agent. A plan's steps are read in the
+[Plans](#plans) lens, and the list has no switch for them; a search in the
+filter box finds a step too, with its `plan:<slug>` chip, which opens the
+plan's line on Plans (`?steps=1`, which links from other screens name, adds
+the steps as well, and the header's count follows it). The list draws its
 groups in this order, each heading saying how many it holds, and the pills
 under the bar jump to them:
 
 - **Needs you**: a gate waiting on you, a claim whose lease lapsed, and a
   task marked in progress that no claim holds, the tasks [Home](#home)
   lists and counts. A plan step that
-  waits on you is here whatever **Plan steps too** says.
+  waits on you is here too.
 - **Waiting for your approval**: the [proposed tasks](#family-fences), plan
-  steps included whatever **Plan steps too** says. A proposed step already in
+  steps included. A proposed step already in
   progress (one whose content changed after its approval) stays with the
   steps in progress; its own page still shows it for approval.
 - **In progress**: claimed by an agent.
@@ -2781,9 +2788,9 @@ every direct message.
 
 `/console/plans`, `/console/plans/{slug}?project=<slug>`
 
-One board of plan cards for every project: the card a project's
-[Plans & tasks](#projects) tab shows, the same template, grouped by the state
-the plan is in, top to bottom:
+The Plans lens of the [Work board](#work-board): every project's plans, one
+line each, the line a project's [Plans & tasks](#projects) tab shows, the same
+template, grouped by the state the plan is in, top to bottom:
 
 | Group | What puts a plan there |
 | --- | --- |
@@ -2793,18 +2800,24 @@ the plan is in, top to bottom:
 | **Ready** | Everything else still open: open steps that moved in the last 7 days, those that wait on somebody else or an event included (the card says on whom), or a plan with no steps yet. |
 | **Shipped** | Every step closed, done or dropped (a dropped step closes a plan as a done one does), or a captured plan the gardener settled. |
 
-Under its head line ("3/5 done · 1 ready · 1 blocked · moved 9d ago") a card
-says what the plan answers, computed from its steps and their dependencies:
+A plan is one line: its title, its project, what it is waiting for (awaiting
+approval, **stalled 9d**, **new** since you caught up, a waiting
+**suggestion** of the [Gardener's](#gardener)), its progress, and its steps
+counted by their words with when it last moved ("3/5 done · 1 ready · 1
+blocked · moved 9d ago"). The line opens in place: a click, or Right on the
+row in focus. Opened, it shows `plan:<slug>` to copy, the narrative, the star,
+**Approve** while a capture awaits it, the Gardener's suggestion to decide,
+and what the plan answers, computed from its steps and their dependencies:
 "2 steps can start now. No dependency between them. 2 more follow. Longest
 chain left: 2.", or "Nothing can start. Your answer holds 2 steps." It says
 "no dependency", never "safe to run together": a task does not record the
 files it touches. While at least two steps can start, **Copy both ids** (or
 **Copy all 3 ids**) copies their whole ids with a space between them, and
 nothing else; each step's row then reads as copied, as it does when you press
-its own [id chip](#tasks). The plan's page, its card on a project's tab, the
+its own [id chip](#tasks). The plan's page, its line on a project's tab, the
 reading panel and the JSON say the same text.
 
-A card's steps sit in columns: **Now** (in hand, ready to start, or waiting on
+An opened plan's steps sit in columns: **Now** (in hand, ready to start, or waiting on
 a person, with nothing unfinished before them), **Next** (what waits only on
 Now, or on work outside the plan), **Then** (what comes later) and **Done**. A
 column with no step is not drawn, three or more closed steps fold, and a Next
@@ -2817,15 +2830,40 @@ through the whole chain. "holds 2 steps here and 1 outside the plan" counts the
 same behind a gate as the plan's answer does: the plan's steps and the tasks
 elsewhere apart, and no gate.
 
-Needs you and In progress cards open with their steps; Stalled and Ready
-cards are folded: they name the plan's next step, with its id to copy, on the
-line that opens them (of the steps that can start, the one that unblocks the
-most), and load their steps when opened. Only **Shipped** is windowed
-(24h, 7d, 30d, All time; 24h by default) and folded, with how many shipped
-before the window and the wider windows: an active plan is never hidden by a
-window. Every card carries its project as a chip that opens that project's
-Plans & tasks tab at the plan, and **Approve** on a card returns to the card on
-the board, its filters kept.
+A plan that needs you starts open, with its steps in the page, and so does
+the plan the address names (`#plan-<project>:<slug>`); every other line is
+shut and loads its steps when it is opened, so 25 plans fit in a little more
+than one screen. A live refresh keeps a line as you left it, open or shut.
+Only **Shipped** is windowed (24h, 7d, 30d, All time; 24h by default) and
+folded, with how many shipped before the window and the wider windows: an
+active plan is never hidden by a window. The **Shipped** lens
+(`?lens=shipped`) draws the shipped plans alone, open. Every line carries its
+project as a chip that opens that project's Plans & tasks tab at the plan, and
+**Approve** on a plan returns to its line on the board, its filters kept.
+
+### The Work board {#work-board}
+
+Plans, Tasks and a project's Plans & tasks tab are one board: a scope and a
+lens. The scope is every project, or the one the project switcher picks
+(`?project=`); on a project's page it is that project. The lenses are
+**Plans** (`/console/plans`), **Loose tasks** (`/console/tasks`) and
+**Shipped** (`/console/plans?lens=shipped`): each address opens its lens and
+keeps every parameter it took before, and a lens link keeps the scope. On a
+project's tab the same three links lead to the board with the project chosen.
+
+What waits on you in the scope comes first under every lens, as **Waits on
+you**: the items [Home](#home) lists, in Home's order and under Home's
+names, from the one model both read. With every project in scope these are
+the items about a task or a plan (a gate, a proposed task, a plan to approve,
+a lapsed claim, a task in progress with no claim); with one project in scope
+they are every item of that project. A row's title opens the item on Home,
+where what it rests on is shown. A gate is answered on its row, a lapsed
+claim released and a captured plan approved there, on the route Home posts to
+and in Home's words, and the answer lands back on the row; anything else (a
+held write, a proposed task, an access request) is read on Home first. On the
+Loose tasks lens the tasks that wait are the rows of the list's own **Needs
+you** and **Waiting for your approval** groups, each decided on its row, so
+the frame adds only what is not a task there.
 
 The project is chosen with the switcher [Memories](#memories) draws, the **In
 All projects** button (`p` opens it): **All projects**, **Recent**,

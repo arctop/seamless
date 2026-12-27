@@ -26,6 +26,7 @@ export const PAGES = [
   { name: 'project-ops', on: 'A', url: '/console/projects/example-ops' },
   { name: 'project-orbital', on: 'A', url: '/console/projects/orbital' },
   { name: 'plans', on: 'A', url: '/console/plans' },
+  { name: 'plans-shipped', on: 'A', url: '/console/plans?lens=shipped&w=all' },
   { name: 'plan-billing', on: 'A', url: '/console/plans/billing-webhooks-v2' },
   { name: 'plan-awaiting', on: 'A', url: '/console/plans/api-rate-limiting' },
   { name: 'tasks', on: 'A', url: '/console/tasks' },

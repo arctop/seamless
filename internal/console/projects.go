@@ -96,6 +96,9 @@ type projectRowVM struct {
 	Surfaced  int
 	Active    int
 	HasReach  bool // the project has >=1 active memory (a reach denominator)
+	// reachable says a session ran in the project in the window, so the sums
+	// over projects count its memories in their reach.
+	reachable bool
 	// ShowReach says the row draws its reach: the page's level gate
 	// (projectsShowReach), carried here because the row's template sees only
 	// the row. Without it the row's last figure is its memory count alone.
@@ -260,6 +263,13 @@ func (s *Service) projectsList(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
+	// Reach is over the memories that could have reached an agent: those of
+	// projects with a session in the window (ledger_reach.go).
+	scopes, err := store.ProjectsWithSessions(ctx, s.db(ctx), win.Since)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
 	locked := lockedProjects(ctx)
 	work, err := s.projectWork(ctx, locked, now)
 	if err != nil {
@@ -311,15 +321,17 @@ func (s *Service) projectsList(w http.ResponseWriter, r *http.Request) {
 		data.Memories += vm.Memories
 		data.Notes += vm.Notes
 		data.TokensTotal += vm.TokensTotal
-		data.Surfaced += vm.Surfaced
-		data.Active += vm.Active
+		if vm.reachable {
+			data.Surfaced += vm.Surfaced
+			data.Active += vm.Active
+		}
 	}
 	stages := s.projectStages(ctx, board, now)
 	q := strings.ToLower(query)
 	for _, b := range board {
 		p := meta[b.Project]
 		vm := newProjectRowVM(b, p, isParent[b.Project])
-		vm.ShowReach = showReach
+		vm.ShowReach, vm.reachable = showReach, scopes.Could(b.Project)
 		if p.ParentSlug != "" {
 			vm.Inherited = memoriesBySlug[p.ParentSlug]
 		}
@@ -360,7 +372,9 @@ func (s *Service) projectsList(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	data.HasReach, data.ReachRate = data.Active > 0, percent(data.Surfaced, data.Active)
-	data.ReachBand = reachBand(data.HasReach)
+	if data.HasReach {
+		data.ReachBand = noteBand("of memories in projects with a session in " + win.Label)
+	}
 
 	if len(locked) > 0 {
 		tallies, err := store.ProjectTallies(ctx, s.writeDB(), locked)
@@ -631,8 +645,10 @@ func newProjectGroupVM(key, label, icon, note string, rows []projectRowVM) proje
 		g.Memories += row.Memories
 		g.Notes += row.Notes
 		g.TokensTotal += row.TokensTotal
-		surfaced += row.Surfaced
-		active += row.Active
+		if row.reachable {
+			surfaced += row.Surfaced
+			active += row.Active
+		}
 		if row.Unregistered {
 			g.Unregistered++
 		}

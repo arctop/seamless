@@ -135,14 +135,12 @@ type planTimelineVM struct {
 	// Answer is what the plan says of itself, from its graph
 	// (plans.AnswerFor: its only wording). Start is the steps that can start
 	// now, by id, in the plan's order (CopyStart). Cols is its steps by layer
-	// (planColumns); NextStep the one a folded card names (nextStep), nil for
-	// a card open with its steps. Pace is what closed and in how long
-	// (plans.Pace), which the plan's page says.
-	Answer   plans.Answer
-	Start    []string
-	Cols     []planColVM
-	NextStep *planStepVM
-	Pace     string
+	// (planColumns). Pace is what closed and in how long (plans.Pace),
+	// which the plan's page says.
+	Answer plans.Answer
+	Start  []string
+	Cols   []planColVM
+	Pace   string
 
 	// The Plans board's and the plan page's (plans.go); zero on the project
 	// tab, which renders as it did. State is the board's group; Anchor the
@@ -153,12 +151,17 @@ type planTimelineVM struct {
 	// tokens (store.PlanTokenRollup: whole-session, never summed across
 	// plans). Dropped is how many of the closed steps were dropped, and
 	// MomSettle marks a plan shipped this local month (momentum).
-	State           string
-	Anchor          string
-	ShowProject     bool
-	ProjectHref     string
-	Lazy            bool
-	StepsURL        string
+	State       string
+	Anchor      string
+	ShowProject bool
+	ProjectHref string
+	Lazy        bool
+	StepsURL    string
+	// StartOpen opens the plan's line with the page (a plan that waits on
+	// the owner); Suggest is the Gardener's waiting suggestion about the
+	// plan (suggest.go), nil for none.
+	StartOpen       bool
+	Suggest         *suggestion
 	Tokens          int
 	TokenSessions   int
 	TokenUnreported int
@@ -639,6 +642,7 @@ func (s *Service) fillTasksTab(ctx context.Context, data *projectWorkspaceData, 
 	ret := "/console/projects/" + slug + "?tab=tasks"
 	inPlans := 0 // the plans' open steps: every one is a row on its card
 	var cards []planTimelineVM
+	var suggestIDs []string
 	for _, pl := range active {
 		e := planEntry{Project: slug, Slug: pl.Slug, Rollup: &pl}
 		if n, ok := notes[pl.Slug]; ok {
@@ -651,11 +655,22 @@ func (s *Service) fillTasksTab(ctx context.Context, data *projectWorkspaceData, 
 		// and names no project.
 		tl.Anchor, tl.ShowProject = "", false
 		tl.Return, tl.Stale, tl.Recent = ret, stale[pl.Slug], ledger[pl.Slug]
+		tl.StartOpen = len(graphs.waitsOnOwner(e, g, pc)) > 0
+		suggestIDs = append(suggestIDs, suggestPlanKey(slug, pl.Slug))
 		cards = append(cards, tl)
 		inPlans += pl.Total - pl.Done
 	}
 	awaiting, notStarted := noteOnlyCards(notes, hasSteps, slug, ret)
+	for i := range awaiting {
+		awaiting[i].StartOpen = true // a capture that waits for the owner's approval
+	}
 	data.Plans = append(append(awaiting, cards...), notStarted...)
+	// The Gardener's waiting suggestions about these plans, one statement
+	// for the tab (suggest.go).
+	sugg := s.suggestionsFor(ctx, suggestIDs)
+	for i := range data.Plans {
+		data.Plans[i].Suggest = sugg[suggestPlanKey(slug, data.Plans[i].Slug)].At(ret + "#" + data.Plans[i].CardID())
+	}
 
 	// An off-plan row counts what waits on it as a plan's step does.
 	behind, err := s.waitingBehind(ctx, offOpen)

@@ -24,13 +24,6 @@ import (
 // can be decided.
 const ledgerPassedHref = "/console/gardener#lg-passed-over"
 
-// reachBand is the line under a reach figure that is over every active memory
-// (Projects' summary): no judgment. It stays a function so the one place that
-// would judge it is here.
-func reachBand(has bool) band {
-	return band{}
-}
-
 // reachVital is the Knowledge sky's reach vital over the window: how many of
 // the memories that could have reached an agent did, with Review's ledger as
 // its next step. It carries no delta: the prior window's reach was over

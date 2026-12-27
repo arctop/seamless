@@ -343,10 +343,14 @@ func TestPgQueries_OneReadAndNonePerRow(t *testing.T) {
 	// A second plan with a gate: its card opens with its rows on the board
 	// from the start, so the board already reads what an open card reads.
 	other := chain("pg-other", 3, 10)
-	pvbStep(t, db, "example-ops", "pg-other", "pg-other gate", at(20), func(k *core.Task) {
+	otherGate := pvbStep(t, db, "example-ops", "pg-other", "pg-other gate", at(20), func(k *core.Task) {
 		pgGate("answer")(k)
 		k.DependsOn = []string{other[2]}
 	})
+	// A step behind that gate: the rows that wait on the owner (the board's
+	// frame) read what a gate holds once something does, so the two-plan
+	// board has such a step too.
+	pvbStep(t, db, "example-ops", "pg-other", "pg-other after the gate", at(21), func(k *core.Task) { k.DependsOn = []string{otherGate} })
 
 	smallPage := pgStatements(t, mux, log, "/console/plans/pg-small?project=example-ops")
 	require.Equal(t, 1, pgWalks(smallPage), "a plan's page: one graph read")

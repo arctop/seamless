@@ -3,9 +3,9 @@ SeamConsole.page('page-plan-steps.js', function (main, life) {
      board and a plan's page, each a [data-plan-scope]). Step rows are
      <details>; opening one fetches the task's peek fragment into its dossier
      once and the client owns it from then on (the container is
-     data-live-skip, so a live morph leaves it alone). A board card that is not
-     open with its steps (details.plan-lazy) fetches them the same way when
-     opened. Every listener is delegated from the document and every lookup is
+     data-live-skip, so a live morph leaves it alone). A plan is one line
+     that opens (.plan-line > details.plan-fold): the board fetches its steps
+     the same way the first time it is open. Every listener is delegated from the document and every lookup is
      re-queried, so a morph that replaces panel nodes cannot leave a stale
      handle behind. Nothing here navigates: a failed fetch writes an error line
      into the box and the visible data stays exactly as it was. */
@@ -53,14 +53,18 @@ SeamConsole.page('page-plan-steps.js', function (main, life) {
     if (box && !box.getAttribute('data-loaded')) fill(box);
   }, true);
 
-  // A board card's steps, loaded the first time it is opened.
-  life.on(document, 'toggle', function (e) {
-    var lazy = e.target;
-    if (!lazy.matches || !lazy.matches('details.plan-lazy') || !lazy.open || !inPanel(lazy)) return;
-    var box = lazy.querySelector('[data-plan-steps]');
+  // A plan's line (.plan-line > details.plan-fold): the board loads what
+  // the opened plan shows the first time the fold is open, into a box the
+  // client owns from then on.
+  function loadSteps(fold) {
+    var box = fold.querySelector('[data-plan-steps]');
     if (!box || box.getAttribute('data-loaded')) return;
     box.setAttribute('data-loaded', 'loading');
-    fetch(box.getAttribute('data-plan-steps'), { credentials: 'same-origin', headers: { Accept: 'text/html' } })
+    // What the opened plan's own actions return to: the page that shows it.
+    var scope = scopeOf(box);
+    var back = scope ? scope.getAttribute('data-return') : '';
+    var url = box.getAttribute('data-plan-steps') + (back ? '&next=' + encodeURIComponent(back) : '');
+    fetch(url, { credentials: 'same-origin', headers: { Accept: 'text/html' } })
       .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.text(); })
       .then(function (html) {
         box.classList.remove('dossier-error');
@@ -68,11 +72,43 @@ SeamConsole.page('page-plan-steps.js', function (main, life) {
         box.setAttribute('data-loaded', '1');
       })
       .catch(function () {
-        box.textContent = 'Could not load the steps. The card is unchanged.';
+        box.textContent = 'Could not load the plan. Nothing changed.';
         box.classList.add('dossier-error');
         box.removeAttribute('data-loaded'); // a later open retries
       });
+  }
+  life.on(document, 'toggle', function (e) {
+    var fold = e.target;
+    if (!fold.matches || !fold.matches('details.plan-fold') || !fold.open || !inPanel(fold)) return;
+    loadSteps(fold);
   }, true);
+  // The plan the address names starts open: its line, or the line a row the
+  // address names is in. A fold the server drew open loads its steps too.
+  function openNamed() {
+    var id = '';
+    try { id = decodeURIComponent((location.hash || '').replace(/^#/, '')); } catch (e) { id = ''; }
+    var at = id ? document.getElementById(id) : null;
+    var line = at && at.closest ? at.closest('.plan-line') : null;
+    var fold = line && inPanel(line) ? line.querySelector('details.plan-fold') : null;
+    if (fold && !fold.open) fold.open = true;
+    document.querySelectorAll('details.plan-fold[open]').forEach(function (f) { if (inPanel(f)) loadSteps(f); });
+  }
+  // A star, an approval or a suggestion decided inside an opened plan morphs
+  // the page around its box, which the morph skips: fetch that box again
+  // once the update has landed.
+  var staleFold = '';
+  life.on(document, 'submit', function (e) {
+    var box = e.target.closest ? e.target.closest('.plan-lazy-box') : null;
+    if (box && inPanel(box) && !e.target.closest('.step-dossier')) staleFold = box.id;
+  }, true);
+  life.on(window, 'hashchange', openNamed);
+  life.on(document, 'seam:content-updated', function () {
+    var box = staleFold ? document.getElementById(staleFold) : null;
+    staleFold = '';
+    if (box) box.removeAttribute('data-loaded');
+    openNamed();
+  });
+  openNamed();
 
   // Chain / ledger chips scroll to their step instead of navigating. Blockers
   // are always live rows, but a ledger entry can point into a folded done run,

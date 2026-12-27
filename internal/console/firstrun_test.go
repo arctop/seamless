@@ -154,7 +154,7 @@ func TestFirstrunProjects_LevelsOnlyRemoveReachAndTheWayIntoContext(t *testing.T
 		"<strong>Global scope:</strong> 1 memory, 0 notes", `<article id="p-example-ops"`, "sort=name", "sort=favorites",
 		"what each project knows",
 	}
-	const contextLink = `href="/console/context"`
+	const contextLink = `href="/console/settings?s=privacy#pv-crossings"`
 	for _, tc := range []struct {
 		level   string
 		reach   bool

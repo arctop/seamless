@@ -20,6 +20,7 @@ package console
 // creates the tracking task, exactly as the hook would have.
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -74,13 +75,14 @@ const (
 	planStateShipped    = "shipped"
 )
 
-// planGroupDefs are the board's open groups in reading order. Needs you and
-// In progress cards open with their steps; Stalled and Ready cards show
-// their head line and load their steps when opened (planTimelineVM.Lazy).
+// planGroupDefs are the board's open groups in reading order. A plan is one
+// line that opens in place (plan_shared.html's plan-line). The Needs you
+// lines start open, with their steps in the page; every other line loads
+// its steps when it is opened (planTimelineVM.Lazy).
 var planGroupDefs = []planGroupVM{
 	{Key: planStateNeeds, ID: "pg-needs", Label: "Needs you", Open: true,
 		Hint: "A captured plan or a step you can approve, a gate that waits on you, or a step in progress that nobody has claimed."},
-	{Key: planStateInProgress, ID: "pg-inprogress", Label: "In progress", Open: true,
+	{Key: planStateInProgress, ID: "pg-inprogress", Label: "In progress",
 		Hint: "An agent has claimed a step."},
 	{Key: planStateStalled, ID: "pg-stalled", Label: "Stalled",
 		Hint: "Open steps, none in progress, and nothing moved for 7 days."},
@@ -89,7 +91,7 @@ var planGroupDefs = []planGroupVM{
 }
 
 // planGroupVM is one group of the board: its state, anchor, words and cards.
-// Open groups render their cards' steps.
+// An Open group's lines start open, their steps rendered with the page.
 type planGroupVM struct {
 	Key   string
 	ID    string
@@ -199,6 +201,12 @@ type plansData struct {
 	// the plans the board lists moved since the stamp. HTML only.
 	Since *sinceView `json:"-"`
 	Moved int        `json:"-"`
+
+	// Work is the Work board's frame (plans_work.go): the lenses and what
+	// waits on the owner in the scope; Lens the lens this page draws
+	// (workLensPlans or workLensShipped). HTML only.
+	Work *workFrame `json:"-"`
+	Lens string     `json:"-"`
 }
 
 // planFilterJSON is the board's state as its URL names it.
@@ -398,6 +406,9 @@ type planQuery struct {
 	Project string
 	Q       string
 	Window  store.RetrievalWindow
+	// Lens is workLensShipped for the board's Shipped lens (?lens=shipped),
+	// "" for its Plans lens.
+	Lens string
 }
 
 // parsePlanQuery reads the board's state from its URL, strictly: a project
@@ -417,6 +428,13 @@ func parsePlanQuery(v url.Values, now time.Time) (planQuery, error) {
 		return q, fmt.Errorf("invalid w %q: valid values are %s", w, strings.Join(store.RetrievalWindowKeys, ", "))
 	}
 	q.Window = store.ResolveRetrievalWindow(w, now)
+	switch lens := v.Get(workLensParam); lens {
+	case "", workLensPlans:
+	case workLensShipped:
+		q.Lens = workLensShipped
+	default:
+		return q, fmt.Errorf("invalid lens %q: valid values are %s and %s (Loose tasks is /console/tasks)", lens, workLensPlans, workLensShipped)
+	}
 	return q, nil
 }
 
@@ -443,6 +461,9 @@ func (q planQuery) values() url.Values {
 	}
 	if q.Window.Key != "24h" {
 		v.Set("w", q.Window.Key)
+	}
+	if q.Lens != "" {
+		v.Set(workLensParam, q.Lens)
 	}
 	return v
 }
@@ -497,7 +518,7 @@ func newPlanView(q planQuery, counts []planProjectCount, names map[string]string
 	v.ClearHref = with(func(o *planQuery) { o.Project, o.Q = "", "" })
 	keep := q.values()
 	keep.Del("q")
-	for _, name := range []string{"project", "w"} {
+	for _, name := range []string{"project", "w", workLensParam} {
 		if val := keep.Get(name); val != "" {
 			v.Keep = append(v.Keep, libField{Name: name, Value: val})
 		}
@@ -858,26 +879,6 @@ func nameBlockers(row *planStepVM, pc planStepCtx) {
 	row.Chain = direct[:len(direct)-row.ChainMore]
 }
 
-// nextStep is the one step a folded card names: of the steps that can start
-// now, the one that unblocks the most, the plan's order deciding a tie; with
-// none, the first row of the card's first column.
-func nextStep(tl planTimelineVM, g plans.Graph) *planStepVM {
-	best, most := "", -1
-	for _, id := range g.Start {
-		if f, ok := g.Fact(id); ok && f.Unblocks > most {
-			best, most = id, f.Unblocks
-		}
-	}
-	for _, col := range tl.Cols {
-		for _, st := range col.Steps() {
-			if best == "" || st.ID == best {
-				return &st
-			}
-		}
-	}
-	return nil
-}
-
 // planStateOf is a plan's group on the board, first match wins: Needs you
 // (waits, what the plan waits on the owner for, is not empty), Shipped (every
 // step closed), In progress (a live claim holds a step), Stalled, then Ready.
@@ -956,6 +957,8 @@ func (s *Service) plansList(w http.ResponseWriter, r *http.Request) {
 			data.Moved += data.Since.plansMoved(g.Cards)
 		}
 		data.Moved += data.Since.plansMoved(data.Shipped)
+		project, _ := q.scope()
+		data.Work = s.workFrameFor(r, data.Lens, q.Project, project, data.Return)
 	}
 	s.render(w, r, "plans", pageData{Title: "Plans", Active: "plans", Data: data})
 }
@@ -995,6 +998,7 @@ func (s *Service) plansBoard(ctx context.Context, q planQuery, now time.Time, wi
 	data := plansData{
 		Window: q.Window.Key, WindowLabel: q.Window.Label, Windows: windowOptions(q.Window.Key),
 		Filter: planFilterJSON{Project: q.Project, Q: q.Q}, Locked: lockedProjects(ctx), Return: ret,
+		Lens: cmp.Or(q.Lens, workLensPlans),
 	}
 	inWindow := func(e planEntry) bool { return q.Window.Since.IsZero() || !e.activity().Before(q.Window.Since) }
 	project, scoped := q.scope()
@@ -1021,6 +1025,11 @@ func (s *Service) plansBoard(ctx context.Context, q planQuery, now time.Time, wi
 		default:
 			data.ShippedAll++
 		}
+	}
+	if q.Lens == workLensShipped && !withIteration {
+		// The Shipped lens draws no active plan, so the page reads none of
+		// their graphs. The JSON keeps every row under either lens.
+		active = nil
 	}
 	for p, n := range menu {
 		data.Projects = append(data.Projects, planProjectCount{Project: p, Plans: n})
@@ -1057,13 +1066,23 @@ func (s *Service) plansBoard(ctx context.Context, q planQuery, now time.Time, wi
 		tl.State = planStateOf(tl, graphs.waitsOnOwner(e, g, pc), rows, false)
 		gi := slices.IndexFunc(groups, func(g planGroupVM) bool { return g.Key == tl.State })
 		switch {
-		case tl.NoteOnly:
 		case groups[gi].Open:
+			tl.StartOpen = true
+		case tl.NoteOnly:
 		default:
-			tl.Lazy, tl.NextStep = true, nextStep(tl, g)
-			tl.StepsURL = planHref(e.Project, e.Slug) + "&steps=1"
+			tl.Lazy, tl.StepsURL = true, planHref(e.Project, e.Slug)+"&steps=1"
 		}
 		groups[gi].Cards = append(groups[gi].Cards, tl)
+	}
+	// The Gardener's waiting suggestions about these plans: one statement
+	// for the page (suggest.go), HTML only.
+	var sugg map[string]*suggestion
+	if !withIteration {
+		ids := make([]string, 0, len(active))
+		for _, e := range active {
+			ids = append(ids, suggestPlanKey(e.Project, e.Slug))
+		}
+		sugg = s.suggestionsFor(ctx, ids)
 	}
 	// The open cards' recent transitions: one ledger read per project.
 	ledgerSteps := map[string]map[string]core.Task{}
@@ -1097,6 +1116,7 @@ func (s *Service) plansBoard(ctx context.Context, q planQuery, now time.Time, wi
 			if groups[gi].Open && !cards[i].NoteOnly {
 				cards[i].Recent = ledgers[cards[i].Project][cards[i].Slug]
 			}
+			cards[i].Suggest = sugg[suggestPlanKey(cards[i].Project, cards[i].Slug)].At(ret + "#" + cards[i].CardID())
 		}
 		sortPlanCards(cards)
 		for _, tl := range cards {
@@ -1369,8 +1389,16 @@ func (s *Service) planDetail(w http.ResponseWriter, r *http.Request) {
 	}
 	switch {
 	case query.Get("steps") == "1":
-		// The board's lazy card: its steps, loaded when it is opened.
-		s.renderReader(w, r, "plans", "plan-card-steps", d.Card)
+		// The board's line, opened: what the plan shows under it, loaded
+		// when the line opens. Its own actions (the star, Approve, the
+		// Gardener's suggestion) return to the page that asked, at the line.
+		card := d.SinceCard()
+		if next, ok := nextAddress(query.Get("next")); ok {
+			card.Return = next
+		}
+		key := suggestPlanKey(project, slug)
+		card.Suggest = s.suggestionsFor(ctx, []string{key})[key].At(card.Return + "#" + card.CardID())
+		s.renderReader(w, r, "plans", "plan-line-open", card)
 		return
 	case query.Get("peek") == "1":
 		// The peek fragment stays for the surfaces that open plans in a
