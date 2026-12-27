@@ -20,9 +20,17 @@
 /internal/approval/ @0x3k
 /internal/passkey/ @0x3k
 
-# What a paired phone signs, and which decisions it may sign.
+# What a paired phone signs, and which decisions it may sign: the messages,
+# the allowlist, and the item's hashed form with the reader that fills it.
 /internal/phonemsg/ @0x3k
 /internal/needs/phone*.go @0x3k
+/internal/needs/needs.go @0x3k
+/internal/needs/reader.go @0x3k
+
+# Where the daemon dials an address somebody else named: the guard, and the
+# rule for a phone's push address.
+/internal/capture/url.go @0x3k
+/internal/push/endpoint.go @0x3k
 
 # Who a caller is: the agent process, the relay, paired devices, the
 # peer_auth transport edge.
@@ -73,6 +81,7 @@
 /internal/store/tab_grants*.go @0x3k
 /internal/store/leases*.go @0x3k
 /internal/store/approvers*.go @0x3k
+/internal/store/devices*.go @0x3k
 /internal/store/approvalkind*.go @0x3k
 /internal/store/task_approval*.go @0x3k
 /internal/store/task_filing*.go @0x3k
