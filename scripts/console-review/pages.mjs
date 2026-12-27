@@ -104,12 +104,12 @@ export const MODES = {
 
 const ULID = '[0-9A-HJKMNP-TV-Z]{26}';
 
-// firstItem is the id of the first item a list page links to: the first
-// /console/<kind>/<ULID> href in its HTML, where <kind> is the list's own
-// last path part. Empty when the page links to none.
-export function firstItem(listPath, html) {
-  const kind = listPath.split('?')[0].replace(/\/+$/, '').split('/').pop();
-  const m = new RegExp(`href="/console/${kind}/(${ULID})["?#]`).exec(html);
+// firstItem is the id of the first item a list page links to: the first href
+// in its HTML that has the form of url, a page's address with {id} in it
+// (the list may be another kind's: a session a mishap report names). Empty
+// when the page links to none.
+export function firstItem(url, html) {
+  const m = new RegExp(`href="${url.split('{id}')[0]}(${ULID})["?#]`).exec(html);
   return m ? m[1] : '';
 }
 

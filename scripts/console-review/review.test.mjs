@@ -395,12 +395,12 @@ test('every page in every mode is a job shot.mjs accepts, with files of its own'
   assert.equal(jobFor(PAGES[0], '/console/', 'dark', '/out').out, '/out/dark/home.png');
 });
 
-test('an id comes from the first item a list links to, of the list\'s own kind', () => {
+test('an id comes from the first item a list links to, of the page\'s own kind', () => {
   const html = '<a href="/console/sessions/01MAQDZF359VK6RH3BKDA937KT">s</a> <a href="/console/tasks/01MA2W2055Q234P3FYZBXR5ZXB?from=list">t</a> <a href="/console/tasks/01MADT81X5WNPYQNPVEJWA5HEQ">u</a>';
-  assert.equal(firstItem('/console/tasks', html), '01MA2W2055Q234P3FYZBXR5ZXB');
-  assert.equal(firstItem('/console/sessions?w=7d', html), '01MAQDZF359VK6RH3BKDA937KT');
-  assert.equal(firstItem('/console/notes', html), '');
-  assert.equal(firstItem('/console/tasks', '<a href="/console/tasks/new">'), '');
+  assert.equal(firstItem('/console/tasks/{id}', html), '01MA2W2055Q234P3FYZBXR5ZXB');
+  assert.equal(firstItem('/console/sessions/{id}', html), '01MAQDZF359VK6RH3BKDA937KT');
+  assert.equal(firstItem('/console/notes/{id}', html), '');
+  assert.equal(firstItem('/console/tasks/{id}', '<a href="/console/tasks/new">'), '');
   assert.equal(fill({ url: '/console/tasks/{id}' }, '01X'), '/console/tasks/01X');
   assert.equal(fill({ url: '/console/diary?day={day}' }, '2026-12-22'), '/console/diary?day=2026-12-22');
 });
