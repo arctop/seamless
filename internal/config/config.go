@@ -87,6 +87,10 @@ type Config struct {
 	// executors that carry them out, and which actions run unsigned. It means
 	// something only under peer_auth with features.warrants on.
 	Warrants Warrants `yaml:"warrants"`
+	// Phones configures the phones feature (phones.go): the server
+	// certificates a phone may see where TLS ends somewhere else than this
+	// daemon. It means something only with features.phones on.
+	Phones Phones `yaml:"phones"`
 	// Board is the message board's limits and retention (board.go): posts per
 	// sender and principal in a window, message sizes, waiting messages per
 	// recipient, channel members, and how long messages are kept (forever by
@@ -426,6 +430,16 @@ type Features struct {
 	// executor is a uid-verified principal: with peer_auth off nothing
 	// registers. The warrants: block says who requests and who executes.
 	Warrants bool `yaml:"warrants" json:"warrants"`
+
+	// Phones lets a phone pair with this server and open sessions on the
+	// owner API (phones.go). Unlike the features above it is no console
+	// switch: it opens a new way in at the network edge, so only this file
+	// and the environment turn it on, the console's override row never
+	// carries it (json "-"), and it is read once, when the daemon starts. It
+	// needs a server that pairs devices and serves TLS itself: without that
+	// it stays off, and doctor and a line at the start say why. The phones:
+	// block holds its settings.
+	Phones bool `yaml:"phones" json:"-"`
 }
 
 // RetiredFeatureEnv are the environment overrides of the retired feature keys
@@ -1116,6 +1130,9 @@ func (c Config) Validate() error {
 	if err := c.validateWarrants(); err != nil {
 		return err
 	}
+	if err := c.Phones.Validate(); err != nil {
+		return err
+	}
 	if err := c.Board.Validate(); err != nil {
 		return err
 	}
@@ -1215,6 +1232,9 @@ func (c *Config) applyEnv() error {
 		return err
 	}
 	if err := envBool("SEAMLESS_FEATURES_WARRANTS", &c.Features.Warrants); err != nil {
+		return err
+	}
+	if err := envBool("SEAMLESS_FEATURES_PHONES", &c.Features.Phones); err != nil {
 		return err
 	}
 	envStrSlice("SEAMLESS_SCREENING_URL_ALLOWLIST", &c.Screening.URLAllowlist)

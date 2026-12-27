@@ -44,7 +44,8 @@ var (
 	ErrRelayPending = errors.New("this relay's pairing is waiting for the owner's approval on the server's Devices page")
 	// ErrRelayRevoked is a relay certificate whose pairing was revoked.
 	ErrRelayRevoked = errors.New("this relay's pairing was revoked: pair it again")
-	// ErrKind is a pairing of a kind the server does not know.
+	// ErrKind is a pairing of a kind the server does not know, or of a phone:
+	// a phone pairs through its own request (PairPhone), never with a code.
 	ErrKind = errors.New("invalid device kind: valid kinds are relay, key")
 	// ErrKeyOwnerUID is a key device's pairing that names an owner's uid:
 	// only a relay forwards its callers' uids, so only a relay records one.
@@ -125,6 +126,9 @@ type Config struct {
 	// and tried again by the device's next request. Zero leaves both to the
 	// request's context.
 	ReadBound time.Duration
+	// Phones turns the phones feature on (phone.go): nil, the default, leaves
+	// it off, and then no route, no session and no read of it exists.
+	Phones *PhonesConfig
 }
 
 // Service is device pairing on a networked server: the codes, the pairings,
@@ -137,10 +141,24 @@ type Service struct {
 	// making right now, by device id, so a revocation ends them at once.
 	live map[string]map[uint64]context.CancelFunc
 	seq  uint64
+	// phones is the phones feature's state, nil while it is off.
+	phones *phoneState
 }
 
-// New builds a Service.
+// New builds a Service. It panics on a Config whose Phones lists a
+// certificate that is not a fingerprint, or when the system has no randomness
+// for the phones feature's secret: NewChecked reports both instead.
 func New(cfg Config) *Service {
+	s, err := NewChecked(cfg)
+	if err != nil {
+		panic(err)
+	}
+	return s
+}
+
+// NewChecked builds a Service, and reports a Config it cannot serve with: a
+// certificate listed for phones that is not a fingerprint.
+func NewChecked(cfg Config) (*Service, error) {
 	if cfg.Now == nil {
 		cfg.Now = time.Now
 	}
@@ -148,7 +166,15 @@ func New(cfg Config) *Service {
 		cfg.Logger = slog.Default()
 	}
 	cfg.LocalHost = NormalizeName(cfg.LocalHost)
-	return &Service{cfg: cfg, live: map[string]map[uint64]context.CancelFunc{}}
+	s := &Service{cfg: cfg, live: map[string]map[uint64]context.CancelFunc{}}
+	if cfg.Phones != nil {
+		st, err := newPhoneState(*cfg.Phones)
+		if err != nil {
+			return nil, err
+		}
+		s.phones = st
+	}
+	return s, nil
 }
 
 // PeerAuth reports whether a pairing waits for the owner's passkey.
@@ -357,7 +383,8 @@ func (s *Service) Status(ctx context.Context, secret string) (PairAnswer, error)
 	}
 }
 
-// List returns every device (store.ListDevices).
+// List returns every paired computer, relays and key devices
+// (store.ListDevices). Phones are not among them: ListPhones returns those.
 func (s *Service) List(ctx context.Context) ([]store.Device, error) {
 	out, err := store.ListDevices(ctx, s.cfg.DB)
 	if err != nil {
@@ -370,20 +397,25 @@ func (s *Service) List(ctx context.Context) ([]store.Device, error) {
 // credential refused from its next request on, and every request it is
 // making now ends; a pending pairing is denied. A relay's leases and grants,
 // and the access requests its processes still wait on, end in the
-// revocation's own transaction (store.RevokeDeviceEndingAccess).
+// revocation's own transaction (store.RevokeDeviceEndingAccess). So do a
+// phone's approver credential and the live leases and read grants that
+// credential approved; then its sessions are dropped, before its running
+// requests are ended, so none of them can be followed by another.
 func (s *Service) Revoke(ctx context.Context, id, by string) (store.Device, error) {
 	const op = "devices.Revoke"
 	d, endedAccess, err := store.RevokeDeviceEndingAccess(ctx, s.cfg.DB, id, by, s.cfg.Now())
 	if err != nil {
 		return store.Device{}, fmt.Errorf("%s: %w", op, err)
 	}
+	sessions := s.dropPhoneSessions(id)
 	ended := s.endLive(id)
 	action := "revoke"
 	if d.Status == store.DeviceDenied {
 		action = "deny"
 	}
 	payload := map[string]any{"kind": d.Kind, "name": d.Name, "action": action, "by": by, "requests": ended}
-	for k, n := range map[string]int64{"leases": endedAccess.Leases, "grants": endedAccess.Grants, "access_requests": endedAccess.Requests} {
+	for k, n := range map[string]int64{"leases": endedAccess.Leases, "grants": endedAccess.Grants, "access_requests": endedAccess.Requests,
+		"credentials": endedAccess.Credentials, "sessions": int64(sessions)} {
 		if n > 0 {
 			payload[k] = n
 		}
@@ -422,6 +454,10 @@ func (s *Service) approvalFor(ctx context.Context, op, id string) (Approver, boo
 	}
 	if err != nil {
 		return nil, false, fmt.Errorf("%s: %w", op, err)
+	}
+	if d.Kind == KindPhone {
+		// Never a passkey: the store's approval refuses the kind as well.
+		return nil, false, fmt.Errorf("%s: %w", op, ErrPhoneApproval)
 	}
 	return a, s.InPlace(d), nil
 }
@@ -522,10 +558,12 @@ func (s *Service) sweep(ctx context.Context) {
 		d, err := store.DeviceByID(ctx, s.cfg.DB, id)
 		switch {
 		case errors.Is(err, store.ErrDeviceNotFound):
+			s.dropPhoneSessions(id)
 			s.endLive(id)
 		case err != nil:
 			s.cfg.Logger.Warn("devices: check a live device", "device", id, "error", err)
 		case d.Status != store.DeviceActive:
+			s.dropPhoneSessions(id)
 			s.endLive(id)
 		}
 	}

@@ -109,6 +109,11 @@ func deviceEdgeBound() time.Duration { return edgeReadBound / 2 }
 // that peer_auth.relays maps waits for the same approval in place (owner
 // decision R-D6; devices.Service.InPlace).
 func newPairing(cfg config.Config, db *sql.DB, rec *events.Recorder, svc *approval.Service, logger *slog.Logger) (*devices.Service, error) {
+	// The phones feature, decided once, here (devices_phone.go): asked for
+	// and unable to start, it says why in one line and stays off.
+	if why := phonesWhyOff(cfg); why != "" {
+		logger.Warn("phones: features.phones is on, but the feature did not start: " + why)
+	}
 	if !pairingOn(cfg) {
 		return nil, nil
 	}
@@ -126,14 +131,24 @@ func newPairing(cfg config.Config, db *sql.DB, rec *events.Recorder, svc *approv
 		dc.Approver = approvals
 		dc.RelayMapped = relayMappedIn(cfg.PeerAuth)
 	}
-	return devices.New(dc), nil
+	if phonesOn(cfg) {
+		dc.Phones = &devices.PhonesConfig{Certificates: cfg.Phones.Leaves()}
+		logger.Info("phones: on: a phone pairs through the app and `seamlessd devices phone`, and opens sessions under " +
+			devices.OwnerAPIPrefix)
+	}
+	pairing, err := devices.NewChecked(dc)
+	if err != nil {
+		return nil, fmt.Errorf("device pairing: %w", err)
+	}
+	return pairing, nil
 }
 
 // devicePairingChecks is doctor's device pairing section: nothing while this
 // install serves no other computers.
 func devicePairingChecks(ctx context.Context, cfg config.Config, db *sql.DB) []check {
 	if !pairingOn(cfg) {
-		return nil
+		// Nothing, unless the file asks for phones: then why they are off.
+		return phoneChecks(ctx, cfg, db)
 	}
 	const name = "device pairing"
 	how := "on: a computer pairs with a one-time code from the console's Devices page or `seamlessd devices code`, " +
@@ -174,7 +189,7 @@ func devicePairingChecks(ctx context.Context, cfg config.Config, db *sql.DB) []c
 		}
 		out = append(out, check{statusInfo, name, line})
 	}
-	return out
+	return append(out, phoneChecks(ctx, cfg, db)...)
 }
 
 // pairingLoopbackFix is how a Server whose address is this computer's
@@ -261,11 +276,22 @@ the server: as the daemon's own account under peer_auth.
                          or deny a pairing that waits
 `
 
+// devicesPhoneUsage is the phone verb's part of the usage, printed only on a
+// server whose phones feature is on: a default install's usage is devicesUsage
+// alone, word for word.
+const devicesPhoneUsage = `  phone [--code XXXX-XXXX]
+                         print what a phone scans to find this server, then pair the phone
+                         that shows the code: it shows the phone's name and both key
+                         fingerprints and asks first, so it runs only at a terminal
+`
+
 // devicesCmd is one verb with its arguments checked.
 type devicesCmd struct {
 	verb   string
 	asJSON bool
 	ref    string
+	// code is the phone verb's --code.
+	code string
 }
 
 // parseDevices checks a verb and its arguments and touches nothing.
@@ -288,6 +314,18 @@ func parseDevices(args []string) (devicesCmd, error) {
 			return cmd, errors.New("revoke takes one device: its id or its name")
 		}
 		cmd.ref = args[1]
+	case "phone":
+		// Parsed for every install, so the refusal on one without the feature
+		// can say what the verb needs (runDevices); it has no flag that
+		// answers its question.
+		code := fs.String("code", "", "the code the phone shows")
+		if err := fs.Parse(args[1:]); err != nil {
+			return cmd, fmt.Errorf("%s: %w", cmd.verb, err)
+		}
+		if fs.NArg() != 0 {
+			return cmd, errors.New("phone takes no argument but --code")
+		}
+		cmd.code = *code
 	default:
 		return cmd, fmt.Errorf("unknown verb %q: valid verbs are code, list, revoke", cmd.verb)
 	}
@@ -299,6 +337,9 @@ func runDevices(args []string) error {
 		return a == "-h" || a == "-help" || a == "--help"
 	}) {
 		fmt.Fprint(os.Stderr, devicesUsage)
+		if cfg, err := config.Load(); err == nil && phonesOn(cfg) {
+			fmt.Fprint(os.Stderr, devicesPhoneUsage)
+		}
 		if len(args) == 0 {
 			return errors.New("seamlessd.devices: a verb is required")
 		}
@@ -312,6 +353,9 @@ func runDevices(args []string) error {
 	if err != nil {
 		return fmt.Errorf("seamlessd.devices: %w", err)
 	}
+	if cmd.verb == "phone" && !phonesOn(cfg) {
+		return fmt.Errorf("seamlessd.devices: %s", phonesOffRefusal(cfg))
+	}
 	if !pairingOn(cfg) {
 		return errors.New("seamlessd.devices: this install serves no other computers, so it pairs none: " +
 			"pairing is on for a server with TLS, a bind beyond loopback, or a server_url naming another host")
@@ -321,6 +365,12 @@ func runDevices(args []string) error {
 		return fmt.Errorf("seamlessd.devices: %w", err)
 	}
 	defer func() { _ = db.Close() }()
+	if cmd.verb == "phone" {
+		if err := pairPhone(context.Background(), db, cfg, stdioUnlockTerminal(), cmd.code, time.Now); err != nil {
+			return fmt.Errorf("seamlessd.devices: %w", err)
+		}
+		return nil
+	}
 	if err := cmd.run(context.Background(), db, cfg, os.Stdout); err != nil {
 		return fmt.Errorf("seamlessd.devices: %w", err)
 	}
@@ -364,13 +414,28 @@ func (c devicesCmd) run(ctx context.Context, db *sql.DB, cfg config.Config, out 
 		if err != nil {
 			return err
 		}
-		if c.asJSON {
-			if list == nil {
-				list = []store.Device{}
-			}
-			return writeDevicesJSON(out, list)
+		// The phones too: a device no list shows could not be revoked.
+		phones, err := svc.ListPhones(ctx)
+		if err != nil {
+			return err
 		}
-		return printDevices(out, list, time.Now())
+		if c.asJSON {
+			if len(phones) == 0 {
+				if list == nil {
+					list = []store.Device{}
+				}
+				return writeDevicesJSON(out, list)
+			}
+			all := make([]any, 0, len(list)+len(phones))
+			for _, d := range list {
+				all = append(all, d)
+			}
+			for _, p := range phones {
+				all = append(all, p)
+			}
+			return writeDevicesJSON(out, all)
+		}
+		return printDevicesAndPhones(out, list, phones, time.Now())
 	case "revoke":
 		id, err := deviceRef(ctx, svc, c.ref)
 		if err != nil {
@@ -384,32 +449,76 @@ func (c devicesCmd) run(ctx context.Context, db *sql.DB, cfg config.Config, out 
 			fmt.Fprintf(out, "Denied the pairing of %s (%s).\n", d.Name, d.ID)
 			return nil
 		}
+		if d.Kind == store.DevicePhoneKind {
+			fmt.Fprintf(out, "Revoked phone %s (%s): it is refused from its next request, its approver key is removed, and the leases "+
+				"and read grants that key approved ended.\n", d.Name, d.ID)
+			return nil
+		}
 		fmt.Fprintf(out, "Revoked %s (%s): it is refused from its next request.\n", d.Name, d.ID)
 		return nil
 	}
 	return fmt.Errorf("unknown verb %q", c.verb)
 }
 
-// deviceRef resolves a device id, or the name of a live device, to its id.
+// deviceRef resolves a device id, or the name of a live device, to its id: a
+// computer's or a phone's. A waiting phone holds no name of its own (two may
+// wait under one name, or under a paired computer's), so a name that more
+// than one live device has is refused, with their ids.
 func deviceRef(ctx context.Context, svc *devices.Service, ref string) (string, error) {
 	list, err := svc.List(ctx)
 	if err != nil {
 		return "", err
 	}
+	phones, err := svc.ListPhones(ctx)
+	if err != nil {
+		return "", err
+	}
+	for _, p := range phones {
+		list = append(list, p.Device)
+	}
 	now := time.Now()
 	name := devices.NormalizeName(ref)
+	var named []store.Device
 	for _, d := range list {
-		if d.ID == ref || (d.Name == name && d.Live(now)) {
+		if d.ID == ref {
 			return d.ID, nil
 		}
+		if d.Name == name && d.Live(now) {
+			named = append(named, d)
+		}
 	}
-	return "", fmt.Errorf("no device %q: run seamlessd devices list", ref)
+	switch len(named) {
+	case 0:
+		return "", fmt.Errorf("no device %q: run seamlessd devices list", ref)
+	case 1:
+		return named[0].ID, nil
+	}
+	ids := make([]string, len(named))
+	for i, d := range named {
+		ids[i] = fmt.Sprintf("%s (%s, %s)", d.ID, d.Kind, d.StatusAt(now))
+	}
+	return "", fmt.Errorf("%d devices are named %q: name the one you mean by its id: %s", len(named), ref, strings.Join(ids, ", "))
 }
 
 func writeDevicesJSON(out io.Writer, v any) error {
 	enc := json.NewEncoder(out)
 	enc.SetIndent("", "  ")
 	return enc.Encode(v)
+}
+
+// printDevicesAndPhones is printDevices, and under it the phones, when there
+// are any: with none it prints exactly what printDevices prints.
+func printDevicesAndPhones(out io.Writer, list []store.Device, phones []store.Phone, now time.Time) error {
+	if len(phones) == 0 {
+		return printDevices(out, list, now)
+	}
+	if len(list) > 0 {
+		if err := printDevices(out, list, now); err != nil {
+			return err
+		}
+		fmt.Fprintln(out)
+	}
+	return printPhones(out, phones, now)
 }
 
 // printDevices lists the devices for a person.

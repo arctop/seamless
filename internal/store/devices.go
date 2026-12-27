@@ -22,6 +22,9 @@ package store
 // The rows are input to the daemon's edge (internal/devices) and never a grant
 // on their own: the edge matches a request's credential against an active row
 // on every request, so a revoked device is refused at its next request.
+//
+// A phone (migration 082, the phones feature) is a third kind in the same
+// table, with its own pairing and its own file: devices_phone.go.
 
 import (
 	"context"
@@ -48,7 +51,12 @@ const (
 	DeviceKeyKind = "key"
 )
 
-// DeviceKinds is the canonical kind set.
+// DeviceKinds is the canonical set of a computer's kinds: what a one-time
+// code pairs (PairDevice) and what a request's credential is matched as
+// (DeviceByKey). A phone (DevicePhoneKind, devices_phone.go) is the third
+// kind the table holds and is deliberately not among them: it pairs through
+// its own request and one terminal step, and its row is never a credential
+// here.
 var DeviceKinds = []string{DeviceRelayKind, DeviceKeyKind}
 
 // Device statuses.
@@ -75,10 +83,13 @@ const (
 	// DeviceByRestore is a device a restored database brought back, revoked
 	// on the way in (archive.Import).
 	DeviceByRestore = "restore"
+	// DeviceByPhone is a phone did it: unpaired itself, or the owner's signed
+	// denial of a pairing.
+	DeviceByPhone = "phone"
 )
 
 // DeviceBys is the canonical set of minted_by and revoked_by values.
-var DeviceBys = []string{DeviceByConsole, DeviceByTerminal, DeviceByRestore}
+var DeviceBys = []string{DeviceByConsole, DeviceByTerminal, DeviceByRestore, DeviceByPhone}
 
 const (
 	// PairingCodeTTL is how long a pairing code stays valid: time to carry it
@@ -146,7 +157,8 @@ type Device struct {
 	Status string `json:"status"`
 	// Fingerprint is what both ends show the owner, XXXX-XXXX-XXXX-XXXX.
 	Fingerprint string `json:"fingerprint"`
-	// PublicKey is a relay's DER SubjectPublicKeyInfo; nil for a key device.
+	// PublicKey is a relay's DER SubjectPublicKeyInfo, or a phone's transport
+	// key in the same form; nil for a key device.
 	PublicKey []byte `json:"-"`
 	// KeyPrefix is the start of a key device's key; HasKey says the device
 	// collected one (a relay always has its key).
@@ -157,7 +169,7 @@ type Device struct {
 	PendingUntil time.Time  `json:"pending_until"`
 	EnrolledAt   *time.Time `json:"enrolled_at,omitempty"`
 	// ApprovedBy is the passkey that approved it; "" for a pairing the code
-	// alone approved.
+	// alone approved, and DeviceApprovedTerminal for a phone.
 	ApprovedBy string     `json:"approved_by,omitempty"`
 	LastUsedAt *time.Time `json:"last_used_at,omitempty"`
 	RevokedAt  *time.Time `json:"revoked_at,omitempty"`
@@ -450,6 +462,12 @@ const deviceCols = `id, kind, name, status, fingerprint, public_key, key_hash, k
 	seam_build_seen_at`
 
 func scanDevice(row interface{ Scan(...any) error }) (Device, error) {
+	return scanDeviceWith(row)
+}
+
+// scanDeviceWith is scanDevice for a row that selects more columns after
+// deviceCols (a phone's, phoneCols), scanned into more.
+func scanDeviceWith(row interface{ Scan(...any) error }, more ...any) (Device, error) {
 	var (
 		d                         Device
 		keyHash                   sql.NullString
@@ -459,9 +477,10 @@ func scanDevice(row interface{ Scan(...any) error }) (Device, error) {
 		publicKey                 []byte
 		ownerUID                  int64
 	)
-	if err := row.Scan(&d.ID, &d.Kind, &d.Name, &d.Status, &d.Fingerprint, &publicKey, &keyHash, &d.KeyPrefix, &d.CodeID,
+	dest := append([]any{&d.ID, &d.Kind, &d.Name, &d.Status, &d.Fingerprint, &publicKey, &keyHash, &d.KeyPrefix, &d.CodeID,
 		&created, &pending, &enrolled, &d.ApprovedBy, &used, &revokedAt, &d.RevokedBy, &ownerUID, &d.RelayBuild, &relaySeen,
-		&d.SeamBuild, &seamSeen); err != nil {
+		&d.SeamBuild, &seamSeen}, more...)
+	if err := row.Scan(dest...); err != nil {
 		return Device{}, err
 	}
 	if ownerUID < 0 || ownerUID > int64(^uint32(0)) {
@@ -511,8 +530,13 @@ func deviceWhere(ctx context.Context, q deviceQueryer, where string, args ...any
 }
 
 // expireDevices marks the pending devices past their deadline at at as
-// expired, which frees their names and keys.
+// expired, which frees their names and keys. A phone that waited past its
+// deadline leaves no row at all (purgePhones): anyone who reaches the
+// listener can post one.
 func expireDevices(ctx context.Context, tx *sql.Tx, at string) error {
+	if err := purgePhones(ctx, tx, at); err != nil {
+		return err
+	}
 	_, err := tx.ExecContext(ctx, `UPDATE devices SET status = ? WHERE status = ? AND pending_until <= ?`,
 		DeviceExpired, DevicePending, at)
 	return err
@@ -558,12 +582,15 @@ func PairDevice(ctx context.Context, db *sql.DB, code string, d NewDevice, now t
 	if err := expireDevices(ctx, tx, at); err != nil {
 		return Device{}, fmt.Errorf("%s: expire: %w", op, err)
 	}
+	// A waiting phone holds no name (migration 082): anyone who reaches the
+	// listener can post one, so it never blocks a computer's pairing.
 	var names, keys, secrets int
 	if err := tx.QueryRowContext(ctx, `SELECT
-		COALESCE(SUM(status IN (?, ?) AND name = ?), 0),
+		COALESCE(SUM(status IN (?, ?) AND name = ? AND NOT (kind = ? AND status = ?)), 0),
 		COALESCE(SUM(status IN (?, ?) AND key_hash IS NOT NULL AND key_hash = ?), 0),
 		COALESCE(SUM(secret_hash = ?), 0) FROM devices`,
-		DevicePending, DeviceActive, d.Name, DevicePending, DeviceActive, d.KeyHash, d.SecretHash).Scan(&names, &keys, &secrets); err != nil {
+		DevicePending, DeviceActive, d.Name, DevicePhoneKind, DevicePending,
+		DevicePending, DeviceActive, d.KeyHash, d.SecretHash).Scan(&names, &keys, &secrets); err != nil {
 		return Device{}, fmt.Errorf("%s: %w", op, err)
 	}
 	switch {
@@ -634,12 +661,14 @@ func DeviceByID(ctx context.Context, db *sql.DB, id string) (Device, error) {
 }
 
 // DeviceBySecret returns the device whose pairing secret hashes to
-// secretHash: the device asking after its own pairing.
+// secretHash: the device asking after its own pairing. Never a phone: a
+// phone has no pairing secret, and asks after its pairing with its transport
+// key.
 func DeviceBySecret(ctx context.Context, db *sql.DB, secretHash string) (Device, error) {
 	if !validHexHash(secretHash) {
 		return Device{}, fmt.Errorf("store.DeviceBySecret: %w", ErrDeviceNotFound)
 	}
-	d, err := deviceWhere(ctx, readHandle(db), `secret_hash = ?`, secretHash)
+	d, err := deviceWhere(ctx, readHandle(db), `secret_hash = ? AND kind <> ?`, secretHash, DevicePhoneKind)
 	if err != nil {
 		return Device{}, fmt.Errorf("store.DeviceBySecret: %w", err)
 	}
@@ -649,7 +678,8 @@ func DeviceBySecret(ctx context.Context, db *sql.DB, secretHash string) (Device,
 // DeviceByKey returns the device of kind whose credential hashes to keyHash:
 // the live one (pending or active) when there is one, else the one ended most
 // recently, so a caller can tell a revoked credential from one never paired.
-// ErrDeviceNotFound when none ever held it.
+// ErrDeviceNotFound when none ever held it, and for any kind but a computer's
+// (DeviceKinds): a phone's row is no credential a request is matched by.
 func DeviceByKey(ctx context.Context, db *sql.DB, kind, keyHash string) (Device, error) {
 	const op = "store.DeviceByKey"
 	if validDeviceKind(kind) != nil || !validHexHash(keyHash) {
@@ -664,13 +694,19 @@ func DeviceByKey(ctx context.Context, db *sql.DB, kind, keyHash string) (Device,
 	return d, nil
 }
 
-// ListDevices returns every device: the live ones first (waiting, then
-// paired, newest first), then the ended ones, newest ended first. It only
-// reads: a pending row past its deadline still says pending (StatusAt).
+// ListDevices returns every paired computer, relays and key devices
+// (DeviceKinds): the live ones first (waiting, then paired, newest first),
+// then the ended ones, newest ended first. It only reads: a pending row past
+// its deadline still says pending (StatusAt).
+//
+// Phones are left out, so that no reader written for computers (what waits
+// on the owner's passkey, the hosts a repo route can name, a relay's
+// mapping, the certificate renewal) takes a phone for one. ListPhones lists
+// them; a surface that shows or ends every device reads both.
 func ListDevices(ctx context.Context, db *sql.DB) ([]Device, error) {
-	rows, err := db.QueryContext(ctx, `SELECT `+deviceCols+` FROM devices
+	rows, err := db.QueryContext(ctx, `SELECT `+deviceCols+` FROM devices WHERE kind IN (?, ?)
 		ORDER BY CASE status WHEN 'pending' THEN 0 WHEN 'active' THEN 1 ELSE 2 END,
-		COALESCE(revoked_at, enrolled_at, created_at) DESC, id DESC`)
+		COALESCE(revoked_at, enrolled_at, created_at) DESC, id DESC`, DeviceRelayKind, DeviceKeyKind)
 	if err != nil {
 		return nil, fmt.Errorf("store.ListDevices: %w", err)
 	}
@@ -706,7 +742,10 @@ func explainDevice(ctx context.Context, db *sql.DB, id string, notThere error) e
 // (the passkey whose assertion the caller verified): a compare-and-set on the
 // row still pending before its deadline at now and still showing fingerprint,
 // the fingerprint the owner's assertion was bound to. Of two racing approvals
-// exactly one succeeds. A device that is not waiting is ErrDeviceNotPending.
+// exactly one succeeds. A device that is not waiting is ErrDeviceNotPending,
+// and so is a phone, whatever its state: a passkey never approves a phone's
+// pairing, which enrolls an approver key (ActivatePhone, the terminal step,
+// is the one thing that does).
 func ApproveDevice(ctx context.Context, db *sql.DB, id, fingerprint, credential string, now time.Time) (Device, error) {
 	const op = "store.ApproveDevice"
 	if strings.TrimSpace(credential) == "" {
@@ -714,8 +753,8 @@ func ApproveDevice(ctx context.Context, db *sql.DB, id, fingerprint, credential 
 	}
 	at := core.FormatTime(now)
 	res, err := db.ExecContext(ctx, `UPDATE devices SET status = ?, enrolled_at = ?, approved_by = ?
-		WHERE id = ? AND status = ? AND pending_until > ? AND fingerprint = ?`,
-		DeviceActive, at, credential, id, DevicePending, at, fingerprint)
+		WHERE id = ? AND kind IN (?, ?) AND status = ? AND pending_until > ? AND fingerprint = ?`,
+		DeviceActive, at, credential, id, DeviceRelayKind, DeviceKeyKind, DevicePending, at, fingerprint)
 	if err != nil {
 		return Device{}, fmt.Errorf("%s: %w", op, err)
 	}
@@ -810,10 +849,14 @@ func RevokeDevice(ctx context.Context, db *sql.DB, id, by string, now time.Time)
 	return d, err
 }
 
-// DeviceAccessEnded counts what revoking a relay ended with it: its processes'
-// live leases and grants, and the access requests they were still waiting on.
+// DeviceAccessEnded counts what revoking a device ended with it. A relay: its
+// processes' live leases and grants, and the access requests they were still
+// waiting on. A phone: the live leases and grants its approver key approved,
+// and that key's approver credential (Credentials).
 type DeviceAccessEnded struct {
 	Leases, Grants, Requests int64
+	// Credentials is the approver credentials removed: a phone's own.
+	Credentials int64
 }
 
 // Total is how many permissions and requests were ended in all.
@@ -827,7 +870,9 @@ func (e DeviceAccessEnded) Total() int64 { return e.Leases + e.Grants + e.Reques
 // into a lease later. The revocation and the endings commit together or not
 // at all, so a relay is never recorded revoked with its access still open
 // behind it. A key device holds no lease, grant or request of its own: there
-// is nothing more to end.
+// is nothing more to end. A phone's approver credential goes with it, and the
+// live leases and read grants that credential approved end
+// (endPhoneAccessTx).
 func RevokeDeviceEndingAccess(ctx context.Context, db *sql.DB, id, by string, now time.Time) (Device, DeviceAccessEnded, error) {
 	const op = "store.RevokeDevice"
 	var ended DeviceAccessEnded
@@ -840,8 +885,8 @@ func RevokeDeviceEndingAccess(ctx context.Context, db *sql.DB, id, by string, no
 		return Device{}, ended, fmt.Errorf("%s: %w", op, err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	res, err := tx.ExecContext(ctx, `UPDATE devices SET status = CASE status WHEN ? THEN ? ELSE ? END, revoked_at = ?, revoked_by = ?
-		WHERE id = ? AND status IN (?, ?)`,
+	res, err := tx.ExecContext(ctx, `UPDATE devices SET status = CASE status WHEN ? THEN ? ELSE ? END, revoked_at = ?, revoked_by = ?,
+		code_hash = '' WHERE id = ? AND status IN (?, ?)`,
 		DevicePending, DeviceDenied, DeviceRevoked, at, by, id, DevicePending, DeviceActive)
 	if err != nil {
 		return Device{}, ended, fmt.Errorf("%s: %w", op, err)
@@ -860,8 +905,13 @@ func RevokeDeviceEndingAccess(ctx context.Context, db *sql.DB, id, by string, no
 	if err != nil {
 		return Device{}, ended, fmt.Errorf("%s: %w", op, err)
 	}
-	if d.Kind == DeviceRelayKind {
+	switch d.Kind {
+	case DeviceRelayKind:
 		if ended, err = endRelayAccessTx(ctx, tx, []string{d.ID}, at); err != nil {
+			return Device{}, DeviceAccessEnded{}, fmt.Errorf("%s: %w", op, err)
+		}
+	case DevicePhoneKind:
+		if ended, err = endPhoneAccessTx(ctx, tx, d.ID, at); err != nil {
 			return Device{}, DeviceAccessEnded{}, fmt.Errorf("%s: %w", op, err)
 		}
 	}
@@ -936,7 +986,10 @@ func endRelayAccessTx(ctx context.Context, tx *sql.Tx, relays []string, at strin
 // devices ended. A restored database brings its devices back as they stood
 // when the snapshot was taken, revoked ones included; archive.Import calls
 // this so none of them is accepted until it pairs again. Each relay's access
-// ends with it, in the same transaction, as RevokeDeviceEndingAccess ends it.
+// ends with it, in the same transaction, as RevokeDeviceEndingAccess ends it,
+// and so does every phone's: its approver credential is removed and what
+// that credential approved ends (revokePhonesTx). The count is every device,
+// phones included.
 func RevokeAllDevices(ctx context.Context, db *sql.DB, by string, now time.Time) (int64, error) {
 	const op = "store.RevokeAllDevices"
 	if err := validDeviceBy(by); err != nil {
@@ -955,6 +1008,12 @@ func RevokeAllDevices(ctx context.Context, db *sql.DB, by string, now time.Time)
 	if _, err := endRelayAccessTx(ctx, tx, relays, at); err != nil {
 		return 0, fmt.Errorf("%s: %w", op, err)
 	}
+	// The phones first, with what hangs on each; the statement below then
+	// ends the computers.
+	phones, err := revokePhonesTx(ctx, tx, by, at)
+	if err != nil {
+		return 0, fmt.Errorf("%s: %w", op, err)
+	}
 	res, err := tx.ExecContext(ctx, `UPDATE devices SET status = CASE status WHEN ? THEN ? ELSE ? END, revoked_at = ?, revoked_by = ?
 		WHERE status IN (?, ?)`, DevicePending, DeviceDenied, DeviceRevoked, at, by, DevicePending, DeviceActive)
 	if err != nil {
@@ -964,6 +1023,7 @@ func RevokeAllDevices(ctx context.Context, db *sql.DB, by string, now time.Time)
 	if err != nil {
 		return 0, fmt.Errorf("%s: %w", op, err)
 	}
+	n += phones
 	if _, err := tx.ExecContext(ctx, `UPDATE device_pairing_codes SET expires_at = ? WHERE used_at IS NULL AND expires_at > ?`,
 		at, at); err != nil {
 		return 0, fmt.Errorf("%s: void codes: %w", op, err)
@@ -1087,17 +1147,25 @@ func RecordDeviceBuilds(ctx context.Context, db *sql.DB, id string, b DeviceBuil
 
 // DeviceCounts are the devices by kind and state, for doctor.
 type DeviceCounts struct {
+	// Relays and Keys are the active computers, and Pending the computers'
+	// pairings that wait for the owner's passkey.
 	Relays, Keys, Pending int
+	// Phones are the active phones, and PhonesPending the phones that wait
+	// for the terminal step: never part of Pending, which a passkey answers.
+	Phones, PhonesPending int
 }
 
 // CountDevices counts the active devices by kind and the pending ones still
-// before their deadline at now.
+// before their deadline at now, computers and phones apart.
 func CountDevices(ctx context.Context, db *sql.DB, now time.Time) (DeviceCounts, error) {
 	var c DeviceCounts
 	if err := db.QueryRowContext(ctx, `SELECT
-		COALESCE(SUM(status = ? AND kind = ?), 0), COALESCE(SUM(status = ? AND kind = ?), 0),
-		COALESCE(SUM(status = ? AND pending_until > ?), 0) FROM devices`,
-		DeviceActive, DeviceRelayKind, DeviceActive, DeviceKeyKind, DevicePending, core.FormatTime(now)).Scan(&c.Relays, &c.Keys, &c.Pending); err != nil {
+		COALESCE(SUM(status = ?1 AND kind = ?2), 0), COALESCE(SUM(status = ?1 AND kind = ?3), 0),
+		COALESCE(SUM(status = ?4 AND pending_until > ?5 AND kind <> ?6), 0),
+		COALESCE(SUM(status = ?1 AND kind = ?6), 0),
+		COALESCE(SUM(status = ?4 AND pending_until > ?5 AND kind = ?6), 0) FROM devices`,
+		DeviceActive, DeviceRelayKind, DeviceKeyKind, DevicePending, core.FormatTime(now), DevicePhoneKind).Scan(
+		&c.Relays, &c.Keys, &c.Pending, &c.Phones, &c.PhonesPending); err != nil {
 		return DeviceCounts{}, fmt.Errorf("store.CountDevices: %w", err)
 	}
 	return c, nil

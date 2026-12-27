@@ -64,6 +64,13 @@ type deviceDaemon struct {
 
 func deviceNewDaemon(t *testing.T, peerAuth bool) *deviceDaemon {
 	t.Helper()
+	return deviceNewDaemonWith(t, peerAuth, nil)
+}
+
+// deviceNewDaemonWith is deviceNewDaemon with the phones feature as phones
+// says: nil, off, as on every daemon but the phone tests'.
+func deviceNewDaemonWith(t *testing.T, peerAuth bool, phones *devices.PhonesConfig) *deviceDaemon {
+	t.Helper()
 	dir := t.TempDir()
 	db, err := storetest.OpenFresh(t, filepath.Join(dir, "seam.db"))
 	require.NoError(t, err)
@@ -81,7 +88,7 @@ func deviceNewDaemon(t *testing.T, peerAuth bool) *deviceDaemon {
 	// Under peer_auth a pairing waits for the owner; these tests approve it in
 	// the store, as the passkey ceremony's write does (internal/approval).
 	pairing := devices.New(devices.Config{DB: db, Events: rec, LocalHost: host, PeerAuth: peerAuth,
-		Server: devices.ServerFacts{URL: "https://127.0.0.1", TLS: true}, Logger: logger})
+		Server: devices.ServerFacts{URL: "https://127.0.0.1", TLS: true}, Logger: logger, Phones: phones})
 
 	mcpSrv := mcp.New(mcp.Config{DB: db, Files: mgr, Retrieve: ret, Events: rec, Gardener: garden,
 		APIKey: deviceSharedKey, Version: "test", LocalHost: host, Logger: logger})
@@ -109,6 +116,8 @@ func deviceNewDaemon(t *testing.T, peerAuth bool) *deviceDaemon {
 		routes = ownerHandler(policy, routes)
 	}
 	cert, pool := deviceServerCert(t)
+	// As serve does once it loaded the key pair (nothing with phones off).
+	pairing.ServeLeaf(cert.Certificate[0])
 	ts := httptest.NewUnstartedServer(daemonHandler("127.0.0.1:8081", nil, newActivityTracker(time.Now), routes))
 	ts.TLS = devices.WithRelayClientAuth(&tls.Config{MinVersion: tls.VersionTLS12, Certificates: []tls.Certificate{cert}})
 	ts.StartTLS()

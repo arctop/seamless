@@ -144,6 +144,21 @@ const FamilyFences Key = "family_fences"
 // Tools, for that reason. Turning it off deletes no warrant.
 const Warrants Key = "warrants"
 
+// Phones covers phones (plan:phone-app): a phone pairs with the server,
+// through its own request and one step in a terminal on the server, and opens
+// short sessions on the owner API with a hardware-bound key.
+//
+// It is a feature of another kind than the ones above, and it is NOT in the
+// registry: Registry and Get do not list it, so it has no Settings row, no
+// first-run line and no console switch, and an install that never turned it
+// on shows no word of it. It opens a new way in at the network edge, so only
+// the config file or the environment turns it on (config.Features.Phones is
+// not part of the console's override row), and the daemon reads it once, as
+// it starts. Enabled answers it like any other key. It also needs a server
+// that pairs devices and serves TLS itself: the daemon decides that, and says
+// why when the file asks for phones and they cannot start.
+const Phones Key = "phones"
+
 // Feature describes one optional feature and every surface it owns.
 type Feature struct {
 	// Key is the stable identifier (also the settings anchor and form field).
@@ -370,8 +385,12 @@ func Get(key Key) (Feature, bool) {
 
 // Enabled reports whether the named feature is on. An unknown key is off: a
 // caller asking about a feature that does not exist must not be told it is
-// available.
+// available. Phones, which the registry does not list, is answered from its
+// own config field.
 func Enabled(c config.Features, key Key) bool {
+	if key == Phones {
+		return c.Phones
+	}
 	f, ok := Get(key)
 	if !ok {
 		return false

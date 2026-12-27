@@ -51,6 +51,11 @@
 // on the relay and the process. Under peer_auth the judge refuses a relay the
 // mapping does not name; a key device is no more than a bearer request: the
 // owner over TCP, holding no lease, so it never opens a locked project.
+//
+// A phone (the phones feature, off by default; phone.go) is a third kind and
+// no credential in any of these senses: it holds no bearer key and presents
+// no certificate, its session counts under OwnerAPIPrefix alone (PhoneOf),
+// and Bearer is false for it.
 package devices
 
 import (
@@ -405,15 +410,23 @@ const (
 	// EventCodeMinted records a pairing code minted (payload: by, minutes).
 	EventCodeMinted core.EventKind = "access.device_code"
 	// EventPending records a pairing waiting for the owner's passkey
-	// (item_id: the device; payload: kind, name).
+	// (item_id: the device; payload: kind, name), or a phone waiting for the
+	// terminal step (payload: kind alone).
 	EventPending core.EventKind = "access.device_pending"
 	// EventPaired records a device paired (item_id: the device; payload:
-	// kind, name, proof -- code or passkey -- and credential, the passkey).
+	// kind, name, proof -- code or passkey -- and credential, the passkey; for
+	// a phone proof terminal and credential, its approver key's).
 	EventPaired core.EventKind = "access.device_paired"
 	// EventRevoked records a device revoked, or a pending pairing denied
 	// (item_id: the device; payload: kind, name, action -- revoke or deny --
-	// and by).
+	// by, and what ended with it: requests, leases, grants, and for a phone
+	// credentials and sessions).
 	EventRevoked core.EventKind = "access.device_revoked"
+	// EventPhoneRefused records a phone's request this server refused
+	// (item_id: the phone, when the request proved which; payload: reason, a
+	// fixed word, and count, the refusals this event stands for). Coalesced
+	// (Service.NotePhoneRefusal).
+	EventPhoneRefused core.EventKind = "access.phone_refused"
 	// EventRelayDecision records one of the owner's own decisions made
 	// through a relay, from a process chain the server judged the owner's
 	// own hands on the relay's computer (owner decision R-D3;
@@ -454,16 +467,27 @@ type Credential struct {
 type credentialKey struct{}
 
 // WithCredential returns ctx carrying c. Only the daemon's edge calls it, once
-// it matched the request's own credential against an active device.
+// it matched the request's own credential against an active device. A phone
+// is never carried: its request is marked with PhoneOf, under OwnerAPIPrefix
+// alone, and a Credential of that kind leaves ctx as it was.
 func WithCredential(ctx context.Context, c Credential) context.Context {
+	if c.Kind == KindPhone {
+		return ctx
+	}
 	return context.WithValue(ctx, credentialKey{}, c)
 }
 
 // CredentialOf returns the paired device the request's credential named, if
-// the edge matched one.
+// the edge matched one: a relay or a key device, never a phone. A request the
+// edge marked as a phone's (PhoneOf) has none, whatever else its context
+// carries: the console, the hooks and the relay judge read this directly,
+// beside Bearer, and a phone's session is the owner's key to none of them.
 func CredentialOf(ctx context.Context) (Credential, bool) {
+	if _, phone := PhoneOf(ctx); phone {
+		return Credential{}, false
+	}
 	c, ok := ctx.Value(credentialKey{}).(Credential)
-	return c, ok && c.DeviceID != ""
+	return c, ok && c.DeviceID != "" && c.Kind != KindPhone
 }
 
 // Bearer reports whether r presents the owner's key: a paired device's own
@@ -472,15 +496,28 @@ func CredentialOf(ctx context.Context) (Credential, bool) {
 // key matches nothing). It is the one verifier every surface that checks the
 // bearer key calls -- MCP, the hooks, A2A and the console -- so a device key
 // passes exactly where the shared key does.
+//
+// A phone never passes. By construction: the edge marks a phone's request
+// with PhoneOf, under OwnerAPIPrefix alone, and never with a Credential. And
+// by refusal, should any of that ever change: a request the edge marked as a
+// phone's, a Credential of kind phone, and a bearer token of a session
+// token's shape (isSessionToken) are each false here, before anything is
+// compared.
 func Bearer(r *http.Request, sharedKey string) bool {
+	if _, phone := PhoneOf(r.Context()); phone {
+		return false
+	}
+	if c, ok := r.Context().Value(credentialKey{}).(Credential); ok && c.Kind == KindPhone {
+		return false
+	}
+	token, hasToken := bearerToken(r)
+	if hasToken && isSessionToken(token) {
+		return false
+	}
 	if _, ok := CredentialOf(r.Context()); ok {
 		return true
 	}
-	if sharedKey == "" {
-		return false
-	}
-	token, ok := bearerToken(r)
-	if !ok {
+	if sharedKey == "" || !hasToken {
 		return false
 	}
 	return subtle.ConstantTimeCompare([]byte(token), []byte(sharedKey)) == 1

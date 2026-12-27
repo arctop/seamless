@@ -1,0 +1,81 @@
+package config
+
+// The phones feature's settings (features.phones; plan:phone-app). A phone
+// pairs with a server and opens short sessions on its owner API, and checks
+// the server's certificate itself: it signs the fingerprint of the
+// certificate it saw into its pairing and into every session, and the server
+// compares that with the certificate it serves. A daemon knows the
+// certificate its own listener serves. Where TLS ends somewhere else, at a
+// proxy in front of it, the phone sees the proxy's certificate, which the
+// daemon cannot know: this block names it.
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"strings"
+)
+
+// MaxPhoneCertificates bounds phones.certificates: the certificate in use
+// and the ones about to replace it.
+const MaxPhoneCertificates = 8
+
+// Phones is the phones: block. Every key in it is read from the file alone:
+// none has an environment override, and the console changes none.
+type Phones struct {
+	// Certificates are the server certificates a phone may see where TLS
+	// ends somewhere else than this daemon, each as the SHA-256 fingerprint
+	// of the certificate's DER form: 64 hex digits, or the upper-case pairs
+	// joined by colons that `openssl x509 -noout -fingerprint -sha256`
+	// prints. The certificate the daemon's own listener serves is always
+	// accepted beside them. The first one listed is the one the pairing code
+	// on the Devices page and `seamlessd devices phone` name, so list the
+	// certificate phones see now first, and before a renewal the next one
+	// after it. Empty, the default, accepts the daemon's own alone.
+	Certificates []string `yaml:"certificates"`
+}
+
+// PhoneLeaf reads a certificate fingerprint as phones.certificates may write
+// it and returns it as a phone names it: 64 lowercase hex digits.
+func PhoneLeaf(s string) (string, error) {
+	leaf := strings.ToLower(strings.NewReplacer(":", "", " ", "").Replace(strings.TrimSpace(s)))
+	raw, err := hex.DecodeString(leaf)
+	if err != nil || len(raw) != sha256.Size {
+		return "", fmt.Errorf("%q is not a certificate's SHA-256 fingerprint: 64 hex digits", s)
+	}
+	return leaf, nil
+}
+
+// Validate rejects a phones block that names something other than
+// certificate fingerprints, or too many of them.
+func (p Phones) Validate() error {
+	if len(p.Certificates) > MaxPhoneCertificates {
+		return fmt.Errorf("config: phones.certificates lists %d certificates, at most %d", len(p.Certificates), MaxPhoneCertificates)
+	}
+	for _, c := range p.Certificates {
+		if _, err := PhoneLeaf(c); err != nil {
+			return fmt.Errorf("config: phones.certificates: %w", err)
+		}
+	}
+	return nil
+}
+
+// Leaves are Certificates as a phone names them, in the order listed, each
+// once. An entry Validate would refuse is left out.
+func (p Phones) Leaves() []string {
+	var out []string
+	for _, c := range p.Certificates {
+		leaf, err := PhoneLeaf(c)
+		if err != nil {
+			continue
+		}
+		dup := false
+		for _, have := range out {
+			dup = dup || have == leaf
+		}
+		if !dup {
+			out = append(out, leaf)
+		}
+	}
+	return out
+}
