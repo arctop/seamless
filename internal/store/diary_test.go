@@ -380,7 +380,8 @@ func TestDiaryFirstMoment_ReadsNoTableThrough(t *testing.T) {
 			}
 			require.NoError(t, rows.Err())
 			plan := strings.Join(lines, "\n")
-			require.Equal(t, 2, strings.Count(plan, "INDEX idx_events_kind (kind=?)"), "%s: each kind by time\n%s", name, plan)
+			require.Equal(t, 1, strings.Count(plan, "INDEX idx_events_kind (kind=?)"), "%s: the kinds are the rows of one part, each by time\n%s", name, plan)
+			require.Contains(t, plan, "CORRELATED SCALAR SUBQUERY", name)
 			require.NotRegexp(t, `SCAN (main\.)?events\b`, plan, name)
 			for _, index := range []string{"session_usage USING COVERING INDEX idx_session_usage_bucket", "session_run USING COVERING INDEX idx_session_run_bucket",
 				"sessions USING INDEX sqlite_autoindex_sessions_1"} {

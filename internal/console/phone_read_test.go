@@ -949,3 +949,18 @@ func TestOwnerAPI_ADecisionOverTheRealConsole(t *testing.T) {
 	require.Equal(t, 404, status, string(raw))
 	require.Contains(t, string(raw), `"reason":"gone"`)
 }
+
+// The ids a Work answer names its items by are read through the phone's own
+// handle. Every row looks up its own id alone, so no answer shows which
+// handle the ids came from: this holds the ids themselves to the reach.
+func TestPhoneItemIDs_AreTheReachsOwn(t *testing.T) {
+	r := decideNew(t)
+	gate := func(k *core.Task) {
+		k.Kind, k.Gate = core.TaskKindGate, core.TaskGate{Who: "owner", What: "sign it", Decision: "now?"}
+	}
+	locked := opTask(t, r.db, lockedSlug, "sign the ledger", gate)
+	open := opTask(t, r.db, openSlug, "pick the day", gate)
+	ids := r.cs.phoneItemIDs(r.reach(r.one))
+	require.Equal(t, needs.ItemID(needs.Gates, open), ids[open])
+	require.NotContains(t, ids, locked, "a locked project's gate has no id for a phone that has not opened it")
+}

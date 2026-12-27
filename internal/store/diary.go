@@ -435,7 +435,9 @@ func DiaryCommits(ctx context.Context, db *sql.DB, from, to time.Time) ([]DiaryC
 // however long it is: the events of a kind by time, the ledger by bucket, and
 // the sessions by id, which is minted when one begins (a ULID) and so has the
 // order they began in. On a filtered handle a part passes over the hidden rows
-// that are older than what it shows, and no others.
+// that are older than what it shows, and no others. The kinds are the rows of
+// one part: a filtered handle builds its hidden sets once for each part that
+// reads events, and a part for every kind built them once for every kind.
 func DiaryFirstMoment(ctx context.Context, db *sql.DB, kinds []core.EventKind) (at time.Time, found bool, err error) {
 	args := make([]any, len(kinds))
 	for i, k := range kinds {
@@ -446,8 +448,13 @@ func DiaryFirstMoment(ctx context.Context, db *sql.DB, kinds []core.EventKind) (
 
 // diaryFirstMomentQuery is DiaryFirstMoment's statement over n kinds.
 func diaryFirstMomentQuery(n int) string {
-	return `SELECT MIN(at) FROM (` + strings.Repeat(`SELECT MIN(ts) AS at FROM events WHERE kind = ? UNION ALL `, n) + `
-		SELECT MIN(bucket) FROM session_usage UNION ALL SELECT MIN(bucket) FROM session_run
+	events := ""
+	if n > 0 {
+		events = `SELECT (SELECT MIN(ts) FROM events WHERE kind = k.column1) AS at
+			FROM (VALUES ` + strings.Repeat(`(?), `, n-1) + `(?)) AS k UNION ALL `
+	}
+	return `SELECT MIN(at) FROM (` + events + `
+		SELECT MIN(bucket) AS at FROM session_usage UNION ALL SELECT MIN(bucket) FROM session_run
 		UNION ALL SELECT created_at FROM (SELECT created_at FROM sessions ORDER BY id LIMIT 1))`
 }
 
