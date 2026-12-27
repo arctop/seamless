@@ -4,12 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/features"
 	"github.com/arctop/seamless/internal/retrieve"
+	"github.com/arctop/seamless/internal/store"
 )
 
 // Tool-time rules (the tool_rules optional feature): Claude Code's PreToolUse
@@ -90,7 +92,7 @@ func (h *Handler) preToolUse(w http.ResponseWriter, r *http.Request) {
 	// A session the caller may not act on is matched by its cwd alone, as a
 	// prompt's recall is; a locked cwd matches nothing.
 	named := p.SessionID
-	if reach, _ := h.sessionReachOf(ctx, client, p.SessionID); reach == reachForeign {
+	if reach := h.toolRulesReach(ctx, client, p.SessionID); reach == reachForeign {
 		p.SessionID = ""
 	}
 	host := identityFromRequest(r).Host
@@ -104,9 +106,9 @@ func (h *Handler) preToolUse(w http.ResponseWriter, r *http.Request) {
 		answer retrieve.ToolRulesAnswer
 		err    error
 	)
-	readable := func() bool { return h.mayReadCWD(ctx, client, named, host, p.CWD, "pre-tool-use") }
+	project := func() (string, error) { return store.ResolveProjectForCWD(ctx, h.db, host, p.CWD) }
 	if home, also, ok := h.conversationScope(ctx, client, p.SessionID); ok {
-		readable = func() bool { return h.mayRead(ctx, client, named, home, "pre-tool-use") }
+		project = func() (string, error) { return home, nil }
 		answer, err = h.retrieve.ProjectToolRules(ctx, home, also, call)
 	} else {
 		answer, err = h.retrieve.ToolRules(ctx, host, p.CWD, call)
@@ -116,26 +118,111 @@ func (h *Handler) preToolUse(w http.ResponseWriter, r *http.Request) {
 		writeHookAck(w)
 		return
 	}
+	// A family-shaped restricted account's match counts against its process
+	// tree before its text is answered (tree.go).
+	if len(answer.Hits) > 0 && h.shaped(ctx) {
+		answer = h.treeAnswer(ctx, client, named, call.Tool, answer, project)
+	}
 	if len(answer.Hits) == 0 {
 		writeHookAck(w)
 		return
 	}
-	// A family-shaped restricted account's match counts against its process
-	// tree before its text is answered (tree.go). Unrecorded, a refusal still
-	// refuses, without the text; a warning is only text, and is dropped.
-	if !readable() {
-		if !answer.Refused {
-			writeHookAck(w)
-			return
-		}
-		answer.Text = unreadRuleReason
-	}
 	h.answerMatch(ctx, w, client, p.SessionID, p.ToolName, answer)
 }
 
-// unreadRuleReason refuses a command whose matching rule may not be shown.
-const unreadRuleReason = "Seamless: a rule of this project refuses this command. Its text could not be recorded against " +
-	"this agent's process tree, so it is not shown: try again, or tell the owner."
+// toolRulesReach is sessionReachOf within the match's time. For a family-shaped
+// restricted account that look-up writes a mark when no start recorded the
+// conversation in the caller's process (speaksAs), and a store that takes no
+// write would let it use up the time the match needs, so that the command ran
+// unchecked: it gets half, and a session it could not judge is foreign.
+func (h *Handler) toolRulesReach(ctx context.Context, client Client, externalID string) sessionReach {
+	if h.shaped(ctx) {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, h.toolRulesTimeout/2)
+		defer cancel()
+	}
+	reach, _ := h.sessionReachOf(ctx, client, externalID)
+	return reach
+}
+
+// The line of its own that ends a refusal which could not be recorded against
+// the caller's process tree: it stands beside the rule and never in its place.
+// Neither says to try again, since the same command is refused again.
+const (
+	// unrecordedRuleLine: the rule is shown.
+	unrecordedRuleLine = "Seamless could not record this answer against this agent's process tree in time. That changes " +
+		"nothing about the refusal."
+	// withheldRuleLine: a rule is named by its id alone.
+	withheldRuleLine = "Seamless could not record this answer against this agent's process tree, so a rule above is named by its " +
+		"id alone. memory_read shows it, and records that read itself."
+)
+
+// treeAnswer is what a family-shaped restricted account is answered for a
+// match, in a call whose own project is project's. A rule of the global scope
+// or of a project that is not fenced is no text to record, and is shown
+// whatever the store does. For a fenced project's, the answer is recorded
+// first (mayRead). When that fails -- one long write on the store's only
+// writer is enough, since each hook is a process with a mark of its own to
+// write -- a refusal still refuses, with a line of its own that says so:
+//
+//   - to an agent that holds the project already, all above it too
+//     (approval.Marks.AgentHolds), with the rule's name and text: its label
+//     counts them whatever is recorded now, and the mark of the processes
+//     between is written behind the answer;
+//   - to any other tree, with the rule's id alone.
+//
+// A warning that could not be recorded is only text, and is dropped.
+func (h *Handler) treeAnswer(ctx context.Context, client Client, named, tool string, answer retrieve.ToolRulesAnswer, project func() (string, error)) retrieve.ToolRulesAnswer {
+	const hook = "pre-tool-use"
+	fenced := map[string]bool{}
+	for _, hit := range answer.Hits {
+		// A project that cannot be judged counts as fenced.
+		if is, err := store.Fenced(ctx, h.db, hit.Project); is || err != nil {
+			fenced[hit.Project] = true
+		}
+	}
+	if len(fenced) == 0 {
+		return answer
+	}
+	home, err := project()
+	if err != nil {
+		h.recordHookError(ctx, "tree-mark-project", client, err, "hook", hook)
+	} else {
+		// The write leaves a fifth of the match's time for the read below.
+		wctx, cancel := context.WithTimeout(ctx, h.markBudget(ctx))
+		recorded := h.mayRead(wctx, client, named, home, hook)
+		cancel()
+		if recorded {
+			return answer
+		}
+		if answer.Refused && h.marks.AgentHolds(ctx, home) {
+			h.recordBehind(ctx, func(ctx context.Context) {
+				if _, err := h.marks.Read(ctx, home, conversationOf(client, named)); err != nil {
+					h.recordHookError(ctx, "tree-mark-behind", client, err, "hook", hook)
+				}
+			})
+			answer.Text += "\n" + unrecordedRuleLine
+			return answer
+		}
+	}
+	withheld := func(hit retrieve.ToolRuleHit) bool { return fenced[hit.Project] }
+	byID := slices.ContainsFunc(answer.Hits, func(hit retrieve.ToolRuleHit) bool { return hit.Refuses && withheld(hit) })
+	answer = answer.Withholding(tool, withheld)
+	if byID {
+		answer.Text += "\n" + withheldRuleLine
+	}
+	return answer
+}
+
+// markBudget is how long treeAnswer waits for its mark: what is left of ctx,
+// less a fifth of the match's whole time.
+func (h *Handler) markBudget(ctx context.Context) time.Duration {
+	left := h.toolRulesTimeout
+	if dl, ok := ctx.Deadline(); ok {
+		left = time.Until(dl)
+	}
+	return left - h.toolRulesTimeout/5
+}
 
 // answerMatch answers a matched call, then records it: a rule.matched event
 // for each memory named, and the injection. The answer goes out first, so the

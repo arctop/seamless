@@ -6,8 +6,10 @@ package hooks
 //
 //   - record a fenced project's text against the tree the kernel's chain gives
 //     before they answer it (mayRead), and answer none of it when that fails:
-//     a briefing, a prompt's recall, a subagent's briefing, a matched
-//     tool-time rule, what a plan capture recalls;
+//     a briefing, a prompt's recall, a subagent's briefing, what a plan
+//     capture recalls. A tool-time rule that refuses is the one exception: to
+//     an agent that holds the project already it is shown with the record
+//     still to be written (treeAnswer, toolrules.go);
 //   - carry what a conversation holds into the tree that starts, resumes or
 //     speaks as it (markStart, speaksAs), whatever comes of its session, and
 //     take nothing from the process that ran it before;

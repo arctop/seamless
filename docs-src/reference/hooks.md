@@ -674,6 +674,22 @@ weight: a rule shown at a command is exposure, not demand. The answer goes
 out first and the records follow it, so a database busy with a long write
 delays the records, never the warning or the refusal.
 
+A [restricted account](/guides/peer-auth/) that works in a family is the one
+caller whose answer has something to record first: what its process tree reads
+of a [fenced](/concepts/project-isolation/) project decides where it may write.
+A rule of the global scope, or of a project that is not fenced, needs no such
+record. When the record of a fenced project's rule cannot be written in time, a
+refusal still refuses, and the last line of its text says what was not
+recorded. An agent that holds the project already is shown the rule as always:
+
+```text
+Seamless could not record this answer against this agent's process tree in time. That changes nothing about the refusal.
+```
+
+Any other is given the rule's id alone, `memory_read id=<id>`, which shows the
+rule and records that read itself. A warning that cannot be recorded is left
+out.
+
 **The cost, and why the hook follows the feature.** The hook fires before every
 Bash and Monitor call, and starting `seam` for one costs tens of milliseconds
 of the agent's time, so it is installed only while the feature is on. Turning

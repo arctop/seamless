@@ -335,6 +335,38 @@ func renderToolRules(tool string, hits []ToolRuleHit, refused bool) string {
 	return b.String()
 }
 
+// Withholding is a for a caller some of whose hits' text may not be shown,
+// those withheld names: what is shown reads as it does in any answer to a call
+// of tool, a withheld warning is left out, since a warning is only text, and a
+// withheld refusal still refuses, its block naming the memory by id alone. An
+// answer that is left with no hit is the zero value.
+func (a ToolRulesAnswer) Withholding(tool string, withheld func(ToolRuleHit) bool) ToolRulesAnswer {
+	var shown, unnamed []ToolRuleHit
+	for _, h := range a.Hits {
+		switch {
+		case !withheld(h):
+			shown = append(shown, h)
+		case a.Refused && h.Refuses:
+			unnamed = append(unnamed, h)
+		}
+	}
+	if len(shown)+len(unnamed) == 0 {
+		return ToolRulesAnswer{}
+	}
+	out := ToolRulesAnswer{Hits: slices.Concat(shown, unnamed), Matched: a.Matched, Refused: a.Refused}
+	var b strings.Builder
+	for _, h := range unnamed {
+		fmt.Fprintf(&b, "<seam-rule>This %s command matched a rule that refuses it -- memory_read id=%s</seam-rule>\n",
+			sanitizeName(tool, 20), h.MemoryID)
+	}
+	if len(shown) > 0 {
+		out.Text = b.String() + renderToolRules(tool, shown, a.Refused)
+	} else {
+		out.Text = b.String() + toolRulesRefusalLine
+	}
+	return out
+}
+
 // toolRuleScopes is the scopes a rule set reads: the project, the global
 // scope unless the project is sealed (globalReadable, as scopedActiveMemories
 // decides), and the projects read beside it.

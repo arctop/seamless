@@ -214,3 +214,54 @@ func TestMarks_ALostReportIsMadeAgain(t *testing.T) {
 	require.Len(t, every, 8)
 	every[0].Lost()
 }
+
+// TestMarks_AgentHolds: an agent holds a project once its own process and all
+// of the tree above it are marked, whatever the processes below it are; a tree
+// with no agent in it, and a request with no tree, never do. It writes nothing.
+func TestMarks_AgentHolds(t *testing.T) {
+	db, policy := marksFixture(t)
+	tok := func(pid int32) access.ProcessToken {
+		return access.ProcessToken{PID: pid, Version: uint64(pid), Boot: "boot-1"}
+	}
+	hook, shell, inner, outer, terminal := tok(90), tok(80), tok(30), tok(20), tok(10)
+	m := Marks{DB: db, Programs: func(t access.ProcessToken) string {
+		return map[int32]string{90: "seam", 80: "bash", 30: "claude", 20: "claude", 10: "tmux"}[t.PID]
+	}}
+	as := func(uid uint32, chain ...access.ProcessToken) context.Context {
+		v, ok := policy.PeerChainView(uid, chain)
+		require.True(t, ok)
+		return access.WithView(t.Context(), v)
+	}
+	mark := func(project string, procs ...access.ProcessToken) {
+		keys := make([]string, len(procs))
+		for i, p := range procs {
+			keys[i] = p.Key()
+		}
+		require.NoError(t, store.MarkTree(t.Context(), db, store.TreeMark{Account: "_example_agent", Processes: keys,
+			Projects: []string{project}}, time.Now()))
+	}
+	nested := as(marksShaped, hook, shell, inner, outer, terminal)
+	alone := as(marksShaped, hook, shell, outer, terminal)
+
+	require.False(t, m.AgentHolds(alone, "example-fenced"), "nothing is marked")
+	mark("example-fenced", inner)
+	require.False(t, m.AgentHolds(nested, "example-fenced"), "the agent above it does not hold the project")
+	mark("example-fenced", outer)
+	require.True(t, m.AgentHolds(nested, "example-fenced"), "neither the shell nor the hook is asked about")
+	require.True(t, m.AgentHolds(alone, "example-fenced"))
+	require.False(t, m.AgentHolds(alone, "example-other"), "another project")
+	require.False(t, m.AgentHolds(alone, ""))
+
+	mark("example-fenced", shell)
+	require.False(t, m.AgentHolds(as(marksShaped, hook, shell, terminal), "example-fenced"), "no agent in the tree, whatever its shell holds")
+	require.False(t, m.AgentHolds(as(marksShaped), "example-fenced"), "no tree")
+	require.False(t, m.AgentHolds(as(marksBare, hook, outer), "example-fenced"), "an account nothing is recorded for")
+	require.False(t, m.AgentHolds(t.Context(), "example-fenced"))
+	ended, cancel := context.WithCancel(alone)
+	cancel()
+	require.False(t, m.AgentHolds(ended, "example-fenced"), "marks that could not be read")
+
+	var n int
+	require.NoError(t, db.QueryRowContext(t.Context(), `SELECT count(*) FROM tree_marks`).Scan(&n))
+	require.Equal(t, 3, n, "only the ones made here")
+}

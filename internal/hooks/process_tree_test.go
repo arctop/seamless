@@ -651,10 +651,7 @@ func TestProcessTree_UnrecordedIsUnanswered(t *testing.T) {
 			return v
 		})
 	}
-	unwritable := func(e *treeHooks) {
-		_, err := e.db.ExecContext(context.Background(), `CREATE TRIGGER no_marks BEFORE INSERT ON tree_marks BEGIN SELECT RAISE(ABORT, 'no'); END`)
-		require.NoError(e.t, err)
-	}
+	unwritable := (*treeHooks).noMarks
 	for name, broken := range map[string]func(*treeHooks){"no chain": relayed, "the record cannot be written": unwritable} {
 		t.Run(name, func(t *testing.T) {
 			e := newTreeHooks(t)
@@ -689,24 +686,215 @@ func TestProcessTree_UnrecordedIsUnanswered(t *testing.T) {
 		require.Contains(t, got, "Seamless filed this plan", "the capture itself answers no fenced text")
 		require.NotContains(t, got, "vault-deploy-race")
 	})
-	t.Run("a rule that refuses still refuses", func(t *testing.T) {
+}
+
+// ptHeldBudget is the match's time where a test holds the writer: the match
+// waits out four fifths of it, and the fifth left for the read after that must
+// be enough on a computer that runs other suites beside this one.
+const ptHeldBudget = 5 * time.Second
+
+// ptFrobnicate is the command the rules of toolRules match.
+const ptFrobnicate = "frobnicate"
+
+// ptRules are the tool-time rules toolRules can write, by name; the owner
+// confirmed the refusals.
+var ptRules = map[string]core.Memory{
+	"vault-refusal":      {ID: "01KX0000000000000000000T02", Description: "the compartment's refusal", Project: fhVault},
+	"vault-warning":      {ID: "01KX0000000000000000000T03", Description: "the compartment's warning", Project: fhVault},
+	"everywhere-refusal": {ID: "01KX0000000000000000000T04", Description: "refused in every project"},
+}
+
+// toolRules turns tool-time rules on, over the named ones of ptRules, which
+// match ptFrobnicate.
+func (e *treeHooks) toolRules(names ...string) {
+	e.t.Helper()
+	e.h.features.ToolRules = true
+	e.h.retrieve.SetBodyReader(e.mgr.Store())
+	now := e.clock().UTC().Truncate(time.Second)
+	for _, name := range names {
+		m, mode := ptRules[name], core.TriggerModeWarn
+		require.NotEmpty(e.t, m.ID, name)
+		if strings.HasSuffix(name, "-refusal") {
+			mode = core.TriggerModeRefuse
+		}
+		m.Name, m.Kind, m.Body, m.Created, m.Updated, m.ValidFrom = name, core.KindConstraint, "Why.", now, now, now
+		m.Triggers = []core.MemoryTrigger{{Tool: core.TriggerToolBash, Command: ptFrobnicate, Mode: mode}}
+		m, err := e.mgr.WriteMemory(context.Background(), m)
+		require.NoError(e.t, err)
+		if mode == core.TriggerModeRefuse {
+			require.NoError(e.t, store.UpsertOwnerConfirmation(context.Background(), e.db, m.ID, core.MemoryDigest(m), store.ConfirmedViaRelease, now))
+		}
+	}
+}
+
+// runs posts the PreToolUse of ptFrobnicate in the compartment, from the
+// conversation id ("" for none), and returns what it was answered: the
+// decision ("" for none) and the text.
+func (e *treeHooks) runs(id string) (decision, text string) {
+	e.t.Helper()
+	_, out := post(e.t, e.url+"/api/hooks/pre-tool-use?host="+localHostName, "", map[string]any{"session_id": id,
+		"cwd": "/work/co-vault", "tool_name": "Bash", "tool_input": map[string]any{"command": ptFrobnicate}})
+	hso, _ := out["hookSpecificOutput"].(map[string]any)
+	if decision, _ = hso["permissionDecision"].(string); decision != "" {
+		text, _ = hso["permissionDecisionReason"].(string)
+	} else {
+		text, _ = hso["additionalContext"].(string)
+	}
+	return decision, text
+}
+
+// noMarks makes every write of a mark fail.
+func (e *treeHooks) noMarks() {
+	e.t.Helper()
+	_, err := e.db.ExecContext(context.Background(), `CREATE TRIGGER no_marks BEFORE INSERT ON tree_marks BEGIN SELECT RAISE(ABORT, 'no'); END`)
+	require.NoError(e.t, err)
+}
+
+// hookStages are the stages of the hook errors so far, in order.
+func (e *treeHooks) hookStages() []string {
+	e.t.Helper()
+	e.h.Wait()
+	var out []string
+	for _, he := range heHookErrors(e.t, e.db, time.Time{}) {
+		out = append(out, he.Key)
+	}
+	return out
+}
+
+// A refusal that could not be recorded against the process tree refuses all
+// the same. To the agent that holds the project already it names its rule and
+// shows its text, with the failure in a line of its own at the end, and the
+// mark of the processes between is written behind it: a held writer costs the
+// record its time and the agent nothing.
+func TestProcessTree_AnUnrecordedRefusalKeepsItsRule(t *testing.T) {
+	const (
+		refusal = "<seam-rule>This Bash command matched vault-refusal (constraint): the compartment's refusal -- memory_read name=vault-refusal</seam-rule>\n"
+		warning = "<seam-rule>This Bash command matched vault-warning (constraint): the compartment's warning -- memory_read name=vault-warning</seam-rule>\n"
+		after   = "Refused by a rule the owner confirmed: rewrite the command, or tell the owner if the rule is wrong here."
+	)
+	rig := func(t *testing.T) *treeHooks {
 		e := newTreeHooks(t)
-		e.h.features.ToolRules = true
-		e.h.retrieve.SetBodyReader(e.mgr.Store())
-		now := e.clock().UTC().Truncate(time.Second)
-		m, err := e.mgr.WriteMemory(context.Background(), core.Memory{ID: "01KX0000000000000000000T02", Kind: "constraint", Name: "vault-refusal",
-			Description: "the compartment's refusal", Project: fhVault, Body: "Why.", Created: now, Updated: now, ValidFrom: now,
-			Triggers: []core.MemoryTrigger{{Tool: core.TriggerToolBash, Command: "frobnicate", Mode: core.TriggerModeRefuse}}})
-		require.NoError(t, err)
-		require.NoError(t, store.UpsertOwnerConfirmation(context.Background(), e.db, m.ID, core.MemoryDigest(m), store.ConfirmedViaRelease, now))
-		unwritable(e)
-		_, out := post(t, e.url+"/api/hooks/pre-tool-use?host="+localHostName, "", map[string]any{"session_id": "n-1", "cwd": "/work/co-vault",
-			"tool_name": "Bash", "tool_input": map[string]any{"command": "frobnicate"}})
-		hso, ok := out["hookSpecificOutput"].(map[string]any)
-		require.True(t, ok, "%v", out)
-		require.Equal(t, "deny", hso["permissionDecision"])
-		require.NotContains(t, hso["permissionDecisionReason"], "vault-refusal")
+		e.toolRules("vault-refusal", "vault-warning")
+		require.Contains(t, e.start(rAgent.AgentID(), "v-1", "/work/co-vault", "startup"), ptRule)
+		e.h.Wait()
+		e.from(ptShell)
+		e.holds(false, "the shell read nothing yet")
+		e.from(ptShell, rAgent)
+		return e
+	}
+	t.Run("recorded", func(t *testing.T) {
+		e := rig(t)
+		decision, text := e.runs("v-1")
+		require.Equal(t, "deny", decision)
+		require.Equal(t, refusal+warning+after, text)
+		e.from(ptShell)
+		e.holds(true, "recorded before the answer")
 	})
+	t.Run("the store's writer is held", func(t *testing.T) {
+		e := rig(t)
+		e.h.toolRulesTimeout = ptHeldBudget
+		release := heHoldStore(t, e.db)
+		var decision, text string
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			decision, text = e.runs("v-1")
+		}()
+		heWithin(t, done, release, "the refusal")
+		require.Equal(t, "deny", decision)
+		require.Equal(t, refusal+warning+after+"\n"+unrecordedRuleLine, text)
+		release()
+		require.Equal(t, []string{"tree-mark"}, e.hookStages(), "the first try's failure is on record, and the second did not fail")
+		e.from(ptShell)
+		e.holds(true, "recorded behind the answer")
+	})
+	t.Run("the record cannot be written", func(t *testing.T) {
+		e := rig(t)
+		e.noMarks()
+		decision, text := e.runs("v-1")
+		require.Equal(t, "deny", decision)
+		require.Equal(t, refusal+warning+after+"\n"+unrecordedRuleLine, text)
+		require.Equal(t, []string{"tree-mark", "tree-mark-behind"}, e.hookStages())
+		require.Len(t, e.events(core.EventRuleMatched), 2, "both rules shown are on record")
+	})
+	for _, line := range []string{unrecordedRuleLine, withheldRuleLine} {
+		require.NotContains(t, line, "try again", "the same command is refused again")
+	}
+}
+
+// A tree that does not hold the project yet is told of an unrecorded refusal
+// by the rule's id alone: neither the rule's name nor its text reaches a
+// process no label counts them for. What is no fenced project's is shown, with
+// nothing to record.
+func TestProcessTree_AnUnrecordedRefusalToATreeThatHoldsNothing(t *testing.T) {
+	t.Run("the compartment's refusal", func(t *testing.T) {
+		e := newTreeHooks(t)
+		e.toolRules("vault-refusal", "vault-warning")
+		e.noMarks()
+		decision, text := e.runs("")
+		require.Equal(t, "deny", decision)
+		require.Equal(t, "<seam-rule>This Bash command matched a rule that refuses it -- memory_read id="+ptRules["vault-refusal"].ID+"</seam-rule>\n"+
+			"Refused by a rule the owner confirmed: rewrite the command, or tell the owner if the rule is wrong here.\n"+withheldRuleLine, text)
+		require.Equal(t, []string{"tree-mark"}, e.hookStages())
+		matched := e.events(core.EventRuleMatched)
+		require.Len(t, matched, 1, "the warning was not shown")
+		require.Equal(t, []any{ptRules["vault-refusal"].ID}, matched[0]["item_ids"])
+	})
+	// A conversation no start recorded writes a mark of its own first, which
+	// must not cost the match its time.
+	t.Run("the writer held, in a conversation no start recorded", func(t *testing.T) {
+		e := newTreeHooks(t)
+		e.toolRules("vault-refusal", "vault-warning")
+		e.h.toolRulesTimeout = ptHeldBudget
+		release := heHoldStore(t, e.db)
+		var decision, text string
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			decision, text = e.runs("never-started")
+		}()
+		heWithin(t, done, release, "the refusal")
+		release()
+		require.Equal(t, "deny", decision)
+		require.Contains(t, text, "memory_read id="+ptRules["vault-refusal"].ID)
+		require.NotContains(t, text, "vault-")
+		require.Equal(t, []string{"tree-speak", "tree-mark"}, e.hookStages())
+	})
+	t.Run("the global scope's", func(t *testing.T) {
+		e := newTreeHooks(t)
+		e.toolRules("everywhere-refusal", "vault-warning")
+		e.noMarks()
+		decision, text := e.runs("")
+		require.Equal(t, "deny", decision)
+		require.Equal(t, "<seam-rule>This Bash command matched everywhere-refusal (constraint): refused in every project -- "+
+			"memory_read name=everywhere-refusal</seam-rule>\n"+
+			"Refused by a rule the owner confirmed: rewrite the command, or tell the owner if the rule is wrong here.", text)
+	})
+	// Alone, it is not even asked about.
+	t.Run("the global scope's alone", func(t *testing.T) {
+		e := newTreeHooks(t)
+		e.toolRules("everywhere-refusal")
+		e.noMarks()
+		decision, text := e.runs("")
+		require.Equal(t, "deny", decision)
+		require.True(t, strings.HasSuffix(text, "tell the owner if the rule is wrong here."), text)
+		require.Empty(t, e.hookStages())
+	})
+}
+
+// A warning is only text: unrecorded, it is dropped, also for the agent that
+// holds the project, and the command runs.
+func TestProcessTree_AnUnrecordedWarningIsDropped(t *testing.T) {
+	e := newTreeHooks(t)
+	e.toolRules("vault-warning")
+	e.start(rAgent.AgentID(), "v-1", "/work/co-vault", "startup")
+	decision, text := e.runs("v-1")
+	require.Empty(t, decision)
+	require.Contains(t, text, "vault-warning")
+	e.noMarks()
+	decision, text = e.runs("v-1")
+	require.Empty(t, decision)
+	require.Empty(t, text)
 }
 
 // What a plan capture recalls is on record like a prompt's recall: the
