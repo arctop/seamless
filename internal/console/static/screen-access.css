@@ -1,0 +1,74 @@
+/* The rules only Access requests and one request use (templates/access.html
+   and access_one.html), linked by those pages beside console.css, whose
+   "UX 41" section draws both and lends its parts to the warrant and
+   conversation pages. What is here makes them good on a phone, where a
+   notification opens them: layout under 720px, a finger's targets under a
+   coarse pointer. The desktop keeps the core's look. */
+@layer tokens, legacy, kit, screen;
+@layer screen {
+/* A long reason or project name never widens the list: without this the one
+   line reason sized every card, and Review stood off the screen. */
+.ax-page .ax-cards { grid-template-columns: minmax(0, 1fr); }
+/* The time left and the warnings, said again beside the decision: on a phone
+   the head that says them is a screen or two above it. */
+.ax-one .ax-recap { display: none; }
+.ax-one .ax-wait-note > span { flex: 1; min-width: 0; } /* the sentence beside its icon, wrapped or not */
+
+@media (pointer: coarse) {
+  /* 44px to press, at the size and place they are drawn. */
+  .ax-one .hint-btn, .ax-page .hint-btn { width: 44px; height: 44px; margin: -11px; padding: 11px; background-clip: content-box; }
+  .ax-one .copy-btn { width: 44px; height: 44px; margin: -14px -14px -14px -9px; padding: 15px; background-clip: content-box; }
+  .ax-one .set-seg input + span { display: inline-flex; align-items: center; min-height: 44px; }
+  .ax-one .ax-wait-note a, .ax-one-crumb a { margin-block: -14px; padding-block: 14px; }
+}
+
+@media (max-width: 720px) {
+  .ax-one { overflow: clip; } /* not hidden, which would hold the sticky foot */
+  .ax-one .ax-request-head { padding: 16px 14px 14px; }
+  .ax-one .ax-request-title { flex: 1 0 100%; }
+  .ax-one .ax-medallion, .ax-one .ax-short { display: none; } /* the line above the card says the id */
+  .ax-one .ax-request-state { margin-left: auto; }
+  .ax-one .ax-warnings, .ax-one .ax-reason, .ax-one .ax-groups { margin-inline: 14px; }
+  .ax-one .ax-warnings { scroll-margin-top: 72px; }
+  .ax-one .ax-warnings ul { gap: 8px; }
+  .ax-one .ax-reason { margin-top: 12px; padding: 12px 14px; }
+  .ax-one .ax-facts { grid-template-columns: max-content minmax(0, 1fr); gap: 6px 12px; }
+  .ax-one .ax-facts dd { margin-bottom: 0; }
+  /* A hint opens as wide as the line it explains: never wider than the card,
+     which cut it, nor than the window, which moved the page under the finger. */
+  .ax-one .hint, .ax-page .hint { position: static; }
+  .ax-one .ax-request-top, .ax-one .ax-group > .ax-kicker, .ax-one .ax-choice,
+  .ax-page .ax-bar, .ax-page .ax-card-main, .ax-page .ax-open-head { position: relative; }
+  .ax-one .hint-pop, .ax-page .hint-pop { inset-inline: 0; width: auto; }
+  .ax-one .ax-choice .hint-pop { top: 30px; }
+
+  /* The decision, one thing under another: the choices across the width,
+     Approve, what became of it, then Deny apart from Approve, and the
+     terminal way last. */
+  .ax-one .ax-decide { gap: 14px; padding: 16px 14px 20px; }
+  .ax-one .ax-recap { display: flex; justify-content: space-between; }
+  .ax-one .ax-choice > .ax-kicker { flex: none; }
+  .ax-one .ax-choice > .set-seg { display: flex; flex: 1 0 100%; order: 1; }
+  .ax-one .set-seg > label { flex: 1 1 auto; }
+  .ax-one .set-seg input + span { flex: 1; justify-content: center; padding-inline: 8px; }
+  .ax-one .set-seg input:checked + span { background: var(--brand-soft); box-shadow: 0 0 0 2px var(--brand); }
+  .ax-one .ax-actions { display: contents; }
+  .ax-one .ax-actions .btn.primary { justify-content: center; width: 100%; }
+  .ax-one .ax-status { order: 1; color: var(--ink); }
+  .ax-one .ax-note { order: 2; }
+  .ax-one #access-deny { align-self: flex-start; order: 3; min-width: 110px; margin-top: 10px; }
+  .ax-one .confirm-note { order: 3; margin: -4px 0 0; font-size: var(--text-sm); }
+  .ax-one .ax-terminal { order: 4; }
+
+  /* A settled request says what became of it from the first screen on, and
+     where Approve or Deny was just pressed: its foot stays in sight. */
+  .ax-one .ax-result { position: sticky; bottom: 0; gap: 12px; padding: 14px 14px calc(14px + env(safe-area-inset-bottom, 0px)); }
+  .ax-one .ax-result:not(.is-approved, .is-denied) { background: var(--surface-solid); }
+  .ax-one .ax-result-main { flex: 1 1 0; }
+  .ax-one .ax-result > .btn { flex: 1 0 100%; }
+
+  .ax-page .ax-card-main, .ax-page .ax-open-main { flex: 1 1 0; }
+  .ax-page .ax-card-end, .ax-page .ax-open-end { flex: 1 0 100%; justify-content: space-between; }
+  .ax-page .ax-card-reason { white-space: normal; overflow-wrap: anywhere; }
+}
+}

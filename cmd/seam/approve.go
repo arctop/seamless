@@ -944,8 +944,12 @@ func orUnknown(s string) string {
 }
 
 // kindWordsOf names f's kind for the owner: kindWords, with a grant between
-// confidential projects saying the access is the owner's to choose.
+// confidential projects saying the access is the owner's to choose, and one to
+// a restricted account's agent tab saying that it writes too.
 func kindWordsOf(f accessFacts) string {
+	if f.Account != "" {
+		return "a grant to one agent tab of a restricted account, reading and writing"
+	}
 	if f.Kind == kindGrant && len(f.AccessChoices) > 0 {
 		return "a grant of a confidential project: read-only, or read and write as you choose"
 	}

@@ -332,6 +332,7 @@ func (s *Service) Register(mux *http.ServeMux) {
 
 	handle("GET /console/static/console.css", staticFiles.serve)
 	handle("GET /console/static/icons.svg", staticFiles.serve)
+	handle("GET /console/static/screen-access.css", staticFiles.serve)
 	handle("GET /console/static/screen-board.css", staticFiles.serve)
 	handle("GET /console/static/screen-diary.css", staticFiles.serve)
 	handle("GET /console/static/screen-families.css", staticFiles.serve)

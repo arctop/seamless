@@ -27,6 +27,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"path"
 	"slices"
 	"strings"
@@ -167,8 +168,10 @@ type grantRow struct {
 	// advisory tier's Approve there, approval.DecidedByDialog); absent for
 	// every other decision.
 	Dialog bool `json:"dialog,omitempty"`
-	// decidedBy is the grant's deciding proof, for the open list's words.
-	decidedBy string
+	// decidedBy is the grant's deciding proof, for the open list's words, and
+	// account the restricted account whose one agent tab holds it, "" for any
+	// other grant.
+	decidedBy, account string
 }
 
 // GrantsView is what the access pages need of the daemon's read grants
@@ -284,6 +287,11 @@ type accessOneData struct {
 	// the relying party's origin.
 	OnOrigin bool   `json:"-"`
 	Origin   string `json:"-"`
+	// OriginAway marks an origin this browser cannot open: a loopback one (a
+	// server reached by its IP address has no other) read from another
+	// computer or a phone, whose own localhost it would name. The page then
+	// says where the passkeys work and offers the terminal, never the link.
+	OriginAway bool `json:"-"`
 	// PasskeyReady says a passkey can approve the pending request here
 	// (passkeys set up, an origin, one enrolled); ForWords is For as the page
 	// says it.
@@ -630,7 +638,7 @@ func (s *Service) readGrants(ctx context.Context) ([]grantRow, error) {
 		host := approval.RelayName(ctx, s.db(ctx), g.RelayID)
 		row := grantRow{ID: g.ID, Project: g.Project, From: g.FromProject, PID: g.PeerPID, GrantedAt: g.GrantedAt, ExpiresAt: g.ExpiresAt,
 			Agent: approval.AgentLabelOn("", g.PeerPID, host), Access: g.Access, Dialog: g.DecidedBy == approval.DecidedByDialog,
-			decidedBy: g.DecidedBy}
+			decidedBy: g.DecidedBy, account: g.Account}
 		if a, err := store.AccessApprovalByID(ctx, s.db(ctx), g.ApprovalID); err == nil {
 			row.Session, row.Agent = a.SessionName, approval.AgentLabelOn(a.Program, g.PeerPID, host)
 		}
@@ -762,6 +770,9 @@ func axOpenRows(leases []leaseRow, grants []grantRow, unlocks []unlockRow, creds
 				row.Confined = "writes only into " + g.From + " and " + g.Project + " from now on"
 			}
 		}
+		if g.account != "" { // one agent tab's (approval.TabLine)
+			row.Confined = "writes only into " + g.Project + " while this lasts, and nowhere after"
+		}
 		rows = append(rows, row)
 	}
 	for _, u := range unlocks {
@@ -882,6 +893,8 @@ func axKindWords(f approval.Facts) string {
 		return "a refresh of a lease it holds"
 	case f.Kind == store.AccessKindMove:
 		return "a move into a fenced project, for good"
+	case f.Account != "":
+		return "a grant to one agent tab of a restricted account, reading and writing"
 	case f.Kind == store.AccessKindGrant && len(f.AccessChoices) > 0:
 		return "a grant of a confidential project: read-only, or read and write as you choose"
 	case f.Kind == store.AccessKindGrant:
@@ -987,6 +1000,9 @@ func (s *Service) accessOne(w http.ResponseWriter, r *http.Request) {
 	if origins := s.cfg.Approvals.Origins(); len(origins) > 0 {
 		d.Origin = origins[0]
 		d.OnOrigin = containsString(origins, requestOrigin(r))
+		if u, err := url.Parse(d.Origin); err == nil {
+			d.OriginAway = loopbackAddr(u.Host) && !loopbackAddr(r.Host)
+		}
 	}
 	if status == store.ApprovalPending && s.cfg.Approvals.PasskeysOn() {
 		// The remedies' own rule (approval.Service.Ways): passkeys set up, an

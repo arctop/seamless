@@ -1,3 +1,4 @@
+{{define "styles"}}<link rel="stylesheet" href="{{static "screen-access.css"}}">{{end}}
 {{define "content"}}
 {{with .Data}}
 <div class="ax-page" data-access>
@@ -14,7 +15,7 @@
     <li class="ax-card" id="access-{{.ID}}" data-request="{{.ID}}">
       <span class="ax-avatar" aria-hidden="true">{{icon "bot"}}</span>
       <div class="ax-card-main">
-        <p class="ax-card-ask">{{if .PID}}<span class="ax-prog">{{if .Who}}{{.Who}}{{else}}a process{{end}}</span> <span class="ax-quiet">pid {{.PID}}</span>{{else if .Session}}<span class="ax-prog">{{.Session}}</span>{{else}}A session{{end}} asks to <strong>{{.Asks}}</strong> <strong>{{.Project}}</strong>{{if eq .Kind "grant"}} <span class="ax-quiet">for {{.From}}</span>{{else if eq .Kind "move"}} <span class="ax-quiet">from {{if .From}}{{.From}}{{else}}the global scope{{end}}</span>{{end}}</p>
+        <p class="ax-card-ask">{{if .PID}}<span class="ax-prog">{{if .Who}}{{.Who}}{{else}}a process{{end}}</span> <span class="ax-quiet">pid {{.PID}}</span>{{else if .Session}}<span class="ax-prog">{{.Session}}</span>{{else}}A session{{end}} asks to <strong>{{.Asks}}</strong> <strong>{{.Project}}</strong>{{if .Account}} <span class="ax-quiet">for one agent tab of account {{.Account}}</span>{{else if eq .Kind "grant"}} <span class="ax-quiet">for {{.From}}</span>{{else if eq .Kind "move"}} <span class="ax-quiet">from {{if .From}}{{.From}}{{else}}the global scope{{end}}</span>{{end}}</p>
         {{if .ReasonLine}}<p class="ax-card-reason" title="{{.Reason}}"><q>{{.ReasonLine}}</q></p>{{else}}<p class="ax-card-reason is-none">no reason given</p>{{end}}
         <p class="ax-chips">{{if .LockedChip}}<span class="badge brand">locked</span>{{end}}{{if eq .Kind "grant"}}<span class="badge quiet">grant</span>{{else if eq .Kind "refresh"}}<span class="badge quiet">refresh</span>{{else if eq .Kind "move"}}<span class="badge quiet">move</span>{{end}}{{if .Warnings}}<span class="ax-warn-chip"><span class="badge warn">{{icon "triangle-alert"}}{{len .Warnings}} warning{{if gt (len .Warnings) 1}}s{{end}}</span>{{hintFor "its warnings" .WarnText}}</span>{{end}}<span class="mono-id">{{.Short}}</span></p>
       </div>
