@@ -857,6 +857,8 @@ type DeviceAccessEnded struct {
 	Leases, Grants, Requests int64
 	// Credentials is the approver credentials removed: a phone's own.
 	Credentials int64
+	// Unlocks is the live console unlocks a phone's own key had opened.
+	Unlocks int64
 }
 
 // Total is how many permissions and requests were ended in all.

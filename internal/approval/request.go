@@ -991,6 +991,8 @@ type Proof struct {
 	// signature over TouchIDApproveMessage (ProofTouchID).
 	CredentialID string
 	Signature    []byte
+	// Phone is a paired phone's proof (ProofPhone).
+	Phone *PhoneProof
 }
 
 // Decision is one approval: the request, the duration chosen, the digest of

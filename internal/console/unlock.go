@@ -21,7 +21,8 @@ package console
 //     credential: the code only names the row, and no route lets a request
 //     move a row to another browser's cookie.
 //
-// The live leases agents hold, and every browser's unlocks, are listed on the
+// The live leases agents hold, and every browser's unlocks (and a paired
+// phone's, phone_reach.go), are listed on the
 // access page with Revoke and Lock again. Neither a revoke nor a lock-again may
 // come from an agent's socket connection or a paired device: the owner's
 // browser or the TCP key only, like a deny. Every route here is a 404 unless a
@@ -669,7 +670,8 @@ func afterAccessWrite(w http.ResponseWriter, r *http.Request, payload map[string
 	http.Redirect(w, r, dest+sep+"notice="+url.QueryEscape(notice), http.StatusSeeOther)
 }
 
-// unlockEnd locks a console unlock again: any browser's, by id.
+// unlockEnd locks a console unlock again: any browser's, or a paired phone's
+// (phone_reach.go), by id.
 func (s *Service) unlockEnd(w http.ResponseWriter, r *http.Request) {
 	if s.lockRoutesOff(w, r, unlockOffWords) || !ownerDecision(w, r) {
 		return
@@ -683,7 +685,11 @@ func (s *Service) unlockEnd(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	afterAccessWrite(w, r, map[string]any{"locked": u.ID, "project": u.Project}, u.Project+" is locked again in that browser.")
+	where := "in that browser"
+	if u.Phone {
+		where = "on " + s.phoneUnlockName(r.Context(), u)
+	}
+	afterAccessWrite(w, r, map[string]any{"locked": u.ID, "project": u.Project}, u.Project+" is locked again "+where+".")
 }
 
 // leaseRevoke ends an agent tree's lease before its expiry.

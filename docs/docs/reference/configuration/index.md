@@ -596,6 +596,7 @@ rejected until one is set - `seamlessd doctor` reports it as a warning.
 | `features.message_board` | bool | - |
 | `features.family_fences` | bool | - |
 | `features.warrants` | bool | - |
+| `features.phones` | bool | - |
 | `screening.url_allowlist` | []string | - |
 | `screening.blob_min_length` | int | `200` |
 | `screening.drift_interval` | duration | `5m` |
@@ -667,6 +668,7 @@ rejected until one is set - `seamlessd doctor` reports it as a warning.
 | `warrants.requests_per_hour` | int | `60` |
 | `warrants.default_ttl` | duration | `24h` |
 | `warrants.expiring_lead` | duration | `6h` |
+| `phones.certificates` | []string | - |
 | `board.rate_per_session` | int | `60` |
 | `board.rate_per_account` | int | `300` |
 | `board.rate_window` | duration | `10m` |

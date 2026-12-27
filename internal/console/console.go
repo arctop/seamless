@@ -34,6 +34,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/arctop/seamless/internal/approval"
 	"github.com/arctop/seamless/internal/config"
 	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/devices"
@@ -228,10 +229,13 @@ type Config struct {
 
 // Service renders the console and serves its routes.
 type Service struct {
-	cfg       Config
-	logger    *slog.Logger
-	pages     map[string]*template.Template
-	fragments map[string]*template.Template // peek-body fragments, keyed by entity
+	cfg    Config
+	logger *slog.Logger
+	// phonePause counts the bad signatures of paired phones, their decisions
+	// (phone_decide.go) and their unlocks (phone_reach.go) together.
+	phonePause *approval.PhonePause
+	pages      map[string]*template.Template
+	fragments  map[string]*template.Template // peek-body fragments, keyed by entity
 	// host names the machine this daemon runs on, for the sidebar account row.
 	// Resolved once at construction: it cannot change for the process.
 	//
@@ -306,7 +310,8 @@ func New(cfg Config) (*Service, error) {
 		hostName = normHost(name)
 	}
 	return &Service{
-		cfg: cfg, logger: logger, pages: pages, fragments: fragments,
+		phonePause: approval.NewPhonePause(nil),
+		cfg:        cfg, logger: logger, pages: pages, fragments: fragments,
 		host: host, hostName: hostName, baseLevel: baseLevel, signinPages: signinPages,
 	}, nil
 }

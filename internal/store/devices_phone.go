@@ -514,13 +514,16 @@ func livePhoneIDsTx(ctx context.Context, tx *sql.Tx) ([]string, error) {
 // A move that key approved is permanent, as every move is; the event log
 // names it.
 //
-// Two more things end with a phone, and each adds its statement here, in
-// this transaction, in the step that brings its table:
-//
-//   - step A3: the phone's push subscription (a row beside the device);
-//   - step A12: the console unlocks the phone's key opened.
+// So do the console unlocks of the phone (endPhoneUnlocksTx). One more thing
+// ends with a phone, and adds its statement here with its table: step A3, the
+// phone's push subscription (a row beside the device).
 func endPhoneAccessTx(ctx context.Context, tx *sql.Tx, id, at string) (DeviceAccessEnded, error) {
 	var ended DeviceAccessEnded
+	unlocks, err := endPhoneUnlocksTx(ctx, tx, id, at)
+	if err != nil {
+		return DeviceAccessEnded{}, err
+	}
+	ended.Unlocks = unlocks
 	for _, e := range []struct {
 		n    *int64
 		q    string
@@ -536,7 +539,7 @@ func endPhoneAccessTx(ctx context.Context, tx *sql.Tx, id, at string) (DeviceAcc
 			WHERE revoked_at IS NULL AND expires_at > ? AND decided_by IN
 				(SELECT id FROM approver_credentials WHERE kind = ? AND device_id = ?)`,
 			[]any{at, LeaseRevokedDevice, at, ApproverPhone, id}},
-		// (A3: the push subscription. A12: the console unlocks.)
+		// (A3: the push subscription.)
 		// The credential last: the statements above find the phone's
 		// approvals by it.
 		{&ended.Credentials, `DELETE FROM approver_credentials WHERE kind = ? AND device_id = ?`, []any{ApproverPhone, id}},

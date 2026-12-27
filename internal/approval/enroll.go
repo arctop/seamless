@@ -86,6 +86,9 @@ type Config struct {
 	// ForceLocked is peer_auth.force_locked: the locks the console may not
 	// change.
 	ForceLocked []string
+	// PhonesKeptOut keeps paired phones away from locked projects: no phone
+	// approves access to one or opens one (the file-only phones setting).
+	PhonesKeptOut bool
 	// Programs names the process a token names, for the anchor rule
 	// (anchor.go) and the facts' program: its executable path, else the
 	// kernel's name for it, "" when no live process of this boot is that

@@ -251,6 +251,9 @@ type unlockRow struct {
 	By          string    `json:"by"`
 	ExpiresAt   time.Time `json:"expires_at"`
 	ThisBrowser bool      `json:"this_browser"`
+	// Phone names the paired phone whose unlock it is ("" for a browser's):
+	// the row, its confirm and its notice say the phone, never a browser.
+	Phone string `json:"phone,omitempty"`
 }
 
 type accessOneData struct {
@@ -682,6 +685,12 @@ func (s *Service) accessGrants(ctx context.Context, creds map[string]store.Appro
 	}
 	urows := make([]unlockRow, 0, len(unlocks))
 	for _, u := range unlocks {
+		if u.Phone {
+			// A paired phone's unlock (phone_reach.go): named by its phone.
+			urows = append(urows, unlockRow{ID: u.ID, Project: u.Project, By: phoneUnlockBy, ExpiresAt: *u.ExpiresAt,
+				Phone: s.phoneUnlockName(ctx, u)})
+			continue
+		}
 		by := "a removed passkey"
 		switch {
 		case u.Credential == store.ConsoleUnlockByDaemon:
@@ -693,6 +702,25 @@ func (s *Service) accessGrants(ctx context.Context, creds map[string]store.Appro
 			ThisBrowser: mine != "" && u.TokenHash == mine})
 	}
 	return lrows, urows, nil
+}
+
+// phoneUnlockBy is what proved a paired phone's unlock, as an open row's sub
+// line says it.
+const phoneUnlockBy = "the phone's own key"
+
+// phoneUnlockName is how the access page names the phone whose unlock u is:
+// "the phone <name>" for the paired phone whose token hash the row carries,
+// "a paired phone" when none matches. It is asked only for a phone's row
+// (store.ConsoleUnlock.Phone), so a console that lists none reads no device.
+func (s *Service) phoneUnlockName(ctx context.Context, u store.ConsoleUnlock) string {
+	holders, err := store.PhoneUnlockHolders(ctx, s.db(ctx))
+	if err != nil {
+		s.logger.Warn("console: name a phone's unlock", "unlock", u.ID, "error", err)
+	}
+	if h, ok := holders[u.TokenHash]; ok && h.Name != "" {
+		return "the phone " + h.Name
+	}
+	return "a paired phone"
 }
 
 // What decided an approval, as the approval services record it in
@@ -776,13 +804,17 @@ func axOpenRows(leases []leaseRow, grants []grantRow, unlocks []unlockRow, creds
 		rows = append(rows, row)
 	}
 	for _, u := range unlocks {
-		who, where := "Another browser", "that browser"
-		if u.ThisBrowser {
-			who, where = "This browser", "this browser"
+		who, where := "Another browser", "in that browser"
+		switch {
+		case u.Phone != "":
+			// "the phone <name>": the row leads with it, the confirm ends on it.
+			who, where = strings.ToUpper(u.Phone[:1])+u.Phone[1:], "on "+u.Phone
+		case u.ThisBrowser:
+			who, where = "This browser", "in this browser"
 		}
 		rows = append(rows, axOpenRow{Kind: axOpenUnlock, ID: u.ID, Project: u.Project, ExpiresAt: u.ExpiresAt, Who: who, By: u.By,
 			Action: "/console/access/unlocks/" + u.ID + "/end", Button: "Lock again",
-			Confirm: "Lock " + u.Project + " again? It closes in " + where + " until it is unlocked again."})
+			Confirm: "Lock " + u.Project + " again? It closes " + where + " until it is unlocked again."})
 	}
 	slices.SortStableFunc(rows, func(a, b axOpenRow) int {
 		if c := a.ExpiresAt.Compare(b.ExpiresAt); c != 0 {
