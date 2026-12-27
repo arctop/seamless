@@ -21,7 +21,9 @@ package main
 // Everything that is not a refusal allows: an update no lock could guard, the
 // feature off on the server, no lock declared, and every failure to find out
 // (the daemon down, a checkout it cannot name). A broken checker must never
-// wedge git, so those warn on stderr and exit 0.
+// wedge git, so those warn on stderr and exit 0. A line of the hook's that does
+// not read is said too, with exit 1, on which the hook script warns and allows:
+// the lines that do read are checked first, and a refusal of one stands.
 //
 // The fast path decides without the daemon which updates could move a guarded
 // ref (lcCandidate); a transaction with none, such as a commit on a detached
@@ -82,9 +84,9 @@ arguments after --. It exits 77 to refuse an update that moves a ref one of
 this repository's locks guards, unless this caller may move it: an agent
 session only while it holds the lock, an agent bound to no live session
 (Claude Code's or Codex's environment, with no session) never, any other
-caller unless another session holds it. Every other outcome exits 0, a failure
-to reach the daemon with a warning. See the coordinate-agents guide for the
-hook scripts.`
+caller unless another session holds it. A line it cannot read exits 1, once
+the others are checked. Every other outcome exits 0, a failure to reach the
+daemon with a warning. See the coordinate-agents guide for the hook scripts.`
 
 type lockCheckOpts struct {
 	hook *string
@@ -139,12 +141,12 @@ func runLockCheck(ctx context.Context, e *env, o *lockCheckOpts, pos []string) e
 	if hook == lcHookRefTx && len(pos) > 0 && pos[0] != lcPrepared {
 		return nil // only "prepared" checks; stdin is left unread
 	}
-	updates, err := lcReadUpdates(e.stdin, hook)
-	if err != nil {
-		return err
-	}
+	// What does not read is reported last: a refusal of a line that does read
+	// comes first, since only a refusal's exit code stops git.
+	updates, unread := lcReadUpdates(e.stdin, hook)
 	dir := *o.cwd
 	if dir == "" {
+		var err error
 		if dir, err = os.Getwd(); err != nil {
 			return err
 		}
@@ -155,36 +157,86 @@ func runLockCheck(ctx context.Context, e *env, o *lockCheckOpts, pos []string) e
 		candidates = lcExempt(candidates, updates)
 	}
 	if len(candidates) == 0 {
-		return nil
+		return unread
 	}
 	remote := ""
 	if hook == lcHookPrePush && len(pos) > 0 {
 		remote = pos[0]
 	}
-	return lcCheck(ctx, e, hook, remote, dir, candidates)
+	if err := lcCheck(ctx, e, hook, remote, dir, candidates); err != nil {
+		return err
+	}
+	return unread
 }
 
-// lcReadUpdates parses the hook's stdin. reference-transaction sends
-// "<old> <new> <ref>" lines; pre-push sends "<local ref> <local oid> <remote
-// ref> <remote oid>", whose remote ref is the one a push moves, from the
-// remote oid to the local one. A line of another shape is skipped.
+// lcReadUpdates parses the hook's stdin, one ref update a line (lcReadUpdate).
+// An empty line is none. The error names the first line that does not read, or
+// says why stdin did not; the updates of every line that does are returned
+// beside it.
 func lcReadUpdates(r io.Reader, hook string) ([]lcUpdate, error) {
 	var out []lcUpdate
+	var unread error
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 0, 64<<10), 1<<20)
 	for sc.Scan() {
-		f := strings.Fields(sc.Text())
-		switch {
-		case hook == lcHookRefTx && len(f) == 3:
-			out = append(out, lcUpdate{ref: f[2], old: f[0], new: f[1]})
-		case hook == lcHookPrePush && len(f) == 4:
-			out = append(out, lcUpdate{ref: f[2], old: f[3], new: f[1]})
+		line := sc.Text()
+		if line == "" {
+			continue
 		}
+		u, ok := lcReadUpdate(hook, line)
+		if !ok {
+			if unread == nil {
+				unread = fmt.Errorf("the %s hook's line %.200q does not read as git writes one, so it was not checked", hook, line)
+			}
+			continue
+		}
+		out = append(out, u)
 	}
 	if err := sc.Err(); err != nil {
-		return nil, fmt.Errorf("read the %s hook's ref updates: %w", hook, err)
+		return out, fmt.Errorf("read the %s hook's ref updates: %w", hook, err)
 	}
-	return out, nil
+	return out, unread
+}
+
+// lcReadUpdate reads one line. reference-transaction sends "<old> <new> <ref>";
+// pre-push sends "<local ref> <local oid> <remote ref> <remote oid>", whose
+// remote ref is the one a push moves, from the remote oid to the local one.
+// One space stands between two parts. No ref name holds a space, but it may
+// hold white space of another kind, so nothing else separates them.
+//
+// The local ref of a push is what the person typed (HEAD^{/a bug}), so it may
+// hold anything, the look of a whole line included: that line is read from its
+// end, and what stands before the last three parts is never looked at.
+func lcReadUpdate(hook, line string) (lcUpdate, bool) {
+	if hook == lcHookRefTx {
+		f := strings.Split(line, " ")
+		if len(f) != 3 || slices.Contains(f, "") {
+			return lcUpdate{}, false
+		}
+		return lcUpdate{ref: f[2], old: f[0], new: f[1]}, true
+	}
+	rest, remoteOID, _ := lcCutLast(line)
+	rest, remoteRef, _ := lcCutLast(rest)
+	_, localOID, ok := lcCutLast(rest)
+	if !ok || remoteRef == "" || !lcOID(localOID) || !lcOID(remoteOID) {
+		return lcUpdate{}, false
+	}
+	return lcUpdate{ref: remoteRef, old: remoteOID, new: localOID}, true
+}
+
+// lcCutLast cuts line at its last space; ok is false when it holds none.
+func lcCutLast(line string) (before, after string, ok bool) {
+	i := strings.LastIndexByte(line, ' ')
+	if i < 0 {
+		return "", line, false
+	}
+	return line[:i], line[i+1:], true
+}
+
+// lcOID reports whether s is written as an object name: 40 or 64 lowercase hex
+// digits (SHA-1, SHA-256), all zeros included.
+func lcOID(s string) bool {
+	return (len(s) == 40 || len(s) == 64) && strings.Trim(s, "0123456789abcdef") == ""
 }
 
 // lcIgnoredRefs are the namespaces under refs/ no lock is checked in: refs a

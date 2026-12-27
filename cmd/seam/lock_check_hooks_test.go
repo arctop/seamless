@@ -376,6 +376,9 @@ func TestLockCheckHooks_EndToEnd(t *testing.T) {
 		code, out = h.git(t, main, "push", "origin", "topic:main")
 		lcRequireRefused(t, code, out)
 		require.Contains(t, out, "this push moves refs/heads/main on origin")
+		code, out = h.git(t, main, "push", "origin", "topic^{/topic work}:refs/heads/main")
+		lcRequireRefused(t, code, out)
+		require.Contains(t, out, "this push moves refs/heads/main on origin", "a commit named in words")
 		require.Equal(t, mainAt, h.rev(t, filepath.Join(h.base, "remotes", "example-app.git"), "refs/heads/main"))
 
 		code, out = h.git(t, main, "pack-refs", "--all")

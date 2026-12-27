@@ -645,6 +645,8 @@ lets the update through, so a broken check never wedges git:</p>
 prints a warning;</li>
 <li>with the daemon down, or silent for 10 seconds, <code>seam lock check</code> prints a
 warning and exits 0;</li>
+<li>with a line from git that it cannot read, <code>seam lock check</code> checks the
+others, names that one and exits 1, and the hook prints a warning;</li>
 <li>with repo locks turned off in the server, or no lock declared for the
 repository, it exits 0 and prints nothing.</li>
 </ul>
