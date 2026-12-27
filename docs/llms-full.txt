@@ -2393,6 +2393,24 @@ bumps) filtered out. Each heading links the release's downloads and checksums.
 Install with one command ([quickstart](/quickstart/)), or update an existing
 install in place with `seamlessd update`.
 
+## v0.14.4 {#v0-14-4}
+
+Released 2026-12-27 - [downloads and notes](https://github.com/arctop/seamless/releases/tag/v0.14.4)
+
+### Features
+
+- feat(cli): a wait that cannot hear its session says so
+- feat(cli): seam task show, whole ids from task add, and bodies from a file
+- feat(mcp): a call that repeats the last one is counted, not logged
+
+### Fixes
+
+- fix(hooks): a hook records every project whose text it shows
+- fix(hooks): a refusal that could not be recorded still shows its rule
+- fix(mcp): a count of repeated calls is written though nobody calls again
+- fix(store): long reads have connections of their own, apart from the hooks'
+- fix(hooks): a hook no longer waits behind the store's writer for what it only keeps
+
 ## v0.14.3 {#v0-14-3}
 
 Released 2026-12-27 - [downloads and notes](https://github.com/arctop/seamless/releases/tag/v0.14.3)
