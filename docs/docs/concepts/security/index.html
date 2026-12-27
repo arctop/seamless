@@ -357,7 +357,8 @@ GitHub, and so do its updates.</p>
 (<a href="#push">below</a>): Google's, or the UnifiedPush server you chose. Your server
 sends it a wake when something begins to wait on you: encrypted for that
 phone, always of one length, with no project, title or agent in it. With no
-phone registered, nothing is sent.</p>
+phone registered, nothing is sent, and the first version of the phone app
+registers for none.</p>
 </li>
 </ul>
 <p>The console adds nothing to this list. The daemon serves it whole: its pages,
@@ -381,6 +382,9 @@ The release after enforces the whole policy. If your browser's console shows
 a Content-Security-Policy report on a Seamless page, with no browser extension
 at work on it, that is a bug worth <a href="#report">reporting</a>.</p>
 <h3 id="push">What a push gives away</h3>
+<p>The first version of the phone app uses no push: it looks at your server
+<a href="../../guides/your-phone/#notifications">every 15 minutes</a> instead. This is what holds
+for a phone that registers for one.</p>
 <p>A push only wakes the phone. It says that something of one kind (an access
 request, a gate) began to wait, and when the push was sent; the phone then asks
 your server.</p>

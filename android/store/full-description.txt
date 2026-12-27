@@ -9,7 +9,7 @@ WHAT YOU CAN DO
 - Decide it with your fingerprint, one decision at a time. Say no the same way.
 - Open a locked project for a while, with your fingerprint. The app stores nothing of it.
 - Look at your boards, plans and tasks, and at what happened on a day.
-- Be told that something waits. The notification does not say what, and nothing can be decided from it.
+- Be told that something waits. The app looks about every 15 minutes, and Android can make that later. The notification does not say what waits, and nothing can be decided from it.
 
 HOW IT KEEPS THINGS YOURS
 - Pairing takes your phone and one command at your server's computer. No link and no message can pair a phone.

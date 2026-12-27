@@ -31,11 +31,12 @@ definition more strictly:
 | App activity | Which decision was made goes to the owner's server, signed: that is what the app is for | Collected: "Other user-generated content", app functionality, required |
 | Web browsing | None. Warrants open in the phone's own browser, on the owner's server | Not collected |
 | App info and performance | No crash reports, no diagnostics. The app's version goes to the owner's server at pairing | Not collected |
-| Device or other ids | No advertising id. For wake-ups, an address made for this app goes to the owner's server | Collected: "Device or other IDs", app functionality, optional |
+| Device or other ids | No advertising id, and no address of a push service | Not collected |
 
-**Answer it again when notifications are in the app.** Google push then learns that this phone was woken, and when, but
-not what waits: the wake-up is encrypted for the phone and holds a kind, an id and a time. The app asks Google Play
-services for the address to be woken at. Whether that makes it "collected" or "shared" is Google's to define
+**Answer it again when push is in the app** (phase 2; the first version has none). An address made for this app then goes
+to the owner's server: "Device or other IDs", app functionality, optional. Google push learns that this phone was woken,
+and when, but not what waits: the wake-up is encrypted for the phone and holds a kind, an id and a time. The app asks
+Google Play services for the address to be woken at. Whether that makes it "collected" or "shared" is Google's to define
 **(check)**.
 
 **2. Is all of the user data encrypted in transit? Yes.** Cleartext is off for the whole app (`usesCleartextTraffic`,
@@ -78,7 +79,7 @@ first version is expected to add, with the words for them, once the code that ne
 | `android.permission.HIDE_OVERLAY_WINDOWS` | Keeps other apps' windows off its screens (Android 12 and later). Nobody is asked |
 | `android.permission.CAMERA` | Scans the pairing code on the server's screen. Asked for at that moment |
 | `android.permission.POST_NOTIFICATIONS` | Says that something waits. Asked for when the owner turns it on |
-| `android.permission.ACCESS_NETWORK_STATE` | Android wants it of a job that runs on a network only: the look every 15 minutes, for a phone no push service wakes |
+| `android.permission.ACCESS_NETWORK_STATE` | Android wants it of a job that runs on a network only: the look every 15 minutes |
 
 None of these needs a declaration of its own in the console **(check)**.
 
@@ -96,13 +97,16 @@ A page on the project's site, in these words, with a date and a way to write to 
 > and your settings. It keeps nothing of what it shows from a locked project. None of this is in the phone's backups.
 > Unpairing or removing the app deletes it.
 >
-> If you turn notifications on, your server wakes the phone through Google's push service, or through another push
-> service you chose. That service learns that your phone was woken, when, and by which server. It cannot read the
-> wake-up, which says only that something waits, of what kind, its number and the time.
+> If you turn notifications on, the app asks your server about every 15 minutes whether something waits. Nobody else is
+> asked or told.
 >
 > The app shows no ads and has no analytics and no crash reports. The camera is used to scan the pairing code, and no
 > picture is kept.
 >
 > If you installed the app from Google Play, Google knows that you did, under its own policy.
 
-The third paragraph goes in with the notifications, not before.
+When push is in the app, the third paragraph is replaced by this one, and not before:
+
+> If you turn notifications on, your server wakes the phone through Google's push service, or through another push
+> service you chose. That service learns that your phone was woken, when, and by which server. It cannot read the
+> wake-up, which says only that something waits, of what kind, its number and the time.

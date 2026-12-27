@@ -572,8 +572,12 @@ The keys of the `phones:` block are read from the file alone:
 - `push_contact` is what every push tells the push service of you, a `mailto:`
   or `https:` address. Empty, the default, tells it nothing.
 
-All of it is new after v0.13.1; releases before it refuse config keys they do
-not know, so the example file leaves them commented out.
+The first version of the phone app
+[registers for no push](/guides/your-phone/#notifications), so these last two
+change nothing yet.
+
+All of it is new after v0.14.4; that release and the ones before it refuse
+config keys they do not know, so the example file leaves them commented out.
 
 ### Feeding a security monitor {#security-monitor}
 

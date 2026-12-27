@@ -68,11 +68,11 @@ internal fun learnedWords(service: Service?): String {
 fun Notifications(demo: Boolean) {
     if (demo) {
         // The switch as it is, over nothing: no permission is asked for, and nobody is told anything.
-        var told by remember { mutableStateOf(DEMO) }
+        var told by remember { mutableStateOf(Told()) }
         NotificationPart(
             told, onOn = { told = told.copy(on = true, ready = it != null, service = it) },
             onOff = { told = told.copy(on = false, ready = false, service = null) }, onSettings = {},
-            remark = "Demo: this switch changes nothing. No permission is asked for, and no push service is told.",
+            remark = "Demo: this switch changes nothing. No permission is asked for, and no server is asked.",
         )
         return
     }
@@ -100,10 +100,6 @@ fun Notifications(demo: Boolean) {
         onSettings = { settings(context) },
     )
 }
-
-private val DEMO = Told(
-    services = listOf(Service(Service.Kind.Google, "example.google", ""), Service(Service.Kind.Distributor, "example.distributor", "Example distributor")),
-)
 
 /** Android's own page of this app's notifications. */
 private fun settings(context: Context) {

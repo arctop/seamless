@@ -25,11 +25,12 @@ has it. The rows of `device-checklist.md` are how you know.
 | See what waits, read it, decide it, say no | Home and the decision screens (B3) | D1 to D12 |
 | Open a locked project for a while; nothing stored | Unlocking (A12, B3) | L1 to L6 |
 | Boards, plans, tasks, a day | Work and the Diary (B3b) | W1 to W3 |
-| Told that something waits, without what | Notifications (B4, the other half) | N1 to N6 |
+| Told that something waits, without what | The look every 15 minutes (B4) | N1 to N6 |
 | Asks for the fingerprint when it opens, unless turned off | The app lock (B4) | A1 to A4 |
 | Out of backups, screenshots and recent apps | The manifest's rules; the screens (B1, B3) | X1 to X4 |
 | Look around in the demo | The demo mode (B3), opened from "Not paired" | R1 to R3 |
 | Anyone can check that the app is made from the source | `scripts/release/android-compare.sh` | S3 |
 
 Not said anywhere, because it is not so: that the app works without a server, that it reaches a server over the open
-internet, that Google cannot see that the phone was woken, or that a phone checks code transparency by itself.
+internet, that a notification comes at once (the first version looks every 15 minutes), or that a phone checks code
+transparency by itself.

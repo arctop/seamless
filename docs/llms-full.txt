@@ -4229,7 +4229,8 @@ Everything else is something you set up or an agent asked for:
   ([below](#push)): Google's, or the UnifiedPush server you chose. Your server
   sends it a wake when something begins to wait on you: encrypted for that
   phone, always of one length, with no project, title or agent in it. With no
-  phone registered, nothing is sent.
+  phone registered, nothing is sent, and the first version of the phone app
+  registers for none.
 
 The console adds nothing to this list. The daemon serves it whole: its pages,
 stylesheet, scripts and typefaces name no other host, and an image in text an
@@ -4255,6 +4256,10 @@ a Content-Security-Policy report on a Seamless page, with no browser extension
 at work on it, that is a bug worth [reporting](#report).
 
 ### What a push gives away {#push}
+
+The first version of the phone app uses no push: it looks at your server
+[every 15 minutes](/guides/your-phone/#notifications) instead. This is what holds
+for a phone that registers for one.
 
 A push only wakes the phone. It says that something of one kind (an access
 request, a gate) began to wait, and when the push was sent; the phone then asks
@@ -11405,8 +11410,7 @@ decision at a time.
 It is optional and off by default. A server that never turns it on has no
 address for phones, no row for them on a page, and nothing that sends to one.
 There is no Seamless account and no service in between: the phone talks to your
-server itself, over TLS. The one other party is the
-[push service](#notifications) that wakes it, once you choose one.
+server itself, over TLS.
 
 ## What the phone can and cannot do {#what-it-does}
 
@@ -11622,40 +11626,25 @@ a paired phone's valid signature is always served.
 
 ## How it learns that something waits {#notifications}
 
-When something begins to wait on you, the server can wake the phone. A wake
-**holds no content**. It says that something waits, of which kind, the number of
-an event and the time. It names no project, no title, no agent and no count. It
-is encrypted for that one phone, and every wake has the same length. Nothing is
-decided by one: a decision takes a session and your touch.
+The app asks your server what waits whenever you open it. Turn notifications on,
+on **This phone** in the app, and it also looks in the background, about every
+15 minutes. When something new waits it shows one notification, with fixed
+words: no project, no title, no agent and no count. Nothing is decided from it:
+a decision takes the app and your touch. Only your server is asked, so nobody
+else learns of it.
 
-The phone registers for one of two ways, and the server sends to nothing else:
+A look can come late. Two can lie almost half an hour apart, and Android
+stretches that to hours for a phone that lies still. After a restart of the
+phone there is none until you open the app. And the phone has to reach your
+server at that moment: on a tailnet, only while it is connected. An agent's
+request for access runs out, so one can be over before you hear of it.
 
-- **Google's push service.** It needs no setting.
-- **A [UnifiedPush](https://unifiedpush.org) server** that you chose. Any public
-  one on https works without a setting. One on your own network has to be
-  listed, because a phone could otherwise make your server dial into it:
-
-  ```yaml
-  phones:
-    push_hosts: ["push.example.lan:8443"]
-  ```
-
-The push service learns that this phone was woken, when and how often, from
-which address, and under which server key. It cannot read the wake. What it can
-do is hold one back, or send an old one again. A phone gets at most one wake in
-10 seconds, and one that could not be delivered in 15 minutes is given up.
-
-`phones.push_contact` is an address of yours (`mailto:` or `https:`) that every
-push names to the push service. It is empty by default. Set it only when your
-push service refuses a push without one.
-
-A phone that did not register is sent nothing. It learns what waits when it
-asks: whenever you open the app, and, with notifications turned on and no push
-service, about every 15 minutes in the background. Android stretches that, to
-hours for a phone that lies still, so a request can run out before you hear of
-it. You turn notifications on and off on **This phone** in the app. Doctor's
-`phones` rows say how many phones are registered, and why the newest push
-failed.
+**There is no push in the first version of the app.** The server can already
+send one, through Google's push service or a
+[UnifiedPush](https://unifiedpush.org) server, to a phone that registers for it.
+This version registers for none, so nothing is sent, and `phones.push_hosts` and
+`phones.push_contact` change nothing yet. What a push would give away is in
+[Security and privacy](/concepts/security/#push).
 
 ## What each touch signs {#what-a-touch-signs}
 
@@ -11753,7 +11742,7 @@ It works at once, whether the phone can be reached or not:
 - the locked projects it had opened close;
 - the leases and read grants that its key approved end, so an agent it let into
   a project is out again;
-- nothing wakes it any more.
+- it is told of nothing any more.
 
 Until you revoke it, whoever holds the phone can read what it reads, if they get
 past its lock and into the app. They decide nothing without your fingerprint.
@@ -24625,8 +24614,12 @@ The keys of the `phones:` block are read from the file alone:
 - `push_contact` is what every push tells the push service of you, a `mailto:`
   or `https:` address. Empty, the default, tells it nothing.
 
-All of it is new after v0.13.1; releases before it refuse config keys they do
-not know, so the example file leaves them commented out.
+The first version of the phone app
+[registers for no push](/guides/your-phone/#notifications), so these last two
+change nothing yet.
+
+All of it is new after v0.14.4; that release and the ones before it refuse
+config keys they do not know, so the example file leaves them commented out.
 
 ### Feeding a security monitor {#security-monitor}
 
@@ -25692,6 +25685,9 @@ update:
 #   # everything else. It means something only under peer_auth, where projects
 #   # are locked.
 #   keep_out_of_locked_projects: false
+#   # The first version of the phone app registers for no push, so the two keys
+#   # below change nothing yet.
+#   #
 #   # Push servers of your own that a phone may be woken through (UnifiedPush).
 #   # Any public https host on port 443 works without an entry, and Google's push
 #   # service needs none. Listed, a server may be on your own network, which a
@@ -34791,8 +34787,6 @@ restore/ Only around a restore: what it staged, and its result
 pending.json A restore staged or under way; while it exists, updates wait
 last.json The last restore's result, shown until dismissed
 {id}/ archive.tar.gz (the verified copy of the backup), new/ (the restored data, before the swap), previous/ (the data a replace set aside, until it is saved as a backup)
-push/ Only once a phone asked to be woken: 0700, in no backup
-vapid.pem The key this server names itself with to a push service, 0600
 update/ The update check's and the updater's record (release builds only)
 state.json Last check, cached release list, running daemon, automatic-update state
 update.lock The updater's lock; never delete it

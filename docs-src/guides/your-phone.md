@@ -11,8 +11,7 @@ decision at a time.
 It is optional and off by default. A server that never turns it on has no
 address for phones, no row for them on a page, and nothing that sends to one.
 There is no Seamless account and no service in between: the phone talks to your
-server itself, over TLS. The one other party is the
-[push service](#notifications) that wakes it, once you choose one.
+server itself, over TLS.
 
 ## What the phone can and cannot do {#what-it-does}
 
@@ -228,40 +227,25 @@ a paired phone's valid signature is always served.
 
 ## How it learns that something waits {#notifications}
 
-When something begins to wait on you, the server can wake the phone. A wake
-**holds no content**. It says that something waits, of which kind, the number of
-an event and the time. It names no project, no title, no agent and no count. It
-is encrypted for that one phone, and every wake has the same length. Nothing is
-decided by one: a decision takes a session and your touch.
+The app asks your server what waits whenever you open it. Turn notifications on,
+on **This phone** in the app, and it also looks in the background, about every
+15 minutes. When something new waits it shows one notification, with fixed
+words: no project, no title, no agent and no count. Nothing is decided from it:
+a decision takes the app and your touch. Only your server is asked, so nobody
+else learns of it.
 
-The phone registers for one of two ways, and the server sends to nothing else:
+A look can come late. Two can lie almost half an hour apart, and Android
+stretches that to hours for a phone that lies still. After a restart of the
+phone there is none until you open the app. And the phone has to reach your
+server at that moment: on a tailnet, only while it is connected. An agent's
+request for access runs out, so one can be over before you hear of it.
 
-- **Google's push service.** It needs no setting.
-- **A [UnifiedPush](https://unifiedpush.org) server** that you chose. Any public
-  one on https works without a setting. One on your own network has to be
-  listed, because a phone could otherwise make your server dial into it:
-
-  ```yaml
-  phones:
-    push_hosts: ["push.example.lan:8443"]
-  ```
-
-The push service learns that this phone was woken, when and how often, from
-which address, and under which server key. It cannot read the wake. What it can
-do is hold one back, or send an old one again. A phone gets at most one wake in
-10 seconds, and one that could not be delivered in 15 minutes is given up.
-
-`phones.push_contact` is an address of yours (`mailto:` or `https:`) that every
-push names to the push service. It is empty by default. Set it only when your
-push service refuses a push without one.
-
-A phone that did not register is sent nothing. It learns what waits when it
-asks: whenever you open the app, and, with notifications turned on and no push
-service, about every 15 minutes in the background. Android stretches that, to
-hours for a phone that lies still, so a request can run out before you hear of
-it. You turn notifications on and off on **This phone** in the app. Doctor's
-`phones` rows say how many phones are registered, and why the newest push
-failed.
+**There is no push in the first version of the app.** The server can already
+send one, through Google's push service or a
+[UnifiedPush](https://unifiedpush.org) server, to a phone that registers for it.
+This version registers for none, so nothing is sent, and `phones.push_hosts` and
+`phones.push_contact` change nothing yet. What a push would give away is in
+[Security and privacy](/concepts/security/#push).
 
 ## What each touch signs {#what-a-touch-signs}
 
@@ -359,7 +343,7 @@ It works at once, whether the phone can be reached or not:
 - the locked projects it had opened close;
 - the leases and read grants that its key approved end, so an agent it let into
   a project is out again;
-- nothing wakes it any more.
+- it is told of nothing any more.
 
 Until you revoke it, whoever holds the phone can read what it reads, if they get
 past its lock and into the app. They decide nothing without your fingerprint.
