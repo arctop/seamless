@@ -1,0 +1,65 @@
+{
+  "about": "The entries of the proposals review: bytes is what a phone draws one from, hash its sum, which the entries member of bind is made of.",
+  "cases": [
+    {
+      "name": "proposal-merge",
+      "bytes": "eyJjcmVhdGVkIjoiMjAyNi0xMi0yNlQwMDoyMDowMFoiLCJpZCI6IjAxTUEwMDAwMDAwMDAwMDAwMDAwMDAwMzMxIiwia2luZCI6Im1lcmdlIiwicGF5bG9hZCI6eyJkcm9wIjp7ImlkIjoiMDFNQTAwMDAwMDAwMDAwMDAwMDAwMDAzNTIiLCJuYW1lIjoiZGVwbG95LWZyZWV6ZS1vbGQifSwia2VlcCI6eyJpZCI6IjAxTUEwMDAwMDAwMDAwMDAwMDAwMDAwMzUxIiwibmFtZSI6ImRlcGxveS1mcmVlemUifSwia2V5IjoibWVyZ2U6YTpiIiwib3V0c2lkZV90ZXh0Ijp0cnVlLCJzaW1pbGFyaXR5IjowLjkzfSwidiI6MX0",
+      "hash": "sha256:d2bdabdaa3bc8a2979bc3b1c2d6aca78d8f4d5c4e77de334a206df204645980d",
+      "reads": {
+        "created": "2026-12-26T00:20:00Z",
+        "id": "01MA0000000000000000000331",
+        "kind": "merge",
+        "payload": {
+          "drop": {
+            "id": "01MA0000000000000000000352",
+            "name": "deploy-freeze-old"
+          },
+          "keep": {
+            "id": "01MA0000000000000000000351",
+            "name": "deploy-freeze"
+          },
+          "key": "merge:a:b",
+          "outside_text": true,
+          "similarity": 0.93
+        },
+        "v": 1
+      }
+    },
+    {
+      "name": "proposal-archive",
+      "bytes": "eyJjcmVhdGVkIjoiMjAyNi0xMi0yNlQwMDoyMTowMFoiLCJpZCI6IjAxTUEwMDAwMDAwMDAwMDAwMDAwMDAwMzMyIiwia2luZCI6ImFyY2hpdmUiLCJwYXlsb2FkIjp7ImRheXNfaWRsZSI6MTIwLCJpZCI6IjAxTUEwMDAwMDAwMDAwMDAwMDAwMDAwMzUzIiwia2V5IjoiYXJjaGl2ZTpjIiwibmFtZSI6Im9sZC1ob3N0IiwicmVhc29uIjoicXVvdGUgXCIgYmFja3NsYXNoIFxcIHNsYXNoIC8gPGI-Jlx0XG5cdTAwMDFcdTAwMWZ_IMOpIGXMgSDigqwg8J-YgCDigKjigK5lZGlzcHXigKwuIn0sInYiOjF9",
+      "hash": "sha256:7eb5a238b70c8837cae43724d0c1f3dd2a58062e92292503e093d166a5ffae72",
+      "reads": {
+        "created": "2026-12-26T00:21:00Z",
+        "id": "01MA0000000000000000000332",
+        "kind": "archive",
+        "payload": {
+          "days_idle": 120,
+          "id": "01MA0000000000000000000353",
+          "key": "archive:c",
+          "name": "old-host",
+          "reason": "quote \" backslash \\ slash / <b>&\t\n\u0001\u001f\u007f \u00e9 e\u0301 \u20ac \ud83d\ude00 \u2028\u202eedispu\u202c."
+        },
+        "v": 1
+      }
+    },
+    {
+      "name": "proposal-stale-task",
+      "bytes": "eyJjcmVhdGVkIjoiMjAyNi0xMi0yNlQwMDoyMjowMFoiLCJpZCI6IjAxTUEwMDAwMDAwMDAwMDAwMDAwMDAwMzMzIiwia2luZCI6InN0YWxlX3Rhc2siLCJwYXlsb2FkIjp7ImJ5IjpudWxsLCJjb21taXRzIjpbXSwia2V5Ijoic3RhbGU6ZCIsInRhc2siOiIwMU1BMDAwMDAwMDAwMDAwMDAwMDAwMDM1NCIsInRpdGxlIjoiVHJ5IHRoZSBuZXcgY2FjaGUifSwidiI6MX0",
+      "hash": "sha256:f1b0d6c1333af3d6f7b3a5bcd15ef73cd7259e7f0039442b25913421dc4617b9",
+      "reads": {
+        "created": "2026-12-26T00:22:00Z",
+        "id": "01MA0000000000000000000333",
+        "kind": "stale_task",
+        "payload": {
+          "by": null,
+          "commits": [],
+          "key": "stale:d",
+          "task": "01MA0000000000000000000354",
+          "title": "Try the new cache"
+        },
+        "v": 1
+      }
+    }
+  ]
+}

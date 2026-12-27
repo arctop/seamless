@@ -538,3 +538,45 @@ func TestPackage_URLFreeAndNoSurface(t *testing.T) {
 		require.NotContains(t, string(src), "https://", name)
 	}
 }
+
+// A move opens the project to read and write, and its row's access column
+// says nothing: no line says that it asks to read alone.
+func TestItems_AMoveNamesNoAccess(t *testing.T) {
+	rw := nmRows()
+	for i := range rw.access {
+		rw.access[i].Kind, rw.access[i].RequestedAccess = store.AccessKindMove, store.GrantAccessRead
+	}
+	require.NotEmpty(t, rw.access)
+	seen := 0
+	for _, it := range nmItems(t, rw, Tier{}, nmNow) {
+		if it.Kind != Access {
+			continue
+		}
+		seen++
+		require.Equal(t, store.AccessKindMove, it.Value("request"))
+		for _, f := range it.Evidence {
+			require.NotEqual(t, "access", f.Name, "a move's item said %q", f.Value)
+		}
+	}
+	require.Equal(t, len(rw.access), seen)
+}
+
+// A question of hidden characters alone is still a question: the item says
+// that something was dropped, and carries the digest of what was written.
+func TestItems_AQuestionOfHiddenCharactersIsStillOne(t *testing.T) {
+	const hidden = "\u200b\u202e"
+	rw := nmRows()
+	rw.gates[0].Gate.Decision = hidden
+	id := ItemID(Gates, rw.gates[0].ID)
+	for _, it := range nmItems(t, rw, Tier{}, nmNow) {
+		if it.ID != id {
+			continue
+		}
+		require.NotNil(t, it.Question)
+		require.Empty(t, it.Question.Value)
+		require.True(t, it.Question.Altered)
+		require.Equal(t, Sum(hidden), it.Question.Sum)
+		return
+	}
+	t.Fatal("no item for the gate")
+}

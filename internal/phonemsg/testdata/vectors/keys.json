@@ -1,0 +1,20 @@
+{
+  "about": "The two keys the vectors are signed with, their fingerprints as both ends show them, and a certificate's leaf.",
+  "warning": "Test keys. Both private keys are printed in public documents and protect nothing: never use one outside a test.",
+  "transport": {
+    "source": "RFC 7515, appendix A.3",
+    "private_key": "jpsQnnGQmL-YBIffH1136cspYG6-0iY7X1fCE9-E9LI",
+    "public_key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEf83OJ3D2xF1Bg8vub9tLe1gHMzV76e8Tus9uPHvRVEXH8UTNG72bfocs3-257rn0s2ldbqkLJK2KRiMohYjlrQ",
+    "fingerprint": "5F8V-P324-N2BW-62KT"
+  },
+  "approver": {
+    "source": "RFC 6979, appendix A.2.5",
+    "private_key": "ya-p2EW6dRZrXCFXZ7HWk05Qw9s26JsSe4piKxIPZyE",
+    "public_key": "BGD-1LolWp0xyWHrdMY1bWjASbiSO2H6bOZpYi5g8p-2eQP-EAi4vJmkGunpVii8ZPLxsgwtfp9Rd6PClNRGIpk",
+    "fingerprint": "P65R-DKGK-H7J6-VT3T"
+  },
+  "certificate": {
+    "der": "dGhlc2UgYnl0ZXMgc3RhbmQgZm9yIGEgY2VydGlmaWNhdGUncyBERVIgZm9ybQ",
+    "leaf": "19a4ecb19fa90784d39f6b34fa47a63cab373b3ccab8169855e4fcb6017e5aad"
+  }
+}

@@ -136,6 +136,15 @@ type Decision struct {
 	Also string `json:"also,omitempty"`
 	// Takes names what the owner chooses or writes with the decision.
 	Takes []string `json:"takes,omitempty"`
+
+	// Phone says what a paired phone does with the decision: PhoneSigns or
+	// PhonePage (phone.go). Params and Bind are the members its signed message
+	// names beside the item, in the message's order. The three are no part of
+	// the hashed form or of the item's JSON: hash version 1 is what it was, and
+	// a phone goes by its own copy of the table, never by an answer's.
+	Phone  string   `json:"-"`
+	Params []string `json:"-"`
+	Bind   []string `json:"-"`
 }
 
 // AccessLock is an access request a locked project raised; every other
@@ -144,12 +153,23 @@ type Decision struct {
 const accessLock = "lock"
 
 // DecisionsFor is the decisions an item of kind offers and the proof each
-// takes on a daemon of tier. sub narrows a kind whose proof depends on the
-// thing: an access request's own kind (lock, grant, move).
+// takes on a daemon of tier. sub narrows a kind whose decisions depend on the
+// thing: an access request's own kind (lock, grant, move), a device's kind
+// (its phone column alone).
 //
 // The table states what each route requires today; the console's tests pin
-// each row to its route.
+// each row to its route. The phone column (phone.go) is the same in every
+// tier: what a phone decides it signs, whatever proof the desk takes.
 func DecisionsFor(kind, sub string, tier Tier) []Decision {
+	out := decisionsFor(kind, sub, tier)
+	for i := range out {
+		row := phoneRow(kind, sub, out[i].Name)
+		out[i].Phone, out[i].Params, out[i].Bind = row.Phone, row.Params, row.Bind
+	}
+	return out
+}
+
+func decisionsFor(kind, sub string, tier Tier) []Decision {
 	hands := func(names ...string) []Decision {
 		out := make([]Decision, 0, len(names))
 		for _, n := range names {
@@ -421,13 +441,31 @@ const hashVersion = 1
 // A gate's clearing is enforced already, by the mark the item carries.
 func (it *Item) Seal() error {
 	it.Hash = ""
+	b, err := it.Sealed()
+	if err != nil {
+		return err
+	}
+	it.Hash = hashOf(b)
+	return nil
+}
+
+// Sealed is exactly the bytes Seal hashes: the item in canonical form. A
+// paired phone is handed them, hashes them itself and draws what it signs
+// from them alone, so nothing the item shows beside them (Detail, a
+// decision's phone column) is anything a signature vouches for. An item that
+// cannot be put in canonical form has no such bytes, as it has no Hash.
+func (it Item) Sealed() ([]byte, error) {
 	b, err := jcs.Encode(it.canonical())
 	if err != nil {
-		return fmt.Errorf("needs: seal %s: %w", it.ID, err)
+		return nil, fmt.Errorf("needs: seal %s: %w", it.ID, err)
 	}
+	return b, nil
+}
+
+// hashOf is a content hash over canonical bytes, "sha256:<hex>".
+func hashOf(b []byte) string {
 	sum := sha256.Sum256(b)
-	it.Hash = "sha256:" + hex.EncodeToString(sum[:])
-	return nil
+	return "sha256:" + hex.EncodeToString(sum[:])
 }
 
 func (it Item) canonical() map[string]any {
