@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/arctop/seamless/internal/core"
+	"github.com/arctop/seamless/internal/events"
 	"github.com/arctop/seamless/internal/features"
 	"github.com/arctop/seamless/internal/markdown"
 	"github.com/arctop/seamless/internal/store"
@@ -627,14 +628,12 @@ func (s *Service) sessionDetail(w http.ResponseWriter, r *http.Request) {
 
 	var timeline []eventRow
 	var interactions []interactionRow
-	byKind := map[string]int{}
-	toolCalls, reads, writes := 0, 0, 0
+	var tally events.SessionTally // every event's, whatever the timeline holds
 	injected := map[string]struct{}{}
 	var given []string // injected's ids, in the order they reached it
 	briefing := ""     // the event that carried the first of them
 	readItems := map[string]struct{}{}
 	var evs []core.Event
-	total := 0
 
 	if s.cfg.Events != nil {
 		elog := s.eventLog(ctx)
@@ -649,21 +648,20 @@ func (s *Service) sessionDetail(w http.ResponseWriter, r *http.Request) {
 			s.serverError(w, r, eerr)
 			return
 		}
-		total = len(evs)
-		if total >= sessionTimelineCap {
-			if total, eerr = elog.CountBySession(ctx, id); eerr != nil {
+		if len(evs) >= sessionTimelineCap {
+			if tally, eerr = elog.TallyBySession(ctx, id); eerr != nil {
 				s.serverError(w, r, eerr)
 				return
+			}
+		} else {
+			for _, e := range evs {
+				tally.Add(e)
 			}
 		}
 		for _, e := range evs {
 			timeline = append(timeline, toEventRow(e))
-			byKind[string(e.Kind)]++
 			switch e.Kind {
-			case core.EventToolCall:
-				toolCalls++
 			case core.EventMemoryRead:
-				reads++
 				if e.ItemID != "" {
 					readItems[e.ItemID] = struct{}{}
 				}
@@ -676,8 +674,6 @@ func (s *Service) sessionDetail(w http.ResponseWriter, r *http.Request) {
 				if e.ItemID != "" {
 					readItems[e.ItemID] = struct{}{}
 				}
-			case core.EventMemoryWritten:
-				writes++
 			case core.EventInjected:
 				if briefing == "" {
 					briefing = e.ID
@@ -720,10 +716,12 @@ func (s *Service) sessionDetail(w http.ResponseWriter, r *http.Request) {
 		Duration: sessionDuration(sess, now), Findings: sess.Findings, Timeline: timeline,
 		Interactions: interactions,
 		Strip:        buildSessionTimeline(interactions),
-		ToolCalls:    toolCalls, Reads: reads, Writes: writes,
-		Injected: len(injected), ReadBack: readBack, ByKind: sortedKinds(byKind),
-		Events: total, TimelineLatest: latest,
+		ToolCalls:    tally.ByKind[core.EventToolCall],
+		Reads:        tally.ByKind[core.EventMemoryRead], Writes: tally.ByKind[core.EventMemoryWritten],
+		Injected: len(injected), ReadBack: readBack, ByKind: sortedKinds(tally.ByKind),
+		Events: tally.Events, TimelineLatest: latest,
 	}
+	data.Failed = tally.FailedCalls
 	data.FindingsHTML = s.renderBody(ctx, sess.Findings, sess.ProjectSlug)
 	data.Flag = s.flagView(sess)
 
@@ -748,7 +746,7 @@ func (s *Service) sessionDetail(w http.ResponseWriter, r *http.Request) {
 	}
 	// What it moved and wrote, from its own events: the timeline's when it
 	// holds every one, else a read of just those kinds.
-	data.TasksMoved, data.Notes = s.sessionWork(ctx, sess.ID, evs, total > len(evs))
+	data.TasksMoved, data.Notes = s.sessionWork(ctx, sess.ID, evs, data.TimelineCapped())
 	if mems, merr := store.MemoriesForSession(ctx, s.db(ctx), sess); merr == nil {
 		for _, m := range mems {
 			data.Memories = append(data.Memories, sessMemVM{ID: m.ID, Name: m.Name, Kind: string(m.Kind)})
@@ -1020,10 +1018,10 @@ func snippet(s string, n int) string {
 }
 
 // sortedKinds returns event-kind counts as ordered pairs (descending count).
-func sortedKinds(byKind map[string]int) []kindCount {
+func sortedKinds(byKind map[core.EventKind]int) []kindCount {
 	out := make([]kindCount, 0, len(byKind))
 	for k, n := range byKind {
-		out = append(out, kindCount{Kind: k, N: n})
+		out = append(out, kindCount{Kind: string(k), N: n})
 	}
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].N != out[j].N {

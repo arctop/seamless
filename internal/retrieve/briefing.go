@@ -127,7 +127,7 @@ func (s *Service) briefingFor(ctx context.Context, project string, in BriefingIn
 	// A child project (one with a parent) sees its shared parent's active memories
 	// in-briefing too, so cross-platform knowledge kept in the parent surfaces in
 	// each child without being duplicated (the shape a project split produces).
-	extra, err := s.familyMemoryScope(ctx, project, cfg.IncludeParentMemories)
+	extra, err := parentScope(ctx, dbFamilies{s.db}, project, cfg)
 	if err != nil {
 		return "", nil, err
 	}
@@ -652,26 +652,6 @@ func (s *Service) pendingPlans(ctx context.Context, project string, maxDays int)
 	return out, nil
 }
 
-// familyMemoryScope returns the extra project slugs whose active memories should
-// be folded into project's briefing: its shared parent, when set and the
-// IncludeParentMemories knob is on (the default). It is a no-op (nil) for the
-// global scope or a project with no parent. Kept small on purpose -- a child
-// inherits its parent's shared memories, not its siblings' platform-specific
-// ones (those cross over only via siblingFindings/siblingMemories).
-func (s *Service) familyMemoryScope(ctx context.Context, project string, includeParent bool) ([]string, error) {
-	if project == "" || !includeParent {
-		return nil, nil
-	}
-	p, ok, err := store.ProjectBySlug(ctx, s.db, project)
-	if err != nil || !ok || p.ParentSlug == "" {
-		return nil, err
-	}
-	// The isolation fence applies to the parent link like every other family
-	// surface: an isolated project neither folds a parent's memories into its
-	// own scope nor lends its own to one.
-	return s.familyPeers(ctx, project, []string{p.ParentSlug})
-}
-
 // siblingFindings gathers up to limit recent findings from a project's family
 // members (see store.SiblingProjects/SiblingFindings), for the briefing's
 // "Sibling projects" section. It is a no-op for the global scope, a project
@@ -685,7 +665,7 @@ func (s *Service) siblingFindings(ctx context.Context, project string, limit int
 	if err != nil || len(siblings) == 0 {
 		return nil, err
 	}
-	siblings, err = s.familyPeers(ctx, project, siblings)
+	siblings, err = familyPeers(ctx, dbFamilies{s.db}, project, siblings)
 	if err != nil || len(siblings) == 0 {
 		return nil, err
 	}
@@ -693,34 +673,13 @@ func (s *Service) siblingFindings(ctx context.Context, project string, limit int
 }
 
 // siblingMemories gathers family members' active memories for the opt-in
-// "Sibling memories" cross-over (IncludeSiblingMemories, default off).
-// Constraints and stages are excluded -- a sibling's gates bind its own
-// sessions, not this one -- slugs already folded into the main scope (the
-// shared parent) are skipped so nothing renders twice, and the isolation fence
-// drops family members in either direction (familyPeers). The memory recency
-// filter applies here too; the item cap does not (the section already packs
-// after the own-project index, so budget drops it first).
+// "Sibling memories" cross-over (siblingScope, crossesToSiblings). The memory
+// recency filter applies here too; the item cap does not (the section already
+// packs after the own-project index, so budget drops it first).
 func (s *Service) siblingMemories(ctx context.Context, project string, already []string, cfg config.Briefing) ([]core.Memory, error) {
-	if !cfg.IncludeSiblingMemories {
-		return nil, nil
-	}
-	siblings, err := store.SiblingProjects(ctx, s.db, project)
-	if err != nil || len(siblings) == 0 {
+	fetch, err := siblingScope(ctx, dbFamilies{s.db}, project, already, cfg)
+	if err != nil || len(fetch) == 0 {
 		return nil, err
-	}
-	siblings, err = s.familyPeers(ctx, project, siblings)
-	if err != nil || len(siblings) == 0 {
-		return nil, err
-	}
-	skip := make(map[string]bool, len(already))
-	for _, slug := range already {
-		skip[slug] = true
-	}
-	fetch := make([]string, 0, len(siblings))
-	for _, slug := range siblings {
-		if !skip[slug] {
-			fetch = append(fetch, slug)
-		}
 	}
 	mems, err := store.ActiveMemoriesForProjects(ctx, s.db, fetch)
 	if err != nil {
@@ -732,7 +691,7 @@ func (s *Service) siblingMemories(ctx context.Context, project string, already [
 	}
 	var out []core.Memory
 	for _, m := range mems {
-		if m.Kind == core.KindConstraint || m.Kind == core.KindStage {
+		if !crossesToSiblings(m.Kind) {
 			continue
 		}
 		if !m.Updated.After(cutoff) {

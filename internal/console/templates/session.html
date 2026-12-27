@@ -21,7 +21,7 @@
       </div>
       <div class="session-detail-facts">
         <span>{{icon "folder-tree"}}{{if .Session.ProjectSlug}}<a href="/console/projects/{{.Session.ProjectSlug}}" data-peek>{{.Session.ProjectSlug}}</a>{{else}}global{{end}}</span>
-        <span>{{icon "timer"}}{{if .Duration}}{{if .Row.Open}}running{{else}}ran{{end}} {{.Duration}}{{else}}duration unavailable{{end}}</span>
+        <span>{{icon "timer"}}{{if .Duration}}{{if .Row.Live}}running{{else if .Row.Open}}open{{else}}ran{{end}} {{.Duration}}{{else}}duration unavailable{{end}}</span>
         <span>{{timeAs .Session.UpdatedAt (printf "last seen %s" (agoPhrase .Session.UpdatedAt))}}</span>
       </div>
       {{template "session-end" .}}
@@ -54,17 +54,17 @@
       </section>
 
       <section class="kit-sec session-part" id="session-given">
-        <header class="kit-head"><h2>What it was given</h2><p class="kit-gloss">{{if .Injected}}The knowledge that reached it; it opened {{.ReadBack}} of {{.Injected}} ({{pct .ReadBack .Injected}}%).{{else}}Knowledge that reached it from Seamless.{{end}}</p>{{if .Injected}}{{template "kit-count" .Injected}}{{end}}</header>
+        <header class="kit-head"><h2>What it was given</h2><p class="kit-gloss">{{if .Injected}}The knowledge that reached it{{if .TimelineCapped}} in the {{template "timeline-part" .}}{{end}}; it opened {{.ReadBack}} of {{.Injected}} ({{pct .ReadBack .Injected}}%).{{else}}Knowledge that reached it from Seamless.{{end}}</p>{{if .Injected}}{{template "kit-count" .Injected}}{{end}}</header>
         {{if .Given}}
         <div class="session-entity-list">
           {{range .Given}}<a id="given-{{.ID}}" href="{{.Href}}" data-peek><span{{if ne .Kind "note"}} class="mono"{{end}}>{{shownTitle .Title}}</span><small>{{if .Read}}opened &middot; {{end}}{{.Kind}}</small></a>{{end}}
         </div>
-        {{else if not .Injected}}<p class="kit-empty">Nothing reached it: no briefing, no matched memory, no recall.</p>{{end}}
+        {{else if not .Injected}}<p class="kit-empty">Nothing reached it{{if .TimelineCapped}} in the {{template "timeline-part" .}}{{end}}: no briefing, no matched memory, no recall.</p>{{end}}
         {{if or .GivenMore .Briefing}}<p class="kit-foot">{{with .GivenMore}}<span>and {{.}} more</span>{{end}}{{with .Briefing}}<a href="/console/events/{{.}}" data-peek>The first of it, as the agent got it {{icon "arrow-right"}}</a>{{end}}</p>{{end}}
       </section>
 
       <section class="kit-sec session-part" id="session-did">
-        <header class="kit-head"><h2>What it did</h2><p class="kit-gloss">{{if .Harvested}}A summary Seamless harvested at its end, then what it moved and wrote.{{else if .Findings}}Its findings, in its own words, then what it moved and wrote.{{else if .Row.Open}}Still at work: its findings come when it ends.{{else}}It left no findings; this is what it moved and wrote.{{end}}</p></header>
+        <header class="kit-head"><h2>What it did</h2><p class="kit-gloss">{{if .Harvested}}A summary Seamless harvested at its end, then what it moved and wrote.{{else if .Findings}}Its findings, in its own words, then what it moved and wrote.{{else if .Row.Live}}Still at work: its findings come when it ends.{{else if .Row.Open}}It was last heard from {{agoPhrase .Session.UpdatedAt}} and has not ended, so it has left no findings.{{else}}It left no findings; this is what it moved and wrote.{{end}}</p></header>
         {{if .Findings}}
         {{if or .Session.Account .Session.MayContain}}<p class="session-findings-by">{{with .Session.Account}}<span class="kind faint" data-account="{{.}}" title="Written by a restricted local account (peer_auth.restricted)">written by account {{.}}</span>{{end}}{{with .Session.MayContain}} <span class="kind faint" data-may-contain title="Provenance stamp: the agent that wrote this held content from these confidential or sealed projects. It names projects and approvals, never content.">{{mayContain .}}</span>{{end}}</p>{{end}}
         <div class="prose session-findings">{{.FindingsHTML}}</div>
@@ -147,7 +147,7 @@
         </div>
         {{- end}}
         {{- if .Failed}}
-        <p class="kit-note">{{.Failed}} call{{if ne .Failed 1}}s{{end}} failed{{if .TimelineCapped}}, in the events the timeline holds{{end}}: the <a href="#session-timeline">timeline</a>'s Errors filter shows {{if eq .Failed 1}}it{{else}}them{{end}}.</p>
+        <p class="kit-note">{{.Failed}} call{{if ne .Failed 1}}s{{end}} failed: the <a href="#session-timeline">timeline</a>'s Errors filter shows {{if .TimelineCapped}}those among the {{template "timeline-part" .}}{{else if eq .Failed 1}}it{{else}}them{{end}}.</p>
         {{- end}}
         {{- with .Lapsed}}
         <div class="session-work-section">
@@ -173,7 +173,7 @@
       {{if .TimelineCapped}}
       <div class="widen session-timeline-cap" role="note">
         {{icon "history"}}
-        <span>{{if .TimelineLatest}}The latest {{len .Timeline}} of {{.Events}} events.{{else}}The first {{len .Timeline}} of {{.Events}} events.{{end}}</span>
+        <span>The {{template "timeline-part" .}}.</span>
         <span class="widen-acts">{{if .TimelineLatest}}<a href="/console/sessions/{{.Session.ID}}">The first {{len .Timeline}}</a>{{else}}<a href="/console/sessions/{{.Session.ID}}?timeline=latest">The latest {{len .Timeline}}</a>{{end}}</span>
       </div>
       {{end}}

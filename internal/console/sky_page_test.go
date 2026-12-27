@@ -2,8 +2,10 @@ package console
 
 import (
 	"context"
+	"html"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -30,22 +32,39 @@ func TestSkyPage_VitalsDrillDownWithTheirWindow(t *testing.T) {
 	for _, label := range []string{"Memory reach", "Knowledge kept", "Times reached", "Sessions reached"} {
 		require.Contains(t, body, label)
 	}
-	// Reach opens the cause that can be decided, on Review's ledger. Times
+	// Reach opens Review's ledger, whose causes can be decided. Times
 	// reached and sessions reached open Retrieval's charts, the fold under
 	// it; continuity the sessions that kept nothing.
 	for _, href := range []string{
-		`<a class="ov2-vital" href="/console/gardener#lg-passed-over" title="What was passed over, on Review">`,
-		`<a class="ov2-vital" href="/console/retrieval?w=7d#retrieval-delivery-title"`,
+		`<a class="ov2-vital" href="/console/gardener#ledger" title="What kept memories from agents, on Review">`,
+		`<a class="ov2-vital" href="/console/gardener?charts=1&amp;w=7d#retrieval-delivery-title"`,
 		`<a class="ov2-vital" href="/console/sessions?w=7d&amp;retained=no"`,
-		`<a class="ov2-vital" href="/console/retrieval?w=7d" title="Sessions reached in Retrieval">`,
+		`<a class="ov2-vital" href="/console/gardener?charts=1&amp;w=7d#rv-retrieval" title="Sessions reached in Retrieval">`,
 	} {
 		require.Contains(t, body, href)
+	}
+	// Each lands on a part its page has, also with nothing passed over.
+	links := regexp.MustCompile(`<a class="ov2-vital" href="([^"#]*)#([^"]*)"`).FindAllStringSubmatch(body, -1)
+	require.Len(t, links, 3)
+	for _, m := range links {
+		require.Contains(t, getHTMLBody(t, mux, html.UnescapeString(m[1])), `id="`+m[2]+`"`, m[0])
 	}
 	// What waits, what moves and which projects are other screens'.
 	for _, gone := range []string{`class="ov2-attn`, "Work in motion", `class="ov2-live"`, `aria-label="Recent activity"`,
 		`aria-label="Recently active projects"`, `id="home-health"`} {
 		require.NotContains(t, body, gone)
 	}
+}
+
+// Below Advanced, where Review does not offer the charts, no vital links to
+// their fold.
+func TestSkyPage_NoLinkToTheChartsBelowAdvanced(t *testing.T) {
+	db, mux := newConsole(t)
+	setLevel(t, db, "standard")
+	body := getHTMLBody(t, mux, skyPath)
+	require.Contains(t, body, "Times reached")
+	require.Contains(t, body, `<a class="ov2-vital" href="/console/gardener#ledger"`)
+	require.NotContains(t, body, "charts=1")
 }
 
 // A database with nothing in it says so in words: the vitals show n/a and keep
@@ -59,7 +78,7 @@ func TestSkyPage_EmptyDatabaseDrawsNoHollowPanel(t *testing.T) {
 	require.Contains(t, body, `class="ov2-vitals"`)
 	require.Contains(t, body, "n/a")
 	require.Contains(t, body, "no session in this window, so nothing could have reached an agent")
-	require.Contains(t, body, `<a class="ov2-vital" href="/console/retrieval?w=24h"`)
+	require.Contains(t, body, `<a class="ov2-vital" href="/console/gardener?charts=1&amp;w=24h#rv-retrieval"`)
 	require.NotContains(t, body, `id="sky"`)
 	kitEmptyBlock(t, body, "memories")
 	require.Equal(t, http.StatusNotFound, getPeek(t, mux, skyPath+"?part=chart").Code, "no memory, no chart to answer")

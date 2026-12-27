@@ -38,6 +38,8 @@ type ProjectBoardRow struct {
 	ReachRate    int       `json:"reachRate"`    // Surfaced/Active rounded %, from BuildRetrievalReport; 0 when absent
 	Surfaced     int       `json:"surfaced"`     // distinct active memories surfaced >=1x in the window
 	Active       int       `json:"active"`       // active memories (reach denominator) per BuildRetrievalReport
+	// Reach is the report's whole row, for SessionScopes.Over.
+	Reach ProjectReach `json:"-"`
 	// TaskCounts is the open tasks in the queue's words (TaskCountsByProject),
 	// the Tasks page's rails counted: Blocked waits on unfinished work alone,
 	// Waiting on people (a gate, or a step an open gate holds). Its fields
@@ -203,6 +205,7 @@ func ProjectsWithCounts(ctx context.Context, db *sql.DB, window RetrievalWindow,
 		r.ReachRate = pr.ReachRate
 		r.Surfaced = pr.Surfaced
 		r.Active = pr.Active
+		r.Reach = pr
 	}
 
 	out := make([]ProjectBoardRow, 0, len(rows))

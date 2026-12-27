@@ -128,7 +128,7 @@ func (s *Server) handleGardenerApply(ctx context.Context, req mcp.CallToolReques
 		// outside text, lands text that fails a screen, or (tool-time rules on
 		// too) changes a memory that carries a refuse trigger is held, and the
 		// proposal stays pending until the owner releases it. The owner applying
-		// it on the console's Gardener screen is the other way through.
+		// it on the console's Review screen is the other way through.
 		var jd judged
 		var screened bool
 		var session string
@@ -201,7 +201,7 @@ func (s *Server) gardenerAgentsBarred(ctx context.Context) (bool, string) {
 // may not resolve proposals.
 const gardenerProposalsBarredNote = "The owner has switched agents' applying off (gardener.agents_may_apply): " +
 	"gardener_apply refuses apply, dismiss and hide. Review these and tell the owner what you would decide; " +
-	"the owner resolves them on the console's Gardener screen."
+	"the owner resolves them on the console's Review screen."
 
 // gardenerAgentsRefusal is the switch's refusal, in ownerCurationRefusal's
 // shape: who it is not open to, the rule, and what is left.

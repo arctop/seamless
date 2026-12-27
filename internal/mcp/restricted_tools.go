@@ -23,7 +23,7 @@ const (
 		"and maps repositories to them. Use project_list to see the projects it may write to."
 	restrictedGardenerPlanDesc = "Not available to this restricted account, so a call is refused: reorganizing memory is " +
 		"the owner's curation. Use gardener_proposals to review what is pending; the owner decides proposals " +
-		"on the console's Gardener screen."
+		"on the console's Review screen."
 
 	sessionUnknownSlugCreates = "an unknown slug creates that project."
 	sessionUnknownSlugRefused = "an unknown slug is refused for this restricted account."

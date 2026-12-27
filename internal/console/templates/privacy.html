@@ -80,7 +80,7 @@
   <section class="pv-band" id="pv-crossings" aria-labelledby="pv-cross-h">
     {{with .Crossings}}
     <section class="kit-sec">
-      <header class="kit-head"><h2 id="pv-cross-h">{{icon "share-2"}}What crosses projects</h2><p class="kit-gloss">{{plural .Plain "project gets" "projects get"}} {{plural .Global "global memory" "global memories"}} and nothing of another project. The rest is here.</p>{{if .Rows}}{{template "kit-count" (len .Rows)}}{{end}}</header>
+      <header class="kit-head"><h2 id="pv-cross-h">{{icon "share-2"}}What crosses projects</h2><p class="kit-gloss">{{plural .Plain "project gets" "projects get"}} {{plural .Global "global memory" "global memories"}} and nothing of another project.{{with .Sealed}} {{plural . "sealed project gets" "sealed projects get"}} nothing from outside.{{end}} The rest is here.</p>{{if .Rows}}{{template "kit-count" (len .Rows)}}{{end}}</header>
       {{if .Rows}}<ul class="kit-rows">{{range .Rows}}
         <li class="kit-row" data-crossing{{if .Warn}} data-warn{{end}}><span class="kit-chip is-{{if .Warn}}wait{{else if .Off}}quiet{{else}}plain{{end}}">{{icon .Icon}}{{if .Warn}}check{{else if .Off}}off{{else}}on{{end}}</span><div class="kit-main"><p class="kit-title">{{if .Href}}<a href="{{.Href}}">{{.Name}}</a>{{else}}{{.Name}}{{end}}</p><p class="kit-sub">{{.Text}}</p></div></li>{{end}}
       </ul>{{else}}<p class="kit-empty">{{icon "check"}}<span>Nothing does: no parent, family, standing flow or split.</span></p>{{end}}

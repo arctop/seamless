@@ -724,13 +724,18 @@ func (s *Service) planInputsOf(ctx context.Context, now time.Time) (*planInputs,
 	return in, nil
 }
 
-// projectTab is the project tab at a plan's card, "" for a plan with no
-// project workspace to open (the global scope, an unregistered slug).
+// projectTab is the project tab at a plan's card, or the tab alone with no
+// slug (a shipped plan has no card there), "" for a plan with no project
+// workspace to open (the global scope, an unregistered slug).
 func (in *planInputs) projectTab(project, slug string) string {
 	if project == "" || !in.registered[project] {
 		return ""
 	}
-	return "/console/projects/" + url.PathEscape(project) + "?tab=tasks#plan-" + slug
+	tab := "/console/projects/" + url.PathEscape(project) + "?tab=tasks"
+	if slug == "" {
+		return tab
+	}
+	return tab + "#plan-" + slug
 }
 
 // planStaleSet is the plans a pending gardener settlement names: by project
@@ -1141,7 +1146,7 @@ func (s *Service) plansBoard(ctx context.Context, q planQuery, now time.Time, wi
 	}
 	for _, e := range shipped {
 		tl := planTimelineVM{Slug: e.Slug, Project: e.Project, Title: e.Slug, Anchor: planAnchor(e.Project, e.Slug),
-			ShowProject: true, ProjectHref: in.projectTab(e.Project, e.Slug), State: planStateShipped, Return: ret,
+			ShowProject: true, ProjectHref: in.projectTab(e.Project, ""), State: planStateShipped, Return: ret,
 			LastActivity: e.activity(), Dropped: in.dropped[e.ref()]}
 		if e.Note != nil {
 			tl.withNote(*e.Note)

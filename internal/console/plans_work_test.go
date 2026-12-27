@@ -128,12 +128,36 @@ func TestWork_ShippedLensDrawsTheShippedPlansAlone(t *testing.T) {
 	require.NotContains(t, shipped, `<section class="plan-group"`)
 	require.Contains(t, shipped, `<strong>1</strong>shipped`)
 	require.Contains(t, shipped, `<input type="hidden" name="lens" value="shipped">`, "the text filter keeps the lens")
+	_, err := store.EnsureProject(t.Context(), db, "example-ops", "example-ops")
+	require.NoError(t, err)
+	shipped = getHTMLBody(t, mux, "/console/plans?lens=shipped")
+	require.Contains(t, shipped, `href="/console/projects/example-ops?tab=tasks"`)
+	require.NotContains(t, shipped, "tab=tasks#plan-landed", "the project's tab draws no card for a shipped plan")
 
 	var a, b plansData
 	getJSON(t, mux, "/console/plans?format=json", &a)
 	getJSON(t, mux, "/console/plans?format=json&lens=shipped", &b)
 	require.Equal(t, a, b, "the lens is the page's: the JSON keeps its rows and its fields")
 	require.Len(t, a.Rows, 2)
+}
+
+// The Shipped lens says that no plan has shipped only where none has: under a
+// text filter it names the filter.
+func TestWork_ShippedLensNamesTheFilterThatFoundNothing(t *testing.T) {
+	db, mux := newConsole(t)
+	none := getHTMLBody(t, mux, "/console/plans?lens=shipped")
+	require.NotContains(t, none, "No plan matching")
+	now := time.Now().UTC()
+	pvbStep(t, db, "example-ops", "landed", "the one step", now.Add(-2*time.Hour), func(k *core.Task) {
+		closed := now.Add(-time.Hour)
+		k.Status, k.ClosedAt = core.TaskDone, &closed
+	})
+	pvbStep(t, db, "example-ops", "live", "still open", now.Add(-time.Hour), nil)
+	page := getHTMLBody(t, mux, "/console/plans?lens=shipped&q=live")
+	require.Contains(t, page, "No plan matching &ldquo;live&rdquo; has shipped.")
+	require.NotContains(t, page, "has shipped yet")
+	require.Contains(t, getHTMLBody(t, mux, "/console/plans?lens=shipped&project=example-ops&q=live"),
+		"No plan matching &ldquo;live&rdquo; in example-ops has shipped.")
 }
 
 // What waits on the owner is first in every scope and lens, from the model

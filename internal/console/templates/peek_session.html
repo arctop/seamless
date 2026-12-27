@@ -23,13 +23,15 @@
 
   <section class="session-peek-outcome">
     <div class="session-peek-section-head">
-      <div><span>Session outcome</span><h3>{{if .Findings}}Findings{{else if eq .Session.Status "active"}}Work in progress{{else}}No recorded findings{{end}}</h3></div>
+      <div><span>Session outcome</span><h3>{{if .Findings}}Findings{{else if .Row.Live}}Work in progress{{else if .Row.Open}}Not ended{{else}}No recorded findings{{end}}</h3></div>
       {{if .Findings}}<span class="session-peek-signal">review first</span>{{end}}
     </div>
     {{if .Findings}}
       <div class="prose">{{.FindingsHTML}}</div>
-    {{else if eq .Session.Status "active"}}
+    {{else if .Row.Live}}
       <p class="session-peek-empty">This run is still active. Findings will appear here as the agent records or harvests them.</p>
+    {{else if .Row.Open}}
+      <p class="session-peek-empty">It was last heard from {{agoPhrase .Session.UpdatedAt}} and has not ended, so it has left no findings.</p>
     {{else}}
       <p class="session-peek-empty">The session ended without a reviewable summary.</p>
     {{end}}
@@ -37,14 +39,14 @@
 
   <section class="session-peek-metrics" aria-label="Session review metrics">
     <div class="session-peek-metric">
-      <span>Interactions</span>
-      <strong>{{len .Interactions}}</strong>
+      <span>{{if .TimelineCapped}}Events{{else}}Interactions{{end}}</span>
+      <strong>{{if .TimelineCapped}}{{.Events}}{{else}}{{len .Interactions}}{{end}}</strong>
       <small>{{.ToolCalls}} tool call{{if ne .ToolCalls 1}}s{{end}}</small>
     </div>
     <div class="session-peek-metric">
       <span>Context used</span>
       <strong>{{.Injected}}</strong>
-      <small>{{if .Injected}}{{.ReadBack}} read back &middot; {{pct .ReadBack .Injected}}%{{else}}none reached it{{end}}</small>
+      <small>{{if .Injected}}{{.ReadBack}} read back &middot; {{pct .ReadBack .Injected}}%{{else}}none reached it{{end}}{{if .TimelineCapped}}, in the {{template "timeline-part" .}}{{end}}</small>
     </div>
     <div class="session-peek-metric">
       <span>Durable output</span>

@@ -78,6 +78,24 @@ func TestContextExceptions_NoneIsOneLine(t *testing.T) {
 	require.Contains(t, list, "1 project gets 0 global memories and nothing of another project.")
 }
 
+// A sealed project's sessions get no global memory, so the line that says who
+// gets them does not count it: it said so of every project no row names.
+func TestContextExceptions_SealedProjectsGetNothing(t *testing.T) {
+	db, mux := newConsole(t)
+	ctx := context.Background()
+	for _, slug := range []string{"example-ops", "example-web", "example-client", "example-vault"} {
+		_, err := store.EnsureProject(ctx, db, slug, slug)
+		require.NoError(t, err)
+	}
+	insertRawMemory(t, db, mustID(t), "", "cc/global", time.Now().UTC())
+	require.NoError(t, store.SetProjectIsolation(ctx, db, "example-client", core.IsolationConfidential))
+	require.Contains(t, contextList(t, mux), "4 projects get 1 global memory and nothing of another project. The rest is here.")
+
+	require.NoError(t, store.SetProjectIsolation(ctx, db, "example-vault", core.IsolationSealed))
+	require.Contains(t, contextList(t, mux),
+		"3 projects get 1 global memory and nothing of another project. 1 sealed project gets nothing from outside. The rest is here.")
+}
+
 func TestContext_AllScopesShowsEffectiveBriefingTopology(t *testing.T) {
 	db, mux := newConsole(t)
 	ctx := context.Background()

@@ -1085,8 +1085,9 @@ your agents' briefings list it kind by kind. Hover it for what it counted.
   **Mark reviewed** clears it until a new report arrives.
 - **The stale line** counts the active memories with no update, injection, or
   read in `gardener.staleness_days` (90 days by default, the gardener's own
-  staleness horizon), exactly the rows the quiet-knowledge list of
-  [Retrieval's charts](#retrieval) shows, and states the horizon. When a gardener proposal already waits
+  staleness horizon), states the horizon, and opens exactly those memories:
+  the going-stale list in [Memories](#memories) (`?stale=1`), whether or not a
+  proposal waits for any of them. When a gardener proposal already waits
   for some of those memories, the line says how many. Changing the setting
   moves the line, the list and their labels together. The line reads the reach
   numbers as they stand: the daemon's upkeep brings them up to date, and so does
@@ -1897,13 +1898,19 @@ and those in locked projects, so the parts add up to the total), the plans
 moving (a plan with a step still open that moved in the last 7 days, out of
 every plan with a step open, the rest stalled), then the knowledge base and
 its reach over the **Reach window** the header picks (`?w=`): of the memories
-in projects with a session in the window, how many reached an agent. It has no
+a session in the window could have received, how many reached an agent. A
+session could have received its project's memories, the global ones, and those
+its briefing inherits: its parent's, and its siblings' where sibling memories
+are on. It has no
 target; what can be decided about it is on [Review](#gardener)'s ledger. A locked project's memories count in the knowledge base, which
 says how many, but not in the reach, which reads only what is outside locked
 projects. Reach is drawn from the Standard level up: at Basic the board has no
 reach tile, no Reach sort or window, and no reach figure on a band or a row,
 whose last figure is then its memory count. The sort and the window still
-answer by URL, and the JSON is the same at every level.
+answer by URL, and the JSON is the same at every level. In the JSON the reach
+the board draws is `Reachable`, `ReachableSurfaced` and `ReachOfReachable`;
+`Active`, `Surfaced`, `HasReach` and `ReachRate` are over every active memory
+shown, as before.
 
 Each project is one compact row: its name, with its star and badges
 (isolation, a lock, live agents, and what needs attention), a work line in the
@@ -2119,7 +2126,8 @@ claim left behind". Then the page answers five questions, in this order:
    spelled out.
 2. **What it was given**: the memories and notes that reached it, the ones it
    opened first, with how many of them it opened and a link to the first
-   event that carried them, its briefing as a rule.
+   event that carried them, its briefing as a rule. On a session longer than
+   its timeline it reads the events the timeline holds, and says so.
 3. **What it did**: its findings (rendered), the tasks it holds with their
    leases, **Tasks moved** (each task it created, claimed, released, closed or
    reopened, with those moves in order), the notes and memories it wrote, and
@@ -2129,7 +2137,9 @@ claim left behind". Then the page answers five questions, in this order:
    nothing.
 4. **What it cost**: its model tokens and their four parts, its
    [time at work](#diary-run-time) and how much of that was background
-   commands alone, its first to last sign, and its tool calls.
+   commands alone, its first to last sign, and its tool calls. The counts here
+   and in the next answer are over every event of the session, also when the
+   timeline holds a part of them.
 5. **Whether it went wrong**: the mishaps it reported when it ended (each with
    its type and its text as [Mishaps](#mishaps) reads a report, opening its
    event), the calls that failed, and the claims it left behind. When nothing
@@ -3131,7 +3141,7 @@ level.
 - **The vitals** (Standard and up) - memory reach, knowledge kept, times
   reached, sessions reached, over a window you choose (`?w=24h`, `7d`, `30d`
   or `all`). Memory reach is counted over the memories that could have reached
-  an agent, those of projects with a session in the window, and is judged
+  an agent, those a session in the window could have received, and is judged
   against no target; the others are judged against a target or the window
   before.
 - **Every memory** - the sky itself, below.
@@ -3141,8 +3151,8 @@ At Basic one plain line stands where the vitals would, for the last 24 hours:
 "45 of 147 memories reached an agent in the last 24 hours. 51 of 58 sessions got
 at least one." They are the numbers of Memory reach and Sessions reached.
 
-Each vital is a link. Memory reach lands on [Review](#gardener)'s ledger, at
-the memories that were passed over: the part of reach you can decide. Times
+Each vital is a link. Memory reach lands on [Review](#gardener)'s ledger, where
+the memories that were passed over are the part of reach you can decide. Times
 reached and sessions reached carry the window into
 [Retrieval's charts](#retrieval), whose delivery funnel is the same numbers
 over the same report, and knowledge kept lands on the Sessions list filtered
@@ -3220,8 +3230,9 @@ open on the same window (`?w=`).
 
 The fold's hero pairs the **reach ring** with what the window cost,
 **estimated tokens that reached agents**. Reach is the distinct memories that
-reached an agent over the memories that could have: those of projects with a
-session in the window, and the global ones when any project had one. A window
+reached an agent over the memories that could have: those a session in the
+window could have received, which are its own project's, the global ones (a
+sealed project's sessions get none) and the ones its briefing inherits. A window
 nobody worked in has no reach, so each window, and "All time", differ for a
 reason. Reach is judged against no target: what you can do about a low one is
 the ledger's **passed over** row. Everything follows the selectable
@@ -3273,9 +3284,8 @@ more release: every field keeps its name and its meaning (`reachRate` and
 shows. A script that reads this address should move to them; the address goes
 in the release after next.
 
-Reachable from Review's ledger, from the [Knowledge sky](#knowledge-sky)'s
-times-reached and sessions-reached vitals and from [Home](#home)'s stale line,
-at Advanced.
+Reachable from Review's ledger and from the [Knowledge sky](#knowledge-sky)'s
+times-reached and sessions-reached vitals, at Advanced.
 
 ## Review {#gardener}
 
@@ -3301,17 +3311,17 @@ is a row with a count and one decision, and the count opens the rows it counts:
 
 | Cause | What it counts | Decision |
 |---|---|---|
-| **Finished** | stages that are done or have no status: the gardener's proposals | **Archive all N**, the group's own decision |
-| **Quiet** | memories not updated, not read and not reached in `gardener.staleness_days`: the gardener's proposals | **Archive all N** |
-| **Passed over** | memories that never reached an agent, though a session started in their project (any project, for a global memory) since they were written, within the same horizon | **See why** lists them |
-| **Duplicates** | pairs the gardener would merge; **not checked** without embeddings, which is not zero | **Merge**, or **Compare** |
-| **Asked for and missing** | what agents searched for and did not find in the last 14 days, by project, with how often; and how many prompts matched no memory | **List them** |
+| **Finished** | stages the gardener suggests archiving: done, or with no status | **Archive all N**, the group's own decision |
+| **Quiet** | memories the gardener suggests archiving: not updated, not read, and they reached no agent. Every one going stale, suggested or not, is [Home](#home)'s stale line | **Archive all N** |
+| **Passed over** | memories that never reached an agent, though a session that could have received them started since they were written, within `gardener.staleness_days`: one in their project, in one that inherits its memories, or in any but a sealed project for a global memory | **See why** lists them |
+| **Duplicates** | pairs the gardener suggests merging; **not checked** without embeddings, which is not zero | **Merge**, or **Compare** |
+| **Asked for and missing** | what agents searched for and did not find in the last 14 days, by project, with how often; and how many prompts matched no memory, a number alone: [Interactions](#interactions) shows each one | **List them** |
 | **Named in mishaps** | memories a mishap report named in the last 30 days | **Review** lists them |
-| **Waiting** | the rest of what never reached an agent: no session has started in its project since it was written | nothing to do |
+| **Waiting** | the rest of what never reached an agent: no session that could have received it has started since it was written | nothing to do |
 
 A constraint or a stage passed over leads the table, because a briefing
 promises those. A cause at zero is not a row: one line at the foot names the
-causes at zero. Finished, quiet and duplicates are counted from the gardener's
+causes at zero, and apart from them those with nothing suggested. Finished, quiet and duplicates are counted from the gardener's
 own proposals, so a count is always its group's length, and the decision
 posts that group's form, with the same question first and the same one Undo.
 The other causes are computed, never proposed: they are not in the queue and
@@ -3323,8 +3333,8 @@ a secret blanked), its project, how often and by how many sessions it was
 asked, and when last. **Copy for your agent** copies a prompt that asks an
 agent to find out what was needed and write the memory.
 
-The foot of the ledger has one small figure, **Reach**: of the memories in
-projects with a session inside the staleness horizon, how many have ever
+The foot of the ledger has one small figure, **Reach**: of the memories a
+session inside the staleness horizon could have received, how many have ever
 reached an agent. It is judged against no target. At Advanced, **Retrieval
 charts** opens [the fold](#retrieval) beside it.
 
@@ -4303,7 +4313,8 @@ compromised, and where each project's knowledge may go.
   confidential or sealed project not locked yet, each linked to its lock page
   (`/console/lock/<project>`); without it the card says what locking needs.
 - **Crossings between projects** - only what differs from the rule that every
-  session gets its own project's knowledge and the global one: parents,
+  session gets its own project's knowledge and the global one (a sealed
+  project's gets its own alone, and the list says how many those are): parents,
   families, projects a session named but nobody registered, and projects whose
   memory a split moved. Each row opens its project's [Context](#context) tab.
 - **Find the fence for a project** - three yes-or-no questions that end in a

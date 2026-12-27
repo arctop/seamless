@@ -3126,21 +3126,30 @@ replaced the Retrieval screen and reach as a headline.
 - **One source a cause.** A cause a gardener pass computes (finished, quiet,
   duplicates) is counted from that pass's pending proposals, by the reason
   Review groups them under (`reviewReasonOf`): never a second predicate beside
-  the queue. Its decision submits the group's own form (`form="rd-<reason>"`),
+  the queue. Its words say it is a suggestion, and at zero it is "nothing
+  suggested": the memories going stale are Home's line, which opens the
+  Library's going-stale list. Its decision submits the group's own form (`form="rd-<reason>"`),
   so it names the rows shown and keeps the group's confirm and its one Undo.
 - **A computed cause has one reader in `internal/store`**: one statement,
   windowed over an index (`idx_sessions_project`, `idx_events_kind`), whatever
   the number of memories, with its query plan pinned by
-  `TestLedgerCauses_QueryPlans`. The head is four statements; what is dearer
+  `TestLedgerCauses_QueryPlans`. The head is four statements, after the three
+  that read the flows below; what is dearer
   (a cause's rows, Retrieval's charts) is read only when the address asks
   (`?cause=`, `?charts=1`), and `ledgerQS` carries that through the rail.
 - **Not checked is not zero.** A cause no pass looks for (duplicates without
   embeddings) says so. A cause at zero is one line at the foot, not a row.
 - **The words of a search are data**: bounded and with secrets blanked
   (`ledgerQuery`) before they are shown or put in a prompt.
+- **Whose session could have received a memory is the briefing's rule**, and is
+  written once (`internal/retrieve/flows.go`): the parent, the siblings, the
+  global scope, each through the isolation fence and the briefing knobs. The
+  assembler asks it about one project; reach, passed over and waiting ask it
+  about all at once (`retrieve.MemoryFlows`, over one `store.FamilyMap`), and
+  the store's readers take the answer (`store.MemoryFlows`).
 - **Reach has no target** (`ledger_reach.go`). It is a share of the memories
-  that could have reached an agent, those of projects with a session in the
-  window (`store.ReachOver`), and every reach figure leads to the ledger. A
+  that could have reached an agent, those a session in the window could have
+  received (`store.ReachOver`), and every reach figure leads to the ledger. A
   new judged number names its next step or carries no judgment.
 
 ### Console stylesheets

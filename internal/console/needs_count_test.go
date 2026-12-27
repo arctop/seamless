@@ -512,7 +512,7 @@ func TestNcStale_SaysWhatTheGardenerAlreadyProposes(t *testing.T) {
 	_, err := store.CreateProposal(ctx, db, store.ProposalArchive, map[string]any{"key": "nc-a", "id": a.ID})
 	require.NoError(t, err)
 	card := stale()
-	require.Equal(t, "3 memories going stale", card.Title, "the count stays Retrieval's rows")
+	require.Equal(t, "3 memories going stale", card.Title, "the count stays the going-stale rows")
 	require.Equal(t, "not updated, not read and reached no agent in 90d · 1 already has a gardener proposal", card.Sub)
 
 	// A merge names both of its sides.

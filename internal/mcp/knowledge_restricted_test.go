@@ -719,7 +719,7 @@ func TestRestricted_CurationRefused(t *testing.T) {
 	for _, action := range []string{"apply", "dismiss", "hide"} {
 		text := r.refused(r.agent, "gardener_apply", map[string]any{"id": p.ID, "action": action})
 		require.Contains(t, text, "not open to account "+kaAccount)
-		require.Contains(t, text, "Gardener screen")
+		require.Contains(t, text, "Review screen")
 	}
 	// An id that names nothing gets the same answer: the refusal comes first.
 	require.Contains(t, r.refused(r.agent, "gardener_apply", map[string]any{"id": "01K000000000000000000NOPE0"}),
@@ -784,7 +784,7 @@ func TestRestricted_GardenerReadsStayFenced(t *testing.T) {
 	first := r.refused(r.agent, "gardener_propose", proposals[0])
 	require.Contains(t, first, "not open to account "+kaAccount)
 	require.Contains(t, first, "gardener_proposals")
-	require.Contains(t, first, "Gardener screen")
+	require.Contains(t, first, "Review screen")
 	for _, args := range proposals[1:] {
 		require.Equal(t, first, r.refused(r.agent, "gardener_propose", args), "%v answers alike", args)
 	}

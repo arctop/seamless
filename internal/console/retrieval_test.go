@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"html"
 	"log/slog"
 	"net/http"
 	"path/filepath"
@@ -346,6 +347,15 @@ func TestStStaleness_FollowsTheConfiguredHorizon(t *testing.T) {
 			line := ndLine(t, ndRead(t, mux), needStale)
 			require.Equal(t, plural(len(tc.stale), "memory going stale", "memories going stale"), line.Title)
 			require.Equal(t, fmt.Sprintf("not updated, not read and reached no agent in %dd · consider retiring", tc.days), line.Sub)
+			// Its link opens exactly the memories it counts, with no
+			// proposal waiting for any of them.
+			const staleList = "/console/library?stale=1&type=memories"
+			require.Contains(t, getHTMLBody(t, mux, line.Href), `href="`+html.EscapeString(staleList)+`"`)
+			list := getHTMLBody(t, mux, staleList)
+			require.Equal(t, len(tc.stale), strings.Count(list, `<a class="ml-row`), "as many rows as the line says")
+			for _, name := range tc.stale {
+				require.Contains(t, list, name)
+			}
 
 			sky := getHTMLBody(t, mux, skyPath+"?chart=1")
 			require.Contains(t, sky, fmt.Sprintf("<strong>%d</strong> going stale</span><small>not updated, not read and reached no agent in %d days</small>",

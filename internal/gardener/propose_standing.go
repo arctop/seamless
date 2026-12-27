@@ -255,7 +255,7 @@ func (s *Service) splitAgain(ctx context.Context, plan *proposePlan, source stri
 	}
 	return fmt.Errorf("a split of %s was already decided against (dismissed or hidden), so it is not raised again: make "+
 		"the projects with project_create and move the memories with reproject, or ask the owner to put that split back "+
-		"in the queue (Undo on the console's Gardener screen)", source)
+		"in the queue (Undo on the console's Review screen)", source)
 }
 
 // splitInto names the projects of a setup the caller did not file, for a

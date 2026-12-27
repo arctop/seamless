@@ -3,7 +3,9 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/arctop/seamless/internal/core"
@@ -28,33 +30,78 @@ const AskedWindow = 14 * 24 * time.Hour
 // counts for the ledger: the days the gardener's unruled line reads.
 const MishapNamedWindow = 30 * 24 * time.Hour
 
-// ledgerStartedCTE is the sessions started at or after ?1, by project, and
-// under ” every one of them: a global memory is briefed to every session.
+// MemoryFlow is one project's memories entering the briefings of another
+// project's sessions.
+type MemoryFlow struct {
+	From string `json:"from"`
+	To   string `json:"to"`
+	// Rules: From's constraints and stages come too, as a parent's do. A
+	// sibling's never do.
+	Rules bool `json:"rules"`
+}
+
+// MemoryFlows is where memories reach beyond their own project's sessions, as
+// the briefing gives them (retrieve.MemoryFlows, the one place that decides
+// it). The zero value is a project's memories reaching its own sessions, and
+// the global ones every session.
+type MemoryFlows struct {
+	Edges []MemoryFlow
+	// NoGlobal is the projects whose sessions get no global memory.
+	NoGlobal []string
+}
+
+// args is the flows as ledgerCouldCTE's ?2 and ?3: JSON lists, never null.
+func (f MemoryFlows) args() (edges, noGlobal string, err error) {
+	e, err := json.Marshal(append([]MemoryFlow{}, f.Edges...))
+	if err != nil {
+		return "", "", fmt.Errorf("memory flows: %w", err)
+	}
+	n, err := json.Marshal(append([]string{}, f.NoGlobal...))
+	if err != nil {
+		return "", "", fmt.Errorf("memory flows: %w", err)
+	}
+	return string(e), string(n), nil
+}
+
+// ledgerRule is the kinds a briefing promises: it never drops a constraint or
+// a stage, so one of them passed over is a fault, where another kind passed
+// over may only not have been asked for. They are the kinds that never cross
+// to a sibling, too.
+const ledgerRule = `(m.kind IN ('constraint', 'stage'))`
+
+// ledgerCouldCTE is the sessions started at or after ?1 that could have
+// received a project's memories, by project and by whether the memory is a
+// rule (ledgerRule): the project's own sessions, those of the projects its
+// memories flow to (?2, MemoryFlow), and under ” every session but those of
+// the projects that get no global memory (?3).
 // The scopes drive it, so each project is one range of idx_sessions_project
 // (project_slug, updated_at): a session started in the window was updated in
 // it, and the rows before the window are never read.
-const ledgerStartedCTE = `
+const ledgerCouldCTE = `
 	WITH scopes(slug) AS (
 		SELECT slug FROM projects
 		UNION SELECT project FROM memories_index WHERE invalid_at IS NULL
 		UNION SELECT ''
 	),
-	started AS (
+	started AS MATERIALIZED (
 		SELECT sc.slug AS project, MAX(s.created_at) AS last_start, COUNT(*) AS sessions
 		FROM scopes sc JOIN sessions s ON s.project_slug = sc.slug AND s.updated_at >= ?1
 		WHERE s.created_at >= ?1
 		GROUP BY sc.slug
 	),
+	kinds(rule) AS (VALUES (0), (1)),
+	reads(owner, reader, rule) AS (
+		SELECT st.project, st.project, k.rule FROM started st, kinds k WHERE st.project <> ''
+		UNION SELECT '', st.project, k.rule FROM started st, kinds k
+			WHERE st.project NOT IN (SELECT value FROM json_each(?3))
+		UNION SELECT json_extract(e.value, '$.from'), json_extract(e.value, '$.to'), k.rule FROM json_each(?2) e, kinds k
+			WHERE k.rule = 0 OR json_extract(e.value, '$.rules')
+	),
 	could AS (
-		SELECT project, last_start, sessions FROM started WHERE project <> ''
-		UNION ALL
-		SELECT '', MAX(last_start), SUM(sessions) FROM started HAVING COUNT(*) > 0
+		SELECT r.owner AS project, r.rule, MAX(st.last_start) AS last_start, SUM(st.sessions) AS sessions
+		FROM reads r JOIN started st ON st.project = r.reader
+		GROUP BY r.owner, r.rule
 	)`
-
-// ledgerPromised is the kinds a briefing promises: it never drops a
-// constraint or a stage, so one of them passed over is a fault, where another
-// kind passed over may only not have been asked for.
-const ledgerPromised = `m.kind IN ('constraint', 'stage')`
 
 // LedgerProject is one project's line of the tally.
 type LedgerProject struct {
@@ -63,9 +110,9 @@ type LedgerProject struct {
 	// least once (all time, as retrieval_stats counts).
 	Active, Reached int
 	// PassedPromised and PassedOther are its passed-over memories: never
-	// reached an agent, though a session started in the project (any
-	// project, for a global memory) after it was written and inside the
-	// window. Promised are the constraints and stages.
+	// reached an agent, though a session that could have received it (its
+	// project's own, or one its briefing gives it to) started after it was
+	// written and inside the window. Promised are the constraints and stages.
 	PassedPromised, PassedOther int
 	// Sessions is the sessions started in the window that could have
 	// received its memories.
@@ -82,9 +129,9 @@ type LedgerTally struct {
 	// Waiting is the rest of what never reached an agent: no session has
 	// started where it could have since it was written. Nothing to do.
 	Waiting int
-	// Could is the active memories in projects where a session started in
-	// the window (the global ones, when any did): those that could have
-	// reached an agent. CouldReached is how many of them ever did.
+	// Could is the active memories a session started in the window could have
+	// received: those that could have reached an agent. CouldReached is how
+	// many of them ever did.
 	Could, CouldReached int
 	// Projects holds the projects with a passed-over memory, promised first,
 	// then by how many.
@@ -93,39 +140,47 @@ type LedgerTally struct {
 
 // MemoryLedger tallies the active memories against the sessions started
 // since: how many there are, how many reached an agent, how many were passed
-// over and how many wait. One statement: the sessions of the window by
-// project, then one pass over the active memories.
-func MemoryLedger(ctx context.Context, db *sql.DB, since time.Time) (LedgerTally, error) {
-	rows, err := db.QueryContext(ctx, ledgerStartedCTE+`
+// over and how many wait. flows is which sessions each project's memories go
+// to. One statement: the sessions of the window by project, then one pass over
+// the active memories.
+func MemoryLedger(ctx context.Context, db *sql.DB, since time.Time, flows MemoryFlows) (LedgerTally, error) {
+	edges, noGlobal, err := flows.args()
+	if err != nil {
+		return LedgerTally{}, fmt.Errorf("store.MemoryLedger: %w", err)
+	}
+	rows, err := db.QueryContext(ctx, ledgerCouldCTE+`
 		SELECT m.project, COUNT(*),
 			COALESCE(SUM(COALESCE(rs.inject_count, 0) > 0), 0),
-			COALESCE(SUM(COALESCE(rs.inject_count, 0) = 0 AND c.last_start IS NOT NULL AND m.created_at < c.last_start AND `+ledgerPromised+`), 0),
-			COALESCE(SUM(COALESCE(rs.inject_count, 0) = 0 AND c.last_start IS NOT NULL AND m.created_at < c.last_start AND NOT `+ledgerPromised+`), 0),
-			COALESCE(c.sessions, 0)
+			COALESCE(SUM(COALESCE(rs.inject_count, 0) = 0 AND c.last_start IS NOT NULL AND m.created_at < c.last_start AND `+ledgerRule+`), 0),
+			COALESCE(SUM(COALESCE(rs.inject_count, 0) = 0 AND c.last_start IS NOT NULL AND m.created_at < c.last_start AND NOT `+ledgerRule+`), 0),
+			COALESCE(MAX(c.sessions), 0),
+			COALESCE(SUM(c.last_start IS NOT NULL), 0),
+			COALESCE(SUM(c.last_start IS NOT NULL AND COALESCE(rs.inject_count, 0) > 0), 0)
 		FROM memories_index m
 		LEFT JOIN retrieval_stats rs ON rs.item_id = m.id
-		LEFT JOIN could c ON c.project = m.project
+		LEFT JOIN could c ON c.project = m.project AND c.rule = `+ledgerRule+`
 		WHERE m.invalid_at IS NULL
 		GROUP BY m.project
-		ORDER BY 4 DESC, 5 DESC, m.project`, core.FormatTime(since))
+		ORDER BY 4 DESC, 5 DESC, m.project`, core.FormatTime(since), edges, noGlobal)
 	if err != nil {
 		return LedgerTally{}, fmt.Errorf("store.MemoryLedger: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
 	var t LedgerTally
 	for rows.Next() {
-		var p LedgerProject
-		if err := rows.Scan(&p.Project, &p.Active, &p.Reached, &p.PassedPromised, &p.PassedOther, &p.Sessions); err != nil {
+		var (
+			p                   LedgerProject
+			could, couldReached int
+		)
+		if err := rows.Scan(&p.Project, &p.Active, &p.Reached, &p.PassedPromised, &p.PassedOther, &p.Sessions, &could, &couldReached); err != nil {
 			return LedgerTally{}, fmt.Errorf("store.MemoryLedger: scan: %w", err)
 		}
 		t.Active += p.Active
 		t.Reached += p.Reached
 		t.PassedPromised += p.PassedPromised
 		t.PassedOver += p.PassedPromised + p.PassedOther
-		if p.Sessions > 0 {
-			t.Could += p.Active
-			t.CouldReached += p.Reached
-		}
+		t.Could += could
+		t.CouldReached += couldReached
 		if p.PassedPromised+p.PassedOther > 0 {
 			t.Projects = append(t.Projects, p)
 		}
@@ -150,17 +205,21 @@ type PassedOverMemory struct {
 
 // PassedOverMemories lists the memories MemoryLedger counts as passed over,
 // constraints and stages first, then by project and name, at most limit. It
-// starts from the projects with a session in the window, so a project nobody
-// opened is never read.
-func PassedOverMemories(ctx context.Context, db *sql.DB, since time.Time, limit int) ([]PassedOverMemory, error) {
-	rows, err := db.QueryContext(ctx, ledgerStartedCTE+`
-		SELECT m.id, m.name, m.kind, m.project, m.description, m.created_at, `+ledgerPromised+`, c.sessions
+// starts from the projects a session of the window could have read, so a
+// project whose memories went to nobody is never read.
+func PassedOverMemories(ctx context.Context, db *sql.DB, since time.Time, flows MemoryFlows, limit int) ([]PassedOverMemory, error) {
+	edges, noGlobal, err := flows.args()
+	if err != nil {
+		return nil, fmt.Errorf("store.PassedOverMemories: %w", err)
+	}
+	rows, err := db.QueryContext(ctx, ledgerCouldCTE+`
+		SELECT m.id, m.name, m.kind, m.project, m.description, m.created_at, `+ledgerRule+`, c.sessions
 		FROM could c
-		JOIN memories_index m ON m.project = c.project
+		JOIN memories_index m ON m.project = c.project AND c.rule = `+ledgerRule+`
 		LEFT JOIN retrieval_stats rs ON rs.item_id = m.id
 		WHERE m.invalid_at IS NULL AND m.created_at < c.last_start AND COALESCE(rs.inject_count, 0) = 0
 		ORDER BY 7 DESC, m.project, m.name, m.id
-		LIMIT ?2`, core.FormatTime(since), limit)
+		LIMIT ?4`, core.FormatTime(since), edges, noGlobal, limit)
 	if err != nil {
 		return nil, fmt.Errorf("store.PassedOverMemories: %w", err)
 	}
@@ -240,8 +299,9 @@ func AskedAndMissing(ctx context.Context, db *sql.DB, since time.Time, limit int
 }
 
 // PromptMissesSince counts the prompts that matched no memory since the
-// cutoff (hook.prompt events). Their words are not kept, so they are a
-// number beside the searches, never a list.
+// cutoff (hook.prompt events). A prompt is what a person typed, not a search
+// for a memory, so they are a number beside the searches here, and
+// Interactions lists them.
 func PromptMissesSince(ctx context.Context, db *sql.DB, since time.Time) (int, error) {
 	return countEventsSince(ctx, db, core.EventHookPrompt, since)
 }
@@ -294,13 +354,15 @@ func MemoriesNamedInMishaps(ctx context.Context, db *sql.DB, since time.Time, li
 	return list, total, nil
 }
 
-// SessionScopes is the projects with a session in a window, for reach's
-// denominator: a memory could have reached an agent only where one ran.
+// SessionScopes is where a memory could have reached an agent in a window, for
+// reach's denominator: only where a session ran that would have received it.
 type SessionScopes struct {
-	// Any: some session was active in the window, so a global memory could
-	// have reached one.
-	Any      bool
-	projects map[string]bool
+	// Any: some session that gets global memories was active in the window.
+	Any bool
+	// all is the projects whose memories of every kind a session could have
+	// received; some those whose constraints and stages it could not (a
+	// sibling's session).
+	all, some map[string]bool
 }
 
 // Could reports whether a memory of project could have reached an agent in
@@ -309,13 +371,26 @@ func (s SessionScopes) Could(project string) bool {
 	if project == "" {
 		return s.Any
 	}
-	return s.projects[project]
+	return s.all[project] || s.some[project]
+}
+
+// Over is one project's reach over its memories that could have reached an
+// agent: could of them, surfaced of which did.
+func (s SessionScopes) Over(r ProjectReach) (surfaced, could int) {
+	switch {
+	case !s.Could(r.Project):
+		return 0, 0
+	case r.Project != "" && !s.all[r.Project]:
+		return r.Surfaced - r.RulesSurfaced, r.Active - r.Rules
+	}
+	return r.Surfaced, r.Active
 }
 
 // ProjectsWithSessions reads which projects had a session active at or after
-// since (the zero time: ever). One statement, each project one range of
+// since (the zero time: ever), and by flows whose memories those sessions
+// could have received. One statement, each project one range of
 // idx_sessions_project.
-func ProjectsWithSessions(ctx context.Context, db *sql.DB, since time.Time) (SessionScopes, error) {
+func ProjectsWithSessions(ctx context.Context, db *sql.DB, since time.Time, flows MemoryFlows) (SessionScopes, error) {
 	cutoff := ""
 	if !since.IsZero() {
 		cutoff = core.FormatTime(since)
@@ -332,31 +407,41 @@ func ProjectsWithSessions(ctx context.Context, db *sql.DB, since time.Time) (Ses
 		return SessionScopes{}, fmt.Errorf("store.ProjectsWithSessions: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
-	out := SessionScopes{projects: map[string]bool{}}
+	out := SessionScopes{all: map[string]bool{}, some: map[string]bool{}}
+	ran := map[string]bool{}
 	for rows.Next() {
 		var slug string
 		if err := rows.Scan(&slug); err != nil {
 			return SessionScopes{}, fmt.Errorf("store.ProjectsWithSessions: scan: %w", err)
 		}
-		out.Any = true
-		out.projects[slug] = true
+		ran[slug], out.all[slug] = true, true
+		out.Any = out.Any || !slices.Contains(flows.NoGlobal, slug)
 	}
 	if err := rows.Err(); err != nil {
 		return SessionScopes{}, fmt.Errorf("store.ProjectsWithSessions: %w", err)
 	}
+	for _, e := range flows.Edges {
+		if !ran[e.To] {
+			continue
+		}
+		if e.Rules {
+			out.all[e.From] = true
+		} else {
+			out.some[e.From] = true
+		}
+	}
 	return out, nil
 }
 
-// ReachOver is reach over the memories that could have reached an agent: of
-// the per-project rows of a retrieval report, those whose project had a
-// session in the window. could is their active memories, surfaced how many of
-// them reached an agent in the window.
+// ReachOver is reach over the memories that could have reached an agent
+// (SessionScopes.Over), summed over the per-project rows of a retrieval
+// report. could is the active ones, surfaced how many of them reached an agent
+// in the window.
 func ReachOver(rows []ProjectReach, scopes SessionScopes) (surfaced, could int) {
 	for _, r := range rows {
-		if scopes.Could(r.Project) {
-			surfaced += r.Surfaced
-			could += r.Active
-		}
+		s, c := scopes.Over(r)
+		surfaced += s
+		could += c
 	}
 	return surfaced, could
 }

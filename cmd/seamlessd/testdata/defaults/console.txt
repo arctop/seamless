@@ -2489,13 +2489,13 @@
       <tr id="lg-waiting">
         <th scope="row">Waiting</th>
         <td class="lg-n">1</td>
-        <td class="lg-words">memory never reached an agent, and no session has started in its project since it was written. Nothing to do.</td>
+        <td class="lg-words">memory never reached an agent, and no session that could have had it has started since it was written. Nothing to do.</td>
         <td class="lg-do">
         </td>
       </tr>
       </tbody>
     </table>
-    <p class="lg-foot"><span id="lg-zero">At zero: finished, quiet, passed over and named in mishaps.</span> <span id="lg-reach">Reach: 5 of the 6 memories in projects with a session in the last 90 days have reached an agent (83%).</span></p>
+    <p class="lg-foot"><span id="lg-zero">At zero: passed over and named in mishaps. Nothing suggested: finished and quiet.</span> <span id="lg-reach">Reach: 5 of the 6 memories a session in the last 90 days could have received have reached an agent (83%).</span></p>
   </section>
   <div class="empty dotgrid blank" data-empty="gardener">
   <span class="empty-ico"><svg class="ico ico-sprout" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#sprout"/></svg></span>
@@ -3518,13 +3518,13 @@ Wave one is the staging ... </div>
       <tr id="lg-waiting">
         <th scope="row">Waiting</th>
         <td class="lg-n">1</td>
-        <td class="lg-words">memory never reached an agent, and no session has started in its project since it was written. Nothing to do.</td>
+        <td class="lg-words">memory never reached an agent, and no session that could have had it has started since it was written. Nothing to do.</td>
         <td class="lg-do">
         </td>
       </tr>
       </tbody>
     </table>
-    <p class="lg-foot"><span id="lg-zero">At zero: finished, quiet, passed over and named in mishaps.</span> <span id="lg-reach">Reach: 5 of the 6 memories in projects with a session in the last 90 days have reached an agent (83%).</span></p>
+    <p class="lg-foot"><span id="lg-zero">At zero: passed over and named in mishaps. Nothing suggested: finished and quiet.</span> <span id="lg-reach">Reach: 5 of the 6 memories a session in the last 90 days could have received have reached an agent (83%).</span></p>
     <section class="lg-charts" id="rv-retrieval" aria-labelledby="rv-retrieval-title"><link rel="stylesheet" href="/console/static/screen-retrieval.css?v=<hash:42>">
 <div class="retrieval-page" data-retrieval>
   <header class="mv2-bar">
@@ -3549,7 +3549,7 @@ Wave one is the staging ... </div>
     <div class="retrieval-instrument-copy">
       <span>Window reach</span>
       <strong>5 of 6 memories that could have reached an agent did</strong>
-      <small>Counted over projects with a session in 24h: 6 of 6 active memories &middot; +7 new &middot; &minus;1 retired. What was passed over is a cause <a href="/console/gardener#lg-passed-over">on the ledger</a>.</small>
+      <small>Counted over the memories a session in 24h could have received: 6 of 6 active &middot; +7 new &middot; &minus;1 retired. What was passed over is a cause <a href="#ledger">on the ledger</a>.</small>
     </div>
     <div class="retrieval-instrument-metrics" aria-label="Retrieval cost">
       <div><div class="judged-row"><strong>~1.1k</strong><span class="delta" data-good="neutral">new</span></div><span>est. tokens reached agents</span><div class="judged-band"><span class="band">vs prior 24h</span></div></div>
@@ -4018,7 +4018,7 @@ Wave one is the staging ... </div>
   <section class="pv-band" id="pv-crossings" aria-labelledby="pv-cross-h">
     
     <section class="kit-sec">
-      <header class="kit-head"><h2 id="pv-cross-h"><svg class="ico ico-share-2" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#share-2"/></svg>What crosses projects</h2><p class="kit-gloss">6 projects get 1 global memory and nothing of another project. The rest is here.</p></header>
+      <header class="kit-head"><h2 id="pv-cross-h"><svg class="ico ico-share-2" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#share-2"/></svg>What crosses projects</h2><p class="kit-gloss">5 projects get 1 global memory and nothing of another project. 1 sealed project gets nothing from outside. The rest is here.</p></header>
       <p class="kit-empty"><svg class="ico ico-check" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#check"/></svg><span>Nothing does: no parent, family, standing flow or split.</span></p>
       <p class="kit-foot"><a href="/console/settings?s=briefing">What a briefing carries across</a></p>
     </section>

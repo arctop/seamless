@@ -27,7 +27,7 @@
     <div class="retrieval-instrument-copy">
       <span>Window reach</span>
       {{if .Reachable}}<strong>{{.ReachableSurfaced}} of {{.Reachable}} memories that could have reached an agent did</strong>{{else}}<strong>No session in this window, so nothing could have reached an agent</strong>{{end}}
-      <small>Counted over projects with a session in {{.WindowLabel}}{{if .ActiveMemories}}: {{.Reachable}} of {{.ActiveMemories}} active memories{{end}}{{if .CreatedInWindow}} &middot; +{{.CreatedInWindow}} new{{end}}{{if .RetiredInWindow}} &middot; &minus;{{.RetiredInWindow}} retired{{end}}. What was passed over is a cause <a href="/console/gardener#lg-passed-over">on the ledger</a>.</small>
+      <small>Counted over the memories a session in {{.WindowLabel}} could have received{{if .ActiveMemories}}: {{.Reachable}} of {{.ActiveMemories}} active{{end}}{{if .CreatedInWindow}} &middot; +{{.CreatedInWindow}} new{{end}}{{if .RetiredInWindow}} &middot; &minus;{{.RetiredInWindow}} retired{{end}}. What was passed over is a cause <a href="#ledger">on the ledger</a>.</small>
     </div>
     <div class="retrieval-instrument-metrics" aria-label="Retrieval cost">
       <div><div class="judged-row"><strong>{{if .Injections}}~{{compactNum .InjectedTokens}}{{else}}n/a{{end}}</strong>{{deltaChip .TokensDelta}}</div><span>est. tokens reached agents</span><div class="judged-band">{{if .Injections}}{{bandLine .VolumeBand}}{{end}}</div></div>

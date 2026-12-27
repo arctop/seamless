@@ -52,7 +52,7 @@
       </tbody>
     </table>
     {{- end}}
-    <p class="lg-foot">{{with .Zero}}<span id="lg-zero">{{.}}</span> {{end}}{{if .HasReach}}<span id="lg-reach">Reach: {{.Reached}} of the {{.Could}} memories in projects with a session in the last {{.Days}} days have reached an agent ({{.ReachRate}}%).</span>{{end}}{{if and ($.Level.AtLeast "advanced") (not .Charts)}} <a id="lg-fold" href="/console/gardener?charts=1#rv-retrieval">Retrieval charts</a>{{end}}</p>
+    <p class="lg-foot">{{with .Zero}}<span id="lg-zero">{{.}}</span> {{end}}{{if .HasReach}}<span id="lg-reach">Reach: {{.Reached}} of the {{.Could}} memories a session in the last {{.Days}} days could have received have reached an agent ({{.ReachRate}}%).</span>{{end}}{{if and ($.Level.AtLeast "advanced") (not .Charts)}} <a id="lg-fold" href="/console/gardener?charts=1#rv-retrieval">Retrieval charts</a>{{end}}</p>
     {{- with .Open}}
     <section class="lg-rows" id="lg-rows" aria-labelledby="lg-rows-title">
       <header class="lg-rows-head"><h2 id="lg-rows-title">{{.Title}}</h2><a class="btn small" href="/console/gardener#ledger">Close</a></header>

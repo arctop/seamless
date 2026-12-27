@@ -282,9 +282,10 @@ func (o linkOffer) offers(href string) bool {
 	if err != nil || !strings.HasPrefix(u.Path, "/console/") {
 		return false
 	}
-	// The address Retrieval had opens its charts, a fold Review offers at
-	// Advanced (ledger.go): below that no page sends the owner there.
-	if u.Path == retrievalPath {
+	// Retrieval's charts, by the address it had or by Review's, are a fold
+	// Review offers at Advanced (ledger.go): below that no page sends the
+	// owner there.
+	if u.Path == retrievalPath || (u.Path == "/console/gardener" && u.Query().Has("charts")) {
 		return o.lvl >= levelAdvanced
 	}
 	if sec, ok := settingsSectionAt(u); ok {

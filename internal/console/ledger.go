@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -78,10 +79,12 @@ type ledgerView struct {
 	// Lead is the first line, in words.
 	Lead   string
 	Causes []ledgerCause
-	// Zero names the causes at zero, for the one quiet line at the foot.
+	// Zero names the causes at zero, for the one quiet line at the foot, and
+	// apart from them those the gardener suggests nothing for, which is not
+	// that there are none.
 	Zero string
-	// Reach is the one small figure under the ledger: of the memories in
-	// projects where a session started in the last Days days, how many ever
+	// Reach is the one small figure under the ledger: of the memories a
+	// session started in the last Days days could have received, how many ever
 	// reached an agent. HasReach is false when no session started.
 	HasReach                  bool
 	ReachRate, Reached, Could int
@@ -177,7 +180,8 @@ func ledgerCounts(all []proposalCard) (byReason map[string]int, canGo int) {
 }
 
 // ledgerFor builds the head of Review for this request: four statements
-// (the tally, the searches, the prompts, the mishap names), and one more for
+// (the tally, the searches, the prompts, the mishap names) after the three
+// that say which sessions get whose memories (memoryFlows), and one more for
 // the rows of passed over when the address opens them. all is the queue,
 // unfiltered; groups is the rail as drawn, whose forms the decisions post.
 // A failed read costs its cause, with a warning, never the page.
@@ -188,7 +192,11 @@ func (s *Service) ledgerFor(r *http.Request, all []proposalCard, groups []review
 	since := staleCutoff(now, days)
 	v := &ledgerView{Days: days}
 
-	tally, err := store.MemoryLedger(ctx, s.db(ctx), since)
+	var tally store.LedgerTally
+	flows, err := s.memoryFlows(ctx)
+	if err == nil {
+		tally, err = store.MemoryLedger(ctx, s.db(ctx), since, flows)
+	}
 	if err != nil {
 		s.logger.Warn("console: ledger tally", "error", err)
 	}
@@ -240,12 +248,14 @@ func (s *Service) ledgerFor(r *http.Request, all []proposalCard, groups []review
 		return c
 	}
 	finished := proposed(causeFinished, "Finished", "finished-stage",
-		"stage is done or has no status", "stages are done or have no status", "Review")
+		"stage the Gardener suggests archiving: done, or with no status",
+		"stages the Gardener suggests archiving: done, or with no status", "Review")
 	quiet := proposed(causeQuiet, "Quiet", "quiet",
-		"memory untouched for "+plural(days, "day", "days")+": not updated, not read, and it reached no agent",
-		"memories untouched for "+plural(days, "day", "days")+": not updated, not read, and they reached no agent", "Review")
+		"memory the Gardener suggests archiving: not updated, not read, and it reached no agent",
+		"memories the Gardener suggests archiving: not updated, not read, and they reached no agent", "Review")
 	dup := proposed(causeDup, "Duplicates", "duplicate",
-		"pair says the same thing", "pairs say the same thing", "Compare")
+		"pair the Gardener suggests merging: they say the same thing",
+		"pairs the Gardener suggests merging: they say the same thing", "Compare")
 	// Nothing proposed is "not checked", never zero, while no pass looks:
 	// duplicates without embeddings, and all three with suggestions off. What
 	// an earlier pass proposed still counts, and is still decided.
@@ -267,12 +277,12 @@ func (s *Service) ledgerFor(r *http.Request, all []proposalCard, groups []review
 	switch {
 	case tally.PassedPromised > 0 && tally.PassedPromised == tally.PassedOver:
 		passed.Words = pluralVerb(tally.PassedOver, "constraint or stage", "constraints and stages") +
-			" never reached an agent, though sessions started in " + pluralVerb(tally.PassedOver, "its project", "their projects") + " since. Briefings promise those"
+			" never reached an agent, though sessions that should have had " + pluralVerb(tally.PassedOver, "it", "them") + " started since. Briefings promise those"
 	case tally.PassedPromised > 0:
-		passed.Words = fmt.Sprintf("never reached an agent, though sessions started in their projects since. %s, which briefings promise",
+		passed.Words = fmt.Sprintf("never reached an agent, though sessions that could have had them started since. %s, which briefings promise",
 			pluralBe(tally.PassedPromised, "constraint or stage", "constraints or stages"))
 	default:
-		passed.Words = "never reached an agent, though sessions started in " + pluralVerb(tally.PassedOver, "its project", "their projects") + " since " + pluralVerb(tally.PassedOver, "it was", "they were") + " written"
+		passed.Words = "never reached an agent, though sessions that could have had " + pluralVerb(tally.PassedOver, "it", "them") + " started since " + pluralVerb(tally.PassedOver, "it was", "they were") + " written"
 	}
 
 	askedCause := ledgerCause{Key: causeAsked, Label: "Asked for and missing", Count: askedTotal,
@@ -284,11 +294,11 @@ func (s *Service) ledgerFor(r *http.Request, all []proposalCard, groups []review
 	}
 	switch {
 	case askedTotal == 0 && prompts > 0:
-		// Prompts alone: a number with nothing to list, because a prompt's
-		// words are never kept.
+		// Prompts alone: a number with nothing to open here, because a prompt
+		// is no search for a memory. Interactions has them, words and all.
 		askedCause.Count, askedCause.Href, askedCause.Decision = prompts, "", ""
 		askedCause.Words = pluralVerb(prompts, "prompt", "prompts") + " matched no memory in the last " +
-			plural(int(store.AskedWindow.Hours()/24), "day", "days") + ". A prompt's words are not kept, so there is nothing to list; no search by an agent found nothing"
+			plural(int(store.AskedWindow.Hours()/24), "day", "days") + ". They are not listed here: Interactions shows each one. No search by an agent found nothing"
 	case prompts > 0:
 		askedCause.Words += "; " + plural(prompts, "prompt", "prompts") + " matched no memory"
 	}
@@ -298,13 +308,20 @@ func (s *Service) ledgerFor(r *http.Request, all []proposalCard, groups []review
 		Words: pluralVerb(namedTotal, "memory", "memories") + " named by mishap reports in the last " +
 			plural(int(store.MishapNamedWindow.Hours()/24), "day", "days") + ": it was there, and the mishap happened anyway"}
 
-	var zero []string
+	var zero, unsuggested []string
 	add := func(c ledgerCause) {
-		if c.Count == 0 && c.NotChecked == "" {
-			zero = append(zero, strings.ToLower(c.Label))
+		if c.Count > 0 || c.NotChecked != "" {
+			v.Causes = append(v.Causes, c)
 			return
 		}
-		v.Causes = append(v.Causes, c)
+		switch c.Key {
+		case causeFinished, causeQuiet, causeDup:
+			// Counted from proposals: none waits, which is not that there is
+			// no quiet memory (Home counts those itself).
+			unsuggested = append(unsuggested, strings.ToLower(c.Label))
+		default:
+			zero = append(zero, strings.ToLower(c.Label))
+		}
 	}
 	// A promised memory passed over leads: it is the one fault among them.
 	if passed.Promised {
@@ -320,24 +337,43 @@ func (s *Service) ledgerFor(r *http.Request, all []proposalCard, groups []review
 	add(mishaps)
 	if tally.Waiting > 0 {
 		v.Causes = append(v.Causes, ledgerCause{Key: causeWaiting, Label: "Waiting", Count: tally.Waiting,
-			Words: pluralVerb(tally.Waiting, "memory", "memories") + " never reached an agent, and no session has started in " +
-				pluralVerb(tally.Waiting, "its project", "their projects") + " since " + pluralVerb(tally.Waiting, "it was", "they were") + " written. Nothing to do"})
+			Words: pluralVerb(tally.Waiting, "memory", "memories") + " never reached an agent, and no session that could have had " +
+				pluralVerb(tally.Waiting, "it", "them") + " has started since " + pluralVerb(tally.Waiting, "it was", "they were") + " written. Nothing to do"})
 	} else {
 		zero = append(zero, "waiting")
 	}
 	if len(zero) > 0 {
 		v.Zero = "At zero: " + approval.JoinAnd(zero) + "."
 	}
+	if len(unsuggested) > 0 {
+		v.Zero = strings.TrimSpace(v.Zero + " Nothing suggested: " + approval.JoinAnd(unsuggested) + ".")
+	}
 
 	switch r.URL.Query().Get("cause") {
 	case causePassed:
-		v.Open = s.passedOverRows(ctx, since, tally.PassedOver, days)
+		v.Open = s.passedOverRows(ctx, since, flows, tally.PassedOver, days)
 	case causeAsked:
 		v.Open = askedRows(asked, askedTotal)
 	case causeMishaps:
 		v.Open = mishapRows(named, namedTotal)
 	}
 	return v
+}
+
+// ledgerOpens are the causes whose rows ?cause= opens under the ledger.
+var ledgerOpens = []string{causePassed, causeAsked, causeMishaps}
+
+// parseLedgerOpens validates what the address opens of the ledger, as
+// parseGardenerFilters does its filters: an unknown value is refused with the
+// valid ones, never a page that opens nothing.
+func parseLedgerOpens(q url.Values) error {
+	if c := q.Get("cause"); c != "" && !slices.Contains(ledgerOpens, c) {
+		return fmt.Errorf("invalid cause %q: valid values are %s (or omit)", c, strings.Join(ledgerOpens, ", "))
+	}
+	if c := q.Get("charts"); c != "" && c != "1" {
+		return fmt.Errorf("invalid charts %q: valid values are 1 (or omit)", c)
+	}
+	return nil
 }
 
 // ledgerQS adds to the rail's suffix (gardenerQS) what the address opens of
@@ -350,8 +386,7 @@ func ledgerQS(qs string, r *http.Request) string {
 		return qs
 	}
 	q := r.URL.Query()
-	switch c := q.Get("cause"); c {
-	case causePassed, causeAsked, causeMishaps:
+	if c := q.Get("cause"); slices.Contains(ledgerOpens, c) {
 		v.Set("cause", c)
 	}
 	if q.Get("charts") == "1" {
@@ -381,23 +416,19 @@ func pluralBe(n int, one, many string) string {
 
 // passedOverRows reads the rows of passed over: the one statement of the
 // ledger that runs only when its row opens.
-func (s *Service) passedOverRows(ctx context.Context, since time.Time, total, days int) *ledgerRows {
+func (s *Service) passedOverRows(ctx context.Context, since time.Time, flows store.MemoryFlows, total, days int) *ledgerRows {
 	rows := &ledgerRows{Cause: causePassed, Title: "Passed over",
-		Gloss: "Each never reached an agent, though a session started where it could have since it was written, in the last " +
-			plural(days, "day", "days") + ". A constraint or a stage should have been in that session's briefing: check its project and its kind. " +
+		Gloss: "Each never reached an agent, though a session that could have had it started since it was written, in the last " +
+			plural(days, "day", "days") + ". That is a session in its project, or in one that inherits its memories. A constraint or a stage should have been in that session's briefing: check its project and its kind. " +
 			"Another kind reaches an agent when a prompt or a search matches it: check that its description says what it is about."}
-	mems, err := store.PassedOverMemories(ctx, s.db(ctx), since, ledgerRowsShown)
+	mems, err := store.PassedOverMemories(ctx, s.db(ctx), since, flows, ledgerRowsShown)
 	if err != nil {
 		s.logger.Warn("console: ledger passed-over rows", "error", err)
 		return rows
 	}
 	for _, m := range mems {
-		where := "its project"
-		if m.Project == "" {
-			where = "any project"
-		}
 		rows.Memories = append(rows.Memories, ledgerMemRow{ID: m.ID, Name: m.Name, Kind: m.Kind, Project: m.Project, Promised: m.Promised,
-			Note: plural(m.Sessions, "session", "sessions") + " started in " + where})
+			Note: plural(m.Sessions, "session", "sessions") + " could have had it"})
 	}
 	rows.More = max(total-len(rows.Memories), 0)
 	return rows

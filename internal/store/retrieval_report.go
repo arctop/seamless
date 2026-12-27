@@ -71,6 +71,10 @@ type ProjectReach struct {
 	Injects   int    `json:"injects"`   // injection volume attributable to this project's memories
 	Created   int    `json:"created"`   // memories created within the window (incl. since-retired ones)
 	Retired   int    `json:"retired"`   // memories retired (superseded/archived) within the window
+	// Rules and RulesSurfaced are the constraints and stages among Active and
+	// Surfaced: the kinds a sibling's briefing never gets (SessionScopes.Over).
+	Rules         int `json:"-"`
+	RulesSurfaced int `json:"-"`
 }
 
 // RetrievalReport is the retrieval-REACH rollup for a window, computed live from
@@ -154,9 +158,15 @@ func BuildRetrievalReport(ctx context.Context, db *sql.DB, w RetrievalWindow, to
 
 	// Active-memory denominator per project (the reach denominator is per project,
 	// so a project with zero surfaced memories still appears at 0%).
-	activeByProject := map[string]int{}
+	activeByProject, rulesByProject := map[string]int{}, map[string]int{}
+	isRule := func(kind string) bool {
+		return kind == string(core.KindConstraint) || kind == string(core.KindStage)
+	}
 	for _, m := range meta {
 		activeByProject[m.project]++
+		if isRule(m.kind) {
+			rulesByProject[m.project]++
+		}
 	}
 
 	// The denominator is "active as of now" in every window, so on its own it says
@@ -301,7 +311,12 @@ func BuildRetrievalReport(ctx context.Context, db *sql.DB, w RetrievalWindow, to
 	// churn still counts in the global RetiredInWindow.
 	rep.ByProject = make([]ProjectReach, 0, len(activeByProject))
 	for proj, active := range activeByProject {
-		surfaced := len(projMems[proj])
+		surfaced, rulesSurfaced := len(projMems[proj]), 0
+		for id := range projMems[proj] {
+			if isRule(meta[id].kind) {
+				rulesSurfaced++
+			}
+		}
 		rate := 0
 		if active > 0 {
 			rate = int(float64(surfaced)/float64(active)*100 + 0.5)
@@ -309,6 +324,7 @@ func BuildRetrievalReport(ctx context.Context, db *sql.DB, w RetrievalWindow, to
 		rep.ByProject = append(rep.ByProject, ProjectReach{
 			Project: proj, Surfaced: surfaced, Active: active, ReachRate: rate, Injects: projInj[proj],
 			Created: createdBy[proj], Retired: retiredBy[proj],
+			Rules: rulesByProject[proj], RulesSurfaced: rulesSurfaced,
 		})
 	}
 	sort.Slice(rep.ByProject, func(i, j int) bool {

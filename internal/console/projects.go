@@ -96,9 +96,10 @@ type projectRowVM struct {
 	Surfaced  int
 	Active    int
 	HasReach  bool // the project has >=1 active memory (a reach denominator)
-	// reachable says a session ran in the project in the window, so the sums
-	// over projects count its memories in their reach.
-	reachable bool
+	// could is the project's active memories a session of the window could
+	// have received, and couldSurfaced how many of them reached an agent: what
+	// the sums over projects count (store.SessionScopes.Over).
+	could, couldSurfaced int
 	// ShowReach says the row draws its reach: the page's level gate
 	// (projectsShowReach), carried here because the row's template sees only
 	// the row. Without it the row's last figure is its memory count alone.
@@ -127,27 +128,31 @@ type projectBit struct {
 // owner opened. A Folded band is a <details>, closed unless Open: Quiet and
 // Retired fold, and open when a filter matches a project inside them.
 type projectGroupVM struct {
-	Key          string
-	Label        string
-	Icon         string
-	Count        int
-	Note         string // e.g. "parent injects 6 memories into 2 children"
-	Folded       bool
-	Open         bool
-	Rows         []projectRowVM
-	Working      int
-	OpenTasks    int
-	Blocked      int
-	Waiting      int
-	PlansMoving  int
-	Attention    int // rows that need attention
-	Memories     int
-	Notes        int
-	TokensTotal  int
-	ReachRate    int
-	HasReach     bool
-	ShowReach    bool `json:"-"` // the band's head draws its reach (projectsShowReach)
-	Unregistered int
+	Key         string
+	Label       string
+	Icon        string
+	Count       int
+	Note        string // e.g. "parent injects 6 memories into 2 children"
+	Folded      bool
+	Open        bool
+	Rows        []projectRowVM
+	Working     int
+	OpenTasks   int
+	Blocked     int
+	Waiting     int
+	PlansMoving int
+	Attention   int // rows that need attention
+	Memories    int
+	Notes       int
+	TokensTotal int
+	// ReachRate is over every active memory of its rows, as it always was for
+	// a JSON caller; the page draws ReachOfReachable, over the Reachable ones.
+	ReachRate        int
+	HasReach         bool
+	Reachable        int
+	ReachOfReachable int
+	ShowReach        bool `json:"-"` // the band's head draws its reach (projectsShowReach)
+	Unregistered     int
 }
 
 // projectGlobalVM is the shared-context line under the summary tiles: the
@@ -202,14 +207,21 @@ type projectsData struct {
 	LockedTasks    int `json:"lockedTasks,omitempty"`
 	LockedMemories int `json:"lockedMemories,omitempty"`
 	TokensTotal    int
-	Surfaced       int
-	Active         int
-	ReachRate      int
-	HasReach       bool
-	ReachBand      band `json:"-"`
-	Attention      int  // projects shown that need attention (projectNeedsAttention)
-	Unregistered   int
-	Retired        int
+	// Surfaced of Active is over every active memory of the rows shown.
+	Surfaced  int
+	Active    int
+	ReachRate int
+	HasReach  bool
+	// ReachableSurfaced of Reachable is over the memories a session of the
+	// window could have received, as /console/retrieval names them. The page
+	// shows these; the four above keep their meaning for a script.
+	Reachable         int
+	ReachableSurfaced int
+	ReachOfReachable  int
+	ReachBand         band `json:"-"`
+	Attention         int  // projects shown that need attention (projectNeedsAttention)
+	Unregistered      int
+	Retired           int
 	// Locked are the locked projects this request cannot read (peer_auth.
 	// locked): name, counts and last activity only, aggregates taken on the
 	// main handle. Each is also a Locked row in the view's groupings, sorted
@@ -263,9 +275,9 @@ func (s *Service) projectsList(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	// Reach is over the memories that could have reached an agent: those of
-	// projects with a session in the window (ledger_reach.go).
-	scopes, err := store.ProjectsWithSessions(ctx, s.db(ctx), win.Since)
+	// Reach is over the memories that could have reached an agent: those a
+	// session in the window could have received (ledger_reach.go).
+	scopes, err := s.sessionScopes(ctx, win)
 	if err != nil {
 		s.serverError(w, r, err)
 		return
@@ -321,17 +333,18 @@ func (s *Service) projectsList(w http.ResponseWriter, r *http.Request) {
 		data.Memories += vm.Memories
 		data.Notes += vm.Notes
 		data.TokensTotal += vm.TokensTotal
-		if vm.reachable {
-			data.Surfaced += vm.Surfaced
-			data.Active += vm.Active
-		}
+		data.Surfaced += vm.Surfaced
+		data.Active += vm.Active
+		data.ReachableSurfaced += vm.couldSurfaced
+		data.Reachable += vm.could
 	}
 	stages := s.projectStages(ctx, board, now)
 	q := strings.ToLower(query)
 	for _, b := range board {
 		p := meta[b.Project]
 		vm := newProjectRowVM(b, p, isParent[b.Project])
-		vm.ShowReach, vm.reachable = showReach, scopes.Could(b.Project)
+		vm.ShowReach = showReach
+		vm.couldSurfaced, vm.could = scopes.Over(b.Reach)
 		if p.ParentSlug != "" {
 			vm.Inherited = memoriesBySlug[p.ParentSlug]
 		}
@@ -372,8 +385,9 @@ func (s *Service) projectsList(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	data.HasReach, data.ReachRate = data.Active > 0, percent(data.Surfaced, data.Active)
-	if data.HasReach {
-		data.ReachBand = noteBand("of memories in projects with a session in " + win.Label)
+	data.ReachOfReachable = percent(data.ReachableSurfaced, data.Reachable)
+	if data.Reachable > 0 {
+		data.ReachBand = reachBand(win)
 	}
 
 	if len(locked) > 0 {
@@ -632,7 +646,7 @@ func newProjectRowVM(b store.ProjectBoardRow, p core.Project, parent bool) proje
 // averaging row percentages, so one tiny project cannot outweigh a large one.
 func newProjectGroupVM(key, label, icon, note string, rows []projectRowVM) projectGroupVM {
 	g := projectGroupVM{Key: key, Label: label, Icon: icon, Count: len(rows), Note: note, Rows: rows}
-	var surfaced, active int
+	var surfaced, active, reached int
 	for _, row := range rows {
 		g.Working += row.Working
 		g.OpenTasks += row.OpenTasks
@@ -645,16 +659,17 @@ func newProjectGroupVM(key, label, icon, note string, rows []projectRowVM) proje
 		g.Memories += row.Memories
 		g.Notes += row.Notes
 		g.TokensTotal += row.TokensTotal
-		if row.reachable {
-			surfaced += row.Surfaced
-			active += row.Active
-		}
+		surfaced += row.Surfaced
+		active += row.Active
+		reached += row.couldSurfaced
+		g.Reachable += row.could
 		if row.Unregistered {
 			g.Unregistered++
 		}
 	}
 	g.HasReach = active > 0
 	g.ReachRate = percent(surfaced, active)
+	g.ReachOfReachable = percent(reached, g.Reachable)
 	return g
 }
 
