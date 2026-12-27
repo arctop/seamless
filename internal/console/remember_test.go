@@ -171,6 +171,35 @@ func TestRemember_EachHandleHasItsOwn(t *testing.T) {
 	require.Equal(t, 1, projects(opened))
 }
 
+// A search is an agent's own words. They are gone from the next page once
+// their session has moved into a project the request may not read.
+func TestAskedAndMissing_AMovedSessionsWordsAreNotRemembered(t *testing.T) {
+	svc, db := rememberService(t)
+	ctx, now := context.Background(), time.Now()
+	sess := core.Session{ID: "01KX0000000000000000000S01", Name: "example-session", ProjectSlug: "example-ops",
+		Status: core.SessionActive, CreatedAt: now, UpdatedAt: now}
+	require.NoError(t, store.CreateSession(ctx, db, sess))
+	_, err := events.NewRecorder(db).Record(ctx, core.Event{Kind: core.EventRecallMiss, SessionID: sess.ID, ProjectSlug: sess.ProjectSlug,
+		Payload: map[string]any{"query": "the example merger"}})
+	require.NoError(t, err)
+	var path string
+	require.NoError(t, db.QueryRow(`SELECT file FROM pragma_database_list WHERE name = 'main'`).Scan(&path))
+	view, err := store.OpenView(path, []string{"example-vault"})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = view.Close() })
+	seen := context.WithValue(ctx, reachKey{}, &reach{db: view})
+
+	list, _, _, err := svc.askedAndMissing(seen, now)
+	require.NoError(t, err)
+	require.Len(t, list, 1)
+	sess.ProjectSlug = "example-vault"
+	require.NoError(t, store.UpdateSession(ctx, db, sess))
+	list, total, _, err := svc.askedAndMissing(seen, now)
+	require.NoError(t, err)
+	require.Empty(t, list)
+	require.Zero(t, total)
+}
+
 // Warming reads the figures the main screens open with, so the page that
 // asks next is answered from memory, and one look over them is enough for
 // warmEvery.

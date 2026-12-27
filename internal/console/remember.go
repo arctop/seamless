@@ -35,6 +35,9 @@ import (
 //     was read before it (movedStamp).
 //   - Never remember a queue, a count the sidebar draws, a gate, or anything a
 //     decision is taken on.
+//   - Never remember an agent's words (a search, a title, a finding): a session
+//     or a task that moves into a hidden project records no move, and its words
+//     must be gone from the next page.
 //   - What is remembered is shared by requests: a caller that changes it
 //     copies it first.
 
