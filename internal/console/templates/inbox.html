@@ -274,7 +274,8 @@
   <header class="reader-head home-head{{if .Question}} has-ask{{end}}{{if .Longer}} is-longer{{else if .Long}} is-long{{else if .Mid}} is-mid{{end}}">
     <div class="reader-eyebrow home-where">
       <span class="kind">{{icon .Row.Icon}}{{.Row.Label}}</span>
-      {{- with .Project}}<a href="/console/projects/{{.}}">{{.}}</a>{{end}}
+      {{- with .What}}<span class="home-what">{{.}}</span>{{end}}
+      {{- if .Project}}<a href="/console/projects/{{.Project}}">{{.Project}}</a>{{else if .What}}<span class="home-asked">global, read in every project</span>{{end}}
       {{- if .Plan}}<a class="mono" href="{{.PlanHref}}">plan:{{.Plan}}</a>{{end}}
       {{- if .Asked}}<span class="home-asked">asked by {{if .AskedHref}}<a href="{{.AskedHref}}" data-peek>{{.Asked}}</a>{{else}}{{.Asked}}{{end}}</span>{{end}}
       {{- if and (not .Deck) .Waited}}<span class="home-asked">{{timeAs .Row.Since .Waited}}</span>{{end}}
@@ -297,9 +298,10 @@
 
   <div class="home-evidence">
   {{- range .Warnings}}{{template "kit-notice" (kitNotice "attention" .)}}{{end}}
-  {{- with .Lead}}<p class="home-lead">{{.Text}}{{if .Cut}} <span class="home-cut">(cut here: the whole of it is below)</span>{{end}}</p>{{end}}
+  {{- with .Does}}<p class="home-does">{{.}}</p>{{end}}
+  {{- with .Lead}}<p class="home-lead">{{.Text}}</p>{{end}}
   {{- template "home-parts" .}}
-  {{- if .Fold}}<details class="home-land"><summary>{{icon "chevron-right"}}{{.Fold}}</summary>{{template "home-parts" .Rest}}</details>{{end}}
+  {{- if .Fold}}<details class="home-land"{{if .FoldOpen}} open{{end}}><summary>{{icon "chevron-right"}}{{.Fold}}</summary>{{template "home-parts" .Rest}}</details>{{end}}
   </div>
 
   <footer class="home-actions" data-home-hash="{{.Hash}}">
@@ -316,7 +318,7 @@
         <button class="btn{{if .Primary}} primary{{end}}{{if .Danger}} danger{{end}}" type="submit" data-reader-key="{{.Key}}" aria-keyshortcuts="{{.Key}}"{{with .Title}} title="{{.}}"{{end}}{{if .Destroys}} data-destroys{{end}}{{if .Confirm}} data-confirm="{{.Confirm}}" data-confirm-label="{{.ConfirmLabel}}"{{else if .EmptyConfirm}} data-confirm="{{.EmptyConfirm}}" data-confirm-label="{{.ConfirmLabel}}" data-confirm-unless="{{.Answer.Name}}"{{end}}>{{icon .Icon}} {{.Label}}{{if .Answer}}<kbd class="home-key home-key-word" aria-hidden="true">enter</kbd>{{else}}<kbd class="home-key" aria-hidden="true">{{.Key}}</kbd>{{end}}</button>
       </form>
       {{- else}}
-      <a class="btn{{if .Primary}} primary{{end}}" href="{{.Href}}" data-no-panel data-reader-key="{{.Key}}" aria-keyshortcuts="{{.Key}}" title="Takes {{.Proof}}">{{icon .Icon}} {{.Label}}<kbd class="home-key" aria-hidden="true">{{.Key}}</kbd></a>
+      <a class="btn{{if .Primary}} primary{{end}}" href="{{.Href}}" data-no-panel data-reader-key="{{.Key}}" aria-keyshortcuts="{{.Key}}" title="{{if .Title}}{{.Title}}{{else}}Takes {{.Proof}}{{end}}">{{icon .Icon}} {{.Label}}<kbd class="home-key" aria-hidden="true">{{.Key}}</kbd></a>
       {{- end}}
       {{- end}}
     </div>

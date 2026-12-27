@@ -2,6 +2,8 @@ package store
 
 import (
 	"context"
+	"database/sql"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -135,4 +137,41 @@ func TestSessionTaints_FirstMarkWinsAndOnlyClearRemovesIt(t *testing.T) {
 	_, ok, err = SessionTaintOf(ctx, db, "01S")
 	require.NoError(t, err)
 	require.False(t, ok)
+}
+
+// The memory a held write retires is named only to a reader whose handle
+// holds it; to any other the release still says that it retires one.
+func TestHeldSupersedes_NamesNoLockedMemory(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "seam.db")
+	db, err := Open(path)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	hiddenMem, shownMem, _, _, _ := seedViewFixture(t, db)
+	view, err := OpenView(path, []string{"example-finance"})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = view.Close() })
+	ctx := context.Background()
+	retires := func(id string) HeldWrite {
+		return HeldWrite{Op: HeldOpWrite, Detail: map[string]string{"supersedes_id": id, "supersedes_name": "the-name-the-hold-keeps", "supersedes_project": "example-finance"}}
+	}
+	mem, found, err := MemoryByID(ctx, db, shownMem)
+	require.NoError(t, err)
+	require.True(t, found)
+	for _, tc := range []struct {
+		name    string
+		db      *sql.DB
+		hold    HeldWrite
+		visible func(string) bool
+		want    string
+	}{
+		{"one the handle holds", view, retires(shownMem), nil, mem.Project + "/" + mem.Name},
+		{"one it hides", view, retires(hiddenMem), nil, HeldOutOfReach},
+		{"one the surface may not show", db, retires(hiddenMem), func(p string) bool { return p != "example-finance" }, HeldOutOfReach},
+		{"one that is gone", db, retires("01KX0000000000000000000M99"), nil, HeldOutOfReach},
+		{"none", db, HeldWrite{Op: HeldOpWrite}, nil, ""},
+	} {
+		got, err := HeldSupersedes(ctx, tc.db, tc.hold, tc.visible)
+		require.NoError(t, err, tc.name)
+		require.Equal(t, tc.want, got, tc.name)
+	}
 }

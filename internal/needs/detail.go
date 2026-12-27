@@ -1,6 +1,7 @@
 package needs
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -207,6 +208,7 @@ func (r Reader) heldDetail(ctx context.Context, h store.HeldWrite) []Fact {
 	// As the held page shows it: what looks like a secret blanked, every
 	// hidden character spelled out.
 	out := facts(Text("text", screening.RevealHidden(screening.RedactSecrets(h.Content))))
+	out = append(out, r.heldEffect(ctx, h)...)
 	if r.Outside.HeldDiff == nil {
 		return out
 	}
@@ -221,6 +223,26 @@ func (r Reader) heldDetail(ctx context.Context, h store.HeldWrite) []Fact {
 	diff := list("diff", lines)
 	diff.Cut = cut
 	return append(out, live(facts(diff))...)
+}
+
+// heldEffect is what releasing a held write does besides landing its text:
+// the item it acts on, that it replaces what the item holds or moves it, the
+// memory it retires, and the kind of gardener proposal it applies.
+func (r Reader) heldEffect(ctx context.Context, h store.HeldWrite) []Fact {
+	write := h.Op == store.HeldOpWrite
+	replaces, moves := "", ""
+	if write && h.BaseHash != "" {
+		replaces = "yes"
+	}
+	if write && h.DetailValue("from_path") != "" {
+		moves = cmp.Or(h.Project, "global")
+	}
+	retires, err := store.HeldSupersedes(ctx, r.DB, h, r.visible)
+	if err != nil {
+		r.failed("the memory a held write retires", err)
+	}
+	return facts(text("item", h.ItemID), text("replaces", replaces), text("moves_to", moves), text("supersedes", retires),
+		text("proposal_kind", h.DetailValue("proposal_kind")))
 }
 
 // gateDetail names everything the gate holds directly, and the unfinished

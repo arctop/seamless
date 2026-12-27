@@ -1065,16 +1065,30 @@ question in the agent's words, what a gate needs to happen, what a held write
 says), then why it is first, then what the decision rests on, and under that
 the decision. Where the item asks nothing in words of its own (a lock
 declaration, a plan to approve, a lapsed claim), the card says in one sentence
-what the decision does. The card is shown whole, with nothing cut off and
-nothing to scroll inside it: the question or the lead, the reasons, and the
-first of what the decision rests on (up to three facts, or the first list, or
-an agent's first words). Whatever else there is opens in place under one fold,
-**More**. A long question is set in smaller type and one past 360 characters
-ends at a word; the item's own page has it whole. The card keeps a least
-height, so the buttons stay close to where they were from one item to the
-next. A held write leads with its description and what it would change; the
-file as it would land, with its fields, is under **As it would land**, and one
-too long for the card is released on its own page, read whole.
+what the decision does. Under the ask it keeps to the first of what the
+decision rests on (up to three facts, or the first list, or an agent's first
+words), and whatever else there is opens in place under one fold, **More**. A
+long question is set in smaller type and one past 360 characters ends at a
+word; the item's own page has it whole. The card keeps a least height, so the
+buttons stay close to where they were from one item to the next.
+
+What an approval lets through is never behind that fold. Nothing is approved
+from a card that cut it or folded it away: where the card cannot show the
+whole of it, the button says **Read it whole** and leads to the item's page.
+
+- **A held write** says what it acts on (**constraint memory**), and what
+  releasing it does: that it adds a new item, replaces what one says now,
+  deletes it, moves it, or retires another memory. Under that is the write
+  itself: its description, its text to the end (a long one in a box that
+  scrolls), and every line of its header the card does not say already, such
+  as a [trigger](/concepts/memory/#triggers). An update shows its changes against
+  the file as it stands. The button names the operation (**Release the
+  write**, **Release the update**, **Release the delete**), and so does the
+  question it asks. A held gardener apply is released from its own page, which
+  leads to the proposal. The raw file and the fields of the call are under
+  **The file, and how it was written**.
+- **A lock declaration** and **a proposed task** show everything they hold.
+- **A plan to approve** has its steps and its text open under **More**.
 
 Who asks is the asking session by its handle (**asked by cc/4e28d0aa**),
 which leads to the session; a session that has none is not named. How long is

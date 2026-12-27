@@ -1,6 +1,7 @@
 package console
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"html/template"
@@ -237,29 +238,27 @@ func (s *Service) heldRowOf(r *http.Request, h store.HeldWrite, refs map[string]
 	if screening.IsProposal(h.Reasons) {
 		row.Proposal, row.Account = true, h.DetailValue(screening.DetailAccount)
 	}
-	row.What = h.ItemKind
-	if h.MemoryKind != "" {
-		row.What = string(h.MemoryKind) + " " + h.ItemKind
+	effect := heldEffect{Op: h.Op, ItemKind: h.ItemKind, MemoryKind: string(h.MemoryKind), Replaces: h.BaseHash != "",
+		ProposalKind: h.DetailValue("proposal_kind")}
+	retires, err := store.HeldSupersedes(r.Context(), s.db(r.Context()), h, nil)
+	if err != nil {
+		s.logger.Warn("console: held: the memory a write retires", "error", err)
 	}
+	effect.Supersedes = retires
+	if h.DetailValue("from_path") != "" {
+		effect.MovesTo = cmp.Or(h.Project, "global")
+	}
+	row.What, row.Note = effect.Item(), effect.Note()
 	switch h.Op {
 	case store.HeldOpDelete:
 		row.What += " delete"
-		row.Note = "Releasing deletes this memory. Until then it stays exactly where it is, in every briefing."
 		row.Link = "/console/memories/" + h.ItemID
 	case store.HeldOpGardener:
 		row.What += " gardener apply"
-		row.Note = "Releasing applies the gardener proposal (" + h.DetailValue("proposal_kind") +
-			"). Until then the proposal stays pending and nothing changes."
 		row.Link = "/console/gardener/" + h.DetailValue("proposal")
 	default:
 		if h.ItemID != "" && h.BaseHash != "" {
 			row.Link = itemLink(h.ItemKind, h.ItemID)
-		}
-		if target := h.DetailValue("supersedes_name"); target != "" {
-			row.Note = "Releasing also supersedes " + refOf(h.DetailValue("supersedes_project"), target) +
-				", which stays valid and in every briefing until then."
-		} else if h.BaseHash != "" {
-			row.Note = "Releasing replaces the current content of this " + h.ItemKind + "."
 		}
 	}
 	if pending {
@@ -272,6 +271,43 @@ func (s *Service) heldRowOf(r *http.Request, h store.HeldWrite, refs map[string]
 		s.heldDiff(&row, h)
 	}
 	return row
+}
+
+// heldEffect is what releasing a held write does, for the Held screen and
+// Home to say in the same words.
+type heldEffect struct {
+	Op, ItemKind, MemoryKind string
+	// Replaces says the write lands over an item that is there; MovesTo is the
+	// project it moves that item to, Supersedes the memory it retires, and
+	// ProposalKind the kind of the gardener proposal it applies, "" for none.
+	Replaces                          bool
+	MovesTo, Supersedes, ProposalKind string
+}
+
+// Item names what it acts on: "constraint memory", "note".
+func (e heldEffect) Item() string { return strings.TrimSpace(e.MemoryKind + " " + e.ItemKind) }
+
+// Note says what a release does beyond landing the text, "" when it does
+// nothing more.
+func (e heldEffect) Note() string {
+	switch e.Op {
+	case store.HeldOpDelete:
+		return "Releasing deletes this " + e.ItemKind + ". Until then it stays exactly where it is, in every briefing."
+	case store.HeldOpGardener:
+		return "Releasing applies the gardener proposal (" + e.ProposalKind + "). Until then the proposal stays pending and nothing changes."
+	}
+	note, also := "", "Releasing also "
+	if e.Replaces {
+		note, also = "Releasing replaces the current content of this "+e.ItemKind+".", " It also "
+	}
+	if e.MovesTo != "" {
+		note += also + "moves it to " + e.MovesTo + "."
+		also = " It also "
+	}
+	if e.Supersedes != "" {
+		note += also + "supersedes " + e.Supersedes + ", which stays valid and in every briefing until then."
+	}
+	return note
 }
 
 // heldDiff fills a pending held update's diff: the file it would replace,
@@ -437,13 +473,6 @@ func itemLink(itemKind, id string) string {
 		return "/console/notes/" + id
 	}
 	return "/console/memories/" + id
-}
-
-func refOf(project, name string) string {
-	if project == "" {
-		return "global/" + name
-	}
-	return project + "/" + name
 }
 
 // heldOne is a held write's own URL: the queue, scrolled to its card.

@@ -1,6 +1,7 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -502,4 +503,29 @@ func anySlice(ids []string) []any {
 		out[i] = id
 	}
 	return out
+}
+
+// HeldOutOfReach stands for the name of a memory a held write retires that
+// the reader's handle does not hold.
+const HeldOutOfReach = "a memory that is locked or gone"
+
+// HeldSupersedes is the memory a held write retires when it is released, as
+// "project/name", "" for none. The hold names that memory itself, so it is
+// looked up through db: one db does not hold (its project is locked for this
+// reader, or its file is gone) or visible refuses (nil refuses nothing) is
+// HeldOutOfReach, and so is one whose lookup failed. A release that retires
+// something is never answered as one that does not.
+func HeldSupersedes(ctx context.Context, db *sql.DB, h HeldWrite, visible func(project string) bool) (string, error) {
+	name := h.DetailValue("supersedes_name")
+	if h.Op != HeldOpWrite || name == "" {
+		return "", nil
+	}
+	mem, found, err := MemoryByID(ctx, db, h.DetailValue("supersedes_id"))
+	if err != nil {
+		return HeldOutOfReach, fmt.Errorf("store.HeldSupersedes: %w", err)
+	}
+	if !found || visible != nil && !visible(mem.Project) {
+		return HeldOutOfReach, nil
+	}
+	return cmp.Or(mem.Project, "global") + "/" + mem.Name, nil
 }

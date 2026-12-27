@@ -228,9 +228,8 @@ type homeList struct {
 	// Diff draws the items as diff lines, led by "+", "-" or a space.
 	Diff bool
 	Cut  bool
-	// Deck says the list is on Home's open card, where a long one folds; Out
-	// keeps it above the card's fold of what lands (homePane.Fold).
-	Deck, Out bool
+	// Deck says the list is on Home's open card, where a long one folds.
+	Deck bool
 }
 
 // homeDecision is one thing the owner can decide from the pane: a form to
@@ -281,7 +280,10 @@ type homePane struct {
 	Question *homeWords
 	// Warnings are what the owner should weigh first, one sentence each.
 	Warnings []string
-	Facts    []homeFact
+	// What names the thing a held write acts on ("constraint memory"), and
+	// Does says what releasing it does. Neither is ever behind a fold.
+	What, Does string
+	Facts      []homeFact
 	// Reported are the facts of an access request that are the agent's own
 	// word (approval.SelfReportedNote): the daemon cannot check them.
 	Reported []homeFact
@@ -315,11 +317,14 @@ type homePane struct {
 	// names the one fold of the open card, "" for none, and Rest is what
 	// stands behind it (homeDeckFold): the card shows what decides it, whole,
 	// and the rest is one press away.
-	Lead  *homeWords `json:"-"`
-	Fold  string     `json:"-"`
-	Rest  homeFolded `json:"-"`
-	Whys  []homeWhy  `json:"-"`
-	Later string     `json:"-"`
+	// FoldOpen opens it from the start, where a decision under it approves
+	// what it holds.
+	Lead     *homeWords `json:"-"`
+	Fold     string     `json:"-"`
+	FoldOpen bool       `json:"-"`
+	Rest     homeFolded `json:"-"`
+	Whys     []homeWhy  `json:"-"`
+	Later    string     `json:"-"`
 }
 
 // homeFolded is the evidence the open card keeps behind its fold.
@@ -476,7 +481,7 @@ func homeRows(items []needs.Item) []homeRow {
 	for _, it := range items {
 		k := homeKinds[it.Kind]
 		row := homeRow{
-			ID: it.ID, Dom: homeDom(it.ID), Href: homeItemHref(it.ID), Kind: it.Kind, Label: k.Label, Icon: k.Icon,
+			ID: it.ID, Dom: homeDom(it.ID), Href: homeItemHref(it.ID), Kind: it.Kind, Label: homeLabel(it), Icon: k.Icon,
 			Title: homeTitle(it), Sub: homeSub(it, false), Since: it.Since, Blocking: it.Blocks,
 			Group: it.Project, In: homeSub(it, true),
 		}
@@ -542,6 +547,20 @@ func homeTitle(it needs.Item) string {
 		return "A conversation into " + cmp.Or(it.Project, "the global scope")
 	}
 	return cmp.Or(shownTitle(it.Title), "(untitled)")
+}
+
+// homeLabel names an item's kind. A held write whose release writes no text
+// says so by its name: what it lets through is a delete, or a proposal.
+func homeLabel(it needs.Item) string {
+	if it.Kind == needs.Held {
+		switch it.Value("op") {
+		case store.HeldOpDelete:
+			return "Held delete"
+		case store.HeldOpGardener:
+			return "Held gardener apply"
+		}
+	}
+	return homeKinds[it.Kind].Label
 }
 
 // homeSub is a row's second line: where the item is. Under its project's
@@ -781,6 +800,7 @@ var homeFactsApart = map[string]bool{
 	"status": true, "claim": true, "holds": true, "holds_count": true, "chain": true, "content": true, "text": true, "diff": true,
 	"body": true, "opening": true, "reason": true, "mission": true, "justification": true, "suggested": true,
 	"digest": true, "short": true, "pid": true, "uid": true, "session": true, "program": true, "agent": true,
+	"item": true, "replaces": true, "moves_to": true, "supersedes": true, "proposal_kind": true, // heldEffect says them
 }
 
 // homeAccessLabels names the daemon's own account of an access request
@@ -824,7 +844,7 @@ func homeAccessWords(name, value string) string {
 func homePaneOf(q homeRead) *homePane {
 	it := q.one
 	k := homeKinds[it.Kind]
-	row := homeRow{ID: it.ID, Dom: homeDom(it.ID), Href: homeItemHref(it.ID), Kind: it.Kind, Label: k.Label, Icon: k.Icon,
+	row := homeRow{ID: it.ID, Dom: homeDom(it.ID), Href: homeItemHref(it.ID), Kind: it.Kind, Label: homeLabel(it), Icon: k.Icon,
 		Title: homeTitle(it), Sub: homeSub(it, false), Since: it.Since, Blocking: it.Blocks, Selected: true}
 	p := &homePane{Row: row, Project: it.Project, Plan: it.Value("plan"), Hash: it.Hash}
 	if p.Plan != "" {
@@ -1057,6 +1077,8 @@ func homeKindParts(p *homePane, it needs.Item, every []needs.Fact) {
 	case needs.Access:
 		words("reason", "The reason the agent gave", false)
 	case needs.Held:
+		effect := homeHeldEffect(every)
+		p.What, p.Does = effect.Item(), effect.Says()
 		if f, ok := fact("text"); ok {
 			p.Words = append(p.Words, homeWords{Label: "The write, as it would land", Text: f.Value, Cut: f.Cut, Altered: f.Altered, Block: true})
 		} else {
@@ -1154,6 +1176,101 @@ func homeKindParts(p *homePane, it needs.Item, every []needs.Fact) {
 	}
 }
 
+// homeHeldEffect is what releasing a held write does, from the item's facts
+// (needs/detail.go, heldEffect).
+func homeHeldEffect(every []needs.Fact) heldEffect {
+	value := func(name string) string {
+		for _, f := range every {
+			if f.Name == name {
+				return f.Value
+			}
+		}
+		return ""
+	}
+	return heldEffect{Op: value("op"), ItemKind: value("item_kind"), MemoryKind: value("memory_kind"), Replaces: value("replaces") != "",
+		MovesTo: value("moves_to"), Supersedes: value("supersedes"), ProposalKind: value("proposal_kind")}
+}
+
+// Says is Note, and for a write that does nothing more than land, that.
+func (e heldEffect) Says() string {
+	return cmp.Or(e.Note(), "Releasing adds it as a new "+e.Item()+".")
+}
+
+// release makes hd the decision that releases the write: its button and its
+// question name the operation. cut says the pane cannot show the whole of
+// what it lets through; the button then leads to the page that does.
+func (e heldEffect) release(hd *homeDecision, page string, cut bool) {
+	hd.Icon = "check"
+	hd.ConfirmLabel = "Release it"
+	switch {
+	case e.Op == store.HeldOpDelete:
+		hd.Label, hd.Icon, hd.Destroys = "Release the delete", "trash-2", true
+		hd.Confirm, hd.ConfirmLabel = "Delete this "+e.Item()+"? It leaves every briefing, and the console cannot bring it back.", "Delete it"
+	case e.Op == store.HeldOpGardener:
+		hd.readFirst(page, "Read the proposal, then release", "The proposal's own page shows what applying it changes")
+	case cut:
+		hd.readFirst(page, "Read it whole, then release", homeOnlyPart)
+	case e.Replaces:
+		hd.Label = "Release the update"
+		hd.Confirm = "Release this update? It replaces what the " + e.ItemKind + " says now, as it is shown above" + e.also() + ". The console cannot take that back."
+	default:
+		hd.Label = "Release the write"
+		hd.Confirm = "Release this write? It lands as it is shown above" + e.also() + ". The console cannot take that back."
+	}
+}
+
+// also is what else a written release does, for the question before it.
+func (e heldEffect) also() string {
+	out := ""
+	if e.MovesTo != "" {
+		out += ", moves to " + e.MovesTo
+	}
+	if e.Supersedes != "" {
+		out += ", and supersedes " + e.Supersedes
+	}
+	return out
+}
+
+// homeOnlyPart is why a decision is made on the item's own page.
+const homeOnlyPart = "Only part of it is shown here: its page has the whole"
+
+// homeShowsPart says the pane shows only part of what an approval of the item
+// lets through: the text it draws (homeKindParts) is cut, or an update's
+// changes are. A text's short form on the item counts only where the whole
+// was not read.
+func homeShowsPart(kind string, every []needs.Fact) bool {
+	fact := func(name string) (needs.Fact, bool) {
+		for _, f := range every {
+			if f.Name == name {
+				return f, true
+			}
+		}
+		return needs.Fact{}, false
+	}
+	whole, short := "text", "content"
+	switch kind {
+	case needs.Proposed:
+		short = "body"
+	case needs.Plans:
+		whole, short = "body", "opening"
+	}
+	if diff, ok := fact("diff"); ok && diff.Cut {
+		return true
+	}
+	if f, ok := fact(whole); ok {
+		return f.Cut
+	}
+	f, ok := fact(short)
+	return ok && (f.Cut || kind == needs.Plans) // a plan's opening is never the plan
+}
+
+// readFirst makes a decision a link to the page that shows what it lets
+// through, instead of a form that would let through what was not shown.
+func (hd *homeDecision) readFirst(page, label, why string) {
+	hd.Post, hd.Fields, hd.Confirm, hd.ConfirmLabel = "", nil, "", ""
+	hd.Href, hd.Label, hd.Icon, hd.Title = page, label, "arrow-right", why
+}
+
 // What the pane says of a decision no route takes back: homeFinal where an
 // answer may be typed, which the decision then goes with unasked, and
 // homeFinalAsks for every other.
@@ -1173,12 +1290,7 @@ func homeDecisions(it needs.Item, next string, every []needs.Fact) (out []homeDe
 	fields := func(extra ...needField) []needField {
 		return append([]needField{{homeItemField, it.ID}, {homeHashField, it.Hash}, {homeNextField, next}, {"next", homePath}}, extra...)
 	}
-	cut := false // more than the pane shows: the whole of it is on its page
-	for _, f := range every {
-		if f.Cut && (f.Name == "text" || f.Name == "body" || f.Name == "content") {
-			cut = true
-		}
-	}
+	cut := homeShowsPart(it.Kind, every)
 	for _, d := range it.Decisions {
 		post := needPost(it, d.Name)
 		hd := homeDecision{Name: d.Name, Post: post}
@@ -1216,14 +1328,7 @@ func homeDecisions(it needs.Item, next string, every []needs.Fact) (out []homeDe
 			hd.Answer = &needAnswer{Name: "note", Mark: it.Mark, Max: gateAnswerMax, Label: label, Placeholder: hint, Picks: picks}
 			hd.Title = "Press a to write, then Enter to send. The gate is cleared with your words as its note, and what waits on it goes ahead once nothing else blocks it"
 		case needs.Held + " " + needs.Release:
-			hd.Label, hd.Icon = "Release", "check"
-			hd.Confirm, hd.ConfirmLabel = "Release this write? It lands as it is shown above, and the console cannot take that back.", "Release it"
-			if cut {
-				// A held write is read before it is released, and the pane
-				// shows only part of this one.
-				hd.Post, hd.Fields, hd.Href = "", nil, needScreen(it)
-				hd.Label, hd.Icon, hd.Proof = "Read it whole, then release", "arrow-right", "the pane shows only part of it"
-			}
+			homeHeldEffect(every).release(&hd, needScreen(it), cut)
 		case needs.Held + " " + needs.Discard:
 			hd.Label, hd.Icon, hd.Destroys = "Discard", "x", true
 			hd.Confirm, hd.ConfirmLabel = "Discard this write? Nothing lands, and its text is gone for good.", "Discard it"
@@ -1238,12 +1343,14 @@ func homeDecisions(it needs.Item, next string, every []needs.Fact) (out []homeDe
 			hd.Fields = fields(needField{"confirm", "1"}, needField{"approve", it.Thing}, needField{"hash." + it.Thing, it.Value("content_hash")})
 			hd.Confirm, hd.ConfirmLabel = "Approve this task as it is shown? It becomes ready and claimable.", "Approve it"
 			if cut {
-				hd.Post, hd.Fields, hd.Href = "", nil, needScreen(it)
-				hd.Label, hd.Icon, hd.Proof = "Read it whole, then approve", "arrow-right", "the pane shows only part of it"
+				hd.readFirst(needScreen(it), "Read it whole, then approve", homeOnlyPart)
 			}
 		case needs.Plans + " " + needs.Approve:
 			hd.Label, hd.Icon = "Approve", "check"
 			hd.Confirm, hd.ConfirmLabel = "Approve this plan? Its tracking task is created, and the console cannot take an approval back.", "Approve it"
+			if cut {
+				hd.readFirst(needScreen(it), "Read it whole, then approve", homeOnlyPart)
+			}
 		case needs.Lapsed + " " + needs.Release, needs.Unclaimed + " " + needs.Release:
 			hd.Label, hd.Icon = "Release claim", "undo-2"
 			hd.Confirm, hd.ConfirmLabel = "Release the claim on this task? It reopens for any agent to claim.", "Release it"
