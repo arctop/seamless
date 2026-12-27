@@ -11,17 +11,19 @@ import javax.net.ssl.X509TrustManager
 /**
  * The system's judgment in a test: the authorities are [system], and [added] are those a person put on the phone. A
  * platform that trusted the added ones as well is what [trustsAdded] plays: the judge must refuse them by itself.
+ * [strangers] are authorities the platform vouches for and the phone's store knows nothing of.
  */
 class TestTrust(
     private val system: List<X509Certificate>,
     private val added: List<X509Certificate> = emptyList(),
     private val trustsAdded: Boolean = false,
+    private val strangers: List<X509Certificate> = emptyList(),
 ) : SystemTrust {
     val asked = AtomicInteger()
 
     override fun validate(chain: Array<X509Certificate>, authType: String, host: String): List<X509Certificate> {
         asked.incrementAndGet()
-        val roots = system + if (trustsAdded) added else emptyList()
+        val roots = system + (if (trustsAdded) added else emptyList()) + strangers
         if (roots.isEmpty()) throw CertificateException("no authority")
         val store = KeyStore.getInstance(KeyStore.getDefaultType()).apply { load(null) }
         roots.forEachIndexed { i, root -> store.setCertificateEntry("root$i", root) }
@@ -32,5 +34,6 @@ class TestTrust(
         return chain.toList().filter { it != root } + root
     }
 
-    override fun userAdded(authority: X509Certificate): Boolean = authority in added
+    /** As the phone's store answers: only what came with the system, and exactly that certificate. */
+    override fun shipped(authority: X509Certificate): Boolean = authority in system
 }

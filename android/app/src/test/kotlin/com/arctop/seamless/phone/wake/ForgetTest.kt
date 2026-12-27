@@ -41,7 +41,7 @@ class ForgetTest {
         try {
             link.start().join()
             val code = PairingText.parse("seamless-pair:1?url=https%3A%2F%2Fserver.test%3A${server.port}&leaf=${server.leaf}")
-            assertNull(link.pair(code, "phone-one", "Pair", "Sign"))
+            assertNull(link.pair(code, "phone-one"))
             api.approve(api.rows.keys.single())
             assertNull(link.look())
             val reply = link.delete("push")

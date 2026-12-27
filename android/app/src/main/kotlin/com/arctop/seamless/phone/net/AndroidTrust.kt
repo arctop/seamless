@@ -18,10 +18,13 @@ import javax.net.ssl.X509TrustManager
  * 1. The platform's default trust manager. It follows this app's network security config
  *    (res/xml/network_security_config.xml): the system's authorities and no other.
  * 2. The platform's default check of the name against the certificate.
- * 3. Whether an authority of the validated chain was added on this phone ([userAdded]). With the config of 1 that
- *    cannot be: it is asked all the same, so that a config that changes cannot open this by itself.
+ * 3. Where the authority the validated chain ends in came from ([shipped]): the phone's store of authorities says so
+ *    by the alias it keeps each one under ([Authorities]), and only one of the system's passes. With the config of 1
+ *    no other can end a chain: it is asked all the same, so that a config that changes cannot open this by itself.
+ *    The platform's `isUserAddedCertificate` is asked beside it and may only add a no: what it answers differs
+ *    between Android versions, and nothing here rests on it.
  */
-internal class AndroidTrust : SystemTrust {
+internal class AndroidTrust(private val authorities: Authorities = Authorities()) : SystemTrust {
     private val platform: X509TrustManagerExtensions by lazy {
         val factory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
         factory.init(null as KeyStore?)
@@ -40,7 +43,37 @@ internal class AndroidTrust : SystemTrust {
         return validated
     }
 
-    override fun userAdded(authority: X509Certificate): Boolean = platform.isUserAddedCertificate(authority)
+    override fun shipped(authority: X509Certificate): Boolean = try {
+        authorities.shipped(authority) && !platform.isUserAddedCertificate(authority)
+    } catch (_: RuntimeException) {
+        false
+    }
+}
+
+/**
+ * The phone's store of authorities (`AndroidCAStore`), asked where one came from. Android keeps the authorities that
+ * came with the system and those a person or a device policy added in one store, and tells them apart by the alias:
+ * `system:` or `user:` before a name of its own making.
+ *
+ * It is opened for each question, so that an authority added a moment ago is seen.
+ */
+internal class Authorities(
+    private val open: () -> KeyStore = { KeyStore.getInstance("AndroidCAStore").apply { load(null) } },
+) {
+    /**
+     * True only when the store holds exactly this certificate under an alias of the system's. A certificate the store
+     * does not hold, an alias of another form, a store that cannot be opened or throws: each is a no. Should a later
+     * Android name its aliases another way, system mode is refused there and a pairing is pinned to its certificate.
+     */
+    fun shipped(authority: X509Certificate): Boolean = try {
+        open().getCertificateAlias(authority)?.startsWith(SYSTEM) == true
+    } catch (_: Exception) {
+        false
+    }
+
+    private companion object {
+        const val SYSTEM = "system:"
+    }
 }
 
 /**

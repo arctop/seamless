@@ -7,6 +7,7 @@ import android.app.job.JobInfo
 import android.app.job.JobScheduler
 import android.content.ComponentName
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import androidx.test.core.app.ApplicationProvider
 import com.arctop.seamless.phone.MainActivity
@@ -260,8 +261,13 @@ class WakesTest {
             assertNull(words.fullScreenIntent)
             assertEquals(0, words.number)
         }
-        val everything = one.extras.toString() + one.publicVersion.extras + one.group
-        for (word in listOf("access", "seamless.example", "10", id(10))) assertFalse(word, word in everything)
+        // Every value it carries, but for Android's own record of the app: that one prints a random number of its own.
+        val everything = listOf(one.extras, one.publicVersion.extras).flatMap { bundle ->
+            @Suppress("DEPRECATION")
+            bundle.keySet().map { bundle.get(it) }.filter { it !is ApplicationInfo }.map { "$it" }
+        } + "${one.group}" + "${one.tickerText}"
+        assertTrue("Something waits on you" in everything)
+        for (word in listOf("access", "seamless.example", "10", id(10))) assertFalse(word, everything.any { word in it })
         assertEquals(Notification.VISIBILITY_PRIVATE, one.visibility)
         val channel = manager.notificationChannels.single()
         assertEquals(one.channelId, channel.id)

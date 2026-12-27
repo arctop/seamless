@@ -6,6 +6,7 @@ import android.os.SystemClock
 import android.security.keystore.KeyInfo
 import android.util.Base64
 import com.arctop.seamless.phone.core.Leaf
+import com.arctop.seamless.phone.core.UnlockMessage
 import com.arctop.seamless.phone.keys.AndroidVault
 import com.arctop.seamless.phone.keys.Health
 import com.arctop.seamless.phone.keys.KeyRefused
@@ -71,7 +72,7 @@ class OnDeviceTest {
 
     private fun link(): PhoneLink = PhoneLink(
         vault(), Connector(AndroidTrust()), RecordFile(context.noBackupFilesDir), About(context.packageName, "under-test"),
-        CoroutineScope(SupervisorJob() + Dispatchers.Default), SystemClock::elapsedRealtime,
+        CoroutineScope(SupervisorJob() + Dispatchers.Default), mono = SystemClock::elapsedRealtime,
     ).also { runBlocking { it.start().join() } }
 
     /** The prompt is shown to an app in front only. */
@@ -190,7 +191,15 @@ class OnDeviceTest {
         // Android's own word on a certificate nobody vouches for.
         val no = assertThrows(CertificateException::class.java) { system.validate(arrayOf(certificate), "ECDHE_ECDSA", line.origin.host) }
         Rig.say("TRUST the system does not vouch: $no")
-        assertFalse(system.userAdded(certificate))
+        // The phone's store of authorities: a certificate it does not hold did not come with the system, and every one
+        // it holds under an alias of the system's did. This is the part only a device shows: the aliases' form.
+        assertFalse(system.shipped(certificate))
+        val store = java.security.KeyStore.getInstance("AndroidCAStore").apply { load(null) }
+        val aliases = store.aliases().toList()
+        val ofSystem = aliases.filter { it.startsWith("system:") }
+        Rig.say("TRUST the store holds ${aliases.size} authorities, ${ofSystem.size} of the system's; others: ${(aliases - ofSystem.toSet()).take(3)}")
+        assertTrue(ofSystem.isNotEmpty())
+        assertTrue(system.shipped(store.getCertificate(ofSystem.first()) as X509Certificate))
         // Android's own check of a name takes the session that only names the certificates.
         val verifier = HttpsURLConnection.getDefaultHostnameVerifier()
         assertTrue(verifier.verify(line.origin.host, Shown(arrayOf(certificate))))
@@ -220,7 +229,7 @@ class OnDeviceTest {
         val link = link()
         assertEquals(Standing.NotPaired::class, link.standing.value::class)
         // Whoever runs this touches the sensor when the prompt is up.
-        val failure = runBlocking { link.pair(PairingText.parse(argument("line")), argument("name"), "Pair this phone", "Sign the pairing.") }
+        val failure = runBlocking { link.pair(PairingText.parse(argument("line")), argument("name")) }
         assertNull(failure)
         val waiting = link.standing.value as Standing.Waiting
         Rig.say("WAITING name=${waiting.name} code=${waiting.code} transport=${waiting.transport} approver=${waiting.approver} server=${waiting.server}")
@@ -234,7 +243,7 @@ class OnDeviceTest {
         val link = link()
         // Nobody touches the sensor: the test turns the prompt away itself, by leaving.
         val failure = runBlocking {
-            withTimeoutOrNull(6000) { link.pair(PairingText.parse(argument("line")), argument("name"), "Pair this phone", "Sign the pairing.") }
+            withTimeoutOrNull(6000) { link.pair(PairingText.parse(argument("line")), argument("name")) }
         }
         Rig.say("CANCELLED pair returned $failure, standing ${link.standing.value}")
         runBlocking { delay(1000) }
@@ -256,8 +265,9 @@ class OnDeviceTest {
         // its own as the app comes to the front: it is off for this pairing here.
         ChoiceFile(context.noBackupFilesDir).write(paired.server.device)
         front()
-        val message = "seamless phone test message".toByteArray()
-        val signed = runBlocking { link.sign(message, "Approve", "A test message.") }
+        val what = UnlockMessage(paired.server.device, paired.server.credential, "example-ops", "01PH0NE0000000000000000003", ByteArray(32)).signing()
+        val message = what.message()
+        val signed = runBlocking { link.sign(what) }
         Rig.say("SIGNED ${signed::class.simpleName}")
         val spki = vault().keys(vault().ids().single())!!.second.spki
         assertTrue(verified(spki, message, (signed as Signed.Signature).bytes))
@@ -290,7 +300,7 @@ class OnDeviceTest {
         Rig.say("KEYDEAD health before the start: ${vault().health(before.single())}")
         val link = link()
         assertEquals(Standing.NotPaired(Ended.KeyEnded), link.standing.value)
-        assertEquals(Signed.Cancelled, runBlocking { link.sign(ByteArray(1), "t", "x") })
+        assertEquals(Signed.Cancelled, runBlocking { link.sign(UnlockMessage("01PH0NE0000000000000000001", "01PH0NE0000000000000000002", "example-ops", "01PH0NE0000000000000000003", ByteArray(32)).signing()) })
         runBlocking { delay(3000) }
         assertTrue("the server was told, and both keys are gone", aliases().isEmpty())
         Rig.say("KEYDEAD the phone unpaired itself and told the server")

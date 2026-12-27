@@ -73,8 +73,11 @@ interface SystemTrust {
      */
     fun validate(chain: Array<X509Certificate>, authType: String, host: String): List<X509Certificate>
 
-    /** Whether this authority is one that was added on this phone, and did not come with the system. */
-    fun userAdded(authority: X509Certificate): Boolean
+    /**
+     * Whether the authority a validated chain ends in came with the system. Everything else is a no: one that was
+     * added on this phone, one the phone's store of authorities does not know, a store that gives no answer.
+     */
+    fun shipped(authority: X509Certificate): Boolean
 }
 
 /**
@@ -203,7 +206,9 @@ internal class Judge(
         if (validated.isEmpty() || !validated[0].encoded.contentEquals(chain[0].encoded)) {
             throw CertificateRefused(CertificateRefused.Fault.Untrusted)
         }
-        if (validated.any { system.userAdded(it) }) throw CertificateRefused(CertificateRefused.Fault.UserAuthority)
+        // The chain must end in an authority that came with the system. The store says that it did, or the chain is
+        // refused: no answer is a no.
+        if (!system.shipped(validated.last())) throw CertificateRefused(CertificateRefused.Fault.UserAuthority)
     }
 
     override fun checkServerTrusted(chain: Array<X509Certificate>?, authType: String?) = judge(chain, authType)

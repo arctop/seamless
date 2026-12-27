@@ -25,6 +25,7 @@ import com.arctop.seamless.phone.core.Facts
 import com.arctop.seamless.phone.core.Item
 import com.arctop.seamless.phone.core.Json
 import com.arctop.seamless.phone.core.Refused
+import com.arctop.seamless.phone.core.Wording
 import com.arctop.seamless.phone.decide.Ask
 import com.arctop.seamless.phone.decide.Deciding
 import com.arctop.seamless.phone.decide.Phase
@@ -196,7 +197,7 @@ internal class DemoDeciding(private val api: DemoApi, private val shelf: Shelf, 
         delay(300)
         api.decided(ask)
         if (ask.rows.none { it.item.kind == "proposals" }) shelf.remove(ask.rows.map { it.item.id })
-        phase = Phase.Done(Words.act(ask.rows.first().item.kind, ask.decision), emptyMap(), sent = false)
+        phase = Phase.Done(Wording.act(ask.rows.first().item.kind, ask.decision), emptyMap(), sent = false)
         shelf.refresh()
     }
 }

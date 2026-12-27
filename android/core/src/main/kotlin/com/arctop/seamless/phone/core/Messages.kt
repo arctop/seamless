@@ -2,6 +2,7 @@ package com.arctop.seamless.phone.core
 
 /**
  * The bytes the phone's two keys sign. There are four messages and no fifth, and nothing else in this app builds one.
+ * The approver key is handed none of them bare: it signs a [Signing], which three of them make.
  *
  * Each is a tag of its own in ASCII, one zero byte, and the canonical form of an object that has every member. The
  * signature over it is ECDSA P-256 over SHA-256 (`SHA256withECDSA`), in DER. The server builds the same bytes from its
@@ -27,6 +28,13 @@ class PairingMessage(
         "leaf" to text(leaf.text),
         "name" to text(name),
         "transport_key" to text(transportKey.spki),
+    )
+
+    /** The approver key's half: these bytes, under a prompt that names the phone as the message does. */
+    fun signing(): Signing = Signing(
+        bytes(),
+        "Pair this phone",
+        "Sign the pairing as ${reveal(name).text} with this phone's approver key.",
     )
 }
 
@@ -64,6 +72,9 @@ class UnlockMessage(
         "project" to text(project),
         "unlock" to text(unlock),
     )
+
+    /** These bytes, under a prompt that names the project as the message does. */
+    fun signing(): Signing = Signing(bytes(), "Open " + reveal(project).text, "On this phone, until it locks again.")
 }
 
 /**

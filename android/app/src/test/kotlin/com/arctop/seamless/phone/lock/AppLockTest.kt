@@ -4,6 +4,7 @@ import android.hardware.biometrics.BiometricPrompt
 import com.arctop.seamless.phone.FakeServer
 import com.arctop.seamless.phone.TestApprover
 import com.arctop.seamless.phone.Vectors
+import com.arctop.seamless.phone.core.Signing
 import com.arctop.seamless.phone.decide.Ask
 import com.arctop.seamless.phone.decide.Phase
 import com.arctop.seamless.phone.decide.Stop
@@ -17,6 +18,7 @@ import com.arctop.seamless.phone.link.NoReply
 import com.arctop.seamless.phone.link.Reply
 import com.arctop.seamless.phone.link.Signed
 import com.arctop.seamless.phone.link.Standing
+import com.arctop.seamless.phone.rig.signing
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -275,7 +277,7 @@ class AppLockTest {
         assertEquals(NoReply.Why.Closed, runBlocking { runCatching { lock.behind(server).get("needs?limit=200") }.exceptionOrNull() as NoReply }.why)
         assertEquals(NoReply.Why.Closed, runBlocking { runCatching { lock.behind(server).lines("stream").collect { } }.exceptionOrNull() as NoReply }.why)
         val approver = TestApprover()
-        assertEquals(Signed.Cancelled, runBlocking { lock.behind(approver).sign(ByteArray(1), "title", "text") })
+        assertEquals(Signed.Cancelled, runBlocking { lock.behind(approver).sign(signing()) })
         assertTrue(server.asked.isEmpty() && approver.asked.isEmpty())
         server.standing.value = paired
         assertTrue(lock.closed())
@@ -387,7 +389,7 @@ class AppLockTest {
         var asked = 0
         var gone = 0
 
-        override suspend fun sign(message: ByteArray, title: String, text: String): Signed {
+        override suspend fun sign(what: Signing): Signed {
             asked++
             if (late) return withContext(NonCancellable) { answer.await() }
             return try {
@@ -466,12 +468,12 @@ class AppLockTest {
             object : Approver {
                 override val fingerprint: String? = null
 
-                override suspend fun sign(message: ByteArray, title: String, text: String): Signed = touched.await().also { there = true }
+                override suspend fun sign(what: Signing): Signed = touched.await().also { there = true }
             },
         )
         val steps = Steps()
         var got: Signed? = null
-        CoroutineScope(steps).launch { got = approver.sign(ByteArray(1), "", "") }
+        CoroutineScope(steps).launch { got = approver.sign(signing()) }
         steps.rest()
         touched.complete(Signed.Signature(ByteArray(8)))
         steps.until { there }
@@ -487,7 +489,7 @@ class AppLockTest {
         val approver = TestApprover()
         val lock = lockOf(server)
         lock.desk(approver, null)
-        assertEquals(Signed.Cancelled, runBlocking { lock.behind(approver).sign(ByteArray(1), "", "") })
+        assertEquals(Signed.Cancelled, runBlocking { lock.behind(approver).sign(signing()) })
         assertTrue(approver.asked.isEmpty())
         lock.opened()
         assertTrue(approver.asked.isEmpty())

@@ -8,6 +8,7 @@ import com.arctop.seamless.phone.core.Base64Url
 import com.arctop.seamless.phone.core.Decisions
 import com.arctop.seamless.phone.core.Facts
 import com.arctop.seamless.phone.core.Item
+import com.arctop.seamless.phone.core.Wording
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -28,7 +29,7 @@ class SheetTest {
             val item = row.item
             assertEquals(name, item.hash.text, sheet.hash)
             // The app has a word for every kind the server lists.
-            assertEquals(name, Words.kinds.getValue(item.kind), sheet.kindWord)
+            assertEquals(name, Wording.kinds.getValue(item.kind), sheet.kindWord)
             assertTrue(name, sheet.title.isNotBlank())
             // Every decision the item offers is on the sheet, and a phone signs exactly the ones its own table says.
             assertEquals(name, item.decisions.map { it.name }, sheet.acts.map { it.decision })

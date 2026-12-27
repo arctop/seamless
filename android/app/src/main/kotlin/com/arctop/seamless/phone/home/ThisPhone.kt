@@ -185,7 +185,7 @@ fun ThisPhoneScreen(desk: Desk, now: Long, onBack: () -> Unit, onPair: (() -> Un
             // In every standing of a paired phone, not only when the certificate differs: a server that moves to
             // another certificate is followed from here, without unpairing first.
             Label("The server's code")
-            Say("When the server moved, or shows another certificate than the one this phone holds, scan its code again.", style = Type.small)
+            Say("When the server shows another certificate than the one this phone holds, scan its code again. This phone stays paired as it is until the server at the new certificate knows it.", style = Type.small)
             Press("Scan the server's code again", onPair, Modifier.fillMaxWidth(), tag = "scan-again")
         }
 

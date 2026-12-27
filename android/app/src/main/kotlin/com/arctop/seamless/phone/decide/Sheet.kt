@@ -7,8 +7,9 @@ import com.arctop.seamless.phone.core.Facts
 import com.arctop.seamless.phone.core.Hash
 import com.arctop.seamless.phone.core.Item
 import com.arctop.seamless.phone.core.Refused
+import com.arctop.seamless.phone.core.Wording
+import com.arctop.seamless.phone.core.iso
 import com.arctop.seamless.phone.ui.folded
-import com.arctop.seamless.phone.ui.iso
 import com.arctop.seamless.phone.ui.outsideAscii
 
 // What a decision screen says, as data: made from one item before anything is drawn, so that what is signed and what
@@ -87,25 +88,10 @@ class Sheet(
     val hash: String,
 )
 
+/** The screens' own words. Those a prompt says too are :core's ([Wording]), which writes the prompt from them. */
 internal object Words {
-    val kinds = mapOf(
-        "access" to "Access request",
-        "held" to "Held write",
-        "lock-declarations" to "Lock declaration",
-        "gates" to "Question",
-        "step-approval" to "Proposed task",
-        "warrant-signature" to "Warrant",
-        "plan-approval" to "Plan to approve",
-        "claims-lapsed" to "Claim lapsed",
-        "claims-unclaimed" to "In progress, nobody holds it",
-        "board-conversation" to "Conversation",
-        "device-pairing" to "Device pairing",
-        "mishaps" to "Mishaps to review",
-        "proposals" to "Gardener proposals",
-    )
-
     /** A name this app has no word for is shown as it came, set apart as every handed value is. */
-    fun kind(kind: String): String = kinds[kind] ?: iso(kind)
+    fun kind(kind: String): String = Wording.kinds[kind] ?: iso(kind)
 
     /** The names of an item's lines, in the app's words. A name that is not here is shown as it is. */
     private val lines = mapOf(
@@ -130,26 +116,6 @@ internal object Words {
     fun line(name: String): String = lines[name] ?: iso(name)
 
     val digests = setOf("sum", "content_hash", "warrant_hash")
-
-    private val acts = mapOf(
-        "access" to mapOf("approve" to "Approve", "deny" to "Deny"),
-        // Where two decisions stand side by side each is one word: the page above them says what they are about.
-        "held" to mapOf("release" to "Release", "discard" to "Discard"),
-        "lock-declarations" to mapOf("approve" to "Approve", "discard" to "Discard"),
-        "gates" to mapOf("clear" to "Answer and release"),
-        "step-approval" to mapOf("approve" to "Approve the task"),
-        "warrant-signature" to mapOf("sign" to "Sign", "decline" to "Decline"),
-        "plan-approval" to mapOf("approve" to "Approve the plan"),
-        "claims-lapsed" to mapOf("release" to "Release the claim"),
-        "claims-unclaimed" to mapOf("release" to "Reopen the task"),
-        "board-conversation" to mapOf("open" to "Open", "deny" to "Deny"),
-        "device-pairing" to mapOf("approve" to "Approve", "deny" to "Deny"),
-        "mishaps" to mapOf("mark-reviewed" to "Mark as reviewed"),
-        "proposals" to mapOf("apply" to "Apply", "dismiss" to "Dismiss"),
-    )
-
-    fun act(kind: String, decision: String): String =
-        acts[kind]?.get(decision) ?: iso(decision)
 
     val negative = setOf("deny", "discard", "decline", "dismiss")
 
@@ -182,30 +148,6 @@ internal object Words {
             minutes?.takeIf { it > 0 }?.let { if (it == 1) "1 minute" else "$it minutes" },
         )
         return if (written.isEmpty() || said.isEmpty()) iso(written) else said.joinToString(" ")
-    }
-
-    /** [wrap] sets a word this app does not know apart: [iso] on a screen, where the system draws the text another way. */
-    fun access(word: String, wrap: (String) -> String = ::iso): String = when (word) {
-        "read-only" -> "Read only"
-        "read-write" -> "Read and write"
-        else -> wrap(word)
-    }
-
-    fun duration(word: String, wrap: (String) -> String = ::iso): String = when (word) {
-        "session" -> "This session"
-        "1h" -> "1 hour"
-        "2h" -> "2 hours"
-        "4h" -> "4 hours"
-        else -> wrap(word)
-    }
-
-    /** What an access request asks, from its facts: a sentence of the app's with the server's names set apart in it. */
-    fun asks(facts: Facts, wrap: (String) -> String = ::iso): String = when (facts.kind) {
-        "request" -> "Open ${wrap(facts.project)}"
-        "refresh" -> "Renew ${wrap(facts.project)}"
-        "grant" -> "Reach ${wrap(facts.project)} from ${if (facts.from.isEmpty()) "the global scope" else wrap(facts.from)}"
-        "move" -> "Move into ${wrap(facts.project)}"
-        else -> "${wrap(facts.kind)}: ${wrap(facts.project)}"
     }
 
     /** The names of the lines whose values should be plain. */
@@ -249,7 +191,7 @@ fun sheetOf(row: Row.Whole, fold: Int = 0): Sheet {
         val known = Decisions.row(item.kind, offered.name)
         Act(
             decision = offered.name,
-            label = Words.act(item.kind, offered.name),
+            label = Wording.act(item.kind, offered.name),
             negative = offered.name in Words.negative,
             signs = known?.phone == Decisions.Phone.SIGNS && signable(row, offered.name),
         )
@@ -321,7 +263,7 @@ private fun shown(value: String, fold: Int): String {
 }
 
 private fun title(item: Item, facts: Facts?, fold: Int): String = when {
-    facts != null -> Words.asks(facts)
+    facts != null -> Wording.asks(facts)
     item.kind == "gates" && !item.question?.value.isNullOrEmpty() -> shown(item.question?.value.orEmpty(), fold)
     item.kind == "mishaps" -> "Mishap reports to review"
     item.kind == "proposals" -> "Gardener proposals to review"
@@ -353,11 +295,11 @@ private fun accessLines(
         signed += if (facts.from.isEmpty()) Stated(label, "the global scope", own = true) else Stated(label, facts.from, plain = true)
     }
     signed += if (facts.accessChoices.isEmpty()) {
-        Stated("An approval opens", Words.access(facts.access), own = true)
+        Stated("An approval opens", Wording.access(facts.access), own = true)
     } else {
-        Stated("An approval opens", "what you choose below: " + facts.accessChoices.joinToString(" or ") { Words.access(it).lowercase() }, own = true)
+        Stated("An approval opens", "what you choose below: " + facts.accessChoices.joinToString(" or ") { Wording.access(it).lowercase() }, own = true)
     }
-    if (facts.askedAccess.isNotEmpty()) signed += Stated("The agent asked for", Words.access(facts.askedAccess), own = true)
+    if (facts.askedAccess.isNotEmpty()) signed += Stated("The agent asked for", Wording.access(facts.askedAccess), own = true)
     // A lock's own request says "no" here because it is nothing but the lock: that is never "not locked".
     signed += when {
         facts.locked -> Stated("The lock", "Approving opens the project's lock as well", own = true)

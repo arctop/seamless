@@ -3,6 +3,7 @@ package com.arctop.seamless.phone
 import com.arctop.seamless.phone.core.Base64Url
 import com.arctop.seamless.phone.core.Json
 import com.arctop.seamless.phone.core.PublicKey
+import com.arctop.seamless.phone.core.Signing
 import com.arctop.seamless.phone.link.Approver
 import com.arctop.seamless.phone.link.Signed
 import java.io.File
@@ -133,8 +134,8 @@ internal class TestApprover(var answer: (ByteArray) -> Signed = { Signed.Signatu
     val asked = mutableListOf<Asked>()
     override val fingerprint: String = Vectors.approverKey.approverFingerprint.text
 
-    override suspend fun sign(message: ByteArray, title: String, text: String): Signed {
-        asked += Asked(message, title, text)
-        return answer(message)
+    override suspend fun sign(what: Signing): Signed {
+        asked += Asked(what.message(), what.title, what.text)
+        return answer(what.message())
     }
 }

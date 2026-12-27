@@ -12,6 +12,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.arctop.seamless.phone.api.LinkApi
 import com.arctop.seamless.phone.api.Refusal
+import com.arctop.seamless.phone.core.Signing
 import com.arctop.seamless.phone.home.Desk
 import com.arctop.seamless.phone.link.Approver
 import com.arctop.seamless.phone.link.Link
@@ -295,8 +296,7 @@ class AppLock internal constructor(
     internal fun behind(approver: Approver): Approver = object : Approver {
         override val fingerprint: String? get() = approver.fingerprint
 
-        override suspend fun sign(message: ByteArray, title: String, text: String): Signed =
-            whileOpen { approver.sign(message, title, text) } ?: Signed.Cancelled
+        override suspend fun sign(what: Signing): Signed = whileOpen { approver.sign(what) } ?: Signed.Cancelled
     }
 
     /**

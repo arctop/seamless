@@ -47,6 +47,8 @@ import com.arctop.seamless.phone.api.Row as Waiting
 import com.arctop.seamless.phone.core.Facts
 import com.arctop.seamless.phone.core.Json
 import com.arctop.seamless.phone.core.Refused
+import com.arctop.seamless.phone.core.Wording
+import com.arctop.seamless.phone.core.iso
 import com.arctop.seamless.phone.home.Desk
 import com.arctop.seamless.phone.home.Times
 import com.arctop.seamless.phone.ui.Chip
@@ -66,7 +68,6 @@ import com.arctop.seamless.phone.ui.Space
 import com.arctop.seamless.phone.ui.Tone
 import com.arctop.seamless.phone.ui.Type
 import com.arctop.seamless.phone.ui.grouped
-import com.arctop.seamless.phone.ui.iso
 import com.arctop.seamless.phone.ui.outsideAscii
 import kotlinx.coroutines.launch
 
@@ -403,7 +404,7 @@ private fun ColumnScope.Choices(row: Waiting.Whole, chosen: Chosen) {
         if (facts.accessChoices.isNotEmpty()) {
             Label("If you approve: which access")
             for (access in facts.accessChoices) {
-                Option(Words.access(access), chosen.access == access, { chosen.access = access }, tag = "access $access")
+                Option(Wording.access(access), chosen.access == access, { chosen.access = access }, tag = "access $access")
             }
         }
         if (forGood(facts)) {
@@ -414,7 +415,7 @@ private fun ColumnScope.Choices(row: Waiting.Whole, chosen: Chosen) {
                 Notice("The time you choose is that of the opened lock alone. The move itself is for good.", icon = R.drawable.ic_warning, tag = "for-good")
             }
             for (duration in durations(row, listOf("session", "1h", "4h"))) {
-                Option(Words.duration(duration), chosen.duration == duration, { chosen.duration = duration }, tag = "duration $duration")
+                Option(Wording.duration(duration), chosen.duration == duration, { chosen.duration = duration }, tag = "duration $duration")
             }
         }
     }
@@ -438,7 +439,7 @@ private fun ColumnScope.Choices(row: Waiting.Whole, chosen: Chosen) {
         val asked = line(row, "duration")
         for (duration in durations(row, if (converse(row)) listOf("session", "1h", "2h") else listOf("session", "1h", "2h", "4h"))) {
             Option(
-                Words.duration(duration), chosen.duration == duration, { chosen.duration = duration },
+                Wording.duration(duration), chosen.duration == duration, { chosen.duration = duration },
                 note = if (duration == asked) "What the requester asked for" else "", tag = "duration $duration",
             )
         }

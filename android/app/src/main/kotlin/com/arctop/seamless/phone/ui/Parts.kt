@@ -52,6 +52,8 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.arctop.seamless.phone.R
+import com.arctop.seamless.phone.core.Revealed
+import com.arctop.seamless.phone.core.reveal
 
 /** A sentence of the app's own, whole: no text in this app is cut short by an ellipsis. */
 @Composable

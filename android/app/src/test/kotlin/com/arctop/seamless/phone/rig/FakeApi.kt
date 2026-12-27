@@ -39,6 +39,9 @@ class FakeApi {
     /** What `GET device` says the credential is, when a test wants the server to name another. */
     @Volatile var credentialTold: String? = null
 
+    /** A server that takes every signature and never the news: it opens no session, and says nothing a phone can act on. */
+    @Volatile var deaf = false
+
     /** The same for the transport key's fingerprint. */
     @Volatile var fingerprintTold: String? = null
 
@@ -107,6 +110,7 @@ class FakeApi {
             }
             "session" -> {
                 opens.incrementAndGet()
+                if (deaf) return respond(500, """{"error":"try again"}""")
                 val m = members(request.body)
                 if (m.getValue("leaf") != request.leaf.text) return no(403, "leaf")
                 val row = rows[m.getValue("device")] ?: return no(403, "signature")

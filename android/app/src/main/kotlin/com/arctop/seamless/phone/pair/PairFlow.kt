@@ -80,15 +80,16 @@ fun PairFlow(pairer: Pairer, scanner: Scanner?, suggested: String, done: () -> U
                 Standing.Starting -> Unit
                 is Standing.NotPaired -> Enter(pairer, scanner, suggested, now.why, trouble)
                 is Standing.Waiting -> Waiting(pairer, now)
-                is Standing.Paired -> {
-                    Title(stringResource(R.string.paired_title))
-                    Words(stringResource(R.string.paired_text, now.server.url, now.server.name))
-                    if (trouble == Trouble.NotKnown) Warning(stringResource(R.string.trouble_unknown))
-                    if (pairer.needsUpdate.collectAsState().value) Warning(stringResource(R.string.fail_version))
-                    Button(stringResource(R.string.paired_done), "done", onClick = done)
-                    Unpair(pairer)
-                }
-                is Standing.OtherCertificate -> Changed(pairer, scanner, now)
+                is Standing.Paired -> Paired(pairer, scanner, now, trouble, done)
+                is Standing.OtherCertificate -> Rescan(
+                    pairer, scanner,
+                    before = {
+                        Title(stringResource(R.string.other_title))
+                        Warning(stringResource(R.string.other_text))
+                        Words(stringResource(R.string.other_more, now.server.url))
+                    },
+                    after = { Unpair(pairer) },
+                )
             }
         }
     }
@@ -104,8 +105,6 @@ private fun Enter(pairer: Pairer, scanner: Scanner?, suggested: String, why: End
     var fitted by remember { mutableStateOf(false) }
     var scanning by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val title = stringResource(R.string.pair_touch_title)
-    val text = stringResource(R.string.pair_touch_text, name)
 
     if (scanning && scanner != null) {
         scanner.Scan(
@@ -170,7 +169,7 @@ private fun Enter(pairer: Pairer, scanner: Scanner?, suggested: String, why: End
             failure = null
             scope.launch {
                 try {
-                    failure = pairer.pair(code, name, title, text)
+                    failure = pairer.pair(code, name)
                 } finally {
                     busy = false
                 }
@@ -201,8 +200,44 @@ private fun Waiting(pairer: Pairer, now: Standing.Waiting) {
     Act(pairer, stringResource(R.string.wait_again), "again", quiet = true) { forget() }
 }
 
+/**
+ * A paired phone. The server's code can be scanned again from here whatever the pairing's standing ("This phone"
+ * leads here for that): the pairing stays as it is until the server at the scanned certificate has shown that it
+ * knows this phone, and the scan is never the way out of the pairing.
+ */
 @Composable
-private fun Changed(pairer: Pairer, scanner: Scanner?, now: Standing.OtherCertificate) {
+private fun Paired(pairer: Pairer, scanner: Scanner?, now: Standing.Paired, trouble: Trouble?, done: () -> Unit) {
+    var again by rememberSaveable { mutableStateOf(false) }
+    if (again) {
+        Rescan(
+            pairer, scanner,
+            before = {
+                Title(stringResource(R.string.again_title))
+                Words(stringResource(R.string.again_text, now.server.url))
+            },
+            after = { Button(stringResource(R.string.again_back), "again-back", quiet = true) { again = false } },
+            stood = { again = false },
+        )
+        return
+    }
+    Title(stringResource(R.string.paired_title))
+    Words(stringResource(R.string.paired_text, now.server.url, now.server.name))
+    if (trouble == Trouble.NotKnown) Warning(stringResource(R.string.trouble_unknown))
+    if (pairer.needsUpdate.collectAsState().value) Warning(stringResource(R.string.fail_version))
+    Button(stringResource(R.string.paired_done), "done", onClick = done)
+    Button(stringResource(R.string.again_title), "scan-again", quiet = true) { again = true }
+    Unpair(pairer)
+}
+
+/** The server's code, typed or scanned again, between what the screen says [before] and what it offers [after]. */
+@Composable
+private fun Rescan(
+    pairer: Pairer,
+    scanner: Scanner?,
+    before: @Composable () -> Unit,
+    after: @Composable () -> Unit,
+    stood: () -> Unit = {},
+) {
     var line by rememberSaveable { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var failure by remember { mutableStateOf<Failure?>(null) }
@@ -219,9 +254,7 @@ private fun Changed(pairer: Pairer, scanner: Scanner?, now: Standing.OtherCertif
         )
         return
     }
-    Title(stringResource(R.string.other_title))
-    Warning(stringResource(R.string.other_text))
-    Words(stringResource(R.string.other_more, now.server.url))
+    before()
     Field(stringResource(R.string.pair_code_label), line, "line", mono = true) {
         line = it
         badLine = false
@@ -242,13 +275,14 @@ private fun Changed(pairer: Pairer, scanner: Scanner?, now: Standing.OtherCertif
             scope.launch {
                 try {
                     failure = pairer.rescan(code)
+                    if (failure == null) stood()
                 } finally {
                     busy = false
                 }
             }
         }
     }
-    Unpair(pairer)
+    after()
 }
 
 /**
