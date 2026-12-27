@@ -194,7 +194,11 @@ func (h *Handler) serveItem(q *request) {
 	}
 	out.Detail = detailOf(it, extra)
 	out.Entries, out.Choices, out.Page = extra.Entries, extra.Choices, extra.Page
-	out.Reports, _ = capped(extra.Reports, reportsMax)
+	// One signature marks every report as reviewed, so an answer that holds
+	// only the newest says how many stand behind them.
+	var cut int
+	out.Reports, cut = capped(extra.Reports, reportsMax)
+	out.ReportsMore = cut + extra.ReportsMore
 	if c := out.Choices; c != nil {
 		c.Counterparts, c.CounterpartsMore = capped(c.Counterparts, refsMax)
 	}

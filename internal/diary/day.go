@@ -20,6 +20,25 @@ func Day(ctx context.Context, db *sql.DB, day time.Time) (Entry, error) {
 	return dayAt(ctx, db, day, time.Now(), time.Local)
 }
 
+// FirstDay returns the first local day anything is recorded of, YYYY-MM-DD in
+// the daemon's zone, as db holds it: read through the handle the days are read
+// through, a project it hides never moves it. "" when nothing is recorded.
+func FirstDay(ctx context.Context, db *sql.DB) (string, error) {
+	return firstDayIn(ctx, db, time.Local)
+}
+
+// firstDayIn is FirstDay in loc.
+func firstDayIn(ctx context.Context, db *sql.DB, loc *time.Location) (string, error) {
+	at, found, err := store.DiaryFirstMoment(ctx, db, dayKinds)
+	if err != nil {
+		return "", fmt.Errorf("diary: %w", err)
+	}
+	if !found {
+		return "", nil
+	}
+	return dayKey(at, loc), nil
+}
+
 // dayAt is Day at now, in loc.
 func dayAt(ctx context.Context, db *sql.DB, day, now time.Time, loc *time.Location) (Entry, error) {
 	lo, hi := dayBounds(day, loc)

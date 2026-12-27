@@ -7,6 +7,8 @@ package ownerapi
 // day recorded it.
 
 import (
+	"cmp"
+	"slices"
 	"time"
 
 	"github.com/arctop/seamless/internal/diary"
@@ -34,8 +36,8 @@ func diaryRefOf(r diary.Ref) *DiaryRef {
 func diaryThread(t diary.Thread) DiaryThread {
 	out := DiaryThread{Key: t.Key, Kind: string(t.Kind), Label: t.Label, Project: t.Project, Shipped: t.Shipped,
 		Moved: []DiaryMove{}, Sessions: []DiarySession{},
-		Use:  DiaryUse{BusySeconds: t.Busy, AgentMinutes: t.Minutes, Tokens: t.Tokens.Total, Sessions: len(t.Sessions)},
-		Kept: diaryRefs(t.Kept), Commits: diaryRefs(t.Commits), Reasons: []string{}, Pinned: t.Pinned}
+		Use:    DiaryUse{BusySeconds: t.Busy, AgentMinutes: t.Minutes, Tokens: t.Tokens.Total, Sessions: len(t.Sessions)},
+		Shared: t.Shared, Unreported: t.Unreported, Kept: diaryRefs(t.Kept), Commits: diaryRefs(t.Commits), Reasons: []string{}, Pinned: t.Pinned}
 	if t.Plan != nil {
 		out.Plan = t.Plan.ID
 	}
@@ -44,14 +46,64 @@ func diaryThread(t diary.Thread) DiaryThread {
 		out.End = &DiaryCount{Closed: p.End.Closed, Total: p.End.Total}
 	}
 	for _, m := range t.Moved {
-		out.Moved = append(out.Moved, DiaryMove{Task: diaryRef(m.Task), From: m.From, To: m.To, At: Stamp(m.At),
-			Created: m.Created, Claimed: m.Claimed, Closed: m.Closed})
+		out.Moved = append(out.Moved, diaryMove(m))
 	}
-	for _, s := range t.Sessions {
-		out.Sessions = append(out.Sessions, diarySession(s))
-	}
+	out.Sessions = diarySessions(t.Sessions)
 	for _, r := range t.Reasons {
 		out.Reasons = append(out.Reasons, r.Kind)
+	}
+	return out
+}
+
+func diaryMove(m diary.Move) DiaryMove {
+	return DiaryMove{Task: diaryRef(m.Task), From: m.From, To: m.To, At: Stamp(m.At), Created: m.Created, Claimed: m.Claimed, Closed: m.Closed}
+}
+
+// diaryClosed is every task the day closed as done, in the order they last
+// changed: the closed ones among the threads' moves. A task moved in one
+// thread alone, so none is in it twice, and every thread of the day is in the
+// spotlight or beside it.
+func diaryClosed(threads ...[]diary.Thread) []DiaryMove {
+	var closed []diary.Move
+	for _, t := range slices.Concat(threads...) {
+		for _, m := range t.Moved {
+			if m.Closed {
+				closed = append(closed, m)
+			}
+		}
+	}
+	slices.SortStableFunc(closed, func(a, b diary.Move) int {
+		return cmp.Or(a.At.Compare(b.At), cmp.Compare(a.Task.ID, b.Task.ID))
+	})
+	out := make([]DiaryMove, 0, len(closed))
+	for _, m := range closed {
+		out = append(out, diaryMove(m))
+	}
+	return out
+}
+
+// diaryClock is the clock the day is told by: how far start's zone, the
+// server's, is ahead of UTC when the day starts, and where that changes
+// within the day the change, nil on every other day.
+func diaryClock(start, end time.Time) (offset int, change *ClockChange) {
+	_, offset = start.Zone()
+	for at := start; ; {
+		_, next := at.ZoneBounds()
+		if next.IsZero() || !next.Before(end) {
+			return offset, nil
+		}
+		// A zone can take another name and keep its distance from UTC.
+		if _, o := next.Zone(); o != offset {
+			return offset, &ClockChange{At: Stamp(next), UTCOffset: o}
+		}
+		at = next
+	}
+}
+
+func diarySessions(ss []diary.SessionDay) []DiarySession {
+	out := make([]DiarySession, 0, len(ss))
+	for _, s := range ss {
+		out = append(out, diarySession(s))
 	}
 	return out
 }
@@ -59,7 +111,7 @@ func diaryThread(t diary.Thread) DiaryThread {
 func diarySession(s diary.SessionDay) DiarySession {
 	return DiarySession{Session: diaryRef(s.Session), Harness: s.Harness, Model: s.Model, Account: s.Account, About: s.About,
 		Flag: s.Flag, Use: DiaryUse{BusySeconds: s.Busy, AgentMinutes: s.Minutes, Tokens: s.Tokens.Total},
-		Started: s.Started, Ended: s.Ended}
+		Unreported: s.Unreported, BusyFromAgent: s.BusyFromAgent, Shared: s.Shared, Started: s.Started, Ended: s.Ended}
 }
 
 func diaryThreads(ts []diary.Thread) []DiaryThread {
@@ -83,9 +135,11 @@ func diaryOf(e diary.Entry) Diary {
 			"output_tokens": e.Facts.Output,
 		},
 		Spotlight: diaryThreads(e.Spotlight), Also: diaryThreads(e.Also),
-		Short: DiaryUse{BusySeconds: e.Short.Busy, AgentMinutes: e.Short.Minutes, Sessions: e.Short.Count},
-		Kept:  []DiaryKept{}, Moments: []DiaryMoment{}, Agents: []DiaryAgent{}, Projects: []DiaryProject{}, ByHour: []DiaryHour{},
+		Short:         DiaryUse{BusySeconds: e.Short.Busy, AgentMinutes: e.Short.Minutes, Sessions: e.Short.Count},
+		ShortSessions: diarySessions(e.Short.Sessions), TasksClosed: diaryClosed(e.Spotlight, e.Also),
+		Kept: []DiaryKept{}, Moments: []DiaryMoment{}, Agents: []DiaryAgent{}, Projects: []DiaryProject{}, ByHour: []DiaryHour{},
 	}
+	out.UTCOffset, out.ClockChange = diaryClock(e.Start, e.End)
 	// The days beside it, by the calendar: a day has 23, 24 or 25 hours.
 	if day, err := time.ParseInLocation(dayLayout, e.Day, e.Start.Location()); err == nil {
 		out.Earlier = Day(day.AddDate(0, 0, -1).Format(dayLayout))

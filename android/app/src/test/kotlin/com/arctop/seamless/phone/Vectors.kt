@@ -37,7 +37,7 @@ internal object Vectors {
 
     private fun file(name: String): Json.Obj = Json.parse(File(folder, name).readBytes()) as Json.Obj
 
-    private fun cases(file: Json.Obj): List<Json.Obj> = (file.members.getValue("cases") as Json.Arr).values.map { it as Json.Obj }
+    private fun cases(file: Json.Obj, name: String = "cases"): List<Json.Obj> = (file.members.getValue(name) as Json.Arr).values.map { it as Json.Obj }
         .also { check(it.isNotEmpty()) }
 
     fun Json.text(name: String): String = ((this as Json.Obj).members.getValue(name) as Json.Text).value
@@ -54,6 +54,14 @@ internal object Vectors {
     /** The inputs a phone refuses, as what they are read as (item, facts, entry) and their bytes. */
     val refused: List<Triple<String, String, ByteArray>> =
         cases(file("refuse.json")).map { Triple(it.text("reads"), it.text("name"), Base64Url.decode(it.text("bytes"))) }
+
+    private val pairing = file("pairing.json")
+
+    /** The lines the server writes for a phone to find it, each with the origin and the leaf it names. */
+    val pairingTexts: List<Json.Obj> = cases(pairing, "reads")
+
+    /** Lines that are no pairing text, each with its one fault. */
+    val noPairingTexts: List<Json.Obj> = cases(pairing, "refuse")
 
     /** One signed decision of the vectors. */
     class Decision(val name: String, val members: Json.Obj, val message: ByteArray, val signature: ByteArray) {

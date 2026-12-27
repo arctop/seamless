@@ -13,6 +13,7 @@ package console
 // never as a silently different answer. Nothing here writes.
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -22,6 +23,7 @@ import (
 	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/diary"
 	"github.com/arctop/seamless/internal/features"
+	"github.com/arctop/seamless/internal/needs"
 	"github.com/arctop/seamless/internal/ownerapi"
 	"github.com/arctop/seamless/internal/ownerneeds"
 	"github.com/arctop/seamless/internal/plans"
@@ -73,6 +75,36 @@ func phoneKind(gate bool) string {
 	return "step"
 }
 
+// phoneProject is a project as a reference names it: its slug, and
+// validate.GlobalProject for the global scope, whose slug is empty.
+func phoneProject(slug string) string { return cmp.Or(slug, validate.GlobalProject) }
+
+// phoneElsewhere is the project of a task that stands beside one of project
+// own: "" when it is that project, else its name (phoneProject).
+func phoneElsewhere(own, slug string) string {
+	if own == slug {
+		return ""
+	}
+	return phoneProject(slug)
+}
+
+// phoneItemIDs is the id of the item each task and each captured plan has in
+// the phone's needs list, by the task's or the note's own id: from the reader
+// that builds that list (PhoneItems), over the queues such an item can be of
+// and no other. It reads through the phone's handle, so what is in a locked
+// project the phone has not opened is in it no more than in the list. The
+// reader gives a task one item at most (its gate, its approval or its loose
+// claim). A queue that cannot be read costs its items their ids, and no more.
+func (s *Service) phoneItemIDs(ctx context.Context) map[string]string {
+	src := needs.Sources{}
+	src.Proposed = s.ownerQueues(s.effectiveFeatures(ctx)).Proposed
+	out := map[string]string{}
+	for _, it := range s.needsReader(ctx, time.Now().UTC()).List(ctx, src).Items {
+		out[it.Thing] = it.ID
+	}
+	return out
+}
+
 // PhonePlans is the Work board's plans for the phone: the board the console
 // draws (plansBoard), its cards in its order. project is "" for every
 // project, validate.GlobalProject for the global scope, else a slug; lens is
@@ -106,9 +138,10 @@ func (s *Service) PhonePlans(ctx context.Context, project, lens, window string) 
 		planStateNeeds: data.NeedsYou, planStateInProgress: data.InProgress, planStateStalled: data.Stalled,
 		planStateReady: data.Ready, planStateShipped: data.Done, "shipped_all": data.ShippedAll,
 	}}
+	items := s.phoneItemIDs(ctx)
 	add := func(cards []planTimelineVM) {
 		for _, tl := range cards {
-			out.Plans = append(out.Plans, phonePlanRow(tl, updated[planKey(tl.Project, tl.Slug)]))
+			out.Plans = append(out.Plans, phonePlanRow(tl, updated[planKey(tl.Project, tl.Slug)], items))
 		}
 	}
 	if shipped {
@@ -124,8 +157,9 @@ func (s *Service) PhonePlans(ctx context.Context, project, lens, window string) 
 	return out, nil
 }
 
-// phonePlanRow is a plan's card as a row of the phone's board.
-func phonePlanRow(tl planTimelineVM, updated time.Time) ownerapi.PlanRow {
+// phonePlanRow is a plan's card as a row of the phone's board. items is
+// phoneItemIDs: a plan's own item is about its note.
+func phonePlanRow(tl planTimelineVM, updated time.Time, items map[string]string) ownerapi.PlanRow {
 	if updated.IsZero() {
 		updated = tl.LastActivity
 	}
@@ -134,7 +168,7 @@ func phonePlanRow(tl planTimelineVM, updated time.Time) ownerapi.PlanRow {
 		StalledDays: tl.StalledDays, Answer: ownerapi.Answer{Lead: tl.Answer.Lead, Rest: tl.Answer.Rest},
 		Steps: ownerapi.Steps{Total: tl.Total, Done: tl.Done, Dropped: tl.Dropped, InProgress: tl.InFlight,
 			Open: tl.Total - tl.Done - tl.InFlight, GatesOpen: tl.GatesOpen},
-		CanApprove: tl.CanApprove, Note: tl.NoteID, Updated: ownerapi.Stamp(updated),
+		CanApprove: tl.CanApprove, Note: tl.NoteID, Updated: ownerapi.Stamp(updated), Item: items[tl.NoteID],
 	}
 	if tl.Capture {
 		row.Source = planSourceCapture
@@ -159,14 +193,15 @@ func (s *Service) PhonePlan(ctx context.Context, project, plan string) (ownerapi
 	if !found {
 		return ownerapi.Plan{}, ownerapi.ErrNotFound
 	}
-	out := ownerapi.Plan{Plan: phonePlanRow(d.Card, d.Row.Updated), Pace: d.Pace, Lead: d.Lead}
+	items := s.phoneItemIDs(ctx)
+	out := ownerapi.Plan{Plan: phonePlanRow(d.Card, d.Row.Updated, items), Pace: d.Pace, Lead: d.Lead}
 	if d.BodyLoaded {
 		out.Body = d.BodyText
 	}
 	for _, col := range d.Card.Cols {
 		c := ownerapi.Column{Key: col.Key, Steps: []ownerapi.Step{}}
 		for _, st := range col.Steps() {
-			c.Steps = append(c.Steps, phoneStep(st))
+			c.Steps = append(c.Steps, phoneStep(st, items))
 		}
 		out.Columns = append(out.Columns, c)
 	}
@@ -179,24 +214,30 @@ func (s *Service) PhonePlan(ctx context.Context, project, plan string) (ownerapi
 	return out, nil
 }
 
-// phoneStep is a step row of a plan's card.
-func phoneStep(st planStepVM) ownerapi.Step {
+// phoneStep is a step row of a plan's card, items phoneItemIDs.
+func phoneStep(st planStepVM, items map[string]string) ownerapi.Step {
 	out := ownerapi.Step{
 		ID: st.ID, Title: st.Title, Kind: phoneKind(st.IsGate), Status: st.Status, Word: phoneWord(st.Word),
 		Claimable: st.Claimable, BlockedByMore: st.ChainMore, Unblocks: len(st.Unblocks),
 		LockedBlockers: st.LockedBlockers, Created: ownerapi.Stamp(st.Created), Closed: ownerapi.Stamp(st.Closed),
+		Item: items[st.ID],
 	}
 	if st.ClaimedBy != "" || st.ClaimedByID != "" {
 		out.Holder = &ownerapi.Session{ID: st.ClaimedByID, Name: st.ClaimedBy}
+		// The row names a holder only while the step is in progress, and
+		// marks the claim that ran out (planStep). It is said either way:
+		// a phone told nothing would take the claim for a dead one.
+		live := !st.LeaseLapsed
+		out.ClaimLive = &live
 	}
 	if exp, err := time.Parse(time.RFC3339, st.LeaseExp); err == nil {
 		out.LeaseExpiresAt = ownerapi.Stamp(exp)
 	}
 	for _, w := range st.Waits {
-		out.Waits = append(out.Waits, ownerapi.Wait{Who: w.Who, What: w.What})
+		out.Waits = append(out.Waits, ownerapi.Wait{Who: w.Who, What: w.What, Decision: w.Decision})
 	}
 	for _, c := range st.Chain {
-		out.BlockedBy = append(out.BlockedBy, ownerapi.TaskRef{ID: c.ID, Title: c.Title, Project: c.Project, Plan: c.Plan,
+		out.BlockedBy = append(out.BlockedBy, ownerapi.TaskRef{ID: c.ID, Title: c.Title, Project: phoneProject(c.Project), Plan: c.Plan,
 			Status: c.Status, Word: phoneWordOf(c.Word), Gate: c.Gate})
 	}
 	return out
@@ -239,7 +280,7 @@ func phoneGraph(g *planGraphJSON) *ownerapi.Graph {
 		out.Gates = append(out.Gates, ownerapi.GraphGate{ID: gate.ID, Own: gate.Own, Holds: holds})
 	}
 	for _, t := range g.Outside {
-		out.Outside = append(out.Outside, ownerapi.TaskRef{ID: t.ID, Title: t.Title, Project: t.Project, Plan: t.Plan, Status: t.Status,
+		out.Outside = append(out.Outside, ownerapi.TaskRef{ID: t.ID, Title: t.Title, Project: phoneProject(t.Project), Plan: t.Plan, Status: t.Status,
 			Word: phoneWordOf(t.Word)})
 	}
 	return out
@@ -266,6 +307,7 @@ func (s *Service) PhoneTasks(ctx context.Context, project string) (ownerapi.Task
 		"blocked": c.Blocked, "waiting": c.Waiting, "proposed": c.Proposed, "closed_recent": data.ClosedRecent,
 	}}
 	if data.List != nil {
+		items := s.phoneItemIDs(ctx)
 		seen := map[string]bool{}
 		for _, g := range data.List.Groups {
 			for _, r := range g.Rows {
@@ -273,7 +315,7 @@ func (s *Service) PhoneTasks(ctx context.Context, project string) (ownerapi.Task
 					continue // a task stands once in the phone's list
 				}
 				seen[r.ID] = true
-				out.Tasks = append(out.Tasks, phoneTaskRow(g.Key, r.taskRow))
+				out.Tasks = append(out.Tasks, phoneTaskRow(g.Key, r.taskRow, items))
 			}
 		}
 	}
@@ -283,19 +325,20 @@ func (s *Service) PhoneTasks(ctx context.Context, project string) (ownerapi.Task
 	return out, nil
 }
 
-// phoneTaskRow is a row of the tasks list, in the list's group.
-func phoneTaskRow(group string, r taskRow) ownerapi.TaskRow {
+// phoneTaskRow is a row of the tasks list, in the list's group, items
+// phoneItemIDs.
+func phoneTaskRow(group string, r taskRow, items map[string]string) ownerapi.TaskRow {
 	out := ownerapi.TaskRow{
 		ID: r.ID, Title: r.Title, Project: r.Project, Plan: r.Plan, Group: group, Kind: phoneKind(r.Kind == string(core.TaskKindGate)),
 		Status: r.Status, Word: phoneWord(r.Word()), Gate: phoneGate(r.Gate), Holder: phoneSession(r.Holder),
 		ClaimLive: r.ClaimLive, LeaseExpiresAt: ownerapi.StampOf(r.LeaseExpiry), LockedBlockers: r.LockedBlockers,
-		Created: ownerapi.Stamp(r.Created), Updated: ownerapi.Stamp(r.Updated), Closed: ownerapi.StampOf(r.Closed),
+		Created: ownerapi.Stamp(r.Created), Updated: ownerapi.Stamp(r.Updated), Closed: ownerapi.StampOf(r.Closed), Item: items[r.ID],
 	}
 	if out.Holder == nil && r.ClaimedBy != "" {
 		out.Holder = &ownerapi.Session{ID: r.ClaimedBy}
 	}
 	for _, b := range r.Blockers {
-		out.BlockedBy = append(out.BlockedBy, ownerapi.TaskRef{ID: b.ID, Title: b.Title, Status: b.Status,
+		out.BlockedBy = append(out.BlockedBy, ownerapi.TaskRef{ID: b.ID, Title: b.Title, Project: phoneElsewhere(r.Project, b.project), Status: b.Status,
 			Gate: b.Kind == string(core.TaskKindGate)})
 	}
 	return out
@@ -318,12 +361,13 @@ func (s *Service) PhoneTask(ctx context.Context, id string) (ownerapi.Task, erro
 		Holder: phoneSession(d.Holder), ClaimLive: d.ClaimLive, LeaseExpiresAt: ownerapi.StampOf(d.LeaseExpiry),
 		LockedBlockers: d.LockedBlockers, Account: d.Account, Filed: d.Filed, HistoryMore: d.HistoryMore,
 		Created: ownerapi.Stamp(d.Created), Updated: ownerapi.Stamp(d.Updated), Closed: ownerapi.StampOf(d.Closed),
+		Item: s.phoneItemIDs(ctx)[d.ID],
 	}
 	if out.Holder == nil && d.ClaimedBy != "" {
 		out.Holder = &ownerapi.Session{ID: d.ClaimedBy}
 	}
 	ref := func(r taskRef) ownerapi.TaskRef {
-		return ownerapi.TaskRef{ID: r.ID, Title: r.Title, Status: r.Status, Word: phoneWordOf(r.Word),
+		return ownerapi.TaskRef{ID: r.ID, Title: r.Title, Project: phoneElsewhere(d.Project, r.project), Status: r.Status, Word: phoneWordOf(r.Word),
 			Gate: r.Kind == string(core.TaskKindGate)}
 	}
 	for _, r := range d.Deps {
@@ -367,4 +411,16 @@ func (s *Service) PhoneDiary(ctx context.Context, day string) (diary.Entry, erro
 		withoutTrials(&entry)
 	}
 	return entry, nil
+}
+
+// PhoneDiaryFirst is the first day the Diary has anything of, through the
+// phone's handle, so a locked project the phone has not opened never moves
+// it: "" when nothing is recorded there. The console's own way back has no
+// such end.
+func (s *Service) PhoneDiaryFirst(ctx context.Context) (string, error) {
+	day, err := diary.FirstDay(ctx, s.db(ctx))
+	if err != nil {
+		return "", fmt.Errorf("console.PhoneDiaryFirst: %w", err)
+	}
+	return day, nil
 }

@@ -2,20 +2,27 @@ package com.arctop.seamless.phone
 
 import android.content.Intent
 import com.arctop.seamless.phone.core.Base64Url
+import com.arctop.seamless.phone.core.Json
 import com.arctop.seamless.phone.core.Signing
 import com.arctop.seamless.phone.demo.DemoData
 import com.arctop.seamless.phone.home.Place
 import com.arctop.seamless.phone.home.Tab
 import com.arctop.seamless.phone.link.Approver
 import com.arctop.seamless.phone.link.Ended
+import com.arctop.seamless.phone.link.Reply
 import com.arctop.seamless.phone.link.Signed
 import com.arctop.seamless.phone.link.Standing
 import com.arctop.seamless.phone.link.Trouble
 import com.arctop.seamless.phone.link.Upkeep
+import com.arctop.seamless.phone.work.Golden
+import com.arctop.seamless.phone.work.Golden.texts
+import com.arctop.seamless.phone.work.Golden.with
+import com.arctop.seamless.phone.work.WorkServer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import java.time.Instant
+import java.time.LocalDate
 
 // The scenes of a debug build: every screen and state over a server in memory, with made-up items (the vectors'), no
 // key and no network, so that each can be looked at and pictured. A scene starts only when the start names it, as in
@@ -97,6 +104,40 @@ internal object Scenes {
         for (entry in DemoData.entries) entries += Base64Url.decode(entry)
     }
 
+    /**
+     * The same server with the Work tab and the Diary: the golden answers, whose one gate is Home's here, so that the
+     * way from a page to its decision is there. What the goldens do not tell of (another plan, another task) is gone.
+     */
+    fun working(server: FakeServer): WorkServer = WorkServer(server).apply {
+        val gate = thing("gate").item
+        val golden = "01JPH0NE0000000000000000G1"
+        // What this phone has open is read as each answer is.
+        fun seen(json: Json, lists: Boolean = true): Reply {
+            val open = server.opened.keys.sorted()
+            val body = if (lists) json.with("locked", value = texts(*(server.locked - open.toSet()).toTypedArray())) else json
+            return Reply(200, Golden.write(body.with("unlocked", value = texts(*open.toTypedArray()))).replace(golden, gate.thing)
+                .replace("Decide the cutover day", gate.title).toByteArray())
+        }
+        val gone = { server.problem(404, "not_found") }
+        say("plans") { seen(Golden.read("plans")) }
+        say("plan") { if (it["plan"] == "ship-the-thing") seen(Golden.read("plan"), lists = false) else gone() }
+        say("tasks") { seen(Golden.read("tasks").with("next", value = null)) }
+        say("task") { asked ->
+            val row = (Golden.read("tasks") as Json.Obj).members.getValue("tasks").let { it as Json.Arr }.values.first() as Json.Obj
+            when (asked["id"]) {
+                "01JPH0NE0000000000000000T2" -> seen(Golden.read("task"), lists = false)
+                // The gate's own page: the row the list has of it, and what every task's page has.
+                gate.thing -> seen(Json.Obj((Golden.read("task") as Json.Obj).members + (row.members - "group")), lists = false)
+                else -> gone()
+            }
+        }
+        val today = LocalDate.of(2026, 12, 26)
+        say("diary") {
+            val day = it["day"]?.let(LocalDate::parse) ?: today
+            if (day > today) gone() else seen(Golden.day(day, today))
+        }
+    }
+
     val NOW: Long = Instant.parse("2026-12-26T12:01:30Z").toEpochMilli()
 }
 
@@ -139,8 +180,10 @@ internal fun demoOf(intent: Intent): Parts? {
             server.standing.value = Standing.NotPaired()
             upkeep.trouble.value = Trouble.NoKeystore
         }
-        scene == "work" -> tab = Tab.Work
-        scene == "diary" -> tab = Tab.Diary
+        scene == "work" || scene == "diary" -> {
+            server.lock("example-finance")
+            tab = if (scene == "work") Tab.Work else Tab.Diary
+        }
         scene == "batch" -> open = listOf(Place.Batch)
         scene == "review" -> open = listOf(Place.Review)
         scene == "not-paired" -> server.standing.value = Standing.NotPaired()
@@ -167,5 +210,5 @@ internal fun demoOf(intent: Intent): Parts? {
         "held" -> server.once.getOrPut("decide") { ArrayDeque() }.addLast(server.problem(409, "held"))
         "expired" -> repeat(2) { server.once.getOrPut("decide") { ArrayDeque() }.addLast(server.problem(403, "ticket")) }
     }
-    return Parts(server, DemoApprover(fail), clock = { Scenes.NOW }, open = open, tab = tab, upkeep = upkeep, opened = server.opened.keys.toList())
+    return Parts(Scenes.working(server), DemoApprover(fail), clock = { Scenes.NOW }, open = open, tab = tab, upkeep = upkeep, opened = server.opened.keys.toList())
 }

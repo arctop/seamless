@@ -19,6 +19,7 @@ import (
 
 	"github.com/arctop/seamless/internal/access"
 	"github.com/arctop/seamless/internal/approval"
+	"github.com/arctop/seamless/internal/config"
 	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/devices"
 	"github.com/arctop/seamless/internal/events"
@@ -100,10 +101,16 @@ func unlockPhoneApprovals(t *testing.T, db *sql.DB, keptOut bool) *approval.Serv
 }
 
 // unlockPhoneConsole is the locked console (example-finance locked,
-// example-ops open) whose approval service is unlockPhoneApprovals'.
-func unlockPhoneConsole(t *testing.T) *lockedConsole {
+// example-ops open) whose approval service is unlockPhoneApprovals', with
+// feats on when one is given.
+func unlockPhoneConsole(t *testing.T, feats ...config.Features) *lockedConsole {
 	t.Helper()
-	return signinNewLockedConsole(t, func(cfg *Config) { cfg.Approvals = unlockPhoneApprovals(t, cfg.WriteDB, false) })
+	return signinNewLockedConsole(t, func(cfg *Config) {
+		cfg.Approvals = unlockPhoneApprovals(t, cfg.WriteDB, false)
+		for _, f := range feats {
+			cfg.Features = f
+		}
+	})
 }
 
 // unlockPhoneCtx is a request's context as the daemon hands the owner API

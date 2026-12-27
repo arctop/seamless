@@ -628,6 +628,20 @@ class ScreensTest {
     }
 
     @Test
+    fun reportsThatAreNotListedAreNotMarkedFromHere() {
+        val case = Vectors.decision("mark-mishaps-reviewed")
+        val reports = """"detail":[],"reports":[{"at":"2026-12-26T11:30:00.123456789Z","type":"wrong-target","project":"example-ops","session":"cc/1a2b","text":"One of a hundred."}],"reports_more":12"""
+        val server = Vectors.serverFor(case).apply { things[0] = Vectors.thing("mishaps", more = reports) }
+        val approver = TestApprover()
+        app.start(server, approver)
+        open("mishaps:review")
+        reach("act mark-reviewed").assertIsNotEnabled()
+        rule.onNodeWithText("12 older reports are not listed on this phone.", substring = true, useUnmergedTree = true).assertExists()
+        rule.onNodeWithTag("marks-more").assertDoesNotExist()
+        assertTrue(approver.asked.isEmpty())
+    }
+
+    @Test
     @Config(qualifiers = "w411dp-h4000dp")
     fun theReviewsEntriesAreDecidedOverExactlyTheOnesTicked() {
         val case = Vectors.decision("dismiss-a-proposal")

@@ -3,17 +3,19 @@
   "start": "2026-12-24T00:00:00Z",
   "end": "2026-12-25T00:00:00Z",
   "hours": 24,
+  "utc_offset": 0,
   "today": false,
   "earlier": "2026-12-23",
   "later": "2026-12-25",
+  "first": "2026-03-02",
   "headline": "One step of ship-the-thing closed.",
   "character": "steady",
   "character_rule": "one plan moved",
   "use": {
-    "busy_seconds": 1800,
-    "agent_minutes": 42,
+    "busy_seconds": 1860,
+    "agent_minutes": 43,
     "tokens": 2000,
-    "sessions": 1
+    "sessions": 2
   },
   "facts": {
     "kept": 1,
@@ -21,11 +23,11 @@
     "plans_drafted": 0,
     "plans_shipped": 0,
     "projects": 1,
-    "sessions": 1,
-    "short_sessions": 0,
+    "sessions": 2,
+    "short_sessions": 1,
     "tasks_closed": 1,
     "tasks_created": 0,
-    "unreported": 0
+    "unreported": 1
   },
   "spotlight": [
     {
@@ -104,10 +106,50 @@
   ],
   "also": [],
   "short": {
-    "busy_seconds": 0,
-    "agent_minutes": 0,
-    "tokens": 0
+    "busy_seconds": 60,
+    "agent_minutes": 1,
+    "tokens": 0,
+    "sessions": 1
   },
+  "short_sessions": [
+    {
+      "session": {
+        "kind": "session",
+        "id": "01JPH0NE0000000000000000S2",
+        "title": "cc/2b3c",
+        "project": "example-ops",
+        "resolved": true,
+        "status": "completed"
+      },
+      "harness": "codex",
+      "about": "Asked what the runbook says",
+      "use": {
+        "busy_seconds": 60,
+        "agent_minutes": 1,
+        "tokens": 0
+      },
+      "unreported": true,
+      "busy_from_agent": true,
+      "started": true,
+      "ended": true
+    }
+  ],
+  "tasks_closed": [
+    {
+      "task": {
+        "kind": "task",
+        "id": "01JPH0NE0000000000000000T2",
+        "title": "Rotate the staging key",
+        "project": "example-ops",
+        "resolved": true,
+        "status": "done"
+      },
+      "from": "open",
+      "to": "done",
+      "at": "2026-12-24T15:00:00Z",
+      "closed": true
+    }
+  ],
   "kept": [
     {
       "item": {
@@ -154,6 +196,15 @@
         "tokens": 2000,
         "sessions": 1
       }
+    },
+    {
+      "harness": "codex",
+      "use": {
+        "busy_seconds": 60,
+        "agent_minutes": 1,
+        "tokens": 0,
+        "sessions": 1
+      }
     }
   ],
   "projects": [
@@ -161,18 +212,18 @@
       "project": "example-ops",
       "label": "example-ops",
       "use": {
-        "busy_seconds": 1800,
-        "agent_minutes": 42,
+        "busy_seconds": 1860,
+        "agent_minutes": 43,
         "tokens": 2000,
-        "sessions": 1
+        "sessions": 2
       }
     }
   ],
   "by_hour": [
     {
       "start": "2026-12-24T15:00:00Z",
-      "busy_seconds": 1800,
-      "agent_minutes": 42,
+      "busy_seconds": 1860,
+      "agent_minutes": 43,
       "tokens": 2000
     }
   ],

@@ -155,7 +155,8 @@ class WorkScreensTest {
         server.base.things += Vectors.thing("gate")
         val id = "01MA0000000000000000000201"
         val gate = Golden.of("""{"who":"owner","what":"approve the window","decision":"Saturday or Sunday?","open":true}""")
-        server.say("task", Golden.read("task").with("id", value = Json.Text(id)).with("kind", value = Json.Text("gate")).with("gate", value = gate))
+        server.say("task", Golden.read("task").with("id", value = Json.Text(id)).with("kind", value = Json.Text("gate")).with("gate", value = gate)
+            .with("item", value = Json.Text("gates:$id")))
         draw(Tab.Work, Place.Task(id))
         see("task", "gate")
         rule.onNodeWithText("Saturday or Sunday?").assertIsDisplayed()
@@ -173,14 +174,112 @@ class WorkScreensTest {
         draw(Tab.Work, Place.Task("01JPH0NE0000000000000000T2"))
         see("task", "gate")
         rule.onAllNodesWithText("Read and decide").assertCountEquals0()
+        rule.onNodeWithTag("waiting").assertDoesNotExist()
+        // The server says that it waits there, and the list this phone holds is another one.
+        server.say("task", Golden.read("task").with("gate", value = gate).with("item", value = Json.Text("gates:01JPH0NE0000000000000000T2")))
+        rule.onNodeWithTag("task").performScrollToNode(hasTestTag("refresh"))
+        rule.onNodeWithTag("refresh").performClick()
+        rule.waitForIdle()
+        see("task", "waiting")
+        rule.onAllNodesWithText("Read and decide").assertCountEquals0()
+    }
+
+    /** What leads to a decision is the id the server gives, and not that Home's list has something of the same task. */
+    @Test
+    fun theServerSaysWhatWaitsOnHome() {
+        server.base.things += Vectors.thing("gate")
+        val id = "01MA0000000000000000000201"
+        val item = "gates:$id"
+        server.say("plan", Golden.read("plan").with("columns", 0, "steps", 0, "id", value = Json.Text(id)).with("columns", 0, "steps", 0, "item", value = null))
+        draw(Tab.Work, Place.Plan("example-ops", "ship-the-thing"))
+        see("plan", "step $id")
+        rule.onNodeWithTag("decide $item").assertDoesNotExist()
+        // The question stands on the card, and not only what must happen.
+        rule.onNodeWithText("Waits on you: \u2066Friday or Monday?\u2069", useUnmergedTree = true).assertExists()
+        for ((address, tag, body) in listOf(
+            Triple("plan", "plan", Golden.read("plan").with("columns", 0, "steps", 0, "item", value = Json.Text(item))),
+            Triple("plans", "work", Golden.read("plans").with("plans", 0, "item", value = Json.Text(item))),
+            Triple("tasks", "work", Golden.read("tasks").with("next", value = null).with("tasks", 0, "item", value = Json.Text(item))),
+        )) {
+            server.say(address, body)
+            rule.runOnUiThread {
+                desk.reads.dropAll()
+                desk.places.clear()
+                if (address == "plan") desk.places += Place.Plan("example-ops", "ship-the-thing")
+                desk.reads.view = if (address == "tasks") View.Tasks else View.Plans
+            }
+            rule.waitForIdle()
+            see(tag, "decide $item")
+            rule.onNodeWithTag("decide $item").assertHeightIsAtLeast(48.dp).performClick()
+            assertEquals(address, Place.Decide(item), desk.places.last())
+        }
+        assertTrue(server.base.posted.isEmpty())
+    }
+
+    @Test
+    fun aHeldStepSaysWhetherItsClaimIsLiveAsTheServerDoes() {
+        val held = { live: Boolean?, lease: String ->
+            Golden.read("plan").with("columns", 0, "steps", 0, "holder", value = Golden.of("""{"id":"01JPH0NE0000000000000000S1","name":"cc/1a2b"}"""))
+                .with("columns", 0, "steps", 0, "claim_live", value = live?.let(Json::Bool)).with("columns", 0, "steps", 0, "lease_expires_at", value = Json.Text(lease))
+        }
+        val live = "held by \u2066cc/1a2b\u2069, 9m left, holds 1"
+        val lapsed = "was held by \u2066cc/1a2b\u2069, whose claim ran out, holds 1"
+        draw()
+        for ((body, words) in listOf(
+            held(true, "2026-12-26T12:11:00Z") to live,
+            // It was live when this was read, and an agent renews its claim: the phone's clock does not end it.
+            held(true, "2026-12-26T11:00:00Z") to "held by \u2066cc/1a2b\u2069, holds 1",
+            held(false, "2026-12-26T12:11:00Z") to lapsed,
+            // A server of the release before does not say: the lease does.
+            held(null, "2026-12-26T12:11:00Z") to live,
+            held(null, "2026-12-26T11:00:00Z") to lapsed,
+        )) {
+            server.say("plan", body)
+            rule.runOnUiThread {
+                desk.reads.dropAll()
+                desk.places.clear()
+                desk.places += Place.Plan("example-ops", "ship-the-thing")
+            }
+            rule.waitForIdle()
+            see("plan", "step 01JPH0NE0000000000000000G1")
+            rule.onNodeWithText(words, useUnmergedTree = true).assertExists(words)
+        }
+    }
+
+    @Test
+    fun aTaskOfAnotherProjectSaysWhoseItIs() {
+        val away = { project: String -> Golden.read("plan").with("columns", 1, "steps", 0, "blocked_by", 0, "project", value = Json.Text(project)) }
+        draw()
+        for ((project, words) in listOf("example-ops" to "", "example-site" to " (in \u2066example-site\u2069)", "global" to " (in the global scope)")) {
+            server.say("plan", away(project))
+            rule.runOnUiThread {
+                desk.reads.dropAll()
+                desk.places.clear()
+                desk.places += Place.Plan("example-ops", "ship-the-thing")
+            }
+            rule.waitForIdle()
+            see("plan", "step 01JPH0NE0000000000000000T2")
+            rule.onNodeWithText("Needs \u2066Decide the cutover day\u2069$words", useUnmergedTree = true).assertExists()
+        }
+        server.say("task", Golden.read("task").with("blocks", 0, "project", value = Json.Text("global")))
+        rule.runOnUiThread { desk.places += Place.Task("01JPH0NE0000000000000000T2") }
+        rule.waitForIdle()
+        see("task", "to 01JPH0NE0000000000000000K1")
+        rule.onNodeWithText("\u2066open\u2069, in the global scope", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun aPlansNoteThatWasCutSaysSo() {
+        server.say("plan", Golden.read("plan").with("body_cut", value = Json.Bool(true)))
+        draw(Tab.Work, Place.Plan("example-ops", "ship-the-thing"))
+        see("plan", "narrative cut")
     }
 
     @Test
     fun aCapturedPlanLeadsToItsApproval() {
         server.base.things += Vectors.thing("plan")
-        val row = Golden.of("""{"note":"01MA0000000000000000000311"}""")
-        val note = (row as Json.Obj).members.getValue("note")
-        server.say("plan", Golden.read("plan").with("plan", "note", value = note).with("plan", "can_approve", value = Json.Bool(true)))
+        server.say("plan", Golden.read("plan").with("plan", "can_approve", value = Json.Bool(true))
+            .with("plan", "item", value = Json.Text("plan-approval:01MA0000000000000000000311")))
         draw(Tab.Work, Place.Plan("example-ops", "rate-limits"))
         rule.onNodeWithTag("decide plan-approval:01MA0000000000000000000311").performClick()
         assertEquals(Place.Decide("plan-approval:01MA0000000000000000000311"), desk.places.last())

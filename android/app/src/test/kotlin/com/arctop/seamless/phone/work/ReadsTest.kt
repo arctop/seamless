@@ -4,6 +4,7 @@ import com.arctop.seamless.phone.TestApprover
 import com.arctop.seamless.phone.api.Refusal
 import com.arctop.seamless.phone.api.Why
 import com.arctop.seamless.phone.core.Json
+import com.arctop.seamless.phone.diary.DayOf
 import com.arctop.seamless.phone.home.Desk
 import com.arctop.seamless.phone.home.Place
 import com.arctop.seamless.phone.home.Shelf
@@ -148,6 +149,33 @@ class ReadsTest {
         assertNotNull(reads.page(TasksOf(null)).answer)
         desk.shelf.dropLocked("example-legal")
         assertNull(reads.page(TasksOf(null)).answer)
+    }
+
+    /** An older day may be of the locked project alone: its date goes with the answers that told it. */
+    @Test
+    fun theFirstDayGoesWithTheLock() {
+        runBlocking {
+            desk.shelf.refresh()
+            reads.read(DayOf("2026-12-24"))
+        }
+        assertEquals("2026-03-02", reads.first)
+        now += 1_000
+        open()
+        answerAsOpen("diary", Golden.read("diary").with("first", value = Json.Text("2025-01-01")))
+        runBlocking {
+            desk.shelf.refresh()
+            reads.read(DayOf("2026-12-23"))
+        }
+        assertEquals("2025-01-01", reads.first)
+        desk.shelf.dropLocked("example-vault")
+        assertEquals("2026-03-02", reads.first)
+        // One that names none leaves what an older answer said.
+        server.say("diary", Golden.read("diary").with("first", value = null))
+        now += 1_000
+        runBlocking { reads.read(DayOf("2026-12-22")) }
+        assertEquals("2026-03-02", reads.first)
+        desk.dropAll()
+        assertEquals("", reads.first)
     }
 
     @Test

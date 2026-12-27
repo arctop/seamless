@@ -124,6 +124,9 @@ type Backend interface {
 	PhoneTasks(ctx context.Context, project string) (Tasks, error)
 	PhoneTask(ctx context.Context, id string) (Task, error)
 	PhoneDiary(ctx context.Context, day string) (diary.Entry, error)
+	// PhoneDiaryFirst is the first day the phone's Diary has anything of,
+	// YYYY-MM-DD, "" when it has nothing at all.
+	PhoneDiaryFirst(ctx context.Context) (string, error)
 }
 
 // ItemExtra is what a backend reads of one item beside the model's detail.
@@ -142,10 +145,13 @@ type ItemExtra struct {
 	// others follow.
 	Entries []Entry
 	More    bool
-	// Reports, Choices and Page are served as they are.
-	Reports []Report
-	Choices *Choices
-	Page    string
+	// Reports, Choices and Page are served as they are. ReportsMore is how
+	// many older reports, of the ones this phone may read, the backend left
+	// out of Reports.
+	Reports     []Report
+	ReportsMore int
+	Choices     *Choices
+	Page        string
 }
 
 // Limits bounds what one phone may hold of the server. The zero value is the

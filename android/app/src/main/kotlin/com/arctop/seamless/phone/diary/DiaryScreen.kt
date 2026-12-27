@@ -60,7 +60,7 @@ import com.arctop.seamless.phone.work.heading
 import com.arctop.seamless.phone.work.leftOut
 import com.arctop.seamless.phone.work.scopeName
 import com.arctop.seamless.phone.work.some
-import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -77,14 +77,21 @@ internal class Near(val earlier: String, val later: String)
 /**
  * The day before and the day after [asked]. The answer says them. Where there is none (it is on its way, or could not
  * be read) they are counted from the date, and never past the newest day the server has called [today].
+ *
+ * Going back ends at the [first] day anything is recorded of. While the server has named none, it does not end.
  */
-internal fun beside(asked: String, answer: Day?, today: String): Near {
-    if (answer != null) return Near(answer.earlier, answer.later)
-    val date = dateOf(asked) ?: return Near("", "")
+internal fun beside(asked: String, answer: Day?, today: String, first: String): Near {
+    val date = dateOf(answer?.day ?: asked)
+    val begins = begins(date, answer?.first.orEmpty().ifEmpty { first })
+    if (answer != null) return Near(if (begins) "" else answer.earlier, answer.later)
+    if (date == null) return Near("", "")
     val newest = dateOf(today)
     val next = date.plusDays(1)
-    return Near(date.minusDays(1).toString(), if (newest != null && !next.isAfter(newest)) next.toString() else "")
+    return Near(if (begins) "" else date.minusDays(1).toString(), if (newest != null && !next.isAfter(newest)) next.toString() else "")
 }
+
+/** Whether nothing is recorded of any day before [date]. */
+internal fun begins(date: LocalDate?, first: String): Boolean = dateOf(first)?.let { date != null && !date.isAfter(it) } ?: false
 
 /**
  * The Diary: one local day of the server, as it answers it. Two controls and a swipe go to the days beside it, never
@@ -96,7 +103,7 @@ fun DiaryScreen(desk: Desk, now: Long, started: Boolean) {
     val question = DayOf(reads.day)
     val held = reads.page(question).answer
     LaunchedEffect(held) { if (held != null && held.today) reads.today = held.day }
-    val near by rememberUpdatedState(beside(reads.day, held, reads.today))
+    val near by rememberUpdatedState(beside(reads.day, held, reads.today, reads.first))
     var pulled by remember { mutableFloatStateOf(0f) }
     val far = with(LocalDensity.current) { 88.dp.toPx() }
     PageList(
@@ -120,21 +127,17 @@ fun DiaryScreen(desk: Desk, now: Long, started: Boolean) {
             },
         head = { page, again -> Head(desk, page, near, again) },
     ) { page, day ->
-        val zone = zoneOf(day)
+        val clock = DayClock.of(day)
         if (day.quiet) {
             item(key = "quiet") { Nothing("A quiet day.", "No session, task or item was recorded" + if (day.today) " yet." else ".") }
         } else {
-            figures(day, zone)
-            threads(desk, page, "work", "What was worked on", day.spotlight, zone)
-            threads(desk, page, "also", "Also that day", day.also, zone)
-            if (day.short.sessions > 0) {
-                item(key = "short") {
-                    Say(some(day.short.sessions, "short session", "short sessions") + ", " + took(day.short) + ".",
-                        Modifier.padding(top = Space.m), Type.small)
-                }
-            }
-            moments(page, day, zone)
-            kept(page, day, zone)
+            figures(day, clock)
+            threads(desk, page, "work", "What was worked on", day.spotlight, clock)
+            threads(desk, page, "also", "Also that day", day.also, clock)
+            shortSessions(page, day)
+            closed(desk, page, day, clock)
+            moments(page, day, clock)
+            kept(page, day, clock)
             uses(page, "agents", "Agents", day.agents.map { named(it.harness, it.model, it.account).ifEmpty { "Not named" } to it.use })
             uses(page, "projects", "Projects", day.projects.map { iso(it.label) to it.use })
         }
@@ -161,6 +164,9 @@ private fun Head(desk: Desk, page: Page<Day>, near: Near, again: () -> Unit) {
             if (day != null && day.today) Say("today, so far", style = Type.small.copy(color = palette.ok))
         }
         Heading(date?.format(DATE) ?: "Today", Modifier.semantics { testTag = "date" })
+        if (begins(date, day?.first.orEmpty().ifEmpty { reads.first })) {
+            Say("Nothing is recorded of any day before this one.", Modifier.semantics { testTag = "first-day" }, Type.small)
+        }
         if (reads.day.isNotEmpty() && day?.today != true) {
             Press("Back to today", { reads.day = "" }, tone = Tone.Quiet, tag = "to-today", minHeight = Space.target)
         }
@@ -196,7 +202,7 @@ private fun Turn(word: String, to: String, back: Boolean, onTurn: () -> Unit) {
         Modifier.defaultMinSize(minWidth = 64.dp, minHeight = Space.target).clip(CircleShape)
             .clickable(enabled = on, role = Role.Button, onClickLabel = "Show that day", onClick = onTurn)
             .semantics(mergeDescendants = true) {
-                contentDescription = if (on) "$word, $named" else if (back) "No earlier day is known" else "No later day: this is the newest"
+                contentDescription = if (on) "$word, $named" else if (back) "No earlier day" else "No later day: this is the newest"
                 testTag = if (back) "earlier" else "later"
             },
         horizontalArrangement = Arrangement.spacedBy(Space.xs), verticalAlignment = Alignment.CenterVertically,
@@ -231,9 +237,20 @@ internal fun compact(count: Long): String {
     return count.toString()
 }
 
-/** What work took, as the desk leads with it: busy time first. */
-private fun took(use: Use): String =
-    "${lasted(use.busySeconds)} busy, ${lasted(use.agentMinutes * 60)} of agent time, ${compact(use.tokens)} model tokens"
+/** What work took, as the desk leads with it: busy time first. @param unreported how many sessions the tokens leave out. */
+private fun took(use: Use, unreported: Int = 0): String =
+    "${lasted(use.busySeconds)} busy, ${lasted(use.agentMinutes * 60)} of agent time, ${compact(use.tokens)} model tokens" +
+        if (unreported > 0) " (without ${some(unreported, "session", "sessions")} that left no token record)" else ""
+
+/** What one session took. Where its busy time or its tokens were not recorded, it says so in their place. */
+internal fun took(one: SessionDay): String {
+    val use = one.use
+    val agent = lasted(use.agentMinutes * 60) + " of agent time"
+    return listOf(
+        if (one.busyFromAgent) "$agent, busy time not recorded" else "${lasted(use.busySeconds)} busy, $agent",
+        if (one.unreported) "no token record" else "${compact(use.tokens)} model tokens",
+    ).joinToString(", ")
+}
 
 /** The day's counts this app has words for. The server may say more. */
 private val COUNTS = listOf(
@@ -246,7 +263,7 @@ private val COUNTS = listOf(
     Triple("unreported", "session without a token record", "sessions without a token record"),
 )
 
-private fun LazyListScope.figures(day: Day, zone: ZoneId) {
+private fun LazyListScope.figures(day: Day, clock: DayClock?) {
     item(key = "figures") {
         Panel(Modifier.padding(top = Space.l).semantics { testTag = "figures" }) {
             Label(if (day.today) "What the day took, so far" else "What the day took")
@@ -257,7 +274,9 @@ private fun LazyListScope.figures(day: Day, zone: ZoneId) {
             val counts = COUNTS.mapNotNull { (key, one, more) -> day.facts[key]?.takeIf { it > 0 }?.let { some(it, one, more) } }
             if (counts.isNotEmpty()) Say(counts.joinToString(", ") + ".", Modifier.semantics { testTag = "facts" })
             if (day.hours != 24) Say("The clock changed: this day has ${day.hours} hours.", style = Type.small)
-            if (zone != ZoneId.systemDefault()) Say("Times are the server's.", style = Type.small)
+            if (clock == null) Say("Times are by this phone's clock.", style = Type.small) else if (!clock.isThePhones(day, ZoneId.systemDefault())) {
+                Say("Times are the server's.", style = Type.small)
+            }
         }
     }
 }
@@ -287,14 +306,14 @@ private fun <T> Folded(page: Page<*>, name: String, all: List<T>, one: String, m
     }
 }
 
-private fun LazyListScope.threads(desk: Desk, page: Page<*>, name: String, label: String, all: List<Thread>, zone: ZoneId) {
+private fun LazyListScope.threads(desk: Desk, page: Page<*>, name: String, label: String, all: List<Thread>, clock: DayClock?) {
     if (all.isEmpty()) return
     heading(name, label)
-    all.forEachIndexed { i, thread -> item(key = "$name $i") { ThreadPanel(desk, page, "$name $i", thread, zone) } }
+    all.forEachIndexed { i, thread -> item(key = "$name $i") { ThreadPanel(desk, page, "$name $i", thread, clock) } }
 }
 
 @Composable
-private fun ThreadPanel(desk: Desk, page: Page<*>, name: String, thread: Thread, zone: ZoneId) {
+private fun ThreadPanel(desk: Desk, page: Page<*>, name: String, thread: Thread, clock: DayClock?) {
     val palette = LocalPalette.current
     Panel(Modifier.padding(bottom = Space.m).semantics { testTag = "thread ${thread.key}" }) {
         Label(if (thread.isPlan) "Plan, " + iso(scopeName(thread.project)) else "Project")
@@ -311,7 +330,7 @@ private fun ThreadPanel(desk: Desk, page: Page<*>, name: String, thread: Thread,
         if (thread.pinned) Say("You flagged a session in it.", style = Type.small)
         if (thread.moved.isNotEmpty()) {
             Label("Tasks")
-            Folded(page, "$name moved", thread.moved, "more task", "more tasks") { MoveLine(desk, it, zone) }
+            Folded(page, "$name moved", thread.moved, "more task", "more tasks") { MoveLine(desk, it, "moved", clock) }
         }
         if (thread.sessions.isNotEmpty()) {
             Label("Sessions")
@@ -325,7 +344,10 @@ private fun ThreadPanel(desk: Desk, page: Page<*>, name: String, thread: Thread,
             Label("Commits")
             Folded(page, "$name commits", thread.commits, "more commit", "more commits") { RefLines(it, false) }
         }
-        Say("In all " + took(thread.use) + ".", style = Type.small)
+        Say("In all " + took(thread.use, thread.unreported) + ".", style = Type.small)
+        if (thread.shared > 0) {
+            Say(some(thread.shared, "session is", "sessions are") + " in other work too, and counted in full in each.", style = Type.small)
+        }
         if (thread.isPlan && thread.plan.isNotEmpty()) {
             Press("Open the plan", { desk.go(Place.Plan(thread.project, thread.plan)) }, Modifier.fillMaxWidth(),
                 tag = "plan ${thread.plan}", minHeight = Space.target)
@@ -335,7 +357,7 @@ private fun ThreadPanel(desk: Desk, page: Page<*>, name: String, thread: Thread,
 
 /** A task that changed on the day, and how. It opens the task, where that is still there. */
 @Composable
-private fun MoveLine(desk: Desk, move: Move, zone: ZoneId) {
+private fun MoveLine(desk: Desk, move: Move, tag: String, clock: DayClock?) {
     val palette = LocalPalette.current
     val opens = move.task.resolved && move.task.kind == "task"
     val status = { text: String -> iso(text.replace('_', ' ')) }
@@ -344,7 +366,7 @@ private fun MoveLine(desk: Desk, move: Move, zone: ZoneId) {
             .then(
                 if (opens) Modifier.clickable(role = Role.Button, onClickLabel = "Open the task") { desk.go(Place.Task(move.task.id)) } else Modifier,
             )
-            .semantics(mergeDescendants = true) { testTag = "moved ${move.task.id}" },
+            .semantics(mergeDescendants = true) { testTag = "$tag ${move.task.id}" },
         horizontalArrangement = Arrangement.spacedBy(Space.s), verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -354,7 +376,7 @@ private fun MoveLine(desk: Desk, move: Move, zone: ZoneId) {
                     move.created && move.from.isEmpty() -> "created, now ${status(move.to)}"
                     move.from.isEmpty() || move.from == move.to -> status(move.to) + if (move.claimed) ", claimed on the day" else ""
                     else -> "${status(move.from)}, then ${status(move.to)}"
-                } + ", " + at(move.at, zone),
+                } + ", " + at(move.at, clock),
                 style = Type.small.copy(color = if (move.closed) palette.ok else palette.muted),
             )
         }
@@ -367,11 +389,46 @@ private fun SessionLines(one: SessionDay) {
     Column(Modifier.fillMaxWidth()) {
         if (one.about.isNotEmpty()) Foreign(one.about, style = Type.body.copy(color = LocalPalette.current.ink), fold = 200)
         val facts = listOf(
-            named(one.harness, one.model), took(one.use), if (one.account.isEmpty()) "" else "account " + iso(one.account),
+            named(one.harness, one.model), took(one), if (one.shared) "in other work too" else "", if (one.account.isEmpty()) "" else "account " + iso(one.account),
             if (one.flag.isEmpty()) "" else "you flagged it " + iso(one.flag),
         )
         Say(facts.filter { it.isNotEmpty() }.joinToString(", "), style = Type.small)
         SessionId(one.session.title, one.session.id)
+    }
+}
+
+/** How many a list of the day has, with what the server left out because it is longer than an answer may be. */
+private fun Day.counted(name: String, list: List<*>): String = (list.size + (more[name] ?: 0)).toString()
+
+/** Says what was left out of a list. */
+@Composable
+private fun LeftOut(day: Day, name: String) {
+    val count = day.more[name] ?: 0
+    if (count > 0) Say("$count more on the console.", style = Type.small)
+}
+
+/** The sessions that are in no thread: together, and each. */
+private fun LazyListScope.shortSessions(page: Page<*>, day: Day) {
+    if (day.short.sessions == 0 && day.shortSessions.isEmpty()) return
+    heading("short", "Short sessions", day.short.sessions.toString())
+    item(key = "short") {
+        Panel(Modifier.semantics { testTag = "short" }) {
+            Say("In all " + took(day.short) + ".", style = Type.small)
+            Folded(page, "short", day.shortSessions, "more session", "more sessions") { SessionLines(it) }
+            LeftOut(day, "short_sessions")
+        }
+    }
+}
+
+/** Every task that closed on the day, whatever work it was part of. */
+private fun LazyListScope.closed(desk: Desk, page: Page<*>, day: Day, clock: DayClock?) {
+    if (day.closed.isEmpty()) return
+    heading("closed", "Tasks closed", day.counted("tasks_closed", day.closed))
+    item(key = "closed") {
+        Panel(Modifier.semantics { testTag = "closed" }) {
+            Folded(page, "closed", day.closed, "more task", "more tasks") { MoveLine(desk, it, "closed", clock) }
+            LeftOut(day, "tasks_closed")
+        }
     }
 }
 
@@ -395,35 +452,36 @@ private fun RefLines(ref: Ref, named: Boolean, more: String = "") {
 /** Handed names in a row, each set apart, without the empty ones. */
 private fun named(vararg names: String): String = names.filter { it.isNotEmpty() }.joinToString(", ") { iso(it) }
 
-/** A time of the day, by the clock the day was kept by. */
-private fun at(time: String, zone: ZoneId): String = Times.instant(time)?.let { clock(it, zone) } ?: iso(time)
+/** A time of the day, by the clock the day was kept by; by this phone's when the server does not say which that is. */
+private fun at(time: String, clock: DayClock?): String =
+    Times.instant(time)?.let { CLOCK.format(it.atZone(clock?.at(it) ?: ZoneId.systemDefault())) } ?: iso(time)
 
-private fun clock(time: Instant, zone: ZoneId): String = CLOCK.format(time.atZone(zone))
-
-private fun LazyListScope.kept(page: Page<*>, day: Day, zone: ZoneId) {
-    heading("kept", "Kept", if (day.kept.isEmpty()) "" else day.kept.size.toString())
+private fun LazyListScope.kept(page: Page<*>, day: Day, clock: DayClock?) {
+    heading("kept", "Kept", if (day.kept.isEmpty()) "" else day.counted("kept", day.kept))
     item(key = "kept") {
         Panel(Modifier.semantics { testTag = "kept" }) {
             if (day.kept.isEmpty()) Say("Nothing was written down.", style = Type.small)
             Folded(page, "kept", day.kept, "more item", "more items") {
-                RefLines(it.item, true, (if (it.isNew) "new, " else "changed, ") + at(it.at, zone))
+                RefLines(it.item, true, (if (it.isNew) "new, " else "changed, ") + at(it.at, clock))
             }
+            LeftOut(day, "kept")
         }
     }
 }
 
-private fun LazyListScope.moments(page: Page<*>, day: Day, zone: ZoneId) {
+private fun LazyListScope.moments(page: Page<*>, day: Day, clock: DayClock?) {
     if (day.moments.isEmpty()) return
-    heading("moments", "Moments", day.moments.size.toString())
+    heading("moments", "Moments", day.counted("moments", day.moments))
     item(key = "moments") {
         Panel(Modifier.semantics { testTag = "moments" }) {
-            Folded(page, "moments", day.moments, "more moment", "more moments") { MomentLines(page, "moment ${day.moments.indexOf(it)}", it, zone) }
+            Folded(page, "moments", day.moments, "more moment", "more moments") { MomentLines(page, "moment ${day.moments.indexOf(it)}", it, clock) }
+            LeftOut(day, "moments")
         }
     }
 }
 
 @Composable
-private fun MomentLines(page: Page<*>, name: String, one: Moment, zone: ZoneId) {
+private fun MomentLines(page: Page<*>, name: String, one: Moment, clock: DayClock?) {
     val palette = LocalPalette.current
     Column(Modifier.fillMaxWidth()) {
         val word = when (one.kind) {
@@ -434,7 +492,7 @@ private fun MomentLines(page: Page<*>, name: String, one: Moment, zone: ZoneId) 
             else -> iso(one.kind)
         }
         Label(
-            word + if (one.at.isEmpty()) "" else ", " + at(one.at, zone),
+            word + if (one.at.isEmpty()) "" else ", " + at(one.at, clock),
             color = when (one.kind) {
                 "shipped" -> palette.ok
                 "mishap" -> palette.danger

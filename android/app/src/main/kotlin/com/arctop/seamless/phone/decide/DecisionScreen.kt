@@ -103,6 +103,8 @@ internal fun paramsOf(row: Waiting.Whole, decision: String, chosen: Chosen): Pai
             mapOf("counterpart" to text(counterpart), "duration" to text(duration), "release" to text(release)) to ""
         }
         "mishaps" to "mark-reviewed" -> {
+            // The mark takes every report up to a time with it. Older ones that this phone was not sent would go unread.
+            if (row.reportsMore > 0) return null to unlisted(row.reportsMore)
             // The newest report that is shown: everything up to it is what the owner marks.
             val through = row.reports.maxOfOrNull { it.at }.orEmpty()
             if (through.isEmpty()) null to "No report is listed here to mark through. Review them at the desk." else mapOf("through" to text(through)) to ""
@@ -110,6 +112,9 @@ internal fun paramsOf(row: Waiting.Whole, decision: String, chosen: Chosen): Pai
         else -> emptyMap<String, Json>() to ""
     }
 }
+
+private fun unlisted(count: Int): String =
+    if (count == 1) "One older report is not listed on this phone. Review them at the desk." else "$count older reports are not listed on this phone. Review them at the desk."
 
 private fun line(row: Waiting.Whole, name: String): String = try {
     row.item.line(name)?.value.orEmpty()
@@ -453,13 +458,11 @@ private fun ColumnScope.Choices(row: Waiting.Whole, chosen: Chosen) {
     }
     if (item.kind == "mishaps") {
         val through = row.reports.maxOfOrNull { it.at }.orEmpty()
-        if (through.isNotEmpty()) {
+        if (through.isNotEmpty() && row.reportsMore == 0) {
             Say("Marks every report up to the newest one listed above as reviewed: the one of ${Times.local(through).let(::iso)}.", style = Type.body)
-            // The mark is one time for the whole server: it passes over what this phone was not sent, too.
-            val counted = line(row, "count").toIntOrNull()?.takeIf { it > row.reports.size }
+            // The mark is one time for the whole server: it takes what this phone may not read with it.
             Say(
-                "That covers reports this phone does not list: the ones in a locked project that is not open here, and the ones " +
-                    "past the newest 100." + if (counted == null) "" else " The item counts $counted, and ${row.reports.size} are listed.",
+                "That covers reports this phone does not list: the ones in a locked project that is not open here.",
                 Modifier.semantics { testTag = "marks-more" }, Type.small,
             )
         }

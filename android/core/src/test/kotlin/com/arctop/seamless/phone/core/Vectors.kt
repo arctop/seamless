@@ -16,7 +16,7 @@ internal object Vectors {
     /** Every vector file. A new one is a test this client does not have yet, and [VectorsTest] says so. */
     val FILES = setOf(
         "decisions.json", "digests.json", "entries.json", "facts.json", "items.json", "keys.json", "messages.json",
-        "refuse.json",
+        "pairing.json", "refuse.json",
     )
 
     /** The folder, as the build names it (core/build.gradle.kts). */

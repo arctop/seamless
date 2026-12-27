@@ -134,6 +134,7 @@ class GoldenTest {
         assertEquals("8h0m0s", request.choices!!.cap)
         val mishaps = LinkApi(Golden()).one("mishaps:review") as Row.Whole
         assertTrue(mishaps.reports.isNotEmpty())
+        assertEquals(1, mishaps.reportsMore)
         val review = LinkApi(Golden()).review()
         assertTrue(review.entries.isNotEmpty())
         assertTrue(review.more)

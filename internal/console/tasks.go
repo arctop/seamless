@@ -193,6 +193,9 @@ type blocker struct {
 	Status string        `json:"status"`
 	Kind   string        `json:"kind,omitempty"`
 	Gate   *taskGateView `json:"gate,omitempty"`
+	// project is the blocker's own project, which may be another than the
+	// row's: the owner API names it then (phoneElsewhere).
+	project string
 }
 
 // WaitsOn is who an entry of the people's rails waits on: its own open
@@ -2463,7 +2466,7 @@ func (s *Service) readRowBlockers(ctx context.Context, rows []taskRow) error {
 		for _, id := range r.dependsOn {
 			if d, ok := deps[id]; ok && !d.Status.Closed() {
 				r.Blockers = append(r.Blockers, blocker{ID: d.ID, Title: d.Title, Status: string(d.Status),
-					Kind: taskKind(d), Gate: gateView(d)})
+					Kind: taskKind(d), Gate: gateView(d), project: d.ProjectSlug})
 			}
 		}
 		r.LockedBlockers = lockedBy[r.ID]
@@ -2480,7 +2483,7 @@ func blockedRows(blocked []store.BlockedTask) []taskRow {
 		row.blockersRead = true
 		for _, bl := range b.Blockers {
 			row.Blockers = append(row.Blockers, blocker{ID: bl.ID, Title: bl.Title, Status: string(bl.Status),
-				Kind: taskKind(bl), Gate: gateView(bl)})
+				Kind: taskKind(bl), Gate: gateView(bl), project: bl.ProjectSlug})
 		}
 		out = append(out, row)
 	}

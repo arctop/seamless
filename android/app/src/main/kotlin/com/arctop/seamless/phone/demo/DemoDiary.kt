@@ -16,7 +16,7 @@ import com.arctop.seamless.phone.diary.Use
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 
-/** The demo's Diary: three made-up days, the same as the demo's Work tab tells of, and quiet ones before them. */
+/** The demo's Diary: five made-up days, the same as the demo's Work tab tells of. Nothing is recorded before them. */
 internal object DemoDiary {
     private const val TODAY = "2026-12-26"
 
@@ -45,6 +45,7 @@ internal object DemoDiary {
         val spotlight: List<Thread>,
         val also: List<Thread> = emptyList(),
         val short: Use = none,
+        val shorts: List<SessionDay> = emptyList(),
         val kept: List<Kept> = emptyList(),
         val moments: List<Moment> = emptyList(),
         val agents: List<Agent>,
@@ -92,6 +93,12 @@ internal object DemoDiary {
                 ),
             ),
             short = use(6, 9, 290_000, 2),
+            shorts = listOf(
+                SessionDay(session(3, "cc/5e6f"), "claude-code", "example-model", "", "Looked up the pager's phone number", "",
+                    use(4, 7, 290_000)),
+                SessionDay(session(4, "cx/9k1m"), "codex", "example-coder", "", "Read the runbook and stopped", "", use(2, 2, 0),
+                    unreported = true, busyFromAgent = true),
+            ),
             kept = listOf(
                 Kept(memory(601, "image-names-keep-two"), true, "2026-12-26T09:52:00Z"),
                 Kept(Ref("note", id(571), "Storage: a bigger pool, and a shorter memory", "example-ops", true, "active"), false,
@@ -117,6 +124,15 @@ internal object DemoDiary {
                     sessions = listOf(SessionDay(session(2, "cc/3c4d"), "claude-code", "example-model", "",
                         "Wrote the rules, each with its reason", "", use(33, 41, 5_200_000))),
                     use = use(33, 41, 5_200_000, 1), kept = listOf(memory(602, "alert-rules-need-a-reason")), commits = emptyList(), pinned = false,
+                ),
+            ),
+            also = listOf(
+                Thread(
+                    "project:example-ops", false, "example-ops", "example-ops", "", false, null, null,
+                    moved = listOf(closed(566, "Drop the old webhook", "2026-12-25T18:00:00Z")),
+                    sessions = listOf(SessionDay(session(1, "cc/1a2b"), "claude-code", "example-model", "", "Dropped the old webhook", "",
+                        use(8, 11, 900_000))),
+                    use = use(8, 11, 900_000, 1), kept = emptyList(), commits = emptyList(), pinned = false,
                 ),
             ),
             kept = listOf(Kept(memory(602, "alert-rules-need-a-reason"), true, "2026-12-25T14:01:00Z")),
@@ -147,6 +163,42 @@ internal object DemoDiary {
             projects = listOf(ProjectDay("example-ops", use(176, 263, 1_284_000_000, 4))),
             facts = mapOf("sessions" to 4, "projects" to 1, "tasks_closed" to 1, "tasks_created" to 9, "plans_shipped" to 1),
         ),
+        "2026-12-23" to Made(
+            "Every base image got its pin.", "calm", "One plan moved, in under an hour.",
+            use(38, 47, 5_600_000, 1),
+            spotlight = listOf(
+                Thread(
+                    "plan:example-ops:pinned-images", true, "pinned-images", "example-ops", "pinned-images", false, Count(0, 0), Count(1, 2),
+                    moved = listOf(closed(541, "Pin every base image", "2026-12-23T16:30:00Z")),
+                    sessions = listOf(SessionDay(session(1, "cc/1a2b"), "claude-code", "example-model", "",
+                        "Pinned 34 images by their digest", "", use(38, 47, 5_600_000))),
+                    use = use(38, 47, 5_600_000, 1), kept = emptyList(), commits = emptyList(), pinned = false,
+                ),
+            ),
+            agents = listOf(Agent("claude-code", "example-model", "", use(38, 47, 5_600_000, 1))),
+            projects = listOf(ProjectDay("example-ops", use(38, 47, 5_600_000, 1))),
+            facts = mapOf("sessions" to 1, "projects" to 1, "tasks_closed" to 1, "tasks_created" to 2),
+        ),
+        "2026-12-22" to Made(
+            "The docs moved to the new theme: that plan shipped.", "productive", "A plan shipped.",
+            use(52, 66, 7_300_000, 1),
+            spotlight = listOf(
+                Thread(
+                    "plan:example-site:docs-theme", true, "docs-theme", "example-site", "docs-theme", true, Count(0, 0), Count(1, 1),
+                    moved = listOf(closed(551, "Move the docs to the new theme", "2026-12-22T10:00:00Z", "example-site")),
+                    sessions = listOf(SessionDay(session(2, "cc/3c4d"), "claude-code", "example-model", "",
+                        "Moved every page and read each one", "", use(52, 66, 7_300_000))),
+                    use = use(52, 66, 7_300_000, 1), kept = emptyList(), commits = emptyList(), pinned = false,
+                ),
+            ),
+            moments = listOf(
+                Moment("shipped", "2026-12-22T10:00:00Z", "docs-theme", Ref("plan", "docs-theme", "docs-theme", "example-site", true, "shipped"),
+                    null),
+            ),
+            agents = listOf(Agent("claude-code", "example-model", "", use(52, 66, 7_300_000, 1))),
+            projects = listOf(ProjectDay("example-site", use(52, 66, 7_300_000, 1))),
+            facts = mapOf("sessions" to 1, "projects" to 1, "tasks_closed" to 1, "tasks_created" to 1, "plans_shipped" to 1),
+        ),
     )
 
     fun day(asked: String, locked: List<String>, open: List<String>): Day {
@@ -162,8 +214,10 @@ internal object DemoDiary {
             day = date.toString(), start = "${date}T00:00:00Z", end = "${date.plusDays(1)}T00:00:00Z", hours = 24, today = date == today,
             earlier = date.minusDays(1).toString(), later = if (date == today) "" else date.plusDays(1).toString(),
             headline = made?.headline ?: "Nothing was recorded.", character = made?.character ?: "quiet", characterRule = made?.rule.orEmpty(),
+            ahead = 0, clockChange = null, first = days.keys.min(),
             use = made?.use ?: none, facts = made?.facts.orEmpty(), spotlight = made?.spotlight.orEmpty(), also = made?.also.orEmpty(),
-            short = made?.short ?: none, kept = made?.kept.orEmpty(), moments = made?.moments.orEmpty(), agents = made?.agents.orEmpty(),
+            short = made?.short ?: none, shortSessions = made?.shorts.orEmpty(), more = emptyMap(),
+            closed = made?.let { it.spotlight + it.also }.orEmpty().flatMap { it.moved }.filter { it.closed }.sortedBy { it.at }, kept = made?.kept.orEmpty(), moments = made?.moments.orEmpty(), agents = made?.agents.orEmpty(),
             projects = made?.projects.orEmpty(), locked = locked, unlocked = open,
         )
     }

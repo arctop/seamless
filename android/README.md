@@ -10,8 +10,9 @@ and the Diary to read. What it does for the owner is in `../docs-src/guides/your
 
 `core`'s contract is `../internal/phonemsg/testdata/vectors`, which the server's tests write. Read the README there
 first. `app`'s tests also read the owner API's golden answers (`../internal/ownerapi/golden`) and the wakes the server's
-sender makes (`../internal/push/testdata/wakes.json`). All are the server's very files, never copies: this folder does not
-build without the repository around it.
+sender makes (`../internal/push/testdata/wakes.json`). A debug build carries those answers, for its scenes of the Work
+tab and the Diary; a release does not. All are the server's very files, never copies: this folder does not build without
+the repository around it.
 
 ## Build and test
 

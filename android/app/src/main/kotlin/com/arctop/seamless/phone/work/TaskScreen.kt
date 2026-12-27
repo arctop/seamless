@@ -52,20 +52,21 @@ internal fun TaskScreen(desk: Desk, question: TaskOf, now: Long, started: Boolea
 
 @Composable
 private fun Head(desk: Desk, task: Task, now: Long) {
-    val item = desk.waitsOn(task.id)
+    val item = desk.waits(task.item)
     val open = task.gate?.takeIf { it.open }
     Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
-        Label((if (task.kindIsGate) "Gate, " else "") + iso(task.word.text), color = inkOf(task.word, open?.who == OWNER || item != null))
+        Label((if (task.kindIsGate) "Gate, " else "") + iso(task.word.text), color = inkOf(task.word, open?.who == OWNER || task.item.isNotEmpty()))
         Foreign(task.title, Modifier.semantics { heading() }, Type.title)
         val facts = listOf(
-            heldBy(task.holder, task.lease, now),
-            if (task.holder != null && !task.claimLive && Times.left(task.lease, now) != "ran out") "its claim is not live" else "",
+            heldBy(task.holder, task.claimLive, task.lease, now),
             "created " + Times.local(task.created),
             if (task.closed.isEmpty()) "changed " + Times.local(task.updated) else "closed " + Times.local(task.closed),
         )
         Say(facts.filter { it.isNotEmpty() }.joinToString(", ") + ".", style = Type.small)
         CopyId(task.id, "the task's id", whole = true)
-        if (item != null) Decide(desk, item)
+        if (item != null) Decide(desk, item) else if (task.item.isNotEmpty()) {
+            Notice("It waited on you when this was read. Home's list does not have it now.", tag = "waiting")
+        }
         if (task.plan.isNotEmpty()) {
             Press("Open its plan, " + iso(task.plan), { desk.go(Place.Plan(task.project, task.plan)) }, Modifier.fillMaxWidth(),
                 tag = "its-plan", minHeight = Space.target)

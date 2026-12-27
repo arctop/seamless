@@ -24,7 +24,7 @@ class Session(val id: String, val name: String)
 class TaskRef(
     val id: String,
     val title: String,
-    /** Its project and plan, where the line is about a task outside the plan. */
+    /** Its project and plan, where the line is about a task outside the plan. A task of the global scope says [GLOBAL]. */
     val project: String,
     val plan: String,
     val status: String,
@@ -36,8 +36,11 @@ class TaskRef(
 
 fun finished(status: String): Boolean = status == "done" || status == "dropped"
 
-/** Who must act, and what must happen. */
-class Wait(val who: String, val what: String)
+/** What a [TaskRef] calls the global scope: a project that is left out is the one the line stands in. */
+const val GLOBAL = "global"
+
+/** Who must act, what must happen, and the question it asks; empty when it asks none. */
+class Wait(val who: String, val what: String, val decision: String)
 
 class Tally(val total: Int, val done: Int, val dropped: Int, val inProgress: Int, val open: Int, val gatesOpen: Int)
 
@@ -60,6 +63,8 @@ class PlanRow(
     /** The narrative note's id; empty for none. */
     val note: String,
     val updated: String,
+    /** The id of its item on Home's list; empty when nothing of it waits there. So it is on a step and a task as well. */
+    val item: String,
 ) {
     val key: String get() = "$project/$plan"
 }
@@ -91,6 +96,8 @@ class Step(
     val word: Word,
     val claimable: Boolean,
     val holder: Session?,
+    /** Whether the holder's claim is live; null where nobody holds it, and from a server that does not say. */
+    val claimLive: Boolean?,
     val lease: String,
     val waits: List<Wait>,
     /** The nearest unfinished blockers, and how many more there are. */
@@ -101,6 +108,7 @@ class Step(
     val lockedBlockers: List<String>,
     val created: String,
     val closed: String,
+    val item: String,
 )
 
 /** A column of a plan: now, next, then or done. */
@@ -135,6 +143,7 @@ class Plan(
     val lead: String,
     /** The narrative, markdown as stored: somebody's words. */
     val body: String,
+    val bodyCut: Boolean,
     val lanes: List<Lane>,
     val graph: Graph?,
     val attached: List<NoteRef>,
@@ -170,6 +179,7 @@ class TaskRow(
     val created: String,
     val updated: String,
     val closed: String,
+    val item: String,
 )
 
 class Tasks(
@@ -213,6 +223,7 @@ class Task(
     val created: String,
     val updated: String,
     val closed: String,
+    val item: String,
     override val unlocked: List<String>,
 ) : Answered
 
@@ -235,7 +246,9 @@ internal fun Reading.whole(name: String): Long = when (val one = members()[name]
 internal fun Reading.int(name: String): Int = whole(name).coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
 
 /** An object of numbers. Its names may grow, so whoever reads it takes the ones it knows. */
-internal fun Reading.numbers(name: String): Map<String, Int> = obj(sure(name)).let { all -> all.members().keys.associateWith { all.int(it) } }
+internal fun Reading.numbers(name: String): Map<String, Int> = counted(obj(sure(name)))
+
+internal fun counted(all: Reading): Map<String, Int> = all.members().keys.associateWith { all.int(it) }
 
 /** Every object of a list. */
 internal fun <T> Reading.each(name: String, read: (Reading) -> T): List<T> = list(name).map { read(Reading(it)) }
@@ -284,6 +297,7 @@ private fun planRow(of: Reading): PlanRow {
         canApprove = of.flag("can_approve"),
         note = of.text("note"),
         updated = of.text(of.sure("updated")),
+        item = of.text("item"),
     )
 }
 
@@ -306,14 +320,16 @@ private fun step(of: Reading) = Step(
     word = word(of.obj(of.sure("word"))),
     claimable = of.flag("claimable"),
     holder = of.one("holder", ::session),
+    claimLive = if (of.has("claim_live")) of.flag("claim_live") else null,
     lease = of.text("lease_expires_at"),
-    waits = of.each("waits") { Wait(it.text(it.sure("who")), it.text(it.sure("what"))) },
+    waits = of.each("waits") { Wait(it.text(it.sure("who")), it.text(it.sure("what")), it.text("decision")) },
     blockedBy = of.each("blocked_by", ::taskRef),
     blockedByMore = of.int("blocked_by_more"),
     unblocks = of.int("unblocks"),
     lockedBlockers = of.texts("locked_blockers"),
     created = of.text(of.sure("created")),
     closed = of.text("closed"),
+    item = of.text("item"),
 )
 
 private fun graph(of: Reading) = Graph(
@@ -332,6 +348,7 @@ internal fun planOf(of: Reading) = Plan(
     pace = of.text("pace"),
     lead = of.text("lead"),
     body = of.text("body"),
+    bodyCut = of.flag("body_cut"),
     lanes = of.each(of.sure("columns")) { lane -> Lane(lane.text(lane.sure("key")), lane.each(lane.sure("steps"), ::step).distinctBy { it.id }) }
         .distinctBy { it.key },
     graph = of.one("graph", ::graph),
@@ -369,6 +386,7 @@ private fun taskRow(of: Reading) = TaskRow(
     created = of.text(of.sure("created")),
     updated = of.text(of.sure("updated")),
     closed = of.text("closed"),
+    item = of.text("item"),
 )
 
 internal fun tasksOf(of: Reading) = Tasks(
@@ -407,5 +425,6 @@ internal fun taskOf(of: Reading) = Task(
     created = of.text(of.sure("created")),
     updated = of.text(of.sure("updated")),
     closed = of.text("closed"),
+    item = of.text("item"),
     unlocked = of.texts(of.sure("unlocked")),
 )

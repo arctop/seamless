@@ -1414,7 +1414,7 @@ func (s *Service) planDetailIn(ctx context.Context, project, slug, back string, 
 		for _, st := range col.Steps() {
 			ref := planTaskRef{ID: st.ID, Title: st.Title, Status: st.Status, Word: st.Word, Holder: st.ClaimedBy}
 			for _, wt := range st.Waits {
-				ref.Waits = append(ref.Waits, planWaitRef(wt))
+				ref.Waits = append(ref.Waits, planWaitRef{Who: wt.Who, What: wt.What})
 			}
 			d.Tasks = append(d.Tasks, ref)
 		}

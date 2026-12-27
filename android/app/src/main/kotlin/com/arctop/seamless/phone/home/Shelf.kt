@@ -163,7 +163,7 @@ class Shelf(private val api: OwnerApi, private val clock: () -> Long = System::c
             fresh.rows.map { row ->
                 val old = (row as? Row.Whole)?.let { read[it.item.id] }
                 if (row is Row.Whole && old != null && old.item.hash == row.item.hash) {
-                    Row.Whole(row.item, row.through, true, old.facts, old.detail, old.reports, old.choices, old.page)
+                    Row.Whole(row.item, row.through, true, old.facts, old.detail, old.reports, old.choices, old.page, old.reportsMore)
                 } else {
                     row
                 }

@@ -7,6 +7,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
 
 /** The demo's Work tab and Diary: every line of them leads somewhere, and they tell of the same morning as Home. */
 class DemoWorkTest {
@@ -41,9 +42,14 @@ class DemoWorkTest {
         val items = api.queue().rows.map { (it as Row.Whole).item }
         val tasks = items.filter { it.kind in setOf("gates", "step-approval", "claims-lapsed", "claims-unclaimed") }
         assertEquals(5, tasks.size)
-        for (item in tasks) assertEquals(item.title, api.task(item.thing).title)
+        for (item in tasks) assertEquals(item.title to item.id, api.task(item.thing).let { it.title to it.item })
         val plan = items.single { it.kind == "plan-approval" }
-        assertEquals("rate-limits", api.plans(null, "", "", 50).rows.single { it.note == plan.thing && it.canApprove }.plan)
+        val board = api.plans(null, "", "", 50).rows
+        assertEquals("rate-limits", board.single { it.item == plan.id && it.canApprove }.plan)
+        // And nothing here names an item that Home does not have.
+        val named = board.map { it.item } + api.tasks(null, "", 50).rows.map { it.item } +
+            board.flatMap { row -> api.plan(row.project, row.plan).lanes.flatMap { it.steps }.map { it.item } }
+        assertEquals((tasks + plan).map { it.id }.toSet(), named.filter { it.isNotEmpty() }.toSet())
     }
 
     @Test
@@ -66,16 +72,18 @@ class DemoWorkTest {
         assertEquals("2026-12-26" to "", today.day to today.later)
         assertTrue(today.today)
         assertEquals("not_found", refusal { api.diary("2026-12-27") }?.reason)
-        var day = today
-        repeat(5) {
-            day = api.diary(day.earlier)
+        val days = generateSequence("2026-12-26") { LocalDate.parse(it).minusDays(1).toString() }.take(6).map { runBlocking { api.diary(it) } }.toList()
+        for (day in days) {
+            assertEquals(day.day, day.facts["tasks_closed"] ?: 0, day.closed.size)
+            assertEquals(day.day, if (day.short.sessions == 0) 0 else day.facts["short_sessions"], day.shortSessions.size)
+            assertEquals(day.day, day.day < day.first, day.quiet)
             for (thread in day.spotlight + day.also) {
                 for (move in thread.moved) assertEquals(move.task.title, api.task(move.task.id).title)
                 if (thread.isPlan) api.plan(thread.project, thread.plan)
             }
         }
-        assertEquals("2026-12-21", day.day)
-        assertTrue(day.quiet)
+        assertEquals("2026-12-21", days.last().day)
+        assertTrue(days.last().quiet)
     }
 
     private suspend fun refusal(ask: suspend () -> Any): Refusal? = try {

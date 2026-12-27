@@ -24,6 +24,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -32,6 +33,7 @@ import (
 
 	"github.com/arctop/seamless/internal/access"
 	"github.com/arctop/seamless/internal/approval"
+	"github.com/arctop/seamless/internal/config"
 	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/devices"
 	"github.com/arctop/seamless/internal/events"
@@ -40,6 +42,7 @@ import (
 	"github.com/arctop/seamless/internal/ownerapi"
 	"github.com/arctop/seamless/internal/passkey"
 	"github.com/arctop/seamless/internal/phonemsg"
+	"github.com/arctop/seamless/internal/plans"
 	"github.com/arctop/seamless/internal/store"
 	"github.com/arctop/seamless/internal/store/storetest"
 )
@@ -64,9 +67,9 @@ type apiPhone struct {
 	token    string
 }
 
-func newAPIServer(t *testing.T) *apiServer {
+func newAPIServer(t *testing.T, feats ...config.Features) *apiServer {
 	t.Helper()
-	lc := unlockPhoneConsole(t)
+	lc := unlockPhoneConsole(t, feats...)
 	// Under peer_auth every TCP request carries the owner's view, outside
 	// the edge (cmd/seamlessd's ownerHandler).
 	s := apiServe(t, lc.db, lc.rec, lc.cs, func(ctx context.Context) context.Context {
@@ -355,6 +358,302 @@ func TestOwnerAPI_ALockedProjectOverTheRealReach(t *testing.T) {
 	closed(one)
 }
 
+// What Work says beside a task and a plan: the gate's question, whether the
+// claim is live, the item of the needs list that waits for the owner, and the
+// project of a task that is elsewhere. Each is what the phone's own list and
+// reads say: of a locked project it has not opened none of them says a word,
+// and with an unlock they say it all.
+func TestOwnerAPI_WhatWorkSaysOfWhatWaits(t *testing.T) {
+	s := newAPIServer(t, config.Features{FamilyFences: true})
+	lc := s.lc
+	now := time.Now().UTC()
+	inPlan := func(k *core.Task) { k.PlanSlug = "cutover" }
+	gateOn := func(who, words string) func(*core.Task) {
+		return func(k *core.Task) {
+			k.Kind, k.Gate = core.TaskKindGate, core.TaskGate{Who: who, What: "sign " + words, Decision: words + "?"}
+		}
+	}
+	proposed := func(k *core.Task) { k.Approval = core.TaskApproval{State: core.TaskApprovalProposed} }
+	claimed := func(lease time.Duration) func(*core.Task) {
+		return func(k *core.Task) {
+			until := now.Add(lease)
+			k.Status, k.ClaimedBy, k.LeaseExpiresAt = core.TaskInProgress, opSession(t, lc.db, openSlug, "cc/"+k.ID), &until
+		}
+	}
+	all := func(muts ...func(*core.Task)) func(*core.Task) {
+		return func(k *core.Task) {
+			for _, m := range muts {
+				m(k)
+			}
+		}
+	}
+	needing := func(ids ...string) func(*core.Task) { return func(k *core.Task) { k.DependsOn = ids } }
+
+	lockedGate := opTask(t, lc.db, lockedSlug, "sign "+lockedSecret, gateOn("owner", lockedSecret))
+	lockedLapsed := opTask(t, lc.db, lockedSlug, "count "+lockedSecret, all(claimed(-time.Minute), func(k *core.Task) { k.PlanSlug = lc.plan }))
+	lockedNote := ndCapture(t, lc.mgr, lockedSlug, "ledger-"+strings.ToLower(lockedSecret), plans.StatusPresented)
+	gate := opTask(t, lc.db, openSlug, "pick the day", all(inPlan, gateOn("owner", "Friday or Monday")))
+	other := opTask(t, lc.db, openSlug, "wait for legal", all(inPlan, gateOn("legal", "which clause")))
+	held := opTask(t, lc.db, openSlug, "cut over", all(inPlan, needing(gate, lockedGate)))
+	live := opTask(t, lc.db, openSlug, "copy the data", all(inPlan, claimed(time.Hour)))
+	lapsed := opTask(t, lc.db, openSlug, "warm the cache", all(inPlan, claimed(-time.Minute)))
+	loose := opTask(t, lc.db, openSlug, "tell the team", all(inPlan, func(k *core.Task) { k.Status = core.TaskInProgress }))
+	asked := opTask(t, lc.db, openSlug, "drop the old one", all(inPlan, proposed))
+	both := opTask(t, lc.db, openSlug, "a proposal with a gate", all(inPlan, proposed, func(k *core.Task) {
+		k.Gate = core.TaskGate{Who: "owner", What: "say so", Decision: "at all?"}
+	}))
+	beside := opTask(t, lc.db, openSlug, "read the docs", nil)
+	site := opTask(t, lc.db, "example-site", "write the docs", nil)
+	everywhere := opTask(t, lc.db, "", "name the style", nil)
+	off := opTask(t, lc.db, openSlug, "publish the page", needing(beside, site, everywhere, lockedGate))
+	capture := ndCapture(t, lc.mgr, openSlug, "rate-limits", plans.StatusPresented)
+	one := s.pair("phone-one")
+
+	// The needs list is what every item member is held to.
+	listed := func() map[string]string {
+		t.Helper()
+		var n ownerapi.Needs
+		s.get(one, "needs?limit=200", &n)
+		out := map[string]string{}
+		for _, id := range apiIDs(n) {
+			_, thing, _ := strings.Cut(id, ":")
+			require.True(t, out[thing] == "" || thing == "review", "%s and %s", out[thing], id)
+			out[thing] = id
+		}
+		return out
+	}
+	// silent requires that an answer holds nothing of the locked project but
+	// its name.
+	silent := func(raw, path string) {
+		t.Helper()
+		for _, word := range []string{lockedSecret, strings.ToLower(lockedSecret), lockedGate, lockedLapsed, lockedNote.ID, lc.taskID, lc.noteID} {
+			require.NotContains(t, raw, word, path)
+		}
+	}
+	work := func(open bool) {
+		t.Helper()
+		items := listed()
+		var plan ownerapi.Plan
+		raw := s.get(one, "plan?project="+openSlug+"&plan=cutover", &plan)
+		steps := map[string]ownerapi.Step{}
+		for _, col := range plan.Columns {
+			for _, st := range col.Steps {
+				steps[st.ID] = st
+				require.Equal(t, items[st.ID], st.Item, st.Title)
+			}
+		}
+		require.Len(t, steps, 8)
+		require.Equal(t, needs.ItemID(needs.Gates, gate), steps[gate].Item)
+		require.Empty(t, steps[other].Item, "it waits on somebody else")
+		require.Empty(t, steps[held].Item, "it waits on the gate, whose own step names the item")
+		require.Empty(t, steps[live].Item)
+		require.Equal(t, needs.ItemID(needs.Lapsed, lapsed), steps[lapsed].Item)
+		require.Equal(t, needs.ItemID(needs.Unclaimed, loose), steps[loose].Item)
+		require.Equal(t, needs.ItemID(needs.Proposed, asked), steps[asked].Item)
+		require.Equal(t, needs.ItemID(needs.Proposed, both), steps[both].Item, "its approval comes before its gate")
+		yes, no := true, false
+		require.Equal(t, &yes, steps[live].ClaimLive)
+		require.Equal(t, &no, steps[lapsed].ClaimLive, "said, not left out: an app must tell it from a server that does not say")
+		require.NotNil(t, steps[lapsed].Holder, "the holder of the lapsed claim is still named")
+		require.Nil(t, steps[loose].ClaimLive, "nobody holds it")
+		waits := []ownerapi.Wait{{Who: "owner", What: "sign Friday or Monday", Decision: "Friday or Monday?"}}
+		require.Equal(t, waits, steps[gate].Waits)
+		require.Equal(t, []ownerapi.Wait{{Who: "legal", What: "sign which clause", Decision: "which clause?"}}, steps[other].Waits)
+		for _, b := range steps[held].BlockedBy {
+			if b.ID == gate {
+				require.Equal(t, openSlug, b.Project)
+			}
+		}
+		if open {
+			waits = append(waits, ownerapi.Wait{Who: "owner", What: "sign " + lockedSecret, Decision: lockedSecret + "?"})
+			require.Empty(t, steps[held].LockedBlockers)
+		} else {
+			silent(raw, "plan")
+			require.Equal(t, []string{lockedSlug}, steps[held].LockedBlockers, "that something is there, by the project's name")
+		}
+		require.ElementsMatch(t, waits, steps[held].Waits)
+
+		var board ownerapi.Plans
+		raw = s.get(one, "plans", &board)
+		rows := map[string]ownerapi.PlanRow{}
+		for _, r := range board.Plans {
+			rows[r.Plan] = r
+		}
+		require.True(t, rows["rate-limits"].CanApprove)
+		require.Equal(t, needs.ItemID(needs.Plans, capture.ID), rows["rate-limits"].Item)
+		require.Equal(t, items[capture.ID], rows["rate-limits"].Item)
+		require.Empty(t, rows["cutover"].Item, "its steps wait, and it does not")
+
+		var tasks ownerapi.Tasks
+		rawTasks := s.get(one, "tasks?limit=200", &tasks)
+		byID := map[string]ownerapi.TaskRow{}
+		for _, r := range tasks.Tasks {
+			byID[r.ID] = r
+			require.Equal(t, items[r.ID], r.Item, r.Title)
+		}
+		require.Equal(t, needs.ItemID(needs.Gates, gate), byID[gate].Item)
+		require.Equal(t, needs.ItemID(needs.Proposed, asked), byID[asked].Item)
+		from := func(refs []ownerapi.TaskRef) map[string]string {
+			out := map[string]string{}
+			for _, r := range refs {
+				out[r.ID] = r.Project
+			}
+			return out
+		}
+		want := map[string]string{beside: "", site: "example-site", everywhere: "global"}
+		if open {
+			want[lockedGate] = lockedSlug
+		}
+		require.Equal(t, want, from(byID[off].BlockedBy), "a project only where it is another one")
+
+		var task ownerapi.Task
+		rawTask := s.get(one, "task?id="+off, &task)
+		require.Equal(t, want, from(task.DependsOn))
+		require.Empty(t, task.Item)
+		rawBack := s.get(one, "task?id="+site, &task)
+		require.Equal(t, map[string]string{off: openSlug}, from(task.Blocks))
+		for id, item := range map[string]string{gate: needs.Gates, asked: needs.Proposed, lapsed: needs.Lapsed} {
+			var t1 ownerapi.Task
+			s.get(one, "task?id="+id, &t1)
+			require.Equal(t, needs.ItemID(item, id), t1.Item)
+		}
+		if open {
+			require.Equal(t, needs.ItemID(needs.Gates, lockedGate), byID[lockedGate].Item)
+			require.Equal(t, needs.ItemID(needs.Lapsed, lockedLapsed), byID[lockedLapsed].Item)
+			return
+		}
+		for path, answer := range map[string]string{"plans": raw, "tasks": rawTasks, "task": rawTask, "task, the other way": rawBack} {
+			silent(answer, path)
+		}
+	}
+	work(false)
+	s.unlock(one)
+	work(true)
+	status, raw := s.send(one, http.MethodPost, "unlock/"+lockedSlug+"/end", "")
+	require.Equal(t, 200, status, string(raw))
+	work(false)
+}
+
+// What the Diary says of a day beside its threads: the tasks that closed on
+// it, the short sessions, and which sessions are shared, have no token record
+// or lead with their agent time. A locked project's are in none of them.
+func TestOwnerAPI_WhatTheDiarySaysOfADay(t *testing.T) {
+	s := newAPIServer(t, config.Features{Diary: true})
+	lc := s.lc
+	ctx := context.Background()
+	noon := dyMidnight(time.Now()).AddDate(0, 0, -1).Add(12 * time.Hour)
+	day := noon.Format("2006-01-02")
+	exec := func(q string, args ...any) {
+		t.Helper()
+		_, err := lc.db.ExecContext(ctx, q, args...)
+		require.NoError(t, err)
+	}
+	session := func(project, name, findings string, minutes int) string {
+		t.Helper()
+		id := mustID(t)
+		require.NoError(t, store.CreateSession(ctx, lc.db, core.Session{ID: id, Name: name, ProjectSlug: project, Status: core.SessionCompleted,
+			Findings: findings, CreatedAt: noon.UTC(), UpdatedAt: noon.Add(time.Hour).UTC()}))
+		for left, at := minutes, noon; left > 0; left, at = left-core.UsageMinutes, at.Add(core.UsageBucketWidth) {
+			exec(`INSERT INTO session_usage (session_id, bucket, model, thread, input_tokens, cached_input_tokens, cache_creation_tokens,
+				output_tokens, messages, minute_mask) VALUES (?, ?, 'example-model', 'main', 10, 0, 0, 5000, 1, ?)`,
+				id, core.FormatTime(core.UsageBucketStart(at.UTC())), 1<<min(left, core.UsageMinutes)-1)
+			exec(`UPDATE sessions SET input_tokens = input_tokens + 10, output_tokens = output_tokens + 5000, total_tokens = total_tokens + 5010
+				WHERE id = ?`, id)
+		}
+		return id
+	}
+	closes := func(session, project, plan, title string, at time.Time) string {
+		t.Helper()
+		id := opTask(t, lc.db, project, title, func(k *core.Task) {
+			k.PlanSlug, k.Status, k.CreatedAt, k.UpdatedAt = plan, core.TaskDone, noon.AddDate(0, 0, -1).UTC(), at.UTC()
+			when := at.UTC()
+			k.ClosedAt = &when
+		})
+		_, err := lc.rec.Record(ctx, core.Event{Kind: core.EventTaskTransition, TS: at.UTC(), SessionID: session, ProjectSlug: project, ItemID: id,
+			Payload: map[string]any{"from": "open", "to": "done"}})
+		require.NoError(t, err)
+		return id
+	}
+	builder := session(openSlug, "cc/builder", "Built both halves", 30)
+	first := closes(builder, openSlug, "cutover", "copy the data", noon.Add(10*time.Minute))
+	third := closes(builder, openSlug, "tidy", "sweep the logs", noon.Add(30*time.Minute))
+	silent := session(openSlug, "cc/silent", "Reported nothing", 0)
+	second := closes(silent, openSlug, "tidy", "sweep the cache", noon.Add(20*time.Minute))
+	asked := session(openSlug, "cc/asked", "", 1)
+	lockedLong := session(lockedSlug, "cc/"+lockedSecret, "Closed "+lockedSecret, 40)
+	lockedDone := closes(lockedLong, lockedSlug, lc.plan, "close "+lockedSecret, noon.Add(15*time.Minute))
+	lockedAsked := session(lockedSlug, "cc/short-"+lockedSecret, "", 1)
+	one := s.pair("phone-one")
+
+	read := func() (ownerapi.Diary, string) {
+		t.Helper()
+		var d ownerapi.Diary
+		raw := s.get(one, "diary?day="+day, &d)
+		require.Equal(t, d.Facts["tasks_closed"], len(d.TasksClosed), "the count's own tasks")
+		require.Equal(t, d.Short.Sessions, len(d.ShortSessions))
+		require.Equal(t, d.Facts["short_sessions"], len(d.ShortSessions))
+		_, offset := dyMidnight(noon).Zone()
+		require.Equal(t, offset, d.UTCOffset, "the daemon's zone")
+		return d, raw
+	}
+	closed := func(d ownerapi.Diary) []string {
+		var out []string
+		for _, m := range d.TasksClosed {
+			out = append(out, m.Task.ID)
+		}
+		return out
+	}
+	short := func(d ownerapi.Diary) []string {
+		var out []string
+		for _, m := range d.ShortSessions {
+			out = append(out, m.Session.ID)
+		}
+		return out
+	}
+	shut := func() {
+		t.Helper()
+		d, raw := read()
+		require.Equal(t, []string{first, second, third}, closed(d), "in the order they closed, over the threads")
+		require.Equal(t, []string{asked}, short(d))
+		require.Equal(t, ownerapi.Day(day), d.First, "the open project's first day, and no word of an older one")
+		require.True(t, d.ShortSessions[0].BusyFromAgent)
+		require.Positive(t, d.ShortSessions[0].Use.Tokens)
+		require.False(t, d.ShortSessions[0].Unreported)
+		for _, word := range []string{lockedSecret, lockedLong, lockedDone, lockedAsked, lc.plan} {
+			require.NotContains(t, raw, word)
+		}
+		threads := map[string]ownerapi.DiaryThread{}
+		for _, th := range append(d.Spotlight, d.Also...) {
+			threads[th.Plan] = th
+		}
+		tidy, cutover := threads["tidy"], threads["cutover"]
+		require.Equal(t, []int{1, 1}, []int{tidy.Shared, tidy.Unreported})
+		require.Equal(t, []int{1, 0}, []int{cutover.Shared, cutover.Unreported})
+		marks := map[string][3]bool{}
+		for _, m := range tidy.Sessions {
+			marks[m.Session.ID] = [3]bool{m.Shared, m.Unreported, m.BusyFromAgent}
+		}
+		require.Equal(t, map[string][3]bool{builder: {true, false, true}, silent: {false, true, false}}, marks)
+	}
+	// The locked project's work began long before everything else, and moves
+	// the day going back ends at only for the phone that opened it.
+	old := session(lockedSlug, "cc/first-"+lockedSecret, "", 0)
+	exec(`UPDATE sessions SET created_at = ?, updated_at = ?, id = '00000000000000000000000001' WHERE id = ?`,
+		core.FormatTime(noon.AddDate(-1, 0, 0).UTC()), core.FormatTime(noon.AddDate(-1, 0, 0).UTC()), old)
+	_, err := lc.rec.Record(ctx, core.Event{Kind: core.EventTaskTransition, TS: noon.AddDate(-1, 0, 1).UTC(), ProjectSlug: lockedSlug,
+		ItemID: lockedDone, Payload: map[string]any{"to": "open", "created": true}})
+	require.NoError(t, err)
+	shut()
+	s.unlock(one)
+	d, _ := read()
+	require.Equal(t, ownerapi.Day(noon.AddDate(-1, 0, 0).Format("2006-01-02")), d.First)
+	require.Equal(t, []string{first, lockedDone, second, third}, closed(d))
+	require.ElementsMatch(t, []string{asked, lockedAsked}, short(d))
+	status, raw := s.send(one, http.MethodPost, "unlock/"+lockedSlug+"/end", "")
+	require.Equal(t, 200, status, string(raw))
+	shut()
+}
+
 // A waiting phone's pairing is no item, for a phone or for anyone: only the
 // terminal step on the server pairs a phone, so nothing offers a decision on
 // it. A waiting computer's pairing is one, and what it offers is the
@@ -540,6 +839,49 @@ func TestOwnerAPI_AnAccessApprovalOverTheRealConsole(t *testing.T) {
 	status, raw = s.decide(two, id, hash, needs.Approve, params, false)
 	require.Equal(t, 404, status, string(raw))
 	require.Equal(t, 1, leases())
+}
+
+// The mishaps review holds the newest hundred reports and says how many older
+// ones it left out, because one signature marks them all: an agent cannot
+// bury a report under newer ones. What a lock hides is in no number.
+func TestOwnerAPI_TheMishapsReviewSaysHowManyMoreThereAre(t *testing.T) {
+	s := newAPIServer(t)
+	lc := s.lc
+	start := time.Now().UTC().Add(-10 * time.Hour).Truncate(time.Second)
+	at := func(i int) time.Time { return start.Add(time.Duration(i) * time.Minute) }
+	for i := range 120 {
+		ndMishap(t, lc.db, openSlug, "shell-trap: number "+strconv.Itoa(i), at(i))
+	}
+	for i := range 30 {
+		ndMishap(t, lc.db, lockedSlug, "wrong-target: "+lockedSecret, at(200+i))
+	}
+	one := s.pair("phone-one")
+	read := func() (it ownerapi.Item, raw string) {
+		t.Helper()
+		raw = s.get(one, "item?id="+strings.Replace(needs.ItemID(needs.Mishaps, "review"), ":", "%3A", 1), &it)
+		return it, raw
+	}
+	it, raw := read()
+	require.Len(t, it.Reports, 100)
+	require.Equal(t, "shell-trap: number 119", it.Reports[0].Text)
+	require.Equal(t, "shell-trap: number 20", it.Reports[99].Text)
+	require.Equal(t, 20, it.ReportsMore)
+	require.NotContains(t, raw, lockedSecret)
+	require.NotContains(t, raw, `"project":"`+lockedSlug+`"`)
+
+	s.unlock(one)
+	it, _ = read()
+	require.Len(t, it.Reports, 100)
+	require.Contains(t, it.Reports[0].Text, lockedSecret)
+	require.Equal(t, 50, it.ReportsMore, "with the project open its reports count")
+
+	// A list that ends at the bound was not cut, and says nothing.
+	_, err := store.MarkMishapsReviewed(context.Background(), lc.db, at(49))
+	require.NoError(t, err)
+	it, raw = read()
+	require.Len(t, it.Reports, 100)
+	require.Zero(t, it.ReportsMore)
+	require.NotContains(t, raw, "reports_more")
 }
 
 // A decision over the real console: the phone hashes the bytes it was

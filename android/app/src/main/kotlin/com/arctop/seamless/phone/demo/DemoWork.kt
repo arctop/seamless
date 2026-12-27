@@ -48,8 +48,12 @@ internal object DemoWork {
         val updated: String = "2026-12-26T10:20:00Z",
         val closed: String = "",
         val group: String = "ready",
+        /** The kind of its item on Home's list; empty when it does not wait there. */
+        val waits: String = "",
     ) {
         val finished get() = status == "done" || status == "dropped"
+        val live get() = word.key == "in-progress"
+        val item get() = if (waits.isEmpty()) "" else "$waits:$id"
     }
 
     private class Written(
@@ -66,7 +70,10 @@ internal object DemoWork {
         val source: String = "composed",
         val status: String = "",
         val attached: List<NoteRef> = emptyList(),
-    )
+    ) {
+        /** It waits for the owner's approval, on Home. */
+        val asks get() = source == "capture" && status == "presented"
+    }
 
     private val DONE = Word("done", "done")
     private val BLOCKED = Word("blocked", "blocked")
@@ -98,7 +105,7 @@ internal object DemoWork {
             id(201), "Storage maintenance window", "storage", "now", word = WAITING, isGate = true, group = "needs",
             gate = Gate("owner", "approve the storage maintenance window", "Saturday night or Sunday morning?", "", true, "",
                 ""), updated = "2026-12-26T10:00:00Z",
-            body = "The migration takes the storage pool offline for about 90 minutes.",
+            body = "The migration takes the storage pool offline for about 90 minutes.", waits = "gates",
         ),
         Made(id(202), "Resize the volume", "storage", "next", word = WAITING, needs = listOf(id(201)), body = "Twice the size it has."),
         Made(id(203), "Move the archive", "storage", "then", word = BLOCKED, needs = listOf(id(202)), body = "Oldest year first."),
@@ -106,12 +113,13 @@ internal object DemoWork {
         Made(id(205), "Drop the old volume", "storage", "then", word = BLOCKED, needs = listOf(id(204)), body = "Only after the sums agree."),
         Made(id(206), "Update the runbook", "storage", "then", word = BLOCKED, needs = listOf(id(205)), body = "The new paths."),
         Made(id(209), "Add a retention policy", "storage", "next", word = PROPOSED, body = "Keep 30 days.", group = "proposed",
-            updated = "2026-12-26T11:45:00Z"),
+            updated = "2026-12-26T11:45:00Z", waits = "step-approval"),
         Made(id(210), "Apply the retention policy", "storage", "then", word = PROPOSED, needs = listOf(id(209)),
-            body = "Keep 30 days of logs, then drop the rest.", group = "proposed", updated = "2026-12-26T11:46:00Z"),
+            body = "Keep 30 days of logs, then drop the rest.", group = "proposed", updated = "2026-12-26T11:46:00Z", waits = "step-approval"),
         Made(
             id(211), "Tune the index", "storage", "now", word = Word("claim-lapsed", "claim lapsed"), status = "in_progress", holder = planner,
             lease = "2026-12-26T11:54:00Z", body = "The slow query of the report.", group = "needs", updated = "2026-12-26T11:39:00Z",
+            waits = "claims-lapsed",
         ),
         // One an agent works on now.
         Made(id(511), "List the unused images", "image-sweep", "done", word = DONE, status = "done", closed = "2026-12-26T09:40:00Z"),
@@ -127,14 +135,16 @@ internal object DemoWork {
         Made(id(532), "Send the year to the accountant", "year-end", "next", project = "example-finance", word = BLOCKED, needs = listOf(id(531)),
             body = "In the second envelope."),
         // Shipped.
-        Made(id(541), "Pin every base image", "pinned-images", "done", word = DONE, status = "done", closed = "2026-12-23T16:30:00Z"),
-        Made(id(542), "Fail a build without a pin", "pinned-images", "done", word = DONE, status = "done", closed = "2026-12-24T11:00:00Z"),
+        Made(id(541), "Pin every base image", "pinned-images", "done", word = DONE, status = "done",
+            created = "2026-12-23T15:40:00Z", closed = "2026-12-23T16:30:00Z"),
+        Made(id(542), "Fail a build without a pin", "pinned-images", "done", word = DONE, status = "done",
+            created = "2026-12-23T15:41:00Z", closed = "2026-12-24T11:00:00Z"),
         Made(id(551), "Move the docs to the new theme", "docs-theme", "done", project = "example-site", word = DONE, status = "done",
-            closed = "2026-12-22T10:00:00Z"),
+            created = "2026-12-22T08:50:00Z", closed = "2026-12-22T10:00:00Z"),
         // Outside a plan.
         Made(
             id(212), "Write the runbook", word = Word("unclaimed", "in progress, nobody holds it"), status = "in_progress", group = "needs",
-            updated = "2026-12-26T05:20:00Z", body = "What to do when the disk fills.",
+            updated = "2026-12-26T05:20:00Z", body = "What to do when the disk fills.", waits = "claims-unclaimed",
         ),
         Made(
             id(561), "Tidy the alert routing table", word = Word("in-progress", "in progress"), status = "in_progress", holder = planner,
@@ -208,8 +218,9 @@ internal object DemoWork {
 
     private fun steps(plan: String) = made.filter { it.plan == plan }
 
-    private fun ref(one: Made, plan: String) = TaskRef(
-        one.id, one.title, if (one.plan == plan) "" else one.project, if (one.plan == plan) "" else one.plan, one.status, one.word, one.isGate,
+    /** A task as a line beside another one, of this project and this plan: it names its own where they are others. */
+    private fun ref(one: Made, project: String, plan: String) = TaskRef(
+        one.id, one.title, if (one.project == project) "" else one.project, if (one.plan == plan) "" else one.plan, one.status, one.word, one.isGate,
     )
 
     private fun byId(id: String) = made.first { it.id == id }
@@ -232,10 +243,11 @@ internal object DemoWork {
         val needs = one.needs.map(::byId).filter { !it.finished }
         return Step(
             id = one.id, title = one.title, gate = one.isGate, status = one.status, word = one.word, claimable = one.word.key == "ready",
-            holder = one.holder, lease = one.lease,
-            waits = if (one.word.key == "waiting") gates(one).take(1).map { Wait(it.who, it.what) } else emptyList(),
-            blockedBy = needs.take(2).map { ref(it, one.plan) }, blockedByMore = (needs.size - 2).coerceAtLeast(0),
+            holder = one.holder, claimLive = one.holder?.let { one.live }, lease = one.lease,
+            waits = if (one.word.key == "waiting") gates(one).take(1).map { Wait(it.who, it.what, it.decision) } else emptyList(),
+            blockedBy = needs.take(2).map { ref(it, one.project, one.plan) }, blockedByMore = (needs.size - 2).coerceAtLeast(0),
             unblocks = if (one.finished) 0 else held(one.id).size, lockedBlockers = emptyList(), created = one.created, closed = one.closed,
+            item = one.item,
         )
     }
 
@@ -248,7 +260,7 @@ internal object DemoWork {
                 all.size, all.count { it.finished }, all.count { it.status == "dropped" }, all.count { it.status == "in_progress" },
                 all.count { it.status == "open" }, all.count { it.gate?.open == true },
             ),
-            canApprove = plan.source == "capture" && plan.status == "presented", note = plan.note, updated = plan.updated,
+            canApprove = plan.asks, note = plan.note, updated = plan.updated, item = if (plan.asks) "plan-approval:${plan.note}" else "",
         )
     }
 
@@ -280,7 +292,7 @@ internal object DemoWork {
         return Plan(
             row = row(plan),
             pace = all.count { it.finished }.let { if (it == 0) "" else if (it == 1) "1 step closed in 2 days" else "$it steps closed in 2 days" },
-            lead = "", body = plan.body,
+            lead = "", body = plan.body, bodyCut = false,
             lanes = listOf("now", "next", "then", "done").map { key -> Lane(key, all.filter { it.lane == key }.map(::step)) },
             graph = if (all.isEmpty()) null else Graph(
                 edges = all.flatMap { one -> one.needs.map { Edge(one.id, it) } }, start = start, apart = if (start.size > 1) start else emptyList(),
@@ -301,9 +313,9 @@ internal object DemoWork {
                 TaskRow(
                     id = it.id, title = it.title, project = it.project, plan = it.plan, group = it.group, kindIsGate = it.isGate,
                     status = it.status, word = it.word,
-                    gate = it.gate, holder = it.holder, claimLive = it.word.key == "in-progress", lease = it.lease,
-                    blockedBy = it.needs.map(::byId).filter { need -> !need.finished }.map { need -> ref(need, "") }, lockedBlockers = emptyList(),
-                    created = it.created, updated = it.updated, closed = it.closed,
+                    gate = it.gate, holder = it.holder, claimLive = it.live, lease = it.lease,
+                    blockedBy = it.needs.map(::byId).filter { need -> !need.finished }.map { need -> ref(need, it.project, "") }, lockedBlockers = emptyList(),
+                    created = it.created, updated = it.updated, closed = it.closed, item = it.item,
                 )
             },
             next = "",
@@ -323,15 +335,16 @@ internal object DemoWork {
         return Task(
             id = one.id, title = one.title, project = one.project, plan = one.plan, kindIsGate = one.isGate, status = one.status, word = one.word,
             body = one.body, bodyCut = false, gate = one.gate, creator = planner, holder = holder,
-            claimLive = one.word.key == "in-progress", lease = one.lease,
-            dependsOn = one.needs.map(::byId).map { ref(it, one.plan) }, blocks = made.filter { id in it.needs }.map { ref(it, one.plan) },
+            claimLive = one.live, lease = one.lease,
+            dependsOn = one.needs.map(::byId).map { ref(it, one.project, one.plan) }, blocks = made.filter { id in it.needs }.map { ref(it, one.project, one.plan) },
             lockedBlockers = emptyList(), account = "", filed = "",
             history = listOfNotNull(
                 Happened("created", one.created, planner, false, 1),
                 holder?.let { Happened("claimed", one.updated, it, false, 1) },
                 if (one.closed.isEmpty()) null else Happened("closed", one.closed, worker, false, 1),
             ),
-            historyMore = false, created = one.created, updated = one.updated, closed = one.closed, unlocked = open,
+            historyMore = false, created = one.created, updated = one.updated, closed = one.closed, item = one.item,
+            unlocked = open,
         )
     }
 }

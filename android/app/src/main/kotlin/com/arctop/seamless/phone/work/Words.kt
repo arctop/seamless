@@ -73,25 +73,38 @@ internal fun inkOf(word: Word, onOwner: Boolean): Color {
     }
 }
 
-/** Who holds a task, and until when: "held by cc/1a2b, 12m left". A claim that ran out holds nothing any more. */
-internal fun heldBy(holder: Session?, lease: String, now: Long): String {
+/**
+ * Who holds a task, and until when: "held by cc/1a2b, 12m left". A claim that ran out holds nothing any more, and it is
+ * the server that says so: a holder renews its claim, so a lease that ended since this was read says nothing of it.
+ *
+ * @param live null when the server does not say, as one of an earlier release does not of a plan's steps: then the
+ * lease's end decides.
+ */
+internal fun heldBy(holder: Session?, live: Boolean?, lease: String, now: Long): String {
     if (holder == null) return ""
     val left = Times.left(lease, now)
-    return if (left == "ran out") "was held by ${iso(holder.name)}, whose claim ran out" else {
-        "held by " + iso(holder.name) + if (left.isEmpty()) "" else ", $left"
+    val over = left == "ran out"
+    return if (live == false || live == null && over) "was held by ${iso(holder.name)}, whose claim ran out" else {
+        "held by " + iso(holder.name) + if (left.isEmpty() || over) "" else ", $left"
     }
+}
+
+/** A task that holds another up, by its title, and by its project where that is not the one the line stands in. */
+internal fun needed(ref: TaskRef, project: String): String = brief(ref.title, 80) + elsewhere(ref, project).let { if (it.isEmpty()) "" else " ($it)" }
+
+/** Where a task is, when it is not in [project]: "in example-site". Empty when it is, and when the server names none. */
+internal fun elsewhere(ref: TaskRef, project: String? = null): String {
+    if (ref.project.isEmpty()) return ""
+    val there = if (ref.project == GLOBAL) "" else ref.project
+    return if (there == project) "" else "in " + if (there.isEmpty()) scopeName(there) else iso(there)
 }
 
 /** What stands in a locked project and holds a task up: names, and how many. */
 internal fun lockedIn(names: List<String>): String = names.groupingBy { it }.eachCount()
     .map { (name, count) -> some(count, "task", "tasks") + " in the locked project " + iso(name) }.joinToString(", ")
 
-private val OF_A_TASK = setOf("gates", "step-approval", "claims-lapsed", "claims-unclaimed")
-
-/** What of Home's list is about this task: the item its decision screen opens. Null when nothing of it waits there. */
-internal fun Desk.waitsOn(task: String): Row.Whole? =
-    shelf.queue?.rows.orEmpty().filterIsInstance<Row.Whole>().firstOrNull { it.item.thing == task && it.item.kind in OF_A_TASK }
-
-/** The approval of a captured plan on Home's list, by its note. */
-internal fun Desk.approvalOf(plan: PlanRow): Row.Whole? = shelf.queue?.rows.orEmpty().filterIsInstance<Row.Whole>()
-    .firstOrNull { plan.note.isNotEmpty() && it.item.kind == "plan-approval" && it.item.thing == plan.note }
+/**
+ * What of Home's list the server says this is: the item its decision screen opens. Null when nothing waits there, and
+ * when the list this phone holds does not have it.
+ */
+internal fun Desk.waits(item: String): Row.Whole? = if (item.isEmpty()) null else shelf.row(item)
