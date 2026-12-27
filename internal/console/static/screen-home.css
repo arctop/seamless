@@ -134,7 +134,7 @@ label.first-run-feature { cursor: pointer; }
   color: var(--ink-2); background: var(--surface-2); font-family: var(--font-mono); font-size: var(--text-xs);
   white-space: pre-wrap; overflow-wrap: anywhere;
 }
-.home-cut { display: block; margin-top: 4px; color: var(--faint); font-size: var(--text-2xs); font-style: italic; }
+.home-cut { display: block; margin-top: 4px; color: var(--faint); font-size: var(--text-2xs); }
 .home-ask .home-cut { display: inline; }
 .home-live { padding: 0 5px; border: 1px solid var(--border); border-radius: var(--radius-pill); color: var(--faint); font-size: var(--text-2xs); font-weight: 400; letter-spacing: 0; text-transform: none; }
 

@@ -33,10 +33,10 @@
    the 300 to 700 range this stylesheet has always asked for, though its
    files reach further, so nothing draws heavier than it did.
 
-   Two faces this stylesheet asks for are not in the binary yet. Instrumen
-   Sans has no italic file, so the browser slants the roman. IBM Plex Mono
-   has no 600, so Medium stands in for every heavier weight: its range runs
-   to 900 so that no browser thickens it artificially. */
+   Nothing asks for a face that is not here. Instrument Sans has no italic
+   file, so its text is never set in italics (the em rule below, and
+   TestType_AnItalicHasItsFile). IBM Plex Mono's heavier weight is Medium: its
+   range runs to 900 so that no browser thickens it artificially. */
 @font-face {
   font-family: "Fraunces"; font-style: normal; font-weight: 300 700; font-display: swap;
   src: url("/console/static/fonts/fraunces.woff2?v=ae1d21f0a3120a56e7b163af66f709b58f140d024c0ac4f0a362662c7692a738") format("woff2");
@@ -429,9 +429,11 @@ a:hover { text-decoration: underline; text-decoration-color: color-mix(in oklab,
 h1, h2, h3 { text-wrap: balance; }
 /* What a browser would size or weigh by itself stays on the scale: small is a
    tenth-size step down, strong inside a strong line is 900, a bare control is
-   Arial, and code in a title keeps the title's size. */
+   Arial, and code in a title keeps the title's size. A tag the browser slants
+   stands upright, for the text face has no italic. */
 small { font-size: var(--text-xs); }
 b, strong { font-weight: 700; }
+em, i, cite, dfn, var, address { font-style: normal; }
 button, input, select, textarea { font-family: inherit; font-size: var(--text-sm); }
 :is(h1, h2, h3) :is(code, .mono) { font-size: inherit; }
 ::selection { background: color-mix(in oklab, var(--brand) 32%, transparent); color: var(--ink); }
@@ -1018,7 +1020,7 @@ code, .mono { font-family: var(--font-mono); font-size: var(--text-xs); }
 .section > h2 { font-family: var(--font-display); font-size: var(--text-md); margin: 0 0 12px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
 .section > h2 .count { font-size: var(--text-xs); color: var(--muted); font-weight: 400; }
 
-.empty { color: var(--muted); font-style: italic; padding: 34px 18px; text-align: center; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
+.empty { color: var(--muted); padding: 34px 18px; text-align: center; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
 
 /* Styled in-console error page (404/400/500) -- sidebar chrome + a way back, so
    a stale/mistyped URL never drops the observer on a bare browser error. */
@@ -1530,7 +1532,7 @@ tr:hover .copy-btn, tr:focus-within .copy-btn,
 
 /* A split plan stays a batch: its rows are one coordinated change set, so the
    group gets a tinted frame, the owner's ask, and the ordering rule. */
-.gardener-group-quote { overflow: hidden; margin: 3px 0 0; padding-left: 8px; border-left: 2px solid var(--role-active-line); color: var(--muted); font-size: var(--text-2xs); font-style: italic; text-overflow: ellipsis; white-space: nowrap; }
+.gardener-group-quote { overflow: hidden; margin: 3px 0 0; padding-left: 8px; border-left: 2px solid var(--role-active-line); color: var(--muted); font-size: var(--text-2xs); text-overflow: ellipsis; white-space: nowrap; }
 .gardener-group-note { display: flex; align-items: center; gap: 6px; margin-top: 6px; color: var(--faint); font-size: var(--text-2xs); }
 .gardener-group-note .ico { width: 12px; height: 12px; flex: none; color: var(--brand); }
 
@@ -1650,7 +1652,7 @@ tr:hover .copy-btn, tr:focus-within .copy-btn,
 .grr-copy { display: flex; flex-direction: column; min-width: 0; }
 .grr-title { overflow: hidden; color: var(--muted); font-size: var(--text-2xs); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .grr-meta { color: var(--faint); font-size: var(--text-2xs); }
-.grr-final { color: var(--faint); font-size: var(--text-2xs); font-style: italic; white-space: nowrap; }
+.grr-final { color: var(--faint); font-size: var(--text-2xs); white-space: nowrap; }
 .gardener-recent-row form { margin: 0; }
 .gardener-recent-row .btn .ico { width: 12px; height: 12px; }
 /* Hidden forever reuses the Recently decided row, with one line of framing:
@@ -1698,7 +1700,7 @@ tr:hover .copy-btn, tr:focus-within .copy-btn,
 .peek-title { font-family: var(--font-display); font-size: var(--text-lg); margin: 0; font-weight: 600; letter-spacing: var(--tracking-tight); word-break: break-word; }
 .peek-desc { color: var(--muted); font-size: var(--text-sm); margin: -6px 0 0; }
 .peek-desc.mono { font-family: var(--font-mono); font-size: var(--text-xs); }
-.peek-note { color: var(--muted); font-style: italic; font-size: var(--text-sm); }
+.peek-note { color: var(--muted); font-size: var(--text-sm); }
 
 /* Rendered markdown body -- memory/note/task bodies, session findings, and
    gardener digests. Sanitized goldmark output (internal/markdown), framed like
@@ -1727,6 +1729,7 @@ tr:hover .copy-btn, tr:focus-within .copy-btn,
 .prose table { border-collapse: collapse; margin: 0 0 10px; font-size: var(--text-xs); display: block; overflow-x: auto; }
 .prose th, .prose td { border: 1px solid var(--border); padding: 5px 9px; text-align: left; }
 .prose th { background: var(--surface-3); font-weight: 600; }
+.prose em { font-weight: 600; }
 .prose del { color: var(--muted); }
 .prose img { max-width: 100%; height: auto; }
 
@@ -2144,7 +2147,7 @@ tr:hover .copy-btn, tr:focus-within .copy-btn,
 .step-dossier .peek-entity { gap: 11px; }
 .step-dossier .peek-title { font-size: var(--text-base); }
 .step-dossier .peek-kv { max-width: 560px; }
-.step-dossier.dossier-error { color: var(--danger); font-size: var(--text-xs); font-style: italic; padding-top: 4px; }
+.step-dossier.dossier-error { color: var(--danger); font-size: var(--text-xs); padding-top: 4px; }
 .dossier-open { display: inline-block; margin-top: 10px; font-size: var(--text-2xs); font-weight: 600; }
 
 /* Folded run of completed steps, and the completed-plans group below the cards.
@@ -2661,7 +2664,7 @@ kbd {
 .rail-item .ri-desc[data-locked-blocker] .ico { width: 12px; height: 12px; vertical-align: -2px; }
 .peek-refs li[data-locked-blocker] { color: var(--muted); }
 .peek-refs li[data-locked-blocker] .ico { width: 14px; height: 14px; }
-.rail-none { color: var(--muted); font-style: italic; font-size: var(--text-sm); padding: 10px; }
+.rail-none { color: var(--muted); font-size: var(--text-sm); padding: 10px; }
 
 /* Collapsed rail group (archived memories, closed tasks). */
 details.rail-collapse > summary { cursor: pointer; list-style: none; }
@@ -2760,7 +2763,7 @@ a.kind:hover { color: var(--brand); border-color: var(--border-strong); text-dec
 }
 .reader-empty {
   display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
-  gap: 6px; color: var(--muted); font-style: italic; min-height: 40vh;
+  gap: 6px; color: var(--muted); min-height: 40vh;
   border: 1px dashed var(--border-strong); border-radius: var(--radius-lg); padding: 30px;
 }
 
@@ -4435,7 +4438,7 @@ tbody tr.row-link:hover td:first-child { box-shadow: inset 2px 0 0 var(--brand);
 .prose.doc h1, .prose.doc h2, .prose.doc h3 { font-family: var(--font-serif); font-weight: 560; color: var(--ink); letter-spacing: -0.015em; }
 .prose.doc code { font-family: var(--font-mono); border: 1px solid var(--border); border-radius: 6px; padding: 1px 5px; font-size: var(--text-base); }
 .prose.doc pre { border: 1px solid var(--border); border-radius: var(--radius-md); background: color-mix(in oklab, var(--ink) 4%, var(--surface-solid)); }
-.prose.doc blockquote { border-left: 2px solid var(--brand); color: var(--muted); font-style: italic; }
+.prose.doc blockquote { border-left: 2px solid var(--brand); color: var(--muted); }
 .prose.doc a { text-decoration: underline; text-decoration-color: color-mix(in oklab, var(--brand) 40%, transparent); text-underline-offset: 3px; }
 
 /* ---- Overlays: palette, sheet, menus, toasts ---------------------------------
@@ -5811,7 +5814,6 @@ a.ms-tile:hover { border-color: color-mix(in oklab, var(--chart-c, var(--ink)) 5
 .gdl-meta a { color: var(--muted); }
 .gdl-outcome { color: var(--muted); font-weight: 600; letter-spacing: var(--tracking-wide); text-transform: uppercase; }
 .gdl-outcome.outcome-applied { color: var(--ok); }
-.gdl-settled { font-style: italic; }
 .gdl-produced { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gdl-produced .ico { width: 11px; height: 11px; flex: none; }
 .gardener-decision-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; margin: 14px 0 4px; color: var(--muted); font-size: var(--text-xs); }
@@ -7008,7 +7010,7 @@ tbody tr.row-link[data-panel-current] td:first-child { box-shadow: inset 2px 0 0
 .ax-card-ask { margin: 0; color: var(--ink); font-size: var(--text-base); line-height: 1.45; overflow-wrap: anywhere; }
 .ax-card-ask strong, .ax-ask strong { font-weight: 600; }
 .ax-card-reason {
-  margin: 2px 0 0; overflow: hidden; color: var(--muted); font-size: var(--text-sm); font-style: italic;
+  margin: 2px 0 0; overflow: hidden; color: var(--muted); font-size: var(--text-sm);
   white-space: nowrap; text-overflow: ellipsis;
 }
 .ax-card-reason.is-none { color: var(--faint); font-style: normal; }

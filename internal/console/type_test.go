@@ -107,6 +107,7 @@ func TestType_BareTagsTakeTheScale(t *testing.T) {
 	want := map[string]map[string]string{
 		"small":                            {"font-size": "var(--text-xs)"},
 		"b, strong":                        {"font-weight": "700"},
+		"em, i, cite, dfn, var, address":   {"font-style": "normal"},
 		"button, input, select, textarea":  {"font-family": "inherit", "font-size": "var(--text-sm)"},
 		":is(h1, h2, h3) :is(code, .mono)": {"font-size": "inherit"},
 	}
@@ -161,6 +162,35 @@ func TestType_FourWeights(t *testing.T) {
 	require.Equal(t, []string{"300 700", "300 700"}, faces[`"Fraunces"`])
 	require.Contains(t, faces[`"IBM Plex Mono"`], "400")
 	require.Contains(t, faces[`"IBM Plex Mono"`], "500 900")
+}
+
+// typeMonoItalic names the rules that slant text another rule makes mono.
+var typeMonoItalic = []string{".pre-json .jnull", ".held-diff-fold"}
+
+// An italic is drawn from a file, never slanted by the browser: Fraunces and
+// Plex Mono carry one, Instrument Sans does not.
+func TestType_AnItalicHasItsFile(t *testing.T) {
+	var faces, slanted []string
+	for _, r := range cssRules(t) {
+		d := typeDecls(r)
+		if d["font-style"] != "italic" {
+			continue
+		}
+		if r.selector == "@font-face" {
+			faces = append(faces, d["font-family"])
+			continue
+		}
+		_, weight, family := typeOf(t, r)
+		switch {
+		case family == "var(--font-serif)", r.selector == ".login-hero-copy h1 em":
+		case family == "var(--font-mono)", slices.Contains(typeMonoItalic, r.selector):
+			require.Contains(t, []string{"", "400"}, weight, "%s: Plex Mono's italic is Regular", r.selector)
+		default:
+			slanted = append(slanted, r.selector)
+		}
+	}
+	require.ElementsMatch(t, []string{`"Fraunces"`, `"IBM Plex Mono"`}, faces)
+	require.Empty(t, slanted, "set these upright: their face has no italic file")
 }
 
 // One label: Instrument Sans at the smallest size, 600, upper case, one

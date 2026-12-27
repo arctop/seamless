@@ -201,7 +201,6 @@
 .dy-sess { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .dy-sess-line { margin: 0; font-size: var(--text-sm); line-height: 1.45; overflow-wrap: anywhere; }
 .dy-sess-about { color: var(--text-secondary); }
-.dy-sess-about.is-prompt { font-style: italic; }
 .dy-sess-about.is-prompt::before { content: "\201C"; }
 .dy-sess-about.is-prompt::after { content: "\201D"; }
 .dy-sess-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 8px; font-size: var(--text-2xs); color: var(--text-muted); }
