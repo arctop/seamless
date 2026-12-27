@@ -283,8 +283,13 @@ class Shelf(private val api: OwnerApi, private val clock: () -> Long = System::c
         behind = true
     }
 
-    /** Drops everything: the app locked, or the phone is no longer paired. */
-    fun dropAll() {
+    /**
+     * Drops everything: the app locked, or the phone is no longer paired. It hands back the projects whose unlock the
+     * server may still count: the ones opened here, and the ones it was not told of yet. Nothing here remembers them
+     * afterwards, so whoever drops tells the server ([com.arctop.seamless.phone.lock.AppLock.desk]).
+     */
+    fun dropAll(): Set<String> {
+        val open = touched + toEnd
         beside?.dropAll()
         drops++
         touched.clear()
@@ -296,6 +301,7 @@ class Shelf(private val api: OwnerApi, private val clock: () -> Long = System::c
         behind = false
         pausedUntil = ""
         unreadable.clear()
+        return open
     }
 
     fun row(id: String): Row.Whole? = queue?.rows?.firstOrNull { it is Row.Whole && it.item.id == id } as? Row.Whole

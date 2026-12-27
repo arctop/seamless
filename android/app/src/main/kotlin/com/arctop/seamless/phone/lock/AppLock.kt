@@ -11,6 +11,7 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.arctop.seamless.phone.api.LinkApi
+import com.arctop.seamless.phone.api.Refusal
 import com.arctop.seamless.phone.home.Desk
 import com.arctop.seamless.phone.link.Approver
 import com.arctop.seamless.phone.link.Link
@@ -265,9 +266,25 @@ class AppLock internal constructor(
      */
     fun desk(approver: Approver, upkeep: Upkeep?, seen: (String) -> Unit = { Wakes.here?.saw(it) }): Desk =
         Desk.paired(link, behind(approver), api = LinkApi(behind(link)), scope = scope, upkeep = upkeep).also { desk ->
+            // The one thing a shut app still asks the server: to end what this phone had open. It goes over the
+            // connection itself, since the one behind the lock asks nothing from here on; it takes access away and
+            // gives none, and its answer is read by nobody.
+            val ends = LinkApi(link)
             drop = {
                 desk.shelf.queue?.cursor?.let(seen)
-                desk.dropAll()
+                val open = desk.dropAll()
+                if (open.isNotEmpty()) {
+                    scope.launch {
+                        for (project in open) {
+                            try {
+                                ends.lockAgain(project)
+                            } catch (_: Refusal) {
+                                // Not reached, or over there already. What lives on ends at the next visit
+                                // (Shelf.refresh), or at its time.
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -304,7 +321,14 @@ class AppLock internal constructor(
         }
     }
 
-    private fun entered(): Job = if (closed()) throw NoReply(NoReply.Why.Closed) else opening
+    /**
+     * Nothing passes: the app is shut, or the start is not through. Until it is, nobody knows whether this phone is
+     * paired and with which choice, so [closed] cannot say yet; what is let through then would run once the start is
+     * over, behind a lock nobody opened.
+     */
+    private fun barred(): Boolean = closed() || link.standing.value == Standing.Starting
+
+    private fun entered(): Job = if (barred()) throw NoReply(NoReply.Why.Closed) else opening
 
     private fun stillIn(here: Job) {
         if (!here.isActive) throw NoReply(NoReply.Why.Closed)
@@ -317,7 +341,7 @@ class AppLock internal constructor(
 
     /** Runs [block] while the app is open and stops it when it shuts: null when it was shut, or shut meanwhile. */
     private suspend fun <T : Any> whileOpen(block: suspend () -> T): T? {
-        if (closed()) return null
+        if (barred()) return null
         val here = opening
         return coroutineScope {
             val work = async(start = CoroutineStart.UNDISPATCHED) { block() }
