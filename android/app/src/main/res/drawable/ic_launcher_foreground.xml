@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The running stitch that joins them, stitch by stitch: a vector drawable has no dash pattern. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:pathData="M28.5,0 V2.4 M28.50,7.00 C28.50,8.24 28.42,9.43 28.27,10.59 M27.35,15.09 C27.02,16.26 26.65,17.40 26.24,18.52 M24.52,22.78 C24.05,23.89 23.57,24.99 23.11,26.10 M21.44,30.38 C21.05,31.51 20.70,32.65 20.41,33.83 M19.62,38.36 C19.54,39.22 19.50,40.10 19.50,41.00 V41.95 M19.5,46.55 V48"
+        android:strokeWidth="2.6"
+        android:strokeColor="#f7f6f2"
+        android:strokeLineCap="round" />
+</vector>

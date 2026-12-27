@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The night half of ../values/colors.xml. -->
+<resources>
+    <color name="paper">#07080e</color>
+    <color name="surface">#0d1018</color>
+    <color name="border_strong">#3096a0ff</color>
+    <color name="ink">#eceefb</color>
+    <color name="ink_2">#c1c6de</color>
+    <color name="muted">#a9afcb</color>
+    <color name="brand">#8e96ff</color>
+</resources>

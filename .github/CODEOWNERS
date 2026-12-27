@@ -49,6 +49,7 @@
 
 # The owner's approval tools: the Touch ID approver and the approve commands.
 /macos/SeamApprove/ @0x3k
+/android/ @0x3k
 /scripts/approver/ @0x3k
 /cmd/seam/approve*.go @0x3k
 /cmd/seam/mcpproxy_approver*.go @0x3k

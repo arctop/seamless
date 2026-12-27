@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The two panels of the seam mark (internal/console/static/favicon.svg), wide enough for every launcher's mask. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:fillColor="#3f56e8"
+        android:pathData="M0,0 H48 V48 H0 Z" />
+    <path
+        android:fillColor="#2c3ec6"
+        android:pathData="M28.5,0 V7 C28.5,20 19.5,28 19.5,41 V48 H48 V0 Z" />
+</vector>

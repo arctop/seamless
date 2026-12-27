@@ -246,6 +246,10 @@ macos/SeamApprove/ the optional macOS Touch ID approver app (Swift/SwiftPM, not
                    part of the Go build): SeamApproveCore + the AppKit
                    executable; scripts/approver/ builds (make approver) and
                    notarizes it
+android/           the phone app (Kotlin, Gradle; not part of the Go build):
+                   core/ is what a phone does with bytes, held to
+                   internal/phonemsg/testdata/vectors; app/ the Compose app in
+                   two builds, play and free; see android/README.md
 ```
 
 Bracketed tags mark the phase that introduces the package; unbuilt ones do not
