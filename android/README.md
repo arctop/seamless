@@ -54,3 +54,5 @@ there because one tool of the build is another file on Linux, macOS and Windows,
 ## Not here
 
 No signing key, no store account and no name of either. A release build is unsigned.
+
+Releasing: `RELEASE.md`. What the store is told, and the owner's device checklist: `store/`.

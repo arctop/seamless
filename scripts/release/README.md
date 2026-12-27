@@ -4,14 +4,15 @@ A release is built in two places from one config, `.goreleaser.yaml`:
 
 - **The owner's Mac** builds the darwin binaries and the Touch ID approver,
   signs them with the project's Developer ID Application certificate, and has
-  Apple notarize them (`macos.sh`).
+  Apple notarize them (`macos.sh`). It also builds and signs the phone app, once
+  the owner has chosen its names (`android.sh`, "The phone app" below).
 - **GitHub Actions** (`.github/workflows/release.yml`) builds linux and
   windows and signs `checksums.txt` with Sigstore, into the draft.
 - **The owner's hardware key** signs the draft's `checksums.txt`
   (`sign.sh`), and only then does the workflow publish.
 
-The macOS assets reach CI as the tag's draft release. CI accepts them only if
-each one matches the sha256 manifest in the owner's signed tag. CI holds no
+The macOS assets, and the phone app's, reach CI as the tag's draft release. CI
+accepts them only if each one matches the sha256 manifest in the owner's signed tag. CI holds no
 secret: the `release` environment makes every release wait for the owner's
 approval, twice, the `github-pages` environment holds the site's deploy for a
 third, and the owner pushes the Homebrew cask. Admins cannot bypass either
@@ -92,7 +93,10 @@ the repository root, an OpenSSH allowed_signers file in the namespace
    `BUDGET_FIXTURE=scale go test -run TestBudgetPages -count=1 -timeout 20m
    ./internal/console/`. A red row is a page that grew: fix it before the tag,
    or raise its ceiling in a commit that says why.
-2. **Build the macOS half:** `SEAMLESS_RELEASE_SIGNER=<helper> scripts/release/macos.sh
+2. **Build the macOS half.** In a release that carries the phone app, first run
+   `scripts/release/android.sh vX.Y.Z` on this same commit ("The phone app"
+   below): the tag that `macos.sh` signs names every asset, and takes none
+   afterwards. Then `SEAMLESS_RELEASE_SIGNER=<helper> scripts/release/macos.sh
    vX.Y.Z`. It checks that:
    - the tree is clean;
    - HEAD is on origin/main, and CI is green on it;
@@ -200,6 +204,43 @@ version), except that the tree must be clean. The archives and their
 - **When the release publishes, install it over the local build.** The two
   share a version, so compare the binaries, not the version, to tell whether
   the release is in.
+
+## The phone app
+
+`android/RELEASE.md` has all of it: the keys, Google Play, the version code, and
+what to do when a key is stolen. In short, for a release that carries the app:
+
+- **`scripts/release/android.sh vX.Y.Z` runs before `macos.sh`,** on the same
+  commit. It builds the APK and Google Play's bundle from the commit, signs each
+  with its own key, checks the finished files, builds the APK a second time in
+  another folder and compares, and puts two assets on the tag's draft:
+  - `seamless-phone_<version>_android.apk`;
+  - `seamless-phone_<version>_play-transparency.pem`, the certificate that
+    Google's copy of the app is checked with.
+- **`macos.sh` takes both over** from `dist/android-<version>/` (`releasekit
+  android-handover`: only for its own tag and commit, and only the bytes that
+  were checked) into the one manifest. From there on they are assets like the
+  others: `check-darwin` holds the draft to the tag, `checksums.txt` lists them,
+  and the owner's signature covers them.
+- **An app that was left out stops the release** instead of slipping by. With
+  the APK on the draft and not in the tag, `macos.sh` refuses the draft, and CI's
+  `check-darwin` does too.
+- **The bundle is never an asset.** The owner uploads
+  `dist/android-<version>/play/*.aab` to a Google Play test track by hand, once
+  the release is published.
+- **Without `android.sh` a release has no app,** which `macos.sh` says and
+  no check refuses. `android.sh` refuses while `android/gradle.properties` holds
+  placeholders for the names.
+- **Dry run:** `scripts/release/android.sh vX.Y.Z --dry-run`, with throwaway
+  keys, up to the draft. It asks GitHub nothing.
+- **Anyone can hold the published APK to the source:**
+  `scripts/release/android-compare.sh vX.Y.Z <the APK>`.
+
+| Script | Does |
+|---|---|
+| `android.sh` | The release: build, sign, check, compare, draft |
+| `android-build.sh` | Builds one commit unsigned, in a folder of its own |
+| `android-compare.sh` | Builds the tag's source and compares a published APK with it |
 
 ## Which keys may sign: `release_signers`
 

@@ -309,6 +309,19 @@ while IFS= read -r archive; do
 done <"$OUT/archives.txt"
 rm -rf "$OUT/check"
 
+# --- the phone app, when scripts/release/android.sh built and checked it for
+# this very tag and commit: from here on its assets are like the others, in
+# the manifest, on the draft and in the tag.
+APP=$ROOT/dist/android-$VERSION
+if [ -n "$LOCAL" ]; then
+	:
+elif [ -e "$APP" ]; then
+	"$RK" android-handover -tag "$TAG" -commit "$HEAD" -from "$APP" -out "$OUT/assets" >/dev/null
+	say "took over the phone app from $APP"
+else
+	say "no phone app in this release: scripts/release/android.sh $TAG adds it, and runs before this script"
+fi
+
 # --- the manifest, as the tag's message carries it --------------------------
 "$RK" manifest "$OUT"/assets/* >"$OUT/manifest.txt"
 

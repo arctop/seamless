@@ -11,6 +11,9 @@ plugins {
 /** A name the owner chooses once (gradle.properties). */
 fun chosen(name: String): String = providers.gradleProperty("seamless.phone.$name").get()
 
+/** A release's version, which its tag gives (scripts/release/android-build.sh). Any other build has none. */
+fun tagged(name: String): String? = providers.gradleProperty("seamless.phone.version.$name").orNull
+
 android {
     namespace = "com.arctop.seamless.phone"
     compileSdk = 37
@@ -19,8 +22,8 @@ android {
         // 30: keys that a biometric must release at every use (KeyGenParameterSpec.setUserAuthenticationParameters).
         minSdk = 30
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.0.0-dev"
+        versionCode = tagged("code")?.toInt() ?: 1
+        versionName = tagged("name") ?: "0.0.0-dev"
         resValue("string", "app_name", chosen("name"))
         // The tests that need a phone or an emulator (src/androidTest) bring their own runner: JUnit and nothing else.
         testInstrumentationRunner = "com.arctop.seamless.phone.Rig"
@@ -43,7 +46,13 @@ android {
     buildTypes {
         // Beside a released app, never in its place. A release has no signing here: the key is not in this repository.
         debug { applicationIdSuffix = ".debug" }
+        // The commit is in the tag, not in the APK, where it would depend on how the source was fetched.
+        release { vcsInfo.include = false }
     }
+
+    // The libraries' own native code, as they ship it: stripped only where an NDK is installed, it would make one
+    // source two APKs (RELEASE.md, "One source, one APK").
+    packaging { jniLibs.keepDebugSymbols += "**/*.so" }
 
     buildFeatures {
         buildConfig = true
@@ -239,6 +248,8 @@ fun modules(root: ResolvedComponentResult): Set<String> {
 val librariesOfEveryBuild = setOf("androidx", "org.jetbrains", "org.jspecify")
 val librariesOfThePlayBuild = emptySet<String>()
 
+val listedPermissions = providers.fileContents(rootProject.layout.projectDirectory.file("store/permissions.txt")).asText
+
 androidComponents {
     onVariants { variant ->
         val name = variant.name.replaceFirstChar(Char::uppercase)
@@ -249,16 +260,10 @@ androidComponents {
             extractionRules = layout.projectDirectory.file("src/main/res/xml/data_extraction_rules.xml")
             launcher = variant.namespace.map { "$it.MainActivity" }
             debuggable = variant.buildType == "debug"
-            // INTERNET: the server. USE_BIOMETRIC: Android's prompt, which releases the approver key for one signature (a
-            // normal permission). CAMERA: the server's pairing code, asked for when the owner chooses to scan it. The
-            // last is no request: androidx.core declares it, for this app alone, to keep its own broadcasts in.
-            permissions = variant.applicationId.map {
-                setOf(
-                    "android.permission.INTERNET",
-                    "android.permission.USE_BIOMETRIC",
-                    "android.permission.CAMERA",
-                    "$it.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
-                )
+            // The one list, each line with its reason. The release holds the finished files to it as well.
+            permissions = variant.applicationId.zip(listedPermissions) { id, list ->
+                list.lines().map { it.substringBefore('#').trim() }.filter { it.isNotEmpty() }
+                    .map { it.replace("{id}", id) }.toSet()
             }
         }
         val libraries = tasks.register<CheckLibraries>("checkLibraries$name") {
@@ -280,4 +285,15 @@ androidComponents {
             }
         }
     }
+}
+
+// The Android plugin's own bundletool, for scripts/release/android.sh, which signs the bundle's code (code transparency)
+// with a key that no build is given. Each jar has passed gradle/verification-metadata.xml.
+tasks.register("bundletoolClasspath") {
+    description = "Writes the classpath that runs the Android plugin's bundletool."
+    val jars = rootProject.buildscript.configurations.named("classpath").map { it.incoming.files }
+    val list = layout.buildDirectory.file("bundletool.classpath")
+    inputs.files(jars)
+    outputs.file(list)
+    doLast { list.get().asFile.writeText(jars.get().joinToString(File.pathSeparator)) }
 }

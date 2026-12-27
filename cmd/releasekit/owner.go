@@ -304,8 +304,8 @@ func loadOwnerGate(g gitSource, tag string, require bool) (ownerGate, error) {
 // what the owner can vouch for: its Sigstore bundle by this exact tag's
 // release workflow (verifyBundle), and its darwin lines to the manifest in
 // the owner's signed tag -- every manifest asset listed with its sha256,
-// and no darwin asset the manifest does not name. It returns the names the
-// file lists.
+// and no darwin asset, and no phone app, the manifest does not name. It
+// returns the names the file lists.
 func checkDraft(cfg grConfig, tag string, rawTag, checksums, bundle []byte, verifyBundle func(bundle, artifact []byte, tag string) error) ([]string, error) {
 	version, err := versionOf(tag)
 	if err != nil {
@@ -356,6 +356,8 @@ func checkDraft(cfg grConfig, tag string, rawTag, checksums, bundle []byte, veri
 	for _, name := range names {
 		if _, ok := manifest[name]; !ok && (slices.Contains(darwin, name) || strings.Contains(name, "darwin")) {
 			errs = append(errs, fmt.Errorf("checksums.txt lists %s, a macOS asset the tag's manifest does not name", name))
+		} else if !ok && strings.HasPrefix(name, "seamless-phone") {
+			errs = append(errs, fmt.Errorf("checksums.txt lists %s, a phone asset the tag's manifest does not name", name))
 		}
 	}
 	if len(errs) > 0 {

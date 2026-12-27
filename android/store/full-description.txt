@@ -1,0 +1,27 @@
+Seamless keeps the shared memory and the tasks of your AI coding agents, on a computer you own. Now and then an agent has to stop and wait for you: for access to something, for the approval of a plan, for an answer only you have. This app shows you what waits, and lets you decide it from your phone.
+
+YOU NEED YOUR OWN SEAMLESS SERVER
+The app does nothing without one. It has to run on a computer of yours, with phones turned on in its settings, and your phone has to reach it: over your home network, or over a private network between your own devices. There is no account to make, and no service of ours behind the app. Without a server you can only look around in the demo.
+
+WHAT YOU CAN DO
+- See what waits on you: the same list, in the same order, as the console on your computer shows.
+- Read what a decision is about before you make it. The app shows what will be signed, and says when a text is only what an agent wrote about itself.
+- Decide it with your fingerprint, one decision at a time. Say no the same way.
+- Open a locked project for a while, with your fingerprint. The app stores nothing of it.
+- Look at your boards, plans and tasks, and at what happened on a day.
+- Be told that something waits. The notification does not say what, and nothing can be decided from it.
+
+HOW IT KEEPS THINGS YOURS
+- Pairing takes your phone and one command at your server's computer. No link and no message can pair a phone.
+- Two keys are made inside your phone's secure hardware and never leave it. The one that signs your decisions works only with your fingerprint, each time.
+- Add another fingerprint to the phone, and the app has to be paired again.
+- The app asks for your fingerprint when you open it, unless you turn that off. What it shows stays out of backups, screenshots and the list of recent apps.
+- No ads, no analytics, no crash reports.
+- The source is public, and anyone can check that the app is made from it.
+
+WHAT IT CANNOT DO
+Some things stay at your computer: pairing another phone, turning a project's lock off, restoring a backup, and signing a warrant. The app shows you a warrant, and opens your server's own page to sign it.
+
+If you lose the phone, revoke it at your computer. From then on it reads nothing and decides nothing.
+
+Needs Android 11 or later and a fingerprint sensor, or a face unlock that Android counts as strong.
