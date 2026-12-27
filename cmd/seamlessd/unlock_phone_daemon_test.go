@@ -39,6 +39,7 @@ import (
 	"testing"
 	"time"
 
+	mcpclient "github.com/mark3labs/mcp-go/client"
 	"github.com/stretchr/testify/require"
 
 	"github.com/arctop/seamless/internal/a2a"
@@ -473,6 +474,18 @@ func (p *unlockdPhone) stillOpen(t *testing.T) {
 	require.Contains(t, text, relayvSecret, "the unlock is still live for its own phone")
 }
 
+// lockedFor holds that the lock itself refuses cli, bound as an agent binds
+// to the project it works in. A read from a connection bound to no session is
+// refused by the project's fence whether or not the lock is open to it, so it
+// says nothing of the lock.
+func unlockdLockedFor(t *testing.T, cli *mcpclient.Client, who string) {
+	t.Helper()
+	text, refused := paCall(t, cli, "session_start", map[string]any{"project": relayvFin, "name": "bound-" + who})
+	require.True(t, refused, "%s: %s", who, text)
+	require.Contains(t, text, "is locked", "%s: the lock refuses, not the fence", who)
+	require.NotContains(t, text, relayvSecret)
+}
+
 // One phone's unlock opens nothing for another phone: not its reads, not its
 // list of what is open, and not the first phone's unlock, which the second
 // can neither finish nor end.
@@ -574,6 +587,7 @@ func TestPhoneUnlockDaemon_ABrowserReadsNothing(t *testing.T) {
 func TestPhoneUnlockDaemon_MCPReadsNothing(t *testing.T) {
 	d, one := unlockdOpened(t)
 	cli := d.mcpVia(t, nil, relayvKey, nil)
+	unlockdLockedFor(t, cli, "tcp-key")
 	text, refused := relayvRead(t, cli, relayvFin, d.finMem)
 	require.True(t, refused, text)
 	require.NotContains(t, text, relayvSecret)
@@ -641,6 +655,7 @@ func TestPhoneUnlockDaemon_TheSocketReadsNothing(t *testing.T) {
 	agent, bridge := relayvLocalTok(5200), relayvLocalTok(5210)
 	sock := d.socket(t, relayvOwnerUID, bridge, agent)
 	cli := paClientHeaders(t, sock.URL, "", map[string]string{"X-Seamless-Agent-Process": agent.AgentID()})
+	unlockdLockedFor(t, cli, "socket")
 	text, refused := relayvRead(t, cli, relayvFin, d.finMem)
 	require.True(t, refused, text)
 	require.NotContains(t, text, relayvSecret)
@@ -679,12 +694,14 @@ func TestPhoneUnlockDaemon_ARelayAndAKeyDeviceReadNothing(t *testing.T) {
 	_, id := d.pair(t, relayvLaptop)
 	caller := relayvCaller{uid: relayvOwnerUID, chain: []access.ProcessToken{relayvBridgeA, relayvAgentA, relayvTerm}}
 	cli := d.mcpVia(t, id, "", caller.relayvHeaders())
+	unlockdLockedFor(t, cli, "relay")
 	text, refused := relayvRead(t, cli, relayvFin, d.finMem)
 	require.True(t, refused, text)
 	require.NotContains(t, text, relayvSecret)
 
 	deviceKey := d.pairKey(t, "example-ci")
 	keyCli := d.mcpVia(t, nil, deviceKey, nil)
+	unlockdLockedFor(t, keyCli, "key-device")
 	text, refused = relayvRead(t, keyCli, relayvFin, d.finMem)
 	require.True(t, refused, text)
 	require.NotContains(t, text, relayvSecret)

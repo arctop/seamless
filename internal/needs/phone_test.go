@@ -28,7 +28,7 @@ func phTiers() []Tier {
 func phSubs(kind string) []string {
 	switch kind {
 	case Access:
-		return []string{"", accessLock, store.AccessKindGrant, store.AccessKindMove}
+		return phoneAccess
 	case Device:
 		return phoneDevices
 	}
@@ -117,8 +117,8 @@ func TestPhoneRows_WhatIsNotNamedIsThePages(t *testing.T) {
 	}
 	// The table is a copy: a caller that changes one changes nothing else's.
 	PhoneRows()[0].Params[0] = "x"
-	DecisionsFor(Access, "", Tier{})[0].Params[0] = "x"
-	require.Equal(t, ParamAccess, DecisionsFor(Access, "", Tier{})[0].Params[0])
+	DecisionsFor(Access, accessLock, Tier{})[0].Params[0] = "x"
+	require.Equal(t, ParamAccess, DecisionsFor(Access, accessLock, Tier{})[0].Params[0])
 }
 
 // Sealed is the bytes Seal hashes, for every kind, and they are canonical.
