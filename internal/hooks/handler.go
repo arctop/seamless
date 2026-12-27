@@ -1764,13 +1764,15 @@ func (h *Handler) userPromptSubmit(w http.ResponseWriter, r *http.Request) {
 // was injected and none of the text: no prompt, an empty content, and
 // text_withheld.
 //
-// The lookup and the write run behind the answer (recordBehind).
+// The write runs behind the answer (recordBehind); where it is filed is looked
+// up before it (eventRefFor).
 func (h *Handler) recordInjection(ctx context.Context, hook string, client Client, claudeSessionID, prompt string, prepared preparedHookContext, itemIDs []string) {
 	if h.events == nil {
 		return
 	}
+	ref := h.eventRefFor(ctx, client, claudeSessionID)
 	h.recordBehind(ctx, func(ctx context.Context) {
-		sessionID, project, bare := h.eventRef(ctx, client, claudeSessionID)
+		sessionID, project, bare := ref(ctx)
 		h.recordInjectionAt(ctx, hook, client, claudeSessionID, prompt, prepared, itemIDs, sessionID, project, bare)
 	})
 }
@@ -1836,13 +1838,15 @@ func (h *Handler) recordInjectionAt(ctx context.Context, hook string, client Cli
 // rows) is unaffected. Session stamping mirrors recordInjection; a prompt
 // whose conversation's record goes nowhere (isolation.requests, eventRef) is
 // not recorded at all, as the event would be the prompt and nothing else.
-// The lookup and the write run behind the answer (recordBehind).
+// The write runs behind the answer (recordBehind); where it is filed is looked
+// up before it (eventRefFor).
 func (h *Handler) recordHookPrompt(ctx context.Context, client Client, claudeSessionID, prompt string) {
 	if h.events == nil || prompt == "" {
 		return
 	}
+	ref := h.eventRefFor(ctx, client, claudeSessionID)
 	h.recordBehind(ctx, func(ctx context.Context) {
-		sessionID, project, bare := h.eventRef(ctx, client, claudeSessionID)
+		sessionID, project, bare := ref(ctx)
 		if bare {
 			return
 		}

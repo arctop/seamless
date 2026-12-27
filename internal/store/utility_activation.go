@@ -176,7 +176,7 @@ func (d UtilityProjectDemand) Ready(now time.Time) bool {
 func UtilityDemandByProject(ctx context.Context, db *sql.DB, now time.Time, window time.Duration) (map[string]UtilityProjectDemand, error) {
 	// A walk over every demand event ever recorded: beside the writer
 	// (readHandle), never holding it.
-	rows, err := readHandle(db).QueryContext(ctx, `
+	rows, err := walkHandle(db).QueryContext(ctx, `
 		SELECT ts, kind, session_id, project_slug, item_id, payload FROM events
 		WHERE kind IN (?, ?)
 		ORDER BY ts ASC, id ASC`,

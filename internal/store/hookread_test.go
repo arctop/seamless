@@ -192,3 +192,63 @@ func TestReadHandle_TheWriterAloneMakesAReadWait(t *testing.T) {
 	_, _, err := getSettingTx(ctx, db, "stall-committed")
 	require.True(t, errors.Is(err, context.DeadlineExceeded), "got %v", err)
 }
+
+// As many long reads as the hooks' pool has connections leave every one of
+// them free: they take turns on their own, and a command's rules check beside
+// them is answered at once.
+func TestWalkHandle_LongReadsLeaveTheHookLookupsTheirConnections(t *testing.T) {
+	db := openTestDB(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	walks := walkHandle(db)
+	require.NotSame(t, db, walks)
+	require.NotSame(t, readHandle(db), walks, "a pool of their own")
+
+	// Every connection the long reads have is busy, as a walk over a large log
+	// keeps it.
+	held := make([]*sql.Conn, walkPoolConns)
+	for i := range held {
+		conn, err := walks.Conn(ctx)
+		require.NoError(t, err)
+		held[i] = conn
+	}
+	long := map[string]func() error{
+		"usage totals":       func() error { _, err := GetUsageSummary(ctx, db); return err },
+		"retrieval rebuild":  func() error { return RebuildRetrievalStats(ctx, db) },
+		"backup counts":      func() error { _, err := ProjectContentCounts(ctx, db); return err },
+		"backup fingerprint": func() error { _, err := ContentFingerprint(ctx, db); return err },
+		"failed hooks":       func() error { _, err := HookFailuresSince(ctx, db, time.Now().Add(-time.Hour)); return err },
+		"failed calls":       func() error { _, err := ToolErrorsSince(ctx, db, time.Now().Add(-time.Hour)); return err },
+		"usage totals again": func() error { _, err := GetUsageSummary(ctx, db); return err },
+	}
+	require.Greater(t, len(long), readPoolConns)
+	type end struct {
+		name string
+		err  error
+	}
+	done := make(chan end, len(long))
+	for name, read := range long {
+		go func() { done <- end{name, read()} }()
+	}
+	require.Eventually(t, func() bool { return walks.Stats().WaitCount >= int64(len(long)) }, stallReadBound, time.Millisecond,
+		"every long read waits for a connection of the long reads' own")
+
+	bounded := stallBounded(t)
+	for range 20 {
+		_, _, err := AmbientSessionByExternalIdentity(bounded, db, "claude-code", "walk-1")
+		require.NoError(t, err, "a hook's look-up never waits for a long read")
+	}
+	select {
+	case e := <-done:
+		require.Failf(t, "a long read used a hook's connection", "%s: %v", e.name, e.err)
+	default:
+	}
+
+	for _, conn := range held {
+		require.NoError(t, conn.Close())
+	}
+	for range long {
+		e := <-done
+		require.NoError(t, e.err, e.name)
+	}
+}

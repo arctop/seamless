@@ -232,7 +232,7 @@ func Unmarked(ctx context.Context, db *sql.DB, account string, processes, projec
 		args = append(args, p)
 	}
 	marked := map[string]bool{}
-	if err := eachRow(ctx, readHandle(db), `SELECT project, COUNT(DISTINCT process) FROM tree_marks
+	if err := eachRow(ctx, walkHandle(db), `SELECT project, COUNT(DISTINCT process) FROM tree_marks
 		WHERE account = ? AND process IN (`+placeholders(len(procs))+`) AND project IN (`+placeholders(len(want))+`)
 		GROUP BY project`, args, func(rows *sql.Rows) error {
 		var project string
@@ -268,7 +268,7 @@ const treeMarksCountQuery = `SELECT COALESCE(SUM(marks), 0), COUNT(*) FROM (
 // CountTreeMarks returns how many marks there are and how many processes they
 // name, each in its own account's record: how the table grows, for doctor.
 func CountTreeMarks(ctx context.Context, db *sql.DB) (marks, processes int, err error) {
-	if err := readHandle(db).QueryRowContext(ctx, treeMarksCountQuery).Scan(&marks, &processes); err != nil {
+	if err := walkHandle(db).QueryRowContext(ctx, treeMarksCountQuery).Scan(&marks, &processes); err != nil {
 		return 0, 0, fmt.Errorf("store.CountTreeMarks: %w", err)
 	}
 	return marks, processes, nil
