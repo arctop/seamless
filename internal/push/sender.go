@@ -15,6 +15,7 @@ import (
 
 	"github.com/arctop/seamless/internal/capture"
 	"github.com/arctop/seamless/internal/notify"
+	"github.com/arctop/seamless/internal/push/pushcfg"
 )
 
 const (
@@ -39,12 +40,17 @@ type Outcome string
 
 // The outcomes.
 const (
-	Sent    Outcome = "sent"     // the push service took it
-	Gone    Outcome = "gone"     // 404 or 410: the registration is no more, and is deleted
-	Later   Outcome = "later"    // 429, a 5xx or no answer: it is tried again
-	Refused Outcome = "refused"  // any other answer: it is not tried again
-	NotSent Outcome = "not-sent" // nothing was dialed that may be: it is not tried again
-	GaveUp  Outcome = "gave-up"  // still Later when the message was worth nothing any more
+	Sent    Outcome = "sent"    // the push service took it
+	Gone    Outcome = "gone"    // 404 or 410: the registration is no more, and is deleted
+	Later   Outcome = "later"   // 429, a 5xx or no answer: it is tried again
+	Refused Outcome = "refused" // any other answer: it is not tried again
+	// RegisterAgain is an answer of 403, which is how a push service refuses a
+	// key that is not the one the endpoint was made for (RFC 8292, section 4.2):
+	// this install's key pair is another one now (Keys), and no push reaches the
+	// phone until it registers an endpoint made with that one.
+	RegisterAgain Outcome = "register-again"
+	NotSent       Outcome = "not-sent" // nothing was dialed that may be: it is not tried again
+	GaveUp        Outcome = "gave-up"  // still Later when the message was worth nothing any more
 )
 
 // The words of Result.Why.
@@ -82,9 +88,9 @@ type Result struct {
 type SenderConfig struct {
 	Keys *Keys
 	// Hosts are the push servers the owner lists in the config file.
-	Hosts Hosts
+	Hosts pushcfg.Hosts
 	// Contact is what a token tells the push service of the server's owner
-	// (CheckContact). Empty, the default, tells it nothing.
+	// (pushcfg.CheckContact). Empty, the default, tells it nothing.
 	Contact string
 }
 
@@ -107,9 +113,7 @@ type outside struct {
 }
 
 func newSender(cfg SenderConfig, out outside) *Sender {
-	guard := capture.GuardedDialer(capture.DialerConfig{
-		Ports: []int{443}, Listed: cfg.Hosts.has, Lookup: out.lookup, Dial: out.dial,
-	})
+	guard := guarded(cfg.Hosts, out)
 	return &Sender{cfg: cfg, client: &http.Client{
 		Timeout: sendTimeout,
 		// The answer is the redirect itself, a status like any other.
@@ -133,6 +137,29 @@ func newSender(cfg SenderConfig, out outside) *Sender {
 			DisableCompression: true,
 		},
 	}}
+}
+
+// guarded is the address guard with what the owner lists. A host in a listed
+// range has no name in the list, so its name is looked up here, once, and the
+// guard judges and dials those addresses and no others.
+func guarded(hosts pushcfg.Hosts, out outside) func(ctx context.Context, network, addr string) (net.Conn, error) {
+	lookup := out.lookup
+	if lookup == nil {
+		lookup = net.DefaultResolver.LookupIPAddr
+	}
+	return func(ctx context.Context, network, addr string) (net.Conn, error) {
+		host, _, err := net.SplitHostPort(addr)
+		if err != nil {
+			return nil, err
+		}
+		found, failed := lookup(ctx, host)
+		return capture.GuardedDialer(capture.DialerConfig{
+			Ports:  []int{443},
+			Listed: func(host, port string) bool { return hosts.Has(host, port) || hosts.HasAll(found, port) },
+			Lookup: func(context.Context, string) ([]net.IPAddr, error) { return found, failed },
+			Dial:   out.dial,
+		})(ctx, network, addr)
+	}
 }
 
 // Send tells sub's phone that sig began to wait, in one request. It never
@@ -212,6 +239,8 @@ func answered(resp *http.Response) Result {
 		res.Outcome = Gone
 	case code == http.StatusTooManyRequests || code >= 500:
 		res.Outcome, res.wait = Later, retryAfter(resp.Header.Get("Retry-After"), time.Now())
+	case code == http.StatusForbidden:
+		res.Outcome = RegisterAgain
 	default:
 		res.Outcome = Refused
 	}

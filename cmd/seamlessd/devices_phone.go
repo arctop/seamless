@@ -98,7 +98,7 @@ func phoneChecks(ctx context.Context, cfg config.Config, db *sql.DB) []check {
 		if c.PhonesPending > 0 {
 			line += fmt.Sprintf("; %d waiting for `seamlessd devices phone`", c.PhonesPending)
 		}
-		out = append(out, check{statusInfo, phoneCheckName, line})
+		out = append(out, check{statusInfo, phoneCheckName, line}, pushCheck(ctx, db))
 	}
 	return out
 }

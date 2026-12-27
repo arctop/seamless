@@ -1413,6 +1413,16 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 <td>-</td>
 </tr>
 <tr>
+<td><code>phones.push_hosts</code></td>
+<td>[]string</td>
+<td>-</td>
+</tr>
+<tr>
+<td><code>phones.push_contact</code></td>
+<td>string</td>
+<td>-</td>
+</tr>
+<tr>
 <td><code>board.rate_per_session</code></td>
 <td>int</td>
 <td><code>60</code></td>
@@ -2347,6 +2357,18 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # else it may, and still denies. It means something only under peer_auth,</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # where projects are locked.</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   keep_out_of_locked_projects: false</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # Push servers of your own that a phone may be woken through (UnifiedPush).</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # Any public https host on port 443 works without an entry, and Google&#39;s push</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # service needs none. Listed, a server may be on your own network, which a</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # phone could otherwise make this server dial. An entry is a host name or an</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # address, with &#34;:port&#34; when that is not 443, or a range of a private network</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # or a tailnet, on port 443: a name all of whose addresses are in it is</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # allowed. This computer&#39;s own addresses are never in a range.</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   push_hosts: []   # [&#34;push.example.lan&#34;, &#34;push.example.lan:8443&#34;, &#34;10.20.0.0/16&#34;]</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # What every push tells the push service of you: a mailto: or https: address.</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # Empty tells it nothing; set it only if your push service refuses a push</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # without one.</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   push_contact: &#34;&#34;</span><span class="w">
 </span></span></span></code></pre></div>
 
 </article>

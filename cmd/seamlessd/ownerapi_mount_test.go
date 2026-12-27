@@ -10,6 +10,7 @@ import (
 	"github.com/arctop/seamless/internal/console"
 	"github.com/arctop/seamless/internal/hooks"
 	"github.com/arctop/seamless/internal/ownerapi"
+	"github.com/arctop/seamless/internal/push"
 )
 
 // apiMountMux is the daemon's real route table with the owner API as given:
@@ -83,4 +84,13 @@ func TestOwnerAPIMount_OnRoutesThePrefix(t *testing.T) {
 	on.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, ownerapi.Prefix+"/needs", nil))
 	require.Equal(t, http.StatusForbidden, rec.Code)
 	require.JSONEq(t, `{"error":"the owner API is served over TLS only","reason":"tls"}`, rec.Body.String())
+}
+
+// The two halves meet: with no pushes there is no owner API, and the address
+// internal/push serves is the one the owner API hands it.
+func TestOwnerAPIRoutes_FollowThePushes(t *testing.T) {
+	api, err := ownerAPIRoutes(nil, nil, pushQuiet())
+	require.NoError(t, err)
+	require.Nil(t, api, "a nil interface: daemonRoutes registers nothing")
+	require.Equal(t, ownerapi.Prefix+"/push", push.Path)
 }

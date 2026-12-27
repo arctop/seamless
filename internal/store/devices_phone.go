@@ -514,9 +514,8 @@ func livePhoneIDsTx(ctx context.Context, tx *sql.Tx) ([]string, error) {
 // A move that key approved is permanent, as every move is; the event log
 // names it.
 //
-// So do the console unlocks of the phone (endPhoneUnlocksTx). One more thing
-// ends with a phone, and adds its statement here with its table: step A3, the
-// phone's push subscription (a row beside the device).
+// So do the console unlocks of the phone (endPhoneUnlocksTx) and where it is
+// woken (phone_push): nothing wakes a revoked phone.
 func endPhoneAccessTx(ctx context.Context, tx *sql.Tx, id, at string) (DeviceAccessEnded, error) {
 	var ended DeviceAccessEnded
 	unlocks, err := endPhoneUnlocksTx(ctx, tx, id, at)
@@ -539,7 +538,7 @@ func endPhoneAccessTx(ctx context.Context, tx *sql.Tx, id, at string) (DeviceAcc
 			WHERE revoked_at IS NULL AND expires_at > ? AND decided_by IN
 				(SELECT id FROM approver_credentials WHERE kind = ? AND device_id = ?)`,
 			[]any{at, LeaseRevokedDevice, at, ApproverPhone, id}},
-		// (A3: the push subscription.)
+		{&ended.Pushes, `DELETE FROM phone_push WHERE device_id = ?`, []any{id}},
 		// The credential last: the statements above find the phone's
 		// approvals by it.
 		{&ended.Credentials, `DELETE FROM approver_credentials WHERE kind = ? AND device_id = ?`, []any{ApproverPhone, id}},
@@ -559,9 +558,9 @@ func endPhoneAccessTx(ctx context.Context, tx *sql.Tx, id, at string) (DeviceAcc
 
 // revokePhonesTx ends every phone still pending or active, inside tx at at,
 // from by, with everything that hangs on each (endPhoneAccessTx), and removes
-// every approver credential of kind phone that is left: none may outlive its
-// phone. It returns how many phones ended. An approver reset and a restored
-// database call it.
+// every approver credential of kind phone and every push registration that is
+// left: none may outlive its phone. It returns how many phones ended. An
+// approver reset and a restored database call it.
 func revokePhonesTx(ctx context.Context, tx *sql.Tx, by, at string) (int64, error) {
 	ids, err := livePhoneIDsTx(ctx, tx)
 	if err != nil {
@@ -583,6 +582,9 @@ func revokePhonesTx(ctx context.Context, tx *sql.Tx, by, at string) (int64, erro
 		return 0, fmt.Errorf("end the phones: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM approver_credentials WHERE kind = ?`, ApproverPhone); err != nil {
+		return 0, fmt.Errorf("end the phones: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM phone_push`); err != nil {
 		return 0, fmt.Errorf("end the phones: %w", err)
 	}
 	return n, nil

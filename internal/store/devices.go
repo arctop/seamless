@@ -852,13 +852,15 @@ func RevokeDevice(ctx context.Context, db *sql.DB, id, by string, now time.Time)
 // DeviceAccessEnded counts what revoking a device ended with it. A relay: its
 // processes' live leases and grants, and the access requests they were still
 // waiting on. A phone: the live leases and grants its approver key approved,
-// and that key's approver credential (Credentials).
+// that key's approver credential, what it had unlocked and where it was woken.
 type DeviceAccessEnded struct {
 	Leases, Grants, Requests int64
 	// Credentials is the approver credentials removed: a phone's own.
 	Credentials int64
 	// Unlocks is the live console unlocks a phone's own key had opened.
 	Unlocks int64
+	// Pushes is the push registrations removed (phone_push): a phone's own.
+	Pushes int64
 }
 
 // Total is how many permissions and requests were ended in all.

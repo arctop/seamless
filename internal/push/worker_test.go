@@ -54,6 +54,7 @@ type pwRig struct {
 	phone ppPhone
 	store Store
 	mem   *MemoryStore // store, unless a test put another before it
+	inDB  bool         // the daemon's own store takes store's place (NewStore)
 	on    func(context.Context) bool
 	n     int
 	*pwDaemon
@@ -99,6 +100,9 @@ func (r *pwRig) start() {
 	require.NoError(r.t, err)
 	read := sql.OpenDB(pwConnector{Connector: inner, log: r.stmts})
 	read.SetMaxOpenConns(1)
+	if r.inDB {
+		r.store = NewStore(read)
+	}
 	ctx, stop := context.WithCancel(context.Background())
 	logger := slog.New(slog.NewTextHandler(r.log, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	watch := notify.New(ctx, notify.Config{DB: read, Events: r.rec, Logger: logger, Sources: func(context.Context) ownerneeds.Sources {
@@ -778,7 +782,7 @@ func TestWorker_TheLogNamesTheHostAlone(t *testing.T) {
 		require.Len(t, results, 7)
 
 		log := r.log.String()
-		for _, outcome := range []Outcome{Sent, Refused, Later, GaveUp, NotSent, Gone} {
+		for _, outcome := range []Outcome{Sent, Refused, RegisterAgain, Later, GaveUp, NotSent, Gone} {
 			require.Contains(t, log, "outcome="+string(outcome))
 		}
 		require.Contains(t, log, "host=push.example.net")

@@ -86,9 +86,11 @@ var restoredSettings = []string{
 // may approve (an enrolled passkey removed since the backup stays removed, and
 // a used enrollment code stays used), which computers are paired (a device
 // revoked since the backup stays revoked, one paired since stays paired, and a
-// used pairing code stays used; migration 042), and this install's repo
-// routes, which say which project an agent working in a repository belongs to.
-var keptTables = []string{"approver_credentials", "approver_enroll_codes", "devices", "device_pairing_codes", "repo_map"}
+// used pairing code stays used; migration 042), where each paired phone is
+// woken (a backup's address may be another registration's by now, and its phone
+// revoked; migration 083), and this install's repo routes, which say which
+// project an agent working in a repository belongs to.
+var keptTables = []string{"approver_credentials", "approver_enroll_codes", "devices", "device_pairing_codes", "phone_push", "repo_map"}
 
 // keptAccessHistory are the tables of the access record that say what a
 // conversation holds: the read and write grants it was given, the moves it

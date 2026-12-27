@@ -8,11 +8,13 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/arctop/seamless/internal/push/pushcfg"
 )
 
-func ppHosts(t *testing.T, entries ...string) Hosts {
+func ppHosts(t *testing.T, entries ...string) pushcfg.Hosts {
 	t.Helper()
-	h, err := ParseHosts(entries)
+	h, err := pushcfg.ParseHosts(entries)
 	require.NoError(t, err)
 	return h
 }
@@ -103,7 +105,7 @@ func TestRegistrationCheck_Endpoint(t *testing.T) {
 
 func TestRegistrationCheck_PhoneKeys(t *testing.T) {
 	good := ppNewPhone(t).registration(KindUnifiedPush, "https://push.example.net/up")
-	require.NoError(t, good.Check(Hosts{}))
+	require.NoError(t, good.Check(pushcfg.Hosts{}))
 	point, err := b64.DecodeString(good.P256dh)
 	require.NoError(t, err)
 	off := append([]byte(nil), point...)
@@ -117,7 +119,7 @@ func TestRegistrationCheck_PhoneKeys(t *testing.T) {
 	} {
 		r := good
 		r.P256dh = p256dh
-		require.ErrorIs(t, r.Check(Hosts{}), ErrPhoneKey, name)
+		require.ErrorIs(t, r.Check(pushcfg.Hosts{}), ErrPhoneKey, name)
 	}
 	for name, auth := range map[string]string{
 		"empty": "", "a byte short": b64.EncodeToString(make([]byte, 15)), "a byte long": b64.EncodeToString(make([]byte, 17)),
@@ -125,21 +127,8 @@ func TestRegistrationCheck_PhoneKeys(t *testing.T) {
 	} {
 		r := good
 		r.Auth = auth
-		require.ErrorIs(t, r.Check(Hosts{}), ErrPhoneKey, name)
+		require.ErrorIs(t, r.Check(pushcfg.Hosts{}), ErrPhoneKey, name)
 	}
-}
-
-func TestParseHosts_RefusesWhatIsNoHost(t *testing.T) {
-	for _, bad := range []string{"", " ", "https://push.example.lan", "push.example.lan/up", "push.example.lan:", "push.example.lan:0",
-		"push.example.lan:65536", "push.example.lan:https", "*.example.lan", "10.0.0.0/8", "[fd00::5]", "fe80::1%en0", "user@push.example.lan", ".", "a..b"} {
-		_, err := ParseHosts([]string{"push.example.net", bad})
-		require.ErrorIs(t, err, ErrHosts, "%q", bad)
-	}
-	h, err := ParseHosts(nil)
-	require.NoError(t, err)
-	require.False(t, h.has("push.example.lan", "443"))
-	require.False(t, Hosts{}.has("push.example.lan", "443"))
-	require.True(t, ppHosts(t, "fd00::5").has("fd00:0::5", "443"))
 }
 
 // However a subscription is printed, only its host shows.

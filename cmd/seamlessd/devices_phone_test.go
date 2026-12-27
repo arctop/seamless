@@ -756,7 +756,8 @@ func TestPhoneChecks(t *testing.T) {
 	require.Len(t, got[statusOK], 1)
 	require.Contains(t, got[statusOK][0], "`seamlessd devices phone`")
 	require.Contains(t, got[statusOK][0], devices.OwnerAPIPrefix)
-	require.Equal(t, []string{"1 phone(s) paired; 1 waiting for `seamlessd devices phone`"}, got[statusInfo])
+	require.Equal(t, []string{"1 phone(s) paired; 1 waiting for `seamlessd devices phone`",
+		"no phone is registered for push: nothing is sent, and an app learns what waits when it asks"}, got[statusInfo])
 	require.Empty(t, got[statusWarn])
 	require.Empty(t, got[statusFail])
 	// The computers' row counts no phone: a waiting phone is not a pairing a

@@ -74,6 +74,10 @@ import (
 //     server and the codes that pair them. A relay pinned that server's
 //     certificate, and a key device's key was issued by it; merging either
 //     would admit a computer nobody paired here, and a code would pair one.
+//   - phone_push: where the exporting server's phones are woken (migration
+//     083). The phones themselves stay behind with devices, so an address
+//     would name a phone nobody paired here, and each was made for that
+//     server's own push key, which no archive holds.
 //   - claim_notices: one-time notices to this machine's sessions -- of the
 //     claims they lost here, of a gate cleared on a step they held, and of a
 //     tell another session sent them -- each read once by its session's next

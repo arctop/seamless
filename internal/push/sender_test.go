@@ -19,6 +19,17 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestMain runs the package in an environment that names a proxy, which no push
+// may use. It is set before the first test: net/http reads it once a process.
+func TestMain(m *testing.M) {
+	for _, name := range []string{"HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "ALL_PROXY"} {
+		if err := os.Setenv(name, "http://10.0.0.1:3128"); err != nil {
+			panic(err)
+		}
+	}
+	os.Exit(m.Run())
+}
+
 // ppRig is a sender whose network is this machine: a TLS push service on a
 // loopback socket, reached through the guard by an injected resolver and
 // dialer.
@@ -37,7 +48,8 @@ func ppNewRig(t *testing.T, listed ...string) *ppRig {
 	svc := ppServe(t, ln, googlePush, "push.example.net", "push.example.lan", "10.0.0.7")
 	n := &ppNet{
 		names: map[string][]string{googlePush: {"8.8.8.8"}, "push.example.net": {"8.8.4.4"}, "push.example.lan": {"10.0.0.7"},
-			"bad-cert.example.net": {"8.8.4.4"}, "rebind.example.net": {"8.8.4.4", "127.0.0.1"}},
+			"bad-cert.example.net": {"8.8.4.4"}, "rebind.example.net": {"8.8.4.4", "127.0.0.1"},
+			"mixed.example.lan": {"10.0.0.7", "10.0.1.7"}},
 		to: func(ctx context.Context, _ string) (net.Conn, error) {
 			return (&net.Dialer{}).DialContext(ctx, "tcp", ln.Addr().String())
 		},
@@ -53,10 +65,6 @@ func (r *ppRig) sub(kind, endpoint string) Subscription {
 
 func TestSend_TheRequestWhole(t *testing.T) {
 	r := ppNewRig(t)
-	// What an environment names changes nothing: no proxy, no other address.
-	for _, name := range []string{"HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "ALL_PROXY"} {
-		t.Setenv(name, "http://10.0.0.1:3128")
-	}
 	before := time.Now()
 	res := r.Send(t.Context(), r.sub(KindUnifiedPush, "https://push.example.net/up/abc?token=x%2Fy"), ppSignal)
 	require.Equal(t, Sent, res.Outcome)
@@ -96,7 +104,8 @@ func TestSend_EveryStatusHasItsOutcome(t *testing.T) {
 		200: Sent, 201: Sent, 202: Sent, 204: Sent,
 		404: Gone, 410: Gone,
 		429: Later, 500: Later, 502: Later, 503: Later, 504: Later,
-		300: Refused, 304: Refused, 400: Refused, 401: Refused, 403: Refused, 413: Refused,
+		300: Refused, 304: Refused, 400: Refused, 401: Refused, 413: Refused,
+		403: RegisterAgain,
 	} {
 		r.svc.answers(status)
 		res := r.Send(t.Context(), sub, ppSignal)
@@ -205,6 +214,13 @@ func TestSend_WhereItMayGo(t *testing.T) {
 		{"a private address", KindUnifiedPush, "https://10.0.0.7/x", nil, WhyEndpoint, nil},
 		{"a private address that is listed", KindUnifiedPush, "https://10.0.0.7/x", []string{"10.0.0.7"}, "", []string{"10.0.0.7:443"}},
 		{"one private address among public ones", KindUnifiedPush, "https://rebind.example.net/x", nil, WhyAddress, nil},
+		{"a private host in a listed range", KindUnifiedPush, "https://push.example.lan/x", []string{"10.0.0.0/24"}, "", []string{"10.0.0.7:443"}},
+		{"a private host outside the listed range", KindUnifiedPush, "https://push.example.lan/x", []string{"10.0.1.0/24"}, WhyAddress, nil},
+		{"a private address in a listed range", KindUnifiedPush, "https://10.0.0.7/x", []string{"10.0.0.0/24"}, "", []string{"10.0.0.7:443"}},
+		{"a listed range on another port", KindUnifiedPush, "https://push.example.lan:8443/x", []string{"10.0.0.0/24"}, WhyEndpoint, nil},
+		{"google's name in a listed range", KindFCM, "https://fcm.googleapis.com/wp/x", []string{"10.0.0.0/24"}, "", []string{"8.8.8.8:443"}},
+		{"one address outside the listed range", KindUnifiedPush, "https://mixed.example.lan/x", []string{"10.0.0.0/24"}, WhyAddress, nil},
+		{"a public host beside a listed range", KindUnifiedPush, "https://push.example.net/x", []string{"10.0.0.0/24"}, "", []string{"8.8.4.4:443"}},
 		{"a listed name that leads to this computer", KindUnifiedPush, "https://rebind.example.net/x", []string{"rebind.example.net"}, WhyAddress, nil},
 		{"another port", KindUnifiedPush, "https://push.example.net:8443/x", nil, WhyEndpoint, nil},
 		{"google's kind on another host", KindFCM, "https://push.example.net/x", nil, WhyEndpoint, nil},
@@ -309,4 +325,23 @@ func TestOrigin(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, want, origin(u))
 	}
+}
+
+// Where a name in a listed range leads is asked once: the addresses judged are
+// the ones dialed, whatever its DNS says a moment later.
+func TestSend_ANameInARangeIsLookedUpOnce(t *testing.T) {
+	r := ppNewRig(t)
+	asked := 0
+	r.Sender = newSender(SenderConfig{Keys: NewKeys(r.dir), Hosts: ppHosts(t, "10.0.0.0/24")}, outside{dial: r.net.dial, roots: r.svc.roots,
+		lookup: func(context.Context, string) ([]net.IPAddr, error) {
+			asked++
+			if asked == 1 {
+				return []net.IPAddr{{IP: net.IPv4(10, 0, 0, 7)}}, nil
+			}
+			return []net.IPAddr{{IP: net.IPv4(10, 0, 9, 9)}}, nil
+		}})
+	res := r.Send(t.Context(), r.sub(KindUnifiedPush, "https://push.example.lan/x"), ppSignal)
+	require.Equal(t, Sent, res.Outcome, res.Why)
+	require.Equal(t, 1, asked)
+	require.Equal(t, []string{"10.0.0.7:443"}, r.net.dialed())
 }
