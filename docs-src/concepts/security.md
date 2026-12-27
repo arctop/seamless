@@ -86,6 +86,10 @@ Everything else is something you set up or an agent asked for:
   Tailscale for the certificate.
 - **The Touch ID approver**, if you choose to install it: the app comes from
   GitHub, and so do its updates.
+- **A push service, once a phone registers for push**
+  ([below](#push)): one encrypted message when something begins to wait on you,
+  to Google's push service or to the UnifiedPush server you chose. With no phone
+  registered, nothing is sent.
 
 The console adds nothing to this list. The daemon serves it whole: its pages,
 stylesheet, scripts and typefaces name no other host, and an image in text an
@@ -109,6 +113,28 @@ the console in a frame, and a page may hold no `<base>` and no plugin content.
 The release after enforces the whole policy. If your browser's console shows
 a Content-Security-Policy report on a Seamless page, with no browser extension
 at work on it, that is a bug worth [reporting](#report).
+
+### What a push gives away {#push}
+
+A push only wakes the phone. It says that something of one kind (an access
+request, a gate) began to wait, and when; the phone then asks your server.
+
+- **The push service learns** that this phone was woken, when, how often, from
+  which address and under which key, and it can tie your server's address to
+  the phone's account. Pushes follow the moments things begin to wait, so it can
+  learn when your agents work. It learns nothing of what waits: the message is
+  encrypted for the phone, and every message has the same length.
+- **The phone learns** a kind, an id and a time, for an item in a
+  [locked project](#locked) it has not opened too: that something of this kind
+  began to wait at this time. Never which project, and never its content.
+- **Where a push may go** is held to the phone's kind: Google's push host, or
+  for UnifiedPush any https host with a public address on port 443. A push server
+  on your own network is reached only once you list it, or a range that holds
+  all of its addresses, in the config file (`phones.push_hosts`). No redirect is
+  followed, no proxy is used, and what the push service answers is not read
+  beyond its status.
+
+One phone gets at most one push in ten seconds, whatever begins to wait.
 
 Two things are outside Seamless's reach: what it puts in an agent's context
 travels to that agent's model provider with the rest of the conversation, and

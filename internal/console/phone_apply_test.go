@@ -488,6 +488,11 @@ func TestPhoneDecide_ARelayApprovedInPlace(t *testing.T) {
 
 	// It is active: its denial would end a paired device, which is a
 	// revocation and stays the console's.
+	for _, d := range r.item(id).Decisions {
+		if d.Name == needs.Deny {
+			require.Equal(t, needs.PhonePage, d.Phone, "and the phone is not offered it")
+		}
+	}
 	denial := r.ask(decideRowOf(t, needs.Device, needs.Deny), id)
 	r.refusedBegin("the denial of a relay that is paired", denial, approval.ErrPhoneRow)
 	state := r.state()

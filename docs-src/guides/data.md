@@ -301,7 +301,8 @@ Three things worth knowing:
   `seam.db` under a live writer can capture a torn state; this cannot.)
 - **The key is not in it.** Config and `mcp.api_key` are deliberately excluded,
   so an archive can go to a NAS or another machine without carrying this
-  machine's only credential.
+  machine's only credential. The key this server signs its pushes to your
+  phones with (`push/vapid.pem`) stays behind for the same reason.
 - **`-` streams.** `seamlessd export -o - | ssh backup-box 'cat > seam.tgz'`
   writes the archive to stdout and the report to stderr.
 

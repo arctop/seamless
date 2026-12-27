@@ -262,7 +262,7 @@ var c=q.get("client")||localStorage.getItem("clients")||"";var cs=c.split(",").f
   
   <details class="toc-inline"><summary>On this page</summary>
     <ul>
-      <li class="lvl-2"><a href="#threat-model">What Seamless defends against</a></li><li class="lvl-2"><a href="#fresh-install">A fresh install</a></li><li class="lvl-2"><a href="#outbound">What leaves your computer</a></li><li class="lvl-2"><a href="#layers">The five layers</a></li><li class="lvl-3"><a href="#fences">1. Project fences</a></li><li class="lvl-3"><a href="#screening">2. Write screening</a></li><li class="lvl-3"><a href="#own-account">3. Seamless in its own account</a></li><li class="lvl-3"><a href="#locked">4. Locked projects</a></li><li class="lvl-3"><a href="#restricted">5. Restricted agent accounts</a></li><li class="lvl-2"><a href="#networked">Your other computers</a></li><li class="lvl-2"><a href="#releases-and-updates">Releases and updates</a></li><li class="lvl-2"><a href="#monitoring">For a security monitor</a></li><li class="lvl-2"><a href="#limits">What Seamless does not claim</a></li><li class="lvl-2"><a href="#choosing">Choosing a setup</a></li><li class="lvl-2"><a href="#report">Report a security problem</a></li>
+      <li class="lvl-2"><a href="#threat-model">What Seamless defends against</a></li><li class="lvl-2"><a href="#fresh-install">A fresh install</a></li><li class="lvl-2"><a href="#outbound">What leaves your computer</a></li><li class="lvl-3"><a href="#push">What a push gives away</a></li><li class="lvl-2"><a href="#layers">The five layers</a></li><li class="lvl-3"><a href="#fences">1. Project fences</a></li><li class="lvl-3"><a href="#screening">2. Write screening</a></li><li class="lvl-3"><a href="#own-account">3. Seamless in its own account</a></li><li class="lvl-3"><a href="#locked">4. Locked projects</a></li><li class="lvl-3"><a href="#restricted">5. Restricted agent accounts</a></li><li class="lvl-2"><a href="#networked">Your other computers</a></li><li class="lvl-2"><a href="#releases-and-updates">Releases and updates</a></li><li class="lvl-2"><a href="#monitoring">For a security monitor</a></li><li class="lvl-2"><a href="#limits">What Seamless does not claim</a></li><li class="lvl-2"><a href="#choosing">Choosing a setup</a></li><li class="lvl-2"><a href="#report">Report a security problem</a></li>
     </ul>
   </details>
   <p>Seamless holds what your agents learn about your work: its rules, its
@@ -349,6 +349,12 @@ Tailscale for the certificate.</p>
 <p><strong>The Touch ID approver</strong>, if you choose to install it: the app comes from
 GitHub, and so do its updates.</p>
 </li>
+<li>
+<p><strong>A push service, once a phone registers for push</strong>
+(<a href="#push">below</a>): one encrypted message when something begins to wait on you,
+to Google's push service or to the UnifiedPush server you chose. With no phone
+registered, nothing is sent.</p>
+</li>
 </ul>
 <p>The console adds nothing to this list. The daemon serves it whole: its pages,
 stylesheet, scripts and typefaces name no other host, and an image in text an
@@ -370,6 +376,26 @@ the console in a frame, and a page may hold no <code>&lt;base&gt;</code> and no 
 The release after enforces the whole policy. If your browser's console shows
 a Content-Security-Policy report on a Seamless page, with no browser extension
 at work on it, that is a bug worth <a href="#report">reporting</a>.</p>
+<h3 id="push">What a push gives away</h3>
+<p>A push only wakes the phone. It says that something of one kind (an access
+request, a gate) began to wait, and when; the phone then asks your server.</p>
+<ul>
+<li><strong>The push service learns</strong> that this phone was woken, when, how often, from
+which address and under which key, and it can tie your server's address to
+the phone's account. Pushes follow the moments things begin to wait, so it can
+learn when your agents work. It learns nothing of what waits: the message is
+encrypted for the phone, and every message has the same length.</li>
+<li><strong>The phone learns</strong> a kind, an id and a time, for an item in a
+<a href="#locked">locked project</a> it has not opened too: that something of this kind
+began to wait at this time. Never which project, and never its content.</li>
+<li><strong>Where a push may go</strong> is held to the phone's kind: Google's push host, or
+for UnifiedPush any https host with a public address on port 443. A push server
+on your own network is reached only once you list it, or a range that holds
+all of its addresses, in the config file (<code>phones.push_hosts</code>). No redirect is
+followed, no proxy is used, and what the push service answers is not read
+beyond its status.</li>
+</ul>
+<p>One phone gets at most one push in ten seconds, whatever begins to wait.</p>
 <p>Two things are outside Seamless's reach: what it puts in an agent's context
 travels to that agent's model provider with the rest of the conversation, and
 the agent's own client keeps its transcripts. Where text needs judgment - a
@@ -581,7 +607,7 @@ says what is in scope.</p>
   <aside class="docs-toc" aria-label="On this page">
     <p class="toc-head">On this page</p>
     <ul>
-      <li class="lvl-2"><a href="#threat-model">What Seamless defends against</a></li><li class="lvl-2"><a href="#fresh-install">A fresh install</a></li><li class="lvl-2"><a href="#outbound">What leaves your computer</a></li><li class="lvl-2"><a href="#layers">The five layers</a></li><li class="lvl-3"><a href="#fences">1. Project fences</a></li><li class="lvl-3"><a href="#screening">2. Write screening</a></li><li class="lvl-3"><a href="#own-account">3. Seamless in its own account</a></li><li class="lvl-3"><a href="#locked">4. Locked projects</a></li><li class="lvl-3"><a href="#restricted">5. Restricted agent accounts</a></li><li class="lvl-2"><a href="#networked">Your other computers</a></li><li class="lvl-2"><a href="#releases-and-updates">Releases and updates</a></li><li class="lvl-2"><a href="#monitoring">For a security monitor</a></li><li class="lvl-2"><a href="#limits">What Seamless does not claim</a></li><li class="lvl-2"><a href="#choosing">Choosing a setup</a></li><li class="lvl-2"><a href="#report">Report a security problem</a></li>
+      <li class="lvl-2"><a href="#threat-model">What Seamless defends against</a></li><li class="lvl-2"><a href="#fresh-install">A fresh install</a></li><li class="lvl-2"><a href="#outbound">What leaves your computer</a></li><li class="lvl-3"><a href="#push">What a push gives away</a></li><li class="lvl-2"><a href="#layers">The five layers</a></li><li class="lvl-3"><a href="#fences">1. Project fences</a></li><li class="lvl-3"><a href="#screening">2. Write screening</a></li><li class="lvl-3"><a href="#own-account">3. Seamless in its own account</a></li><li class="lvl-3"><a href="#locked">4. Locked projects</a></li><li class="lvl-3"><a href="#restricted">5. Restricted agent accounts</a></li><li class="lvl-2"><a href="#networked">Your other computers</a></li><li class="lvl-2"><a href="#releases-and-updates">Releases and updates</a></li><li class="lvl-2"><a href="#monitoring">For a security monitor</a></li><li class="lvl-2"><a href="#limits">What Seamless does not claim</a></li><li class="lvl-2"><a href="#choosing">Choosing a setup</a></li><li class="lvl-2"><a href="#report">Report a security problem</a></li>
     </ul>
   </aside>
   

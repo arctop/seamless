@@ -163,6 +163,7 @@ not:
 | `access.console_lock_failed` | `auth` | `high` when the ceremony's approval was sent for another project or direction (`reason` `mismatch`), or its passkey's counter did not increase (`counter`); `medium` otherwise | `failure` |
 | `access.refused` | `auth` | `medium` | `blocked` |
 | `access.phone_refused` | `auth` | `medium` | `blocked` |
+| `access.phone_decision` | `auth` | `medium` | `success` |
 | `access.expired` | `auth` | `low` | `success` |
 | `access.unanchored` | `auth` | `medium` | `success` |
 | `access.reach_changed` | `config` | `high` when a list gained a project, `low` for the first start's record, else `medium` | `success` |

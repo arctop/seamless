@@ -126,6 +126,16 @@ internal/notify/   wake signals: that an item of internal/needs began to wait on
                    sequence a consumer resumes from the last id it saw
                    (need.began/need.ended rows of the event log). Runs only
                    while something follows it; nothing in a default install does
+internal/push/     wakes the owner's phones: one Web Push message (RFC 8030,
+                   8291, 8292; standard library only) for what begins to wait: a
+                   kind, a wake row's id and a time, padded to one length. The
+                   endpoint rules, the install's key pair (<data_dir>/push/
+                   vapid.pem, made when a phone first asks for it), the Sender
+                   (one request through internal/capture's guard), the Worker
+                   that follows internal/notify while a phone is registered, and
+                   the Handler a phone registers through. The registrations are
+                   the phone_push rows (migration 083). pushcfg/ is the leaf
+                   that parses phones.push_hosts and phones.push_contact
 internal/retrieve/ briefing assembler, prompt-context matcher, recall (RRF),
                    console search                                          [P2/P4]
 internal/lifecycle/ supersession, archival, provenance                     [P3]
@@ -175,7 +185,8 @@ internal/mcp/mcpversion/ the MCP protocol versions: the one Seamless's clients
                    only mcp-go, so seam links it without the server
 internal/hooks/    session hooks + CC plan-mode capture (PostToolUse etc.) [P2/P3]
 internal/console/  server-rendered observability UI (html/template + SSE)  [P5]
-internal/capture/  SSRF-safe URL fetch                                     [P4]
+internal/capture/  SSRF-safe URL fetch, and its dialer for packages that send
+                   by themselves (GuardedDialer)                           [P4]
 internal/transcripts/ the session flag's transcript copies: a flagged session's
                    JSONL kept gzip under <data_dir>/transcripts, made at its
                    end signal (the daemon's own read, or `seam hook`'s detached
@@ -372,6 +383,9 @@ sets `server_url: unix:///path.sock` and needs no key.
 The `commits:` block (off by default; docs-src/guides/security-monitor.md) offers
 session_end and tasks_update a `commits` argument (`record`) and writes the
 commit-matching snapshot to `snapshot_file`.
+The `phones:` block (file only) is read with `features.phones` on:
+`certificates`, `push_hosts` (push servers of the owner's own a phone may be woken
+through: hosts, or ranges of a private network) and `push_contact`.
 `console.sign_in: passkey` (off by default; file only) signs browsers in to the
 console with an enrolled passkey instead of the key; a device adds its passkey
 on `/console/passkeys/add` and the owner approves the code it shows with
@@ -402,6 +416,8 @@ on `/console/passkeys/add` and the owner approves the code it shows with
   update/update.lock               the updater's lock (never delete it)
   update/attempt.json, attempts.jsonl, logs/   the updater's records (it writes, the daemon reads)
   feed/                            write screening's metadata-feed spool (only with screening.feed_socket set)
+  push/vapid.pem                   the key pushes to the owner's phones are signed with (0700/0600; made when a phone
+                                   first asks for it; in no backup, and a restore leaves it alone)
 ```
 
 A relay on a client computer keeps root's layout instead: `/opt/seamless/relay/`

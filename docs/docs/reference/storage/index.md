@@ -27,6 +27,8 @@ _global/{slug}.md Machine-wide notes
 {project}/{slug}.md One project note per file
 transcripts/ Flagged sessions' transcript copies, 0700 (files 0600); in every backup that holds the database
 {session ULID}.jsonl.gz One flagged session's whole transcript, gzip; removed when the flag is cleared
+push/ Only once a phone asked for push: the folder 0700
+vapid.pem The key this install signs its pushes with, 0600. In no backup, and left alone by a restore; without it a new one is made and every phone has to register for push again
 backups/ Backups: the scheduled ones (unless backup.dir names another folder), the safety backups taken before a restore, and the pre-update archives (pre-update-v{old}-{time}.tar.gz), the newest two
 .schedule.json The schedule's record: the last run, the failure streak, the folder in use and this install's id
 restore/ Only around a restore: what it staged, and its result

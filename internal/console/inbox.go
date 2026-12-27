@@ -66,6 +66,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/arctop/seamless/internal/approval"
 	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/needs"
 	"github.com/arctop/seamless/internal/screening"
@@ -1683,7 +1684,7 @@ func (s *Service) homeRecent(r *http.Request) []homeDecided {
 		case core.EventAccessDenied:
 			d.What, d.Title, d.By = "Access denied", cmp.Or(e.ProjectSlug, "a project"), "console"
 		case core.EventDevicePaired:
-			if str(e, "proof") != "passkey" {
+			if p := str(e, "proof"); p != approval.ProofPasskey && p != approval.ProofPhone {
 				continue
 			}
 			d.What, d.Title, d.By = "Device approved", str(e, "name"), "console"

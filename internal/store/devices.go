@@ -925,6 +925,35 @@ func RevokeDeviceEndingAccess(ctx context.Context, db *sql.DB, id, by string, no
 	return d, ended, nil
 }
 
+// DenyPendingDevice denies the pairing of the relay or key device id while it
+// is pending, and only then: one write that names the status it ends. A device
+// that is paired or ended is ErrDeviceEnded, no row ErrDeviceNotFound. A
+// pending device holds no access, so there is none to end.
+func DenyPendingDevice(ctx context.Context, db *sql.DB, id, by string, now time.Time) (Device, error) {
+	const op = "store.DenyPendingDevice"
+	if err := validDeviceBy(by); err != nil {
+		return Device{}, fmt.Errorf("%s: %w", op, err)
+	}
+	res, err := db.ExecContext(ctx, `UPDATE devices SET status = ?, revoked_at = ?, revoked_by = ?, code_hash = ''
+		WHERE id = ? AND status = ? AND kind IN (?, ?)`,
+		DeviceDenied, core.FormatTime(now), by, id, DevicePending, DeviceRelayKind, DeviceKeyKind)
+	if err != nil {
+		return Device{}, fmt.Errorf("%s: %w", op, err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return Device{}, fmt.Errorf("%s: %w", op, err)
+	}
+	if n != 1 {
+		return Device{}, fmt.Errorf("%s: %w", op, explainDevice(ctx, db, id, ErrDeviceEnded))
+	}
+	d, err := DeviceByID(ctx, db, id)
+	if err != nil {
+		return Device{}, fmt.Errorf("%s: %w", op, err)
+	}
+	return d, nil
+}
+
 // liveRelayIDsTx lists the relays still pending or active, inside tx.
 func liveRelayIDsTx(ctx context.Context, tx *sql.Tx) ([]string, error) {
 	rows, err := tx.QueryContext(ctx, `SELECT id FROM devices WHERE kind = ? AND status IN (?, ?) ORDER BY id`,

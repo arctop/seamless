@@ -994,7 +994,7 @@ const (
 	// detail.
 	EventWarrantRequested  EventKind = "warrant.requested"  // a requester filed a warrant (payload: catalog, warrant_action, tier, executor, state, warrant_reason -- changed or tier_switched for a replacement, renewal or renewal_refreshed for a renewal -- and a scope warrant's chain and renews)
 	EventWarrantSigned     EventKind = "warrant.signed"     // a proof moved a warrant to signed (payload: catalog, warrant_action, proof, batch when a batch's proof signed it)
-	EventWarrantDeclined   EventKind = "warrant.declined"   // the owner declined to sign (payload: catalog, warrant_action, by)
+	EventWarrantDeclined   EventKind = "warrant.declined"   // the owner declined to sign (payload: catalog, warrant_action)
 	EventWarrantWithdrawn  EventKind = "warrant.withdrawn"  // its requester withdrew it (payload: catalog, warrant_action)
 	EventWarrantRevoked    EventKind = "warrant.revoked"    // the owner revoked a signed warrant before any claim (payload: catalog, warrant_action, by)
 	EventWarrantClaimed    EventKind = "warrant.claimed"    // its executor claimed it, once and for good (payload: catalog, warrant_action, tier, executor)
