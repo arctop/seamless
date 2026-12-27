@@ -1,9 +1,14 @@
-{{define "styles"}}<link rel="stylesheet" href="{{static "screen-privacy.css"}}">{{end}}
+{{define "styles"}}{{template "settings-frame-styles"}}<link rel="stylesheet" href="{{static "screen-privacy.css"}}">{{end}}
 {{define "content"}}
+<div class="settings-page" data-section="privacy">
+  {{template "settings-bar"}}
+  <div class="settings-layout">
+    {{template "settings-nav" $}}
+    <div class="settings-body">
 {{with .Data}}
 <div class="pv-page">
   <header class="mv2-bar pv-bar">
-    <h1>{{icon "shield"}}Privacy</h1>{{about "privacy"}}
+    <h2>{{icon "shield"}}Privacy</h2>{{about "privacy"}}
   </header>
 
   <section class="pv-panel pv-posture" aria-label="Your setup">
@@ -68,6 +73,20 @@
         {{with .Fence "locked"}}<p><b>{{.Count}} locked</b> open only with your approval.{{if .Needs}} Locking needs Seamless in its own account.{{end}}</p>{{end}}
       </aside>
     </div>
+  </section>
+
+  {{/* What crosses projects beyond the default (context_exceptions.go): the
+       Context screen's list for every project, down to its exceptions. */}}
+  <section class="pv-band" id="pv-crossings" aria-labelledby="pv-cross-h">
+    {{with .Crossings}}
+    <section class="kit-sec">
+      <header class="kit-head"><h2 id="pv-cross-h">{{icon "share-2"}}What crosses projects</h2><p class="kit-gloss">{{plural .Plain "project gets" "projects get"}} {{plural .Global "global memory" "global memories"}} and nothing of another project. The rest is here.</p>{{if .Rows}}{{template "kit-count" (len .Rows)}}{{end}}</header>
+      {{if .Rows}}<ul class="kit-rows">{{range .Rows}}
+        <li class="kit-row" data-crossing{{if .Warn}} data-warn{{end}}><span class="kit-chip is-{{if .Warn}}wait{{else if .Off}}quiet{{else}}plain{{end}}">{{icon .Icon}}{{if .Warn}}check{{else if .Off}}off{{else}}on{{end}}</span><div class="kit-main"><p class="kit-title">{{if .Href}}<a href="{{.Href}}">{{.Name}}</a>{{else}}{{.Name}}{{end}}</p><p class="kit-sub">{{.Text}}</p></div></li>{{end}}
+      </ul>{{else}}<p class="kit-empty">{{icon "check"}}<span>Nothing does: no parent, family, standing flow or split.</span></p>{{end}}
+      <p class="kit-foot"><a href="/console/settings?s=briefing">What a briefing carries across</a></p>
+    </section>
+    {{end}}
   </section>
 
   <section class="pv-band" aria-labelledby="pv-fences-h">
@@ -143,8 +162,12 @@
   <script type="application/json" id="pv-data">{{.}}</script>
 </div>
 {{end}}
+    </div>
+  </div>
+</div>
 {{end}}
 {{define "scripts"}}
+{{template "settings-frame-scripts"}}
 <script src="{{static "page-no-live-refresh.js"}}"></script>
 <script src="{{static "privacy.js"}}"></script>
 {{end}}

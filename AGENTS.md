@@ -3040,9 +3040,24 @@ A screen with a sidebar row names its feature in `screen.Feature`, and
 Settings > Features links it from that feature's row (`withFeatureScreens`)
 whenever the sidebar offers it, so a new optional screen needs no link of its
 own there. A screen whose visibility the registry's feature gate cannot say
-(Warrants needs peer_auth; Families outlives its switch while a fence holds)
-is an entry of its own, named in its place and in `Service.offered`
-(`places.go`).
+(Warrants needs peer_auth) is an entry of its own, named in its place and in
+`Service.offered` (`places.go`).
+
+Settings is one list of sections (`settingsSections`,
+`settings_sections.go`), and System, Privacy, Families, Devices and Approvers
+are sections with a page of their own (`settings_frame.go`): each keeps its
+handler, its template, its files, its POST routes, its ceremonies and its
+level, and is drawn beside the list at `/console/settings?s=<id>`. Its old
+address opens it with its query (`sectionAddress`) and still answers JSON
+itself, and the pages below that address stay there. A new part of the setup
+is a section, never a sidebar row: one entry (with a `Path` when it has a page
+of its own, then `framedPage` and the frame's three template calls), one state
+word for the list (`settingsSectionStates`), and `hasSection` when only some
+deployments have it. `mergedScreens` (`screens.go`) keeps the name and level of
+a screen that is part of another now. `partsInTrouble` (`system_trouble.go`)
+is what the list and Home's health line say of the server; a part that
+System's page can mark as needing attention goes in both
+(`TestPartsInTrouble_AreWhatSystemMarks`).
 
 What a screen reader is told is markup, and `internal/console/a11y_test.go`
 holds it for Home, the Knowledge sky, Plans, Tasks, a project's page and the

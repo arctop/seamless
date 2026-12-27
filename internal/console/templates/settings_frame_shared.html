@@ -1,0 +1,34 @@
+{{/* Settings' frame (settings_frame.go): the page's title, the list of
+     sections, and the files both need, beside every page that is a section.
+     The dot is the page's data ($); $.Settings is the frame.
+
+     Each row reads icon, label and the section's state (settingsSectionStates);
+     its blurb is the link's title, and its name carries the state ("Updates,
+     up to date"). A row loads in place (data-seam-query) where this page and
+     the section are one template; a section that was a screen has its own
+     stylesheet and scripts, and its link loads the page. A section above the
+     console level still opens by URL, under the level banner, and shows here
+     while it is the one open; the foot names what the levels above add. */}}
+{{define "settings-bar"}}<header class="mv2-bar">
+    <h1>{{icon "settings"}}Settings</h1>{{about "settings"}}
+  </header>{{end}}
+
+{{define "settings-nav"}}{{with .Settings}}
+    <nav class="settings-subnav" aria-label="Settings sections">
+      {{range .Subnav}}{{if .Rule}}
+      <span class="settings-subnav-rule" aria-hidden="true"></span>{{end}}
+      <a href="{{.Href}}" data-section-link="{{.ID}}" class="{{if .Active}}active{{end}}"{{if .Active}} aria-current="page"{{end}}{{if .InPlace}} data-seam-query{{end}} title="{{.Title}}" aria-label="{{.Name}}">
+        <span class="settings-subnav-ico">{{icon .Icon}}</span>
+        <span class="settings-subnav-label">{{.Label}}</span>
+        {{with .State}}<span class="badge compact {{.Tone}} settings-subnav-state" data-section-state>{{.Word}}</span>{{end}}
+      </a>
+      {{end}}
+      {{with .Pages}}<span class="settings-subnav-rule" aria-hidden="true"></span>
+      {{range .}}<a href="{{.Href}}" data-section-page="{{.ID}}" title="{{.Label}}: a page of its own"><span class="settings-subnav-ico">{{icon .Icon}}</span><span class="settings-subnav-label">{{.Label}}</span><span class="settings-subnav-ico settings-subnav-state">{{icon "arrow-right"}}</span></a>
+      {{end}}{{end}}
+      {{with .Above}}<p class="settings-subnav-more">{{range .}}<span>{{.Level.Label}} adds {{.Names}}.</span> {{end}}<a href="/console/settings?s=experience">Change the level</a></p>{{end}}
+    </nav>
+{{end}}{{end}}
+
+{{define "settings-frame-styles"}}<link rel="stylesheet" href="{{static "screen-settings-frame.css"}}">{{end}}
+{{define "settings-frame-scripts"}}<script src="{{static "page-settings-frame.js"}}"></script>{{end}}

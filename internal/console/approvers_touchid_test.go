@@ -157,7 +157,7 @@ func TestTouchID_EnrollOverTheSocket(t *testing.T) {
 	require.Equal(t, id, list.Credentials[0].ID)
 	require.Equal(t, store.ApproverTouchID, list.Credentials[0].Kind)
 	require.Equal(t, "Touch ID on laptop", list.Credentials[0].Name)
-	page := do(f.mux, authedReq(httptest.NewRequest(http.MethodGet, "/console/approvers", nil))).Body.String()
+	page := do(f.mux, authedReq(httptest.NewRequest(http.MethodGet, "/console/settings?s=approvers", nil))).Body.String()
 	require.Contains(t, page, `data-approver="`+id+`" data-kind="touchid"`, "its card")
 	require.Contains(t, page, "Touch ID &middot; in the agent's dialog")
 	require.Contains(t, page, `data-copy="seam touchid enroll"`)

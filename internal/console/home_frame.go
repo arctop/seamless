@@ -29,7 +29,9 @@ func (s *Service) homeFrameFor(ctx context.Context) homeFrame {
 	if err != nil {
 		s.logger.Warn("console: health strip", "error", err)
 	}
-	out := homeFrame{Health: s.healthFacts(facts)}
+	// The parts of the server that need attention come first, each linked to
+	// its section (system_trouble.go).
+	out := homeFrame{Health: append(s.partFacts(ctx, time.Now()), s.healthFacts(facts)...)}
 	if lvl := s.consoleLevel(ctx); err == nil {
 		out.FirstRun = s.firstRunFor(ctx, facts, lvl, time.Now())
 	}

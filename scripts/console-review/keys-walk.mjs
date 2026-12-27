@@ -78,6 +78,18 @@ const PLACES = `(() => {
   return 'places: ' + P.rows();
 })()`;
 
+// SECTIONS reads Settings' list.
+const SECTIONS = `(() => {
+  const links = () => [...document.querySelectorAll('.settings-subnav [data-section-link]')];
+  window.T = {
+    links,
+    rows: () => links().map((a) => a.dataset.sectionLink),
+    link: (id) => links().find((a) => a.dataset.sectionLink === id),
+    open: () => { const on = links().filter((a) => a.getAttribute('aria-current') === 'page'); return on.length === 1 ? on[0].dataset.sectionLink : on.length + ' rows marked'; },
+  };
+  return 'sections: ' + T.rows().join(' ');
+})()`;
+
 // check: a condition gets up to eight seconds to come true, so a busy machine is no failure; one that says something did
 // NOT happen holds at once, and its step's own wait is what gives it the time to.
 const check = (name, expr, detail) => ({ eval: `(async () => {
@@ -147,7 +159,7 @@ function jobs(out) {
         { press: 'Meta+k', after: 600 },
         check('Palette: a screen says the place it is in', '[...document.querySelectorAll("#cmdk-list .cmdk-opt")].some(o => /Review/.test(o.textContent) && /Library/.test(o.textContent))'),
         { type: 'System' }, { wait: 700 },
-        check('Palette: a place is found by its name, after the screen of that name', '(t => /^System.*System/.test(t[0]) && /opens Settings/.test(t[1]))([...document.querySelectorAll("#cmdk-list .cmdk-opt")].map(o => o.textContent.trim()))', 'document.querySelector("#cmdk-list .cmdk-opt").textContent'),
+        check('Palette: a section is found by its name, before the place that has it too', '(t => /^Settings \u203a System/.test(t[0]) && /^System.*opens Settings/.test(t[1]))([...document.querySelectorAll("#cmdk-list .cmdk-opt")].map(o => o.textContent.trim()))', '[...document.querySelectorAll("#cmdk-list .cmdk-opt")].slice(0, 2).map(o => o.textContent.trim()).join(" | ")'),
         shot('places-palette'),
         { key: 'Escape', after: 400 },
       ],
@@ -368,6 +380,57 @@ function jobs(out) {
         { key: 'z', after: 1500 },
         check('Review: z takes the whole group back', '/^Restored /.test(W.toast()) && document.querySelector(".mv2-count strong").textContent === W.s.n && document.getElementById(W.s.g2).querySelectorAll("a[data-row]").length === W.s.size', 'W.toast() + " | " + document.querySelector(".mv2-count strong").textContent + " waiting"'),
         shot('review-undone'),
+      ],
+    },
+    {
+      // Settings and its sections: one list on every one of them, the letters
+      // the five that were screens had, a row read in place or by a load, and
+      // what is open kept over a live refresh.
+      url: '/console/settings', name: 'settings', steps: [
+        { eval: INIT }, { eval: SECTIONS },
+        check('Settings: opens on Experience, the first row of its list', 'T.open() === "experience" && T.rows()[0] === "experience"', 'T.rows().join(" ")'),
+        check('Settings: every row says how its section stands', 'T.links().every(a => a.querySelector("[data-section-state]") && a.getAttribute("aria-label").indexOf(", ") > 0)', 'T.links().map(a => a.getAttribute("aria-label")).join("; ")'),
+        // The five things the owner looks for: each a row of this list.
+        check('Settings: a lock, the Diary, the briefing, a backup and the version are one row away', '["locked", "features", "briefing", "backups", "setup"].every(id => T.rows().includes(id))'),
+        shot('settings-list'),
+        { eval: 'window.__kept = 1, T.link("updates").focus(), "on Updates"' },
+        { key: 'Enter', after: 1500 },
+        check('Settings: Enter reads a section in place, and the focus stays on its row', 'window.__kept === 1 && T.open() === "updates" && location.search === "?s=updates" && W.ae() === T.link("updates")', 'location.search + " " + W.ae().tagName'),
+        // The letters, one page after another.
+        { keys: 'g y', after: 2500 }, { eval: INIT }, { eval: SECTIONS },
+        check('Settings: g y opens System, in the same list', 'T.open() === "system" && T.rows().includes("experience") && location.pathname + location.search === "/console/settings?s=system"', 'location.pathname + location.search'),
+        { eval: '(document.querySelector("#part-hooks").closest("details") || { open: true }).open = true, document.querySelector("#part-hooks").closest("details").querySelector("summary").focus(), "Hooks is open"' },
+        { eval: 'document.scrollingElement.scrollTop = 120, W.s.top = document.scrollingElement.scrollTop, "scrolled to " + W.s.top' },
+        { eval: '(fetch(location.href, { headers: { "X-Seam-Partial": "1", "X-Seam-Live": "1" } }).then(r => r.text()).then(t => { W.s.patched = SeamConsole.patchPage(new DOMParser().parseFromString(t, "text/html"), "live"); }), "a live refresh asked for")', after: 1500 },
+        check('Settings: a live refresh keeps the open part, the focus and the scroll', 'W.s.patched && document.querySelector("#part-hooks").closest("details").open && W.ae().tagName === "SUMMARY" && Math.abs(document.scrollingElement.scrollTop - W.s.top) < 4', 'W.ae().tagName + " " + document.scrollingElement.scrollTop'),
+        shot('settings-system'),
+        { keys: 'g v', after: 2500 }, { eval: INIT }, { eval: SECTIONS },
+        check('Settings: g v opens Privacy', 'T.open() === "privacy"', 'location.search'),
+        { keys: 'g z', after: 2500 }, { eval: INIT }, { eval: SECTIONS },
+        check('Settings: g z opens Families', 'T.open() === "families"', 'location.search'),
+        { eval: 'T.link("locked").focus(), "on Locked projects"' },
+        { key: 'Enter', after: 2500 }, { eval: INIT }, { eval: SECTIONS },
+        check('Settings: from a section with a page of its own, Enter opens the next one', 'T.open() === "locked" && !!document.querySelector("[data-lock-need]")', 'location.search'),
+        shot('settings-locked'),
+        { press: 'Meta+k', after: 600 },
+        { type: 'Lock a project' }, { wait: 700 },
+        check('Palette: "Lock a project" is an action of its own', '/Lock a project/.test(document.querySelector("#cmdk-list .cmdk-opt").textContent)', 'document.querySelector("#cmdk-list .cmdk-opt").textContent'),
+        { key: 'Escape', after: 400 },
+      ],
+    },
+    {
+      // Labs, with the trials under each lab: j walks a lab and then its
+      // trials, both read in place, and Trials' letter comes here.
+      url: '/console/sessions', name: 'labs', steps: [
+        { keys: 'g x', after: 2500 }, { eval: INIT },
+        { eval: 'window.L = { on: () => document.querySelector(".lib-rail .rail-item.selected"), title: () => (document.querySelector("#lib-reader .reader-title") || { textContent: "" }).textContent.trim() }, window.__kept = 1, "labs"' },
+        check('Labs: g x, the letter Trials had, opens Labs on its first lab', 'location.pathname.indexOf("/console/labs") === 0 && L.on() && L.on().id.indexOf("ri-lab-") === 0', 'location.pathname + " " + L.on().id'),
+        { key: 'j', after: 1500 },
+        check('Labs: j goes on to the lab\'s newest trial, read in place', 'window.__kept === 1 && L.on() && L.on().id.indexOf("ri-lab-") < 0 && L.title().indexOf(L.on().dataset.title) === 0', 'L.on().dataset.title + " | " + L.title()'),
+        shot('labs-trial'),
+        { key: 'k', after: 1500 },
+        check('Labs: k goes back to the lab', 'L.on().id.indexOf("ri-lab-") === 0 && L.title().indexOf(L.on().dataset.title) === 0', 'L.title()'),
+        shot('labs-lab'),
       ],
     },
     {

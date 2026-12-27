@@ -18,7 +18,7 @@ import (
 // off. The 3D view is behind a button the page's own script shows.
 func TestMotionSystem_TheListIsThePage(t *testing.T) {
 	_, mux := newConsoleFeatures(t, config.Features{})
-	page := getPeek(t, mux, "/console/system").Body.String()
+	page := getPeek(t, mux, "/console/settings?s=system").Body.String()
 	d := systemJSON(t, mux)
 	require.Less(t, strings.Index(page, `id="sys-stage"`), strings.Index(page, `class="sys-index"`), "a chosen view stands above the list, as it did")
 

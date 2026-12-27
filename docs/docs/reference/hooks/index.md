@@ -186,7 +186,7 @@ will see. Work simply proceeds without a briefing, and nothing announces it.
 
 Most failures the daemon swallows are still recorded, each as a `hook.error`
 event (the stage that failed, the first line of its error, and the client):
-the console's System page counts them as hook errors today, and the gardener's
+the console's Settings > System counts them as hook errors today, and the gardener's
 tool-error pass reads them. That holds when the failure is the hook's own
 deadline or a client that gave up: a hook's event writes outlive its deadline,
 with a bound of their own, so they land once the store answers, and the hook

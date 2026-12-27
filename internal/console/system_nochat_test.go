@@ -55,7 +55,7 @@ func TestSystemNochat_NoChatModelPart(t *testing.T) {
 		require.Equal(t, "None", provider.Hero.Value, name)
 	}
 
-	page := getPeek(t, plain, "/console/system").Body.String()
+	page := getPeek(t, plain, "/console/settings?s=system").Body.String()
 	require.NotContains(t, page, "Chat model")
 	require.NotContains(t, page, `data-pick="llm"`)
 }

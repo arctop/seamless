@@ -266,9 +266,9 @@ func TestHelpFind_ThePaletteNamesWhatIsHidden(t *testing.T) {
 	f := helpFindFor(t, config.Features{}, "basic")
 	for title, want := range map[string]place{
 		"Briefing":   {Where: "a Settings section at Standard", Href: "/console/settings?s=briefing"},
-		"Privacy":    {Where: "a Standard screen", Href: "/console/privacy"},
-		"Context":    {Where: "an Advanced screen", Href: "/console/context"},
-		"Families":   {Where: "a Standard screen", Href: "/console/families"},
+		"Privacy":    {Where: "a Settings section at Standard", Href: "/console/settings?s=privacy"},
+		"Now":        {Where: "a Standard screen", Href: "/console/now"},
+		"Families":   {Where: "a Settings section at Standard", Href: "/console/settings?s=families"},
 		"Diary":      {Where: "optional, off: switch it on in Settings \u203a Features", Href: "/console/settings?s=features#feature-diary"},
 		"Labs":       {Where: "optional, off: switch on Research labs & trials in Settings \u203a Features", Href: "/console/settings?s=features#feature-research"},
 		"Repo locks": {Where: "optional, off: switch it on in Settings \u203a Features", Href: "/console/settings?s=features#feature-repo_locks"},
@@ -366,13 +366,13 @@ func helpSeed(t *testing.T, db *sql.DB) {
 func TestHelpExperience_CardsSayWhatEachScreenIsFor(t *testing.T) {
 	_, mux := newConsoleLevel(t, config.Features{}, "basic")
 	page := html.UnescapeString(getHTMLBody(t, mux, "/console/settings?s=experience"))
-	for _, name := range []string{"Now", "System", "Privacy", "Interactions", "Context"} {
+	for _, name := range []string{"Now", "Interactions"} {
 		sc, ok := screenByID(strings.ToLower(name))
 		require.True(t, ok, name)
 		require.Regexp(t, `<div data-level-adds="`+name+`"><dt[^>]*>`+name+`</dt><dd[^>]*>`+regexp.QuoteMeta(brief(sc.Purpose))+`</dd></div>`, page)
 	}
 	for _, sec := range settingsSections {
-		if sec.Min > levelBasic {
+		if sec.Min > levelBasic && !deploymentSection(sec.ID) {
 			require.Contains(t, page, sec.Label+"</dt><dd style=\"margin:0\">"+sec.Blurb+"</dd>")
 		}
 	}
@@ -411,9 +411,6 @@ func TestHelpLevels_NoUnlabeledLinkIntoAHiddenScreen(t *testing.T) {
 					pages = append(pages, href)
 				}
 				above := aboveLevel(href, lvl)
-				if sc, ok := screenForPath(knownScreens(), strings.SplitN(href, "?", 2)[0]); ok && sc.ID == "families" && lvl < familiesCoreScreen.Min {
-					above = familiesCoreScreen.Min.Label()
-				}
 				if words := m[4] + m[1] + m[3]; above != "" && !strings.Contains(words, above) {
 					t.Errorf("%s at %s links %s, which is hidden there, without its level: %.200s", page, name, href, words)
 				}

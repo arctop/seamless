@@ -1,9 +1,14 @@
-{{define "styles"}}<link rel="stylesheet" href="{{static "screen-system.css"}}">{{end}}
+{{define "styles"}}{{template "settings-frame-styles"}}<link rel="stylesheet" href="{{static "screen-system.css"}}">{{end}}
 {{define "content"}}
+<div class="settings-page" data-section="system">
+  {{template "settings-bar"}}
+  <div class="settings-layout">
+    {{template "settings-nav" $}}
+    <div class="settings-body">
 {{with .Data}}
 <div class="sys-page">
   <header class="mv2-bar sys-bar">
-    <h1>{{icon "orbit"}}System</h1>{{about "system"}}
+    <h2>{{icon "orbit"}}System</h2>{{about "system"}}
     <div class="sys-tally" role="group" aria-label="Show parts by state">
       <button type="button" data-tally="on" aria-pressed="false"><span class="sys-sw on"></span><strong>{{index .Tally "on"}}</strong> running</button>
       <button type="button" data-tally="idle" aria-pressed="false"><span class="sys-sw idle"></span><strong>{{index .Tally "idle"}}</strong> quiet</button>
@@ -61,7 +66,11 @@
   </div>
 </div>
 {{end}}
+    </div>
+  </div>
+</div>
 {{end}}
 {{define "scripts"}}
+{{template "settings-frame-scripts"}}
 <script src="{{static "page-system.js"}}"></script>
 {{end}}

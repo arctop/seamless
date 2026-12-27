@@ -6,8 +6,13 @@ package console
 // the screen registry gives screens. A section above the level keeps working by
 // URL under the banner (hidden, not locked), leaves the sub-nav, and leaves the
 // palette's Jump to. The registry order is the sub-nav order at every level.
+//
+// System, Privacy, Families, Devices and Approvers were screens of their own
+// (plan:console-next S8). Each keeps its page, its routes and its level: what
+// changed is the frame around it (settings_frame.go).
 
 import (
+	"context"
 	"fmt"
 	"net/url"
 	"slices"
@@ -39,9 +44,20 @@ type settingsSection struct {
 	// Anchor is the element id the section's content carries -- the fragment
 	// its POST redirects land on and the legacy #hash a bookmark may still use.
 	Anchor string
+	// Path is the address of a section that was a screen of its own
+	// (settings_frame.go): the address opens the section, answers JSON as the
+	// screen did, and holds the section's own pages (a family's). "" for a
+	// section that is drawn by the settings page.
+	Path string
+	// Key is that screen's g-chord, which opens the section.
+	Key string
+	// Purpose and Words are that screen's, for the (i) and for Help.
+	Purpose string
+	Words   []string
 }
 
 // settingsSections is the ordered registry: the sub-nav order at every level.
+// Which of them a console has is one rule, offeredSections (settings_frame.go).
 var settingsSections = []settingsSection{
 	{ID: "experience", Label: "Experience", Icon: "sliders", Min: levelBasic, Anchor: "experience",
 		Doc: "reference/console#experience", Blurb: "How much of the console you see, and how it looks"},
@@ -55,6 +71,31 @@ var settingsSections = []settingsSection{
 		Doc: "reference/console#backups", Blurb: "Automatic backups, the folder they go to, and restoring one"},
 	{ID: "gardener", Label: "Gardener", Icon: "sprout", Min: levelBasic, Anchor: "settings-gardener",
 		Doc: "reference/console#settings-gardener", Blurb: "Who may apply what the gardener suggests, and what applies by itself"},
+	// Locking a project, at every level (settings_locked.go): what a lock
+	// needs before the owner starts, the projects ready for one and the ones
+	// that have it. Privacy says where every fence stands, from Standard.
+	{ID: lockedSection, Label: "Locked projects", Icon: "lock", Min: levelBasic, Anchor: "locked-projects",
+		Doc: "reference/console#locked-projects", Blurb: "Lock a project, so even its own agents ask you first"},
+	{ID: "devices", Label: "Devices", Icon: "link", Min: levelBasic, Path: devicesPath, Key: "c",
+		Doc: "reference/console#devices", Blurb: "The other computers that use this server, and how to pair one",
+		Purpose: "The other computers that use this server, each with a credential of its own. A device pairs once, with a one-time code you get here, and revoking it ends its credential at once.",
+		Words:   []string{"Pairing", "Server", "Client", "Relay"}},
+	{ID: "approvers", Label: "Approvers", Icon: "key-round", Min: levelBasic, Path: "/console/approvers", Key: "k",
+		Doc: "reference/console#approvers", Blurb: "The passkeys and Touch ID keys that prove it is you",
+		Purpose: "The passkeys and Touch ID keys that approve an agent's access to a locked project. A passkey also unlocks a project in this browser and changes a lock; a Touch ID key only approves agents' requests.",
+		Words:   []string{"Approver", "locked project"}},
+	{ID: "system", Label: "System", Icon: "orbit", Min: levelStandard, Path: "/console/system", Key: "y",
+		Doc: "reference/console#system", Blurb: "Every part of Seamless on this server, and whether it runs",
+		Purpose: "Every part of Seamless on this server: whether it runs, and what it did in the last day. Open a part for the rest, and for how to turn on what is off.",
+		Words:   []string{"Server", "Gardener", "Recall"}},
+	{ID: "privacy", Label: "Privacy", Icon: "shield", Min: levelStandard, Path: "/console/privacy", Key: "v",
+		Doc: "reference/console#privacy", Blurb: "What your agents can reach, and where each project's knowledge may go",
+		Purpose: "What your agents can reach on this server, and what one could do if it were compromised. Then where each project's knowledge may go, and which fence or lock fits it.",
+		Words:   []string{"Isolation", "Confidential", "Sealed", "locked project", "Restricted local account"}},
+	{ID: "families", Label: "Families", Icon: "folder-tree", Min: levelStandard, Path: familiesPath, Key: "z",
+		Doc: "reference/console#family-fences", Blurb: "Projects grouped because they work together, and the fences around them",
+		Purpose: "Projects grouped because they work together: their agents see each other's recent findings in their briefings. A fence isolates a family as one unit, and every change to it shows its preview first.",
+		Words:   []string{"Family", "Isolation", "Confidential", "Sealed"}},
 	{ID: "briefing", Label: "Briefing", Icon: "brain", Min: levelStandard, Anchor: "briefing-recipe",
 		Doc: "reference/console#briefing", Blurb: "What every new agent session starts with"},
 	{ID: "workspaces", Label: "Workspaces", Icon: "folder-tree", Min: levelStandard, Anchor: "workspace-registry",
@@ -65,15 +106,6 @@ var settingsSections = []settingsSection{
 
 // defaultSettingsSection is the section an unqualified /console/settings opens.
 const defaultSettingsSection = "experience"
-
-// settingsSectionIDs lists the valid ?s= values, in registry order.
-func settingsSectionIDs() []string {
-	out := make([]string, 0, len(settingsSections))
-	for _, sec := range settingsSections {
-		out = append(out, sec.ID)
-	}
-	return out
-}
 
 // settingsSectionByID returns the section for id; found is false for an
 // unknown id.
@@ -87,9 +119,9 @@ func settingsSectionByID(id string) (settingsSection, bool) {
 }
 
 // settingsSectionParam reads ?s=. Absent means the default section; present
-// more than once, or naming no section, is an error naming the valid values --
-// never a silent fallback to the default.
-func settingsSectionParam(q url.Values) (settingsSection, error) {
+// more than once, or naming no section, is an error naming the values this
+// console has -- never a silent fallback to the default.
+func (s *Service) settingsSectionParam(q url.Values) (settingsSection, error) {
 	values, present := q["s"]
 	if !present {
 		sec, _ := settingsSectionByID(defaultSettingsSection)
@@ -100,8 +132,13 @@ func settingsSectionParam(q url.Values) (settingsSection, error) {
 	}
 	sec, ok := settingsSectionByID(values[0])
 	if !ok {
-		return settingsSection{}, fmt.Errorf("invalid s %q: valid values are %s",
-			values[0], strings.Join(settingsSectionIDs(), ", "))
+		var ids []string
+		for _, sec := range settingsSections {
+			if s.hasSection(sec.ID) {
+				ids = append(ids, sec.ID)
+			}
+		}
+		return settingsSection{}, fmt.Errorf("invalid s %q: valid values are %s", values[0], strings.Join(ids, ", "))
 	}
 	return sec, nil
 }
@@ -130,6 +167,10 @@ type settingsNavEntry struct {
 	// Rule draws a divider above the row: the first section above Basic,
 	// after the Basic ones.
 	Rule bool
+	// InPlace says the link loads in place: this page and the section are one
+	// template, with one set of scripts and stylesheets. A section that was a
+	// screen has its own, so its link loads the page.
+	InPlace bool
 }
 
 // Name is the row's accessible name: the label and the state, "Updates, up
@@ -154,30 +195,29 @@ func (e settingsNavEntry) Title() string {
 	return e.Blurb
 }
 
-// settingsSubnav lists the sections the level offers, plus the active one when
-// it was reached by URL from above the level -- in its usual place, so the
-// sub-nav never hides where the owner is standing. states gives each row its
-// chip (settingsSectionStates); a section with none draws no chip.
-func settingsSubnav(lvl level, active string, states map[string]sectionState) []settingsNavEntry {
+// settingsSubnav lists the sections offered (Service.offeredSections), plus
+// the active one when it was reached by URL from above the level -- in its
+// usual place, so the sub-nav never hides where the owner is standing. states
+// gives each row its chip (settingsSectionStates); a section with none draws
+// no chip.
+func settingsSubnav(offered []settingsSection, active settingsSection, states map[string]sectionState) []settingsNavEntry {
 	out := make([]settingsNavEntry, 0, len(settingsSections))
-	for _, sec := range settingsSections {
-		if lvl >= sec.Min || sec.ID == active {
-			e := settingsNavEntry{settingsSection: sec, Active: sec.ID == active}
-			if st, ok := states[sec.ID]; ok {
-				e.State = &st
-			}
-			e.Rule = sec.Min > levelBasic && len(out) > 0 && out[len(out)-1].Min == levelBasic
-			out = append(out, e)
+	for _, known := range settingsSections {
+		i := slices.IndexFunc(offered, func(sec settingsSection) bool { return sec.ID == known.ID })
+		sec := active
+		if i >= 0 {
+			sec = offered[i]
+		} else if known.ID != active.ID {
+			continue
 		}
+		e := settingsNavEntry{settingsSection: sec, Active: sec.ID == active.ID, InPlace: sec.Path == "" && active.Path == ""}
+		if st, ok := states[sec.ID]; ok {
+			e.State = &st
+		}
+		e.Rule = sec.Min > levelBasic && len(out) > 0 && out[len(out)-1].Min == levelBasic
+		out = append(out, e)
 	}
 	return out
-}
-
-// visibleSettingsSections lists the sections the level offers, in order.
-func visibleSettingsSections(lvl level) []settingsSection {
-	return slices.DeleteFunc(slices.Clone(settingsSections), func(sec settingsSection) bool {
-		return lvl < sec.Min
-	})
 }
 
 // sectionBanner is the level banner for a section above the level. It is the
@@ -204,19 +244,30 @@ var sectionNotRunning = sectionState{Word: "Not running", Tone: "quiet"}
 // settingsSectionStates is every section's chip, by section id, whatever the
 // level: the JSON answer carries them all (sectionStatus), and the sub-nav
 // draws the rows the level offers. Experience's is the level in force, so it
-// is the one chip that differs by level, like the level fields themselves.
-func (s *Service) settingsSectionStates(d *settingsData, lvl level, now time.Time) map[string]sectionState {
+// is the one chip that differs by level, like the level fields themselves. A
+// section this console does not have (hasSection) has none.
+func (s *Service) settingsSectionStates(ctx context.Context, d *settingsData, lvl level, now time.Time) map[string]sectionState {
 	short, full := s.shortVersion()
 	out := map[string]sectionState{
-		"experience": {Word: lvl.Label(), Tone: "quiet"},
-		"features":   featuresState(d.Features),
-		"setup":      setupState(short, full, d.Embeddings),
-		"updates":    sectionNotRunning,
-		"backups":    sectionNotRunning,
-		"briefing":   briefingState(d.Briefing),
-		"gardener":   gardenerState(d.Gardener, d.GardenerSwitches.gardenerSwitches),
-		"workspaces": {Word: plural(len(d.Projects), "project", "projects"), Tone: "quiet"},
-		"engine":     engineState(d.Embeddings),
+		"experience":  {Word: lvl.Label(), Tone: "quiet"},
+		"features":    featuresState(d.Features),
+		"setup":       setupState(short, full, d.Embeddings),
+		"updates":     sectionNotRunning,
+		"backups":     sectionNotRunning,
+		"briefing":    briefingState(d.Briefing),
+		"gardener":    gardenerState(d.Gardener, d.GardenerSwitches.gardenerSwitches),
+		"workspaces":  {Word: plural(len(d.Projects), "project", "projects"), Tone: "quiet"},
+		"engine":      engineState(d.Embeddings),
+		"system":      systemState(s.partsInTrouble(ctx, now)),
+		"privacy":     privacyState(s.fencedProjects(d.Projects)),
+		"families":    s.familiesState(ctx, len(d.Families)),
+		lockedSection: s.lockedState(),
+	}
+	if s.hasSection("devices") {
+		out["devices"] = s.devicesState(ctx, now)
+	}
+	if s.hasSection("approvers") {
+		out["approvers"] = s.approversState(ctx)
 	}
 	if s.cfg.Updates != nil {
 		out["updates"] = updatesState(s.cfg.Updates.Status(), now)

@@ -88,7 +88,7 @@ func TestSwPrivacyLinksTheLockPages(t *testing.T) {
 		require.Equal(t, "/console/projects/"+p.Slug, p.Href, "the fence cards still open the project")
 	}
 
-	page := getHTMLBody(t, mux, "/console/privacy")
+	page := getHTMLBody(t, mux, "/console/settings?s=privacy")
 	require.Contains(t, page, `id="pv-fence-locked"`)
 	require.Contains(t, page, `<p class="pv-lbl">Lock one on its page</p>`)
 	require.Contains(t, page, `<a class="pv-proj" href="/console/lock/client-work">client-work</a>`)
@@ -100,16 +100,19 @@ func TestSwPrivacyLinksTheLockPages(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, store.SetProjectIsolation(ctx, db2, "client-work", core.IsolationConfidential))
 	require.Empty(t, privacyJSON(t, mux2).Fence(fenceLocked).Lockable)
-	off := getHTMLBody(t, mux2, "/console/privacy")
+	off := getHTMLBody(t, mux2, "/console/settings?s=privacy")
 	require.Contains(t, off, `id="pv-fence-locked"`)
 	require.NotContains(t, off, "data-pv-lockable")
 	require.NotContains(t, off, "/console/lock/")
 }
 
-// The palette offers "Lock a project", to Privacy's Locked card, at every
-// level, and names Privacy's level where the sidebar does not show Privacy.
+// The palette offers "Lock a project" at every level: the section that says
+// what a lock needs is one of Basic's.
 func TestSwPaletteOffersLockAProject(t *testing.T) {
 	js := string(searchJS)
-	require.Contains(t, js, `if (privacy || document.querySelector('nav.nav a[href="/console/privacy"]')) {`)
-	require.Contains(t, js, `out.push({ title: 'Lock a project', meta: privacy ? 'on ' + privacy.title + ', ' + privacy.where : '', href: '/console/privacy#pv-fence-locked' });`)
+	require.Contains(t, js, `out.push({ title: 'Lock a project', href: '/console/settings?s=locked' });`)
+	sec, ok := settingsSectionByID(lockedSection)
+	require.True(t, ok)
+	require.Equal(t, "/console/settings?s=locked", sec.Href())
+	require.Equal(t, levelBasic, sec.Min)
 }

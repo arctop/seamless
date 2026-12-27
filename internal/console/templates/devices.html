@@ -1,8 +1,14 @@
+{{define "styles"}}{{template "settings-frame-styles"}}{{end}}
 {{define "content"}}
+<div class="settings-page" data-section="devices">
+  {{template "settings-bar"}}
+  <div class="settings-layout">
+    {{template "settings-nav" $}}
+    <div class="settings-body">
 {{with .Data}}
 <div class="access-page" data-devices>
 <header class="mv2-bar">
-  <h1>{{icon "link"}}Devices</h1>{{about "devices"}}
+  <h2>{{icon "link"}}Devices</h2>{{about "devices"}}
   <span class="mv2-count" aria-label="{{len .Paired}} paired"><strong>{{len .Paired}}</strong>paired</span>
 </header>
 
@@ -138,9 +144,13 @@
 {{end}}
 </div>
 {{end}}
+    </div>
+  </div>
+</div>
 {{end}}
 
 {{define "scripts"}}
+{{template "settings-frame-scripts"}}
 <script src="{{static "passkey.js"}}"></script>
 <script src="{{static "page-devices.js"}}"></script>
 {{end}}

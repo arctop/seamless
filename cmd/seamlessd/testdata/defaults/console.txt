@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="seamless-build" content="<hash:8>">
-<meta name="seamless-swap" content="/console/ /console/inbox/* /console/now /console/plans /console/plans/* /console/tasks /console/tasks/* /console/projects /console/projects/* /console/sessions /console/sessions/* /console/gardener /console/gardener/*" data-scripts="inbox.js page-gardener.js page-now-arcade.js page-now.js page-plan-steps.js page-projectdetail.js page-projects.js page-proposals.js page-session.js passkey.js">
+<meta name="seamless-swap" content="/console/ /console/inbox/* /console/now /console/plans /console/plans/* /console/tasks /console/tasks/* /console/projects /console/projects/* /console/sessions /console/sessions/* /console/gardener /console/gardener/*" data-scripts="inbox.js page-gardener.js page-now-arcade.js page-now.js page-plan-steps.js page-projectdetail.js page-projects.js page-proposals.js page-session.js page-settings-frame.js passkey.js">
 <meta name="seamless-page" content="inbox">
 <title>Home &middot; Seamless</title>
 <link rel="icon" type="image/svg+xml" href="/console/static/favicon.svg?v=<hash:9>">
@@ -65,10 +65,10 @@
         </div>
       </div>
       <div class="nav-pinned">
-        <a href="/console/settings?s=experience" data-more data-tip="11 more screens" title="Not shown at Basic: 8 screens and 3 Settings sections. See what each one is for" style="color:var(--muted)"><svg class="ico ico-eye-off" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#eye-off"/></svg><span class="nav-label">11 more screens</span></a>
+        <a href="/console/settings?s=experience" data-more data-tip="9 more screens" title="Not shown at Basic: 3 screens and 6 Settings sections. See what each one is for" style="color:var(--muted)"><svg class="ico ico-eye-off" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#eye-off"/></svg><span class="nav-label">9 more screens</span></a>
       </div>
       
-      <div class="nav-jumps" hidden><a href="/console/search" data-jump="Search" data-hint="Everything the console can link to, in one query, with every filter and sort" tabindex="-1"><svg class="ico ico-search" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#search"/></svg></a><a href="/console/settings?s=experience" data-jump="Settings › Experience" data-hint="How much of the console you see, and how it looks" tabindex="-1"><svg class="ico ico-sliders" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#sliders"/></svg></a><a href="/console/settings?s=features" data-jump="Settings › Features" data-hint="Optional features, for the console and agents alike" tabindex="-1"><svg class="ico ico-toggle-right" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#toggle-right"/></svg></a><a href="/console/settings?s=setup" data-jump="Settings › Your setup" data-hint="Version, files, and what is connected" tabindex="-1"><svg class="ico ico-server" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#server"/></svg></a><a href="/console/settings?s=updates" data-jump="Settings › Updates" data-hint="New releases, and whether this install checks for and installs them" tabindex="-1"><svg class="ico ico-refresh-cw" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#refresh-cw"/></svg></a><a href="/console/settings?s=backups" data-jump="Settings › Backups" data-hint="Automatic backups, the folder they go to, and restoring one" tabindex="-1"><svg class="ico ico-archive" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#archive"/></svg></a><a href="/console/settings?s=gardener" data-jump="Settings › Gardener" data-hint="Who may apply what the gardener suggests, and what applies by itself" tabindex="-1"><svg class="ico ico-sprout" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#sprout"/></svg></a></div>
+      <div class="nav-jumps" hidden><a href="/console/search" data-jump="Search" data-hint="Everything the console can link to, in one query, with every filter and sort" tabindex="-1"><svg class="ico ico-search" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#search"/></svg></a><a href="/console/settings?s=experience" data-jump="Settings › Experience" data-hint="How much of the console you see, and how it looks" tabindex="-1"><svg class="ico ico-sliders" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#sliders"/></svg></a><a href="/console/settings?s=features" data-jump="Settings › Features" data-hint="Optional features, for the console and agents alike" tabindex="-1"><svg class="ico ico-toggle-right" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#toggle-right"/></svg></a><a href="/console/settings?s=setup" data-jump="Settings › Your setup" data-hint="Version, files, and what is connected" tabindex="-1"><svg class="ico ico-server" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#server"/></svg></a><a href="/console/settings?s=updates" data-jump="Settings › Updates" data-hint="New releases, and whether this install checks for and installs them" tabindex="-1"><svg class="ico ico-refresh-cw" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#refresh-cw"/></svg></a><a href="/console/settings?s=backups" data-jump="Settings › Backups" data-hint="Automatic backups, the folder they go to, and restoring one" tabindex="-1"><svg class="ico ico-archive" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#archive"/></svg></a><a href="/console/settings?s=gardener" data-jump="Settings › Gardener" data-hint="Who may apply what the gardener suggests, and what applies by itself" tabindex="-1"><svg class="ico ico-sprout" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#sprout"/></svg></a><a href="/console/settings?s=locked" data-jump="Settings › Locked projects" data-hint="Lock a project, so even its own agents ask you first" tabindex="-1"><svg class="ico ico-lock" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#lock"/></svg></a></div>
     </nav>
     <div class="side-foot">
       <div class="account">
@@ -241,7 +241,7 @@
           
         </div>
         <details class="first-run-features" id="first-run-features">
-          <summary><svg class="ico ico-chevron-down" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#chevron-down"/></svg><span>Optional features, 1 of 4 on</span></summary>
+          <summary><svg class="ico ico-chevron-down" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#chevron-down"/></svg><span>Optional features, 1 of 8 on</span></summary>
           <p>They change what your agents can do, so they are not part of a level. Tick what you want, then press a level.</p>
           <ul id="first-run-features-1000000x" data-live-skip>
             <li class="first-run-feature"><strong>Research labs &amp; trials:</strong> Experiments with expected and actual results, shared across agents. <em>On.</em></li>
@@ -2356,50 +2356,59 @@
 
 <div class="settings-page" data-settings data-section="experience">
   <header class="mv2-bar">
-    <h1><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg>Settings</h1><details class="page-about"><summary aria-label="About this page" title="About this page"><svg class="ico ico-info" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#info"/></svg></summary><p class="page-about-pop" role="note">How much of the console you see, what is switched on, and how this installation is set up. The higher levels add what agents are briefed with and how the knowledge engine runs. <a href="/console/help/reference/console?s=settings" aria-label="Read more about Settings">Read more</a></p></details>
+    <h1><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg>Settings</h1><details class="page-about"><summary aria-label="About this page" title="About this page"><svg class="ico ico-info" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#info"/></svg></summary><p class="page-about-pop" role="note">How much of the console you see, what is switched on, and how this installation is set up. The higher levels add the server&#39;s parts, privacy, what agents are briefed with and the knowledge engine. <a href="/console/help/reference/console?s=settings" aria-label="Read more about Settings">Read more</a></p></details>
   </header>
 
   <div class="settings-layout">
     
-    <nav class="settings-subnav" aria-label="Settings sections" data-seam-query>
+    <nav class="settings-subnav" aria-label="Settings sections">
       
-      <a href="/console/settings?s=experience" data-section-link="experience" class="active" aria-current="page" title="How much of the console you see, and how it looks" aria-label="Experience, basic">
+      <a href="/console/settings?s=experience" data-section-link="experience" class="active" aria-current="page" data-seam-query title="How much of the console you see, and how it looks" aria-label="Experience, basic">
         <span class="settings-subnav-ico"><svg class="ico ico-sliders" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#sliders"/></svg></span>
         <span class="settings-subnav-label">Experience</span>
         <span class="badge compact quiet settings-subnav-state" data-section-state>Basic</span>
       </a>
       
-      <a href="/console/settings?s=features" data-section-link="features" class="" title="Optional features, for the console and agents alike" aria-label="Features, 1 of 4 on">
+      <a href="/console/settings?s=features" data-section-link="features" class="" data-seam-query title="Optional features, for the console and agents alike" aria-label="Features, 1 of 8 on">
         <span class="settings-subnav-ico"><svg class="ico ico-toggle-right" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#toggle-right"/></svg></span>
         <span class="settings-subnav-label">Features</span>
-        <span class="badge compact accent settings-subnav-state" data-section-state>1 of 4 on</span>
+        <span class="badge compact accent settings-subnav-state" data-section-state>1 of 8 on</span>
       </a>
       
-      <a href="/console/settings?s=setup" data-section-link="setup" class="" title="Version, files, and what is connected. Version 0.0.0-dg." aria-label="Your setup, dev build">
+      <a href="/console/settings?s=setup" data-section-link="setup" class="" data-seam-query title="Version, files, and what is connected. Version 0.0.0-dg." aria-label="Your setup, dev build">
         <span class="settings-subnav-ico"><svg class="ico ico-server" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#server"/></svg></span>
         <span class="settings-subnav-label">Your setup</span>
         <span class="badge compact quiet settings-subnav-state" data-section-state>Dev build</span>
       </a>
       
-      <a href="/console/settings?s=updates" data-section-link="updates" class="" title="New releases, and whether this install checks for and installs them" aria-label="Updates, not running">
+      <a href="/console/settings?s=updates" data-section-link="updates" class="" data-seam-query title="New releases, and whether this install checks for and installs them" aria-label="Updates, not running">
         <span class="settings-subnav-ico"><svg class="ico ico-refresh-cw" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#refresh-cw"/></svg></span>
         <span class="settings-subnav-label">Updates</span>
         <span class="badge compact quiet settings-subnav-state" data-section-state>Not running</span>
       </a>
       
-      <a href="/console/settings?s=backups" data-section-link="backups" class="" title="Automatic backups, the folder they go to, and restoring one" aria-label="Backups, not running">
+      <a href="/console/settings?s=backups" data-section-link="backups" class="" data-seam-query title="Automatic backups, the folder they go to, and restoring one" aria-label="Backups, not running">
         <span class="settings-subnav-ico"><svg class="ico ico-archive" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#archive"/></svg></span>
         <span class="settings-subnav-label">Backups</span>
         <span class="badge compact quiet settings-subnav-state" data-section-state>Not running</span>
       </a>
       
-      <a href="/console/settings?s=gardener" data-section-link="gardener" class="" title="Who may apply what the gardener suggests, and what applies by itself" aria-label="Gardener, agents may apply">
+      <a href="/console/settings?s=gardener" data-section-link="gardener" class="" data-seam-query title="Who may apply what the gardener suggests, and what applies by itself" aria-label="Gardener, agents may apply">
         <span class="settings-subnav-ico"><svg class="ico ico-sprout" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#sprout"/></svg></span>
         <span class="settings-subnav-label">Gardener</span>
         <span class="badge compact quiet settings-subnav-state" data-section-state>Agents may apply</span>
       </a>
       
+      <a href="/console/settings?s=locked" data-section-link="locked" class="" data-seam-query title="Lock a project, so even its own agents ask you first" aria-label="Locked projects, not set up">
+        <span class="settings-subnav-ico"><svg class="ico ico-lock" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#lock"/></svg></span>
+        <span class="settings-subnav-label">Locked projects</span>
+        <span class="badge compact quiet settings-subnav-state" data-section-state>Not set up</span>
+      </a>
+      
+      
+      <p class="settings-subnav-more"><span>Standard adds System, Privacy, Families, Briefing, and Workspaces.</span> <span>Advanced adds Knowledge engine.</span> <a href="/console/settings?s=experience">Change the level</a></p>
     </nav>
+
 
     <div class="settings-body">
     
@@ -2419,7 +2428,7 @@
           <input type="hidden" name="return" value="/console/settings?s=experience">
           <header class="level-card-head"><h3>Basic</h3><span class="badge ok">In use</span></header>
           <p class="level-card-line">Just the essentials: the work you follow and what your agents remember.</p>
-          <div class="level-card-items"><span class="level-card-lead" id="level-lead-basic">Shows</span><ul aria-labelledby="level-lead-basic"><li title="Everything that waits on you, one item a row: read what it asks, then decide it here">Home</li><li title="Where the work is: the live agents, plans and tasks of each project, and what needs you">Projects</li><li title="Every project&#39;s plans, one card each, grouped by the state the plan is in">Plans</li><li title="The backlog: what waits on you first, then every project&#39;s tasks by state">Tasks</li><li title="Every agent session: the ones running, and what each finished one found and left behind">Sessions</li><li title="What agents reported going wrong, what each report cost, and what to change so it stops">Mishaps</li><li title="What agents carry from one session to the next: constraints, decisions, runbooks and context">Memories</li><li title="Long-form work kept for later: research, meeting context, plans and other artifacts">Notes</li><li title="Whether stored knowledge reaches your agents: every active memory as a star, placed by when it last reached one">Knowledge sky</li><li title="What is wrong with the stored knowledge, cause by cause, then the gardener&#39;s proposals grouped by why each was raised">Review</li><li title="Everything the console can link to, in one query, with every filter and sort">Search</li><li title="How much of the console you see, what is switched on, and how this installation is set up">Settings</li><li class="level-card-section" title="How much of the console you see, and how it looks"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Experience</li><li class="level-card-section" title="Optional features, for the console and agents alike"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Features</li><li class="level-card-section" title="Version, files, and what is connected"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Your setup</li><li class="level-card-section" title="New releases, and whether this install checks for and installs them"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Updates</li><li class="level-card-section" title="Automatic backups, the folder they go to, and restoring one"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Backups</li><li class="level-card-section" title="Who may apply what the gardener suggests, and what applies by itself"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Gardener</li></ul></div>
+          <div class="level-card-items"><span class="level-card-lead" id="level-lead-basic">Shows</span><ul aria-labelledby="level-lead-basic"><li title="Everything that waits on you, one item a row: read what it asks, then decide it here">Home</li><li title="Where the work is: the live agents, plans and tasks of each project, and what needs you">Projects</li><li title="Every project&#39;s plans, one card each, grouped by the state the plan is in">Plans</li><li title="The backlog: what waits on you first, then every project&#39;s tasks by state">Tasks</li><li title="Every agent session: the ones running, and what each finished one found and left behind">Sessions</li><li title="What agents reported going wrong, what each report cost, and what to change so it stops">Mishaps</li><li title="What agents carry from one session to the next: constraints, decisions, runbooks and context">Memories</li><li title="Long-form work kept for later: research, meeting context, plans and other artifacts">Notes</li><li title="Whether stored knowledge reaches your agents: every active memory as a star, placed by when it last reached one">Knowledge sky</li><li title="What is wrong with the stored knowledge, cause by cause, then the gardener&#39;s proposals grouped by why each was raised">Review</li><li title="Everything the console can link to, in one query, with every filter and sort">Search</li><li title="How much of the console you see, what is switched on, and how this installation is set up">Settings</li><li class="level-card-section" title="How much of the console you see, and how it looks"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Experience</li><li class="level-card-section" title="Optional features, for the console and agents alike"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Features</li><li class="level-card-section" title="Version, files, and what is connected"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Your setup</li><li class="level-card-section" title="New releases, and whether this install checks for and installs them"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Updates</li><li class="level-card-section" title="Automatic backups, the folder they go to, and restoring one"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Backups</li><li class="level-card-section" title="Who may apply what the gardener suggests, and what applies by itself"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Gardener</li><li class="level-card-section" title="Lock a project, so even its own agents ask you first"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Locked projects</li></ul></div>
           
         </form>
         
@@ -2428,7 +2437,7 @@
           <input type="hidden" name="return" value="/console/settings?s=experience">
           <header class="level-card-head"><h3>Standard</h3></header>
           <p class="level-card-line">Watch your agents live, curate knowledge and look after the server.</p>
-          <div class="level-card-items"><span class="level-card-lead" id="level-lead-standard">Adds</span><dl style="display:grid;gap:9px;margin:0 0 10px;line-height:1.45"><div data-level-adds="Now"><dt style="color:var(--ink);font-weight:600">Now</dt><dd style="margin:0">Every live agent across every project, with the claims it holds</dd></div><div data-level-adds="Labs"><dt style="color:var(--ink);font-weight:600">Labs</dt><dd style="margin:0">Lines of investigation, each with its outcomes and experiments in one place</dd></div><div data-level-adds="Trials"><dt style="color:var(--ink);font-weight:600">Trials</dt><dd style="margin:0">Experiments on record: what was expected, what happened, and the numbers</dd></div><div data-level-adds="System"><dt style="color:var(--ink);font-weight:600">System</dt><dd style="margin:0">Every part of Seamless on this server: whether it runs, and what it did in the last day</dd></div><div data-level-adds="Privacy"><dt style="color:var(--ink);font-weight:600">Privacy</dt><dd style="margin:0">What your agents can reach on this server, and what one could do if it were compromised</dd></div><div data-level-adds="Families"><dt style="color:var(--ink);font-weight:600">Families</dt><dd style="margin:0">Projects grouped because they work together: their agents see each other&#39;s recent findings in their briefings</dd></div><div data-level-adds="Briefing"><dt style="color:var(--ink);font-weight:600">Settings &rsaquo; Briefing</dt><dd style="margin:0">What every new agent session starts with</dd></div><div data-level-adds="Workspaces"><dt style="color:var(--ink);font-weight:600">Settings &rsaquo; Workspaces</dt><dd style="margin:0">Projects, repo routes, and families</dd></div></dl><ul aria-labelledby="level-lead-standard"><li class="level-card-more"><span class="hint"><button type="button" class="hint-btn" aria-describedby="hint-3af61726">+7 details</button><span class="hint-pop" id="hint-3af61726" role="tooltip"><span class="level-card-detail">Projects: reach, the Reach sort and the Reach window</span><span class="level-card-detail">Sessions: the Kept filter, the Sort menu, and a session&#39;s review signals</span><span class="level-card-detail">Memories: the Reach and Asked for sorts, the Never reached filter, and the asked-for score in the reader</span><span class="level-card-detail">Knowledge sky: the observation window, the vitals, and the memories that reached agents most</span><span class="level-card-detail">Review: the Hidden forever list, Retarget on a proposal, and Hide forever on a proposal</span><span class="level-card-detail">Search: the Updated window and the Sort control</span><span class="level-card-detail">Settings › Features: the source chip and the agent tool names</span></span></span></li></ul></div>
+          <div class="level-card-items"><span class="level-card-lead" id="level-lead-standard">Adds</span><dl style="display:grid;gap:9px;margin:0 0 10px;line-height:1.45"><div data-level-adds="Now"><dt style="color:var(--ink);font-weight:600">Now</dt><dd style="margin:0">Every live agent across every project, with the claims it holds</dd></div><div data-level-adds="Labs"><dt style="color:var(--ink);font-weight:600">Labs</dt><dd style="margin:0">Experiments on record, lab by lab: what was expected, what happened, and the numbers</dd></div><div data-level-adds="System"><dt style="color:var(--ink);font-weight:600">Settings &rsaquo; System</dt><dd style="margin:0">Every part of Seamless on this server, and whether it runs</dd></div><div data-level-adds="Privacy"><dt style="color:var(--ink);font-weight:600">Settings &rsaquo; Privacy</dt><dd style="margin:0">What your agents can reach, and where each project&#39;s knowledge may go</dd></div><div data-level-adds="Families"><dt style="color:var(--ink);font-weight:600">Settings &rsaquo; Families</dt><dd style="margin:0">Projects grouped because they work together, and the fences around them</dd></div><div data-level-adds="Briefing"><dt style="color:var(--ink);font-weight:600">Settings &rsaquo; Briefing</dt><dd style="margin:0">What every new agent session starts with</dd></div><div data-level-adds="Workspaces"><dt style="color:var(--ink);font-weight:600">Settings &rsaquo; Workspaces</dt><dd style="margin:0">Projects, repo routes, and families</dd></div></dl><ul aria-labelledby="level-lead-standard"><li class="level-card-more"><span class="hint"><button type="button" class="hint-btn" aria-describedby="hint-3af61726">+7 details</button><span class="hint-pop" id="hint-3af61726" role="tooltip"><span class="level-card-detail">Projects: reach, the Reach sort and the Reach window</span><span class="level-card-detail">Sessions: the Kept filter, the Sort menu, and a session&#39;s review signals</span><span class="level-card-detail">Memories: the Reach and Asked for sorts, the Never reached filter, and the asked-for score in the reader</span><span class="level-card-detail">Knowledge sky: the observation window, the vitals, and the memories that reached agents most</span><span class="level-card-detail">Review: the Hidden forever list, Retarget on a proposal, and Hide forever on a proposal</span><span class="level-card-detail">Search: the Updated window and the Sort control</span><span class="level-card-detail">Settings › Features: the source chip and the agent tool names</span></span></span></li></ul></div>
           <button class="btn small" type="submit">Use Standard</button>
         </form>
         
@@ -2437,7 +2446,7 @@
           <input type="hidden" name="return" value="/console/settings?s=experience">
           <header class="level-card-head"><h3>Advanced</h3></header>
           <p class="level-card-line">Every screen, every knob, every number.</p>
-          <div class="level-card-items"><span class="level-card-lead" id="level-lead-advanced">Adds</span><dl style="display:grid;gap:9px;margin:0 0 10px;line-height:1.45"><div data-level-adds="Interactions"><dt style="color:var(--ink);font-weight:600">Interactions</dt><dd style="margin:0">A live stream of prompts, tool calls, context reaching agents, session changes and plan activity</dd></div><div data-level-adds="Context"><dt style="color:var(--ink);font-weight:600">Context</dt><dd style="margin:0">How knowledge crosses project boundaries: global memory, shared parents, sibling families and splits</dd></div><div data-level-adds="Knowledge engine"><dt style="color:var(--ink);font-weight:600">Settings &rsaquo; Knowledge engine</dt><dd style="margin:0">Semantic index, ranking, storage, and policy</dd></div></dl><ul aria-labelledby="level-lead-advanced"><li class="level-card-more"><span class="hint"><button type="button" class="hint-btn" aria-describedby="hint-f6b25100">+4 details</button><span class="hint-pop" id="hint-f6b25100" role="tooltip"><span class="level-card-detail">Projects: the links to the Context screen</span><span class="level-card-detail">Review: Retrieval&#39;s charts, a fold under the ledger</span><span class="level-card-detail">Settings › Workspaces: each repo route&#39;s host and the repo routes with no project</span><span class="level-card-detail">Event pages: the decoded payload fields and the raw payload</span></span></span></li></ul></div>
+          <div class="level-card-items"><span class="level-card-lead" id="level-lead-advanced">Adds</span><dl style="display:grid;gap:9px;margin:0 0 10px;line-height:1.45"><div data-level-adds="Interactions"><dt style="color:var(--ink);font-weight:600">Interactions</dt><dd style="margin:0">A live stream of prompts, tool calls, context reaching agents, session changes and plan activity</dd></div><div data-level-adds="Knowledge engine"><dt style="color:var(--ink);font-weight:600">Settings &rsaquo; Knowledge engine</dt><dd style="margin:0">Semantic index, ranking, storage, and policy</dd></div></dl><ul aria-labelledby="level-lead-advanced"><li class="level-card-more"><span class="hint"><button type="button" class="hint-btn" aria-describedby="hint-ca4909dc">+4 details</button><span class="hint-pop" id="hint-ca4909dc" role="tooltip"><span class="level-card-detail">Projects: the links to how knowledge crosses projects</span><span class="level-card-detail">Review: Retrieval&#39;s charts, a fold under the ledger</span><span class="level-card-detail">Settings › Workspaces: each repo route&#39;s host and the repo routes with no project</span><span class="level-card-detail">Event pages: the decoded payload fields and the raw payload</span></span></span></li></ul></div>
           <button class="btn small" type="submit">Use Advanced</button>
         </form>
         
@@ -2504,6 +2513,7 @@
 
     
 
+    
 
     
 
@@ -2579,8 +2589,9 @@
 <script src="/console/static/panel.js?v=<hash:30>"></script>
 <script src="/console/static/page-layout.js?v=<hash:31>"></script>
 
-<script src="/console/static/passkey.js?v=<hash:38>"></script>
-<script src="/console/static/backups.js?v=<hash:39>"></script>
+<script src="/console/static/page-settings-frame.js?v=<hash:38>"></script>
+<script src="/console/static/passkey.js?v=<hash:39>"></script>
+<script src="/console/static/backups.js?v=<hash:40>"></script>
 <script src="/console/static/attention.js?v=<hash:19>"></script>
 
 </body>
@@ -2970,147 +2981,9 @@ Wave one is the staging ... </div>
   </main>
 ==== /console/search?q=example+deploy tail: the common tail ====
 ==== GET /console/trials -> 200 ====
-<title>Trials &middot; Seamless</title>
+<title>Labs &middot; Seamless</title>
 ==== /console/trials main ====
   <main class="main" id="main" tabindex="-1" data-live-quiet="tasks plans memories notes reads prompts board locks gardener mishaps screened refused hookerr">
-    
-    <div id="banner-slot">
-    
-    
-    
-    
-    
-    
-    
-    <div class="section notice level-banner" id="level-banner" role="note" data-level-banner="trials">
-      <p class="level-banner-copy"><svg class="ico ico-eye-off" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#eye-off"/></svg><span><strong>Trials</strong> is a Standard screen. You are in Basic: it works, it just is not in your sidebar.</span></p>
-      <div class="level-banner-acts">
-        <form method="post" action="/console/settings/level">
-          <input type="hidden" name="level" value="standard">
-          <input type="hidden" name="return" value="/console/trials">
-          <button class="btn small primary" type="submit">Switch to Standard</button>
-        </form>
-        <button class="btn small" type="button" data-level-banner-dismiss>Got it</button>
-      </div>
-    </div>
-    </div>
-    
-    <div id="flash-slot"></div>
-    
-
-
-
-<div class="lib-page" data-library="trials">
-<header class="mv2-bar">
-  <h1><svg class="ico ico-test-tube" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#test-tube"/></svg>Trials</h1><details class="page-about"><summary aria-label="About this page" title="About this page"><svg class="ico ico-info" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#info"/></svg></summary><p class="page-about-pop" role="note">Experiments on record: what was expected, what happened, and the numbers. Newest first, grouped by lab. <a href="/console/help/reference/console?s=trials" aria-label="Read more about Trials">Read more</a></p></details>
-  <span class="mv2-count" aria-label="1 trials">
-    <strong>1</strong>trial<small>across 1 lab</small>
-  </span>
-  
-  <button type="button" class="mv2-filter-toggle" data-filters-toggle aria-expanded="false" aria-controls="mv2-controls"><svg class="ico ico-sliders" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#sliders"/></svg><span>Filters</span></button>
-  <span class="mv2-spacer"></span>
-  <div class="mv2-controls" id="mv2-controls">
-  <div class="mv2-sort">
-    <span class="mv2-sort-label">Outcome</span>
-    <div class="seg" data-seam-query>
-      <a class="on" href="/console/trials">all</a><a class="" href="/console/trials?outcome=pass">pass</a><a class="" href="/console/trials?outcome=fail">fail</a><a class="" href="/console/trials?outcome=partial">partial</a><a class="" href="/console/trials?outcome=inconclusive">inconclusive</a>
-    </div>
-  </div>
-  </div>
-</header>
-
-
-<div class="lib-layout" data-auto-url="/console/trials/<id:19>">
-  <nav class="lib-rail" aria-label="Trials">
-    <div class="rail-overview"><span>Trial map</span><span>Lab &rarr; trial</span></div>
-    <div class="rail-scroll">
-    
-    <div class="rail-groups">
-      
-      <section class="rail-group" id="rg-lab-example-cache-lab">
-        <header class="rail-group-hd"><span class="hd-label">example-cache-lab</span> <span class="n">1</span></header>
-        <div class="rail-items">
-          
-          <a class="rail-item selected" id="ri-<id:19>" href="/console/trials/<id:19>" data-title="Flush after five minutes" data-context="Lab / example-cache-lab" aria-current="page">
-            <span class="ri-title">Flush after five minutes</span>
-            <span class="ri-meta"><span class="t-ok">pass</span> &middot; example-open-alpha &middot; 1 metric &middot; <time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
-          </a>
-          
-        </div>
-      </section>
-      
-    </div>
-    
-    </div>
-  </nav>
-  <section class="lib-reader" id="lib-reader" data-base="/console/trials" aria-live="polite" aria-label="Trial">
-    
-<article class="reader-sheet">
-  <header class="reader-head">
-    <div class="reader-eyebrow">
-      <span class="mono-id"><id:19>~8</span><button type="button" class="copy-btn" data-copy="<id:19>" aria-label="Copy" title="Copy"><svg class="ico ico-copy" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#copy"/></svg><svg class="ico ico-check" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#check"/></svg></button>
-      <span class="badge ok">pass</span>
-      <a class="kind" href="/console/labs/example-cache-lab">lab:example-cache-lab</a>
-      <a class="chip-parent" href="/console/projects/example-open-alpha"><svg class="ico ico-git-branch" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#git-branch"/></svg>example-open-alpha</a>
-    </div>
-    <h2 class="reader-title">Flush after five minutes<button type="button" class="copy-btn" data-copy="Flush after five minutes" aria-label="Copy" title="Copy"><svg class="ico ico-copy" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#copy"/></svg><svg class="ico ico-check" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#check"/></svg></button>
-      <form class="star-form" method="post" action="/console/favorites/trial/<id:19>">
-        <input type="hidden" name="favorite" value="1">
-        <input type="hidden" name="next" value="/console/trials/<id:19>">
-        <button class="star" type="submit" aria-pressed="false" title="Star this trial"><svg class="ico ico-star" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#star"/></svg></button>
-      </form>
-    </h2>
-    <div class="reader-facts">
-      <span class="fact">recorded <time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
-      <span class="fact">by <a href="/console/sessions/<id:1>"><span class="mono"><sess:1></span></a></span>
-    </div>
-  </header>
-  
-  <section class="trial-section">
-    <h3>What changed</h3>
-    <div class="prose doc"><p>flush delay 5m</p>
-</div>
-  </section>
-  
-  
-  <section class="trial-section">
-    <div class="trial-cmp">
-      <div class="trial-cell">
-        <h3>Expected</h3>
-        <div class="prose doc"><p>no stale entries</p>
-</div>
-      </div>
-      <div class="trial-cell ok">
-        <h3>Actual</h3>
-        <div class="prose doc"><p>no stale entries</p>
-</div>
-      </div>
-    </div>
-  </section>
-  
-  
-  <section class="trial-section">
-    <h3>Metrics <span class="count">1</span></h3>
-    <dl class="peek-kv">
-      <dt class="mono">stale_entries</dt><dd class="mono">0</dd>
-    </dl>
-  </section>
-  
-  
-</article>
-
-  </section>
-</div>
-
-</div>
-
-
-  </main>
-==== /console/trials tail: the common tail ====
-==== GET /console/labs -> 200 ====
-<title>Labs &middot; Seamless</title>
-==== /console/labs main ====
-  <main class="main" id="main" tabindex="-1" data-live-quiet="sessions tasks plans memories notes reads prompts stars board locks gardener mishaps screened refused hookerr">
     
     <div id="banner-slot">
     
@@ -3139,38 +3012,53 @@ Wave one is the staging ... </div>
 
 <div class="lib-page" data-library="labs">
 <header class="mv2-bar">
-  <h1><svg class="ico ico-flask-conical" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#flask-conical"/></svg>Labs</h1><details class="page-about"><summary aria-label="About this page" title="About this page"><svg class="ico ico-info" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#info"/></svg></summary><p class="page-about-pop" role="note">Lines of investigation, each with its outcomes and experiments in one place. A lab appears when its first trial is recorded. <a href="/console/help/reference/console?s=labs" aria-label="Read more about Labs">Read more</a></p></details>
+  <h1><svg class="ico ico-flask-conical" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#flask-conical"/></svg>Labs</h1><details class="page-about"><summary aria-label="About this page" title="About this page"><svg class="ico ico-info" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#info"/></svg></summary><p class="page-about-pop" role="note">Experiments on record, lab by lab: what was expected, what happened, and the numbers. A lab is one line of investigation, and appears when its first trial is recorded. <a href="/console/help/reference/console?s=labs" aria-label="Read more about Labs">Read more</a></p></details>
   <span class="mv2-count" aria-label="1 labs">
     <strong>1</strong>lab<small>1 trial recorded</small>
   </span>
+  
+  
   <button type="button" class="mv2-filter-toggle" data-filters-toggle aria-expanded="false" aria-controls="mv2-controls"><svg class="ico ico-sliders" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#sliders"/></svg><span>Filters</span></button>
   <span class="mv2-spacer"></span>
   <div class="mv2-controls" id="mv2-controls">
-  <a class="btn small" href="/console/trials"><svg class="ico ico-test-tube" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#test-tube"/></svg> Browse every trial</a>
+  <div class="mv2-sort">
+    <span class="mv2-sort-label">Outcome</span><div class="seg" data-seam-query><a class="on" href="/console/labs">all</a><a class="" href="/console/labs?outcome=pass">pass</a><a class="" href="/console/labs?outcome=fail">fail</a><a class="" href="/console/labs?outcome=partial">partial</a><a class="" href="/console/labs?outcome=inconclusive">inconclusive</a></div>
   </div>
+  </div>
+  
 </header>
 
 
 <div class="lib-layout" data-auto-url="/console/labs/example-cache-lab">
-  <nav class="lib-rail" aria-label="Labs">
-    <div class="rail-overview"><span>Research map</span><span>Most recently active first</span></div>
+  <nav class="lib-rail" aria-label="Labs and their trials">
+    <div class="rail-overview"><span>Lab &rarr; trial</span><span>Most recently active first</span></div>
     <div class="rail-scroll">
+    
     <div class="rail-groups">
-      <section class="rail-group" id="rg-labs">
-        <header class="rail-group-hd">labs <span class="n">1</span></header>
+      
+      <section class="rail-group" id="rg-lab-example-cache-lab" aria-label="Lab example-cache-lab">
         <div class="rail-items">
-          
-          <a class="rail-item selected" id="ri-lab-example-cache-lab" href="/console/labs/example-cache-lab" data-title="example-cache-lab" data-context="Most recently active" aria-current="page">
+          <a class="rail-item selected" id="ri-lab-example-cache-lab" href="/console/labs/example-cache-lab" data-title="example-cache-lab" data-context="example-cache-lab" aria-current="page">
             <span class="ri-title mono">example-cache-lab</span>
             <span class="ri-meta">1 trial &middot; <span class="t-ok">1 pass</span> &middot; <time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
           </a>
+          <div class="rail-items" style="margin-left:14px">
+          
+          <a class="rail-item" id="ri-<id:19>" href="/console/trials/<id:19>" data-title="Flush after five minutes" data-context="example-cache-lab">
+            <span class="ri-title">Flush after five minutes</span>
+            <span class="ri-meta"><span class="t-ok">pass</span> &middot; example-open-alpha &middot; 1 metric &middot; <time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
+          </a>
+          
+          </div>
           
         </div>
       </section>
+      
     </div>
+    
     </div>
   </nav>
-  <section class="lib-reader" id="lib-reader" data-base="/console/labs" aria-live="polite" aria-label="Lab">
+  <section class="lib-reader" id="lib-reader" data-base="/console/trials" aria-live="polite" aria-label="Labs">
     
 <article class="reader-sheet">
   <header class="reader-head">
@@ -3184,7 +3072,128 @@ Wave one is the staging ... </div>
       <span class="fact">1 session</span>
       <span class="fact">first <time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
       <span class="fact">last <time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
-      <span class="fact"><a href="/console/trials?lab=example-cache-lab"><svg class="ico ico-test-tube" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#test-tube"/></svg> open in Trials</a></span>
+    </div>
+    <div class="reader-facts outcome-tally">
+      <span class="badge ok">1 pass</span>
+      
+      
+      
+      
+    </div>
+  </header>
+  
+  <section class="reader-links">
+    <h3>Trials <span class="count">1</span></h3>
+    <ul class="peek-refs">
+      
+      <li><a href="/console/trials/<id:19>">Flush after five minutes</a> <span class="badge ok">pass</span> <span class="muted"><time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span></li>
+      
+    </ul>
+    
+  </section>
+  
+</article>
+
+  </section>
+</div>
+
+</div>
+
+
+  </main>
+==== /console/trials tail: the common tail ====
+==== GET /console/labs -> 200 ====
+<title>Labs &middot; Seamless</title>
+==== /console/labs main ====
+  <main class="main" id="main" tabindex="-1" data-live-quiet="tasks plans memories notes reads prompts board locks gardener mishaps screened refused hookerr">
+    
+    <div id="banner-slot">
+    
+    
+    
+    
+    
+    
+    
+    <div class="section notice level-banner" id="level-banner" role="note" data-level-banner="labs">
+      <p class="level-banner-copy"><svg class="ico ico-eye-off" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#eye-off"/></svg><span><strong>Labs</strong> is a Standard screen. You are in Basic: it works, it just is not in your sidebar.</span></p>
+      <div class="level-banner-acts">
+        <form method="post" action="/console/settings/level">
+          <input type="hidden" name="level" value="standard">
+          <input type="hidden" name="return" value="/console/labs">
+          <button class="btn small primary" type="submit">Switch to Standard</button>
+        </form>
+        <button class="btn small" type="button" data-level-banner-dismiss>Got it</button>
+      </div>
+    </div>
+    </div>
+    
+    <div id="flash-slot"></div>
+    
+
+
+<div class="lib-page" data-library="labs">
+<header class="mv2-bar">
+  <h1><svg class="ico ico-flask-conical" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#flask-conical"/></svg>Labs</h1><details class="page-about"><summary aria-label="About this page" title="About this page"><svg class="ico ico-info" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#info"/></svg></summary><p class="page-about-pop" role="note">Experiments on record, lab by lab: what was expected, what happened, and the numbers. A lab is one line of investigation, and appears when its first trial is recorded. <a href="/console/help/reference/console?s=labs" aria-label="Read more about Labs">Read more</a></p></details>
+  <span class="mv2-count" aria-label="1 labs">
+    <strong>1</strong>lab<small>1 trial recorded</small>
+  </span>
+  
+  
+  <button type="button" class="mv2-filter-toggle" data-filters-toggle aria-expanded="false" aria-controls="mv2-controls"><svg class="ico ico-sliders" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#sliders"/></svg><span>Filters</span></button>
+  <span class="mv2-spacer"></span>
+  <div class="mv2-controls" id="mv2-controls">
+  <div class="mv2-sort">
+    <span class="mv2-sort-label">Outcome</span><div class="seg" data-seam-query><a class="on" href="/console/labs">all</a><a class="" href="/console/labs?outcome=pass">pass</a><a class="" href="/console/labs?outcome=fail">fail</a><a class="" href="/console/labs?outcome=partial">partial</a><a class="" href="/console/labs?outcome=inconclusive">inconclusive</a></div>
+  </div>
+  </div>
+  
+</header>
+
+
+<div class="lib-layout" data-auto-url="/console/labs/example-cache-lab">
+  <nav class="lib-rail" aria-label="Labs and their trials">
+    <div class="rail-overview"><span>Lab &rarr; trial</span><span>Most recently active first</span></div>
+    <div class="rail-scroll">
+    
+    <div class="rail-groups">
+      
+      <section class="rail-group" id="rg-lab-example-cache-lab" aria-label="Lab example-cache-lab">
+        <div class="rail-items">
+          <a class="rail-item selected" id="ri-lab-example-cache-lab" href="/console/labs/example-cache-lab" data-title="example-cache-lab" data-context="example-cache-lab" aria-current="page">
+            <span class="ri-title mono">example-cache-lab</span>
+            <span class="ri-meta">1 trial &middot; <span class="t-ok">1 pass</span> &middot; <time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
+          </a>
+          <div class="rail-items" style="margin-left:14px">
+          
+          <a class="rail-item" id="ri-<id:19>" href="/console/trials/<id:19>" data-title="Flush after five minutes" data-context="example-cache-lab">
+            <span class="ri-title">Flush after five minutes</span>
+            <span class="ri-meta"><span class="t-ok">pass</span> &middot; example-open-alpha &middot; 1 metric &middot; <time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
+          </a>
+          
+          </div>
+          
+        </div>
+      </section>
+      
+    </div>
+    
+    </div>
+  </nav>
+  <section class="lib-reader" id="lib-reader" data-base="/console/trials" aria-live="polite" aria-label="Labs">
+    
+<article class="reader-sheet">
+  <header class="reader-head">
+    <div class="reader-eyebrow">
+      <span class="kind">lab</span>
+      <a class="chip-parent" href="/console/projects/example-open-alpha"><svg class="ico ico-git-branch" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#git-branch"/></svg>example-open-alpha</a>
+    </div>
+    <h2 class="reader-title mono">example-cache-lab<button type="button" class="copy-btn" data-copy="example-cache-lab" aria-label="Copy" title="Copy"><svg class="ico ico-copy" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#copy"/></svg><svg class="ico ico-check" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#check"/></svg></button></h2>
+    <div class="reader-facts">
+      <span class="fact">1 trial</span>
+      <span class="fact">1 session</span>
+      <span class="fact">first <time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
+      <span class="fact">last <time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
     </div>
     <div class="reader-facts outcome-tally">
       <span class="badge ok">1 pass</span>
@@ -3274,7 +3283,7 @@ Wave one is the staging ... </div>
       </tbody>
     </table>
     <p class="lg-foot"><span id="lg-zero">At zero: finished, quiet, passed over and named in mishaps.</span> <span id="lg-reach">Reach: 5 of the 6 memories in projects with a session in the last 90 days have reached an agent (83%).</span></p>
-    <section class="lg-charts" id="rv-retrieval" aria-labelledby="rv-retrieval-title"><link rel="stylesheet" href="/console/static/screen-retrieval.css?v=<hash:40>">
+    <section class="lg-charts" id="rv-retrieval" aria-labelledby="rv-retrieval-title"><link rel="stylesheet" href="/console/static/screen-retrieval.css?v=<hash:41>">
 <div class="retrieval-page" data-retrieval>
   <header class="mv2-bar">
     <h2 id="rv-retrieval-title"><svg class="ico ico-brain" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#brain"/></svg>Retrieval charts</h2>
@@ -3600,7 +3609,7 @@ Wave one is the staging ... </div>
   </main>
 ==== /console/retrieval tail: the tail of /console/gardener ====
 ==== GET /console/context -> 200 ====
-<title>Context &middot; Seamless</title>
+<title>Settings · Privacy &middot; Seamless</title>
 ==== /console/context main ====
   <main class="main" id="main" tabindex="-1">
     
@@ -3612,13 +3621,13 @@ Wave one is the staging ... </div>
     
     
     
-    <div class="section notice level-banner" id="level-banner" role="note" data-level-banner="context">
-      <p class="level-banner-copy"><svg class="ico ico-eye-off" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#eye-off"/></svg><span><strong>Context</strong> is an Advanced screen. You are in Basic: it works, it just is not in your sidebar.</span></p>
+    <div class="section notice level-banner" id="level-banner" role="note" data-level-banner="settings:privacy">
+      <p class="level-banner-copy"><svg class="ico ico-eye-off" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#eye-off"/></svg><span><strong>Privacy</strong> is a Standard Settings section. You are in Basic: it works, it just is not in your Settings menu.</span></p>
       <div class="level-banner-acts">
         <form method="post" action="/console/settings/level">
-          <input type="hidden" name="level" value="advanced">
-          <input type="hidden" name="return" value="/console/context">
-          <button class="btn small primary" type="submit">Switch to Advanced</button>
+          <input type="hidden" name="level" value="standard">
+          <input type="hidden" name="return" value="/console/settings?s=privacy">
+          <button class="btn small primary" type="submit">Switch to Standard</button>
         </form>
         <button class="btn small" type="button" data-level-banner-dismiss>Got it</button>
       </div>
@@ -3627,286 +3636,410 @@ Wave one is the staging ... </div>
     
     <div id="flash-slot"></div>
     
-
-
-<div class="context-page">
+<div class="settings-page" data-section="privacy">
   <header class="mv2-bar">
-    <h1><svg class="ico ico-share-2" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#share-2"/></svg>Context</h1><details class="page-about"><summary aria-label="About this page" title="About this page"><svg class="ico ico-info" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#info"/></svg></summary><p class="page-about-pop" role="note">How knowledge crosses project boundaries: global memory, shared parents, sibling families and splits. <a href="/console/help/reference/console?s=context" aria-label="Read more about Context">Read more</a></p></details>
-    <span class="mv2-count" aria-label="Context topology summary">
-      <strong>6</strong>projects<small>0 parent links &middot; 0 families</small>
-    </span>
+    <h1><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg>Settings</h1><details class="page-about"><summary aria-label="About this page" title="About this page"><svg class="ico ico-info" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#info"/></svg></summary><p class="page-about-pop" role="note">How much of the console you see, what is switched on, and how this installation is set up. The higher levels add the server&#39;s parts, privacy, what agents are briefed with and the knowledge engine. <a href="/console/help/reference/console?s=settings" aria-label="Read more about Settings">Read more</a></p></details>
+  </header>
+  <div class="settings-layout">
     
-    <button type="button" class="mv2-filter-toggle" data-filters-toggle aria-expanded="false" aria-controls="mv2-controls"><svg class="ico ico-sliders" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#sliders"/></svg><span>Filters</span></button>
-    <span class="mv2-spacer"></span>
-    <div class="mv2-controls" id="mv2-controls">
-    <div class="mv2-sort">
-      <span class="mv2-sort-label">View</span>
-      <div class="seg" data-seam-query><a class="on" href="/console/context">All projects</a></div>
+    <nav class="settings-subnav" aria-label="Settings sections">
+      
+      <a href="/console/settings?s=experience" data-section-link="experience" class="" title="How much of the console you see, and how it looks" aria-label="Experience, basic">
+        <span class="settings-subnav-ico"><svg class="ico ico-sliders" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#sliders"/></svg></span>
+        <span class="settings-subnav-label">Experience</span>
+        <span class="badge compact quiet settings-subnav-state" data-section-state>Basic</span>
+      </a>
+      
+      <a href="/console/settings?s=features" data-section-link="features" class="" title="Optional features, for the console and agents alike" aria-label="Features, 1 of 8 on">
+        <span class="settings-subnav-ico"><svg class="ico ico-toggle-right" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#toggle-right"/></svg></span>
+        <span class="settings-subnav-label">Features</span>
+        <span class="badge compact accent settings-subnav-state" data-section-state>1 of 8 on</span>
+      </a>
+      
+      <a href="/console/settings?s=setup" data-section-link="setup" class="" title="Version, files, and what is connected. Version 0.0.0-dg." aria-label="Your setup, dev build">
+        <span class="settings-subnav-ico"><svg class="ico ico-server" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#server"/></svg></span>
+        <span class="settings-subnav-label">Your setup</span>
+        <span class="badge compact quiet settings-subnav-state" data-section-state>Dev build</span>
+      </a>
+      
+      <a href="/console/settings?s=updates" data-section-link="updates" class="" title="New releases, and whether this install checks for and installs them" aria-label="Updates, not running">
+        <span class="settings-subnav-ico"><svg class="ico ico-refresh-cw" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#refresh-cw"/></svg></span>
+        <span class="settings-subnav-label">Updates</span>
+        <span class="badge compact quiet settings-subnav-state" data-section-state>Not running</span>
+      </a>
+      
+      <a href="/console/settings?s=backups" data-section-link="backups" class="" title="Automatic backups, the folder they go to, and restoring one" aria-label="Backups, not running">
+        <span class="settings-subnav-ico"><svg class="ico ico-archive" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#archive"/></svg></span>
+        <span class="settings-subnav-label">Backups</span>
+        <span class="badge compact quiet settings-subnav-state" data-section-state>Not running</span>
+      </a>
+      
+      <a href="/console/settings?s=gardener" data-section-link="gardener" class="" title="Who may apply what the gardener suggests, and what applies by itself" aria-label="Gardener, agents may apply">
+        <span class="settings-subnav-ico"><svg class="ico ico-sprout" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#sprout"/></svg></span>
+        <span class="settings-subnav-label">Gardener</span>
+        <span class="badge compact quiet settings-subnav-state" data-section-state>Agents may apply</span>
+      </a>
+      
+      <a href="/console/settings?s=locked" data-section-link="locked" class="" title="Lock a project, so even its own agents ask you first" aria-label="Locked projects, not set up">
+        <span class="settings-subnav-ico"><svg class="ico ico-lock" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#lock"/></svg></span>
+        <span class="settings-subnav-label">Locked projects</span>
+        <span class="badge compact quiet settings-subnav-state" data-section-state>Not set up</span>
+      </a>
+      
+      <span class="settings-subnav-rule" aria-hidden="true"></span>
+      <a href="/console/settings?s=privacy" data-section-link="privacy" class="active" aria-current="page" title="What your agents can reach, and where each project&#39;s knowledge may go" aria-label="Privacy, 2 fenced">
+        <span class="settings-subnav-ico"><svg class="ico ico-shield" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#shield"/></svg></span>
+        <span class="settings-subnav-label">Privacy</span>
+        <span class="badge compact quiet settings-subnav-state" data-section-state>2 fenced</span>
+      </a>
+      
+      
+      <p class="settings-subnav-more"><span>Standard adds System, Families, Briefing, and Workspaces.</span> <span>Advanced adds Knowledge engine.</span> <a href="/console/settings?s=experience">Change the level</a></p>
+    </nav>
+
+    <div class="settings-body">
+
+<div class="pv-page">
+  <header class="mv2-bar pv-bar">
+    <h2><svg class="ico ico-shield" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#shield"/></svg>Privacy</h2><details class="page-about"><summary aria-label="About this page" title="About this page"><svg class="ico ico-info" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#info"/></svg></summary><p class="page-about-pop" role="note">What your agents can reach on this server, and what one could do if it were compromised. Then where each project&#39;s knowledge may go, and which fence or lock fits it. <a href="/console/help/reference/console?s=privacy" aria-label="Read more about Privacy">Read more</a></p></details>
+  </header>
+
+  <section class="pv-panel pv-posture" aria-label="Your setup">
+    <div class="pv-say">
+      
+      <span class="pv-mode risk">Shared account</span>
+      <p class="pv-big">Seamless and your agents run as the same account, <span class="mono">you</span>.</p>
+      <p>Isolation keeps careful agents out of each other&rsquo;s projects. It can&rsquo;t stop an agent that opens the files: they live in <span class="mono"><data-dir></span>, and anything running as you can read them.</p>
+      
+      <div class="pv-acts">
+        <a class="btn primary" href="#pv-machine">See what an agent can reach</a>
+        <a class="btn" href="#pv-next">What to do next</a>
+      </div>
     </div>
-    
-    <form class="context-picker" method="get" action="/console/context" data-seam-query>
-      <input type="hidden" name="scope" value="project">
-      <label for="context-project">Focus project</label>
-      <select id="context-project" name="project" required>
-        <option value="" disabled selected>Choose a project&hellip;</option>
-        <option value="example-confidential">example-confidential</option><option value="example-open-alpha">example-open-alpha</option><option value="example-open-beta">example-open-beta</option><option value="example-open-delta">Example Open Delta</option><option value="example-open-gamma">example-open-gamma</option><option value="example-sealed">example-sealed</option>
-      </select>
-      <button class="btn small" type="submit">Focus</button>
-    </form>
-    
-    <div class="context-policy-link">
-      <span class="kind">file / env policy</span>
-      <a href="/console/settings?s=briefing">briefing settings &rarr;</a>
+    <ol class="pv-layers" aria-label="Protection layers">
+      
+      <li class="pv-layer on"><span class="ix" aria-hidden="true">1</span><span class="nm">Project fences</span><span class="st">2 projects</span><p class="what">Isolation stops knowledge crossing between projects through Seamless.</p></li>
+      
+      <li class="pv-layer"><span class="ix" aria-hidden="true">2</span><span class="nm">Write screening</span><span class="st">off</span><p class="what">Holds suspicious writes and quarantines files changed outside Seamless.</p></li>
+      
+      <li class="pv-layer"><span class="ix" aria-hidden="true">3</span><span class="nm">Seamless in its own account</span><span class="st">off</span><p class="what">The operating system keeps your agents out of the data folder.</p></li>
+      
+      <li class="pv-layer later"><span class="ix" aria-hidden="true">4</span><span class="nm">Locked projects</span><span class="st">Needs 3</span><p class="what">Even a project&#39;s own agents wait for your Touch ID, passkey or password.</p></li>
+      
+      <li class="pv-layer later"><span class="ix" aria-hidden="true">5</span><span class="nm">Restricted agent account</span><span class="st">Needs 3</span><p class="what">Unattended agents work as a second account that reaches only open projects.</p></li>
+      
+    </ol>
+  </section>
+
+  <section class="pv-band" id="pv-machine" aria-labelledby="pv-machine-h">
+    <div class="pv-head">
+      <p class="pv-kicker">The machine</p>
+      <h2 id="pv-machine-h">Who can reach what</h2>
+      <p>Rooms are operating-system accounts, and walls are what the system enforces. Switch the setup to compare, and turn on a compromised agent to see how far it gets.</p>
+    </div>
+    <div class="pv-panel pv-machine" data-live-skip>
+      <div class="pv-stage">
+        <div class="pv-modes">
+          <div class="pv-seg" role="group" aria-label="Setup">
+            <button type="button" data-pv-mode="shared" aria-pressed="false">Your account <span class="pv-here">Now</span></button>
+            <button type="button" data-pv-mode="dedicated" aria-pressed="false">Dedicated account</button>
+            <button type="button" data-pv-mode="restricted" aria-pressed="false">+ Restricted agents</button>
+          </div>
+          <button type="button" class="pv-switch" id="pv-breach" role="switch" aria-checked="false"><span class="tr" aria-hidden="true"></span>Compromised agent</button>
+        </div>
+        <div class="pv-plan-wrap"><svg class="pv-plan" id="pv-plan" viewBox="0 0 960 440" role="img" aria-labelledby="pv-plan-title"><title id="pv-plan-title">Accounts, files and Seamless on this server</title></svg></div>
+        <div class="pv-legend" aria-hidden="true"><span><i class="ok"></i>Normal use</span><span><i class="risk"></i>A compromised agent reaches it</span><span><i class="gate"></i>Waits for your approval</span><span><i class="wall"></i>Account wall</span></div>
+      </div>
+      <aside class="pv-reach" id="pv-reach" aria-live="polite"></aside>
+    </div>
+  </section>
+
+  <section class="pv-band" aria-labelledby="pv-flow-h">
+    <div class="pv-head">
+      <p class="pv-kicker">Your projects</p>
+      <h2 id="pv-flow-h">Where knowledge is allowed to go</h2>
+      <p>Global memories reach every open project, and agents read across open projects freely. Each fence narrows that.</p>
+    </div>
+    <div class="pv-panel pv-flow" data-live-skip>
+      <div class="pv-flow-map"><svg id="pv-flowmap" viewBox="0 0 960 520" role="img" aria-labelledby="pv-fm-title"><title id="pv-fm-title">Knowledge flow between the global scope and your projects</title></svg></div>
+      <aside class="pv-flow-side">
+        <h3>6 projects, 1 global memory</h3>
+        <p><b>4 open</b> share with each other and receive global knowledge.</p>
+        <p><b>1 confidential</b> receive global knowledge; nothing leaves them.</p>
+        <p><b>1 sealed</b> see only themselves.</p>
+        <p><b>0 locked</b> open only with your approval. Locking needs Seamless in its own account.</p>
+      </aside>
     </div>
   </section>
 
   
-
-<section class="context-rule-grid" aria-label="Effective briefing flow rules">
-  <article class="context-rule active">
-    <span class="context-rule-icon global"><svg class="ico ico-database" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#database"/></svg></span>
-    <div><span class="context-rule-label">Global memory</span><strong>1 active</strong><small>eligible in 6 known projects</small></div>
-    <span class="context-rule-state on">always on</span>
-  </article>
-  <article class="context-rule active">
-    <span class="context-rule-icon parent"><svg class="ico ico-git-branch" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#git-branch"/></svg></span>
-    <div><span class="context-rule-label">Parent memory</span><strong>0 configured</strong><small>registry-wide shared-parent links at SessionStart</small></div>
-    <span class="context-rule-state on">enabled</span>
-  </article>
-  <article class="context-rule active">
-    <span class="context-rule-icon family"><svg class="ico ico-share-2" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#share-2"/></svg></span>
-    <div><span class="context-rule-label">Sibling findings</span><strong>2 per briefing</strong><small>recent findings across configured families</small></div>
-    <span class="context-rule-state on">enabled</span>
-  </article>
-  <article class="context-rule">
-    <span class="context-rule-icon sibling"><svg class="ico ico-brain" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#brain"/></svg></span>
-    <div><span class="context-rule-label">Sibling memories</span><strong>not shared</strong><small>non-constraint, non-stage memories only</small></div>
-    <span class="context-rule-state off">disabled</span>
-  </article>
-</section>
-
-<section class="context-section" aria-labelledby="context-scopes-title">
-  <header class="context-section-head">
-    <div><span class="context-section-kicker">Briefing paths</span><h2 id="context-scopes-title">Project-by-project context flow</h2></div>
-    <span class="context-section-note">Active memories are eligibility pools; age and token-budget trims still apply.</span>
-  </header>
-  
-  <div class="context-scope-grid">
+  <section class="pv-band" id="pv-crossings" aria-labelledby="pv-cross-h">
     
-    <article class="context-scope-card">
-      <header class="context-scope-head">
-        <span class="tile "><svg class="ico ico-box" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#box"/></svg></span>
-        <div class="context-scope-identity">
-          <div class="context-scope-title"><a href="/console/projects/example-confidential?tab=context">example-confidential</a></div>
-          <span class="context-role">standalone project</span>
+    <section class="kit-sec">
+      <header class="kit-head"><h2 id="pv-cross-h"><svg class="ico ico-share-2" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#share-2"/></svg>What crosses projects</h2><p class="kit-gloss">6 projects get 1 global memory and nothing of another project. The rest is here.</p></header>
+      <p class="kit-empty"><svg class="ico ico-check" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#check"/></svg><span>Nothing does: no parent, family, standing flow or split.</span></p>
+      <p class="kit-foot"><a href="/console/settings?s=briefing">What a briefing carries across</a></p>
+    </section>
+    
+  </section>
+
+  <section class="pv-band" aria-labelledby="pv-fences-h">
+    <div class="pv-head">
+      <p class="pv-kicker">The four fences</p>
+      <h2 id="pv-fences-h">Which kind of project belongs where</h2>
+    </div>
+    <div class="pv-fences">
+      
+      <article class="pv-panel pv-fence" id="pv-fence-open" data-f="open">
+        <div class="pv-fence-art" data-live-skip><svg viewBox="0 0 260 92" data-fence-art="open" aria-hidden="true"></svg></div>
+        <div class="pv-fence-name"><h3>Open</h3><span class="count">4 projects</span></div>
+        <p class="pv-promise">Shares normally. Global knowledge flows in; family surfaces may include it.</p>
+        <p class="pv-fits">Your own apps, open source and side projects: work where shared conventions help.</p>
+        <div>
+          <p class="pv-lbl">On this server</p>
+          
+          <div class="pv-projs"><a class="pv-proj" href="/console/projects/example-open-alpha">example-open-alpha <small>3</small></a><a class="pv-proj" href="/console/projects/example-open-beta">example-open-beta <small>0</small></a><a class="pv-proj" href="/console/projects/example-open-delta">example-open-delta <small>0</small></a><a class="pv-proj" href="/console/projects/example-open-gamma">example-open-gamma <small>0</small></a></div>
+          
+          
+          
         </div>
-        <a class="context-focus-link" href="/console/context?scope=project&amp;project=example-confidential">focus <svg class="ico ico-arrow-right" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#arrow-right"/></svg></a>
-      </header>
-      
-      <div class="context-pool-strip" aria-label="Memory pools">
-        <span><small>local</small><strong>1</strong></span>
-        <span><small>global</small><strong>+1</strong></span>
-        
-      </div>
-      <div class="context-flow-columns">
-        <section class="context-flow-column">
-          <h3><svg class="ico ico-arrow-down-to-line" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#arrow-down-to-line"/></svg> Receives</h3>
+        <div class="pv-howto">
           
-          <div class="context-flow global">
-            <span class="context-flow-icon"><svg class="ico ico-database" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#database"/></svg></span>
-            <div><strong>Global memory</strong><span>1 active memory eligible in every project briefing before age and budget trims.</span></div>
-            <span class="context-flow-state">on</span>
-          </div>
-          
-        </section>
-        <section class="context-flow-column">
-          <h3><svg class="ico ico-share-2" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#share-2"/></svg> Publishes / shares</h3>
-          <div class="context-flow-empty">No outgoing context edges.</div>
-        </section>
-      </div>
-      
-    </article>
-    
-    <article class="context-scope-card">
-      <header class="context-scope-head">
-        <span class="tile "><svg class="ico ico-box" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#box"/></svg></span>
-        <div class="context-scope-identity">
-          <div class="context-scope-title"><a href="/console/projects/example-open-alpha?tab=context">example-open-alpha</a></div>
-          <span class="context-role">standalone project</span>
+          <p>New projects start open. Loosening a fenced project is immediate:</p>
+          <pre class="pv-code">seam project isolation &lt;slug&gt; open</pre>
         </div>
-        <a class="context-focus-link" href="/console/context?scope=project&amp;project=example-open-alpha">focus <svg class="ico ico-arrow-right" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#arrow-right"/></svg></a>
-      </header>
+      </article>
       
-      <div class="context-pool-strip" aria-label="Memory pools">
-        <span><small>local</small><strong>3</strong></span>
-        <span><small>global</small><strong>+1</strong></span>
-        
-      </div>
-      <div class="context-flow-columns">
-        <section class="context-flow-column">
-          <h3><svg class="ico ico-arrow-down-to-line" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#arrow-down-to-line"/></svg> Receives</h3>
+      <article class="pv-panel pv-fence" id="pv-fence-confidential" data-f="confidential">
+        <div class="pv-fence-art" data-live-skip><svg viewBox="0 0 260 92" data-fence-art="confidential" aria-hidden="true"></svg></div>
+        <div class="pv-fence-name"><h3>Confidential</h3><span class="count">1 project</span></div>
+        <p class="pv-promise">Nothing leaves. Agents in other projects never see this project&#39;s knowledge, and agents here cannot write outside it.</p>
+        <p class="pv-fits">Client work, an employer&#39;s code, private research. Its agents still get your conventions; no other project&#39;s agents see its knowledge.</p>
+        <div>
+          <p class="pv-lbl">On this server</p>
           
-          <div class="context-flow global">
-            <span class="context-flow-icon"><svg class="ico ico-database" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#database"/></svg></span>
-            <div><strong>Global memory</strong><span>1 active memory eligible in every project briefing before age and budget trims.</span></div>
-            <span class="context-flow-state">on</span>
-          </div>
+          <div class="pv-projs"><a class="pv-proj" href="/console/projects/example-confidential">example-confidential <small>1</small></a></div>
           
-        </section>
-        <section class="context-flow-column">
-          <h3><svg class="ico ico-share-2" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#share-2"/></svg> Publishes / shares</h3>
-          <div class="context-flow-empty">No outgoing context edges.</div>
-        </section>
-      </div>
-      
-    </article>
-    
-    <article class="context-scope-card">
-      <header class="context-scope-head">
-        <span class="tile "><svg class="ico ico-box" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#box"/></svg></span>
-        <div class="context-scope-identity">
-          <div class="context-scope-title"><a href="/console/projects/example-open-beta?tab=context">example-open-beta</a></div>
-          <span class="context-role">standalone project</span>
+          
+          
         </div>
-        <a class="context-focus-link" href="/console/context?scope=project&amp;project=example-open-beta">focus <svg class="ico ico-arrow-right" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#arrow-right"/></svg></a>
-      </header>
-      
-      <div class="context-pool-strip" aria-label="Memory pools">
-        <span><small>local</small><strong>0</strong></span>
-        <span><small>global</small><strong>+1</strong></span>
-        
-      </div>
-      <div class="context-flow-columns">
-        <section class="context-flow-column">
-          <h3><svg class="ico ico-arrow-down-to-line" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#arrow-down-to-line"/></svg> Receives</h3>
+        <div class="pv-howto">
           
-          <div class="context-flow global">
-            <span class="context-flow-icon"><svg class="ico ico-database" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#database"/></svg></span>
-            <div><strong>Global memory</strong><span>1 active memory eligible in every project briefing before age and budget trims.</span></div>
-            <span class="context-flow-state">on</span>
-          </div>
-          
-        </section>
-        <section class="context-flow-column">
-          <h3><svg class="ico ico-share-2" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#share-2"/></svg> Publishes / shares</h3>
-          <div class="context-flow-empty">No outgoing context edges.</div>
-        </section>
-      </div>
-      
-    </article>
-    
-    <article class="context-scope-card">
-      <header class="context-scope-head">
-        <span class="tile "><svg class="ico ico-box" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#box"/></svg></span>
-        <div class="context-scope-identity">
-          <div class="context-scope-title"><a href="/console/projects/example-open-delta?tab=context">Example Open Delta</a><span class="mono">example-open-delta</span></div>
-          <span class="context-role">standalone project</span>
+          <p>Use Isolation on the project&#39;s Overview tab, or:</p>
+          <pre class="pv-code">seam project isolation &lt;slug&gt; confidential --yes</pre>
         </div>
-        <a class="context-focus-link" href="/console/context?scope=project&amp;project=example-open-delta">focus <svg class="ico ico-arrow-right" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#arrow-right"/></svg></a>
-      </header>
-      <p class="context-scope-desc">A fourth open example project</p>
-      <div class="context-pool-strip" aria-label="Memory pools">
-        <span><small>local</small><strong>0</strong></span>
-        <span><small>global</small><strong>+1</strong></span>
-        
-      </div>
-      <div class="context-flow-columns">
-        <section class="context-flow-column">
-          <h3><svg class="ico ico-arrow-down-to-line" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#arrow-down-to-line"/></svg> Receives</h3>
-          
-          <div class="context-flow global">
-            <span class="context-flow-icon"><svg class="ico ico-database" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#database"/></svg></span>
-            <div><strong>Global memory</strong><span>1 active memory eligible in every project briefing before age and budget trims.</span></div>
-            <span class="context-flow-state">on</span>
-          </div>
-          
-        </section>
-        <section class="context-flow-column">
-          <h3><svg class="ico ico-share-2" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#share-2"/></svg> Publishes / shares</h3>
-          <div class="context-flow-empty">No outgoing context edges.</div>
-        </section>
-      </div>
+      </article>
       
-    </article>
-    
-    <article class="context-scope-card">
-      <header class="context-scope-head">
-        <span class="tile "><svg class="ico ico-box" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#box"/></svg></span>
-        <div class="context-scope-identity">
-          <div class="context-scope-title"><a href="/console/projects/example-open-gamma?tab=context">example-open-gamma</a></div>
-          <span class="context-role">standalone project</span>
+      <article class="pv-panel pv-fence" id="pv-fence-sealed" data-f="sealed">
+        <div class="pv-fence-art" data-live-skip><svg viewBox="0 0 260 92" data-fence-art="sealed" aria-hidden="true"></svg></div>
+        <div class="pv-fence-name"><h3>Sealed</h3><span class="count">1 project</span></div>
+        <p class="pv-promise">Nothing in or out. Agents here see only this project: no global memories, no family, no cross-project reads.</p>
+        <p class="pv-fits">A clean room: an evaluation that must not see your other work, or a matter that must stay apart in both directions.</p>
+        <div>
+          <p class="pv-lbl">On this server</p>
+          
+          <div class="pv-projs"><a class="pv-proj" href="/console/projects/example-sealed">example-sealed <small>1</small></a></div>
+          
+          
+          
         </div>
-        <a class="context-focus-link" href="/console/context?scope=project&amp;project=example-open-gamma">focus <svg class="ico ico-arrow-right" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#arrow-right"/></svg></a>
-      </header>
-      
-      <div class="context-pool-strip" aria-label="Memory pools">
-        <span><small>local</small><strong>0</strong></span>
-        <span><small>global</small><strong>+1</strong></span>
-        
-      </div>
-      <div class="context-flow-columns">
-        <section class="context-flow-column">
-          <h3><svg class="ico ico-arrow-down-to-line" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#arrow-down-to-line"/></svg> Receives</h3>
+        <div class="pv-howto">
           
-          <div class="context-flow global">
-            <span class="context-flow-icon"><svg class="ico ico-database" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#database"/></svg></span>
-            <div><strong>Global memory</strong><span>1 active memory eligible in every project briefing before age and budget trims.</span></div>
-            <span class="context-flow-state">on</span>
-          </div>
-          
-        </section>
-        <section class="context-flow-column">
-          <h3><svg class="ico ico-share-2" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#share-2"/></svg> Publishes / shares</h3>
-          <div class="context-flow-empty">No outgoing context edges.</div>
-        </section>
-      </div>
-      
-    </article>
-    
-    <article class="context-scope-card">
-      <header class="context-scope-head">
-        <span class="tile "><svg class="ico ico-box" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#box"/></svg></span>
-        <div class="context-scope-identity">
-          <div class="context-scope-title"><a href="/console/projects/example-sealed?tab=context">example-sealed</a></div>
-          <span class="context-role">standalone project</span>
+          <p>The same control. Tightening detaches the project from its family and parent first:</p>
+          <pre class="pv-code">seam project isolation &lt;slug&gt; sealed --yes</pre>
         </div>
-        <a class="context-focus-link" href="/console/context?scope=project&amp;project=example-sealed">focus <svg class="ico ico-arrow-right" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#arrow-right"/></svg></a>
-      </header>
+      </article>
       
-      <div class="context-pool-strip" aria-label="Memory pools">
-        <span><small>local</small><strong>1</strong></span>
-        <span><small>global</small><strong>+1</strong></span>
-        
-      </div>
-      <div class="context-flow-columns">
-        <section class="context-flow-column">
-          <h3><svg class="ico ico-arrow-down-to-line" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#arrow-down-to-line"/></svg> Receives</h3>
+      <article class="pv-panel pv-fence" id="pv-fence-locked" data-f="locked">
+        <div class="pv-fence-art" data-live-skip><svg viewBox="0 0 260 92" data-fence-art="locked" aria-hidden="true"></svg></div>
+        <div class="pv-fence-name"><h3>Locked</h3><span class="count">0 projects</span></div>
+        <p class="pv-promise">Even its own agents ask you first.</p>
+        <p class="pv-fits">Money, health, credentials: projects where you want to say yes before an agent reads them, every time.</p>
+        <div>
+          <p class="pv-lbl">On this server</p>
           
-          <div class="context-flow global">
-            <span class="context-flow-icon"><svg class="ico ico-database" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#database"/></svg></span>
-            <div><strong>Global memory</strong><span>1 active memory eligible in every project briefing before age and budget trims.</span></div>
-            <span class="context-flow-state">on</span>
+          <div class="pv-empty"><b>Locking needs Seamless in its own account first.</b></div>
+          
+          
+        </div>
+        <div class="pv-howto">
+          <span class="pv-needs">Needs Seamless in its own account</span>
+          <p>Settings, Locked projects says what a lock needs and leads to each project&#39;s. Or force lock it in the daemon&#39;s config file, which only the file can undo:</p>
+          <pre class="pv-code">peer_auth:
+  force_locked: [example-finance]</pre>
+        </div>
+      </article>
+      
+    </div>
+  </section>
+
+  <section class="pv-band" aria-labelledby="pv-choose-h">
+    <div class="pv-head">
+      <p class="pv-kicker">Not sure?</p>
+      <h2 id="pv-choose-h">Find the fence for a project</h2>
+    </div>
+    <div class="pv-panel pv-chooser" id="pv-chooser" data-live-skip>
+      <div class="pv-qs">
+        <div class="pv-q" data-q="1"><p>Would it matter if an agent working on another project read this one?<small>Client code, an employer&rsquo;s systems, personal records: yes. Your own side project: probably not.</small></p><div class="pv-seg" role="group" aria-label="Question 1"><button type="button" data-a="yes" aria-pressed="false">Yes</button><button type="button" data-a="no" aria-pressed="false">No</button></div></div>
+        <div class="pv-q" data-q="2" aria-disabled="true"><p>Should its agents still get your global conventions and read your open projects?<small>Usually yes. Say no for a clean room that must not be shaped by anything else.</small></p><div class="pv-seg" role="group" aria-label="Question 2"><button type="button" data-a="yes" aria-pressed="false">Yes</button><button type="button" data-a="no" aria-pressed="false">No</button></div></div>
+        <div class="pv-q" data-q="3" aria-disabled="true"><p>Should even its own agents wait for your approval each time?<small>For money, health or credentials, where a mistaken read is the risk.</small></p><div class="pv-seg" role="group" aria-label="Question 3"><button type="button" data-a="yes" aria-pressed="false">Yes</button><button type="button" data-a="no" aria-pressed="false">No</button></div></div>
+      </div>
+      <div class="pv-answer" id="pv-answer"><p class="pv-kicker">Recommendation</p><p class="pv-verdict">Answer the first question.</p></div>
+    </div>
+  </section>
+
+  <section class="pv-band" id="pv-next" aria-labelledby="pv-next-h">
+    <div class="pv-head">
+      <p class="pv-kicker">For this server</p>
+      <h2 id="pv-next-h">What to do next</h2>
+    </div>
+    <ol class="pv-steps">
+      
+      <li class="pv-step warn">
+        <details>
+          <summary><span class="ck" aria-hidden="true">!</span><span><span class="t1">Seamless answers on your network</span><span class="t2">-</span></span><span class="chev" aria-hidden="true"><svg class="ico ico-chevron-right" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#chevron-right"/></svg></span></summary>
+          <div class="more">
+            <p>Anything on the network that holds the bearer key acts as you. Keep TLS on (it is off here) and allow only the hosts you use.</p>
+            
+            <a href="/console/help/guides/network-install">Network install guide <svg class="ico ico-book-open" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#book-open"/></svg></a>
           </div>
-          
-        </section>
-        <section class="context-flow-column">
-          <h3><svg class="ico ico-share-2" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#share-2"/></svg> Publishes / shares</h3>
-          <div class="context-flow-empty">No outgoing context edges.</div>
-        </section>
-      </div>
+        </details>
+      </li>
       
-    </article>
-    
-  </div>
-  
-</section>
-
-
-
-
-
+      <li class="pv-step done">
+        <details>
+          <summary><span class="ck" aria-hidden="true">&#10003;</span><span><span class="t1">2 projects fenced</span><span class="t2">confidential, sealed or locked</span></span><span class="chev" aria-hidden="true"><svg class="ico ico-chevron-right" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#chevron-right"/></svg></span></summary>
+          <div class="more">
+            <p>Fence any other project another agent shouldn&#39;t read: its Overview tab has the control.</p>
+            <pre class="pv-code">seam project isolation &lt;slug&gt; confidential --yes</pre>
+            
+          </div>
+        </details>
+      </li>
+      
+      <li class="pv-step todo">
+        <details>
+          <summary><span class="ck" aria-hidden="true">!</span><span><span class="t1">Turn on write screening</span><span class="t2">holds suspicious writes, quarantines files edited outside Seamless</span></span><span class="chev" aria-hidden="true"><svg class="ico ico-chevron-right" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#chevron-right"/></svg></span></summary>
+          <div class="more">
+            <p>Settings, Features, Write screening, or in the config file:</p>
+            <pre class="pv-code">features:
+  screening: true</pre>
+            
+          </div>
+        </details>
+      </li>
+      
+      <li class="pv-step todo">
+        <details>
+          <summary><span class="ck" aria-hidden="true">!</span><span><span class="t1">Run Seamless as its own account</span><span class="t2">the operating system then keeps agents out of the data folder</span></span><span class="chev" aria-hidden="true"><svg class="ico ico-chevron-right" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#chevron-right"/></svg></span></summary>
+          <div class="more">
+            <p>Create a service account, move the data folder to it (mode 0700), run the daemon as that account and turn on peer_auth. The guide walks through every command, with a rollback.</p>
+            
+            <a href="/console/help/guides/peer-auth">Lock projects behind your approval <svg class="ico ico-book-open" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#book-open"/></svg></a>
+          </div>
+        </details>
+      </li>
+      
+      <li class="pv-step later">
+        <details>
+          <summary><span class="ck" aria-hidden="true"></span><span><span class="t1">Lock your most sensitive project</span><span class="t2">after Seamless has its own account</span></span><span class="chev" aria-hidden="true"><svg class="ico ico-chevron-right" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#chevron-right"/></svg></span></summary>
+          <div class="more">
+            <p>A lock needs the daemon in its own account first.</p>
+            
+            
+          </div>
+        </details>
+      </li>
+      
+      <li class="pv-step later">
+        <details>
+          <summary><span class="ck" aria-hidden="true"></span><span><span class="t1">Give unattended agents a restricted account</span><span class="t2">after Seamless has its own account</span></span><span class="chev" aria-hidden="true"><svg class="ico ico-chevron-right" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#chevron-right"/></svg></span></summary>
+          <div class="more">
+            <p>A restricted account connects through the peer_auth socket, so it needs the daemon in its own account first.</p>
+            
+            
+          </div>
+        </details>
+      </li>
+      
+    </ol>
+  </section>
+  <script type="application/json" id="pv-data">{"mode":"shared","owner":"you","daemonUser":"you","dataDir":"<data-dir>","dataDirMode":"0750","configPath":"","addr":"","loopback":false,"tls":false,"screening":false,"lockdown":false,"requests":false,"restricted":null,"global":1,"fenced":2,"layers":[{"n":1,"name":"Project fences","state":"2 projects","what":"Isolation stops knowledge crossing between projects through Seamless.","on":true,"later":false},{"n":2,"name":"Write screening","state":"off","what":"Holds suspicious writes and quarantines files changed outside Seamless.","on":false,"later":false},{"n":3,"name":"Seamless in its own account","state":"off","what":"The operating system keeps your agents out of the data folder.","on":false,"later":false},{"n":4,"name":"Locked projects","state":"Needs 3","what":"Even a project's own agents wait for your Touch ID, passkey or password.","on":false,"later":true},{"n":5,"name":"Restricted agent account","state":"Needs 3","what":"Unattended agents work as a second account that reaches only open projects.","on":false,"later":true}],"fences":[{"key":"open","name":"Open","promise":"Shares normally. Global knowledge flows in; family surfaces may include it.","fits":"Your own apps, open source and side projects: work where shared conventions help.","how":"New projects start open. Loosening a fenced project is immediate:","code":"seam project isolation \u003cslug\u003e open","empty":"No open projects.","projects":[{"slug":"example-open-alpha","name":"example-open-alpha","memories":3,"notes":2,"href":"/console/projects/example-open-alpha"},{"slug":"example-open-beta","name":"example-open-beta","memories":0,"notes":0,"href":"/console/projects/example-open-beta"},{"slug":"example-open-delta","name":"Example Open Delta","memories":0,"notes":0,"href":"/console/projects/example-open-delta"},{"slug":"example-open-gamma","name":"example-open-gamma","memories":0,"notes":0,"href":"/console/projects/example-open-gamma"}]},{"key":"confidential","name":"Confidential","promise":"Nothing leaves. Agents in other projects never see this project's knowledge, and agents here cannot write outside it.","fits":"Client work, an employer's code, private research. Its agents still get your conventions; no other project's agents see its knowledge.","how":"Use Isolation on the project's Overview tab, or:","code":"seam project isolation \u003cslug\u003e confidential --yes","empty":"No confidential projects yet.","projects":[{"slug":"example-confidential","name":"example-confidential","memories":1,"notes":1,"href":"/console/projects/example-confidential"}]},{"key":"sealed","name":"Sealed","promise":"Nothing in or out. Agents here see only this project: no global memories, no family, no cross-project reads.","fits":"A clean room: an evaluation that must not see your other work, or a matter that must stay apart in both directions.","how":"The same control. Tightening detaches the project from its family and parent first:","code":"seam project isolation \u003cslug\u003e sealed --yes","empty":"No sealed projects yet.","projects":[{"slug":"example-sealed","name":"example-sealed","memories":1,"notes":0,"href":"/console/projects/example-sealed"}]},{"key":"locked","name":"Locked","promise":"Even its own agents ask you first.","fits":"Money, health, credentials: projects where you want to say yes before an agent reads them, every time.","how":"Settings, Locked projects says what a lock needs and leads to each project's. Or force lock it in the daemon's config file, which only the file can undo:","code":"peer_auth:\n  force_locked: [example-finance]","needs":"Needs Seamless in its own account","empty":"Locking needs Seamless in its own account first.","projects":[]}],"steps":[{"state":"warn","title":"Seamless answers on your network","sub":"-","text":"Anything on the network that holds the bearer key acts as you. Keep TLS on (it is off here) and allow only the hosts you use.","link":"/console/help/guides/network-install","linkLabel":"Network install guide"},{"state":"done","title":"2 projects fenced","sub":"confidential, sealed or locked","text":"Fence any other project another agent shouldn't read: its Overview tab has the control.","code":"seam project isolation \u003cslug\u003e confidential --yes"},{"state":"todo","title":"Turn on write screening","sub":"holds suspicious writes, quarantines files edited outside Seamless","text":"Settings, Features, Write screening, or in the config file:","code":"features:\n  screening: true"},{"state":"todo","title":"Run Seamless as its own account","sub":"the operating system then keeps agents out of the data folder","text":"Create a service account, move the data folder to it (mode 0700), run the daemon as that account and turn on peer_auth. The guide walks through every command, with a rollback.","link":"/console/help/guides/peer-auth","linkLabel":"Lock projects behind your approval"},{"state":"later","title":"Lock your most sensitive project","sub":"after Seamless has its own account","text":"A lock needs the daemon in its own account first."},{"state":"later","title":"Give unattended agents a restricted account","sub":"after Seamless has its own account","text":"A restricted account connects through the peer_auth socket, so it needs the daemon in its own account first."}],"plan":{"mode":"shared","owner":"you","daemonUser":"you","dataDir":"<data-dir>","addr":"","restricted":[],"counts":{"confidential":1,"locked":0,"open":4,"sealed":1},"global":1,"projects":{"confidential":[{"slug":"example-confidential","name":"example-confidential","memories":1,"notes":1,"href":"/console/projects/example-confidential"}],"locked":[],"open":[{"slug":"example-open-alpha","name":"example-open-alpha","memories":3,"notes":2,"href":"/console/projects/example-open-alpha"},{"slug":"example-open-beta","name":"example-open-beta","memories":0,"notes":0,"href":"/console/projects/example-open-beta"},{"slug":"example-open-delta","name":"Example Open Delta","memories":0,"notes":0,"href":"/console/projects/example-open-delta"},{"slug":"example-open-gamma","name":"example-open-gamma","memories":0,"notes":0,"href":"/console/projects/example-open-gamma"}],"sealed":[{"slug":"example-sealed","name":"example-sealed","memories":1,"notes":0,"href":"/console/projects/example-sealed"}]},"locking":false}}</script>
 </div>
 
+    </div>
+  </div>
+</div>
 
   </main>
-==== /console/context tail: the common tail ====
+==== /console/context tail ====
+</div>
+
+<div class="read-scrim" id="read-scrim" hidden></div>
+<section class="read-panel" id="read-panel" role="dialog" aria-label="Read in place" tabindex="-1" hidden>
+  <header class="read-panel-head">
+    <p class="read-panel-where" data-panel-where></p>
+    <div class="read-panel-acts">
+      <button class="read-panel-btn read-panel-key" type="button" data-panel-step="-1" aria-label="Previous item" aria-keyshortcuts="k" title="Previous item (k)"><kbd>k</kbd><span aria-hidden="true">&uarr;</span></button>
+      <button class="read-panel-btn read-panel-key" type="button" data-panel-step="1" aria-label="Next item" aria-keyshortcuts="j" title="Next item (j)"><kbd>j</kbd><span aria-hidden="true">&darr;</span></button>
+      <a class="read-panel-btn read-panel-full" data-panel-full data-no-panel>Open full page<svg class="ico ico-arrow-up-right" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#arrow-up-right"/></svg></a>
+      <button class="read-panel-btn read-panel-close" type="button" data-panel-close aria-label="Close and go back" aria-keyshortcuts="Escape"><kbd>Esc</kbd>Close</button>
+    </div>
+  </header>
+  <div class="read-panel-body" id="read-panel-body"></div>
+</section>
+<div class="nav-progress" aria-hidden="true"></div>
+
+<div class="sr-only" id="live-say" role="status" aria-live="polite"></div>
+<button id="live-pill" type="button" hidden>new activity &middot; refresh</button>
+<div id="live-toast" role="status" aria-live="polite" hidden></div>
+
+<div class="build-notice" id="build-notice" role="status" aria-live="polite">
+  <div class="build-notice-card" hidden>
+    <p class="build-notice-copy">Seamless was updated. Reload this page to use the new version.</p>
+    <a class="btn small primary" id="build-reload" href="" data-no-prefetch>Reload</a>
+  </div>
+</div>
+<div id="cmdk" class="cmdk-overlay" hidden>
+  <div class="cmdk" role="dialog" aria-modal="true" aria-label="Search or jump to">
+    <div class="cmdk-input-row">
+      <svg class="ico ico-search" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#search"/></svg>
+      <input id="cmdk-input" type="text" role="combobox" aria-expanded="true" aria-controls="cmdk-list"
+             aria-autocomplete="list" autocomplete="off" spellcheck="false"
+             placeholder="Search knowledge and work, or jump to a page&hellip;">
+      <kbd class="cmdk-esc">esc</kbd>
+    </div>
+    <ul id="cmdk-list" class="cmdk-list" role="listbox" aria-label="Results"></ul>
+    <div class="cmdk-foot">
+      <span><kbd>&uarr;</kbd><kbd>&darr;</kbd> navigate</span>
+      <span><kbd>&crarr;</kbd> open</span>
+      <span><kbd>?</kbd> help</span>
+      <a class="sp" id="cmdk-all" href="/console/search">See all results</a>
+    </div>
+  </div>
+</div>
+
+<div id="help" class="keys-overlay" data-js="/console/static/help.js?v=<hash:15>" data-css="/console/static/help.css?v=<hash:16>" hidden></div>
+
+<script src="/console/static/page-arrived.js?v=<hash:17>"></script>
+<script src="/console/static/page-attend.js?v=<hash:18>" data-attention="/console/static/attention.js?v=<hash:19>"></script>
+<script src="/console/static/build.js?v=<hash:20>"></script>
+<script src="/console/static/keys.js?v=<hash:21>"></script>
+<script src="/console/static/rows.js?v=<hash:22>"></script>
+<script src="/console/static/interactions.js?v=<hash:23>"></script>
+<script src="/console/static/search.js?v=<hash:24>"></script>
+<script src="/console/static/library.js?v=<hash:25>"></script>
+<script src="/console/static/scope.js?v=<hash:26>"></script>
+<script src="/console/static/charts.js?v=<hash:27>"></script>
+<script src="/console/static/navigation.js?v=<hash:28>"></script>
+<script src="/console/static/shell.js?v=<hash:29>"></script>
+<script src="/console/static/panel.js?v=<hash:30>"></script>
+<script src="/console/static/page-layout.js?v=<hash:31>"></script>
+
+<script src="/console/static/page-settings-frame.js?v=<hash:38>"></script>
+<script src="/console/static/page-no-live-refresh.js?v=<hash:42>"></script>
+<script src="/console/static/privacy.js?v=<hash:43>"></script>
+
+</body>
+</html>
+

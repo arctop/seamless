@@ -103,7 +103,7 @@ func TestDevBuildDevicesPage_MarksWhatIsBehind(t *testing.T) {
 	keyed := devBuildPair(t, db, pairing, devices.KindKey, "example-ci", store.DeviceBuilds{HasSeam: true, Seam: store.DeviceBuildSource})
 	quiet := devBuildPair(t, db, pairing, devices.KindKey, "example-quiet", store.DeviceBuilds{})
 
-	page := getPeek(t, mux, "/console/devices")
+	page := getPeek(t, mux, "/console/settings?s=devices")
 	require.Equal(t, http.StatusOK, page.Code)
 	body := page.Body.String()
 
@@ -181,7 +181,7 @@ func TestDevBuildDevicesPage_NothingToCompareWithMarksNothing(t *testing.T) {
 			db, pairing, mux := devBuildConsole(t, update.DistributionSource, version)
 			d := devBuildPair(t, db, pairing, devices.KindRelay, "example-laptop", store.DeviceBuilds{HasRelay: true, Relay: "0.12.1"})
 			old := devBuildPair(t, db, pairing, devices.KindRelay, "example-old", store.DeviceBuilds{HasRelay: true})
-			body := getPeek(t, mux, "/console/devices").Body.String()
+			body := getPeek(t, mux, "/console/settings?s=devices").Body.String()
 			require.Contains(t, devBuildItem(t, body, d.ID), "relay v0.12.1</small>")
 			require.Contains(t, devBuildItem(t, body, old.ID), "relay of an earlier release, which names no build</small>")
 			require.NotContains(t, body, "badge warn compact")
@@ -198,7 +198,7 @@ func TestDevBuildDevicesPage_NeverShowsTheStoredText(t *testing.T) {
 	d := devBuildPair(t, db, pairing, devices.KindKey, "example-ci", store.DeviceBuilds{HasSeam: true, Seam: "0.12.3"})
 	_, err := db.Exec(`UPDATE devices SET seam_build = '0.1<i>x</i>' WHERE id = ?`, d.ID)
 	require.NoError(t, err)
-	body := getPeek(t, mux, "/console/devices").Body.String()
+	body := getPeek(t, mux, "/console/settings?s=devices").Body.String()
 	item := devBuildItem(t, body, d.ID)
 	require.Contains(t, item, "seam a source build</small>")
 	require.NotContains(t, body, "0.1&lt;i&gt;")

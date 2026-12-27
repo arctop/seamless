@@ -150,7 +150,7 @@ func TestAccountChips_LabelAccountItemsAndLeaveOwnerItemsAlone(t *testing.T) {
 		{"/console/tasks", "account task", "owner task"},
 		// The account's session by its qualified name (SEAL A2).
 		{"/console/sessions", exampleAccount + ":cc/account01", "cc/owner001"},
-		{"/console/trials", "account trial", "owner trial"},
+		{"/console/labs", "account trial", "owner trial"},
 		{"/console/now", exampleAccount + ":cc/account01", "cc/owner001"},
 	} {
 		page := getPeek(t, f.mux, tc.list).Body.String()
@@ -189,7 +189,7 @@ func TestAccountChips_NoneWithoutRestrictedAccounts(t *testing.T) {
 	seedOwnerWork(t, f.db, now)
 
 	for _, path := range []string{"/console/memories", "/console/memories/" + id, "/console/notes", "/console/tasks",
-		"/console/sessions", "/console/trials", "/console/now"} {
+		"/console/sessions", "/console/labs", "/console/now"} {
 		page := getPeek(t, f.mux, path).Body.String()
 		require.NotContains(t, page, "data-account", path)
 		require.NotContains(t, page, "by account", path)

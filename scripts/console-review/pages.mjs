@@ -34,6 +34,9 @@ export const PAGES = [
   { name: 'session', on: 'A', url: '/console/sessions/{id}', find: { list: '/console/sessions' } },
   { name: 'locks', on: 'A', url: '/console/locks' },
   { name: 'board', on: 'A', url: '/console/board' },
+  // The addresses of screens that are Settings sections now (families,
+  // privacy, system), part of Labs (trials) or a list in Privacy (context)
+  // stay in the sweep: each must still open its page.
   { name: 'families', on: 'A', url: '/console/families' },
   { name: 'access', on: 'A', url: '/console/access' },
   { name: 'memories', on: 'A', url: '/console/memories' },
@@ -56,6 +59,10 @@ export const PAGES = [
   { name: 'settings-updates', on: 'A', url: '/console/settings?s=updates' },
   { name: 'settings-backups', on: 'A', url: '/console/settings?s=backups' },
   { name: 'settings-gardener', on: 'A', url: '/console/settings?s=gardener' },
+  { name: 'settings-locked', on: 'A', url: '/console/settings?s=locked' },
+  { name: 'settings-system', on: 'A', url: '/console/settings?s=system' },
+  { name: 'settings-privacy', on: 'A', url: '/console/settings?s=privacy' },
+  { name: 'settings-families', on: 'A', url: '/console/settings?s=families' },
   { name: 'settings-briefing', on: 'A', url: '/console/settings?s=briefing' },
   { name: 'settings-workspaces', on: 'A', url: '/console/settings?s=workspaces' },
   { name: 'settings-engine', on: 'A', url: '/console/settings?s=engine' },
@@ -72,6 +79,7 @@ export const PAGES = [
   { name: 'b-sky', on: 'B', url: '/console/sky' },
   { name: 'b-plans', on: 'B', url: '/console/plans' },
   { name: 'b-tasks', on: 'B', url: '/console/tasks' },
+  { name: 'b-settings', on: 'B', url: '/console/settings' },
   { name: 'e-home', on: 'E', url: '/console/' },
   { name: 'e-sky', on: 'E', url: '/console/sky' },
   { name: 'e-plans', on: 'E', url: '/console/plans' },

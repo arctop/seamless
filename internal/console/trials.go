@@ -1,12 +1,10 @@
 package console
 
-// The Trials screen is the flat, filterable view over every recorded trial --
-// the console twin of the trial_query MCP tool. It is a library screen: a rail
-// grouped by lab (newest activity first), filterable by ?lab= and ?outcome=,
-// beside a reader showing one trial's full expected-vs-actual record and its
-// structured metrics. Outcomes are free-form by design, so ?outcome= is an
-// exact-match filter rather than a validated enum; the seg offers the
-// conventional values.
+// Trials are half of the Labs screen (labs.go): the rail's rows under each lab,
+// filterable by ?lab= and ?outcome=, and the reader's one trial, its full
+// expected-vs-actual record and its structured metrics. Outcomes are free-form
+// by design, so ?outcome= is an exact-match filter rather than a validated
+// enum; the seg offers the conventional values.
 
 import (
 	"context"
@@ -19,6 +17,10 @@ import (
 	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/store"
 )
+
+// trialsPath is the address of a trial's page, and of the trials as JSON; a
+// browser that asks for the list is sent to the Labs screen.
+const trialsPath = "/console/trials"
 
 // trialListLimit caps the rail; QueryTrials returns newest first, so the cut
 // drops the oldest.
@@ -50,8 +52,8 @@ type trialLabGroup struct {
 	Trials []trialRow `json:"trials"`
 }
 
-// trialsData is the payload for the Trials library screen. The Selected/QS
-// fields drive the HTML reader pane only.
+// trialsData is the filtered list, grouped by lab: the rail's trials, and the
+// JSON answer of /console/trials.
 type trialsData struct {
 	Groups []trialLabGroup `json:"groups"`
 	Count  int             `json:"count"`
@@ -60,11 +62,6 @@ type trialsData struct {
 	Total   int    `json:"total"`
 	Lab     string `json:"lab,omitempty"`     // active ?lab= filter
 	Outcome string `json:"outcome,omitempty"` // active ?outcome= filter
-	// Selected is the trial open in the reader: the requested one on a
-	// /console/trials/{id} page, or the newest match on the list URL
-	// (SelectedAuto, which the client pins into the URL).
-	Selected     *trialDetailData `json:"-"`
-	SelectedAuto bool             `json:"-"`
 	// QS is the ?lab=&outcome= suffix rail links carry so the active filter
 	// survives a selection change ("" when both are unset).
 	QS string `json:"-"`
@@ -145,28 +142,20 @@ func (s *Service) trialsPage(ctx context.Context, lab, outcome string) (trialsDa
 	return data, nil
 }
 
+// trialsList is GET /console/trials: the filtered list for a client that asks
+// for JSON, and the Labs screen with the same filters for a browser.
 func (s *Service) trialsList(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	lab := r.URL.Query().Get("lab")
-	outcome := r.URL.Query().Get("outcome")
-	data, err := s.trialsPage(ctx, lab, outcome)
+	if !wantsJSON(r) {
+		http.Redirect(w, r, withQuery(labsPath, r.URL.RawQuery), http.StatusFound)
+		return
+	}
+	q := r.URL.Query()
+	data, err := s.trialsPage(r.Context(), q.Get("lab"), q.Get("outcome"))
 	if err != nil {
 		s.serverError(w, r, err)
 		return
 	}
-	// The HTML library auto-opens the newest match in the reader.
-	if !wantsJSON(r) && len(data.Groups) > 0 {
-		d, found, derr := s.trialDetailByID(ctx, data.Groups[0].Trials[0].ID)
-		if derr != nil {
-			s.serverError(w, r, derr)
-			return
-		}
-		if found {
-			data.Selected = &d
-			data.SelectedAuto = true
-		}
-	}
-	s.render(w, r, "trials", pageData{Title: "Trials", Active: "trials", Data: data})
+	writeJSON(w, http.StatusOK, data)
 }
 
 // trialDetailData projects a trial into its detail payload. The what-changed /
@@ -240,18 +229,18 @@ func (s *Service) trialDetail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.URL.Query().Get("reader") == "1" {
-		s.renderReader(w, r, "trials", "trial-reader", d)
+		s.renderReader(w, r, "labs", "trial-reader", d)
 		return
 	}
-	// Default: the trials library page with this trial open in the reader,
-	// keeping whatever filters the URL carries.
-	data, err := s.trialsPage(ctx, r.URL.Query().Get("lab"), r.URL.Query().Get("outcome"))
+	// Default: the Labs screen with this trial open in the reader, keeping
+	// whatever filters the URL carries.
+	data, err := s.labsScreen(ctx, r.URL.Query().Get("lab"), r.URL.Query().Get("outcome"))
 	if err != nil {
 		s.serverError(w, r, err)
 		return
 	}
-	data.Selected = &d
-	s.render(w, r, "trials", pageData{Title: "Trial " + shortID(id), Active: "trials", Data: data})
+	data.Trial = &d
+	s.render(w, r, "labs", pageData{Title: "Trial " + shortID(id), Active: "labs", Data: data})
 }
 
 // outcomeTone maps a trial outcome to a badge tone class: pass green, fail red,

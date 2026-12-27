@@ -275,14 +275,8 @@ func New(cfg Config) (*Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	// The Devices page parses with the layout like every page; it is listed
-	// here rather than in pageNames, beside the routes it serves.
-	devicesPage, err := template.New("layout").Funcs(funcs).ParseFS(templateFS, "templates/layout.html", "templates/devices.html")
-	if err != nil {
-		return nil, fmt.Errorf("console: parse devices: %w", err)
-	}
-	pages["devices"] = devicesPage
-	// The Locks page likewise (locks.go).
+	// The Locks page parses with the layout like every page; it is listed here
+	// rather than in pageNames (locks.go).
 	locksPage, err := template.New("layout").Funcs(funcs).ParseFS(templateFS, "templates/layout.html", "templates/locks.html")
 	if err != nil {
 		return nil, fmt.Errorf("console: parse locks: %w", err)
@@ -342,6 +336,7 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("GET /console/static/screen-review.css", staticFiles.serve)
 	handle("GET /console/static/screen-session.css", staticFiles.serve)
 	handle("GET /console/static/screen-settings.css", staticFiles.serve)
+	handle("GET /console/static/screen-settings-frame.css", staticFiles.serve)
 	handle("GET /console/static/screen-system.css", staticFiles.serve)
 	handle("GET /console/static/keys.js", staticFiles.serve)
 	handle("GET /console/static/rows.js", staticFiles.serve)
@@ -391,6 +386,7 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("GET /console/static/page-proposals.js", staticFiles.serve)
 	handle("GET /console/static/page-session.js", staticFiles.serve)
 	handle("GET /console/static/page-settings.js", staticFiles.serve)
+	handle("GET /console/static/page-settings-frame.js", staticFiles.serve)
 	handle("GET /console/static/page-signin-add.js", staticFiles.serve)
 	handle("GET /console/static/page-system-view.js", staticFiles.serve)
 	handle("GET /console/static/page-system.js", staticFiles.serve)
@@ -451,8 +447,8 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("GET /console/help/sheet", s.auth(s.helpSheetRoute))
 	handle("GET /console/help/find", s.auth(s.helpFindRoute))
 	handle("GET /console/interactions", s.auth(s.interactions))
-	handle("GET /console/system", s.auth(s.systemPage))
-	handle("GET /console/privacy", s.auth(s.privacyPage))
+	handle("GET /console/system", s.auth(s.sectionAddress("system", s.systemPage)))
+	handle("GET /console/privacy", s.auth(s.sectionAddress("privacy", s.privacyPage)))
 	// The Diary (diary.go), behind its optional feature: one entry per day.
 	handle("GET /console/diary", s.auth(gated(features.Diary, s.diaryPage)))
 	// The Knowledge sky (sky_page.go): the vitals and the star chart.
@@ -586,12 +582,12 @@ func (s *Service) Register(mux *http.ServeMux) {
 	// otherwise. A code and a revocation are the owner's own decisions, never a
 	// paired device's but for the owner's own hands through a relay
 	// (ownerHands); an approval is a passkey ceremony in a browser.
-	handle("GET /console/devices", s.auth(s.devicesPage))
+	handle("GET /console/devices", s.auth(s.sectionAddress("devices", s.devicesPage)))
 	post("POST /console/devices/code", formBodySmall, ownerHands(s.devicesCode))
 	post("POST /console/devices/{id}/approve/begin", formBodySmall, s.devicesApproveBegin)
 	post("POST /console/devices/{id}/approve/finish", formBodyPasskey, s.devicesApproveFinish)
 	post("POST /console/devices/{id}/revoke", formBodySmall, ownerHands(s.devicesRevoke))
-	handle("GET /console/approvers", s.auth(s.approversPage))
+	handle("GET /console/approvers", s.auth(s.sectionAddress("approvers", s.approversPage)))
 	// A passkey is enrolled from a browser, never through a paired device; the
 	// Touch ID helper on a client computer enrolls through its relay, proven
 	// by a code minted on the server and its key's signature.
@@ -647,7 +643,7 @@ func (s *Service) Register(mux *http.ServeMux) {
 	// with the preview's hash. A release refuses an agent's process and, under
 	// peer_auth, takes the owner's passkey; a pure tightening takes a confirm
 	// (families.go says who may give it).
-	handle("GET /console/families", s.auth(s.familiesPage))
+	handle("GET /console/families", s.auth(s.sectionAddress("families", s.familiesPage)))
 	handle("GET /console/families/{name}", s.auth(s.familyPage))
 	handle("GET /console/families/{name}/change", s.auth(s.familiesShown(s.familyChangePreview)))
 	post("POST /console/families/save", formBodyFamily, s.familySave)

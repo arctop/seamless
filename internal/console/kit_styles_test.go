@@ -200,13 +200,14 @@ func kitStyleLinks(html string) []string {
 
 // A screen's stylesheet is linked by the templates that draw the screen, in
 // the "styles" block, after the core; no other page loads it; and every
-// screen's file is linked by a template.
+// screen's file is linked by a template. The pages that are Settings sections
+// have the frame's file before their own (settings_frame_shared.html).
 func TestStyles_APageLoadsTheCoreAndItsOwnScreen(t *testing.T) {
 	linked := map[string][]string{}
 	entries, err := templateFS.ReadDir("templates")
 	require.NoError(t, err)
 	foldStyle := regexp.MustCompile(`<link rel="stylesheet" href="\{\{static "(screen-[a-z-]+\.css)"\}\}">\{\{template "[a-z-]+-fold" \.\}\}`)
-	define := regexp.MustCompile(`(?m)^\{\{define "styles"\}\}<link rel="stylesheet" href="\{\{static "(screen-[a-z-]+\.css)"\}\}">\{\{end\}\}$`)
+	define := regexp.MustCompile(`(?m)^\{\{define "(?:settings-frame-)?styles"\}\}(?:\{\{template "settings-frame-styles"\}\})?<link rel="stylesheet" href="\{\{static "(screen-[a-z-]+\.css)"\}\}">\{\{end\}\}$`)
 	for _, e := range entries {
 		src, err := templateFS.ReadFile("templates/" + e.Name())
 		require.NoError(t, err)
@@ -234,7 +235,9 @@ func TestStyles_APageLoadsTheCoreAndItsOwnScreen(t *testing.T) {
 	_, mux := newConsole(t)
 	require.Equal(t, []string{coreStylesheet}, kitStyleLinks(getPage(t, mux, "/console/tasks")), "Tasks is drawn from the core alone")
 	require.Equal(t, []string{coreStylesheet, "screen-now.css"}, kitStyleLinks(getPage(t, mux, "/console/now")))
-	require.Equal(t, []string{coreStylesheet, "screen-settings.css"}, kitStyleLinks(getPage(t, mux, "/console/settings")))
+	require.Equal(t, []string{coreStylesheet, "screen-settings-frame.css", "screen-settings.css"}, kitStyleLinks(getPage(t, mux, "/console/settings")))
+	require.Equal(t, []string{coreStylesheet, "screen-settings-frame.css", "screen-system.css"}, kitStyleLinks(getPage(t, mux, "/console/settings?s=system")),
+		"a section loads the frame's rules and its own, never another section's")
 
 	// The answer to the console's own fetch (the patch layout) carries the
 	// screen's link and not the core's: navigation.js adds what the open
@@ -272,7 +275,7 @@ func TestStyles_AScreensRulesAreOnNoOtherPage(t *testing.T) {
 		for _, w := range word.FindAllString(string(src), -1) {
 			words[w] = true
 		}
-		pages[e.Name()], source[e.Name()] = words, string(src)
+		pages[e.Name()], source[e.Name()] = words, strings.ReplaceAll(string(src), `{{template "settings-frame-styles"}}`, "screen-settings-frame.css")
 	}
 	require.Greater(t, len(pages), 20)
 

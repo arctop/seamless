@@ -1,0 +1,48 @@
+{{/* Settings > Locked projects (settings_locked.go): what a lock needs, then
+     each project's way to its lock page. Parsed with the settings page
+     (render.go). */}}
+{{define "settings-locked"}}{{with .Data.Locked}}
+    <section class="settings-zone settings-section kit-page" id="locked-projects">
+      <header class="settings-section-head">
+        <div>
+          <h2>Locked projects{{hintFor "locked projects" "A fence keeps other projects' agents out. A lock goes further: the project's own agents wait too, until you approve with your passkey, Touch ID or your terminal. An approval lasts for the time you give it, for that one agent."}}</h2>
+          <p>Even a locked project&rsquo;s own agents ask you first, every time.</p>
+        </div>
+      </header>
+      <section class="kit-sec" aria-labelledby="lock-needs">
+        <header class="kit-head"><h2 id="lock-needs">What a lock needs</h2>{{if not .Missing}}<p class="kit-gloss">Everything is here.</p>{{end}}</header>
+        <div class="kit-row"><ol class="steps steps-rich">
+          {{range $i, $n := .Needs}}
+          <li class="steps-item is-{{.State}}"{{if eq .State "now"}} aria-current="step"{{end}} data-lock-need="{{.State}}">
+            <span class="steps-mark" aria-hidden="true"><span class="steps-num">{{add $i 1}}</span>{{icon "check"}}</span>
+            <div class="steps-label"><strong>{{.Title}}</strong><span class="steps-sr"> (done)</span><span class="steps-sub">{{.Text}}{{if .Href}} <a href="{{.Href}}">{{.Label}}</a>{{end}}</span></div>
+          </li>
+          {{end}}
+        </ol></div>
+      </section>
+      {{if .Locked}}
+      <section class="kit-sec" aria-label="Locked">
+        {{template "kit-head" (kitHead "lock" "Locked" "Each opens with your approval." (len .Locked))}}
+        <ul class="kit-rows">{{range .Locked}}
+          <li class="kit-row" data-lock-project="{{.Slug}}"><div class="kit-main"><p class="kit-title"><a href="/console/unlock/{{.Slug}}">{{.Slug}}</a></p></div><div class="kit-end"><a class="kit-btn" href="/console/unlock/{{.Slug}}">Unlock in this browser</a><a class="kit-btn" href="/console/lock/{{.Slug}}">Its lock</a></div></li>{{end}}
+        </ul>
+      </section>
+      {{end}}
+      <section class="kit-sec" aria-label="Ready to lock">
+        {{template "kit-head" (kitHead "shield" "Ready to lock" "Confidential and sealed projects." (len .Ready))}}
+        {{if .Ready}}<ul class="kit-rows">{{$on := .On}}{{range .Ready}}
+          <li class="kit-row" data-lock-project="{{.Slug}}"><div class="kit-main"><p class="kit-title"><a href="/console/projects/{{.Slug}}">{{.Slug}}</a></p><p class="kit-sub">{{.Fence}}</p></div>{{if $on}}<div class="kit-end"><a class="kit-btn is-primary" href="/console/lock/{{.Slug}}">{{icon "lock"}}Lock it&hellip;</a></div>{{end}}</li>{{end}}
+        </ul>
+        {{if not .On}}<p class="kit-foot"><span>Each gets its Lock button here once Seamless has its own account.</span></p>{{end}}
+        {{else}}<p class="kit-empty">{{icon "shield"}}<span>None yet. Make a project confidential first; its row moves here.</span></p>{{end}}
+      </section>
+      {{if .Open}}
+      <details class="kit-sec">
+        <summary class="kit-head"><h2>Open projects</h2><p class="kit-gloss">Each needs a fence first.</p>{{template "kit-count" (len .Open)}}</summary>
+        <ul class="kit-rows">{{range .Open}}
+          <li class="kit-row" data-lock-project="{{.Slug}}"><div class="kit-main"><p class="kit-title"><a href="/console/projects/{{.Slug}}">{{.Slug}}</a></p></div><div class="kit-end"><a class="kit-btn" href="/console/projects/{{.Slug}}?tab=overview#isolation">Its Isolation card</a></div></li>{{end}}
+        </ul>
+      </details>
+      {{end}}
+    </section>
+{{end}}{{end}}

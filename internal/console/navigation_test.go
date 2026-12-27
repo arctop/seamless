@@ -60,7 +60,7 @@ func TestNav_LinkSetChangesWithFeatureState(t *testing.T) {
 
 	require.NotEqual(t, len(off), len(on),
 		"the two nav link lists must differ in LENGTH -- that is exactly the case the in-place count patch cannot express")
-	for _, href := range []string{"/console/labs", "/console/trials"} {
+	for _, href := range []string{"/console/labs"} {
 		require.NotContains(t, off, href, "a disabled feature must not be offered in the sidebar")
 		require.Contains(t, on, href, "an enabled feature must be offered in the sidebar")
 	}
@@ -143,15 +143,15 @@ func TestQueryControls_AreWiredAcrossConsole(t *testing.T) {
 		"now":       1,
 		"retrieval": 1,
 		"projects":  4,
-		"context":   2,
 		"sessions":  5,
 		"search":    5,
 		"memories":  2,
 		"notes":     2,
 		"plans":     1,
-		"trials":    2,
-		"settings":  1,
-		"diary":     5,
+		"labs":      2,
+
+		"settings_frame_shared": 1,
+		"diary":                 5,
 	}
 	for name, want := range wantMarkers {
 		source, err := templateFS.ReadFile("templates/" + name + ".html")
@@ -383,23 +383,23 @@ func TestNav_RendersExactlyTheVisibleScreensPerLevel(t *testing.T) {
 		"/console/projects", "/console/plans", "/console/tasks",
 		"/console/now", "/console/sessions", "/console/mishaps",
 		"/console/memories", "/console/notes", "/console/sky", "/console/gardener",
-		"/console/settings", "/console/system", "/console/privacy", "/console/families"}
+		"/console/settings"}
 	standardResearch := []string{"/console/",
 		"/console/projects", "/console/plans", "/console/tasks",
 		"/console/now", "/console/sessions", "/console/mishaps",
-		"/console/memories", "/console/notes", "/console/sky", "/console/gardener", "/console/labs", "/console/trials",
-		"/console/settings", "/console/system", "/console/privacy", "/console/families"}
+		"/console/memories", "/console/notes", "/console/sky", "/console/gardener", "/console/labs",
+		"/console/settings"}
 	advanced := []string{"/console/",
 		"/console/projects", "/console/plans", "/console/tasks",
 		"/console/now", "/console/sessions", "/console/interactions", "/console/mishaps",
-		"/console/memories", "/console/notes", "/console/sky", "/console/gardener", "/console/context",
-		"/console/settings", "/console/system", "/console/privacy", "/console/families"}
+		"/console/memories", "/console/notes", "/console/sky", "/console/gardener",
+		"/console/settings"}
 	advancedResearch := []string{"/console/",
 		"/console/projects", "/console/plans", "/console/tasks",
 		"/console/now", "/console/sessions", "/console/interactions", "/console/mishaps",
 		"/console/memories", "/console/notes", "/console/sky", "/console/gardener",
-		"/console/labs", "/console/trials", "/console/context",
-		"/console/settings", "/console/system", "/console/privacy", "/console/families"}
+		"/console/labs",
+		"/console/settings"}
 
 	navRe := regexp.MustCompile(`<nav class="nav".*?</nav>`)
 	linkRe := regexp.MustCompile(`<a href="(/console/[^"]*)"(?: data-key="([^"]*)")? data-tip="([^"]*)"`)
@@ -436,7 +436,7 @@ func TestNav_RendersExactlyTheVisibleScreensPerLevel(t *testing.T) {
 					continue
 				}
 				got = append(got, m[1])
-				require.True(t, m[2] != "" || m[1] == "/console/context", "every screen's link carries its g-chord: %s", m[1])
+				require.NotEmpty(t, m[2], "every screen's link carries its g-chord: %s", m[1])
 			}
 			require.Equal(t, 4, rows, "Work, Agents, Library and System; Home's row is its screen's")
 			require.Equal(t, tc.want, got, "the sidebar at %s must be exactly the matrix's entries", tc.level)
@@ -445,9 +445,8 @@ func TestNav_RendersExactlyTheVisibleScreensPerLevel(t *testing.T) {
 
 			lvl, err := parseLevel(tc.level)
 			require.NoError(t, err)
-			// The registry's screens, and the open families' from Standard up.
 			var derived []string
-			for _, sc := range levelRegistry(feats) {
+			for _, sc := range levelRegistry() {
 				if sc.NavRow && sc.visibleAt(feats, lvl) {
 					derived = append(derived, sc.Href)
 				}

@@ -41,7 +41,6 @@ func TestLibraryScreens_ShareOrientationChrome(t *testing.T) {
 		{path: "/console/tasks", kind: "tasks"},
 		{path: "/console/plans", kind: "plans"},
 		{path: "/console/labs", kind: "labs"},
-		{path: "/console/trials", kind: "trials"},
 	} {
 		t.Run(tc.kind, func(t *testing.T) {
 			html := getPeek(t, mux, tc.path)

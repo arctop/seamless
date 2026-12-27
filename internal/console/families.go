@@ -58,48 +58,21 @@ import (
 	"github.com/arctop/seamless/internal/validate"
 )
 
-// familiesPath is the family page.
+// familiesPath is the address of the Families section (settings_sections.go),
+// and a family's page is below it. The section is offered from Standard, the
+// level Settings > Workspaces shows at, and at every level while a fence stands
+// or the fences are switched on (familiesOffered).
 const familiesPath = "/console/families"
 
-// familiesScreen is the Families screen's registry entry. Like Warrants it is
-// not in screens, because when it shows is more than one level and one
-// feature can say: it is the home of every family, open ones included, so it
-// shows from Standard (the level Settings > Workspaces, their home before it,
-// shows at); and while family fences are on, or a fenced family still holds,
-// it shows at every level as the feature's screen, which Settings > Features'
-// Family fences row links. familiesNav chooses. Its chord is z.
-var familiesScreen = screen{ID: "families", Label: "Families", Icon: "folder-tree", Href: familiesPath, Key: "z",
-	Purpose: "Projects grouped because they work together: their agents see each other's recent findings in their briefings. A fence isolates a family as one unit, and every change to it shows its preview first.",
-	Doc:     "reference/console#family-fences", Words: []string{"Family", "Isolation", "Confidential", "Sealed"},
-	Min: levelBasic, Feature: features.FamilyFences, NavRow: true}
-
-// familiesCoreScreen is the Families screen offered for the open families
-// alone: from Standard, owned by no feature, so no feature's row links it.
-var familiesCoreScreen = func() screen {
-	sc := familiesScreen
-	sc.Min, sc.Feature = levelStandard, ""
-	return sc
-}()
-
-// familiesNav is the Families screen a request is offered, and whether it is
-// offered at all: the feature's screen while the fence surfaces show
-// (familiesOffered), else the core screen from Standard.
-func (s *Service) familiesNav(ctx context.Context, feats config.Features, lvl level) (screen, bool) {
-	if s.familiesOffered(ctx, feats) {
-		return familiesScreen, true
-	}
-	return familiesCoreScreen, lvl >= familiesCoreScreen.Min
-}
-
-// familiesOffered is familiesVisible for the sidebar, failure-soft like the
-// badges: a read that fails costs the nav row, not the page.
+// familiesOffered is familiesVisible for the list of sections, failure-soft
+// like the badges: a read that fails costs the row, not the page.
 func (s *Service) familiesOffered(ctx context.Context, feats config.Features) bool {
 	if features.Enabled(feats, features.FamilyFences) {
 		return true
 	}
 	fenced, err := store.FencedFamilies(ctx, s.writeDB())
 	if err != nil {
-		s.logger.Warn("console: fenced families for the sidebar", "error", err)
+		s.logger.Warn("console: fenced families for the Settings list", "error", err)
 		return false
 	}
 	return len(fenced) > 0

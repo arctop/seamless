@@ -104,11 +104,7 @@ func TestScreenRegistry_WellFormed(t *testing.T) {
 			require.Empty(t, sc.BadgeKind, "%s has a badge kind and no badge", sc.ID)
 		}
 		if sc.NavRow {
-			if sc.Key == "" {
-				// Every letter is a screen's: Context came to the sidebar last.
-				require.Equal(t, "context", sc.ID, "nav entry %s needs a g-chord", sc.ID)
-				continue
-			}
+			require.NotEmpty(t, sc.Key, "nav entry %s needs a g-chord", sc.ID)
 			require.False(t, keys[sc.Key], "g-chord %q is bound twice", sc.Key)
 			keys[sc.Key] = true
 		} else {
@@ -118,17 +114,22 @@ func TestScreenRegistry_WellFormed(t *testing.T) {
 	// The existing chords survive the move to the registry, and every later
 	// reorder: a key belongs to its screen, not to a position (Mishaps took f).
 	require.Equal(t, map[string]bool{"o": true, "n": true, "i": true, "m": true, "e": true, "g": true,
-		"w": true, "p": true, "t": true, "s": true, "b": true, "l": true, "x": true, ",": true, "h": true, "y": true, "v": true,
+		"w": true, "p": true, "t": true, "s": true, "b": true, "l": true, ",": true, "h": true,
 		"d": true, "f": true, "j": true, "q": true}, keys)
 }
 
-// Every screen the console can show -- the registry's, the lock-only ones,
-// Devices, Warrants and Families -- has a g-chord of its own: shell.js follows the first link that
-// carries the key, so two screens sharing one would leave the second without
-// it (the Diary took d, and Devices moved to c).
+// Every screen the console can show -- the registry's, Access requests and
+// Warrants --, every Settings section that was a screen and every screen
+// another took in has a g-chord of its own: shell.js follows the first link
+// that carries the key, so two sharing one would leave the second without it
+// (the Diary took d, and Devices moved to c).
 func TestScreenChords_AreUniqueAcrossEveryScreen(t *testing.T) {
 	owner := map[string]string{}
-	for _, sc := range slices.Concat(screenRegistry(), lockScreens, []screen{devicesScreen, warrantsScreen, familiesScreen}) {
+	every := slices.Concat(screenRegistry(), mergedScreens, lockScreens, []screen{warrantsScreen})
+	for _, sec := range settingsSections {
+		every = append(every, screen{ID: sec.ID, Key: sec.Key})
+	}
+	for _, sc := range every {
 		if sc.Key == "" {
 			continue
 		}
@@ -139,7 +140,8 @@ func TestScreenChords_AreUniqueAcrossEveryScreen(t *testing.T) {
 	require.Equal(t, "diary", owner["d"])
 	require.Equal(t, "devices", owner["c"])
 	require.Equal(t, "families", owner["z"])
-	require.Len(t, owner, 26, "every letter but r, and the comma: r went with the Interactions screen (plan:console-next S6), and none moved")
+	require.Equal(t, "trials", owner["x"], "Trials' letter opens Labs, which has the trials")
+	require.Len(t, owner, 26, "every letter but r, and the comma: r went with the Retrieval screen (plan:console-next S6), and none moved")
 }
 
 // Monotonic: each level shows everything the previous one does, with every
@@ -202,10 +204,11 @@ func TestRedirectAfterLevelChange(t *testing.T) {
 			"/console/interactions?notice=Switched+to+Advanced.&w=7d"},
 		{"a detail page follows its screen", "/console/memories/01ABC", levelBasic,
 			"/console/memories/01ABC?notice=Switched+to+Basic."},
-		{"a detail page under a hidden screen lands home", "/console/trials/01TRIAL", levelBasic, home("Trials", "Basic")},
+		{"a detail page under a hidden screen lands home", "/console/trials/01TRIAL", levelBasic, home("Labs", "Basic")},
 		{"the work's screens stay at basic", "/console/tasks/01TASK", levelBasic, "/console/tasks/01TASK?notice=Switched+to+Basic."},
 		{"no gated screen: stay", "/console/events/01XYZ", levelBasic, "/console/events/01XYZ?notice=Switched+to+Basic."},
-		{"context is its own advanced screen", "/console/context", levelStandard, home("Context", "Standard")},
+		{"a hidden section lands on Settings' first", "/console/settings?s=system", levelBasic, "/console/settings?notice=" +
+			url.QueryEscape("Switched to Basic. System is not in the Basic Settings menu, so you are back on Experience.") + "&s=experience"},
 		{"standard keeps now", "/console/now", levelStandard, "/console/now?notice=Switched+to+Standard."},
 		{"a stale flash never replays", "/console/sessions?error=old&notice=old", levelBasic,
 			"/console/sessions?notice=Switched+to+Basic."},
@@ -363,13 +366,9 @@ func TestLevels_HiddenScreenRendersWithTheBanner(t *testing.T) {
 	require.Contains(t, getPeek(t, mux, "/console/now").Body.String(),
 		"<strong>Now</strong> is a Standard screen. You are in Basic")
 
-	// Context highlights Projects but is its own Advanced screen.
-	setLevel(t, db, "standard")
-	require.Contains(t, getPeek(t, mux, "/console/context").Body.String(), `data-level-banner="context"`)
-
 	// At the screen's level there is nothing to say.
 	setLevel(t, db, "advanced")
-	for _, path := range []string{"/console/interactions", "/console/context", "/console/now"} {
+	for _, path := range []string{"/console/interactions", "/console/labs", "/console/now"} {
 		require.NotContains(t, getPeek(t, mux, path).Body.String(), "data-level-banner", path)
 	}
 	// A screen every level shows never carries it.
@@ -394,7 +393,7 @@ func TestLevels_FragmentsNeverCarryTheBanner(t *testing.T) {
 		require.NotContains(t, rr.Body.String(), "level-banner", path)
 	}
 	// The full page of a screen above the level does.
-	require.Contains(t, getPeek(t, mux, "/console/trials/"+trialID).Body.String(), `data-level-banner="trials"`)
+	require.Contains(t, getPeek(t, mux, "/console/trials/"+trialID).Body.String(), `data-level-banner="labs"`)
 	// A task's page is a Basic screen's: no banner.
 	require.NotContains(t, getPeek(t, mux, "/console/tasks/"+taskID).Body.String(), "data-level-banner")
 }
@@ -422,7 +421,7 @@ func TestLevels_SearchScopesFollowTheLevel(t *testing.T) {
 	// Hidden, not locked: an explicit hidden scope still searches, under the banner.
 	page = getPeek(t, mux, "/console/search?q=xylophone&scope=trials").Body.String()
 	require.Contains(t, page, "xylophone trial")
-	require.Contains(t, page, `data-level-banner="trials"`)
+	require.Contains(t, page, `data-level-banner="labs"`)
 	require.Contains(t, page, `href="/console/search?scope=trials&amp;`, "the active scope stays visible in the selector")
 
 	// A misspelling is refused with the level-blind enum, as before.
@@ -482,6 +481,7 @@ func TestLevels_PaletteJumpsFollowTheLevel(t *testing.T) {
 		"/console/search",
 		"/console/settings?s=experience", "/console/settings?s=features", "/console/settings?s=setup",
 		"/console/settings?s=updates", "/console/settings?s=backups", "/console/settings?s=gardener",
+		"/console/settings?s=locked",
 	}, jumps(), "basic: no Standard or Advanced sections; Mishaps is a sidebar row now")
 
 	setLevel(t, db, "advanced")
@@ -489,8 +489,9 @@ func TestLevels_PaletteJumpsFollowTheLevel(t *testing.T) {
 		"/console/search",
 		"/console/settings?s=experience", "/console/settings?s=features", "/console/settings?s=setup",
 		"/console/settings?s=updates", "/console/settings?s=backups", "/console/settings?s=gardener",
+		"/console/settings?s=locked", "/console/settings?s=system", "/console/settings?s=privacy", "/console/settings?s=families",
 		"/console/settings?s=briefing", "/console/settings?s=workspaces", "/console/settings?s=engine",
-	}, jumps(), "advanced: Context is a row of the Library now, with no key")
+	}, jumps(), "advanced: the sections that were screens are here with their keys")
 
 	page := getPeek(t, mux, "/console/memories").Body.String()
 	require.Contains(t, page, `data-jump="Settings › Briefing" data-hint="What every new agent session starts with"`)
@@ -624,9 +625,10 @@ func TestExperienceSection_CardsAreGenerated(t *testing.T) {
 		"Knowledge sky", "Gardener", "Settings", "Search"} {
 		require.Contains(t, basic, ">"+item+"</li>")
 	}
-	for _, item := range []string{"Now", "Labs", "Trials", "System", "Privacy"} {
+	for _, item := range []string{"Now", "Labs", "System", "Privacy", "Families"} {
 		require.Contains(t, standard, `<div data-level-adds="`+item+`">`)
 	}
+	require.NotContains(t, page, `data-level-adds="Trials"`, "Trials is part of Labs")
 	for _, item := range []string{"Projects", "Plans", "Tasks"} {
 		require.NotContains(t, standard, `data-level-adds="`+item+`"`, "Basic shows %s, so Standard does not add it", item)
 	}
@@ -644,16 +646,14 @@ func TestExperienceSection_CardsAreGenerated(t *testing.T) {
 	cards := map[level]string{levelBasic: basic, levelStandard: standard, levelAdvanced: advanced}
 	for _, sec := range settingsSections {
 		for lvl, c := range cards {
-			require.Equal(t, sec.Min == lvl, strings.Contains(c, section(sec, lvl > levelBasic)), "%s on the %s card", sec.Label, lvl)
+			require.Equal(t, sec.Min == lvl && !deploymentSection(sec.ID), strings.Contains(c, section(sec, lvl > levelBasic)), "%s on the %s card", sec.Label, lvl)
 		}
 	}
 	require.NotContains(t, basic, "<li>Settings: ", "no section list in one chip")
 	// The pitches say what each level is for, and Basic's names the work.
 	require.Contains(t, basic, "Just the essentials: the work you follow and what your agents remember.")
 	require.Contains(t, standard, "Watch your agents live, curate knowledge and look after the server.")
-	for _, item := range []string{"Interactions", "Context"} {
-		require.Contains(t, advanced, `<div data-level-adds="`+item+`">`)
-	}
+	require.Contains(t, advanced, `<div data-level-adds="Interactions">`)
 	require.NotContains(t, standard, `data-level-adds="Interactions"`, "each card lists what IT adds")
 	// The finer details fold into a "+N details" chip whose hint lists them;
 	// Basic has none, so no chip.

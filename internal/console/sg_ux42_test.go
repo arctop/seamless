@@ -85,7 +85,7 @@ func TestSgApprovers_OneCardPerKeyAndItsRemovalOnlyInItsHint(t *testing.T) {
 	phone := enrollPasskeyByCode(t, f.db, f.svc, synced, "phone")
 	touch := f.enrollTouch(t, newTouchKey(t), "Touch ID on example-mac")
 
-	page := sgPage(t, f.mux, "localhost:8081", "/console/approvers")
+	page := sgPage(t, f.mux, "localhost:8081", "/console/settings?s=approvers")
 	cards := regexp.MustCompile(`<li class="ap-key" data-approver="([^"]+)" data-kind="([^"]+)">`).FindAllStringSubmatch(page, -1)
 	require.Len(t, cards, 3, "one card per key")
 	kinds := map[string]string{}
@@ -132,7 +132,7 @@ func TestSgApprovers_OneCardPerKeyAndItsRemovalOnlyInItsHint(t *testing.T) {
 	// A key used once says when, in the ok tone.
 	require.NoError(t, store.RecordApproverUse(context.Background(), f.db, security.ID, security.SignCount, security.SignCount+1,
 		security.BackupState, time.Now().Add(-3*24*time.Hour)))
-	used := sgPage(t, f.mux, "localhost:8081", "/console/approvers")
+	used := sgPage(t, f.mux, "localhost:8081", "/console/settings?s=approvers")
 	require.Regexp(t, `<span class="badge ok compact"><time [^>]*>used 3d ago</time></span>`, used)
 }
 
@@ -142,7 +142,7 @@ func TestSgApprovers_OneCardPerKeyAndItsRemovalOnlyInItsHint(t *testing.T) {
 // a passkey exists, and the status line keeps data-live-skip.
 func TestSgApprovers_AddingAPasskeyIsThreeStepsInOrder(t *testing.T) {
 	_, mux := newApproversConsole(t)
-	page := sgPage(t, mux, "localhost:8081", "/console/approvers")
+	page := sgPage(t, mux, "localhost:8081", "/console/settings?s=approvers")
 	require.Contains(t, page, "Nothing is enrolled yet")
 	require.Equal(t, []string{"Name it, and create it", "Make its one-time code in your own terminal", "Enter the code"},
 		sgStepTitles(t, page, "approver-steps"))
@@ -198,13 +198,13 @@ func TestSgApprovers_ANoticeEachForTheOtherWays(t *testing.T) {
 		require.NoError(t, err)
 		mux := http.NewServeMux()
 		svc.Register(mux)
-		page := sgPage(t, mux, "", "/console/approvers")
+		page := sgPage(t, mux, "", "/console/settings?s=approvers")
 		require.Contains(t, notice(t, page), "Passkeys are not configured on this daemon.")
 		require.Contains(t, page, `data-copy="seam touchid enroll"`, "Touch ID enrolls without passkeys")
 	})
 	t.Run("the wrong origin", func(t *testing.T) {
 		_, mux := newApproversConsole(t)
-		got := notice(t, sgPage(t, mux, "127.0.0.1:8081", "/console/approvers"))
+		got := notice(t, sgPage(t, mux, "127.0.0.1:8081", "/console/settings?s=approvers"))
 		require.Contains(t, got, "can only be created on")
 		require.Contains(t, got, `href="http://localhost:8081/console/approvers"`)
 	})
@@ -221,7 +221,7 @@ func TestSgApprovers_ANoticeEachForTheOtherWays(t *testing.T) {
 		require.NoError(t, err)
 		mux := http.NewServeMux()
 		svc.Register(mux)
-		page := sgPage(t, mux, "localhost:8081", "/console/approvers")
+		page := sgPage(t, mux, "localhost:8081", "/console/settings?s=approvers")
 		got := notice(t, page)
 		require.Contains(t, got, `<a href="/console/passkeys/add">http://localhost:8081/console/passkeys/add</a>`)
 		require.Contains(t, got, `<code>seamlessd approvers approve --code XXXX-XXXX</code>`)
@@ -245,7 +245,7 @@ func TestSgApprovers_UsesTheSharedPasskeyScript(t *testing.T) {
 		require.Contains(t, src, use)
 	}
 	_, mux := newApproversConsole(t)
-	require.Contains(t, sgPage(t, mux, "localhost:8081", "/console/approvers"), `<script src="`+staticLink(t, "passkey.js")+`"></script>`)
+	require.Contains(t, sgPage(t, mux, "localhost:8081", "/console/settings?s=approvers"), `<script src="`+staticLink(t, "passkey.js")+`"></script>`)
 }
 
 // Passkey sign-in (D16) is one card: the passkey first, then under "no

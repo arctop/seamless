@@ -864,7 +864,7 @@ func TestWr_OffShowsNothing(t *testing.T) {
 	body := r.page(warrantsPath)
 	require.Contains(t, body, `data-feature-off="warrants"`)
 	require.NotContains(t, body, `href="/console/warrants"`)
-	require.NotContains(t, r.page("/console/approvers"), "data-warrant-keys")
+	require.NotContains(t, r.page("/console/settings?s=approvers"), "data-warrant-keys")
 	rr := r.do(wrtJSON(wrtBrowser(http.MethodPost, warrantsPath+"/"+res.ID+"/decline", url.Values{})))
 	require.Equal(t, http.StatusForbidden, rr.Code, rr.Body.String())
 	require.Equal(t, store.WarrantRequested, r.warrant(res.ID).State)
@@ -886,13 +886,13 @@ func TestWr_OffShowsNothing(t *testing.T) {
 // passkeys changed since.
 func TestWr_ExportForExecutors(t *testing.T) {
 	r := newWRT(t)
-	body := r.page("/console/approvers")
+	body := r.page("/console/settings?s=approvers")
 	require.Contains(t, body, "data-warrant-keys")
 	require.NotContains(t, body, "data-keys-current")
 	require.NotContains(t, body, "data-keys-changed")
 
 	a := r.enroll("laptop")
-	body = r.page("/console/approvers")
+	body = r.page("/console/settings?s=approvers")
 	require.Contains(t, body, `id="warrant-keys-form"`)
 	keys := r.keys()
 	require.Equal(t, "localhost", keys.RPID)
@@ -900,15 +900,15 @@ func TestWr_ExportForExecutors(t *testing.T) {
 	require.Len(t, keys.Passkeys, 1)
 	require.Equal(t, "laptop", keys.Passkeys[0].Name)
 	require.True(t, bytes.Equal(a.CredentialID(), keys.Passkeys[0].CredentialID))
-	body = r.page("/console/approvers")
+	body = r.page("/console/settings?s=approvers")
 	require.Contains(t, body, "data-keys-current")
 	require.Contains(t, body, keys.Passkeys[0].Fingerprint)
 
 	r.enroll("desk")
-	body = r.page("/console/approvers")
+	body = r.page("/console/settings?s=approvers")
 	require.Contains(t, body, "data-keys-changed")
 	require.Len(t, r.keys().Passkeys, 2)
-	require.Contains(t, r.page("/console/approvers"), "data-keys-current")
+	require.Contains(t, r.page("/console/settings?s=approvers"), "data-keys-current")
 
 	// The bearer export is a POST like the browser's, under the same
 	// origin rules.

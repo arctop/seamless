@@ -1,8 +1,14 @@
+{{define "styles"}}{{template "settings-frame-styles"}}{{end}}
 {{define "content"}}
+<div class="settings-page" data-section="approvers">
+  {{template "settings-bar"}}
+  <div class="settings-layout">
+    {{template "settings-nav" $}}
+    <div class="settings-body">
 {{with .Data}}
 <div class="approvers-page" data-approvers>
 <header class="mv2-bar">
-  <h1>{{icon "key-round"}}Approvers</h1>{{about "approvers"}}
+  <h2>{{icon "key-round"}}Approvers</h2>{{about "approvers"}}
   <span class="mv2-count" aria-label="{{len .Credentials}} added"><strong>{{len .Credentials}}</strong>added</span>
 </header>
 <p class="ap-lede">The keys that prove it is you: they approve agents' access, unlock a project, and change a lock.</p>
@@ -132,9 +138,13 @@
 {{end}}
 </div>
 {{end}}
+    </div>
+  </div>
+</div>
 {{end}}
 
 {{define "scripts"}}
+{{template "settings-frame-scripts"}}
 <script src="{{static "passkey.js"}}"></script>
 <script src="{{static "page-approvers.js"}}"></script>
 {{end}}

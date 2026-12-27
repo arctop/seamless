@@ -71,7 +71,7 @@ func TestChSystemWithoutWebGLIsItsList(t *testing.T) {
 	require.Contains(t, strings.Join(chCSSBlocks(t, "(max-width: 760px)"), "\n"), ".sys-stage { height: 70vh; min-height: 420px; }")
 
 	_, mux := newConsole(t)
-	page := getPeek(t, mux, "/console/system").Body.String()
+	page := getPeek(t, mux, "/console/settings?s=system").Body.String()
 	require.Contains(t, page, `<div class="sys-nogl" id="sys-nogl" hidden><p>This browser can&rsquo;t draw the 3D view. Every part is listed below with the same details.</p></div>`)
 	require.Contains(t, page, `id="sys-home"`)
 	require.Contains(t, page, `id="sys-calm"`)

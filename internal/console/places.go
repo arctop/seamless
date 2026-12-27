@@ -26,7 +26,6 @@ import (
 	"slices"
 
 	"github.com/arctop/seamless/internal/config"
-	"github.com/arctop/seamless/internal/features"
 	"github.com/arctop/seamless/internal/update"
 )
 
@@ -58,9 +57,9 @@ var places = []placeDef{
 	{ID: "agents", Label: "Agents", Icon: "bot", Screens: []string{"now", "sessions", "board", "interactions", "mishaps"},
 		Badge: "now", BadgeKind: badgePulse, BadgeTitle: "Agents live now"},
 	{ID: "library", Label: "Library", Icon: "folder-open",
-		Screens: []string{"memories", "notes", skyScreenID, "gardener", "held", "labs", "trials", "context", "search"}},
+		Screens: []string{"memories", "notes", skyScreenID, "gardener", "held", "labs", "search"}},
 	{ID: "system", Label: "System", Icon: "server",
-		Screens: []string{"settings", "system", "privacy", "families", "devices", "approvers", "access", "warrants"}},
+		Screens: []string{"settings", "access", "warrants"}},
 }
 
 // screenPlace returns the place the screen id is in; found is false for an id
@@ -81,7 +80,7 @@ func (p placeDef) alone() bool { return len(p.Screens) == 1 }
 // knownScreens is every screen a console path can belong to, place by place:
 // the registry's, and the ones only some deployments have.
 func knownScreens() []screen {
-	every := slices.Concat(screens, lockScreens, []screen{devicesScreen, warrantsScreen, familiesScreen})
+	every := slices.Concat(screens, lockScreens, []screen{warrantsScreen})
 	out := make([]screen, 0, len(every))
 	for _, p := range places {
 		for _, id := range p.Screens {
@@ -96,10 +95,10 @@ func knownScreens() []screen {
 // offeredScreens is the screens this request's console offers, place by place.
 // The sidebar is drawn from it (withChrome), and Home and the Knowledge sky
 // offer a link only into a screen on it (linkOffer).
-func (s *Service) offeredScreens(ctx context.Context, feats config.Features, lvl level) []screen {
+func (s *Service) offeredScreens(_ context.Context, feats config.Features, lvl level) []screen {
 	var out []screen
 	for _, known := range knownScreens() {
-		if sc, ok := s.offered(ctx, known, feats, lvl); ok {
+		if sc, ok := s.offered(known, feats, lvl); ok {
 			out = append(out, sc)
 		}
 	}
@@ -108,21 +107,15 @@ func (s *Service) offeredScreens(ctx context.Context, feats config.Features, lvl
 
 // offered is the one rule of what a console offers: a screen whose feature is
 // on, from its level up (visibleAt). Named here is what a deployment has or
-// has not, and the two screens that outlive their switch. Whatever a level
-// hides, a request that waits on the owner is on Home at every level, and its
-// own page answers.
-func (s *Service) offered(ctx context.Context, sc screen, feats config.Features, lvl level) (screen, bool) {
+// has not, and the screen that outlives its switch. Whatever a level hides, a
+// request that waits on the owner is on Home at every level, and its own page
+// answers. A Settings section's rule is offeredSections (settings_frame.go).
+func (s *Service) offered(sc screen, feats config.Features, lvl level) (screen, bool) {
 	switch sc.ID {
 	case "access": // while a project is locked, or read grants are on
 		return sc, s.cfg.Approvals != nil || s.grantsOnWith(feats)
-	case "approvers": // the credentials that open a locked project
-		return sc, s.cfg.Approvals != nil
-	case "devices": // a server that pairs other computers
-		return sc, s.cfg.Devices != nil
 	case "warrants":
 		return sc, s.warrantsOn(feats)
-	case "families": // from Standard, or at every level while a fence stands
-		return s.familiesNav(ctx, feats, lvl)
 	case "held": // with write screening off, the restricted accounts' proposals
 		return sc, s.heldModeFor(feats) != heldOff
 	}
@@ -130,19 +123,11 @@ func (s *Service) offered(ctx context.Context, sc screen, feats config.Features,
 }
 
 // levelRegistry is the screens the levels are about, place by place: the
-// registry's and Families, which shows from Standard, or at every level while
-// family fences are on (families.go familiesNav).
-func levelRegistry(feats config.Features) []screen {
-	out := make([]screen, 0, len(screens)+1)
-	for _, sc := range knownScreens() {
-		if sc.ID == familiesScreen.ID && !features.Enabled(feats, features.FamilyFences) {
-			sc = familiesCoreScreen
-		}
-		if _, core := screenByID(sc.ID); core || sc.ID == familiesScreen.ID {
-			out = append(out, sc)
-		}
-	}
-	return out
+// registry's, without the ones only some deployments have.
+func levelRegistry() []screen {
+	return slices.DeleteFunc(knownScreens(), func(sc screen) bool {
+		return !slices.ContainsFunc(screens, func(core screen) bool { return core.ID == sc.ID })
+	})
 }
 
 // lastWithoutPlaces is the last release whose sidebar listed every screen.
@@ -156,7 +141,8 @@ func upgradePlaces(from update.Version) string {
 		return ""
 	}
 	return "The sidebar is by place now: Projects, Plans and Tasks are in Work, Now and Sessions in Agents, " +
-		"Memories, Notes and Review in Library, and Settings in System. Review is the Gardener's screen by its new name. " +
+		"Memories, Notes and Review in Library, and Settings in System, with Privacy, Families and the server's parts as its sections. " +
+		"Review is the Gardener's screen by its new name, and Trials is part of Labs. " +
 		"Home's number is everything that needs you."
 }
 

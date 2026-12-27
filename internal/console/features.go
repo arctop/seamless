@@ -204,8 +204,9 @@ type featureScreen struct {
 // holds, in sidebar order. offered is the request's own list (offeredScreens),
 // so a row never links a screen the sidebar hides: one of a feature that is
 // off, or of a level that does not show it. A screen that outlives its switch
-// (Held for restricted accounts' proposals, Families while a fence still
-// holds) stays linked from its row, as it stays in the sidebar.
+// (Held for restricted accounts' proposals) stays linked from its row, as it
+// stays in the sidebar. Families, a Settings section, is added by
+// withFeatureSections.
 func withFeatureScreens(cards []featureCard, offered []screen) []featureCard {
 	for i, c := range cards {
 		for _, sc := range offered {
@@ -301,7 +302,10 @@ func featureHides(f features.Feature, toolNames, keepsHeld bool) string {
 	if len(navIDs) > 0 {
 		screens := make([]string, 0, len(navIDs))
 		for _, id := range navIDs {
-			screens = append(screens, screenLabel(id))
+			// One that is part of another screen (Trials, in Labs) goes with it.
+			if !slices.ContainsFunc(mergedScreens, func(sc screen) bool { return sc.ID == id }) {
+				screens = append(screens, screenLabel(id))
+			}
 		}
 		noun := "screens"
 		if len(screens) == 1 {

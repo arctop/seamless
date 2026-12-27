@@ -554,7 +554,7 @@ run doctor as that account to see it
 
 A Server that serves other computers - TLS, a bind beyond loopback, or a
 `server_url` naming another host - has a **Devices** page in its console,
-`/console/devices`, and `seamlessd devices` does the same in the Server's
+under Settings (`/console/devices` opens it), and `seamlessd devices` does the same in the Server's
 terminal ([reference](/reference/cli-seamlessd/#seamlessd_devices)). Elsewhere
 neither exists.
 

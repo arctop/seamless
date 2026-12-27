@@ -70,7 +70,7 @@ func TestBuild_IDCoversEveryFileAPageLoads(t *testing.T) {
 // replace or hide it.
 func TestBuild_PagesAndPatchesNameTheBuild(t *testing.T) {
 	_, mux := newConsole(t)
-	for _, path := range []string{"/console/", "/console/memories", "/console/sessions", "/console/settings", "/console/diary", "/console/system"} {
+	for _, path := range []string{"/console/", "/console/memories", "/console/sessions", "/console/settings", "/console/diary", "/console/settings?s=system"} {
 		full := getPeek(t, mux, path)
 		require.Equal(t, http.StatusOK, full.Code, path)
 		require.Equal(t, consoleBuild, full.Header().Get(buildHeader), "%s: the page's header", path)

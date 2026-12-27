@@ -22,7 +22,7 @@ import (
 // notes.html are the item page's, tasks' the task screens').
 var swTimeTemplates = []string{
 	"gardener", "held", "home_shared", "inbox", "labs", "mishaps", "peek_memory", "peek_note", "peek_project",
-	"peek_session", "peek_trial", "retrieval", "session", "sessions", "settings", "settings_backups", "sky", "trials",
+	"peek_session", "peek_trial", "retrieval", "session", "sessions", "settings", "settings_backups", "sky",
 }
 
 func TestSwTimeTitlesAreLocal(t *testing.T) {

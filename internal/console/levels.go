@@ -152,10 +152,7 @@ func screenForPath(reg []screen, path string) (screen, bool) {
 // where its items live: a page of the screen that is not the screen itself.
 func (sc screen) holdsItem(path string) bool {
 	below := func(at string) bool { return strings.HasPrefix(path, strings.TrimSuffix(at, "/")+"/") }
-	if sc.Items != "" {
-		return path == sc.Items || below(sc.Items)
-	}
-	return sc.Href != homePath && below(sc.Href)
+	return sc.Items != "" && (path == sc.Items || below(sc.Items)) || sc.Href != homePath && below(sc.Href)
 }
 
 // redirectAfterLevelChange decides where a level change lands, as the 303
@@ -173,16 +170,16 @@ func redirectAfterLevelChange(reg []screen, newLevel level, returnPath string) s
 	if err != nil {
 		target = &url.URL{Path: homePath}
 	}
-	if sc, ok := screenForPath(reg, target.Path); ok && newLevel < sc.Min {
-		target = &url.URL{Path: homePath}
-		switched += " " + sc.Label + " is not in the " + newLevel.Label() +
-			" sidebar, so you are back on Home."
-	} else if ok && sc.ID == "settings" {
-		if sec, found := settingsSectionByID(target.Query().Get("s")); found && newLevel < sec.Min {
-			target = &url.URL{Path: "/console/settings", RawQuery: "s=" + defaultSettingsSection}
+	if sec, ok := settingsSectionAt(target); ok {
+		if newLevel < sec.Min {
+			target = &url.URL{Path: settingsPath, RawQuery: "s=" + defaultSettingsSection}
 			switched += " " + sec.Label + " is not in the " + newLevel.Label() +
 				" Settings menu, so you are back on Experience."
 		}
+	} else if sc, ok := screenForPath(reg, target.Path); ok && newLevel < sc.Min {
+		target = &url.URL{Path: homePath}
+		switched += " " + sc.Label + " is not in the " + newLevel.Label() +
+			" sidebar, so you are back on Home."
 	}
 	return withNotice(target, switched)
 }
@@ -316,10 +313,8 @@ func aboveLevel(href string, lvl level) string {
 	}
 	sc, _ := screenForPath(knownScreens(), u.Path)
 	least := sc.Min
-	if sc.ID == "settings" {
-		if sec, ok := settingsSectionByID(u.Query().Get("s")); ok {
-			least = sec.Min
-		}
+	if sec, ok := settingsSectionAt(u); ok {
+		least = sec.Min
 	}
 	if lvl >= least {
 		return ""
@@ -330,7 +325,7 @@ func aboveLevel(href string, lvl level) string {
 // levelScreens names the screens lvl adds, in sidebar order.
 func levelScreens(feats config.Features, lvl level) []levelItem {
 	var items []levelItem
-	for _, sc := range levelRegistry(feats) {
+	for _, sc := range levelRegistry() {
 		if sc.Min == lvl && sc.visibleAt(feats, lvl) {
 			items = append(items, levelItem{Name: sc.Label, Line: brief(sc.Purpose)})
 		}
@@ -338,11 +333,12 @@ func levelScreens(feats config.Features, lvl level) []levelItem {
 	return items
 }
 
-// levelSections names the Settings sections lvl adds, in sub-nav order.
+// levelSections names the Settings sections lvl adds, in sub-nav order. The
+// ones only some deployments have are not the levels' to add.
 func levelSections(lvl level) []levelItem {
 	var sections []levelItem
 	for _, sec := range settingsSections {
-		if sec.Min == lvl {
+		if sec.Min == lvl && !deploymentSection(sec.ID) {
 			sections = append(sections, levelItem{Name: sec.Label, Line: sec.Blurb, Section: true})
 		}
 	}

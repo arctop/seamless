@@ -32,9 +32,10 @@ func newGatedConsole(t *testing.T) (*sql.DB, *http.ServeMux, string) {
 	return db, mux, id
 }
 
-// gatedPaths are the four routes the research feature owns.
+// gatedPaths are the pages the research feature owns (/console/trials, the
+// list's old address, opens the first).
 func gatedPaths(trialID string) []string {
-	return []string{"/console/labs", "/console/labs/cold-lab", "/console/trials", "/console/trials/" + trialID}
+	return []string{"/console/labs", "/console/labs/cold-lab", "/console/trials/" + trialID}
 }
 
 func TestGatedRoutes_RenderTheDisabledPageForBrowsers(t *testing.T) {
@@ -112,16 +113,16 @@ func TestGatedRoutes_StoredOverrideFlipsTheGateLive(t *testing.T) {
 	db, mux, trialID := newGatedConsole(t)
 	ctx := context.Background()
 
-	require.Equal(t, http.StatusOK, getPeek(t, mux, "/console/trials").Code)
-	require.Contains(t, getPeek(t, mux, "/console/trials").Body.String(), "data-feature-off")
+	require.Equal(t, http.StatusOK, getPeek(t, mux, "/console/labs").Code)
+	require.Contains(t, getPeek(t, mux, "/console/labs").Body.String(), "data-feature-off")
 
 	require.NoError(t, store.SetFeaturesConfig(ctx, db, config.Features{Research: true}))
-	require.NotContains(t, getPeek(t, mux, "/console/trials").Body.String(), "data-feature-off",
+	require.NotContains(t, getPeek(t, mux, "/console/labs").Body.String(), "data-feature-off",
 		"the override applies to the very next render")
 	require.Contains(t, getPeek(t, mux, "/console/trials/"+trialID).Body.String(), "boot loop trial")
 
 	require.NoError(t, store.ClearFeaturesConfig(ctx, db))
-	require.Contains(t, getPeek(t, mux, "/console/trials").Body.String(), "data-feature-off",
+	require.Contains(t, getPeek(t, mux, "/console/labs").Body.String(), "data-feature-off",
 		"clearing the override falls back to the file/env base, which is off")
 }
 
@@ -130,13 +131,11 @@ func TestNavEntries_HideWhileTheFeatureIsOff(t *testing.T) {
 
 	page := getPeek(t, mux, "/console/").Body.String()
 	require.NotContains(t, page, `href="/console/labs"`)
-	require.NotContains(t, page, `href="/console/trials"`)
 
 	require.NoError(t, store.SetFeaturesConfig(context.Background(), db, config.Features{Research: true}))
 	page = getPeek(t, mux, "/console/").Body.String()
 	require.Contains(t, page, `href="/console/labs"`)
-	require.Contains(t, page, `href="/console/trials"`)
-	require.Contains(t, page, `<span class="nav-label">Trials</span></a>`,
+	require.Contains(t, page, `<span class="nav-label">Labs</span></a>`,
 		"the entry returns with no count: a total is no badge (plan:console-ux-pass UX 13)")
 }
 
@@ -680,7 +679,7 @@ func TestFeatureWhenOff_GeneratedFromTheRegistry(t *testing.T) {
 
 	line := featureWhenOff(f)
 	require.Equal(t,
-		"Turning this off hides the Labs & Trials screens, the trials search scope, and 3 agent tools (lab_open, trial_record, trial_query).",
+		"Turning this off hides the Labs screen, the trials search scope, and 3 agent tools (lab_open, trial_record, trial_query).",
 		line)
 
 	// Every tool the registry claims is named, so the line cannot drift from
@@ -853,7 +852,7 @@ func TestSettingsFeaturesSaveAndReset(t *testing.T) {
 	require.True(t, cfg.Research)
 
 	// The gated route follows immediately.
-	require.NotContains(t, getPeek(t, mux, "/console/trials").Body.String(), "data-feature-off")
+	require.NotContains(t, getPeek(t, mux, "/console/labs").Body.String(), "data-feature-off")
 
 	// Save with the box absent = off. This is the full-struct rebuild: an
 	// unchecked box submits nothing, so "leave it alone" must not be the answer.
@@ -862,7 +861,7 @@ func TestSettingsFeaturesSaveAndReset(t *testing.T) {
 	getJSON(t, mux, "/console/settings?format=json", &data)
 	require.True(t, data.FeaturesOverridden, "an all-off save is still a stored override")
 	require.False(t, data.FeaturesConfig.Research)
-	require.Contains(t, getPeek(t, mux, "/console/trials").Body.String(), "data-feature-off")
+	require.Contains(t, getPeek(t, mux, "/console/labs").Body.String(), "data-feature-off")
 
 	// Reset deletes the row: back to the file/env base, which is off.
 	rr = postForm(mux, "/console/settings/features/reset", "")
@@ -907,11 +906,11 @@ func TestSettingsFeaturesReset_FallsBackToTheFileBase(t *testing.T) {
 	ctx := context.Background()
 
 	require.NoError(t, store.SetFeaturesConfig(ctx, db, config.Features{}))
-	require.Contains(t, getPeek(t, mux, "/console/trials").Body.String(), "data-feature-off")
+	require.Contains(t, getPeek(t, mux, "/console/labs").Body.String(), "data-feature-off")
 
 	rr := postForm(mux, "/console/settings/features/reset", "")
 	require.Equal(t, http.StatusSeeOther, rr.Code)
-	require.NotContains(t, getPeek(t, mux, "/console/trials").Body.String(), "data-feature-off")
+	require.NotContains(t, getPeek(t, mux, "/console/labs").Body.String(), "data-feature-off")
 }
 
 func TestSettingsFeaturesSave_RejectsUninterpretableFields(t *testing.T) {
@@ -1064,18 +1063,18 @@ func TestSettingsFeatures_RowsLinkTheirScreens(t *testing.T) {
 	}
 	_, mux := newConsoleFeatures(t, featuresAll(true))
 	page := getHTMLBody(t, mux, "/console/settings?s=features")
-	for href, label := range map[string]string{"/console/labs": "Labs", "/console/trials": "Trials",
+	for href, label := range map[string]string{"/console/labs": "Labs",
 		"/console/held": "Held writes", "/console/locks": "Repo locks", "/console/diary": "Diary", "/console/board": "Board",
-		"/console/families": "Families"} {
+		"/console/settings?s=families": "Families"} {
 		require.Contains(t, page, link(href, label))
 	}
 	require.NotContains(t, page, `data-feature-screen="/console/warrants"`, "no Warrants screen without peer_auth")
-	require.Equal(t, 7, strings.Count(page, "data-feature-screen="), "tool-time rules owns no screen")
+	require.Equal(t, 6, strings.Count(page, "data-feature-screen="), "tool-time rules owns no screen, and Trials is part of Labs")
 
 	_, basic := newConsoleLevel(t, featuresAll(true), "basic")
 	page = getHTMLBody(t, basic, "/console/settings?s=features")
 	require.Contains(t, page, link("/console/board", "Board"))
-	require.Contains(t, page, link("/console/families", "Families"))
+	require.Contains(t, page, link("/console/settings?s=families", "Families"))
 	require.NotContains(t, page, `data-feature-screen="/console/labs"`, "Basic hides Labs, so its row does not send the owner there")
 
 	_, off := newConsoleFeatures(t, featuresAll(false))
@@ -1086,10 +1085,11 @@ func TestSettingsFeatures_RowsLinkTheirScreens(t *testing.T) {
 // feature each screen names; a screen with no feature links from no row.
 func TestWithFeatureScreens(t *testing.T) {
 	cards := []featureCard{{Key: string(features.Research)}, {Key: string(features.ToolRules)}, {Key: string(features.FamilyFences)}}
-	offered := levelRegistry(featuresAll(true))
+	offered := levelRegistry()
 	got := withFeatureScreens(cards, offered)
-	require.Equal(t, []featureScreen{{Label: "Labs", Href: "/console/labs"}, {Label: "Trials", Href: "/console/trials"}}, got[0].Screens)
+	require.Equal(t, []featureScreen{{Label: "Labs", Href: "/console/labs"}}, got[0].Screens)
 	require.Empty(t, got[1].Screens)
-	require.Equal(t, []featureScreen{{Label: "Families", Href: "/console/families"}}, got[2].Screens)
+	require.Empty(t, got[2].Screens, "Families is a section")
+	require.Equal(t, []featureScreen{{Label: "Families", Href: "/console/settings?s=families"}}, withFeatureSections(got, true)[2].Screens)
 	require.Empty(t, withFeatureScreens([]featureCard{{Key: string(features.Research)}}, nil)[0].Screens)
 }

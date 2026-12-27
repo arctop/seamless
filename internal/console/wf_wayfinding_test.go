@@ -131,15 +131,14 @@ func TestWfNavSurfacesDeriveFromTheRegistry(t *testing.T) {
 			got = append(got, strings.TrimSpace(l.Href+" "+l.Key)+" "+l.Label)
 		}
 	}
-	for _, sc := range levelRegistry(featuresAll(true)) {
+	for _, sc := range levelRegistry() {
 		if sc.NavRow {
 			want = append(want, strings.TrimSpace(sc.Href+" "+sc.Key)+" "+sc.Label)
 		}
 	}
 	require.Equal(t, want, got)
 	require.Contains(t, got, "/console/mishaps f Mishaps")
-	require.Contains(t, got, "/console/families z Families")
-	require.Contains(t, got, "/console/context Context", "a row with no key: every letter is taken")
+	require.Contains(t, got, "/console/labs l Labs", "with the trials: no row of their own")
 
 	var rows, labels []string
 	for _, r := range LevelMatrix() {

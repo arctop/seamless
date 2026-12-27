@@ -133,7 +133,7 @@ func TestApprovers_EnrollAndList(t *testing.T) {
 	ctx := context.Background()
 
 	page := func(host string) string {
-		req := authedReq(httptest.NewRequest(http.MethodGet, "/console/approvers", nil))
+		req := authedReq(httptest.NewRequest(http.MethodGet, "/console/settings?s=approvers", nil))
 		req.Host = host
 		rr := do(mux, req)
 		require.Equal(t, http.StatusOK, rr.Code)
@@ -288,7 +288,7 @@ func TestApprovers_EveryPasskeyIsOfferedTheCodePathAlone(t *testing.T) {
 	db, mux := newApproversConsole(t)
 	ctx := context.Background()
 	page := func() string {
-		req := authedReq(httptest.NewRequest(http.MethodGet, "/console/approvers", nil))
+		req := authedReq(httptest.NewRequest(http.MethodGet, "/console/settings?s=approvers", nil))
 		req.Host = "localhost:8081"
 		rr := do(mux, req)
 		require.Equal(t, http.StatusOK, rr.Code)
@@ -326,7 +326,7 @@ func TestApprovers_EveryPasskeyIsOfferedTheCodePathAlone(t *testing.T) {
 // each passkey needs its own, and the refusal says what to do next.
 func TestApprovers_SaysEachPasskeyNeedsItsOwnAuthenticator(t *testing.T) {
 	_, mux := newApproversConsole(t)
-	req := authedReq(httptest.NewRequest(http.MethodGet, "/console/approvers", nil))
+	req := authedReq(httptest.NewRequest(http.MethodGet, "/console/settings?s=approvers", nil))
 	req.Host = "localhost:8081"
 	rr := do(mux, req)
 	require.Equal(t, http.StatusOK, rr.Code)
@@ -340,7 +340,7 @@ func TestApprovers_SaysEachPasskeyNeedsItsOwnAuthenticator(t *testing.T) {
 // confirmation the script just wrote there.
 func TestApprovers_TheRefreshLeavesTheStatusLineAlone(t *testing.T) {
 	_, mux := newApproversConsole(t)
-	req := authedReq(httptest.NewRequest(http.MethodGet, "/console/approvers", nil))
+	req := authedReq(httptest.NewRequest(http.MethodGet, "/console/settings?s=approvers", nil))
 	req.Host = "localhost:8081"
 	rr := do(mux, req)
 	require.Equal(t, http.StatusOK, rr.Code)

@@ -240,7 +240,7 @@ exists**; moving it to one that does not is a *split*.
 **Restricted local account** - a second OS account whose agents work beside
 yours under *peer_auth*, listed in `peer_auth.restricted`. It reaches every
 open project that is not locked, reads the global scope without writing it, and
-everything it writes is labeled with its name. The console's Privacy screen
+everything it writes is labeled with its name. The console's Settings > Privacy
 calls it a "Restricted agent account". See [Restricted local
 accounts](https://thereisnospoon.org/docs/guides/peer-auth/#restricted-local-accounts).
 

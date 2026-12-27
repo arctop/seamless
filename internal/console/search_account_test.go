@@ -102,6 +102,10 @@ func TestAccountChips_LabTrialList(t *testing.T) {
 
 	for _, path := range []string{"/console/labs/boot-lab", "/console/labs/boot-lab?reader=1"} {
 		page := getHTMLBody(t, f.mux, path)
+		if at := strings.Index(page, `id="lib-reader"`); at >= 0 {
+			require.Contains(t, between(t, page[:at], "account trial", `<a class="rail-item`, "</a>"), chip, "%s: the rail's row", path)
+			page = page[at:]
+		}
 		require.Contains(t, between(t, page, "account trial", "<li>", "</li>"), chip, path)
 		require.NotContains(t, between(t, page, "owner trial", "<li>", "</li>"), "data-account", path)
 	}
