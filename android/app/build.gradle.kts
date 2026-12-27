@@ -22,6 +22,8 @@ android {
         versionCode = 1
         versionName = "0.0.0-dev"
         resValue("string", "app_name", chosen("name"))
+        // The tests that need a phone or an emulator (src/androidTest) bring their own runner: JUnit and nothing else.
+        testInstrumentationRunner = "com.arctop.seamless.phone.Rig"
     }
 
     // One app, told apart by who signs it and by how it is woken: `play` for Google Play, `free` for the APK beside
@@ -94,6 +96,9 @@ dependencies {
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.bundles.screen.tests)
     constraints { libs.bundles.held.tests.get().forEach { testImplementation(it) } }
+
+    // On a phone or an emulator: the keystore, the prompt and Android's own TLS (src/androidTest).
+    androidTestImplementation(libs.junit)
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -244,9 +249,16 @@ androidComponents {
             extractionRules = layout.projectDirectory.file("src/main/res/xml/data_extraction_rules.xml")
             launcher = variant.namespace.map { "$it.MainActivity" }
             debuggable = variant.buildType == "debug"
-            // The second is no request: androidx.core declares it, for this app alone, to keep its own broadcasts in.
+            // INTERNET: the server. USE_BIOMETRIC: Android's prompt, which releases the approver key for one signature (a
+            // normal permission). CAMERA: the server's pairing code, asked for when the owner chooses to scan it. The
+            // last is no request: androidx.core declares it, for this app alone, to keep its own broadcasts in.
             permissions = variant.applicationId.map {
-                setOf("android.permission.INTERNET", "$it.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION")
+                setOf(
+                    "android.permission.INTERNET",
+                    "android.permission.USE_BIOMETRIC",
+                    "android.permission.CAMERA",
+                    "$it.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+                )
             }
         }
         val libraries = tasks.register<CheckLibraries>("checkLibraries$name") {

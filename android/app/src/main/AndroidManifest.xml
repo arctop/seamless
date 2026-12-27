@@ -3,9 +3,23 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- The server, over TLS alone (the network security config, and the judge in net/Trust.kt). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Android's own prompt for a fingerprint or a face, which releases the approver key for one signature. A normal
+         permission: nobody is asked. -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+
+    <!-- The camera, to read the server's pairing code. Asked for when you choose to scan, never before; the line can
+         always be typed instead. No phone needs a camera to install this app. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature
+        android:name="android.hardware.camera.any"
+        android:required="false" />
+
     <!-- allowBackup alone does not stop a transfer to another phone from Android 12 on: the rules exclude everything
          from both. fullBackupContent says the same to Android 11. Keys do not travel either way. -->
     <application
+        android:name=".session.PhoneApp"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="false"
@@ -25,6 +39,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- The pairing screens. Only this app starts them, and they read nothing from the intent. -->
+        <activity
+            android:name=".pair.PairActivity"
+            android:exported="false" />
 
         <!-- Two components the libraries bring and this app has no use for. The first starts code before the app
              does, among it a lookup of an emoji font at whatever font provider the phone has; the second is

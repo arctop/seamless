@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The words of pairing, of the certificate that changed, and of the prompt for a touch (step B2). -->
+<resources>
+    <string name="touch_cancel">Cancel</string>
+
+    <string name="pair_title">Pair this phone</string>
+    <string name="pair_intro">On your server, open Devices in the console, or run seamlessd devices phone in a terminal. Either shows a line that starts with seamless-pair: and is no secret. Type or paste it here.</string>
+    <string name="pair_code_label">The server\'s pairing line</string>
+    <string name="pair_name_label">A name for this phone</string>
+    <string name="pair_name_rule">Lower-case letters, digits, - _ and .</string>
+    <string name="pair_name_fitted">The server takes lower-case letters, digits, - _ and . in a name, so what you typed was changed to fit.</string>
+    <string name="pair_continue">Continue</string>
+    <string name="pair_scan">Scan the code</string>
+    <string name="scan_type_instead">Type the line instead</string>
+    <string name="pair_working">Checking the server, then making this phone\'s two keys. Android asks for your fingerprint once, to sign the pairing.</string>
+    <string name="pair_bad_line">That is not a pairing line. Copy the whole line from the server: it starts with seamless-pair:1?url= and ends with 64 hex digits.</string>
+    <string name="pair_touch_title">Pair this phone</string>
+    <string name="pair_touch_text">Sign the pairing as %1$s with this phone\'s approver key.</string>
+
+    <string name="wait_title">Finish on the server</string>
+    <string name="wait_text">In a terminal on the server, run seamlessd devices phone. It shows the lines below. Say yes there only if all of them match.</string>
+    <string name="wait_name">Name</string>
+    <string name="wait_code">Code</string>
+    <string name="wait_transport">Transport key</string>
+    <string name="wait_approver">Approver key</string>
+    <string name="wait_server">Server</string>
+    <string name="wait_note">The code is good for 10 minutes. If the terminal says the name is taken, start again here with another name.</string>
+    <string name="wait_again">Start again</string>
+    <string name="wait_offline">The server cannot be reached right now. Still trying.</string>
+
+    <string name="paired_title">Paired</string>
+    <string name="paired_text">This phone is paired with %1$s as %2$s.</string>
+    <string name="paired_done">Done</string>
+    <string name="paired_unpair">Unpair this phone</string>
+
+    <string name="other_title">The server\'s certificate changed</string>
+    <string name="other_text">The server\'s certificate changed. Scan its code again.</string>
+    <string name="other_more">Until then this phone asks %1$s nothing. Its keys stay as they are: type or paste the server\'s new pairing line.</string>
+
+    <string name="ended_revoked">This phone was unpaired on the server.</string>
+    <string name="ended_key">A fingerprint or a face was added on this phone, so Android ended its approver key for good. Pair it again.</string>
+    <string name="ended_unpaired">You unpaired this phone.</string>
+    <string name="ended_not_approved">The pairing was denied, or its 10 minutes ran out.</string>
+
+    <string name="trouble_unreadable">The pairing record on this phone cannot be read. Nothing was deleted. If this phone is still listed on the server\'s Devices page, revoke it there.</string>
+    <string name="trouble_unreadable_go">Set the record aside</string>
+    <string name="trouble_keys">This phone holds no keys for the pairing its record named, so it is not paired. If it is still listed on the server\'s Devices page, revoke it there.</string>
+    <string name="trouble_keystore">Android\'s keystore gave this app no answer, so it shows nothing. Close the app and open it again; if that does not help, restart the phone.</string>
+    <string name="trouble_unknown">The server does not know this phone. Unpair it here, then pair again.</string>
+
+    <string name="fail_name">The server does not take that name. Use lower-case letters, digits, - _ and .</string>
+    <string name="fail_offline">The server cannot be reached. Check that this phone is on its network.</string>
+    <string name="fail_other_certificate">The server shows another certificate than this line names. Copy the line from the server again.</string>
+    <string name="fail_dates">The server\'s certificate is outside its dates, or this phone\'s clock is wrong.</string>
+    <string name="fail_connection">The connection to the server is not one this phone trusts.</string>
+    <string name="fail_hardware">This phone would keep its keys outside its secure hardware. It cannot be paired.</string>
+    <string name="fail_no_biometric">Set a screen lock and add a fingerprint in Android\'s settings first. This phone signs every decision with one.</string>
+    <string name="fail_cancelled">Nothing was signed, and nothing was sent.</string>
+    <string name="fail_locked_out">Too many wrong touches. Android takes none for a while. Try again later.</string>
+    <string name="fail_no_phones">This server pairs no phones. Turn the phones feature on there, or update the server.</string>
+    <string name="fail_version">This app is too old for this server. Update the app.</string>
+    <string name="fail_limit">Too many tries from this network. Wait a minute.</string>
+    <string name="fail_refused">The server refused the request.</string>
+    <string name="fail_paired">This phone is paired already.</string>
+    <string name="fail_other_server">That line is another server\'s than the one this phone is paired with.</string>
+    <string name="fail_not_known">The server at that certificate does not know this phone.</string>
+    <string name="fail_not_paired">This phone is not paired.</string>
+</resources>
