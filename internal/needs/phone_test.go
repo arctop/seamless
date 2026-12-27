@@ -30,7 +30,7 @@ func phSubs(kind string) []string {
 	case Access:
 		return []string{"", accessLock, store.AccessKindGrant, store.AccessKindMove}
 	case Device:
-		return append([]string{""}, phoneDevices...)
+		return phoneDevices
 	}
 	return []string{""}
 }
@@ -103,14 +103,17 @@ func TestPhoneRows_AreEveryDecisionInEveryTier(t *testing.T) {
 // phone's own, which enrolls an approver key).
 func TestPhoneRows_WhatIsNotNamedIsThePages(t *testing.T) {
 	require.Equal(t, PhoneRow{Kind: Gates, Decision: "postpone", Phone: PhonePage}, phoneRow(Gates, "", "postpone"))
-	for _, d := range DecisionsFor(Device, "phone", Tier{PeerAuth: true}) {
-		require.Equal(t, PhonePage, d.Phone, d.Name)
-		require.Nil(t, d.Bind, d.Name)
-	}
-	rw := nmRows()
-	rw.devices[0].Kind = "phone"
-	for _, d := range nmByID(t, nmItems(t, rw, Tier{PeerAuth: true}, nmNow), ItemID(Device, "01DEVICE")).Decisions {
-		require.Equal(t, PhonePage, d.Phone, "the item says so of its own device: %s", d.Name)
+	// The empty kind is a caller that does not know it, and may be a phone's.
+	for _, sub := range []string{"phone", ""} {
+		for _, d := range DecisionsFor(Device, sub, Tier{PeerAuth: true}) {
+			require.Equal(t, PhonePage, d.Phone, "%q: %s", sub, d.Name)
+			require.Nil(t, d.Bind, "%q: %s", sub, d.Name)
+		}
+		rw := nmRows()
+		rw.devices[0].Kind = sub
+		for _, d := range nmByID(t, nmItems(t, rw, Tier{PeerAuth: true}, nmNow), ItemID(Device, "01DEVICE")).Decisions {
+			require.Equal(t, PhonePage, d.Phone, "the item says so of its own device: %q: %s", sub, d.Name)
+		}
 	}
 	// The table is a copy: a caller that changes one changes nothing else's.
 	PhoneRows()[0].Params[0] = "x"
