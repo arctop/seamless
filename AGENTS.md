@@ -47,6 +47,8 @@ cmd/seamlessd, cmd/seam, cmd/seambench, cmd/demoseed, cmd/docsgen
   it imports no API surface.
 `notify` is a domain package over `needs` and `ownerneeds`, `store`, `events`
   and `core`; it imports no API surface.
+`phonemsg` is a leaf: it imports only the public `jcs` package, so that both
+  `devices` and `approval` can build on it.
 `devices` imports `store`, `events`, `config`, `access`, `core` and `update`;
   `approval` and the API surfaces import it. `relay` imports `devices`,
   `access`, `config`, `files`, `shellcmd` and `update`; only `cmd/seamlessd`
