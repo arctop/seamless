@@ -759,17 +759,6 @@ class ScreensTest {
     }
 
     @Test
-    fun theOtherTabsSayThatTheyComeNext() {
-        app.start(Vectors.server("gate"), TestApprover())
-        tag("tab Work").performClick()
-        tag("comes-next").assertExists()
-        tag("tab Diary").performClick()
-        tag("comes-next").assertExists()
-        tag("tab Home").performClick()
-        tag("home").assertExists()
-    }
-
-    @Test
     fun thisPhoneShowsBothFingerprintsAndUnpairsOnlyAfterAConfirm() {
         val server = Vectors.server("gate")
         val approver = TestApprover()

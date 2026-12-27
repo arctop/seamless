@@ -33,7 +33,12 @@ import com.arctop.seamless.phone.decide.Step
 import com.arctop.seamless.phone.decide.Stop
 import com.arctop.seamless.phone.decide.Unlocking
 import com.arctop.seamless.phone.decide.Words
+import com.arctop.seamless.phone.diary.Day
 import com.arctop.seamless.phone.home.Shelf
+import com.arctop.seamless.phone.work.Plan
+import com.arctop.seamless.phone.work.Plans
+import com.arctop.seamless.phone.work.Task
+import com.arctop.seamless.phone.work.Tasks
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -112,6 +117,19 @@ internal class DemoApi : OwnerApi {
 
     /** Nothing happens in the demo unless the owner does it. */
     override fun wakes(after: String): Flow<Unit> = flow { awaitCancellation() }
+
+    private fun closed() = locked.filter { it !in opened }
+
+    override suspend fun plans(project: String?, shipped: String, after: String, limit: Int): Plans =
+        DemoWork.plans(project, shipped, closed(), opened.keys.sorted())
+
+    override suspend fun plan(project: String, slug: String): Plan = DemoWork.plan(project, slug, closed(), opened.keys.sorted())
+
+    override suspend fun tasks(project: String?, after: String, limit: Int): Tasks = DemoWork.tasks(project, closed(), opened.keys.sorted())
+
+    override suspend fun task(id: String): Task = DemoWork.task(id, closed(), opened.keys.sorted())
+
+    override suspend fun diary(day: String): Day = DemoDiary.day(day, closed(), opened.keys.sorted())
 
     /** The made-up list after a made-up decision. */
     fun decided(ask: Ask) {
