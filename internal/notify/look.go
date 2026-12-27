@@ -30,8 +30,8 @@ const (
 // the transport rows and the reads. An event of any other kind, one added
 // later included, makes the watch look.
 var cannotBegin = []core.EventKind{
-	core.EventToolCall, core.EventHookPrompt, core.EventInjected, core.EventMemoryRead, core.EventNoteRead,
-	core.EventRecallMiss, core.EventRuleMatched, core.EventHookError,
+	core.EventToolCall, core.EventToolRepeated, core.EventHookPrompt, core.EventInjected, core.EventMemoryRead,
+	core.EventNoteRead, core.EventRecallMiss, core.EventRuleMatched, core.EventHookError,
 }
 
 // loop looks once as it starts and then only when there is a reason to: an
