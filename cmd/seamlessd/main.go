@@ -833,6 +833,12 @@ func runServe(args []string) error {
 		ownerQueues.Devices, ownerQueues.InPlace = true, consoleDevices.InPlace
 	}
 	ret.SetOwnerQueues(ownerQueues)
+	// What wakes the owner's phones (push.go): nil unless phones are on.
+	phonePushes, err := startPhonePush(ctx, cfg, db, rec, ownerQueues, logger)
+	if err != nil {
+		return fmt.Errorf("seamlessd.serve: %w", err)
+	}
+	defer func() { stop(); phonePushes.wait() }()
 	consoleSrv, err := console.New(console.Config{
 		DB: consoleDB, WriteDB: consoleWriteDB, ReadsAll: consoleReadsAll, Files: mgr, Gardener: garden, Events: consoleEvents, Retrieve: ret,
 		Screening: screen,
@@ -897,11 +903,10 @@ func runServe(args []string) error {
 
 	// The owner API (the phones feature; ownerapi.go): nil routes while the
 	// feature is off, and then nothing is registered under its prefix.
-	ownerAPI, ownerAPIDone, err := ownerAPIRoutes(ctx, pairing, db, rec, consoleSrv, logger)
+	ownerAPI, err := ownerAPIRoutes(phonePushes, consoleSrv, logger)
 	if err != nil {
 		return fmt.Errorf("seamlessd.serve: %w", err)
 	}
-	defer func() { stop(); ownerAPIDone() }()
 
 	// The gardener's schedule always runs: its upkeep (session reaping, tool
 	// event pruning, retrieval stats, moot proposals) is the daemon's, and

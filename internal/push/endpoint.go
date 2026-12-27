@@ -10,10 +10,10 @@ import (
 	"net"
 	"net/netip"
 	"net/url"
-	"strconv"
 	"strings"
 
 	"github.com/arctop/seamless/internal/capture"
+	"github.com/arctop/seamless/internal/push/pushcfg"
 )
 
 // The kinds of registration.
@@ -25,7 +25,7 @@ const (
 const (
 	// googlePush is Google's push host, the one a KindFCM endpoint is at.
 	googlePush = "fcm.googleapis.com"
-	httpsPort  = "443"
+	httpsPort  = pushcfg.HTTPSPort
 	// maxEndpoint bounds an endpoint's length; the ones in use are under 500.
 	maxEndpoint = 2048
 )
@@ -42,77 +42,10 @@ var (
 	ErrPhoneKey = errors.New("push: p256dh or auth is not a push key")
 )
 
-// ErrHosts is ParseHosts' refusal of the config file's list.
-var ErrHosts = errors.New("push: not a host")
-
-// Hosts are the push servers the owner lists in the config file. A listed one
-// may be on the owner's own network and on a port of its own; it is a grant
-// that only the file gives. The zero value lists none.
-type Hosts struct {
-	listed map[string]bool // by hostPort
-}
-
-// ParseHosts reads the list: each entry a host name or an address, with
-// ":port" when it is not 443 (an IPv6 address in brackets then). An address of
-// this computer or of a link's own range is reached only when it is itself the
-// entry; a name that leads to one stays refused (capture.GuardedDialer).
-func ParseHosts(entries []string) (Hosts, error) {
-	h := Hosts{listed: map[string]bool{}}
-	for _, e := range entries {
-		host, port := e, httpsPort
-		if _, err := netip.ParseAddr(e); err != nil {
-			if name, p, err := net.SplitHostPort(e); err == nil {
-				host, port = name, p
-			}
-		}
-		if !validHost(host) || !validPort(port) {
-			return Hosts{}, fmt.Errorf("%w: %q is neither a host name nor an address, with an optional :port and nothing else", ErrHosts, e)
-		}
-		h.listed[hostPort(host, port)] = true
-	}
-	return h, nil
-}
-
-// has reports whether the owner listed host on port, however either is
-// written.
-func (h Hosts) has(host, port string) bool { return h.listed[hostPort(host, port)] }
-
-// hostPort is the one form of a host and its port.
-func hostPort(host, port string) string {
-	if addr, err := netip.ParseAddr(host); err == nil {
-		host = addr.Unmap().String()
-	}
-	return net.JoinHostPort(strings.ToLower(host), port)
-}
-
-func validPort(port string) bool {
-	n, err := strconv.Atoi(port)
-	return err == nil && n >= 1 && n <= 65535 && strconv.Itoa(n) == port
-}
-
-// validHost accepts an address without a zone, and a name of letters, digits,
-// hyphens and dots with no empty label.
-func validHost(host string) bool {
-	if addr, err := netip.ParseAddr(host); err == nil {
-		return addr.Zone() == ""
-	}
-	if host == "" || len(host) > 253 {
-		return false
-	}
-	for label := range strings.SplitSeq(host, ".") {
-		if label == "" || len(label) > 63 || strings.ContainsFunc(label, func(r rune) bool {
-			return (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') && (r < '0' || r > '9') && r != '-'
-		}) {
-			return false
-		}
-	}
-	return true
-}
-
 // parseEndpoint holds endpoint to its form and to the host rule of kind. It
 // resolves no name: where a name leads is judged at each dial. An endpoint
 // whose host is itself an address is judged here.
-func parseEndpoint(kind, endpoint string, hosts Hosts) (*url.URL, error) {
+func parseEndpoint(kind, endpoint string, hosts pushcfg.Hosts) (*url.URL, error) {
 	if kind != KindFCM && kind != KindUnifiedPush {
 		return nil, ErrKind
 	}
@@ -123,7 +56,7 @@ func parseEndpoint(kind, endpoint string, hosts Hosts) (*url.URL, error) {
 	// url.Parse's own error quotes what it was given. The prefix leaves no
 	// other way to write the scheme and the host: no user before it, no
 	// percent escape in it.
-	if err != nil || u.User != nil || !strings.HasPrefix(endpoint, "https://"+u.Host) || strings.Contains(endpoint, "#") || !validHost(u.Hostname()) {
+	if err != nil || u.User != nil || !strings.HasPrefix(endpoint, "https://"+u.Host) || strings.Contains(endpoint, "#") || !pushcfg.ValidHost(u.Hostname()) {
 		return nil, ErrEndpoint
 	}
 	port := u.Port()
@@ -132,7 +65,7 @@ func parseEndpoint(kind, endpoint string, hosts Hosts) (*url.URL, error) {
 		return nil, ErrEndpoint
 	case port == "":
 		port = httpsPort
-	case !validPort(port):
+	case !pushcfg.ValidPort(port):
 		return nil, ErrEndpoint
 	}
 	host := u.Hostname()
@@ -142,7 +75,7 @@ func parseEndpoint(kind, endpoint string, hosts Hosts) (*url.URL, error) {
 		}
 		return u, nil
 	}
-	if hosts.has(host, port) {
+	if hosts.Has(host, port) {
 		return u, nil
 	}
 	if port != httpsPort || !publicIfAddress(host) {
@@ -185,7 +118,7 @@ type Registration struct {
 // Check refuses a registration a push could not be sent to: ErrKind,
 // ErrEndpoint, ErrHost or ErrPhoneKey, none of which quotes what the phone
 // sent. It dials nothing.
-func (r Registration) Check(hosts Hosts) error {
+func (r Registration) Check(hosts pushcfg.Hosts) error {
 	if _, err := parseEndpoint(r.Kind, r.Endpoint, hosts); err != nil {
 		return err
 	}

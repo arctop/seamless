@@ -84,16 +84,6 @@ func TestAuthorization_ClaimsAndKey(t *testing.T) {
 	require.Equal(t, `{"aud":"https://push.example.net","exp":1798320600,"sub":"https://example.com/contact"}`, claims)
 }
 
-func TestCheckContact(t *testing.T) {
-	for _, ok := range []string{"", "mailto:push@example.com", "https://example.com/contact"} {
-		require.NoError(t, CheckContact(ok), ok)
-	}
-	for _, bad := range []string{"push@example.com", "mailto:", "https://", "http://example.com", "MAILTO:push@example.com",
-		"mailto:a b@example.com", "mailto:push@example.com\n", "mailto:ünsafe@example.com", "https://" + strings.Repeat("a", 250)} {
-		require.ErrorIs(t, CheckContact(bad), ErrContact, bad)
-	}
-}
-
 // The key pair is made by the first use and kept: the next start of the daemon
 // has the same.
 func TestKeys_MadeOnFirstUseAndKept(t *testing.T) {

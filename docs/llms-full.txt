@@ -24146,6 +24146,8 @@ rejected until one is set - `seamlessd doctor` reports it as a warning.
 | `warrants.expiring_lead` | duration | `6h` |
 | `phones.certificates` | []string | - |
 | `phones.keep_out_of_locked_projects` | bool | - |
+| `phones.push_hosts` | []string | - |
+| `phones.push_contact` | string | - |
 | `board.rate_per_session` | int | `60` |
 | `board.rate_per_account` | int | `300` |
 | `board.rate_window` | duration | `10m` |
@@ -25038,6 +25040,18 @@ update:
 #   # else it may, and still denies. It means something only under peer_auth,
 #   # where projects are locked.
 #   keep_out_of_locked_projects: false
+#   # Push servers of your own that a phone may be woken through (UnifiedPush).
+#   # Any public https host on port 443 works without an entry, and Google's push
+#   # service needs none. Listed, a server may be on your own network, which a
+#   # phone could otherwise make this server dial. An entry is a host name or an
+#   # address, with ":port" when that is not 443, or a range of a private network
+#   # or a tailnet, on port 443: a name all of whose addresses are in it is
+#   # allowed. This computer's own addresses are never in a range.
+#   push_hosts: []   # ["push.example.lan", "push.example.lan:8443", "10.20.0.0/16"]
+#   # What every push tells the push service of you: a mailto: or https: address.
+#   # Empty tells it nothing; set it only if your push service refuses a push
+#   # without one.
+#   push_contact: ""
 ```
 
 ---

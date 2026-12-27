@@ -25,15 +25,26 @@
 // A phone chooses its endpoint, so an endpoint is an address somebody else
 // wrote. Registration.Check is the rule, and the Sender asks it again before
 // every push: https; for KindFCM Google's push host and no other; for
-// KindUnifiedPush any host on port 443, and the hosts the owner lists in the
-// config file on the port listed. The dial then goes through the address guard
-// of internal/capture: public addresses only, except that a listed host may be
-// on the owner's own network. No redirect is followed, no proxy is used, no
-// answer's body is read, and no cookie is kept.
+// KindUnifiedPush any host on port 443, and what the owner lists in the config
+// file (package pushcfg). The dial then goes through the address guard of
+// internal/capture: public addresses only, except that a listed host, or one
+// all of whose addresses are in a listed range, may be on the owner's own
+// network. No redirect is followed, no proxy is used, no answer's body is
+// read, and no cookie is kept.
 //
 // An endpoint is a secret of the phone's: whoever holds it may be able to wake
-// it. So no log line and no Result holds more of it than its host, and a
-// Subscription prints as its id and that host.
+// it. So no answer, no event, no log line and no Result holds more of it than
+// its host, and a Subscription prints as its id and that host. What is shown of
+// a registration is a State.
+//
+// # The key pair
+//
+// An endpoint is made for one public key, and only pushes signed with that pair
+// are taken there. The pair is a file of the data dir (Keys), made when a phone
+// first asks for the public key, in no archive, and left where it is by a
+// restore. Were it lost, a new one is made: the push services then answer 403
+// to every push (RegisterAgain), and each phone, which compares the key GET
+// answers with the one its endpoint was made for, registers another.
 //
 // # When one is sent
 //
@@ -56,15 +67,16 @@
 //     answer's Retry-After (which is believed up to fifteen minutes). Fifteen
 //     minutes after its first attempt a message is worth nothing and is given
 //     up; the phone's own polling is what is left. Any other answer ends the
-//     message.
+//     message, a 403 too: only the phone can mend that.
 //
 // A daemon that stops between a push and the cursor's move sends that push
 // again when it is back.
 //
 // # Who may wire it
 //
-// It is a domain package over notify, capture, files, core and the public jcs,
-// and imports no API surface. The registrations are the store's, behind the
-// Store interface; MemoryStore is the form for tests. Whoever registers or
-// revokes a phone, or switches the phones on or off, calls Worker.Changed.
+// It is a domain package over notify, devices, store, capture, files, core and
+// the public jcs, and imports no API surface. The registrations are rows of the
+// daemon's database (NewStore), behind the Store interface; MemoryStore is the
+// form for tests. The phone writes its own over the Handler. Whoever registers
+// or revokes a phone, or switches the phones on or off, calls Worker.Changed.
 package push

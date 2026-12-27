@@ -17,7 +17,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"sync"
 	"time"
 
@@ -41,9 +40,6 @@ const (
 // by a new key: the owner who removes it gets one, and every phone has to
 // register again.
 var ErrKeyFile = errors.New("push: not a usable key file")
-
-// ErrContact is CheckContact's refusal.
-var ErrContact = errors.New("push: the contact is neither a mailto: nor an https: address")
 
 // b64 is base64url without padding, the encoding of every binary value here,
 // refusing a last character with bits that say nothing.
@@ -187,26 +183,6 @@ func makeKey(path string) (*ecdsa.PrivateKey, error) {
 		return nil, fmt.Errorf("push: key file: %w", err)
 	}
 	return key, nil
-}
-
-// CheckContact reports whether contact may be a token's "sub": empty (no
-// claim), or a mailto: or https: address the push service can reach the
-// server's owner at (RFC 8292, section 2.1).
-func CheckContact(contact string) error {
-	if contact == "" {
-		return nil
-	}
-	rest, mail := strings.CutPrefix(contact, "mailto:")
-	if !mail {
-		var web bool
-		if rest, web = strings.CutPrefix(contact, "https://"); !web {
-			return ErrContact
-		}
-	}
-	if rest == "" || len(contact) > 256 || strings.ContainsFunc(contact, func(r rune) bool { return r <= ' ' || r > '~' }) {
-		return ErrContact
-	}
-	return nil
 }
 
 // authorization is the header of a request to the push service at audience, an

@@ -233,6 +233,7 @@ var viewExempt = map[string]string{
 	// server and the one-time codes that pair them. The edge reads them
 	// before a request reaches any route, and they are about no project.
 	"devices":              "computers paired with this server (relays and key devices): a host name, a public key, key and secret hashes, an approver credential id, a relay's owner's uid on its own computer (migration 050), the builds it last reported (a release's version or 'source', migration 059) and times; and paired phones (migration 082): a name, two public keys and their hashes, a code hash, the address a pairing came from and what the app reported of itself; about no project; no corpus content",
+	"phone_push":           "where a paired phone is woken (migration 083): a push address and keys, an events id and the newest push's result, about no project; no corpus content",
 	"device_pairing_codes": "one-time pairing code hashes and their expiry and use, about no project; no corpus content",
 	// Repo locks (migration 047): a lock guards a repository's refs and
 	// belongs to no project, so the owner sees and force-releases every one

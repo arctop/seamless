@@ -14,6 +14,8 @@ import (
 	"encoding/hex"
 	"fmt"
 	"strings"
+
+	"github.com/arctop/seamless/internal/push/pushcfg"
 )
 
 // MaxPhoneCertificates bounds phones.certificates: the certificate in use
@@ -45,6 +47,17 @@ type Phones struct {
 	// where projects are locked. Like every key here it is read from the file
 	// alone, once, when the daemon starts.
 	KeepOutOfLockedProjects bool `yaml:"keep_out_of_locked_projects"`
+	// PushHosts are the push servers a phone may be woken through beyond the
+	// public ones (UnifiedPush): each a host with its port when that is not
+	// 443, or a range of a private network (pushcfg.ParseHosts). Listed, a
+	// server may be on the owner's own network. Empty, the default, allows
+	// public ones alone. Google's push service has a host of its own and
+	// needs no entry.
+	PushHosts []string `yaml:"push_hosts"`
+	// PushContact is what every push tells its push service of the owner, a
+	// mailto: or an https: address (RFC 8292's subject). Empty, the default,
+	// tells it nothing.
+	PushContact string `yaml:"push_contact"`
 }
 
 // PhoneLeaf reads a certificate fingerprint as phones.certificates may write
@@ -59,7 +72,7 @@ func PhoneLeaf(s string) (string, error) {
 }
 
 // Validate rejects a phones block that names something other than
-// certificate fingerprints, or too many of them.
+// certificate fingerprints, push hosts and a contact, or too many of them.
 func (p Phones) Validate() error {
 	if len(p.Certificates) > MaxPhoneCertificates {
 		return fmt.Errorf("config: phones.certificates lists %d certificates, at most %d", len(p.Certificates), MaxPhoneCertificates)
@@ -68,6 +81,12 @@ func (p Phones) Validate() error {
 		if _, err := PhoneLeaf(c); err != nil {
 			return fmt.Errorf("config: phones.certificates: %w", err)
 		}
+	}
+	if _, err := pushcfg.ParseHosts(p.PushHosts); err != nil {
+		return fmt.Errorf("config: phones.push_hosts: %w", err)
+	}
+	if err := pushcfg.CheckContact(p.PushContact); err != nil {
+		return fmt.Errorf("config: phones.push_contact: %w", err)
 	}
 	return nil
 }
