@@ -2537,6 +2537,14 @@ the index, so under partial staging it describes the tree you are in and not the
 commit you are making. It catches gofmt/docs/lint drift early; CI's `gate`
 still decides whether the work is done. Bypass with `git commit --no-verify`.
 
+The target sets `core.hooksPath` to the main checkout's `.githooks` by its full
+path, from whichever worktree it runs. Every linked worktree therefore runs the
+main checkout's hook scripts, not its own branch's copy, and a change to one
+takes effect once the main checkout has it. What pre-commit and commit-msg call
+(`make check-fast`, `scripts/attribution-check.sh`) is still the worktree's own.
+git skips a hooks folder that does not exist without a word, so run the target
+again after moving the clone.
+
 The same target enables `.githooks/reference-transaction` and
 `.githooks/pre-push`, which run `seam lock check` (repo locks, plan
 repo-locks): with repo locks on and a lock declared for the repository, a
