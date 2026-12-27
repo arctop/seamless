@@ -272,3 +272,16 @@ func TestMarks_AgentHolds(t *testing.T) {
 	require.NoError(t, db.QueryRowContext(t.Context(), `SELECT count(*) FROM tree_marks`).Scan(&n))
 	require.Equal(t, 3, n, "only the ones made here")
 }
+
+// TestMarks_AProjectThatCannotBeJudgedIsNotAnswered: a fence that cannot be
+// read is an error, never a project passed over.
+func TestMarks_AProjectThatCannotBeJudgedIsNotAnswered(t *testing.T) {
+	db, policy := marksFixture(t)
+	v, ok := policy.PeerChainView(marksShaped, []access.ProcessToken{{PID: 20, Version: 200, Boot: "boot-1"}})
+	require.True(t, ok)
+	m := Marks{DB: db, Jobs: &Jobs{}, Programs: func(access.ProcessToken) string { return "claude" }}
+	_, err := db.ExecContext(t.Context(), `ALTER TABLE projects RENAME TO projects_away`)
+	require.NoError(t, err)
+	_, err = m.ReadAll(access.WithView(t.Context(), v), []string{"example-fenced"}, Conversation{})
+	require.Error(t, err)
+}
