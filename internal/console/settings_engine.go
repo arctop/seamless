@@ -311,7 +311,7 @@ func (d settingsData) StorageHint() string {
 		db += " (" + d.Database.Path + ")"
 	}
 	tools := "Tool events are kept in full."
-	if n := d.Budgets.ToolEventMaxChars; n > 0 {
+	if n := d.Budgets.EventMaxChars(); n > 0 {
 		tools = "A tool event keeps " + groupDigits(n) + " characters of each field."
 	}
 	return "Set in the config file or the environment, and read at start. Durable knowledge stays in markdown files " +

@@ -1672,6 +1672,27 @@ the full event page. A recall via the MCP tool records both a
 the tool call carries the same content plus its arguments. Session lifecycle
 twins are kept on purpose, as feed markers.
 
+### Repeated calls
+
+A waiting agent asks the same thing every few seconds and is told the same
+thing: no message came, the task has not moved, the lock is still held. Those
+repeats are counted, not logged. The first call is a row like any other, and so
+is every answer that differs from the one before it; the calls in between are
+one **Tool call, repeated** row (`tool.repeated`): the tool, its arguments, and
+"asked 20 more times, same answer, over 10 minutes". It is written when the
+answer changes, when the asking stops, and every 10 minutes while it goes on.
+
+Only a call that changes nothing is ever counted this way: a read, a message
+board read that hands out no new message, a lock's waiter whose place has not
+moved, a holder's lease renewal. A refusal, an error and every write are logged
+each time. A session's tool calls, and System's calls in 24 hours, count the
+repeats too.
+
+A field of a tool call keeps its first 20,000 characters
+(`budgets.tool_event_max_chars`; `-1` keeps all of it): what a tool answers is a
+copy of what Seamless keeps elsewhere, and listing a large plan answers
+megabytes.
+
 ## Search
 
 `/console/search`

@@ -474,15 +474,12 @@ restarted daemon still answers the wait with its counts. An older daemon knows
 seam only from the connection's first request, which a restart forgets: when an
 answer comes back unmarked as seam's, the next poll dials afresh.
 
-Each poll is a tool call, logged like any other, and the wait's volume was
-measured on a scratch daemon: one poll records one `tool.call` event holding
-the task's answer - the task's JSON plus about 175 bytes, 509 bytes for a task
-with a 200-character body and 4,356 for one with a 4,000-character body - and
-moves the heartbeat of the session it acts as, which keeps that session live
-while it waits. One waiting hour at the default interval is 120 such events,
-about 61 KB, or 520 KB for the larger task; a 10-second interval would make it
-360 events and up to 1.6 MB. Tool events are pruned after
-`gardener.tool_event_retention_days` (30 by default).
+Each poll is a tool call, and moves the heartbeat of the session it acts as,
+which keeps that session live while it waits. It asks for the task without its
+body. The event log keeps the first answer and every one that differs from the
+one before it; the polls in between are [counted, not
+logged](/reference/console/#repeated-calls), at most one line every 10 minutes
+however short the interval.
 
 ### seam task meta {#seam_task_meta}
 

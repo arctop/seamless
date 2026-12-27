@@ -78,6 +78,10 @@ func TestPruneToolEvents_OnlyOldTransport(t *testing.T) {
 	mustRec("01C", old, core.EventMemoryWritten) // old domain -> kept
 	mustRec("01D", fresh, core.EventToolCall)    // fresh transport -> kept
 	mustRec("01E", old, core.EventRecallMiss)    // old transport -> pruned
+	mustRec("01R", old, core.EventToolRepeated)  // old transport -> pruned
+	_, err = rec.Record(ctx, core.Event{ID: "01L", TS: old, Kind: core.EventRepoLockChanged,
+		Payload: map[string]any{"action": core.RepoLockActionHeartbeat}}) // an old renewal -> pruned
+	require.NoError(t, err)
 
 	g := New(db, nil, nil, rec, Config{ToolEventRetentionDays: 30}, slog.Default())
 	g.now = func() time.Time { return now }
@@ -94,6 +98,8 @@ func TestPruneToolEvents_OnlyOldTransport(t *testing.T) {
 	require.True(t, kinds[core.EventToolCall], "fresh transport event survives")
 	require.False(t, kinds[core.EventHookPrompt], "old transport event pruned")
 	require.False(t, kinds[core.EventRecallMiss], "old recall miss pruned")
+	require.False(t, kinds[core.EventToolRepeated], "old count of repeats pruned")
+	require.False(t, kinds[core.EventRepoLockChanged], "old lock renewal pruned")
 
 	// Retention 0 disables pruning entirely (no-op).
 	g0 := New(db, nil, nil, rec, Config{ToolEventRetentionDays: 0}, slog.Default())

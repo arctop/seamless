@@ -650,15 +650,12 @@ unseen and changes nothing: seam names itself on every request, so the
 restarted daemon still answers the wait with its counts. An older daemon knows
 seam only from the connection's first request, which a restart forgets: when an
 answer comes back unmarked as seam's, the next poll dials afresh.</p>
-<p>Each poll is a tool call, logged like any other, and the wait's volume was
-measured on a scratch daemon: one poll records one <code>tool.call</code> event holding
-the task's answer - the task's JSON plus about 175 bytes, 509 bytes for a task
-with a 200-character body and 4,356 for one with a 4,000-character body - and
-moves the heartbeat of the session it acts as, which keeps that session live
-while it waits. One waiting hour at the default interval is 120 such events,
-about 61 KB, or 520 KB for the larger task; a 10-second interval would make it
-360 events and up to 1.6 MB. Tool events are pruned after
-<code>gardener.tool_event_retention_days</code> (30 by default).</p>
+<p>Each poll is a tool call, and moves the heartbeat of the session it acts as,
+which keeps that session live while it waits. It asks for the task without its
+body. The event log keeps the first answer and every one that differs from the
+one before it; the polls in between are <a href="../../reference/console/#repeated-calls">counted, not
+logged</a>, at most one line every 10 minutes
+however short the interval.</p>
 <h3 id="seam_task_meta">seam task meta</h3>
 <div class="code-block" data-lang="bash"><pre class="chroma"><code><span class="line"><span class="cl">seam task meta &lt;id&gt; <span class="o">[</span>--json<span class="o">]</span>
 </span></span><span class="line"><span class="cl">seam task meta --project P <span class="o">[</span>--plan S<span class="o">]</span> <span class="o">[</span>--status S<span class="o">]</span> <span class="o">[</span>--json<span class="o">]</span>

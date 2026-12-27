@@ -17,7 +17,7 @@ import (
 // tool calls, recall-miss prompts, hook injections, session lifecycle, and the
 // plan-mode capture stream.
 var interactionKinds = []core.EventKind{
-	core.EventToolCall, core.EventHookPrompt, core.EventInjected,
+	core.EventToolCall, core.EventToolRepeated, core.EventHookPrompt, core.EventInjected,
 	core.EventSessionStarted, core.EventSessionEnded,
 	core.EventPlanCaptured, core.EventPlanPresented, core.EventPlanApproved,
 	core.EventSubagentCaptured,
@@ -26,7 +26,7 @@ var interactionKinds = []core.EventKind{
 // isInteraction reports whether an event belongs on the Interactions feed.
 func isInteraction(e core.Event) bool {
 	switch e.Kind {
-	case core.EventToolCall, core.EventHookPrompt, core.EventInjected,
+	case core.EventToolCall, core.EventToolRepeated, core.EventHookPrompt, core.EventInjected,
 		core.EventSessionStarted, core.EventSessionEnded,
 		core.EventPlanCaptured, core.EventPlanPresented, core.EventPlanApproved,
 		core.EventSubagentCaptured:
@@ -102,6 +102,10 @@ func toInteractionRow(e core.Event, sessOf func(string) core.Session) interactio
 		} else if row.IsError {
 			row.Response = payloadStr(p, "error")
 		}
+	case core.EventToolRepeated:
+		row.Label = payloadStr(p, "tool")
+		row.Summary = repeatedWords(p)
+		row.Request = prettyArgs(p["args"])
 	case core.EventHookPrompt:
 		row.Label = payloadStr(p, "hook")
 		row.Request = payloadStr(p, "prompt")
@@ -125,6 +129,21 @@ func toInteractionRow(e core.Event, sessOf func(string) core.Session) interactio
 		row.Response = payloadStr(p, "content")
 	}
 	return row
+}
+
+// repeatedWords says what a tool.repeated event counts.
+func repeatedWords(p map[string]any) string {
+	n, _ := p["repeats"].(float64)
+	words := "asked " + plural(int(n), "more time", "more times") + ", same answer"
+	since, err := core.ParseTime(payloadStr(p, "since"))
+	if err != nil {
+		return words
+	}
+	until, err := core.ParseTime(payloadStr(p, "until"))
+	if err != nil || until.Sub(since) < time.Minute {
+		return words
+	}
+	return words + ", over " + plural(int(until.Sub(since).Round(time.Minute)/time.Minute), "minute", "minutes")
 }
 
 // toolSubjectRunes is how much of a call's subject its row shows.
@@ -233,7 +252,7 @@ const (
 // .ix-vbar-<cat> hues and the JS renderer).
 func volCategory(kind string) string {
 	switch {
-	case kind == string(core.EventToolCall):
+	case kind == string(core.EventToolCall), kind == string(core.EventToolRepeated):
 		return "tool"
 	case kind == string(core.EventInjected):
 		return "inject"

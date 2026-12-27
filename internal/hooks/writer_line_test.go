@@ -68,6 +68,7 @@ func TestPromptAndStop_AHeldWriterDoesNotHoldTheAnswer(t *testing.T) {
 		defer close(done)
 		out = call("user-prompt-submit", map[string]any{"session_id": "wl-1", "cwd": "/work/demo",
 			"prompt": "why does the chroma container health check race at startup"})
+		call("user-prompt-submit", map[string]any{"session_id": "wl-1", "cwd": "/work/demo", "prompt": "xylophone quartz zeppelin"})
 		call("stop", map[string]any{"session_id": "wl-1", "cwd": "/work/demo"})
 	}()
 	heWithin(t, done, release, "the prompt's answer")
@@ -86,6 +87,7 @@ func TestPromptAndStop_AHeldWriterDoesNotHoldTheAnswer(t *testing.T) {
 		}
 	}
 	require.Equal(t, 1, injected, "and so did the prompt's record")
+	require.Len(t, eventsOfKind(t, events.NewRecorder(h.db), core.EventHookPrompt), 1, "and that of the prompt that matched nothing")
 	require.Empty(t, heHookErrors(t, h.db, since), "nothing failed")
 }
 

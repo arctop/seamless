@@ -222,7 +222,10 @@ so losing `seam.db` loses them:
 - `events` - the append-only log behind telemetry, the console feed, and
   retrieval stats. A `rule.matched` event (tool-time rules) names the memory,
   the tool, the trigger's mode and the outcome, never the command, and is kept
-  like the rest: only the transport events are pruned.
+  like the rest: only the transport events and lock renewals are pruned
+  (`gardener.tool_event_retention_days`). A tool call that repeats its caller's
+  last one and is answered the same is [counted, not
+  logged](https://thereisnospoon.org/docs/reference/console/#repeated-calls).
 - `retrieval_stats` - inject/read counters plus the per-memory time-decayed
   utility score with its per-signal demand breakdown, rebuilt from events.
 - `projects` - slugs, parent topology, retirement.

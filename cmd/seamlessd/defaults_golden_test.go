@@ -255,7 +255,7 @@ func dgNewDaemon(t *testing.T) *dgDaemon {
 	mcpSrv := mcp.New(mcp.Config{
 		DB: db, Files: mgr, Retrieve: ret, Events: rec, Gardener: garden, Screening: screen,
 		APIKey: dgKey, Version: dgVersion, LocalHost: dgHost,
-		ToolEventMaxChars:   cfg.Budgets.ToolEventMaxChars,
+		ToolEventMaxChars:   cfg.Budgets.EventMaxChars(),
 		CaptureAllowedPorts: cfg.Capture.AllowedPorts, Logger: logger,
 		RecordCommits: cfg.Commits.Record,
 		Features:      cfg.Features,
@@ -265,7 +265,7 @@ func dgNewDaemon(t *testing.T) *dgDaemon {
 	require.NoError(t, err)
 	hooksH := hooks.NewHandler(hooks.Config{RecordsFirst: true,
 		DB: db, Retrieve: ret, Events: rec, Files: mgr,
-		APIKey: dgKey, MaxEventChars: cfg.Budgets.ToolEventMaxChars,
+		APIKey: dgKey, MaxEventChars: cfg.Budgets.EventMaxChars(),
 		PlanCapture: cfg.PlanCapture, PlansDir: filepath.Join(home, ".claude", "plans"),
 		LocalHost: dgHost, Logger: logger,
 		Features: cfg.Features, Screening: screen,

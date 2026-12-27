@@ -142,9 +142,25 @@ type Budgets struct {
 	RecallBudgetTokens int `yaml:"recall_budget_tokens"`
 	// ToolEventMaxChars caps each captured field (tool-call args value, result,
 	// hook prompt, session findings) of an Interactions transport event at this
-	// many runes. 0 = unlimited (the default): content is stored in full, and the
-	// tool-event retention prune -- not truncation -- is the growth control.
+	// many runes. 0 is Seamless's own cap (DefaultToolEventMaxChars), and -1 is
+	// none. Read it through EventMaxChars.
 	ToolEventMaxChars int `yaml:"tool_event_max_chars"`
+}
+
+// DefaultToolEventMaxChars is the cap on a captured field unless the config
+// sets one. What a tool answers is a copy of what Seamless keeps elsewhere, and
+// a few answers are large: a plan of 300 steps lists in 2 MB.
+const DefaultToolEventMaxChars = 20000
+
+// EventMaxChars is the cap in force on a captured field, 0 for none.
+func (b Budgets) EventMaxChars() int {
+	switch {
+	case b.ToolEventMaxChars < 0:
+		return 0
+	case b.ToolEventMaxChars == 0:
+		return DefaultToolEventMaxChars
+	}
+	return b.ToolEventMaxChars
 }
 
 // Briefing tunes what the SessionStart briefing auto-injects: how many items
@@ -1009,8 +1025,8 @@ func (c Config) Validate() error {
 	if c.Budgets.RecallBudgetTokens <= 0 {
 		return fmt.Errorf("config: budgets.recall_budget_tokens must be > 0")
 	}
-	if c.Budgets.ToolEventMaxChars < 0 {
-		return fmt.Errorf("config: budgets.tool_event_max_chars must be >= 0")
+	if c.Budgets.ToolEventMaxChars < -1 {
+		return fmt.Errorf("config: budgets.tool_event_max_chars must be >= -1 (0 is the default cap, -1 none)")
 	}
 	if c.Gardener.IntervalMinutes <= 0 || int64(c.Gardener.IntervalMinutes) > maxDurationMinutes {
 		return fmt.Errorf("config: gardener.interval_minutes must be in [1, %d]", maxDurationMinutes)

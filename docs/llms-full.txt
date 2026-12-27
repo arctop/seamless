@@ -6974,7 +6974,7 @@ Every `gardener.interval_minutes` (60) the gardener does two things. First the
 their claims, reads the token usage Claude Code conversations still owe -
 those it reaps, and those whose agent ended them with `session_end` - where
 the daemon may read their transcripts ([owed usage](/reference/hooks/#owed-usage)),
-prunes old transport events, refreshes the retrieval stats, counts each
+prunes old transport events and lock renewals, refreshes the retrieval stats, counts each
 project's demand (the progress the console's Settings shows) and latches utility
 ranking where it has matured, and settles proposals
 whose memory is gone. Then, when `gardener.enabled` is on, the
@@ -14386,8 +14386,8 @@ that serves the same kind of monitor.
 
 `retrieval.injected` - the record of which memories a briefing, a prompt
 recall or a recall answer gave which session - is never pruned: the retention
-pass only ever removes transport events (`tool.call`, `hook.prompt`,
-`recall.miss`, `hook.error`). So when a memory turns out poisoned, the
+pass only ever removes transport events (`tool.call`, `tool.repeated`,
+`hook.prompt`, `recall.miss`, `hook.error`) and lock renewals. So when a memory turns out poisoned, the
 sessions it reached are on record back to its first injection. The Held
 screen shows them beside each flagged or quarantined memory.
 
@@ -14521,7 +14521,7 @@ must fit:
   entry's `converse` list asked for), `process` and `claimed_process` (a
   process as `<pid>.<start time>`).
 - **Numbers:** `size`, `bytes`, `memories`, `notes`, `projects`, `added`,
-  `failures`, `leases`, `grants`, `unlocks`, `duration_ms`, `items`, `safe`,
+  `failures`, `leases`, `grants`, `unlocks`, `duration_ms`, `repeats`, `items`, `safe`,
   `flagged`, `suppressed`, `item_count`, `emitted_tokens`, `recipients`,
   `dropped`, `message_count` (the messages a board conversation carried).
 - **Flags:** `held`, `quarantined`, `baseline`, `on`, `updated`, `truncated`,
@@ -14621,10 +14621,17 @@ not:
 | `update.available` | `config` | `info` | `success` |
 | `corpus.reviewed` | `finding` | `info` | `success` |
 | `tool.call` | `agent` | `info` | `failure` on a tool error, else `success` |
+| `tool.repeated` | `agent` | `info` | `success` |
 | `rule.matched` | `agent` | `medium` when the rule refused the command, else `low` | `blocked` when refused, else `success` |
 
 Write screening's own events, and what each one's payload holds, are in
 [its event table](/guides/write-screening/#events).
+
+A `tool.repeated` frame stands for `repeats` calls that have no frame of their
+own: one caller asked `tool` the same thing again and was answered the same
+([repeated calls](/reference/console/#repeated-calls)). So a monitor that counts
+calls adds `repeats` to the `tool.call` frames. A call that failed or was refused
+is never among them, nor one that wrote.
 
 A backup event's item is the backup's file name, which is not an id, so no
 frame names the file. What the frames carry:
@@ -20032,15 +20039,12 @@ restarted daemon still answers the wait with its counts. An older daemon knows
 seam only from the connection's first request, which a restart forgets: when an
 answer comes back unmarked as seam's, the next poll dials afresh.
 
-Each poll is a tool call, logged like any other, and the wait's volume was
-measured on a scratch daemon: one poll records one `tool.call` event holding
-the task's answer - the task's JSON plus about 175 bytes, 509 bytes for a task
-with a 200-character body and 4,356 for one with a 4,000-character body - and
-moves the heartbeat of the session it acts as, which keeps that session live
-while it waits. One waiting hour at the default interval is 120 such events,
-about 61 KB, or 520 KB for the larger task; a 10-second interval would make it
-360 events and up to 1.6 MB. Tool events are pruned after
-`gardener.tool_event_retention_days` (30 by default).
+Each poll is a tool call, and moves the heartbeat of the session it acts as,
+which keeps that session live while it waits. It asks for the task without its
+body. The event log keeps the first answer and every one that differs from the
+one before it; the polls in between are [counted, not
+logged](/reference/console/#repeated-calls), at most one line every 10 minutes
+however short the interval.
 
 ### seam task meta {#seam_task_meta}
 
@@ -24188,9 +24192,9 @@ budgets:
   # env: SEAMLESS_RECALL_BUDGET_TOKENS
   recall_budget_tokens: 1000
   # Per-field cap (in runes) on captured Interactions transport events (tool-call
-  # args/result, hook prompt, session findings). 0 = unlimited: content is stored
-  # in full and the tool-event retention prune is the growth control. Set a
-  # positive value only as an opt-in guard against pathological payloads.
+  # args/result, hook prompt, session findings). 0 = the default, 20000: what a
+  # tool answers is a copy of what Seamless keeps elsewhere, and listing a large
+  # plan answers megabytes. -1 = no cap, every field stored in full.
   # env: SEAMLESS_TOOL_EVENT_MAX_CHARS
   tool_event_max_chars: 0
 
@@ -24499,8 +24503,9 @@ gardener:
   # env: SEAMLESS_GARDENER_STALENESS_DAYS
   staleness_days: 90
   # Age (days) beyond which transport-level Interactions events (tool.call,
-  # hook.prompt) are pruned, and so are claim notices delivered that long ago.
-  # 0 disables the prune. Domain events and pending notices are never pruned.
+  # tool.repeated, hook.prompt) are pruned, and so are claim notices delivered
+  # and lock renewals recorded that long ago. 0 disables the prune. Other domain
+  # events and pending notices are never pruned.
   # env: SEAMLESS_TOOL_EVENT_RETENTION_DAYS
   tool_event_retention_days: 30
   # Days after which a captured Claude Code plan still in draft/presented is
@@ -28353,6 +28358,27 @@ the full event page. A recall via the MCP tool records both a
 the tool call carries the same content plus its arguments. Session lifecycle
 twins are kept on purpose, as feed markers.
 
+### Repeated calls
+
+A waiting agent asks the same thing every few seconds and is told the same
+thing: no message came, the task has not moved, the lock is still held. Those
+repeats are counted, not logged. The first call is a row like any other, and so
+is every answer that differs from the one before it; the calls in between are
+one **Tool call, repeated** row (`tool.repeated`): the tool, its arguments, and
+"asked 20 more times, same answer, over 10 minutes". It is written when the
+answer changes, when the asking stops, and every 10 minutes while it goes on.
+
+Only a call that changes nothing is ever counted this way: a read, a message
+board read that hands out no new message, a lock's waiter whose place has not
+moved, a holder's lease renewal. A refusal, an error and every write are logged
+each time. A session's tool calls, and System's calls in 24 hours, count the
+repeats too.
+
+A field of a tool call keeps its first 20,000 characters
+(`budgets.tool_event_max_chars`; `-1` keeps all of it): what a tool answers is a
+copy of what Seamless keeps elsewhere, and listing a large plan answers
+megabytes.
+
 ## Search
 
 `/console/search`
@@ -32003,7 +32029,10 @@ so losing `seam.db` loses them:
 - `events` - the append-only log behind telemetry, the console feed, and
   retrieval stats. A `rule.matched` event (tool-time rules) names the memory,
   the tool, the trigger's mode and the outcome, never the command, and is kept
-  like the rest: only the transport events are pruned.
+  like the rest: only the transport events and lock renewals are pruned
+  (`gardener.tool_event_retention_days`). A tool call that repeats its caller's
+  last one and is answered the same is [counted, not
+  logged](/reference/console/#repeated-calls).
 - `retrieval_stats` - inject/read counters plus the per-memory time-decayed
   utility score with its per-signal demand breakdown, rebuilt from events.
 - `projects` - slugs, parent topology, retirement.

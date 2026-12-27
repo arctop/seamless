@@ -127,7 +127,7 @@ func mishapTypeOf(p map[string]any) core.MishapType {
 // the owner. What the owner acts on -- a hold, a release, a discard, a marked
 // session -- stays in the ledger. The audit surfaces (the Interactions stream,
 // the event detail page) keep every kind.
-var ledgerExcludedKinds = []core.EventKind{core.EventToolCall, core.EventHookPrompt, core.EventMemoryScreened}
+var ledgerExcludedKinds = []core.EventKind{core.EventToolCall, core.EventToolRepeated, core.EventHookPrompt, core.EventMemoryScreened}
 
 func toEventRow(e core.Event) eventRow {
 	return eventRow{
@@ -375,6 +375,8 @@ func eventSummary(e core.Event) string {
 			label += " failed"
 		}
 		return label
+	case core.EventToolRepeated:
+		return "tool " + payloadStr(p, "tool") + " " + repeatedWords(p)
 	case core.EventHookPrompt:
 		return "prompt (no recall match)"
 	case core.EventAgentMishap:

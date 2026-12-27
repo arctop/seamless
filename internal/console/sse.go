@@ -178,7 +178,7 @@ type recentFrame struct {
 // event the console's pages may not read is not in it.
 func (s *Service) recentKinds(ctx context.Context) (recentFrame, error) {
 	frame := recentFrame{Now: time.Now().UnixMilli(), Groups: map[string]int64{}}
-	evs, err := s.eventLog(ctx).RecentExcluding(ctx, sseRecentRows, core.EventToolCall, core.EventHookPrompt)
+	evs, err := s.eventLog(ctx).RecentExcluding(ctx, sseRecentRows, core.EventToolCall, core.EventToolRepeated, core.EventHookPrompt)
 	if err != nil {
 		return frame, err
 	}
@@ -409,7 +409,7 @@ func (s *Service) sse(w http.ResponseWriter, r *http.Request) {
 			// Any row a page would have drawn itself for may have moved a
 			// badge: read them once the burst has passed. A transport row
 			// never drew a page, and reads none now.
-			if paged && !soon && e.Kind != core.EventToolCall && e.Kind != core.EventHookPrompt {
+			if paged && !soon && e.Kind != core.EventToolCall && e.Kind != core.EventToolRepeated && e.Kind != core.EventHookPrompt {
 				recountTimer.Reset(sseCountsDelay)
 				recount, soon = recountTimer.C, true
 			}

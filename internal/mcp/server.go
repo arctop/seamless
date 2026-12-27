@@ -401,6 +401,10 @@ type Server struct {
 	// schema. Written only by addTool during New (before the server serves) and
 	// read-only thereafter, so it needs no lock.
 	toolSchemas map[string]mcp.ToolInputSchema
+	// readTools are the tools whose annotation says they only read (hintRead),
+	// written and read as toolSchemas is; repeats counts their repeats.
+	readTools map[string]bool
+	repeats   repeatLog
 
 	mu        sync.Mutex
 	bindings  map[string]binding // mcp client-session id -> binding
@@ -452,6 +456,12 @@ func (s *Server) addTool(t mcp.Tool, h mcpserver.ToolHandlerFunc) {
 	t = withSessionHandle(t)
 	s.toolNames = append(s.toolNames, t.Name)
 	s.toolSchemas[t.Name] = t.InputSchema
+	if h := t.Annotations.ReadOnlyHint; h != nil && *h {
+		if s.readTools == nil {
+			s.readTools = map[string]bool{}
+		}
+		s.readTools[t.Name] = true
+	}
 	s.mcp.AddTool(t, h)
 }
 

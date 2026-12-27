@@ -267,6 +267,7 @@ type systemChain struct {
 // took. A kind not listed still lights the event log, and nothing else.
 var systemChains = map[core.EventKind]systemChain{
 	core.EventToolCall:            {Hops: []string{"listener", "mcp"}},
+	core.EventToolRepeated:        {Hops: []string{"listener", "mcp"}},
 	core.EventRecallMiss:          {Hops: []string{"mcp", "retrieval", "index"}},
 	core.EventInjected:            {Hops: []string{"hooks", "retrieval", "database"}},
 	core.EventHookPrompt:          {Hops: []string{"hooks", "retrieval"}},
@@ -479,6 +480,13 @@ func (s *Service) systemActivity(ctx context.Context, now time.Time) (map[string
 		for _, id := range chainParts(core.EventKind(kind)) {
 			get(id).day += n
 		}
+	}
+	// The calls that repeat the last one have no event each: a tool.repeated
+	// event counts them.
+	if n, err := store.RepeatedCallsSince(ctx, db, now.Add(-24*time.Hour)); err != nil {
+		s.logger.Warn("console: system activity", "error", err)
+	} else {
+		day[string(core.EventToolCall)] += n
 	}
 	ticks, err := store.EventKindTimesSince(ctx, db, now.Add(-systemSparkMinutes*time.Minute), 20000)
 	if err != nil {

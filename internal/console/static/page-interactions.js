@@ -77,7 +77,7 @@ window.SEAM_NO_LIVE_REFRESH = true; // this screen is the live feed -- it owns i
   // Category of an event kind -- mirrors internal/console volCategory + the
   // histogram stack keys, so the kind filter and the bars agree.
   function cat(kind) {
-    if (kind === 'tool.call') return 'tool';
+    if (/^tool\./.test(kind)) return 'tool';
     if (kind === 'retrieval.injected') return 'inject';
     if (kind === 'hook.prompt') return 'prompt';
     if (kind.indexOf('session.') === 0) return 'session';

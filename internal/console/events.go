@@ -512,6 +512,8 @@ func eventBodyLabels(kind core.EventKind) (request, response string) {
 	switch kind {
 	case core.EventToolCall:
 		return "Request", "Response"
+	case core.EventToolRepeated:
+		return "Request", ""
 	case core.EventHookPrompt:
 		return "Prompt", ""
 	case core.EventInjected:
@@ -540,6 +542,8 @@ func eventBodyPayloadKeys(kind core.EventKind) []string {
 	switch kind {
 	case core.EventToolCall:
 		return []string{"args", "result"}
+	case core.EventToolRepeated:
+		return []string{"args"}
 	case core.EventHookPrompt:
 		return []string{"prompt"}
 	case core.EventInjected:
@@ -565,7 +569,7 @@ func eventBodyPayloadKeys(kind core.EventKind) []string {
 func eventEyebrow(kind core.EventKind) string {
 	s := string(kind)
 	switch {
-	case kind == core.EventToolCall:
+	case kind == core.EventToolCall, kind == core.EventToolRepeated:
 		return "Tool execution"
 	case kind == core.EventInjected:
 		return "Context delivery"

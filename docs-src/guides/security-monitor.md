@@ -83,7 +83,7 @@ must fit:
   entry's `converse` list asked for), `process` and `claimed_process` (a
   process as `<pid>.<start time>`).
 - **Numbers:** `size`, `bytes`, `memories`, `notes`, `projects`, `added`,
-  `failures`, `leases`, `grants`, `unlocks`, `duration_ms`, `items`, `safe`,
+  `failures`, `leases`, `grants`, `unlocks`, `duration_ms`, `repeats`, `items`, `safe`,
   `flagged`, `suppressed`, `item_count`, `emitted_tokens`, `recipients`,
   `dropped`, `message_count` (the messages a board conversation carried).
 - **Flags:** `held`, `quarantined`, `baseline`, `on`, `updated`, `truncated`,
@@ -183,10 +183,17 @@ not:
 | `update.available` | `config` | `info` | `success` |
 | `corpus.reviewed` | `finding` | `info` | `success` |
 | `tool.call` | `agent` | `info` | `failure` on a tool error, else `success` |
+| `tool.repeated` | `agent` | `info` | `success` |
 | `rule.matched` | `agent` | `medium` when the rule refused the command, else `low` | `blocked` when refused, else `success` |
 
 Write screening's own events, and what each one's payload holds, are in
 [its event table](/guides/write-screening/#events).
+
+A `tool.repeated` frame stands for `repeats` calls that have no frame of their
+own: one caller asked `tool` the same thing again and was answered the same
+([repeated calls](/reference/console/#repeated-calls)). So a monitor that counts
+calls adds `repeats` to the `tool.call` frames. A call that failed or was refused
+is never among them, nor one that wrote.
 
 A backup event's item is the backup's file name, which is not an id, so no
 frame names the file. What the frames carry:

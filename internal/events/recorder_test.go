@@ -283,6 +283,35 @@ func TestPruneKinds_DeletesEveryBatch(t *testing.T) {
 	require.Len(t, left, 1)
 }
 
+// Only a renewal goes: who took the lock and who let it go stays.
+func TestPruneLockRenewals_LeavesTheHoldsAlone(t *testing.T) {
+	r := newRecorder(t)
+	ctx := context.Background()
+	old := time.Date(2026, 7, 10, 0, 0, 0, 0, time.UTC)
+	for _, e := range []core.Event{
+		{ID: "01A", TS: old, Kind: core.EventRepoLockChanged, Payload: map[string]any{"action": core.RepoLockActionAcquired}},
+		{ID: "01B", TS: old, Kind: core.EventRepoLockChanged, Payload: map[string]any{"action": core.RepoLockActionHeartbeat}},
+		{ID: "01C", TS: old, Kind: core.EventRepoLockChanged, Payload: map[string]any{"action": core.RepoLockActionReleased}},
+		{ID: "01D", TS: old, Kind: core.EventTaskTransition, Payload: map[string]any{"action": core.RepoLockActionHeartbeat}},
+		{ID: "01E", TS: old.Add(2 * time.Hour), Kind: core.EventRepoLockChanged, Payload: map[string]any{"action": core.RepoLockActionHeartbeat}},
+	} {
+		mustRecord(t, r, e)
+	}
+	n, err := r.PruneLockRenewals(ctx, old.Add(time.Hour))
+	require.NoError(t, err)
+	require.Equal(t, int64(1), n)
+	left, err := r.RecentExcluding(ctx, 10)
+	require.NoError(t, err)
+	ids := map[string]bool{}
+	for _, e := range left {
+		ids[e.ID] = true
+	}
+	require.Equal(t, map[string]bool{"01A": true, "01C": true, "01D": true, "01E": true}, ids)
+	n, err = r.PruneLockRenewals(ctx, time.Time{})
+	require.NoError(t, err)
+	require.Zero(t, n)
+}
+
 func TestSubscribe_ReceivesPublishedEvent(t *testing.T) {
 	r := newRecorder(t)
 	ctx := context.Background()

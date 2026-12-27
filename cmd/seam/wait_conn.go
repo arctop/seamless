@@ -83,7 +83,9 @@ func (w *waitConn) ask(ctx context.Context, tool string, args map[string]any) (m
 		}
 		w.cli, w.saidDown = cli, false
 	}
-	return callToolNotices(ctx, w.cli, tool, args)
+	// A wait reads where a task stands, never its body; a tool that answers no
+	// task ignores the key.
+	return callToolNotices(ctx, w.cli, tool, args, map[string]any{taskRowsMetaKey: true})
 }
 
 // hangUp drops the wait's connection, if it has one.

@@ -407,7 +407,7 @@ must fit:</p>
 entry's <code>converse</code> list asked for), <code>process</code> and <code>claimed_process</code> (a
 process as <code>&lt;pid&gt;.&lt;start time&gt;</code>).</li>
 <li><strong>Numbers:</strong> <code>size</code>, <code>bytes</code>, <code>memories</code>, <code>notes</code>, <code>projects</code>, <code>added</code>,
-<code>failures</code>, <code>leases</code>, <code>grants</code>, <code>unlocks</code>, <code>duration_ms</code>, <code>items</code>, <code>safe</code>,
+<code>failures</code>, <code>leases</code>, <code>grants</code>, <code>unlocks</code>, <code>duration_ms</code>, <code>repeats</code>, <code>items</code>, <code>safe</code>,
 <code>flagged</code>, <code>suppressed</code>, <code>item_count</code>, <code>emitted_tokens</code>, <code>recipients</code>,
 <code>dropped</code>, <code>message_count</code> (the messages a board conversation carried).</li>
 <li><strong>Flags:</strong> <code>held</code>, <code>quarantined</code>, <code>baseline</code>, <code>on</code>, <code>updated</code>, <code>truncated</code>,
@@ -633,6 +633,12 @@ not:</p>
 <td><code>failure</code> on a tool error, else <code>success</code></td>
 </tr>
 <tr>
+<td><code>tool.repeated</code></td>
+<td><code>agent</code></td>
+<td><code>info</code></td>
+<td><code>success</code></td>
+</tr>
+<tr>
 <td><code>rule.matched</code></td>
 <td><code>agent</code></td>
 <td><code>medium</code> when the rule refused the command, else <code>low</code></td>
@@ -643,6 +649,11 @@ not:</p>
 </div>
 <p>Write screening's own events, and what each one's payload holds, are in
 <a href="../../guides/write-screening/#events">its event table</a>.</p>
+<p>A <code>tool.repeated</code> frame stands for <code>repeats</code> calls that have no frame of their
+own: one caller asked <code>tool</code> the same thing again and was answered the same
+(<a href="../../reference/console/#repeated-calls">repeated calls</a>). So a monitor that counts
+calls adds <code>repeats</code> to the <code>tool.call</code> frames. A call that failed or was refused
+is never among them, nor one that wrote.</p>
 <p>A backup event's item is the backup's file name, which is not an id, so no
 frame names the file. What the frames carry:</p>
 <div class="table-wrap">

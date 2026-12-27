@@ -1297,6 +1297,9 @@ func (s *Server) lkHandleAcquire(ctx context.Context, req mcp.CallToolRequest) (
 		return lkErrResult("locks_acquire", err)
 	}
 	if got.Queued {
+		if target.PlaceOf(who) != 0 {
+			stillStands(ctx, fmt.Sprintf("queued %d of %d", got.Position, len(got.Lock.Waiters)))
+		}
 		return s.lkQueuedAnswer(ctx, seer, target, got, who, now)
 	}
 	// Every checkout seen is recorded on the lock it holds, so it keeps the
@@ -1316,6 +1319,7 @@ func (s *Server) lkHandleAcquire(ctx context.Context, req mcp.CallToolRequest) (
 	action := core.RepoLockActionAcquired
 	if got.Heartbeat {
 		action = core.RepoLockActionHeartbeat
+		stillStands(ctx, "held")
 	}
 	payload := map[string]any{"action": action, "name": got.Lock.Name, "lease_seconds": int(lease / time.Second)}
 	if got.Reclaimed {

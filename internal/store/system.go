@@ -38,6 +38,17 @@ func EventCountsByKindSince(ctx context.Context, db *sql.DB, since time.Time) (m
 	return out, nil
 }
 
+// RepeatedCallsSince is how many tool calls the tool.repeated events recorded at
+// or after since count: calls that have no event of their own.
+func RepeatedCallsSince(ctx context.Context, db *sql.DB, since time.Time) (int, error) {
+	var n int
+	if err := db.QueryRowContext(ctx, `SELECT COALESCE(SUM(CASE WHEN json_valid(payload) THEN json_extract(payload, '$.repeats') END), 0)
+		FROM events WHERE kind = ? AND ts >= ?`, string(core.EventToolRepeated), core.FormatTime(since)).Scan(&n); err != nil {
+		return 0, fmt.Errorf("store.RepeatedCallsSince: %w", err)
+	}
+	return n, nil
+}
+
 // KindAt is one event's kind and time.
 type KindAt struct {
 	Kind string

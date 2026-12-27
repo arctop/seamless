@@ -178,6 +178,7 @@ var frameFields = []struct {
 	{"grants", "grants", tNumber},
 	{"unlocks", "unlocks", tNumber},
 	{"duration_ms", "duration_ms", tNumber},
+	{"repeats", "repeats", tNumber},
 	{"items", "items", tNumber},
 	{"safe", "safe", tNumber},
 	{"flagged", "flagged", tNumber},

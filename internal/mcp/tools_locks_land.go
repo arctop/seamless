@@ -264,6 +264,7 @@ func (s *Server) llHandle(ctx context.Context, req mcp.CallToolRequest) (*mcp.Ca
 	case llSettle:
 		res, err = s.llHandleSettle(ctx, req)
 	case llShow:
+		onlyReads(ctx)
 		res, err = s.llHandleShow(ctx, req)
 	default:
 		err = fmt.Errorf("action %q: valid values are %s", action, strings.Join(llActions, ", "))

@@ -1583,7 +1583,7 @@
     return rows.some(function (h) {
       if (h.at < since) return false;
       var kind = h.row.kind;
-      if ((kind === 'tool.call' || kind === 'hook.prompt') && !window.SEAM_LIVE_ALL_KINDS) return false;
+      if (/^(tool\.|hook\.prompt$)/.test(kind) && !window.SEAM_LIVE_ALL_KINDS) return false;
       return !quiet || quiet.indexOf(h.row.group) < 0;
     });
   }
