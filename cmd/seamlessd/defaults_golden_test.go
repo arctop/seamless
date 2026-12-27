@@ -1475,10 +1475,10 @@ var dgAccepted = []struct {
 	// (MB2), off by default. With tool rules, family fences (FF3, off, owning
 	// no tool of the catalog's) and warrants (WR2, an optional feature that
 	// needs peer_auth, off by default), the registry has eight rows, which the
-	// Settings subnav counts and Home's getting-started path offers; they add
+	// Settings subnav counts (Context opens Privacy inside Settings) and Home's getting-started path offers; they add
 	// nothing else to a default install (warrants register nothing on one).
 	{"console.txt", "tool rules, the message board, family fences and warrants: the Settings subnav and Home's path count eight features",
-		"1 of 8 on", "1 of 4 on", 3},
+		"1 of 8 on", "1 of 4 on", 5},
 	// The sentence after it (a holder gates its step and waits) is in the
 	// golden itself, so the entry ends at the sentence it accepts.
 	{"tools_list.json", "tell: tasks_update says a step's gate clears over its holder's claim",

@@ -241,7 +241,7 @@
           
         </div>
         <details class="first-run-features" id="first-run-features">
-          <summary><svg class="ico ico-chevron-down" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#chevron-down"/></svg><span>Optional features, 1 of 8 on</span></summary>
+          <summary><svg class="ico ico-chevron-down" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#chevron-down"/></svg><span>Optional features, 1 of 4 on</span></summary>
           <p>They change what your agents can do, so they are not part of a level. Tick what you want, then press a level.</p>
           <ul id="first-run-features-1000000x" data-live-skip>
             <li class="first-run-feature"><strong>Research labs &amp; trials:</strong> Experiments with expected and actual results, shared across agents. <em>On.</em></li>
@@ -2369,10 +2369,10 @@
         <span class="badge compact quiet settings-subnav-state" data-section-state>Basic</span>
       </a>
       
-      <a href="/console/settings?s=features" data-section-link="features" class="" data-seam-query title="Optional features, for the console and agents alike" aria-label="Features, 1 of 8 on">
+      <a href="/console/settings?s=features" data-section-link="features" class="" data-seam-query title="Optional features, for the console and agents alike" aria-label="Features, 1 of 4 on">
         <span class="settings-subnav-ico"><svg class="ico ico-toggle-right" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#toggle-right"/></svg></span>
         <span class="settings-subnav-label">Features</span>
-        <span class="badge compact accent settings-subnav-state" data-section-state>1 of 8 on</span>
+        <span class="badge compact accent settings-subnav-state" data-section-state>1 of 4 on</span>
       </a>
       
       <a href="/console/settings?s=setup" data-section-link="setup" class="" data-seam-query title="Version, files, and what is connected. Version 0.0.0-dg." aria-label="Your setup, dev build">
@@ -3650,10 +3650,10 @@ Wave one is the staging ... </div>
         <span class="badge compact quiet settings-subnav-state" data-section-state>Basic</span>
       </a>
       
-      <a href="/console/settings?s=features" data-section-link="features" class="" title="Optional features, for the console and agents alike" aria-label="Features, 1 of 8 on">
+      <a href="/console/settings?s=features" data-section-link="features" class="" title="Optional features, for the console and agents alike" aria-label="Features, 1 of 4 on">
         <span class="settings-subnav-ico"><svg class="ico ico-toggle-right" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#toggle-right"/></svg></span>
         <span class="settings-subnav-label">Features</span>
-        <span class="badge compact accent settings-subnav-state" data-section-state>1 of 8 on</span>
+        <span class="badge compact accent settings-subnav-state" data-section-state>1 of 4 on</span>
       </a>
       
       <a href="/console/settings?s=setup" data-section-link="setup" class="" title="Version, files, and what is connected. Version 0.0.0-dg." aria-label="Your setup, dev build">
