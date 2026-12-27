@@ -132,7 +132,8 @@ func TestLockRun_NestedRunPassesThrough(t *testing.T) {
 }
 
 // A run waits in the lock's queue, saying so on stderr, and with --timeout
-// gives up its place and exits 75 without running the command.
+// gives up its place and exits 75 without running the command. The timeout
+// covers the first call too, so it leaves a busy machine time to make it.
 func TestLockRun_WaitsAndTimesOut(t *testing.T) {
 	lqFastRetry(t)
 	queued := func(int64) string {
@@ -140,10 +141,10 @@ func TestLockRun_WaitsAndTimesOut(t *testing.T) {
 	}
 	fx := lrFixture(t, true, queued)
 	marker := filepath.Join(t.TempDir(), "ran")
-	_, stderr, code := lrRun(t, fx, nil, "lock", "run", "--host-lock", "gate", "--timeout", "50ms", "--", "touch", marker)
+	_, stderr, code := lrRun(t, fx, nil, "lock", "run", "--host-lock", "gate", "--timeout", "1s", "--", "touch", marker)
 	require.Equal(t, lrExitLock, code)
 	require.Contains(t, stderr, "seam lock run: waiting for HOST example-host gate: busy, 1 of 1 slots held, 3 waiting (number 2)\n")
-	require.Contains(t, stderr, "seam lock run: timed out after 50ms waiting for HOST example-host gate (number 2 in its queue)")
+	require.Contains(t, stderr, "seam lock run: timed out after 1s waiting for HOST example-host gate (number 2 in its queue)")
 	require.Equal(t, 1, strings.Count(stderr, "seam lock run: waiting for"), "one line while the place stays")
 	require.NoFileExists(t, marker)
 	names := lrCallNames(fx)
