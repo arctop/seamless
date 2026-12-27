@@ -415,7 +415,7 @@ func (s *Service) Revoke(ctx context.Context, id, by string) (store.Device, erro
 	}
 	payload := map[string]any{"kind": d.Kind, "name": d.Name, "action": action, "by": by, "requests": ended}
 	for k, n := range map[string]int64{"leases": endedAccess.Leases, "grants": endedAccess.Grants, "access_requests": endedAccess.Requests,
-		"credentials": endedAccess.Credentials, "sessions": int64(sessions)} {
+		"credentials": endedAccess.Credentials, "unlocks": endedAccess.Unlocks, "sessions": int64(sessions)} {
 		if n > 0 {
 			payload[k] = n
 		}

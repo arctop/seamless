@@ -50,9 +50,15 @@ const (
 	// ConsoleUnlockEndReset is every unlock ending at once: a restored
 	// database, or every approver credential removed.
 	ConsoleUnlockEndReset = "reset"
+	// ConsoleUnlockEndDevice is a paired phone's unlock ending with its
+	// phone: the owner revoked it, or the phone unpaired itself
+	// (console_unlocks_phone.go). Only the transaction that ends the phone
+	// writes it.
+	ConsoleUnlockEndDevice = "device_revoked"
 )
 
-// ConsoleUnlockEndReasons is the canonical set of end reasons.
+// ConsoleUnlockEndReasons is the canonical set of the reasons a caller ends
+// an unlock for (EndConsoleUnlock, EndAllConsoleUnlocks).
 var ConsoleUnlockEndReasons = []string{ConsoleUnlockEndLocked, ConsoleUnlockEndReset}
 
 // ConsoleUnlockByDaemon is the credential of an unlock approved in the
@@ -83,8 +89,10 @@ const (
 type pendingKind string
 
 const (
-	// pendingPasskey is a passkey ceremony: it carries its challenge.
-	pendingPasskey pendingKind = `challenge IS NOT NULL`
+	// pendingPasskey is a browser's passkey ceremony: it carries its
+	// challenge, and no mark of a phone (pendingPhone,
+	// console_unlocks_phone.go).
+	pendingPasskey pendingKind = `challenge IS NOT NULL AND claim_hash = ''`
 	// pendingTerminal is a terminal unlock waiting for its code: no
 	// challenge, and bound to the browser that began it.
 	pendingTerminal pendingKind = `challenge IS NULL AND token_hash != ''`
@@ -127,6 +135,10 @@ type ConsoleUnlock struct {
 	ExpiresAt    *time.Time
 	EndedAt      *time.Time
 	EndedReason  string
+	// Phone is whether a paired phone began it (console_unlocks_phone.go):
+	// the row carries a phone's mark. Its TokenHash is then that phone's
+	// (HashPhoneUnlock), never a browser's.
+	Phone bool
 }
 
 // NewConsoleToken returns a fresh random secret: a seamless_unlock cookie's
@@ -195,8 +207,11 @@ func validConsoleUnlock(project string, lease, ttl time.Duration) error {
 	return nil
 }
 
+// consoleUnlockCols ends with whether the row is a phone's: a claim_hash that
+// is not a pending terminal unlock's pairing code is a phone's mark.
 const consoleUnlockCols = `id, project_slug, status, token_hash, challenge, credential, lease_seconds, created_at, pending_until,
-	granted_at, expires_at, ended_at, ended_reason`
+	granted_at, expires_at, ended_at, ended_reason,
+	(claim_hash != '' AND NOT (status = 'pending' AND challenge IS NULL))`
 
 func scanConsoleUnlock(row interface{ Scan(...any) error }) (ConsoleUnlock, error) {
 	var (
@@ -206,7 +221,7 @@ func scanConsoleUnlock(row interface{ Scan(...any) error }) (ConsoleUnlock, erro
 		granted, expires, endedTxt sql.NullString
 	)
 	if err := row.Scan(&u.ID, &u.Project, &u.Status, &u.TokenHash, &u.Challenge, &u.Credential, &seconds, &created, &pending,
-		&granted, &expires, &endedTxt, &u.EndedReason); err != nil {
+		&granted, &expires, &endedTxt, &u.EndedReason, &u.Phone); err != nil {
 		return ConsoleUnlock{}, err
 	}
 	u.Lease = time.Duration(seconds) * time.Second
@@ -253,6 +268,14 @@ func consoleUnlockByID(ctx context.Context, q interface {
 // capped apart (pendingKind), so terminal begins never displace a passkey
 // ceremony, nor the reverse.
 func makeRoomForUnlock(ctx context.Context, tx *sql.Tx, kind pendingKind, project string, now time.Time) error {
+	return makeRoomBy(ctx, tx, kind, "project_slug", project, maxPendingConsoleUnlocksPerProject, now)
+}
+
+// makeRoomBy is makeRoomForUnlock with what one holder is named: column is
+// the column that tells the holders of kind apart (a project for a browser's
+// kinds, a token hash for a phone's), holder the one the new unlock is for,
+// and perHolder its cap. column is one of those two names, never caller text.
+func makeRoomBy(ctx context.Context, tx *sql.Tx, kind pendingKind, column, holder string, perHolder int, now time.Time) error {
 	if _, err := tx.ExecContext(ctx, `DELETE FROM console_unlocks WHERE status = ? AND pending_until <= ?`,
 		ConsoleUnlockPending, core.FormatTime(now)); err != nil {
 		return fmt.Errorf("purge: %w", err)
@@ -260,12 +283,12 @@ func makeRoomForUnlock(ctx context.Context, tx *sql.Tx, kind pendingKind, projec
 	// kind is one of the pendingKind constants, never caller text.
 	where := `status = ? AND ` + string(kind)
 	var own, waiting int
-	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM console_unlocks WHERE `+where+` AND project_slug = ?`,
-		ConsoleUnlockPending, project).Scan(&own); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM console_unlocks WHERE `+where+` AND `+column+` = ?`,
+		ConsoleUnlockPending, holder).Scan(&own); err != nil {
 		return err
 	}
-	victim := project
-	if own < maxPendingConsoleUnlocksPerProject {
+	victim := holder
+	if own < perHolder {
 		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM console_unlocks WHERE `+where,
 			ConsoleUnlockPending).Scan(&waiting); err != nil {
 			return err
@@ -274,14 +297,14 @@ func makeRoomForUnlock(ctx context.Context, tx *sql.Tx, kind pendingKind, projec
 			return nil
 		}
 		// created_at is fixed width (core.TimeFormat), so it sorts as text.
-		if err := tx.QueryRowContext(ctx, `SELECT project_slug FROM console_unlocks WHERE `+where+
-			` GROUP BY project_slug ORDER BY COUNT(*) DESC, MIN(created_at), project_slug LIMIT 1`,
+		if err := tx.QueryRowContext(ctx, `SELECT `+column+` FROM console_unlocks WHERE `+where+
+			` GROUP BY `+column+` ORDER BY COUNT(*) DESC, MIN(created_at), `+column+` LIMIT 1`,
 			ConsoleUnlockPending).Scan(&victim); err != nil {
 			return err
 		}
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM console_unlocks WHERE id = (SELECT id FROM console_unlocks WHERE `+where+
-		` AND project_slug = ? ORDER BY created_at, id LIMIT 1)`, ConsoleUnlockPending, victim); err != nil {
+		` AND `+column+` = ? ORDER BY created_at, id LIMIT 1)`, ConsoleUnlockPending, victim); err != nil {
 		return fmt.Errorf("make room: %w", err)
 	}
 	return nil

@@ -20,6 +20,11 @@ package console
 // lease -- reads the base handle, on which every locked project is absent.
 // A console unlock never reaches an agent: it is a console cookie, never a
 // lease, and only this file reads it.
+//
+// A paired phone (the phones feature) is no request of the console's: the
+// owner API gives each of its requests a reach of its own, from the phone's
+// own unlock rows (WithPhone, phone_reach.go). No cookie and no browser key
+// names one of those rows, and no phone a browser's.
 
 import (
 	"context"

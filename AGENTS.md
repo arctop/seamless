@@ -571,7 +571,8 @@ any of it.
   changes per project and direction, restore approvals per backup digest and
   mode, Approvers-page enrollments per stage, so a begin loop never reaches a
   passkey waiting for its code); console unlocks through `makeRoomForUnlock`
-  (per project and kind); the Add a passkey page's rows through
+  (per project and kind; a paired phone's per phone, a kind of their own,
+  `makeRoomForPhoneUnlock`); the Add a passkey page's rows through
   `peerSourceDisplaced` (per address, loopback apart), and so do terminal
   sign-ins' codes, deleting the row it names. Key a new cap on a scope the
   server controls, never on caller text a loop can vary.
@@ -1033,7 +1034,9 @@ any of it.
   for a cookie-authenticated browser only -- the live rows behind its
   `seamless_unlock` cookie and browser key. Console reads go through `s.db(ctx)` and
   `s.eventLog(ctx)`, never `s.cfg.DB`. A console unlock is a browser's, never a
-  lease: it never reaches an agent. Console writes go to
+  lease: it never reaches an agent. A paired phone's unlock is that phone's
+  alone, under a token hash of its own (`store.HashPhoneUnlock`), read only by
+  `WithPhone` (`console/phone_reach.go`). Console writes go to
   `s.writeDB()`, after reading their target through `s.db(ctx)`, the handle
   the request's reach chose; a gardener action by id checks `proposalReachable`
   first. A store function that both
