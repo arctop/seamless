@@ -31,4 +31,7 @@ package console
 //     Experience, in that browser (templates/settings_attention.html).
 //
 // The owner's own agents read the same count in their briefings
-// (internal/retrieve's NEEDS YOU line).
+// (internal/retrieve's NEEDS YOU line). A consumer outside the console (a push
+// sender, a phone) is told by internal/notify, which signals the same kinds
+// (ownerneeds.Kinds) from the same items, and resumes where a page only counts
+// again.

@@ -32,7 +32,7 @@ Strict layering, no circular imports. `cmd/` wires everything; no package import
 ```
 cmd/seamlessd, cmd/seam, cmd/seambench, cmd/demoseed, cmd/docsgen
   -> internal/{mcp,hooks,console}         (API surfaces)
-    -> internal/{retrieve,lifecycle,gardener,files,capture,bench,demokit,update,screening,feed,commitfeed,approval,backup,transcripts,diary} (domains)
+    -> internal/{retrieve,lifecycle,gardener,files,capture,bench,demokit,update,screening,feed,commitfeed,approval,backup,transcripts,diary,notify} (domains)
       -> internal/{store,events,llm,core,config,validate,access}   (foundations)
 ```
 
@@ -45,6 +45,8 @@ cmd/seamlessd, cmd/seam, cmd/seambench, cmd/demoseed, cmd/docsgen
 `needs` is a domain package over `ownerneeds`: it adds `jcs`, `events` and
   the public `warrant` package to those imports, the console imports it, and
   it imports no API surface.
+`notify` is a domain package over `needs` and `ownerneeds`, `store`, `events`
+  and `core`; it imports no API surface.
 `devices` imports `store`, `events`, `config`, `access`, `core` and `update`;
   `approval` and the API surfaces import it. `relay` imports `devices`,
   `access`, `config`, `files`, `shellcmd` and `update`; only `cmd/seamlessd`
@@ -2910,6 +2912,20 @@ then its screen and route, then its row in `needs_proof_test.go`, which holds
 every proof to how `console.go` registers the route; a kind that counts also
 goes into `ownerneeds.Kinds`, with its read in `Reader.Count`. An agent's own words are a `Fact` with `Words` set: plain text, one line,
 bounded.
+
+That something began to wait is told outside the page by `internal/notify`
+alone, to a consumer that resumes from the last id it saw; its package comment
+is the contract. It compares the items with the log's own `need.began` and
+`need.ended` rows, which alternate per item (`events.Recorder.RecordNeed`), and
+takes an event only as the reason to look (`Recorder.Wake`, which loses none).
+So a new kind that counts signals by being in `ownerneeds.Kinds`, and gets its
+row in `wkKinds` (`notify_test.go`). If its thing can wait again under the id it
+had, say in `endsWait` which events end its wait, or a settling and a new wait
+between two looks are one. A new report of a failed read in
+`needs.Reader.List` goes on one side of `costsNoItem`. A signal is an id, a kind,
+an item's id and a time: never add a field, a project least of all. The two kinds
+of row are never published, and the reads of `internal/events` that walk the log
+without naming their kinds leave them out (`needKinds`): a new one does too.
 
 Home's badge is the one number for what waits on the owner, and
 it is said in four more places, each from that count and none with one of its

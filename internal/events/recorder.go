@@ -78,6 +78,7 @@ type Recorder struct {
 type hub struct {
 	mu     sync.Mutex
 	subs   map[int]chan core.Event
+	wakes  map[int]wake // Wake's, by the same ids
 	nextID int
 
 	// milestonesArmed is whether ArmMilestones has run. Until then the
@@ -172,6 +173,9 @@ func (r *Recorder) publish(e core.Event) {
 		case ch <- e:
 		default:
 		}
+	}
+	for _, w := range r.wakes {
+		w.set(e.Kind)
 	}
 	r.mu.Unlock()
 }
@@ -489,14 +493,17 @@ type Logged struct {
 // Tail returns the events inserted after row afterRow, in insertion order,
 // capped at limit (default 500). It is the durable tail a subscriber reads
 // behind the best-effort live fan-out (Subscribe drops events for a full
-// channel; the log never does).
+// channel; the log never does). The rows about what waits on the owner are
+// not in it (needKinds).
 func (r *Recorder) Tail(ctx context.Context, afterRow int64, limit int) ([]Logged, error) {
 	if limit <= 0 {
 		limit = 500
 	}
+	ph, args := kindArgs(needKinds)
+	args = append(append([]any{afterRow}, args...), limit)
 	rows, err := r.rdb().QueryContext(ctx,
 		`SELECT rowid, id, ts, kind, session_id, project_slug, item_id, payload
-		 FROM events WHERE rowid > ? ORDER BY rowid ASC LIMIT ?`, afterRow, limit)
+		 FROM events WHERE rowid > ? AND kind NOT IN (`+ph+`) ORDER BY rowid ASC LIMIT ?`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("events.Tail: %w", err)
 	}
@@ -634,15 +641,17 @@ func (r *Recorder) CountSince(ctx context.Context, kind core.EventKind, sinceTS 
 // TimestampsSince returns the timestamps of every event at or after since,
 // oldest first, capped at limit (default 2000) -- the minimal projection behind
 // the Now screen's activity pulse, which buckets them client-blind into a
-// per-interval histogram. All kinds count: the pulse measures how hard the
-// fleet is running, and a tool call is exactly that.
+// per-interval histogram. Every kind an agent or the owner caused counts: the
+// pulse measures how hard the fleet is running, and a tool call is exactly
+// that; the daemon's own rows about what waits (needKinds) are not.
 func (r *Recorder) TimestampsSince(ctx context.Context, since time.Time, limit int) ([]time.Time, error) {
 	if limit <= 0 {
 		limit = 2000
 	}
+	ph, args := kindArgs(needKinds)
+	args = append(append([]any{core.FormatTime(since)}, args...), limit)
 	rows, err := r.rdb().QueryContext(ctx,
-		`SELECT ts FROM events WHERE ts >= ? ORDER BY ts ASC, id ASC LIMIT ?`,
-		core.FormatTime(since), limit)
+		`SELECT ts FROM events WHERE ts >= ? AND kind NOT IN (`+ph+`) ORDER BY ts ASC, id ASC LIMIT ?`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("events.TimestampsSince: %w", err)
 	}
@@ -667,18 +676,15 @@ func (r *Recorder) TimestampsSince(ctx context.Context, since time.Time, limit i
 
 // RecentExcluding returns the most recent events, newest first, omitting the
 // given kinds -- the overview's business-level feed, which hides transport-level
-// tool.call / hook.prompt noise. A non-positive limit defaults to 50.
+// tool.call / hook.prompt noise -- and always the rows about what waits on the
+// owner (needKinds). A non-positive limit defaults to 50.
 func (r *Recorder) RecentExcluding(ctx context.Context, limit int, exclude ...core.EventKind) ([]core.Event, error) {
 	if limit <= 0 {
 		limit = 50
 	}
-	q := `SELECT id, ts, kind, session_id, project_slug, item_id, payload FROM events`
-	var args []any
-	if ph, exArgs := kindArgs(exclude); ph != "" {
-		q += ` WHERE kind NOT IN (` + ph + `)`
-		args = append(args, exArgs...)
-	}
-	q += ` ORDER BY ts DESC, id DESC LIMIT ?`
+	ph, args := kindArgs(slices.Concat(exclude, needKinds))
+	q := `SELECT id, ts, kind, session_id, project_slug, item_id, payload FROM events
+	      WHERE kind NOT IN (` + ph + `) ORDER BY ts DESC, id DESC LIMIT ?`
 	args = append(args, limit)
 	rows, err := r.rdb().QueryContext(ctx, q, args...)
 	if err != nil {

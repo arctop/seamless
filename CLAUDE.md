@@ -115,6 +115,11 @@ internal/needs/    the one model of what waits on the owner, as items: a stable
                    console maps an item to its screen and form (needs_items.go)
                    and answers GET /console/needs. Reads ownerneeds' predicates;
                    a test holds its blocking items equal to ownerneeds' count
+internal/notify/   wake signals: that an item of internal/needs began to wait on
+                   the owner, as an id, a kind, the item's id and a time, in one
+                   sequence a consumer resumes from the last id it saw
+                   (need.began/need.ended rows of the event log). Runs only
+                   while something follows it; nothing in a default install does
 internal/retrieve/ briefing assembler, prompt-context matcher, recall (RRF),
                    console search                                          [P2/P4]
 internal/lifecycle/ supersession, archival, provenance                     [P3]
