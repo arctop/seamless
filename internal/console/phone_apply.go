@@ -118,7 +118,7 @@ func phoneApplyError(err error, ids []string) error {
 		errors.Is(err, approval.ErrPhoneSignature), errors.Is(err, approval.ErrPhoneTicket), errors.Is(err, approval.ErrPhoneKeptOut):
 		return err
 	case errors.Is(err, approval.ErrFactsChanged), errors.Is(err, store.ErrTaskGateChanged), errors.Is(err, store.ErrTaskApproval),
-		errors.Is(err, store.ErrBoardConversationChanged):
+		errors.Is(err, store.ErrBoardConversationChanged), errors.Is(err, store.ErrRepoLockChanged):
 		return &approval.PhoneChangedError{Items: ids}
 	case errors.Is(err, store.ErrApprovalNotPending), errors.Is(err, store.ErrApprovalExpired), errors.Is(err, store.ErrApprovalNotFound),
 		errors.Is(err, store.ErrHoldNotPending), errors.Is(err, store.ErrRepoLockNotRequested), errors.Is(err, store.ErrRepoLockNotFound),
@@ -256,7 +256,10 @@ func (s *Service) phoneHeldDiscard(ctx context.Context, d *phoneDecision) (map[s
 
 // phoneLockApprove approves a lock's declaration: lockApprove's body.
 func (s *Service) phoneLockApprove(ctx context.Context, d *phoneDecision) (map[string]string, error) {
-	got, err := store.ApproveRepoLock(ctx, s.writeDB(), d.thing(), time.Now().UTC())
+	sum := d.items[0].Value("sum")
+	got, err := store.ApproveRepoLockAs(ctx, s.writeDB(), d.thing(), time.Now().UTC(), func(l core.RepoLock) bool {
+		return sum != "" && needs.LockSum(l) == sum
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -339,7 +342,10 @@ func (s *Service) phonePlanApprove(ctx context.Context, d *phoneDecision) (map[s
 	if !ok || planNote.ID != it.Thing {
 		return nil, approval.ErrPhoneGone
 	}
-	approved, task, created, err := s.approvePlanNote(ctx, planNote, slug)
+	approved, task, created, err := s.approvePlanNote(ctx, planNote, slug, it.Value("sum"))
+	if errors.Is(err, errPlanMoved) {
+		return nil, &approval.PhoneChangedError{Items: d.ids()}
+	}
 	if err != nil {
 		return nil, err
 	}

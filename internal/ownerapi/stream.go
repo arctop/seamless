@@ -242,6 +242,12 @@ func (h *Handler) serveStream(q *request) {
 	// look reads the phone's reach again: false when it shrank or cannot be
 	// read, and the stream then ends.
 	look := func() bool {
+		if h.cfg.Paired != nil && !h.cfg.Paired(q.ctx, q.phone) {
+			// Revoked by another process: the edge refuses its next request,
+			// and this one ends here.
+			end(endSession)
+			return false
+		}
 		_, fresh, err := h.cfg.Backend.WithPhone(q.ctx, q.phone)
 		if err != nil {
 			end(endServer)

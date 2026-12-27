@@ -190,6 +190,51 @@ func TestApproverPhonesCheck(t *testing.T) {
 	require.Contains(t, approverCheck(ctx, db, "linux").detail, "no passkey or Touch ID key is enrolled")
 }
 
+// Doctor's whole account of the approvers: with no phone, or with the feature
+// off, it is the one line doctor always gave, letter for letter. With a
+// paired phone and no other key, the warning no longer says that only the
+// terminal approves, unless the owner's switch keeps phones out.
+func TestApproverChecks_TheWarningIsTrueWithAPairedPhone(t *testing.T) {
+	ctx := context.Background()
+	db, err := storetest.OpenFresh(t, filepath.Join(t.TempDir(), "seam.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	off, on, kept := proofCmdConfig(false, false), proofCmdConfig(true, false), proofCmdConfig(true, true)
+	const onlyTerminal = "only the terminal path (seam approve) can approve access to a locked project"
+
+	for _, goos := range []string{"darwin", "linux"} {
+		today := approverCheck(ctx, db, goos)
+		require.Equal(t, statusWarn, today.status)
+		require.Contains(t, today.detail, onlyTerminal)
+		for _, cfg := range []config.Config{off, on, kept} {
+			require.Equal(t, []check{today}, approverChecks(ctx, cfg, db, goos), "no phone is paired")
+		}
+	}
+	require.Equal(t, []check{approverCheck(ctx, nil, "linux")}, approverChecks(ctx, on, nil, "linux"))
+
+	proofCmdPairPhone(t, db, "phone-one", time.Now())
+	today := approverCheck(ctx, db, "linux")
+	require.Equal(t, []check{today}, approverChecks(ctx, off, db, "linux"), "the feature is off")
+
+	got := approverChecks(ctx, on, db, "linux")
+	require.Len(t, got, 2)
+	require.Equal(t, statusWarn, got[0].status, "still a warning: a phone's key signs nobody in and changes no lock")
+	require.Equal(t, "peer_auth.approvers", got[0].name)
+	require.Equal(t, "no passkey or Touch ID key is enrolled: a paired phone or the terminal path (seam approve) approves "+
+		"access to a locked project; to enroll one, "+firstApproverAdvice("linux", true), got[0].detail)
+	require.NotContains(t, got[0].detail, "only the terminal")
+	phones, ok := approverPhonesCheck(ctx, on, db)
+	require.True(t, ok)
+	require.Equal(t, phones, got[1])
+
+	// Kept out of locked projects: the terminal is the only way again.
+	got = approverChecks(ctx, kept, db, "linux")
+	require.Len(t, got, 2)
+	require.Equal(t, today, got[0])
+	require.Contains(t, got[0].detail, onlyTerminal)
+	require.Contains(t, got[1].detail, "phones.keep_out_of_locked_projects")
+}
+
 // The daemon's approval service learns the phones feature and the owner's
 // switch from the file, once: the switch says nothing while the feature is
 // off, and the feature is off unless the file turns it on and the daemon

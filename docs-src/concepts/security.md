@@ -119,7 +119,8 @@ at work on it, that is a bug worth [reporting](#report).
 ### What a push gives away {#push}
 
 A push only wakes the phone. It says that something of one kind (an access
-request, a gate) began to wait, and when; the phone then asks your server.
+request, a gate) began to wait, and when the push was sent; the phone then asks
+your server.
 
 - **The push service learns** that this phone was woken, when, how often, from
   which address and under which key, and it can tie your server's address to

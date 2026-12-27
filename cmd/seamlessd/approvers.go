@@ -427,6 +427,31 @@ func approverPhonesCheck(ctx context.Context, cfg config.Config, db *sql.DB) (ch
 	return check{statusInfo, name, detail + phoneKeyEnds}, true
 }
 
+// approversNoneButAPhone opens approverCheck's warning where a paired phone
+// may approve access to a locked project: the terminal is then not the only
+// way, which is what the warning says with no phone.
+const approversNoneButAPhone = "no passkey or Touch ID key is enrolled: a paired phone or the terminal path (seam approve) approves " +
+	"access to a locked project; to enroll one, "
+
+// approverChecks is doctor's whole account of who approves access to a
+// locked project: approverCheck's line and, while the phones feature is on
+// and a phone is paired, the phones' own (approverPhonesCheck). approverCheck
+// counts passkeys and Touch ID keys alone, and with none of them it says that
+// only the terminal approves; where a paired phone approves such a request
+// too, the line says so instead. It stays a warning: a phone's key signs
+// nobody in, changes no lock and restores nothing.
+func approverChecks(ctx context.Context, cfg config.Config, db *sql.DB, goos string) []check {
+	c := approverCheck(ctx, db, goos)
+	phones, ok := approverPhonesCheck(ctx, cfg, db)
+	if !ok {
+		return []check{c}
+	}
+	if c.status == statusWarn && phones.status == statusInfo && !phonesKeptOut(cfg) {
+		c.detail = approversNoneButAPhone + firstApproverAdvice(goos, true)
+	}
+	return []check{c, phones}
+}
+
 type approverJSON struct {
 	ID           string   `json:"id"`
 	Kind         string   `json:"kind"`

@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"crypto/tls"
+	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
@@ -78,8 +79,12 @@ func TestSend_TheRequestWhole(t *testing.T) {
 	require.Equal(t, "push.example.net", got[0].host)
 	require.Equal(t, "POST /up/abc?token=x%2Fy", got[0].target, "the endpoint as the phone gave it")
 	require.Equal(t, 2, got[0].proto)
-	require.Equal(t, `{"id":"01MAQ0000000000000000000AA","kind":"access","ts":"2026-12-26T09:30:00.000000000Z","v":1}`,
-		string(r.phone.open(t, got[0].body)))
+	var message struct{ ID, Kind, TS string }
+	require.NoError(t, json.Unmarshal(r.phone.open(t, got[0].body), &message))
+	require.Equal(t, []string{ppSignal.ID, ppSignal.Kind}, []string{message.ID, message.Kind})
+	sent, err := time.Parse(time.RFC3339Nano, message.TS)
+	require.NoError(t, err)
+	require.WithinDuration(t, before, sent, time.Minute, "when it was sent, not when the item began to wait")
 	require.Len(t, got[0].body, bodySize)
 
 	authorization := got[0].header.Get("Authorization")

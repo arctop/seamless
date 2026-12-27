@@ -5,6 +5,7 @@ import (
 	"log/slog"
 
 	"github.com/arctop/seamless/internal/console"
+	"github.com/arctop/seamless/internal/devices"
 	"github.com/arctop/seamless/internal/ownerapi"
 )
 
@@ -20,11 +21,17 @@ import (
 //
 // The daemon has one watch of the wake signals (notify.Watch), which pushes
 // holds: the API's stream and its wake rows follow that one, never a second.
-func ownerAPIRoutes(pushes *phonePush, backend *console.Service, logger *slog.Logger) (routeRegistrar, error) {
+func ownerAPIRoutes(pushes *phonePush, backend *console.Service, pairing *devices.Service, logger *slog.Logger) (routeRegistrar, error) {
 	if pushes == nil {
 		return nil, nil
 	}
-	api, err := ownerapi.New(ownerapi.Config{Backend: backend, Watch: pushes.wakes, Push: pushes.handler, Logger: logger})
+	c := ownerapi.Config{Backend: backend, Watch: pushes.wakes, Push: pushes.handler, Logger: logger}
+	if pairing != nil {
+		// A stream asks the edge again as it goes: the terminal revokes from
+		// another process.
+		c.Paired = pairing.PhonePaired
+	}
+	api, err := ownerapi.New(c)
 	if err != nil {
 		return nil, fmt.Errorf("owner API: %w", err)
 	}

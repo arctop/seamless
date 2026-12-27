@@ -903,7 +903,7 @@ func runServe(args []string) error {
 
 	// The owner API (the phones feature; ownerapi.go): nil routes while the
 	// feature is off, and then nothing is registered under its prefix.
-	ownerAPI, err := ownerAPIRoutes(phonePushes, consoleSrv, logger)
+	ownerAPI, err := ownerAPIRoutes(phonePushes, consoleSrv, pairing, logger)
 	if err != nil {
 		return fmt.Errorf("seamlessd.serve: %w", err)
 	}

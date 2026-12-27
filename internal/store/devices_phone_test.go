@@ -349,9 +349,14 @@ func TestBeginPhonePairing_RefusesMalformedRecords(t *testing.T) {
 		"an escape in the app id": func(p *NewPhone) {
 			p.AppID = "com.example\x1b[2J"
 		},
-		"a long version":      func(p *NewPhone) { p.AppVersion = strings.Repeat("1", MaxPhoneAppVersionLen+1) },
-		"an unknown security": func(p *NewPhone) { p.AppSecurity = "software" },
-		"no security":         func(p *NewPhone) { p.AppSecurity = "" },
+		// Both are printed inside a sentence of the owner's page and of the
+		// terminal step, and whoever asks to pair writes them.
+		"a sentence for an app id": func(p *NewPhone) { p.AppID = "com.example.owner. Checked by this server" },
+		"a sentence for a version": func(p *NewPhone) { p.AppVersion = "1.0 (the old code is void)" },
+		"a comma in the version":   func(p *NewPhone) { p.AppVersion = "1.0,2" },
+		"a long version":           func(p *NewPhone) { p.AppVersion = strings.Repeat("1", MaxPhoneAppVersionLen+1) },
+		"an unknown security":      func(p *NewPhone) { p.AppSecurity = "software" },
+		"no security":              func(p *NewPhone) { p.AppSecurity = "" },
 	} {
 		p := pairPhNew("phone-one", "one", "203.0.113.7")
 		mutate(&p)

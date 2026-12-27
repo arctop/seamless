@@ -180,6 +180,9 @@ func (s *Sender) send(ctx context.Context, sub Subscription, sig notify.Signal) 
 	if err != nil {
 		return Result{Outcome: NotSent, Why: WhyPhoneKey, cause: err}
 	}
+	// The time a phone judges a message's age by is this attempt's: after an
+	// outage the signal may be hours old and the item still waits.
+	sig.Time = time.Now()
 	message, err := payload(sig)
 	if err != nil {
 		return Result{Outcome: NotSent, Why: WhyMessage, cause: err}

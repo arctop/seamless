@@ -137,6 +137,20 @@ func (s *Service) serveOwnerAPI(w http.ResponseWriter, r *http.Request, next htt
 	}
 }
 
+// PhonePaired reports whether p is still the phone its session was opened
+// for, as the edge judges it at every request: active, paired by the terminal
+// step, with the transport key of the session. A request that lives longer
+// than one read (the owner API's stream) asks it again as it goes: a
+// revocation made by another process (the terminal's) ends no request of this
+// one by itself. A read that fails answers false.
+func (s *Service) PhonePaired(ctx context.Context, p Phone) bool {
+	reads, cancel := s.bounded(ctx)
+	defer cancel()
+	d, err := store.DeviceByID(reads, s.cfg.DB, p.DeviceID)
+	return err == nil && d.Kind == KindPhone && d.Status == store.DeviceActive && d.ApprovedBy == store.DeviceApprovedTerminal &&
+		PublicKeyHash(d.PublicKey) == p.KeyHash
+}
+
 // phoneRoute serves one of this package's routes for its one method.
 func (s *Service) phoneRoute(w http.ResponseWriter, r *http.Request, method string, h http.HandlerFunc) {
 	if r.Method != method {
@@ -214,7 +228,9 @@ func binaryMember(s string) ([]byte, bool) {
 }
 
 // servePhonePair is POST pair: {"v":1,"name","transport_key","approver_key",
-// "leaf","sig_transport","sig_approver","app","version","security"}.
+// "leaf","sig_transport","sig_approver","app","version","security"}. The app's
+// id and version are unsigned words of whoever asks, held to letters, digits
+// and ". _ - +" (store.NewPhone): the owner reads them before they approve.
 func (s *Service) servePhonePair(w http.ResponseWriter, r *http.Request) {
 	source := phoneSource(r.RemoteAddr)
 	if s.limited(w, r, s.phones.allow("pair", source, maxPairPerSource, s.cfg.Now())) {
