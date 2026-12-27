@@ -418,7 +418,10 @@ certificate, and pairs nothing.</p>
 <li>
 <p><strong>Name the phone</strong> in the app: lower-case letters, digits, <code>-</code>, <code>_</code> and <code>.</code>,
 as in <code>phone-one</code>. The app checks that the server shows the certificate the
-text names. Then it makes two keys and asks for your fingerprint once.</p>
+text names. Then it makes two keys and asks for your fingerprint once. On
+Android 17 and later it first asks whether it may reach devices on the
+network the phone is on. Allow it when your server is on that network. A
+server you reach over a VPN or the internet does without.</p>
 </li>
 <li>
 <p><strong>Compare, on the server.</strong> The app now shows its name, a code and the
@@ -440,7 +443,9 @@ Devices page shows this command for your server:</p>
 <li>
 <p><strong>Answer <code>y</code> only when the name and both fingerprints are the ones on your
 phone's screen.</strong> That pairs the phone and enrolls its approver key, in one
-step.</p>
+step. The phone says that it is paired, and <strong>Done</strong> leads to Home. Any other
+answer changes nothing: the phone waits on until its 10 minutes are over. To
+end its wait at once, press <strong>Deny</strong> beside it on the Devices page.</p>
 </li>
 </ol>
 <p>Only that command pairs a phone. It runs only at a terminal (over ssh,
@@ -598,6 +603,8 @@ terminal on the server:</p>
 <div class="code-block" data-lang="bash"><pre class="chroma"><code><span class="line"><span class="cl">seamlessd devices list
 </span></span><span class="line"><span class="cl">seamlessd devices revoke phone-one
 </span></span></code></pre></div>
+<p>When another device has the same name, one that only waits included, the command
+refuses: give it the id from the list instead.</p>
 <p>Under peer_auth, as the daemon's account:</p>
 <div class="code-block" data-lang="bash"><pre class="chroma"><code><span class="line"><span class="cl">/usr/bin/sudo -k -u _seamless /usr/bin/env <span class="nv">SEAMLESS_CONFIG</span><span class="o">=</span>/opt/seamless/etc/seamless.yaml <span class="se">\
 </span></span></span><span class="line"><span class="cl">  /opt/seamless/bin/seamlessd devices revoke phone-one
@@ -633,7 +640,8 @@ applied.</li>
 <li><strong>What was read was read</strong>, by the phone or by an agent it let in.</li>
 </ul>
 <p>The event log says what a phone decided (<code>access.phone_decision</code>) and which
-projects it opened (<code>access.console_unlocked</code>, with the proof <code>phone</code>).</p>
+projects it opened (<code>access.console_unlocked</code>, with the proof <code>phone</code>). An
+event's page shows the phone and the decision at the console's Advanced level.</p>
 <h3 id="new-fingerprint">A new fingerprint on the phone</h3>
 <p>When a fingerprint or a face is added on the phone, Android ends the approver
 key for good. The app sees it the next time you open it or come back to it. It

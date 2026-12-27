@@ -65,6 +65,12 @@ type eventDetailData struct {
 	Level level `json:"-"`
 }
 
+// FieldsHidden reports that the event has payload fields which this level does
+// not draw, so the page must not say that nothing more was recorded.
+func (d eventDetailData) FieldsHidden() bool {
+	return len(d.Fields) > 0 && d.Level < levelAdvanced
+}
+
 // eventDetail renders one event-log entry as a review workspace: promoted
 // request/response evidence, surfaced memories, provenance, decoded payload
 // fields, and the raw JSON. This is what activity and interaction rows link to.

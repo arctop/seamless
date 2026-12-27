@@ -151,7 +151,10 @@ same APK from the source and compare the two, and how to check Google's copy.
    certificate, and pairs nothing.
 2. **Name the phone** in the app: lower-case letters, digits, `-`, `_` and `.`,
    as in `phone-one`. The app checks that the server shows the certificate the
-   text names. Then it makes two keys and asks for your fingerprint once.
+   text names. Then it makes two keys and asks for your fingerprint once. On
+   Android 17 and later it first asks whether it may reach devices on the
+   network the phone is on. Allow it when your server is on that network. A
+   server you reach over a VPN or the internet does without.
 3. **Compare, on the server.** The app now shows its name, a code and the
    fingerprints of its two keys, for 10 minutes. In a terminal on the server,
    run the command with that code:
@@ -178,7 +181,9 @@ same APK from the source and compare the two, and how to check Google's copy.
 
 4. **Answer `y` only when the name and both fingerprints are the ones on your
    phone's screen.** That pairs the phone and enrolls its approver key, in one
-   step.
+   step. The phone says that it is paired, and **Done** leads to Home. Any other
+   answer changes nothing: the phone waits on until its 10 minutes are over. To
+   end its wait at once, press **Deny** beside it on the Devices page.
 
 Only that command pairs a phone. It runs only at a terminal (over ssh,
 `ssh -t`), and no flag skips its question. No passkey, no button in the console
@@ -335,6 +340,9 @@ seamlessd devices list
 seamlessd devices revoke phone-one
 ```
 
+When another device has the same name, one that only waits included, the command
+refuses: give it the id from the list instead.
+
 Under peer_auth, as the daemon's account:
 
 ```bash
@@ -375,7 +383,8 @@ A revocation ends access. It does not take back what was decided:
 - **What was read was read**, by the phone or by an agent it let in.
 
 The event log says what a phone decided (`access.phone_decision`) and which
-projects it opened (`access.console_unlocked`, with the proof `phone`).
+projects it opened (`access.console_unlocked`, with the proof `phone`). An
+event's page shows the phone and the decision at the console's Advanced level.
 
 ### A new fingerprint on the phone {#new-fingerprint}
 

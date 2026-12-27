@@ -282,7 +282,8 @@ func pairPhone(ctx context.Context, db *sql.DB, cfg config.Config, tty unlockTer
 		return fmt.Errorf("no answer: nothing changed (%w)", err)
 	}
 	if a := strings.ToLower(strings.TrimSpace(answer)); a != "y" && a != "yes" {
-		fmt.Fprintln(tty.out, "Not paired. Nothing changed.")
+		fmt.Fprintf(tty.out, "Not paired. Nothing changed, and the phone waits on until %s. If it is not yours, deny it on the console's Devices page.\n",
+			p.PendingUntil.Local().Format("15:04"))
 		return nil
 	}
 	// The clock is read again: the phone's deadline may have passed while
