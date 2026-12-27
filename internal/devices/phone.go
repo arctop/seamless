@@ -115,11 +115,11 @@ const (
 	phoneLimitWindow = time.Minute
 	// maxPairPerSource is how many pairing requests one address makes.
 	maxPairPerSource = 6
-	// maxBeginPerSource is how many tickets one address draws.
-	maxBeginPerSource = 60
 	// maxFailedOpenPerSource is how many session opens of one address may
-	// fail (a bad ticket, leaf or signature) before its next is refused
-	// unread.
+	// fail (a bad ticket, leaf or signature) before the next that fails is
+	// answered with the limit. One that verifies is served all the same:
+	// callers behind one proxy or NAT share an address, and none of them may
+	// keep the owner's phone out.
 	maxFailedOpenPerSource = 10
 	// maxLimitSources bounds the limiter's table; past it the oldest windows
 	// go, so the table never grows by what a caller sends.
@@ -678,6 +678,32 @@ func (s *Service) NotePhoneRefusal(ctx context.Context, device, reason string) {
 	s.record(ctx, core.Event{Kind: EventPhoneRefused, ItemID: device, Payload: map[string]any{"reason": reason, "count": n}})
 }
 
+// notePhonePending records that the phone device began to wait, as
+// access.device_pending. Coalesced as a refusal is (NotePhoneRefusal), and
+// for the same reason: anybody who reaches the listener posts pairings in a
+// loop, each one accepted, and the event log keeps access events for good.
+// At most one event every refusedEvery, naming the phone that caused it and
+// how many pairings it stands for.
+func (s *Service) notePhonePending(ctx context.Context, device string) {
+	const key = "\x00pending" // no refusal's word
+	now := s.cfg.Now()
+	st := s.phones
+	st.mu.Lock()
+	c := st.refused[key]
+	c.n++
+	due := c.last.IsZero() || now.Sub(c.last) >= refusedEvery
+	n := c.n
+	if due {
+		c = refusedCount{last: now}
+	}
+	st.refused[key] = c
+	st.mu.Unlock()
+	if !due {
+		return
+	}
+	s.record(ctx, core.Event{Kind: EventPending, ItemID: device, Payload: map[string]any{"kind": KindPhone, "count": n}})
+}
+
 // phoneKeys are a pairing request's two keys, checked.
 type phoneKeys struct {
 	transportSPKI  []byte
@@ -802,7 +828,7 @@ func (s *Service) PairPhone(ctx context.Context, in PhonePairInput) (PhonePairAn
 	}
 	// The name was chosen by a caller nobody approved yet: the event names
 	// the device and its kind alone.
-	s.record(ctx, core.Event{Kind: EventPending, ItemID: p.ID, Payload: map[string]any{"kind": p.Kind}})
+	s.notePhonePending(ctx, p.ID)
 	return PhonePairAnswer{Device: p.ID, Code: code, PendingUntil: p.PendingUntil.UTC()}, nil
 }
 
@@ -909,6 +935,20 @@ func (s *Service) OpenSession(ctx context.Context, in SessionInput) (OpenedSessi
 	}
 	if status := d.StatusAt(now); status != store.DeviceActive {
 		return OpenedSession{}, fmt.Errorf("%s: %w", op, &PhoneStatusError{Status: status})
+	}
+	// Paired means the terminal step made it active and its approver key is
+	// enrolled, both at once (store.ActivatePhone). A row that says active
+	// without either was not written by this release: an earlier one, run on
+	// this database after a downgrade, approves any waiting row with a
+	// passkey and removes approver keys without their phones. Such a phone is
+	// told it is revoked, and pairs again.
+	if d.ApprovedBy != store.DeviceApprovedTerminal {
+		return OpenedSession{}, fmt.Errorf("%s: %w", op, &PhoneStatusError{Status: store.DeviceRevoked})
+	}
+	if _, err := store.PhoneApprover(reads, s.cfg.DB, d.ID); errors.Is(err, store.ErrApproverNotFound) {
+		return OpenedSession{}, fmt.Errorf("%s: %w", op, &PhoneStatusError{Status: store.DeviceRevoked})
+	} else if err != nil {
+		return OpenedSession{}, fmt.Errorf("%s: %w", op, err)
 	}
 	if err := s.phones.claim(nonce, deadline, now); err != nil {
 		return OpenedSession{}, fmt.Errorf("%s: %w", op, err)

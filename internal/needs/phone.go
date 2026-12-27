@@ -103,6 +103,10 @@ var phoneRows = []PhoneRow{
 // terminal does, so any other kind of device is no phone's to approve.
 var phoneDevices = []string{store.DeviceRelayKind, store.DeviceKeyKind}
 
+// phoneAccess are the kinds of access request a phone may decide, as the
+// reader names them: a kind added later is the page's until it has a word here.
+var phoneAccess = []string{accessLock, store.AccessKindGrant, store.AccessKindMove}
+
 // PhoneRows is the allowlist, in the order of Kinds: a copy. It says nothing of
 // a thing's own kind (phoneDevices), so what a phone may do with one item is
 // that item's Decisions to say, never this.
@@ -120,7 +124,7 @@ func PhoneRows() []PhoneRow {
 // the caller that does not know it may be looking at a phone's.
 func phoneRow(kind, sub, decision string) PhoneRow {
 	page := PhoneRow{Kind: kind, Decision: decision, Phone: PhonePage}
-	if kind == Device && !slices.Contains(phoneDevices, sub) {
+	if kind == Device && !slices.Contains(phoneDevices, sub) || kind == Access && !slices.Contains(phoneAccess, sub) {
 		return page
 	}
 	for _, row := range phoneRows {

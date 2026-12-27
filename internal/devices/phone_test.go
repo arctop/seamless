@@ -351,7 +351,7 @@ func TestPhone_PairsWaitsIsApprovedAndOpensASession(t *testing.T) {
 	pending := f.eventsOf(t, EventPending)
 	require.Len(t, pending, 1)
 	require.Equal(t, device, pending[0].ItemID)
-	require.Equal(t, map[string]any{"kind": KindPhone}, pending[0].Payload, "the name a caller chose is not in the log before the owner approved it")
+	require.Equal(t, map[string]any{"kind": KindPhone, "count": float64(1)}, pending[0].Payload, "the name a caller chose is not in the log before the owner approved it")
 
 	// Until the terminal step, the phone's key opens nothing.
 	status, out = f.do(t, client, http.MethodPost, PhoneSessionPath, f.openBody(t, p, device, f.leaf), "")
@@ -1037,13 +1037,13 @@ func TestPhone_LimitsArePerSourceNeverPerPhone(t *testing.T) {
 		status, out, _ := f.call(t, http.MethodPost, PhoneSessionPath, f.openBody(t, forged, phone.ID, f.leaf, pairPhAddr(peer)), pairPhAddr(peer))
 		require.Equal(t, http.StatusForbidden, status, "try %d: %v", i, out)
 	}
-	// Its next is refused unread, even a body nobody could fault.
-	status, out, hdr := f.call(t, http.MethodPost, PhoneSessionPath, pairPhUnread{t}, pairPhAddr(peer))
+	// Its next that fails is told the limit, whatever was wrong with it.
+	status, out, hdr := f.call(t, http.MethodPost, PhoneSessionPath, f.openBody(t, forged, phone.ID, f.leaf, pairPhAddr(peer)), pairPhAddr(peer))
 	require.Equal(t, http.StatusTooManyRequests, status)
 	require.Equal(t, RefusedLimit, out["reason"])
 	require.Equal(t, "60", hdr.Get("Retry-After"))
 	// Another port of that address is that address.
-	status, _, _ = f.call(t, http.MethodPost, PhoneSessionPath, pairPhUnread{t}, pairPhAddr("198.51.100.66:9"))
+	status, _, _ = f.call(t, http.MethodPost, PhoneSessionPath, f.openBody(t, forged, phone.ID, f.leaf, pairPhAddr(peer)), pairPhAddr("198.51.100.66:9"))
 	require.Equal(t, http.StatusTooManyRequests, status)
 	// The owner's phone, from its own address, opens as ever.
 	require.NotEmpty(t, f.session(t, p, phone.ID, pairPhAddr(owner)))
@@ -1075,15 +1075,11 @@ func TestPhone_LimitsArePerSourceNeverPerPhone(t *testing.T) {
 	_, code := f.pair(t, pairPhNewPhone(t, "phone-three"), pairPhAddr("[2001:db8:7:8::1]:4000"))
 	require.NotEmpty(t, code, "the next /64 is another address")
 
-	// Tickets: sixty a minute from one address.
-	for i := range maxBeginPerSource {
+	// Tickets have no limit: one stores nothing.
+	for i := range 100 {
 		status, _, _ := f.call(t, http.MethodPost, PhoneSessionBeginPath, map[string]any{"device": phone.ID}, pairPhAddr(peer))
 		require.Equal(t, http.StatusOK, status, "ticket %d", i)
 	}
-	status, _, _ = f.call(t, http.MethodPost, PhoneSessionBeginPath, pairPhUnread{t}, pairPhAddr(peer))
-	require.Equal(t, http.StatusTooManyRequests, status)
-	status, _, _ = f.call(t, http.MethodPost, PhoneSessionBeginPath, map[string]any{"device": phone.ID}, pairPhAddr(owner))
-	require.Equal(t, http.StatusOK, status)
 
 	// The limiter's table is bounded by its own size, not by who calls.
 	st := f.svc.phones

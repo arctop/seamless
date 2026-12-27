@@ -160,7 +160,12 @@ CREATE UNIQUE INDEX idx_approver_credentials_device ON approver_credentials (dev
 -- both databases have). An update rollback to the previous release leaves
 -- both tables as they are: that release matches a request's credential by
 -- kind relay or key, so a phone's row is no credential to it, and it takes an
--- approver's proof from a passkey or a Touch ID key alone.
+-- approver's proof from a passkey or a Touch ID key alone. It knows no phone,
+-- though, so revoke every phone before going back: that release revokes a
+-- phone without its approver key and what the key approved, resets the
+-- approver keys without their phones, and lets a passkey approve a phone that
+-- waits. This release then takes none of those rows for a paired phone: paired
+-- means approved by the terminal step, with its approver key enrolled.
 --
 -- ARCHIVE MERGE AND IMPORT. Neither table is ever merged
 -- (internal/archive/merge.go). A fresh import revokes every device the

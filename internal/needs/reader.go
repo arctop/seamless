@@ -342,9 +342,11 @@ func (r Reader) items(rw rows) []Item {
 		}
 	}
 	for _, a := range rw.access {
-		sub := accessLock
-		if a.Kind == store.AccessKindGrant || a.Kind == store.AccessKindMove {
-			sub = a.Kind
+		// A lock's request and its refresh are the lock's; a kind this code
+		// does not know keeps its own name, and so no row of a phone's.
+		sub := a.Kind
+		if a.Kind == store.AccessKindRequest || a.Kind == store.AccessKindRefresh {
+			sub = accessLock
 		}
 		who := asker(a.SessionID, a.Account)
 		who.Program = a.Program

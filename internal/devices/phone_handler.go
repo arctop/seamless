@@ -14,7 +14,9 @@ package devices
 //     the prefix is ever reached through it.
 //   - pair, session/begin and session take no credential, are read strictly
 //     (one JSON object of exactly the members they name, at most
-//     maxPairBody), and are limited by the address they come from.
+//     maxPairBody). Pairings and failed opens are limited by the address they
+//     come from; an open that verifies never is, since a proxy or a NAT gives
+//     many callers one address.
 //   - Every other route takes a session or nothing. A bearer token of a
 //     session token's shape must be an open session of a phone that is
 //     active now, or the request is refused here (401): it never passes on
@@ -108,7 +110,8 @@ func (s *Service) serveOwnerAPI(w http.ResponseWriter, r *http.Request, next htt
 		s.refuse(w, r, err)
 		return
 	}
-	if err != nil || d.Kind != KindPhone || d.Status != store.DeviceActive || PublicKeyHash(d.PublicKey) != sess.keyHash {
+	if err != nil || d.Kind != KindPhone || d.Status != store.DeviceActive || d.ApprovedBy != store.DeviceApprovedTerminal ||
+		PublicKeyHash(d.PublicKey) != sess.keyHash {
 		// Revoked from another process, or no longer the phone the session
 		// was opened for: its sessions end here.
 		s.phones.drop(sess.device)
@@ -243,9 +246,9 @@ func (s *Service) servePhonePair(w http.ResponseWriter, r *http.Request) {
 
 // serveSessionBegin is POST session/begin: {"device"}.
 func (s *Service) serveSessionBegin(w http.ResponseWriter, r *http.Request) {
-	if s.limited(w, r, s.phones.allow("begin", phoneSource(r.RemoteAddr), maxBeginPerSource, s.cfg.Now())) {
-		return
-	}
+	// No limit: a ticket stores nothing and costs one keyed hash, and a limit
+	// by address is everybody's where callers share one (a proxy, a NAT), so
+	// whoever drew sixty a minute would keep the owner's phone from its own.
 	in, ok := readPhoneBody(w, r, "device")
 	if !ok {
 		return
@@ -266,9 +269,11 @@ func (s *Service) serveSessionBegin(w http.ResponseWriter, r *http.Request) {
 func (s *Service) serveSessionOpen(w http.ResponseWriter, r *http.Request) {
 	source := phoneSource(r.RemoteAddr)
 	now := s.cfg.Now()
-	if s.limited(w, r, !s.phones.over("open", source, maxFailedOpenPerSource, now)) {
-		return
-	}
+	// An address past its limit is still read and checked: the one thing a
+	// caller that shares the address cannot make is the phone's signature. A
+	// request that verifies is served; one that does not is told the limit,
+	// whatever was wrong with it, and counted no further.
+	over := s.phones.over("open", source, maxFailedOpenPerSource, now)
 	in, ok := readPhoneBody(w, r, "device", "ticket", "leaf", "sig")
 	if !ok {
 		return
@@ -281,7 +286,12 @@ func (s *Service) serveSessionOpen(w http.ResponseWriter, r *http.Request) {
 	opened, err := s.OpenSession(r.Context(), SessionInput{Device: in["device"], Ticket: in["ticket"], Leaf: in["leaf"], Sig: sig})
 	if err != nil {
 		var status *PhoneStatusError
-		if !errors.As(err, &status) {
+		switch {
+		case errors.As(err, &status):
+		case over:
+			s.limited(w, r, false)
+			return
+		default:
 			// A failed open counts against the address, never the phone.
 			s.phones.count("open", source, now)
 		}
