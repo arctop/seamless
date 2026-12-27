@@ -630,6 +630,100 @@ func TestLockCheck_PrePush(t *testing.T) {
 	require.NoError(t, push("refs/remotes/x "+lcOidB+" refs/remotes/x "+lcOidA+"\n"))
 }
 
+// The local part of a push's line is what the person typed, so it may hold
+// anything: the line is read from its end, and each row moves main, which
+// another session holds.
+func TestLockCheck_PrePushLineIsReadFromItsEnd(t *testing.T) {
+	lcStubGit(t, "", true)
+	repo := lcFakeRepo(t, lcOrigin)
+	fx := newDaemonFixture(t, map[string]toolFunc{
+		"locks_list": fixedReply(lcAnswer(lcAgent, lcLock(lcLockOpts{held: true, holder: "cc/lc-holder"}))),
+	}, nil, "")
+	push := func(stdin string) error {
+		_, err := lcRun(t, fx, stdin, "lock", "check", "--hook", "pre-push", "--cwd", repo, "--", "origin", lcOrigin)
+		return err
+	}
+	const (
+		toMain  = " " + lcOidB + " refs/heads/main " + lcOidA + "\n"
+		toTopic = " " + lcOidB + " refs/heads/topic " + lcOidA + "\n"
+	)
+	for name, stdin := range map[string]string{
+		"no space":                          "refs/heads/topic" + toMain,
+		"one space":                         "HEAD^{/a bug}" + toMain,
+		"several spaces":                    "HEAD^{/fix  a bug  in it }" + toMain,
+		"words that look like a line's end": "HEAD^{/" + lcOidA + " refs/heads/topic " + lcOidA + "}" + toMain,
+		"the same, with nothing after them": "x " + lcOidA + " refs/heads/topic " + lcOidA + toMain,
+		"a tab and a no-break space":        "HEAD^{/a\tb\u00a0c}" + toMain,
+		"a carriage return":                 "HEAD^{/a\rbug\r}" + toMain,
+		"a line break":                      "HEAD^{/a\nbug}" + toMain,
+		"a deletion":                        "(delete) " + lcOidZero + " refs/heads/main " + lcOidA + "\n",
+		"the second of two lines":           "HEAD^{/a bug}" + toTopic + "HEAD^{/a bug}" + toMain,
+		"after a line that does not read":   "one two three\n" + "refs/heads/topic" + toMain,
+		"before a line that does not read":  "refs/heads/topic" + toMain + "one two three\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			err := push(stdin)
+			require.Equal(t, lcExitRefused, lcRefusedCode(err), "%v", err)
+			require.Contains(t, err.Error(), "this push moves refs/heads/main on origin")
+		})
+	}
+
+	// The control: the same local parts, moving a branch no lock guards.
+	require.NoError(t, push("HEAD^{/a bug}"+toTopic))
+	require.NoError(t, push("HEAD^{/"+lcOidA+" refs/heads/main "+lcOidA+"}"+toTopic), "main is only in what was typed")
+	require.NoError(t, push("\n"), "no line at all")
+}
+
+// A line that does not read as the hook's parts is said, with the line, and
+// never passes in silence: exit 1, on which the hook script warns.
+func TestLockCheck_ALineThatDoesNotReadIsSaid(t *testing.T) {
+	lcStubGit(t, "commit", true)
+	repo := lcFakeRepo(t, lcOrigin)
+	fx := newDaemonFixture(t, map[string]toolFunc{
+		"locks_list": fixedReply(lcAnswer(lcAgent, lcLock(lcLockOpts{held: true, mine: true}))),
+	}, nil, "")
+	for name, tc := range map[string]struct{ hook, stdin, line string }{
+		"a push's three words":      {lcHookPrePush, lcOidB + " refs/heads/main " + lcOidA + "\n", "refs/heads/main"},
+		"a push's one word":         {lcHookPrePush, "refs/heads/main\n", "refs/heads/main"},
+		"a push without its ids":    {lcHookPrePush, "refs/heads/topic one refs/heads/main two\n", "topic one"},
+		"a push with a short id":    {lcHookPrePush, "refs/heads/topic " + lcOidB[:12] + " refs/heads/main " + lcOidA + "\n", lcOidB[:12]},
+		"beside a line that passes": {lcHookPrePush, "t " + lcOidB + " refs/heads/main " + lcOidA + "\none two three\n", "one two three"},
+		"a transaction's two words": {lcHookRefTx, lcOidA + " refs/heads/main\n", "refs/heads/main"},
+		"a transaction's four":      {lcHookRefTx, lcOidA + " " + lcOidB + " refs/heads/main x\n", "main x"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			argv := lcRefTx(repo)
+			if tc.hook == lcHookPrePush {
+				argv = []string{"lock", "check", "--hook", "pre-push", "--cwd", repo, "--", "origin", lcOrigin}
+			}
+			_, err := lcRun(t, fx, tc.stdin, argv...)
+			require.Error(t, err)
+			require.Equal(t, 1, lcRefusedCode(err), "%v", err)
+			require.Contains(t, err.Error(), "the "+tc.hook+" hook's line")
+			require.Contains(t, err.Error(), tc.line)
+			require.Contains(t, err.Error(), "not checked")
+		})
+	}
+}
+
+// A ref's name holds no space, but it may hold white space of another kind: a
+// transaction's ref and a push's remote ref are read whole.
+func TestLockCheck_ARefIsReadWhole(t *testing.T) {
+	lcStubGit(t, "commit", true)
+	repo := lcFakeRepo(t, lcOrigin)
+	const ref = "refs/tags/v1\u00a0final"
+	fx := newDaemonFixture(t, map[string]toolFunc{
+		"locks_list": fixedReply(lcAnswer(lcAgent, lcLock(lcLockOpts{held: true, refs: []string{"refs/tags/v*"}}))),
+	}, nil, "")
+	_, err := lcRun(t, fx, lcOidZero+" "+lcOidB+" "+ref+"\n", lcRefTx(repo)...)
+	require.Equal(t, lcExitRefused, lcRefusedCode(err), "%v", err)
+	require.Contains(t, err.Error(), ref)
+	_, err = lcRun(t, fx, ref+" "+lcOidB+" "+ref+" "+lcOidZero+"\n",
+		"lock", "check", "--hook", "pre-push", "--cwd", repo, "--", "origin", lcOrigin)
+	require.Equal(t, lcExitRefused, lcRefusedCode(err), "%v", err)
+	require.Contains(t, err.Error(), ref)
+}
+
 // Everything that is not a refusal lets the update through: the daemon down
 // warns; a server with repo locks off, and a repository with no lock, say
 // nothing; a checkout that is no repository warns.
