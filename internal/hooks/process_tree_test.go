@@ -702,6 +702,7 @@ var ptRules = map[string]core.Memory{
 	"vault-refusal":      {ID: "01KX0000000000000000000T02", Description: "the compartment's refusal", Project: fhVault},
 	"vault-warning":      {ID: "01KX0000000000000000000T03", Description: "the compartment's warning", Project: fhVault},
 	"everywhere-refusal": {ID: "01KX0000000000000000000T04", Description: "refused in every project"},
+	"app-refusal":        {ID: "01KX0000000000000000000T05", Description: "the plain member's refusal", Project: fhApp},
 }
 
 // toolRules turns tool-time rules on, over the named ones of ptRules, which

@@ -200,6 +200,9 @@ func TestOwnSession_TheShellOfAnAgentThatMovedThere(t *testing.T) {
 	require.EqualValues(t, 1, meta[mcpserver.PendingMessagesMetaKey])
 	require.NotContains(t, meta, mcpserver.NoticesWithheldMetaKey)
 	notTold(soSenderProc, "another agent")
+	require.Equal(t, map[string]any{mcpserver.SeamCLIMetaKey: true, mcpserver.NoticesWithheldMetaKey: true},
+		seam(soCallerProc, map[string]any{"sent": true, "limit": 1, "session": "cc/sender"}),
+		"it moved to one session, and is told of no other agent's")
 	require.EqualValues(t, 2, seam(soRecipientProc, ask)[mcpserver.PendingNoticesMetaKey], "the session's first agent, as ever")
 	require.NotContains(t, seam(soCallerProc, map[string]any{"sent": true, "limit": 1}), mcpserver.NoticesWithheldMetaKey,
 		"its own session is its own")
