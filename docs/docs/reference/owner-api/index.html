@@ -1274,6 +1274,12 @@ answer is <code>limit</code> (429) with <code>Retry-After</code>.</p>
 <td>What the server offers for the parameters the owner chooses. Unsigned.</td>
 </tr>
 <tr>
+<td><code>advisory</code></td>
+<td>boolean</td>
+<td>optional</td>
+<td>An access request on a server without peer_auth: the approval is advisory, since any process holding the server's key can make it too. Say so before it is signed. Unsigned.</td>
+</tr>
+<tr>
 <td><code>page</code></td>
 <td>string</td>
 <td>optional</td>
@@ -3527,6 +3533,12 @@ answer is <code>limit</code> (429) with <code>Retry-After</code>.</p>
 <td><a href="#type-choices">Choices</a></td>
 <td>optional</td>
 <td>What the server offers for the parameters the owner chooses. Unsigned.</td>
+</tr>
+<tr>
+<td><code>advisory</code></td>
+<td>boolean</td>
+<td>optional</td>
+<td>An access request on a server without peer_auth: the approval is advisory, since any process holding the server's key can make it too. Say so before it is signed. Unsigned.</td>
 </tr>
 <tr>
 <td><code>page</code></td>

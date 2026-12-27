@@ -645,6 +645,27 @@ func TestPhoneDecide_AnAskOfAnotherShapeGetsNoTicket(t *testing.T) {
 	require.NoError(t, err)
 }
 
+// An access request that the server's key alone may approve says so in the
+// item the phone reads, as the request's page on the console does.
+func TestPhoneItem_SaysWhenTheApprovalIsAdvisory(t *testing.T) {
+	r := decideNew(t)
+	for _, tc := range []struct {
+		sub  string
+		tier needs.Tier
+		want bool
+	}{
+		{store.AccessKindGrant, needs.Tier{Advisory: true}, true},
+		{store.AccessKindMove, needs.Tier{Advisory: true}, true},
+		{store.AccessKindGrant, needs.Tier{PeerAuth: true}, false},
+		{"lock", needs.Tier{Advisory: true}, false},
+	} {
+		it := needs.Item{ID: needs.ItemID(needs.Access, mustID(t)), Kind: needs.Access, Decisions: needs.DecisionsFor(needs.Access, tc.sub, tc.tier)}
+		extra, err := r.cs.PhoneItemExtra(context.Background(), it, "", 0)
+		require.NoError(t, err)
+		require.Equal(t, tc.want, extra.Advisory, "%s %+v", tc.sub, tc.tier)
+	}
+}
+
 // decideMoveInto files a move request of a conversation working in the open
 // project into target.
 func decideMoveInto(r *decideRig, target string) string {

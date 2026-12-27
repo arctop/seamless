@@ -415,8 +415,8 @@ func (s *Service) PhoneDiary(ctx context.Context, day string) (diary.Entry, erro
 
 // PhoneDiaryFirst is the first day the Diary has anything of, through the
 // phone's handle, so a locked project the phone has not opened never moves
-// it: "" when nothing is recorded there. The console's own way back has no
-// such end.
+// it: "" when nothing is recorded there. The console's own way back ends at
+// the same day.
 func (s *Service) PhoneDiaryFirst(ctx context.Context) (string, error) {
 	day, err := diary.FirstDay(ctx, s.db(ctx))
 	if err != nil {

@@ -102,6 +102,11 @@ func (s *Service) PhoneItemExtra(ctx context.Context, it needs.Item, after strin
 		out.Reports, out.ReportsMore = s.phoneReports(ctx, it)
 	case needs.Access:
 		out.Choices = &ownerapi.Choices{Durations: slices.Clone(approval.Durations), Cap: s.maxLease()}
+		// The request page's own badge, by the model's word: an approval that
+		// takes no approver key is one the bearer key makes too.
+		out.Advisory = slices.ContainsFunc(it.Decisions, func(d needs.Decision) bool {
+			return d.Name == needs.Approve && d.Proof == needs.ProofNone
+		})
 	case needs.Conversation:
 		conv, ok := s.conversations()
 		if !ok {

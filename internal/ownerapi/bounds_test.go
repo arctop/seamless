@@ -119,6 +119,7 @@ func TestBounds_OverTheWire(t *testing.T) {
 	r.fake.extras[mishaps] = x
 	x = r.fake.extras[access]
 	x.Choices = &Choices{Counterparts: make([]Counterpart, refsMax+3)}
+	x.Advisory = true
 	r.fake.extras[access] = x
 	r.fake.mu.Unlock()
 	var it Item
@@ -126,6 +127,7 @@ func TestBounds_OverTheWire(t *testing.T) {
 	require.Len(t, it.Reports, reportsMax)
 	require.Equal(t, 57, it.ReportsMore, "what is cut here, and what the backend left out")
 	r.get(p, "item?id="+escape(access), &it)
+	require.True(t, it.Advisory, "what the backend says of the approval is served")
 	require.Len(t, it.Choices.Counterparts, refsMax)
 	require.Equal(t, 3, it.Choices.CounterpartsMore)
 }

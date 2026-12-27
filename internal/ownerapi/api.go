@@ -152,6 +152,8 @@ type ItemExtra struct {
 	ReportsMore int
 	Choices     *Choices
 	Page        string
+	// Advisory is Item.Advisory.
+	Advisory bool
 }
 
 // Limits bounds what one phone may hold of the server. The zero value is the

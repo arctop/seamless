@@ -390,6 +390,7 @@ Answers [Item](#type-item):
 | `reports` | list of [Report](#type-report) | optional | The mishaps review: the reports not yet reviewed, newest first, at most 100. Unsigned. |
 | `reports_more` | number | optional | How many older reports wait to be reviewed too: reports holds the newest 100. Say so before mark-reviewed is signed: it marks them all. The item's page on the console shows them. |
 | `choices` | [Choices](#type-choices) | optional | What the server offers for the parameters the owner chooses. Unsigned. |
+| `advisory` | boolean | optional | An access request on a server without peer_auth: the approval is advisory, since any process holding the server's key can make it too. Say so before it is signed. Unsigned. |
 | `page` | string | optional | The item's page on the console, as a path under the origin this phone paired with: where a decision a phone does not make (a warrant's signature) is made, in the browser. |
 | `unlocked` | list of string | always | The locked projects this phone has open now. |
 
@@ -1562,6 +1563,7 @@ Everything else is unsigned: a plan's steps, a gate's chain, a claim holder's st
 | `reports` | list of [Report](#type-report) | optional | The mishaps review: the reports not yet reviewed, newest first, at most 100. Unsigned. |
 | `reports_more` | number | optional | How many older reports wait to be reviewed too: reports holds the newest 100. Say so before mark-reviewed is signed: it marks them all. The item's page on the console shows them. |
 | `choices` | [Choices](#type-choices) | optional | What the server offers for the parameters the owner chooses. Unsigned. |
+| `advisory` | boolean | optional | An access request on a server without peer_auth: the approval is advisory, since any process holding the server's key can make it too. Say so before it is signed. Unsigned. |
 | `page` | string | optional | The item's page on the console, as a path under the origin this phone paired with: where a decision a phone does not make (a warrant's signature) is made, in the browser. |
 | `unlocked` | list of string | always | The locked projects this phone has open now. |
 

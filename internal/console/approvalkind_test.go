@@ -238,6 +238,19 @@ func TestKindsConsole_PasskeyPageSignsTheAccess(t *testing.T) {
 	require.Contains(t, readOnly.Body.String(), "Approve read-only for 1 hour</button>")
 	require.Contains(t, readOnly.Body.String(), `data-options="{`)
 
+	// The access counts only from the console's own choice form. A link from
+	// anywhere else opens the page with neither chosen and no passkey options
+	// (review R12); how long, which the in-session dialog's link carries, stays.
+	for from, counts := range map[string]bool{"same-origin": true, "none": false, "cross-site": false, "same-site": false} {
+		r := authedReq(httptest.NewRequest(http.MethodGet, "/console/access/"+id+"?for=1h&access=read-write", nil))
+		r.Host = "localhost:8081"
+		r.Header.Set("Sec-Fetch-Site", from)
+		linked := do(f.mux, r).Body.String()
+		require.Equal(t, counts, strings.Contains(linked, `name="access" value="read-write" checked`), from)
+		require.Equal(t, counts, strings.Contains(linked, `data-options="{`), from)
+		require.Contains(t, linked, `name="for" value="1h" checked`, from)
+	}
+
 	one, facts := f.page(t, "/console/access/"+id+"?for=1h&access=read-write")
 	require.JSONEq(t, `"read-write"`, string(one["access"]))
 	opts := one["passkey_options"]
