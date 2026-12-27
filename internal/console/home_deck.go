@@ -767,7 +767,7 @@ func homeFactsFirst(facts []homeFact, lead []string) (first, rest []homeFact) {
 // the next such line (the Held screen's rule, heldLeadOf); a text without one
 // is body throughout. A line is left out of header only when the card loses
 // nothing by it: it is empty, a stamp the server writes, or a value the card
-// says already (said). Every other line, and any second line of one name, is
+// says already (said, homeSaidOf). Every other line, and any second line of one name, is
 // in header, so nothing in the file goes unshown.
 func homeHeldLead(text string, said map[string]string) (says, header, body string) {
 	lines := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
@@ -792,7 +792,7 @@ func homeHeldLead(text string, said map[string]string) (says, header, body strin
 		case name == "description" && value != "":
 			says = value
 			continue
-		case value == "", value == "null", value == "[]", said[name] == value:
+		case homeSaidOf(said, name, value):
 			continue
 		case homeHeldStamps[name] && !strings.Contains(value, " "):
 			continue
@@ -800,6 +800,16 @@ func homeHeldLead(text string, said map[string]string) (says, header, body strin
 		rest = append(rest, lines[i])
 	}
 	return says, strings.Join(rest, "\n"), strings.TrimSpace(strings.Join(lines[at:], "\n"))
+}
+
+// homeSaidOf says the card loses nothing by leaving a header's line out: its
+// value is the one the card says under that name, empty or not, or the card
+// says nothing under it and neither does the line.
+func homeSaidOf(said map[string]string, name, value string) bool {
+	if says, ok := said[name]; ok {
+		return says == value
+	}
+	return value == "" || value == "null" || value == "[]"
 }
 
 // homeUnder says a header's line goes on under the one before it: it is

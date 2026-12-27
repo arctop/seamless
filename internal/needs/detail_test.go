@@ -65,7 +65,7 @@ func ndSeed(t *testing.T, db *sql.DB, now time.Time) {
 	require.NoError(t, store.InsertHeldWrite(ctx, db, store.HeldWrite{
 		ID: nrID(t), Op: store.HeldOpWrite, Tool: "memory_write", ItemKind: core.ItemKindMemory, ItemID: nrID(t), BaseHash: "b0",
 		Project: nrApp, Name: "held-rule", MemoryKind: core.KindConstraint, Reasons: []string{string(screening.ReasonRestrictedAccount)},
-		Content: "first line\nsecond line\n", Detail: map[string]string{"path": "memory/example-ops/held-rule.md",
+		Content: "first line\nsecond line\n", Detail: map[string]string{"path": "memory/example-ops/held-rule.md", "from_path": "memory/example-web/held-rule.md",
 			"supersedes_name": "old-rule", "supersedes_project": nrApp},
 	}))
 	require.NoError(t, store.InsertWarrant(ctx, db, store.Warrant{ID: "01M9AWR4V00000000000000001", Hash: nrSum(ndWarrant), Canonical: []byte(ndWarrant),
@@ -97,7 +97,7 @@ func ndOutside(planHash string) Outside {
 // covers through a digest). This table is the rule, kind by kind.
 var ndDetail = map[string]map[string]bool{
 	Access:   {"digest": true, "warnings": true},
-	Held:     {"text": false, "item": false, "replaces": false, "supersedes": false, "diff": true},
+	Held:     {"text": false, "item": false, "replaces": false, "moves_to": false, "supersedes": false, "diff": true},
 	Locks:    {"aliases": false, "projects": false},
 	Gates:    {"holds": false, "chain": true},
 	Proposed: {"text": false},

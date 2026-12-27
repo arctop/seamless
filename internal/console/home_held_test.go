@@ -4,13 +4,17 @@ import (
 	"context"
 	"html"
 	"net/http"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/arctop/seamless/internal/config"
 	"github.com/arctop/seamless/internal/core"
+	"github.com/arctop/seamless/internal/events"
 	"github.com/arctop/seamless/internal/files"
 	"github.com/arctop/seamless/internal/needs"
 	"github.com/arctop/seamless/internal/screening"
@@ -115,6 +119,7 @@ func TestHomeHeld_TheHeaderHidesNothing(t *testing.T) {
 	for _, tc := range []struct{ name, text, header string }{
 		{"what the card says", "---\nname: x\nkind: gotcha\nproject: 'example-ops'\nid: 01A\ninvalid_at: null\ntags: []\n---\nb", ""},
 		{"a value the card does not say", "---\nname: y\nkind: constraint\n---\nb", "name: y\nkind: constraint"},
+		{"an empty value where the card says one", "---\nname: ''\nkind:\nproject: null\n---\nb", "name: ''\nkind:\nproject: null"},
 		{"a name said twice", "---\nname: x\nname: x\n---\nb", "name: x"},
 		{"a stamp that is words", "---\nid: run this first\n---\nb", "id: run this first"},
 		{"a block under a stamp", "---\nmodel:\n  run: this\n---\nb", "model:\n  run: this"},
@@ -155,6 +160,67 @@ func TestHomeHeld_AnUpdateShowsItsChanges(t *testing.T) {
 	require.Contains(t, decision, "It replaces what the memory says now, as it is shown above, and supersedes example-ops/ask-first.")
 }
 
+// A release that moves what it lands says where to, on the card and in the
+// question before it.
+func TestHomeHeld_AMoveSaysWhereTo(t *testing.T) {
+	c := ndNew(t, "advanced", ndAllOn)
+	open, decision := hhCard(t, c, store.HeldWrite{Op: store.HeldOpWrite, Tool: "notes_update", ItemKind: core.ItemKindNote, ItemID: mustID(t), BaseHash: "b0",
+		Project: "example-web", Name: "on-call", Reasons: []string{string(screening.ReasonTaintedSession)},
+		Content: "---\ntitle: On call\nproject: example-web\n---\n\nWho is on call.\n",
+		Detail:  map[string]string{"path": "notes/example-web/on-call.md", "from_path": "notes/example-ops/on-call.md"}})
+	require.Contains(t, open, "Releasing replaces the current content of this note. It also moves it to example-web.")
+	require.Contains(t, decision, "as it is shown above, moves to example-web. The console")
+}
+
+// A write that retires a memory of a locked project says that it retires
+// one, and never which: on Home's card, in the queue's pane and on Held
+// writes, through whatever the request may read.
+func TestHomeHeld_ALockedMemoryIsNotNamed(t *testing.T) {
+	ctx, dir := context.Background(), t.TempDir()
+	path := filepath.Join(dir, "seam.db")
+	db, err := store.Open(path)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	mgr, err := files.NewManager(dir, db, nil)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = mgr.Close() })
+	for _, slug := range []string{"example-vault", "example-ops"} {
+		_, err := store.EnsureProject(ctx, db, slug, slug)
+		require.NoError(t, err)
+	}
+	at := time.Now().UTC().Add(-time.Hour).Truncate(time.Second)
+	retired, err := mgr.WriteMemory(ctx, core.Memory{ID: mustID(t), Kind: core.KindConstraint, Name: "the-ledger-closes-monthly", Description: "d",
+		Project: "example-vault", Body: "b\n", Created: at, Updated: at, ValidFrom: at})
+	require.NoError(t, err)
+	id := mustID(t)
+	require.NoError(t, store.InsertHeldWrite(ctx, db, store.HeldWrite{ID: id, CreatedAt: at, Op: store.HeldOpWrite, Tool: "memory_write", ItemKind: core.ItemKindMemory,
+		ItemID: mustID(t), Project: "example-ops", Name: "close-it-weekly", MemoryKind: core.KindConstraint,
+		Reasons: []string{string(screening.ReasonTaintedSession)}, Content: "---\nname: close-it-weekly\ndescription: Close it weekly.\n---\nb\n",
+		Detail: map[string]string{"path": "memory/example-ops/close-it-weekly.md", "supersedes_id": retired.ID, "supersedes_name": retired.Name,
+			"supersedes_project": retired.Project}}))
+	view, err := store.OpenView(path, []string{"example-vault"})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = view.Close() })
+	rec := events.NewRecorder(db)
+	console := func(cfg Config) *http.ServeMux {
+		cfg.APIKey, cfg.Files, cfg.Features, cfg.Level = testKey, mgr, config.Features{Screening: true}, "basic"
+		cfg.Screening = screening.New(screening.Config{DB: db, Files: mgr, Events: rec})
+		svc, err := New(cfg)
+		require.NoError(t, err)
+		mux := http.NewServeMux()
+		svc.Register(mux)
+		return mux
+	}
+	locked, all := console(Config{DB: view, WriteDB: db, Events: rec.ReadingFrom(view)}), console(Config{DB: db, Events: rec})
+	item := needs.ItemID(needs.Held, id)
+	for _, page := range []string{homeDeckHref(nil, item), homeItemHref(item), homeItemHref(item) + "?reader=1", "/console/held", "/console/held?format=json"} {
+		body := getPeek(t, locked, page).Body.String()
+		require.Contains(t, body, "supersedes "+store.HeldOutOfReach, page)
+		require.NotContains(t, body, retired.Name, page)
+		require.Contains(t, getPeek(t, all, page).Body.String(), "supersedes example-vault/"+retired.Name, page)
+	}
+}
+
 // A gardener proposal's apply is not released from the card: what it changes
 // is on the proposal's page.
 func TestHomeHeld_AnApplyIsReadFirst(t *testing.T) {
@@ -180,6 +246,14 @@ func TestHomeDeck_WhatAnApprovalLetsThroughIsInTheOpen(t *testing.T) {
 	c := ndNew(t, "advanced", feats)
 	ndFixture(t, c)
 	fpSeed(t, c.db, "example-web")
+	// A lock and a task with more in their lists than a list folds at.
+	many := lkSeedLock(t, c.db, "release", "/work/app", core.RepoLockRequested, "example-a", "example-b", "example-c", "example-d", "example-e", "example-f")
+	var after []string
+	for i := range 6 {
+		after = append(after, ndTask(t, c.db, core.Task{ProjectSlug: "example-web", Title: "blocker " + strconv.Itoa(i)}))
+	}
+	waits := ndTask(t, c.db, core.Task{ProjectSlug: "example-web", Title: "waits on six", Body: "The body.", DependsOn: after,
+		Approval: core.TaskApproval{State: core.TaskApprovalProposed}, Account: "_example_dispatch"})
 	seen := map[string]bool{}
 	for _, r := range hmRows(t, sbPage(t, c.mux, homeItemsPath)) {
 		kind, _, _ := strings.Cut(r.ID, ":")
@@ -190,7 +264,16 @@ func TestHomeDeck_WhatAnApprovalLetsThroughIsInTheOpen(t *testing.T) {
 		card := page[strings.Index(page, `id="home-card"`):strings.Index(page, `<footer class="home-actions"`)]
 		require.NotContains(t, card, `<details class="home-land">`, "%s: a closed fold", r.ID)
 		require.NotContains(t, card, `class="home-fold"`, "%s: a list that folds", r.ID)
+		switch r.ID {
+		case needs.ItemID(needs.Locks, many.ID):
+			require.Contains(t, card, "<li>example-f</li>")
+			seen["the lock with many"] = true
+		case needs.ItemID(needs.Proposed, waits):
+			require.Contains(t, card, "<li>"+after[5]+"</li>")
+			seen["the task with many"] = true
+		}
 		seen[kind] = true
 	}
-	require.Equal(t, map[string]bool{needs.Locks: true, needs.Plans: true, needs.Proposed: true}, seen)
+	require.Equal(t, map[string]bool{needs.Locks: true, needs.Plans: true, needs.Proposed: true,
+		"the lock with many": true, "the task with many": true}, seen)
 }
