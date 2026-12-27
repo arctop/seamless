@@ -200,7 +200,11 @@ class SheetTest {
     /** What the server's live detail names (internal/needs/detail.go) reads as words, not as a member of an answer. */
     @Test
     fun theNamesOfTheLiveDetailHaveWords() {
-        for (name in listOf("lease_expires", "holder_status", "holder_seen", "holder_last_event", "last_transition", "chain", "steps", "diff", "filed_for", "filed_via")) {
+        val names = listOf(
+            "lease_expires", "holder_status", "holder_seen", "holder_last_event", "last_transition", "chain", "steps", "diff", "filed_for", "filed_via",
+            "item", "replaces", "moves_to", "supersedes", "proposal_kind",
+        )
+        for (name in names) {
             assertNotEquals(Words.line("no-such-name").replace("no-such-name", name), Words.line(name))
         }
     }

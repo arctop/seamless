@@ -118,6 +118,9 @@ internal object Words {
         "steps" to "The plan's steps", "diff" to "Against the file as it is", "filed_for" to "Filed for", "filed_via" to "Filed through",
         "params" to "Parameters", "objects" to "Objects", "preconditions" to "Preconditions", "scope" to "Scope", "renews" to "Renews",
         "attachments" to "Attachments", "issued" to "Issued", "nonce" to "Nonce", "principal" to "The requester's account", "held" to "The conversation held",
+        // What releasing a held write does beside landing its text.
+        "item" to "The item's id", "replaces" to "Replaces what is there", "moves_to" to "Moves it to the project",
+        "supersedes" to "Retires the memory", "proposal_kind" to "Kind of gardener proposal",
     )
 
     fun line(name: String): String = lines[name] ?: iso(name)
