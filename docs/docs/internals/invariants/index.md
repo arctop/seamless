@@ -295,6 +295,17 @@ which reads by all its chain holds, `Start` for a SessionStart,
 `Speak` for a hook of a conversation its tree does not run, `Stamp` for the one
 column that names a session's process.
 
+Each hook is a process of its own, so each has a mark to write, and one long
+write on the store's only writer can keep it past the hook's time. What could
+not be marked is not answered, with one exception: a tool-time rule that refuses
+(`treeAnswer`, `internal/hooks/toolrules.go`). The refusal always stands. An
+agent whose own process and every one above it hold the project's mark already
+(`Marks.AgentHolds`, which only reads) is shown the rule's name and text, since
+its label counts them whatever is recorded now; the mark still missing, that of
+the hook's process and a shell between, is written behind the answer. Any other
+tree is given the rule's id alone, and the `memory_read` that shows the rule
+records itself.
+
 ### Stamp provenance with `s.boundSession(ctx)`
 
 Not with the raw binding.

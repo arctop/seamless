@@ -375,3 +375,36 @@ func TestToolRules_TheMessageIsSanitized(t *testing.T) {
 	text = renderToolRules("Bash", []ToolRuleHit{{Name: "x-rule", Kind: core.KindGotcha, Message: full}}, false)
 	require.Contains(t, text, ": "+full+" -- memory_read", "a message as long as one may be is never cut")
 }
+
+// An answer some of whose hits may not be shown: a withheld refusal still
+// refuses, by its id alone and first, a withheld warning is gone, and what is
+// left reads as in any other answer.
+func TestToolRules_Withholding(t *testing.T) {
+	refuse := ToolRuleHit{MemoryID: "01R", Name: "hidden-refusal", Kind: core.KindConstraint, Description: "hidden text", Project: "vault",
+		Mode: core.TriggerModeRefuse, Refuses: true}
+	warn := ToolRuleHit{MemoryID: "01W", Name: "hidden-warning", Kind: core.KindGotcha, Description: "hidden advice", Project: "vault",
+		Mode: core.TriggerModeWarn}
+	open := ToolRuleHit{MemoryID: "01G", Name: "open-warning", Kind: core.KindGotcha, Description: "open advice", Mode: core.TriggerModeWarn}
+	answer := func(hits ...ToolRuleHit) ToolRulesAnswer {
+		refused := hits[0].Refuses
+		return ToolRulesAnswer{Hits: hits, Matched: len(hits), Refused: refused, Text: renderToolRules("Bash", hits, refused)}
+	}
+	vault := func(h ToolRuleHit) bool { return h.Project == "vault" }
+	const byID = "<seam-rule>This Bash command matched a rule that refuses it -- memory_read id=01R</seam-rule>\n"
+
+	got := answer(refuse, warn).Withholding("Bash", vault)
+	require.True(t, got.Refused)
+	require.Equal(t, []ToolRuleHit{refuse}, got.Hits)
+	require.Equal(t, byID+toolRulesRefusalLine, got.Text)
+
+	got = answer(refuse, open).Withholding("Bash", vault)
+	require.True(t, got.Refused)
+	require.Equal(t, []ToolRuleHit{open, refuse}, got.Hits)
+	require.Equal(t, byID+renderToolRules("Bash", []ToolRuleHit{open}, true), got.Text)
+
+	require.Equal(t, answer(open), answer(open).Withholding("Bash", vault), "nothing to withhold")
+	require.Zero(t, answer(warn).Withholding("Bash", vault), "a warning is only text")
+	got = answer(open, warn).Withholding("Bash", vault)
+	require.False(t, got.Refused)
+	require.Equal(t, renderToolRules("Bash", []ToolRuleHit{open}, false), got.Text)
+}

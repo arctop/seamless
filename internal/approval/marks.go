@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/arctop/seamless/internal/access"
@@ -99,6 +100,26 @@ func (m Marks) Read(ctx context.Context, project string, c Conversation) (unanch
 		return nil, err
 	}
 	return m.unanchored(r, project), nil
+}
+
+// AgentHolds reports whether the agent program the request's tree runs under,
+// and every process of the tree above it, is marked with project already. Text
+// of project answered to such a tree reaches an agent whose label counts it
+// whatever is recorded now; what Read would still add are the hops below the
+// agent, the hook's own process and a shell between. It only reads. It is false
+// for a request Marks does nothing for, for a tree that is not known or has no
+// agent program in it, and when the marks could not be read.
+func (m Marks) AgentHolds(ctx context.Context, project string) bool {
+	r, shaped := m.Reader(ctx, "")
+	if !shaped || !r.OK || r.NoAgent || project == "" {
+		return false
+	}
+	agent := slices.Index(r.Hops, r.Agent)
+	if agent < 0 {
+		return false
+	}
+	left, err := store.Unmarked(ctx, m.DB, r.Account, r.Keys()[agent:], []string{project})
+	return err == nil && len(left) == 0
 }
 
 // Unanchored is a job's first answer of a fenced project's text: a tree with
