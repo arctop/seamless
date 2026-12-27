@@ -90,11 +90,20 @@ cmd/seamlessd, cmd/seam, cmd/seambench, cmd/demoseed, cmd/docsgen
   lookup Bash's pre-tool-use makes within its 500 ms, from the peer_auth edge
   on (hookread.go lists them), and the TCP edge's reads of a paired device's
   row (`devices.Config.ReadBound` bounds them, and one that runs out refuses
-  the request). Only a store function that takes the `*sql.DB`
+  the request), and the reads a prompt's and a turn end's hook make before
+  they answer. Only a store function that takes the `*sql.DB`
   and runs outside any transaction may use it: it sees the last commit, never
   a caller's open transaction. A new read on that hook's path goes through it,
   and `TestReadHandle_PreToolUseLookupsDoNotWaitForTheWriter` and
   `TestPreToolUse_AHeldWriterDoesNotHoldTheMatch` hold the writer to prove it.
+- The writer is one line that every write stands in, and a flooded disk can
+  freeze it for a second or more. So nothing holds it long, and nothing an
+  agent waits on joins it without need: a bulk delete goes in batches
+  (`events.pruneBatch`), a write that would change nothing is not made
+  (`heartbeatDue`, `SetSessionModel`, `lqStillWaits` for a waiting lock ask),
+  and a hook writes its records behind its answer (`Handler.recordBehind`).
+  `internal/store/writer_line_test.go` and `internal/hooks/writer_line_test.go`
+  hold the writer to prove it.
 - A live caller (per request, per assembly, per pass) reads the optional
   features through `store.LiveFeaturesConfig`, never `store.FeaturesConfig`
   with its own fall back to the file/env base: a failed read keeps the
@@ -3204,7 +3213,9 @@ a screen that is part of another now. `partsInTrouble` (`system_trouble.go`)
 is what the list and Home's health line say of the server; a part that
 System's page can mark as needing attention goes in both
 (`TestPartsInTrouble_AreWhatSystemMarks`), in one wording (`hookFailedWords`
-is the hooks' on both). Home says a thing once (`homeSaidOnce`): backups in
+is the hooks' on both, and `hookCost` says what the failed calls may have cost
+an agent, by hook; both count calls, `store.HookFailuresSince`, never
+`hook.error` events, of which one call leaves several). Home says a thing once (`homeSaidOnce`): backups in
 trouble are the health line's, a backup that is only due is the upkeep
 line's.
 

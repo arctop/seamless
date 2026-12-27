@@ -75,7 +75,7 @@ func ListProjects(ctx context.Context, db *sql.DB) ([]core.Project, error) {
 // ProjectBySlug returns the project with the given slug. found is false when
 // absent.
 func ProjectBySlug(ctx context.Context, db *sql.DB, slug string) (core.Project, bool, error) {
-	p, ok, err := projectBySlugTx(ctx, db, slug)
+	p, ok, err := projectBySlugTx(ctx, readHandle(db), slug)
 	if err != nil {
 		return core.Project{}, false, fmt.Errorf("store.ProjectBySlug: %w", err)
 	}

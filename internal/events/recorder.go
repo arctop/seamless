@@ -686,6 +686,12 @@ func (r *Recorder) RecentExcluding(ctx context.Context, limit int, exclude ...co
 	return scanEvents(rows)
 }
 
+// pruneBatch is how many events PruneKinds deletes at a time. A busy install
+// has thousands due each hour, and one statement for them all kept the store's
+// one writer connection for seconds: longer than a hook waits for its answer.
+// Between batches, whoever waits for the connection goes first.
+const pruneBatch = 200
+
 // PruneKinds deletes events of the given kinds recorded strictly before cutoff,
 // returning the number removed. It is the retention path for transport-level
 // Interactions events (tool.call, hook.prompt); domain events are never passed
@@ -695,17 +701,23 @@ func (r *Recorder) PruneKinds(ctx context.Context, kinds []core.EventKind, befor
 	if ph == "" || before.IsZero() {
 		return 0, nil
 	}
-	args = append(args, core.FormatTime(before))
-	res, err := r.db.ExecContext(ctx,
-		`DELETE FROM events WHERE kind IN (`+ph+`) AND ts < ?`, args...)
-	if err != nil {
-		return 0, fmt.Errorf("events.PruneKinds: %w", err)
+	args = append(args, core.FormatTime(before), pruneBatch)
+	var total int64
+	for {
+		res, err := r.db.ExecContext(ctx, `DELETE FROM events WHERE rowid IN (
+			SELECT rowid FROM events WHERE kind IN (`+ph+`) AND ts < ? LIMIT ?)`, args...)
+		if err != nil {
+			return total, fmt.Errorf("events.PruneKinds: %w", err)
+		}
+		n, err := res.RowsAffected()
+		if err != nil {
+			return total, fmt.Errorf("events.PruneKinds: rows affected: %w", err)
+		}
+		total += n
+		if n < pruneBatch {
+			return total, nil
+		}
 	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return 0, fmt.Errorf("events.PruneKinds: rows affected: %w", err)
-	}
-	return n, nil
 }
 
 // scanEvents drains an events query into core.Event values.

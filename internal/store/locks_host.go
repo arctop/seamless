@@ -207,7 +207,7 @@ func HostLocks(ctx context.Context, db *sql.DB, host string) ([]core.RepoLock, e
 		}
 		query, args = `SELECT `+lkLockCols+` FROM repo_locks WHERE kind = 'host' AND host = ? ORDER BY created_at, id`, []any{h}
 	}
-	locks, err := lkLocks(ctx, db, time.Now().UTC(), query, args...)
+	locks, err := lkLocks(ctx, readHandle(db), time.Now().UTC(), query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("store.HostLocks: %w", err)
 	}

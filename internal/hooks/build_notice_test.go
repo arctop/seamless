@@ -55,7 +55,7 @@ func bnMux(t *testing.T, build string) *http.ServeMux {
 		Events: events.NewRecorder(db), APIKey: testKey, LocalHost: bnHost, Build: build,
 	})
 	mux := http.NewServeMux()
-	h.Register(mux)
+	registerSettled(h, mux)
 	return mux
 }
 

@@ -142,6 +142,7 @@ func TestCodexAmbientIdentity_SameUUIDv7PrefixStaysIsolated(t *testing.T) {
 
 	h.setAmbientModel(ctx, ClientCodex, "", idA, "gpt-alpha", "")
 	h.setAmbientModel(ctx, ClientCodex, "", idB, "gpt-beta", "")
+	h.Wait()
 	a, ok, err := store.AmbientSessionByExternalIdentity(ctx, db, "codex", idA)
 	require.NoError(t, err)
 	require.True(t, ok)
@@ -166,6 +167,7 @@ func TestCodexAmbientIdentity_SameUUIDv7PrefixStaysIsolated(t *testing.T) {
 	h.harvestCodexStop(ctx, "", stopPayload{
 		SessionID: idA, LastAssistantMessage: "alpha turn complete",
 	})
+	h.Wait()
 
 	a, _, err = store.SessionByID(ctx, db, a.ID)
 	require.NoError(t, err)
@@ -182,6 +184,7 @@ func TestCodexAmbientIdentity_SameUUIDv7PrefixStaysIsolated(t *testing.T) {
 	// display prefixes still stamp distinct Seamless ULIDs and projects.
 	h.recordHookPrompt(ctx, ClientCodex, idA, "alpha prompt")
 	h.recordHookPrompt(ctx, ClientCodex, idB, "beta prompt")
+	h.Wait()
 	prompts, err := recorder.ByKinds(ctx, []core.EventKind{core.EventHookPrompt}, "", "", 10)
 	require.NoError(t, err)
 	require.Len(t, prompts, 2)

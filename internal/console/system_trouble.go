@@ -4,7 +4,6 @@ import (
 	"context"
 	"time"
 
-	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/features"
 	"github.com/arctop/seamless/internal/store"
 )
@@ -48,9 +47,8 @@ func (s *Service) partsInTrouble(ctx context.Context, now time.Time) []partTroub
 	if s.cfg.APIKey == "" && !s.cfg.Deployment.PeerAuth {
 		out = append(out, partTrouble{ID: "mcp", Label: "MCP", Text: "MCP refuses every call", Title: "No bearer key is set", Href: partHref("mcp")})
 	}
-	if n := s.hookErrorsToday(ctx, now); n > 0 {
-		out = append(out, partTrouble{ID: "hooks", Label: "Hooks", Text: hookFailedWords(n),
-			Title: "An agent's hook call failed, so a session may have missed its briefing", Href: partHref("hooks")})
+	if f := s.hookFailures(ctx, now); f.Calls > 0 {
+		out = append(out, partTrouble{ID: "hooks", Label: "Hooks", Text: hookFailedWords(f.Calls), Title: hookCost(f), Href: partHref("hooks")})
 	}
 	if s.cfg.Approvals != nil || s.grantsOn(ctx) {
 		pending, err := store.PendingAccessApprovals(ctx, s.writeDB(), now)
@@ -126,33 +124,38 @@ func (s *Service) embeddingsTrouble(ctx context.Context) []partTrouble {
 	return []partTrouble{p}
 }
 
-// hookErrorsToday counts the hook errors of the last 24 hours, through the
-// request's handle, by that kind's index.
-func (s *Service) hookErrorsToday(ctx context.Context, now time.Time) int {
-	if s.cfg.Events == nil {
-		return 0
-	}
-	n, err := s.eventLog(ctx).CountSince(ctx, core.EventHookError, core.FormatTime(now.Add(-24*time.Hour)))
+// hookFailures counts the hook calls that failed in the last 24 hours, through
+// the request's handle.
+func (s *Service) hookFailures(ctx context.Context, now time.Time) store.HookFailures {
+	f, err := store.HookFailuresSince(ctx, s.db(ctx), now.Add(-24*time.Hour))
 	if err != nil {
-		s.logger.Warn("console: hook errors", "error", err)
+		s.logger.Warn("console: hook failures", "error", err)
 	}
-	return n
+	return f
 }
 
-// lastHookError is the id of the newest hook error of the last 24 hours, ""
-// when there is none or the read fails: one indexed row.
-func (s *Service) lastHookError(ctx context.Context, now time.Time) string {
-	if s.cfg.Events == nil {
-		return ""
+// hookCost says what the calls that failed cost the agents: the ones that
+// answer an agent by what it may have gone without, the rest as the records
+// they are.
+func hookCost(f store.HookFailures) string {
+	var parts []string
+	say := func(n int, one, many string) {
+		if n > 0 {
+			parts = append(parts, plural(n, one, many))
+		}
 	}
-	page, err := s.eventLog(ctx).ByKindsAfter(ctx, []core.EventKind{core.EventHookError}, core.FormatTime(now.Add(-24*time.Hour)), "", "", 1)
-	if err != nil {
-		s.logger.Warn("console: last hook error", "error", err)
+	briefings, prompts, commands, unnamed := f.ByHook["session-start"]+f.ByHook["subagent-start"],
+		f.ByHook["user-prompt-submit"], f.ByHook["pre-tool-use"], f.ByHook[""]
+	say(briefings, "agent may have started without its briefing", "agents may have started without their briefing")
+	say(prompts, "prompt may have missed the memories it needed", "prompts may have missed the memories they needed")
+	say(commands, "command may have run without its tool-time rules check", "commands may have run without their tool-time rules check")
+	say(unnamed, "is from before Seamless recorded which hook failed", "are from before Seamless recorded which hook failed")
+	rest := f.Calls - briefings - prompts - commands - unnamed
+	if len(parts) == 0 {
+		return "No agent went without anything: only record-keeping at the end of a turn or a session was skipped"
 	}
-	if len(page) == 0 {
-		return ""
-	}
-	return page[0].ID
+	say(rest, "skipped only record-keeping", "skipped only record-keeping")
+	return joinWithAnd(parts)
 }
 
 // partFacts are Home's health line's words for the parts in trouble that the

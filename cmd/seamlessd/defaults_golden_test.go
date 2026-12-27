@@ -263,7 +263,7 @@ func dgNewDaemon(t *testing.T) *dgDaemon {
 	a2aSrv, err := a2a.New(a2a.Config{Retrieve: ret, Events: rec, APIKey: dgKey, Version: dgVersion,
 		Endpoint: "http://127.0.0.1:8081/api/a2a", Logger: logger})
 	require.NoError(t, err)
-	hooksH := hooks.NewHandler(hooks.Config{
+	hooksH := hooks.NewHandler(hooks.Config{RecordsFirst: true,
 		DB: db, Retrieve: ret, Events: rec, Files: mgr,
 		APIKey: dgKey, MaxEventChars: cfg.Budgets.ToolEventMaxChars,
 		PlanCapture: cfg.PlanCapture, PlansDir: filepath.Join(home, ".claude", "plans"),

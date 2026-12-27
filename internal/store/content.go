@@ -45,6 +45,7 @@ func (p ProjectContent) Total() int {
 // leaves out is not counted, which is what the console's comparisons want.
 func ProjectContentCounts(ctx context.Context, db *sql.DB) ([]ProjectContent, error) {
 	const op = "store.ProjectContentCounts"
+	db = readHandle(db)
 	by := map[string]*ProjectContent{}
 	at := func(slug string) *ProjectContent {
 		p := by[slug]
@@ -180,6 +181,7 @@ var fingerprintVolatileSettings = []string{
 // else.
 func ContentFingerprint(ctx context.Context, db *sql.DB) (string, error) {
 	const op = "store.ContentFingerprint"
+	db = readHandle(db)
 	h := sha256.New()
 	for _, part := range fingerprintParts {
 		if err := fingerprintTable(ctx, db, h, part); err != nil {

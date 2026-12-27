@@ -242,7 +242,7 @@ func TakeBoardDropNotices(ctx context.Context, db *sql.DB, sessionID string, now
 // PendingBoardDropCount is how many drops wait to be told to sessionID.
 func PendingBoardDropCount(ctx context.Context, db *sql.DB, sessionID string) (int, error) {
 	var n int
-	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM board_drops WHERE session_id = ? AND told_at IS NULL`,
+	if err := readHandle(db).QueryRowContext(ctx, `SELECT COUNT(*) FROM board_drops WHERE session_id = ? AND told_at IS NULL`,
 		sessionID).Scan(&n); err != nil {
 		return 0, fmt.Errorf("store.PendingBoardDropCount: %w", err)
 	}

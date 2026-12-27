@@ -604,6 +604,7 @@ func (s *Service) systemData(ctx context.Context, now time.Time) systemData {
 	if ferr != nil {
 		s.logger.Warn("console: system hooks", "error", ferr)
 	}
+	failed := s.hookFailures(ctx, now)
 	hooks := systemPart{
 		ID: "hooks", Label: "Hooks", Ring: ringDoors, State: running("hooks"),
 		Role:       "Claude Code and Codex check in here.",
@@ -614,7 +615,7 @@ func (s *Service) systemData(ctx context.Context, now time.Time) systemData {
 		Metrics: []systemStat{
 			{Label: "Sessions started today", Value: countWord(day[string(core.EventSessionStarted)])},
 			{Label: "Prompts with no match", Value: countWord(day[string(core.EventHookPrompt)])},
-			{Label: "Hook errors today", Value: countWord(day[string(core.EventHookError)])},
+			{Label: "Failed calls today", Value: countWord(failed.Calls)},
 		},
 		Href: "/console/sessions", HrefLabel: "Open Sessions",
 	}
@@ -629,13 +630,10 @@ func (s *Service) systemData(ctx context.Context, now time.Time) systemData {
 	if b := facts.LastBriefing; b != nil {
 		hooks.Facts = append(hooks.Facts, systemFact{"Last briefing", agoPhrase(b.At)})
 	}
-	if n := day[string(core.EventHookError)]; n > 0 {
-		// The newest error's own page says what failed and in which session.
-		label, href := "Open Sessions", "/console/sessions"
-		if last := s.lastHookError(ctx, now); last != "" {
-			label, href = "Read the latest", "/console/events/"+last
-		}
-		hooks.needs(hookFailedWords(n)+", so a session may have missed its briefing.", label, href)
+	if failed.Calls > 0 {
+		// The newest error's own page says what failed.
+		hooks.needs(hookFailedWords(failed.Calls)+", the latest "+agoPhrase(failed.LatestAt)+". "+hookCost(failed)+".",
+			"Read the latest", "/console/events/"+failed.LatestID)
 	}
 	add(hooks)
 

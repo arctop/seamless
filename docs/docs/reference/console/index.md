@@ -4752,7 +4752,9 @@ GitHub releases).
 - **What needs you comes first.** A part that needs you is listed above
   everything else, in amber, with the reason in a sentence and the link that
   mends or explains it: **Hooks**, how many hook calls failed in the last 24
-  hours, and **Read the latest**; **Write screening**, how many writes are
+  hours, when the latest did, what they may have cost the agents (a briefing, a
+  prompt's memories, a command's rules check, or only record-keeping), and
+  **Read the latest**; **Write screening**, how many writes are
   held, and **Open Held writes**; an update that waits, a failed update check,
   failing or overdue backups, embeddings that are misconfigured or hold
   vectors from an older model, agents waiting for your approval, MCP with no

@@ -265,6 +265,24 @@ func TestPruneKinds_OnlyGivenKindsBeforeCutoff(t *testing.T) {
 	require.Equal(t, int64(0), n1)
 }
 
+// More due events than one batch holds are all deleted, and the count is theirs.
+func TestPruneKinds_DeletesEveryBatch(t *testing.T) {
+	r := newRecorder(t)
+	ctx := context.Background()
+	base := time.Date(2026, 7, 10, 0, 0, 0, 0, time.UTC)
+	const due = 2*pruneBatch + 1
+	for range due {
+		mustRecord(t, r, core.Event{TS: base, Kind: core.EventToolCall})
+	}
+	mustRecord(t, r, core.Event{TS: base.Add(2 * time.Hour), Kind: core.EventToolCall})
+	n, err := r.PruneKinds(ctx, testInteractionKinds, base.Add(time.Hour))
+	require.NoError(t, err)
+	require.Equal(t, int64(due), n)
+	left, err := r.RecentExcluding(ctx, 10)
+	require.NoError(t, err)
+	require.Len(t, left, 1)
+}
+
 func TestSubscribe_ReceivesPublishedEvent(t *testing.T) {
 	r := newRecorder(t)
 	ctx := context.Background()

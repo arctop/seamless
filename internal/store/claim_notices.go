@@ -230,7 +230,7 @@ func DeliverClaimNotices(ctx context.Context, db *sql.DB, sessionIDs []string, n
 	}
 	in := `session_id IN (` + placeholders(len(ids)) + `) AND delivered_at IS NULL`
 	var waiting int
-	err := db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM claim_notices WHERE `+in+`)`, ids...).Scan(&waiting)
+	err := readHandle(db).QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM claim_notices WHERE `+in+`)`, ids...).Scan(&waiting)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", op, err)
 	}

@@ -39,9 +39,13 @@ import (
 // on the caller's chain and a restricted account's reach, the sessions the
 // hook's id names and what they hold (leases, grants, agent processes), the
 // conversation's clearance, the fences, and the matched memories, their
-// triggers and their owner confirmations; and the TCP edge's reads of a paired
-// device's row (DeviceByKey, DeviceByID, DeviceBySecret). Writes never do: the
-// pool cannot write, and a write sent to it fails.
+// triggers and their owner confirmations; the TCP edge's reads of a paired
+// device's row (DeviceByKey, DeviceByID, DeviceBySecret); what a prompt's and a
+// turn end's hook read before they answer (the scope's memories, the plans and
+// the ready tasks, what waits for the conversation, the settings); a repo
+// lock's rows, which a waiting ask reads every few seconds; and the reads that
+// are long at an owner's size (usage totals, backup's fingerprint). Writes
+// never do: the pool cannot write, and a write sent to it fails.
 
 // readPoolConns bounds the pool: the gardener's walk, a console page and a
 // few hook lookups at once.

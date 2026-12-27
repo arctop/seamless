@@ -52,7 +52,7 @@ func TestPeerAuth_HooksReadNoAgentFiles(t *testing.T) {
 	ret := retrieve.New(db, nil, config.Budgets{MaxBriefingTokens: 1500, RecallBudgetTokens: 1000}, nil)
 	h := NewHandler(Config{DB: db, Retrieve: ret, Events: events.NewRecorder(db), APIKey: testKey, LocalHost: localHostName})
 	mux := http.NewServeMux()
-	h.Register(mux)
+	registerSettled(h, mux)
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mux.ServeHTTP(w, r.WithContext(access.WithView(r.Context(), agent)))
 	}))

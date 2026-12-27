@@ -191,7 +191,7 @@ func CorpusRecordsByItem(ctx context.Context, db *sql.DB, ids []string) (map[str
 // DriftedItemIDs returns the ids of every item in drift quarantine.
 func DriftedItemIDs(ctx context.Context, db *sql.DB) (map[string]bool, error) {
 	out := make(map[string]bool)
-	err := eachRow(ctx, db, `SELECT item_id FROM corpus_records WHERE drift_status = ? AND item_id != ''`,
+	err := eachRow(ctx, readHandle(db), `SELECT item_id FROM corpus_records WHERE drift_status = ? AND item_id != ''`,
 		[]any{DriftDrifted}, func(rows *sql.Rows) error {
 			var id string
 			if err := rows.Scan(&id); err != nil {

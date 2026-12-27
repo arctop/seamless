@@ -172,7 +172,7 @@ func FlaggedSessionsByExternalIdentity(ctx context.Context, db *sql.DB, external
 	if externalClient == "" || externalSessionID == "" {
 		return nil, nil
 	}
-	rows, err := db.QueryContext(ctx, `SELECT `+sessionCols+`
+	rows, err := readHandle(db).QueryContext(ctx, `SELECT `+sessionCols+`
 		FROM sessions
 		WHERE verdict IS NOT NULL AND external_client = ? AND claude_session_id = ?
 		ORDER BY ambient DESC, updated_at DESC, id DESC`, externalClient, externalSessionID)
@@ -315,7 +315,7 @@ func PendingTranscriptSessions(ctx context.Context, db *sql.DB, externalClient, 
 		return nil, nil
 	}
 	asked, args := transcriptAskedSQL()
-	rows, err := db.QueryContext(ctx, `SELECT `+sessionCols+`, `+sessionAsksCols+`
+	rows, err := readHandle(db).QueryContext(ctx, `SELECT `+sessionCols+`, `+sessionAsksCols+`
 		FROM sessions
 		WHERE verdict IS NOT NULL AND external_client = ? AND account = ? AND claude_session_id != ''
 		  AND `+asked+`

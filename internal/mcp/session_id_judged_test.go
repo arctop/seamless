@@ -81,7 +81,17 @@ func newSJRig(t *testing.T, project string) *sjRig {
 	r.otherID = other.ID
 	r.callers[sjBare] = r.dial("_example_agent", []access.ProcessToken{sjProc(50)}, "")
 	r.declare(frmApp, frmWeb)
+	r.heartbeatsDue()
+	r.recipient = r.session(r.recipient.ID)
 	return r
+}
+
+// heartbeatsDue makes every session's heartbeat a minute old, so that one more
+// is written when it comes: a heartbeat that did not move then says none came.
+func (r *sjRig) heartbeatsDue() {
+	r.t.Helper()
+	_, err := r.db.ExecContext(r.ctx, `UPDATE sessions SET updated_at = ?`, core.FormatTime(time.Now().UTC().Add(-time.Minute)))
+	require.NoError(r.t, err)
 }
 
 // declare declares the rig's lock, listing projects.

@@ -33,7 +33,7 @@ func newTaintServer(t *testing.T, on bool) (*httptest.Server, func() []store.Tai
 	h := NewHandler(Config{DB: db, Retrieve: ret, Events: rec, APIKey: testKey,
 		Features: config.Features{Screening: on}, Screening: screening.New(screening.Config{DB: db, Events: rec})})
 	mux := http.NewServeMux()
-	h.Register(mux)
+	registerSettled(h, mux)
 	ts := httptest.NewServer(mux)
 	t.Cleanup(ts.Close)
 	list := func() []store.TaintedSession {

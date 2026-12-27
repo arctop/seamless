@@ -805,7 +805,7 @@ func TestBoardConversation_HookInjectionKeepsNoConversationTextInItsEvent(t *tes
 	r.say(vault, id, "VAULTWORD the rotation schedule")
 
 	routes := http.NewServeMux()
-	hooks.NewHandler(hooks.Config{DB: r.db, Events: events.NewRecorder(r.db), APIKey: testKey, LocalHost: "laptop",
+	hooks.NewHandler(hooks.Config{RecordsFirst: true, DB: r.db, Events: events.NewRecorder(r.db), APIKey: testKey, LocalHost: "laptop",
 		Retrieve: retrieve.New(r.db, nil, config.Budgets{MaxBriefingTokens: 1500, RecallBudgetTokens: 1000}, nil),
 		Features: config.Features{FamilyFences: true, MessageBoard: true}, BoardMessages: r.srv.BoardHookDelivery,
 		Now: func() time.Time { return r.clock }, Timeout: time.Minute, ToolRulesTimeout: time.Minute}).Register(routes)

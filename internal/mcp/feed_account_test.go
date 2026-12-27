@@ -95,7 +95,7 @@ func newFeedAccountRig(t *testing.T) (*wkRig, *events.Recorder, http.Handler) {
 		Features: feats, Approvals: svc, Screening: scr, RecordCommits: true,
 	})
 	hookRoutes := http.NewServeMux()
-	hooks.NewHandler(hooks.Config{DB: db, Retrieve: ret, Events: rec, Files: mgr, APIKey: testKey, LocalHost: wkHost,
+	hooks.NewHandler(hooks.Config{RecordsFirst: true, DB: db, Retrieve: ret, Events: rec, Files: mgr, APIKey: testKey, LocalHost: wkHost,
 		Features: feats, Screening: scr,
 		// A bound no hook here reaches, in place of the daemon's 2 seconds and
 		// half second: what a hook records is pinned, not how fast.

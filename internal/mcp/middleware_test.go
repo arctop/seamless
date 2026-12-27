@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/stretchr/testify/require"
@@ -121,6 +122,8 @@ func TestLogMiddleware_SessionEndExplicitIDAttribution(t *testing.T) {
 
 	target := seedAmbient(t, ctx, db, "cx/target00", "demo")
 	sibling := seedAmbient(t, ctx, db, "cc/sibling0", "demo")
+	// A heartbeat is due: one that came would be written.
+	require.NoError(t, store.TouchSession(ctx, db, sibling, time.Now().UTC().Add(-time.Minute)))
 	before, ok, err := store.SessionByID(ctx, db, sibling)
 	require.NoError(t, err)
 	require.True(t, ok)
@@ -180,6 +183,8 @@ func TestLogMiddleware_BoundSessionEndAttribution(t *testing.T) {
 	require.NotEmpty(t, bound)
 
 	sibling := seedAmbient(t, ctx, db, "cc/sibling0", "demo")
+	// A heartbeat is due: one that came would be written.
+	require.NoError(t, store.TouchSession(ctx, db, sibling, time.Now().UTC().Add(-time.Minute)))
 	before, ok, err := store.SessionByID(ctx, db, sibling)
 	require.NoError(t, err)
 	require.True(t, ok)

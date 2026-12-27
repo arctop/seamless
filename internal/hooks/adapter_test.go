@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -258,6 +259,8 @@ func TestInvalidClient_CodexPromptAndStopDoNotMutateSession(t *testing.T) {
 		"session_id": sessionID, "cwd": "/work/demo", "source": "startup", "model": "gpt-before",
 	})
 	require.Equal(t, http.StatusOK, resp.StatusCode)
+	// A heartbeat is due: one that came would be written.
+	require.NoError(t, store.TouchAmbientSession(ctx, db, ClientCodex.externalIdentity(), sessionID, time.Now().UTC().Add(-time.Hour)))
 	before := requireAmbientSession(t, db, ClientCodex, sessionID)
 	var eventsBefore int
 	require.NoError(t, db.QueryRowContext(ctx, `SELECT COUNT(*) FROM events`).Scan(&eventsBefore))

@@ -223,7 +223,7 @@ func cmNewDaemon(t *testing.T, owner access.Account, restricted *access.Account,
 	})
 	a2aSrv, err := a2a.New(a2a.Config{Retrieve: ret, Events: rec, APIKey: cmKey, Version: "test", Endpoint: "http://127.0.0.1:8081/api/a2a"})
 	require.NoError(t, err)
-	hooksH := hooks.NewHandler(hooks.Config{
+	hooksH := hooks.NewHandler(hooks.Config{RecordsFirst: true,
 		DB: db, Retrieve: ret, Events: rec, Files: mgr, APIKey: cmKey, LocalHost: host,
 		PlanCapture: config.PlanCapture{Enabled: true, AutoTask: true, InjectRelated: true},
 		Features:    feats, Screening: screen, Approvals: svc, RevokeSessionLeases: svc.RevokeSession,

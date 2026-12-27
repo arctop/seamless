@@ -489,7 +489,7 @@ func PlaceCWD(ctx context.Context, db *sql.DB, id CWDIdentity, localHost string)
 		host = localHost // an older client sends no host: it is talking to its own daemon
 	}
 
-	rows, err := repoMapSnapshot(ctx, db)
+	rows, err := repoMapSnapshot(ctx, readHandle(db))
 	if err != nil {
 		return CWDPlacement{}, err
 	}

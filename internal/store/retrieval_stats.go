@@ -376,7 +376,7 @@ func AllRetrievalStats(ctx context.Context, db *sql.DB) (map[string]RetrievalSta
 // as-is -- rebuilt hourly by the gardener and on console loads -- and never
 // replay the event log themselves.
 func UtilityScores(ctx context.Context, db *sql.DB) (map[string]float64, error) {
-	rows, err := db.QueryContext(ctx, `
+	rows, err := readHandle(db).QueryContext(ctx, `
 		SELECT item_id, utility FROM retrieval_stats WHERE utility > 0`)
 	if err != nil {
 		return nil, fmt.Errorf("store.UtilityScores: %w", err)

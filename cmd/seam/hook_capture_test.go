@@ -443,7 +443,7 @@ func captureDaemon(t *testing.T, f captureFixture) captureDB {
 	mgr, err := files.NewManager(filepath.Join(dir, "data"), db, nil)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = mgr.Close() }) // its watcher holds an inotify instance on Linux
-	h := hooks.NewHandler(hooks.Config{
+	h := hooks.NewHandler(hooks.Config{RecordsFirst: true,
 		DB: db, Retrieve: retrieve.New(db, nil, config.Budgets{MaxBriefingTokens: 1500, RecallBudgetTokens: 1000}, nil),
 		Events: events.NewRecorder(db), Files: mgr, APIKey: "k",
 		PlanCapture: config.PlanCapture{Enabled: true}, PlansDir: f.plans, LocalHost: config.Hostname(),

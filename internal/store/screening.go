@@ -162,7 +162,7 @@ func PendingHoldsNamed(ctx context.Context, db *sql.DB, itemKind, project, name 
 // CountPendingHolds counts the held writes waiting for the owner.
 func CountPendingHolds(ctx context.Context, db *sql.DB) (int, error) {
 	var n int
-	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM held_writes WHERE status = 'held'`).Scan(&n); err != nil {
+	if err := readHandle(db).QueryRowContext(ctx, `SELECT COUNT(*) FROM held_writes WHERE status = 'held'`).Scan(&n); err != nil {
 		return 0, fmt.Errorf("store.CountPendingHolds: %w", err)
 	}
 	return n, nil

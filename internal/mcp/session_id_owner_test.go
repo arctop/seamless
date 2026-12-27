@@ -43,6 +43,7 @@ func newSJOwnerRig(t *testing.T, home, project string) (*sjRig, *grantRig) {
 	r.otherID = seedAgentAmbient(t, r.ctx, r.db, "cc/caller", home, "/work/"+home, soCallerProc)
 	_, err := r.db.ExecContext(r.ctx, `UPDATE sessions SET host = 'laptop' WHERE ambient`)
 	require.NoError(t, err)
+	r.heartbeatsDue()
 	r.recipient = r.session(id)
 	r.own, r.sender = dialAgent(t, r.ctx, g.url, soRecipientProc), dialAgent(t, r.ctx, g.url, soSenderProc)
 	r.callers = map[string]*mcpclient.Client{soOther: dialAgent(t, r.ctx, g.url, soCallerProc)}

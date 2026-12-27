@@ -570,8 +570,9 @@ greater than zero; `--id` names the lock instead of the checkout.
 `--wait` joins the lock's queue instead, and asks again every few seconds until
 the lock is yours: it prints `queued for LOCK <repo> <name>: number N of M` on
 stderr whenever its place changes, and once it holds the lock it prints the
-acquire line and exits 0. It is made for an agent's background mode, so the
-agent is re-invoked when the lock is its own. `--timeout D` (a duration such as
+acquire line and exits 0. An ask that changes nothing writes nothing, except
+to renew the place's own lease every 30 seconds. It is made for an agent's
+background mode, so the agent is re-invoked when the lock is its own. `--timeout D` (a duration such as
 `90s` or `10m`; default no limit) gives up after D: it leaves the queue and exits
 1, and an interrupt leaves the queue too. A refusal that is no place in the
 queue (no such lock, a declaration the owner has not approved) ends the wait at

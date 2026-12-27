@@ -55,7 +55,7 @@ func TestSessionEnd_RevokesTheSessionsLeases(t *testing.T) {
 		},
 	})
 	mux := http.NewServeMux()
-	h.Register(mux)
+	registerSettled(h, mux)
 	ts := httptest.NewServer(mux)
 	t.Cleanup(ts.Close)
 	e := &hostEnv{ts: ts, db: db}
@@ -168,7 +168,7 @@ func newLockHooksOn(t *testing.T, db *sql.DB, approvals bool, configure func(db 
 	// so it runs after it.
 	t.Cleanup(h.Wait)
 	mux := http.NewServeMux()
-	h.Register(mux)
+	registerSettled(h, mux)
 	e.view = e.socketView
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		e.mu.Lock()

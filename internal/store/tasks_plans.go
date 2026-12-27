@@ -59,7 +59,7 @@ func (p PlanRollup) FinishLinePhrase() string {
 // This is a briefing contract: dropping the complete plans is the whole point,
 // so the filter lives here rather than in the shared query.
 func ActivePlans(ctx context.Context, db *sql.DB, project string) ([]PlanRollup, error) {
-	all, err := planRollups(ctx, db, project)
+	all, err := planRollups(ctx, readHandle(db), project)
 	if err != nil {
 		return nil, err
 	}

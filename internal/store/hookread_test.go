@@ -189,6 +189,6 @@ func TestReadHandle_TheWriterAloneMakesAReadWait(t *testing.T) {
 	stallHoldWriter(t, db)
 	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 	defer cancel()
-	_, _, err := GetSetting(ctx, db, "stall-committed")
+	_, _, err := getSettingTx(ctx, db, "stall-committed")
 	require.True(t, errors.Is(err, context.DeadlineExceeded), "got %v", err)
 }
