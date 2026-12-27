@@ -15,6 +15,137 @@ bumps) filtered out. Each heading links the release's downloads and checksums.
 Install with one command ([quickstart](/quickstart/)), or update an existing
 install in place with `seamlessd update`.
 
+## v0.14.3 {#v0-14-3}
+
+Released 2026-12-27 - [downloads and notes](https://github.com/arctop/seamless/releases/tag/v0.14.3)
+
+### Features
+
+- feat(console): Home, Plans, Tasks and the Library lead with what can be done
+- feat(hooks): the tool-time rules hook takes Monitor beside Bash
+- feat(doctor): a row counts the process trees' marks
+- feat(approval): one record of what a restricted account's process tree reads
+- feat(store): a restricted account's process tree keeps its own record of what it may hold
+- feat(console): the Library is one list, and one decision takes many rows
+- feat(console): one agent is one row, drawn once, on every screen
+- feat(console): Work is one board, with a scope and a lens
+- feat(console): one Settings for the server, with a state on every section
+- feat(console): the health ledger heads Review; the Retrieval screen goes
+- feat(console): Review swaps in too, and the walks hold on a busy machine
+- feat(console): Review, the Gardener's queue by reason, with one decision a group
+- feat(console): a link between two daily screens swaps the view, not the page
+- feat(console): six places in the sidebar, and one number that counts
+- feat(console): Home's getting-started path, five lines that tick themselves
+- feat(console): the kit's parts, with the Tasks rows and the plan card's bar drawn from them
+- feat(console): ready work comes in the order that moves plans, and each row says why
+- feat(console): /console/ is Home, and the vitals and the sky get a page of their own
+- feat(console): Home opens on a briefing of what happened since you last looked
+- feat(console): help inside the console, and a level hides nothing without saying so
+- feat(console): Home, one queue where everything that waits on you is decided in place
+- feat(needs): everything that waits on the owner is one list of items
+- feat(console): the same keys on every list: move, read, go back, copy, decide, undo
+- feat(console): a page runs only the console's own script files, and the browser is told so
+- feat(console): one type scale: eight sizes, nothing under 12 px, and each state said once
+- feat(console): nothing moves at rest, and the first page is there at once
+- feat(mcp): retire gardener_request and gardener_split for gardener_propose
+- feat(gardener): eleven computed passes, and the chat settings load and do nothing
+- feat(console): what waits on you shows in the tab, a toast and the briefing
+- feat(console): a Diary plan ends with what the plan says of itself
+- feat(console): one meaning per color: amber is what waits on the owner, and nothing else
+- feat(gardener): no chat model: a provider key means embeddings only; digests, asking in words and drafted rules stop
+- feat(console): a plan says what can start, and its steps stand in Now, Next, Then and Done
+- feat(console): one word per thing, and an empty state that says how it fills
+- feat(console): one "since you caught up" stamp the server keeps for every browser, with what each plan did since
+- feat(console): decide in place: Undo in the toast, keys that act only on the row in focus
+- feat(console): one finder, with the same matching rule in every box
+- feat(console): every work row shows its task's id to copy, and a gate's row takes the answer
+- feat(mcp): gardener_propose, where an agent files a cleanup or a split as exact operations
+- feat(plans): the graph pass, one computation over a plan's dependencies
+- feat(console): Needs you counts only what an agent or a plan waits on the owner for
+- feat(scripts): console-review, the rendered review of every console page in one command
+- feat(console): the typefaces come from the binary, and no console file names another host
+- feat(console): the Diary's day opens with the work
+- feat(access): an agent withdraws its own pending access request -- seam access withdraw, and access_request withdraw
+- feat(warrants): a warrant's page asks its executor to check again before you sign, and says what came of it
+
+### Fixes
+
+- fix(console): a held write's card shows an empty header value that differs
+- fix(console): Home's card says what a release does
+- fix(console): a search's words are read anew, never remembered
+- fix(locks): read the push line from its end
+- fix(approval): a job whose event could not be written is on record with its next answer
+- fix(approval): a job without an agent is on record once for each project it reads
+- fix(screening): a refusal is counted per process the daemon picked, not per name it was given
+- fix(mcp): a session_start that is refused registers nothing
+- fix(access): a family-shaped account's request with no process chain reaches nothing
+- fix(mcp): a session no process is recorded for still hears from its client's other connections
+- fix(mcp): a call acts and reads for its own process tree
+- fix(console): an event stream ends with the lease or unlock it was opened under
+- fix(hooks): a hook acts in, and reads for, its own process tree
+- fix(mcp): a call refused for its binding changes nothing on the session it named
+- fix(mcp): what waits for a session goes only to a call of its own
+- fix(console): an open event stream follows a revoked lease
+- fix(warrants): a requester follows a warrant from where it may read its project
+- fix(mcp): project_create passes the write fence every other create passes
+- fix(mcp): a session_start pinned to another project starts a session there
+- fix(mcp): a session named at the start is judged as one named by a handle
+- fix(console-review): a parsed page the browser keeps is not a leaked view
+- fix(console-review): the sweep finds a session through a mishap report
+- fix(console): the notice of what moved shows after an update from 0.14.0
+- fix(console): what was asked for on a screen ends with that screen
+- fix(console): counts and words that hold past the first page of a thing
+- fix(console): Home's words are there at the first paint
+- fix(console): the Work board says what a gate asks; a title shows no secret
+- fix(console): a decision lands only on what the owner was shown
+- fix(console): an access request on Home reads as it does on its own page
+- fix(console): what the last three steps left red together
+- fix(store): a session created with its findings is searchable from the start
+- fix(tasks): the Tasks filter finds a task by its words in any order
+- fix(console): on a phone, the open settings section stands in the middle of its row
+- fix(console): what you are typing, reading or undoing survives a live refresh
+- fix(screening): a memory the screens would hold is not looked up at the embeddings provider
+- fix(console): an answer reaches only the question it was typed under
+- fix(llm): an embeddings request follows no redirect
+- fix(gardener): a proposal is refused when applying it would lose or strand a memory
+- fix(console): a project needs attention for a gate that waits on you, not for every gate
+- fix(console): the Gardener shows no padlock, and every surface says Held writes
+- fix(console): the console works by keyboard, by touch and with a screen reader
+- fix(console): approving a plan and releasing a claim ask first, wherever they are offered
+- fix(console): the knowledge screens show what they hold, where the owner looks for it
+- fix(markdown): an image in an agent's text is a link, so opening an item fetches nothing
+- fix(console): the first screens say what is true and what to do next
+- fix(console): nine defects on the work screens, seen rendered in the console review
+- fix(console): the Sessions page budget holds at any hour
+- fix(console): a step an agent holds while its gate waits on the owner is counted
+- fix(locks): a run that started its own session still releases its hold
+- fix(mcp): session_id= is held to the conversation's home, as session= is
+- fix(mcp): session_id= is held to the caller's own process tree, as session= is
+- fix(mcp): a call refused for its binding shows and uses up nothing that waits for the session it named
+- fix(locks): a seam lock run whose shell has ended releases its own hold
+- fix(families): the guide and the refusal state what opens a compartment's write into a plain member
+- fix(make): console-chrome refuses outside the account's own desktop session
+- fix(console): Check again asks again once the wait is over
+- fix(console): a batch chosen on the Warrants queue is signed at its own address
+- fix(locks): a lock wait rides out the daemon's faults, and one session's runs take turns
+- fix(peer_auth): a restricted account's request is refused when any read its reach is drawn from fails
+- fix(seam): seam lock run holds the lock as its agent when make or a script started it
+- fix(seam): seam task wait and seam board wait keep hearing across a daemon restart
+
+### Other
+
+- build(githooks): install-git-hooks refuses unless every hook script may run
+- build(githooks): install-git-hooks sets the main checkout's hooks by full path
+- perf(store): what an account's record names is read a step a project
+- style(console): no text asks for a typeface the binary lacks
+- refactor(console): the Diary's heads, empty lines and chips are the kit's
+- refactor(console): the plan card and the Tasks list are drawn from the kit's parts
+- refactor(console): one stylesheet per screen, cascade layers and an icon sprite
+- refactor(llm): embeddings only; the benchmark's judge has a client of its own
+- perf(console): a live refresh fetches only for events that change the page, and writes only what changed
+- build(lint): give lint 15 minutes
+- build(test): make test, test-race and check take the host's gate lock, when one is declared
+
 ## v0.13.1 {#v0-13-1}
 
 Released 2026-12-15 - [downloads and notes](https://github.com/arctop/seamless/releases/tag/v0.13.1)
