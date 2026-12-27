@@ -16,7 +16,8 @@ import (
 )
 
 // The macOS manifest: the sha256 of every darwin asset the owner built,
-// signed and notarized, one sha256sum line each ("<hex>  <name>", the format
+// signed and notarized, and of the phone app's (android.go), which the same
+// Mac built and signed, one sha256sum line each ("<hex>  <name>", the format
 // checksums.txt uses), carried in the message of the release's signed,
 // annotated tag. Only an admin may push a v* tag (the tag ruleset), so the
 // message is the owner's word for which bytes the release ships for macOS;
@@ -125,9 +126,10 @@ func parseManifest(raw []byte) (map[string]string, error) {
 
 // checkDarwin holds a draft release's assets, downloaded into dir, to the
 // manifest in the release tag's message: the tag must carry a manifest; it
-// may name only this version's darwin archives and Touch ID approver, and
-// must name every darwin archive; dir must hold exactly the files it names,
-// each with the sha256 it gives. It returns the checked files' paths, sorted.
+// may name only this version's darwin archives, Touch ID approver and phone
+// app, and must name every darwin archive; dir must hold exactly the files it
+// names, each with the sha256 it gives. It returns the checked files' paths,
+// sorted.
 func checkDarwin(cfg grConfig, tag string, rawTag []byte, dir string) ([]string, error) {
 	version, err := versionOf(tag)
 	if err != nil {
@@ -145,6 +147,7 @@ func checkDarwin(cfg grConfig, tag string, rawTag []byte, dir string) ([]string,
 		return nil, err
 	}
 	allowed := append(slices.Clone(required), approverAsset(version))
+	allowed = append(allowed, phoneAssets(version)...)
 	var errs []error
 	for _, name := range sortedKeys(manifest) {
 		if !slices.Contains(allowed, name) {
@@ -155,6 +158,9 @@ func checkDarwin(cfg grConfig, tag string, rawTag []byte, dir string) ([]string,
 		if _, ok := manifest[name]; !ok {
 			errs = append(errs, fmt.Errorf("the tag's manifest does not name %s", name))
 		}
+	}
+	if err := phoneAssetsWhole(version, manifest); err != nil {
+		errs = append(errs, err)
 	}
 
 	entries, err := os.ReadDir(dir)

@@ -1,0 +1,11 @@
+# Every permission the app asks for, and why. Any build stops when its manifest asks for one that is not here, or no
+# longer asks for one that is (checkManifest), and so does a release, on the finished files (`releasekit check-apk`,
+# `check-bundle`): the store's answers in this folder are never about another app. {id} is the application id.
+#
+# A new line here is also a new question in Google Play's console: read data-safety.md again, and change it with this.
+
+android.permission.INTERNET        # the server, over TLS alone. A normal permission: nobody is asked
+android.permission.USE_BIOMETRIC   # Android's own prompt, which releases the approver key for one signature. Normal as well
+android.permission.CAMERA          # reads the server's pairing code. Asked for when the owner chooses to scan, never before
+
+{id}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION   # no request: androidx.core declares it so that other apps cannot send this one its own broadcasts

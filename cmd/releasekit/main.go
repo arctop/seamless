@@ -19,6 +19,17 @@
 //	releasekit cask           -tag vX.Y.Z -checksums FILE -bundle FILE [-owner-sig FILE]
 //	                                                         print the Homebrew cask of a published release
 //
+// And the phone app's part of it (scripts/release/android.sh, android.go):
+//
+//	releasekit android-version  -tag vX.Y.Z                    print the app's version name and version code
+//	releasekit check-apk        -tag vX.Y.Z -id ID -cert SHA256 -permissions FILE -badging FILE -signature FILE
+//	                                                           hold a signed APK to the release
+//	releasekit check-bundle     -tag vX.Y.Z -id ID -cert SHA256 -permissions FILE -manifest FILE -signature FILE
+//	                                                           hold a signed Google Play bundle to the release
+//	releasekit compare-apk      A.apk B.apk                    whether two APKs are equal but for their signatures
+//	releasekit android-handover -tag vX.Y.Z -commit SHA -from DIR -out DIR
+//	                                                           take the checked app into macos.sh's assets
+//
 // The owner's signature (check-draft, owner-keys, verify-owner) is step D of
 // plan agent-accounts-and-releases: CI leaves the release a draft, the owner
 // signs its checksums.txt with a hardware key (scripts/release/sign.sh), and
@@ -28,6 +39,7 @@ package main
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -45,7 +57,8 @@ func main() {
 	}
 }
 
-const usage = "usage: releasekit darwin-build|darwin-archive|manifest|check-darwin|check-draft|owner-keys|verify-owner|cask [flags]"
+const usage = "usage: releasekit darwin-build|darwin-archive|manifest|check-darwin|check-draft|owner-keys|verify-owner|cask|" +
+	"android-version|check-apk|check-bundle|compare-apk|android-handover [flags]"
 
 func run(args []string, stdout io.Writer) error {
 	if len(args) == 0 {
@@ -261,6 +274,98 @@ func run(args []string, stdout io.Writer) error {
 		}
 		_, err = io.WriteString(stdout, cask)
 		return err
+
+	case "android-version":
+		if err := parse(fs, args, false, "tag"); err != nil {
+			return err
+		}
+		name, code, err := phoneVersion(*tag)
+		if err != nil {
+			return err
+		}
+		_, err = fmt.Fprintf(stdout, "%s %d\n", name, code)
+		return err
+
+	case "check-apk", "check-bundle":
+		id := fs.String("id", "", "the application id it must have")
+		cert := fs.String("cert", "", "the SHA-256 of the certificate that must have signed it")
+		permissions := fs.String("permissions", "", "the permissions it may ask for (android/store/permissions.txt)")
+		signature := fs.String("signature", "", "what the verifier printed: apksigner verify --print-certs, or keytool -printcert -jarfile")
+		facts, of := "badging", "what `aapt2 dump badging` printed"
+		if cmd == "check-bundle" {
+			facts, of = "manifest", "what `bundletool dump manifest` printed"
+		}
+		described := fs.String(facts, "", of)
+		if err := parse(fs, args, false, "tag", "id", "cert", "permissions", "signature", facts); err != nil {
+			return err
+		}
+		files, err := readFiles(*permissions, *described, *signature)
+		if err != nil {
+			return err
+		}
+		want, err := readPhoneWant(*tag, *id, *cert, files[0])
+		if err != nil {
+			return err
+		}
+		read, signed := parseBadging, checkAPKSignature
+		if cmd == "check-bundle" {
+			read, signed = parseBundleManifest, checkBundleSignature
+		}
+		got, err := read(files[1])
+		if err != nil {
+			return err
+		}
+		if err := errors.Join(checkPhone(want, got), signed(want, files[2])); err != nil {
+			return err
+		}
+		_, err = fmt.Fprintf(stdout, "%s %s (version code %d), signed as expected, permissions: %d\n",
+			want.ID, want.VersionName, want.VersionCode, len(want.Permissions))
+		return err
+
+	case "compare-apk":
+		if err := parse(fs, args, true); err != nil {
+			return err
+		}
+		if fs.NArg() != 2 {
+			return fmt.Errorf("compare-apk: name two APKs")
+		}
+		files, err := readFiles(fs.Args()...)
+		if err != nil {
+			return err
+		}
+		sum, heldA, heldB, err := compareAPKs(files[0], files[1])
+		if err != nil {
+			return err
+		}
+		for i, held := range [][]string{heldA, heldB} {
+			what := "unsigned"
+			if held != nil {
+				what = strings.Join(held, ", ")
+			}
+			if _, err := fmt.Fprintf(stdout, "%s: %s\n", fs.Arg(i), what); err != nil {
+				return err
+			}
+		}
+		_, err = fmt.Fprintf(stdout, "equal but for the signing block (sha256 without it: %s)\n", sum)
+		return err
+
+	case "android-handover":
+		commit := fs.String("commit", "", "the commit being released, in full")
+		from := fs.String("from", "", "the folder scripts/release/android.sh left (dist/android-<version>)")
+		out := fs.String("out", "", "the folder to put the assets in")
+		if err := parse(fs, args, false, "tag", "commit", "from", "out"); err != nil {
+			return err
+		}
+		written, err := handOver(*tag, *commit, *from, *out)
+		if err != nil {
+			return err
+		}
+		for _, p := range written {
+			if _, err := fmt.Fprintln(stdout, p); err != nil {
+				return err
+			}
+		}
+		return nil
 	}
 	return fmt.Errorf("unknown command %q; %s", cmd, usage)
 }

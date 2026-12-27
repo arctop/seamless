@@ -1988,6 +1988,9 @@ attempt files. Every other install only notifies. Owner decisions: memory
   updater and `seam touchid enroll` read them
   (`TestDarwinArchive_IsLaidOutAsV082`, `TestRenderCask_IsGoreleasersCask`).
   Steps: `scripts/release/README.md`.
+  The phone app's APK joins the same manifest: `scripts/release/android.sh`,
+  run before `macos.sh`, builds and signs it, and `releasekit
+  android-handover` hands it over (`android/RELEASE.md`).
 - **Owner-signed releases (`checksums.txt.sshsig`, `internal/sshsig`).** The
   owner's SSHSIG over `checksums.txt` (namespace `seamless-release`), which
   lists every archive, the macOS assets and both installer scripts. Which keys

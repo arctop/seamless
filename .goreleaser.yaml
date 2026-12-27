@@ -126,7 +126,10 @@ checksum:
   # DARWIN_ASSETS to a glob over the checked copies. Listed here so
   # checksums.txt -- the file cosign signs below -- vouches for them like
   # every archive; the installers, the updater and `seam touchid enroll`
-  # check them against those lines. They are NOT in release.extra_files: the
+  # check them against those lines. A release that carries the phone app has
+  # its APK and Google Play's transparency certificate among them
+  # (scripts/release/android.sh); Google Play's bundle is never one. They are
+  # NOT in release.extra_files: the
   # draft already holds them, and the release must hold one copy of each. A
   # fork whose tag carries no manifest leaves DARWIN_ASSETS unset, the glob
   # renders empty, and goreleaser skips the entry ("ignoring empty glob"):

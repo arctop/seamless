@@ -83,13 +83,16 @@ jobs:
       # release has one copy of each. Any mismatch, missing or extra asset
       # stops the release here (releasekit check-darwin; its tests are the
       # fixtures), before anything below signs into the public Rekor log. The
+      # phone app's two assets (scripts/release/android.sh: the APK, and the
+      # certificate Google Play's build is checked with) are on the draft and in
+      # the manifest the same way, or in neither, and go the same road. The
       # tag is fetched again because a checkout can leave a lightweight copy
       # of it without the message.
       #
       # A fork: with no manifest in its tag, its release has no darwin
       # archives (DARWIN_ASSETS stays unset); with one (macos.sh --adhoc), it
       # is checked the same way.
-      - name: Check the macOS assets against the tag's manifest
+      - name: Check the macOS and phone assets against the tag's manifest
         env:
           GH_TOKEN: ${{ github.token }}
           # The ref reaches the script through env:, never as an expression
