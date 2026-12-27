@@ -454,6 +454,13 @@ private fun ColumnScope.Choices(row: Waiting.Whole, chosen: Chosen) {
         val through = row.reports.maxOfOrNull { it.at }.orEmpty()
         if (through.isNotEmpty()) {
             Say("Marks every report up to the newest one listed above as reviewed: the one of ${Times.local(through).let(::iso)}.", style = Type.body)
+            // The mark is one time for the whole server: it passes over what this phone was not sent, too.
+            val counted = line(row, "count").toIntOrNull()?.takeIf { it > row.reports.size }
+            Say(
+                "That covers reports this phone does not list: the ones in a locked project that is not open here, and the ones " +
+                    "past the newest 100." + if (counted == null) "" else " The item counts $counted, and ${row.reports.size} are listed.",
+                Modifier.semantics { testTag = "marks-more" }, Type.small,
+            )
         }
     }
 }

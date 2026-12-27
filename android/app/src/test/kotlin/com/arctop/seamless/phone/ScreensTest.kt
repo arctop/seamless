@@ -619,6 +619,9 @@ class ScreensTest {
         says("unsigned", "An unquoted equals sign ended a command.")
         // The reports are no part of what is signed: they stand under it, apart.
         assertTrue(top("signed") < top("unsigned"))
+        // One mark for the whole server: the screen says that it covers what this phone was not sent.
+        reach("marks-more")
+        says("marks-more", "reports this phone does not list")
         reach("act mark-reviewed").performClick()
         rule.waitForIdle()
         assertArrayEquals(case.message, approver.asked.single().message)

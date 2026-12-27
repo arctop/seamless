@@ -265,6 +265,22 @@ class AppLockTest {
         assertTrue(server.asked.isEmpty() && server.posted.isEmpty())
     }
 
+    @Test
+    fun beforeTheStartIsThroughNothingPassesTheLock() {
+        val server = Vectors.server("gate")
+        val paired = server.standing.value
+        server.standing.value = Standing.Starting
+        val lock = lockOf(server)
+        lock.appeared()
+        assertEquals(NoReply.Why.Closed, runBlocking { runCatching { lock.behind(server).get("needs?limit=200") }.exceptionOrNull() as NoReply }.why)
+        assertEquals(NoReply.Why.Closed, runBlocking { runCatching { lock.behind(server).lines("stream").collect { } }.exceptionOrNull() as NoReply }.why)
+        val approver = TestApprover()
+        assertEquals(Signed.Cancelled, runBlocking { lock.behind(approver).sign(ByteArray(1), "title", "text") })
+        assertTrue(server.asked.isEmpty() && approver.asked.isEmpty())
+        server.standing.value = paired
+        assertTrue(lock.closed())
+    }
+
     /** A server whose next answers wait for the test. */
     private class Slow(val server: FakeServer) : Link by server {
         var held: CompletableDeferred<Unit>? = null
@@ -315,6 +331,51 @@ class AppLockTest {
         slow.held!!.complete(Unit)
         assertTrue(server.opened.isEmpty())
         assertEquals(1, slow.finished)
+    }
+
+    @Test
+    fun whatThisPhoneHadOpenIsEndedOnTheServerWhenTheLockFalls() = runBlocking {
+        val server = Vectors.server("gate", "conversation").apply {
+            lock("example-finance", "example-legal")
+            opened["example-finance"] = unlockEnds
+        }
+        val lock = lockOf(server).opened()
+        val desk = lock.desk(TestApprover(), null) { }
+        desk.shelf.openedHere("example-finance")
+        desk.shelf.refresh()
+        assertTrue(server.posted.none { it.first.startsWith("unlock/") })
+        lock.disappeared(turning = false)
+        assertNull(desk.shelf.queue)
+        // The server was told, though the app is shut: its unlock does not outlive what the phone shows.
+        assertEquals(listOf("unlock/example-finance/end"), server.posted.map { it.first })
+        assertTrue(server.opened.isEmpty())
+        // It asked nothing else, and asks nothing more.
+        val asked = server.asked.size
+        desk.shelf.refresh()
+        assertEquals(asked, server.asked.size)
+        assertEquals(1, server.posted.size)
+    }
+
+    @Test
+    fun anUnlockTheServerCouldNotBeToldOfIsEndedAtTheNextVisit() = runBlocking {
+        val server = Vectors.server("gate", "conversation").apply {
+            lock("example-finance", "example-legal")
+            opened["example-finance"] = unlockEnds
+        }
+        val lock = lockOf(server).opened()
+        val desk = lock.desk(TestApprover(), null) { }
+        desk.shelf.openedHere("example-finance")
+        desk.shelf.refresh()
+        server.offline = true
+        lock.disappeared(turning = false)
+        assertTrue("example-finance" in server.opened)
+        server.offline = false
+        lock.appeared()
+        door.answer = Knock.Opened
+        lock.ask("Open", "")
+        desk.shelf.refresh()
+        assertTrue(server.opened.isEmpty())
+        assertTrue(desk.shelf.queue!!.open.isEmpty())
     }
 
     // ---- decisions, and the approver's touch

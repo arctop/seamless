@@ -105,14 +105,18 @@ class Desk private constructor(
         if (places.isNotEmpty()) places.removeAt(places.lastIndex)
     }
 
-    /** Drops everything that was read, and returns to Home: the app locked, or the pairing ended. */
-    fun dropAll() {
-        shelf.dropAll()
+    /**
+     * Drops everything that was read, and returns to Home: the app locked, or the pairing ended. It hands back the
+     * projects whose unlock the server may still count ([Shelf.dropAll]).
+     */
+    fun dropAll(): Set<String> {
+        val open = shelf.dropAll()
         stage.clear()
         decider.reset()
         unlocker.reset()
         places.clear()
         tab = Tab.Home
+        return open
     }
 
     companion object {
