@@ -5776,8 +5776,9 @@ briefing, forever.
 
 So tightening runs a provenance audit: it traces global memories back through
 `source_session` to the sessions that wrote them, and for each one that belonged
-to this project it files a **relocate** proposal in the
-[Gardener inbox](/concepts/gardener/) offering to move it behind the fence.
+to this project it files a **relocate** proposal in
+[Review](/concepts/gardener/), the Gardener's queue, offering to move it behind
+the fence.
 
 Two things this deliberately is not. It does not move anything on its own -
 the gardener only ever proposes a relocate, and dismissing it is how you say the
@@ -31680,7 +31681,7 @@ resolved from an explicit argument, a bound session, or the agent's cwd.
 
 **Proposal** - the Seamless gardener's output: a suggestion for the owner to
 review, applied only when someone decides to, with `gardener_apply` or from the
-console's Gardener inbox.
+console's Review.
 
 **Provenance** - the Seamless record of where knowledge came from and what
 replaced it: `source_session`, `superseded_by`, `invalid_at`.

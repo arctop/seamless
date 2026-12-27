@@ -289,13 +289,13 @@ var goldenCases = []struct {
 			"  Nothing in or out.\n" +
 			"  left family fam-a\n" +
 			"  detached from parent parent-project\n" +
-			"  filed 2 relocation proposals in the Gardener inbox\n"},
+			"  filed 2 relocation proposals in the console's Review\n"},
 	{"project isolation confirm", []string{"project", "isolation", "example-project", "sealed"}, 1,
 		"example-project  isolation: open -> sealed (not applied)\n" +
 			"  Nothing in or out.\n" +
 			"  leaves family fam-a\n" +
 			"  detaches from parent parent-project\n" +
-			"  3 global memories originated in this project's sessions; relocation proposals will be filed in the Gardener inbox\n"},
+			"  3 global memories originated in this project's sessions; relocation proposals will be filed in the console's Review\n"},
 	{"version", []string{"version"}, 0,
 		"seamlessd 0.7.2 (commit cafe123, built 2026-11-01T00:00:00Z, release build)\n" +
 			"seam 0.0.0-dev (commit unknown, built unknown, source build)\n" +
