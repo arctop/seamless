@@ -1,0 +1,10 @@
+{
+  "unlocks": [
+    {
+      "unlock": "01JPH0NE0000000000000000W1",
+      "project": "example-finance",
+      "expires_at": "2026-12-26T15:00:00Z"
+    }
+  ],
+  "locked": []
+}

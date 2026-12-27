@@ -1,0 +1,27 @@
+{
+  "id": "lock-declarations:01JPH0NE0000000000000000K1",
+  "blocks": true,
+  "sealed": "eyJhc2tlciI6eyJhY2NvdW50IjoiIiwibmFtZSI6IiIsInByb2dyYW0iOiIiLCJzZXNzaW9uIjoiIn0sImJsb2NrcyI6dHJ1ZSwiZGVjaXNpb25zIjpbeyJhbHNvIjoiIiwibmFtZSI6ImFwcHJvdmUiLCJvdmVyIjoiIiwicHJvb2YiOiJoYW5kcyIsInRha2VzIjpbXX0seyJhbHNvIjoiIiwibmFtZSI6ImRpc2NhcmQiLCJvdmVyIjoiIiwicHJvb2YiOiJoYW5kcyIsInRha2VzIjpbXX1dLCJldmlkZW5jZSI6W3siYWx0ZXJlZCI6ZmFsc2UsImF0IjoiIiwiY3V0IjpmYWxzZSwibmFtZSI6ImxvY2siLCJzdW0iOiIiLCJ2YWx1ZSI6InJlcG8iLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6ZmFsc2V9LHsiYWx0ZXJlZCI6ZmFsc2UsImF0IjoiIiwiY3V0IjpmYWxzZSwibmFtZSI6Im5hbWUiLCJzdW0iOiIiLCJ2YWx1ZSI6ImFwcCIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoicmVmcyIsInN1bSI6IiIsInZhbHVlIjoiIiwidmFsdWVzIjpbIm1haW4iXSwid29yZHMiOmZhbHNlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJzdW0iLCJzdW0iOiIiLCJ2YWx1ZSI6InNoYTI1NjozZmIzOGE2ZmJlNjY2Zjk3Y2U0YjAyOWRjMjg1ODRiMWI2NjRmMjhiN2UzYWNmOGNiOTY0ZTBkOGQzMGVhY2E1IiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfV0sImlkIjoibG9jay1kZWNsYXJhdGlvbnM6MDFKUEgwTkUwMDAwMDAwMDAwMDAwMDAwSzEiLCJraW5kIjoibG9jay1kZWNsYXJhdGlvbnMiLCJtYXJrIjoiIiwicHJvamVjdCI6IiIsInF1ZXN0aW9uIjp7fSwic2luY2UiOiIyMDI2LTEyLTI2VDExOjAwOjAwWiIsInRoaW5nIjoiMDFKUEgwTkUwMDAwMDAwMDAwMDAwMDAwSzEiLCJ0aXRsZSI6InJlcG8gYXBwIiwidiI6MX0",
+  "detail": [
+    {
+      "name": "aliases",
+      "values": [
+        "repo example/app",
+        "path /srv/app"
+      ],
+      "check": "declaration"
+    },
+    {
+      "name": "projects",
+      "values": [
+        "example-ops",
+        "example-finance"
+      ],
+      "check": "declaration"
+    }
+  ],
+  "page": "/console/locks/01JPH0NE0000000000000000K1",
+  "unlocked": [
+    "example-finance"
+  ]
+}

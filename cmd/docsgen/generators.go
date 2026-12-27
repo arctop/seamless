@@ -15,6 +15,7 @@ import (
 	"github.com/arctop/seamless/internal/console"
 	"github.com/arctop/seamless/internal/features"
 	seamlessmcp "github.com/arctop/seamless/internal/mcp"
+	"github.com/arctop/seamless/internal/ownerapi"
 )
 
 // A generator emits markdown that renderPages appends to a page's authored body,
@@ -32,6 +33,7 @@ var generators = map[string]generator{
 	"config":         generateConfig,
 	"console-levels": generateConsoleLevels,
 	"console-words":  generateConsoleWords,
+	"owner-api":      generateOwnerAPI,
 }
 
 func generate(name string, p *Page, srcDir string) (string, error) {
@@ -530,4 +532,15 @@ func formatDefault(v reflect.Value) string {
 		// rather than as its nanosecond count.
 		return fmt.Sprintf("`%v`", v.Interface())
 	}
+}
+
+// ---------------------------------------------------------------------------
+// owner-api
+
+// generateOwnerAPI renders the owner API's reference from the handler's own
+// route table, the wire types' tags and the golden answers its tests hold it
+// to (ownerapi.Markdown): an address, a member or an example on the page is
+// one the handler serves.
+func generateOwnerAPI(_ *Page, _ string) (string, error) {
+	return ownerapi.Markdown(), nil
 }

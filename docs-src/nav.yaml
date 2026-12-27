@@ -88,6 +88,7 @@ sections:
       - claude-app-compatibility.md
       - codex-compatibility.md
       - console.md
+      - owner-api.md
       - storage.md
       - glossary.md
 

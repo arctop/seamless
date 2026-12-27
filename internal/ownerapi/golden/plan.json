@@ -1,0 +1,162 @@
+{
+  "plan": {
+    "project": "example-ops",
+    "plan": "ship-the-thing",
+    "title": "Ship the thing",
+    "source": "composed",
+    "state": "needs_you",
+    "answer": {
+      "lead": "1 step waits on you."
+    },
+    "steps": {
+      "total": 3,
+      "done": 1,
+      "dropped": 0,
+      "in_progress": 0,
+      "open": 2,
+      "gates_open": 0
+    },
+    "note": "01JPH0NE0000000000000000N1",
+    "updated": "2026-12-26T11:00:00Z"
+  },
+  "pace": "1 step closed in 2 days",
+  "body": "# Ship the thing\n\nWhy, and in what order.\n",
+  "columns": [
+    {
+      "key": "now",
+      "steps": [
+        {
+          "id": "01JPH0NE0000000000000000G1",
+          "title": "Decide the cutover day",
+          "kind": "gate",
+          "status": "open",
+          "word": {
+            "key": "waiting",
+            "text": "waiting on the owner"
+          },
+          "waits": [
+            {
+              "who": "owner",
+              "what": "the cutover day"
+            }
+          ],
+          "unblocks": 1,
+          "created": "2026-12-24T12:00:00Z"
+        }
+      ]
+    },
+    {
+      "key": "next",
+      "steps": [
+        {
+          "id": "01JPH0NE0000000000000000T2",
+          "title": "Cut over",
+          "kind": "step",
+          "status": "open",
+          "word": {
+            "key": "waiting",
+            "text": "waiting on the owner"
+          },
+          "blocked_by": [
+            {
+              "id": "01JPH0NE0000000000000000G1",
+              "title": "Decide the cutover day",
+              "status": "open",
+              "gate": true
+            }
+          ],
+          "created": "2026-12-24T13:00:00Z"
+        }
+      ]
+    },
+    {
+      "key": "then",
+      "steps": []
+    },
+    {
+      "key": "done",
+      "steps": [
+        {
+          "id": "01JPH0NE0000000000000000T1",
+          "title": "Write the runbook",
+          "kind": "step",
+          "status": "done",
+          "word": {
+            "key": "done",
+            "text": "done"
+          },
+          "created": "2026-12-23T12:00:00Z",
+          "closed": "2026-12-25T12:00:00Z"
+        }
+      ]
+    }
+  ],
+  "graph": {
+    "edges": [
+      {
+        "task": "01JPH0NE0000000000000000T2",
+        "depends_on": "01JPH0NE0000000000000000G1"
+      }
+    ],
+    "layers": [
+      [
+        "01JPH0NE0000000000000000G1"
+      ],
+      [
+        "01JPH0NE0000000000000000T2"
+      ]
+    ],
+    "start": [],
+    "no_dependency_between": [],
+    "start_paths": [],
+    "steps": [
+      {
+        "id": "01JPH0NE0000000000000000G1",
+        "layer": 0,
+        "column": "now",
+        "ready": false,
+        "unblocks": 1,
+        "held_by": [
+          "01JPH0NE0000000000000000G1"
+        ]
+      },
+      {
+        "id": "01JPH0NE0000000000000000T2",
+        "layer": 1,
+        "column": "next",
+        "ready": false,
+        "unblocks": 0,
+        "held_by": [
+          "01JPH0NE0000000000000000G1"
+        ]
+      }
+    ],
+    "gates": [
+      {
+        "id": "01JPH0NE0000000000000000G1",
+        "holds": [
+          "01JPH0NE0000000000000000T2"
+        ]
+      }
+    ],
+    "longest_chain": [
+      "01JPH0NE0000000000000000G1",
+      "01JPH0NE0000000000000000T2"
+    ],
+    "cycle": [],
+    "outside": [
+      {
+        "id": "01JPH0NE0000000000000000K1",
+        "title": "A task elsewhere",
+        "project": "example-ops",
+        "status": "open",
+        "word": {
+          "key": "ready",
+          "text": "ready"
+        }
+      }
+    ]
+  },
+  "attached": [],
+  "unlocked": []
+}

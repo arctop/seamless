@@ -37,6 +37,7 @@
 /internal/agentproc/ @0x3k
 /internal/relay/ @0x3k
 /internal/devices/ @0x3k
+/internal/ownerapi/ @0x3k
 /cmd/seamlessd/peerauth*.go @0x3k
 
 # Warrants, their canonical encoding, the board's typed messages.

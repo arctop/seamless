@@ -1,0 +1,183 @@
+{
+  "day": "2026-12-24",
+  "start": "2026-12-24T00:00:00Z",
+  "end": "2026-12-25T00:00:00Z",
+  "hours": 24,
+  "today": false,
+  "earlier": "2026-12-23",
+  "later": "2026-12-25",
+  "headline": "One step of ship-the-thing closed.",
+  "character": "steady",
+  "character_rule": "one plan moved",
+  "use": {
+    "busy_seconds": 1800,
+    "agent_minutes": 42,
+    "tokens": 2000,
+    "sessions": 1
+  },
+  "facts": {
+    "kept": 1,
+    "output_tokens": 800,
+    "plans_drafted": 0,
+    "plans_shipped": 0,
+    "projects": 1,
+    "sessions": 1,
+    "short_sessions": 0,
+    "tasks_closed": 1,
+    "tasks_created": 0,
+    "unreported": 0
+  },
+  "spotlight": [
+    {
+      "key": "plan:example-ops:ship-the-thing",
+      "kind": "plan",
+      "label": "ship-the-thing",
+      "project": "example-ops",
+      "plan": "ship-the-thing",
+      "start": {
+        "closed": 0,
+        "total": 3
+      },
+      "end": {
+        "closed": 1,
+        "total": 3
+      },
+      "moved": [
+        {
+          "task": {
+            "kind": "task",
+            "id": "01JPH0NE0000000000000000T2",
+            "title": "Rotate the staging key",
+            "project": "example-ops",
+            "resolved": true,
+            "status": "done"
+          },
+          "from": "open",
+          "to": "done",
+          "at": "2026-12-24T15:00:00Z",
+          "closed": true
+        }
+      ],
+      "sessions": [
+        {
+          "session": {
+            "kind": "session",
+            "id": "01JPH0NE0000000000000000S1",
+            "title": "planner",
+            "project": "example-ops",
+            "resolved": true,
+            "status": "completed"
+          },
+          "harness": "claude-code",
+          "model": "example-model",
+          "about": "Rotated the staging key",
+          "use": {
+            "busy_seconds": 1800,
+            "agent_minutes": 42,
+            "tokens": 2000
+          },
+          "started": true,
+          "ended": true
+        }
+      ],
+      "use": {
+        "busy_seconds": 1800,
+        "agent_minutes": 42,
+        "tokens": 2000,
+        "sessions": 1
+      },
+      "kept": [
+        {
+          "kind": "memory",
+          "id": "01JPH0NE0000000000000000M1",
+          "title": "staging-key-rotation",
+          "project": "example-ops",
+          "resolved": true,
+          "status": "active"
+        }
+      ],
+      "commits": [],
+      "reasons": [
+        "tasks_closed"
+      ]
+    }
+  ],
+  "also": [],
+  "short": {
+    "busy_seconds": 0,
+    "agent_minutes": 0,
+    "tokens": 0
+  },
+  "kept": [
+    {
+      "item": {
+        "kind": "memory",
+        "id": "01JPH0NE0000000000000000M1",
+        "title": "staging-key-rotation",
+        "project": "example-ops",
+        "resolved": true,
+        "status": "active"
+      },
+      "new": true,
+      "at": "2026-12-24T15:00:00Z"
+    }
+  ],
+  "moments": [
+    {
+      "kind": "mishap",
+      "at": "2026-12-24T14:00:00Z",
+      "text": "ran the wrong target once",
+      "ref": {
+        "kind": "event",
+        "id": "01JPH0NE0000000000000000E1",
+        "title": "ran the wrong target once",
+        "project": "example-ops",
+        "resolved": true
+      },
+      "session": {
+        "kind": "session",
+        "id": "01JPH0NE0000000000000000S1",
+        "title": "planner",
+        "project": "example-ops",
+        "resolved": true,
+        "status": "completed"
+      }
+    }
+  ],
+  "agents": [
+    {
+      "harness": "claude-code",
+      "model": "example-model",
+      "use": {
+        "busy_seconds": 1800,
+        "agent_minutes": 42,
+        "tokens": 2000,
+        "sessions": 1
+      }
+    }
+  ],
+  "projects": [
+    {
+      "project": "example-ops",
+      "label": "example-ops",
+      "use": {
+        "busy_seconds": 1800,
+        "agent_minutes": 42,
+        "tokens": 2000,
+        "sessions": 1
+      }
+    }
+  ],
+  "by_hour": [
+    {
+      "start": "2026-12-24T15:00:00Z",
+      "busy_seconds": 1800,
+      "agent_minutes": 42,
+      "tokens": 2000
+    }
+  ],
+  "locked": [
+    "example-finance"
+  ],
+  "unlocked": []
+}

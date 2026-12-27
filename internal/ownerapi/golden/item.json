@@ -1,0 +1,14 @@
+{
+  "id": "step-approval:01JPH0NE0000000000000000T1",
+  "blocks": true,
+  "sealed": "eyJhc2tlciI6eyJhY2NvdW50IjoiIiwibmFtZSI6IiIsInByb2dyYW0iOiIiLCJzZXNzaW9uIjoiIn0sImJsb2NrcyI6dHJ1ZSwiZGVjaXNpb25zIjpbeyJhbHNvIjoiIiwibmFtZSI6ImFwcHJvdmUiLCJvdmVyIjoidGhlIGJhdGNoJ3MgaGFzaCIsInByb29mIjoicGFzc2tleSIsInRha2VzIjpbXX1dLCJldmlkZW5jZSI6W3siYWx0ZXJlZCI6ZmFsc2UsImF0IjoiIiwiY3V0IjpmYWxzZSwibmFtZSI6ImNvbnRlbnRfaGFzaCIsInN1bSI6IiIsInZhbHVlIjoic2hhMjU2OmNkY2RjZGNkY2RjZGNkY2RjZGNkY2RjZGNkY2RjZGNkY2RjZGNkY2RjZGNkY2RjZGNkY2RjZGNkY2RjZGNkY2QiLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6ZmFsc2V9LHsiYWx0ZXJlZCI6ZmFsc2UsImF0IjoiIiwiY3V0Ijp0cnVlLCJuYW1lIjoiYm9keSIsInN1bSI6InNoYTI1NjphMzc5NTBkYmY5NWQ3OGYzYWQyNjU5NDkwZTYwOGRlYWVlODA0ZjkzZTI5NjdmZDEyYTEyMzBkMWNkNjhiZjIyIiwidmFsdWUiOiJLZWVwIDMwIGRheXMgb2YgbG9ncywgdGhlbiBkcm9wIHRoZSByZXN0LiBLZWVwIDMwIGRheXMgb2YgbG9ncywgdGhlbiBkcm9wIHRoZSByZXN0LiBLZWVwIDMwIGRheXMgb2YgbG9ncywgdGhlbiBkcm9wIHRoZSByZXN0LiBLZWVwIDMwIGRheXMgb2YgbG9ncywgdGhlbiBkcm9wIHRoZSByZXN0LiBLZWVwIDMwIGRheXMgb2YgbG9ncywgdGhlbiBkcm9wIHRoZSByZXN0LiBLZWVwIDMwIGRheXMgb2YgbG9ncywgdGhlbiBkcm9wIHRoZSByZXN0LiBLZWVwIDMwIGRheXMgb2YgbG9ncywgdGhlbiBkcm9wIHRoZSByZXN0LiBLZWVwIDMwIGRheXMgb2YgbG9ncywgdGhlbiBkcm9wIHRoZSByZXN0LiBLZWVwIDMwIGRheXMgb2YgbG9ncywgdGhlbiBkcm9wIHRoZSByZXN0LiBLZWVwIDMwIGRheXMgb2YgbG9ncywgdGhlbiBkcm9wIHRoZSByZXN0LiBLZWVwIDMwIGRheXMgb2YgbG9ncywgdGhlbiBkcm9wIHRoZSByZXN0LiBLZWVwIDMwIGRheXMgb2YgbG9ncywgdGhlbiBkcm9wIHRoZSByZXN0LiBLZWVwIDMwIGRheXMgb2YgbG9ncywgdGhlbiBkcm9wIHRoZSByZXN0LiBLZWVwIDMwIGRheXMgb2YgbG9ncywgdGhlbiBkcm9wIHRoZSByZXN0LiBLZWVwIDMwIGRheXMiLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6dHJ1ZX1dLCJpZCI6InN0ZXAtYXBwcm92YWw6MDFKUEgwTkUwMDAwMDAwMDAwMDAwMDAwVDEiLCJraW5kIjoic3RlcC1hcHByb3ZhbCIsIm1hcmsiOiIiLCJwcm9qZWN0IjoiZXhhbXBsZS1vcHMiLCJxdWVzdGlvbiI6e30sInNpbmNlIjoiMjAyNi0xMi0yNlQxMTowMDowMFoiLCJ0aGluZyI6IjAxSlBIME5FMDAwMDAwMDAwMDAwMDAwMFQxIiwidGl0bGUiOiJUaWR5IHRoZSBsb2dzIiwidiI6MX0",
+  "detail": [
+    {
+      "name": "body",
+      "value": "Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. ",
+      "check": "body"
+    }
+  ],
+  "page": "/console/tasks/01JPH0NE0000000000000000T1",
+  "unlocked": []
+}

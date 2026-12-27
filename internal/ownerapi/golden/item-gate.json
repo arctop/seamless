@@ -1,0 +1,30 @@
+{
+  "id": "gates:01JPH0NE0000000000000000G1",
+  "blocks": true,
+  "sealed": "eyJhc2tlciI6eyJhY2NvdW50IjoiIiwibmFtZSI6IiIsInByb2dyYW0iOiIiLCJzZXNzaW9uIjoiIn0sImJsb2NrcyI6dHJ1ZSwiZGVjaXNpb25zIjpbeyJhbHNvIjoiIiwibmFtZSI6ImNsZWFyIiwib3ZlciI6InRoZSBnYXRlJ3MgbWFyayIsInByb29mIjoiaGFuZHMiLCJ0YWtlcyI6WyJub3RlIl19XSwiZXZpZGVuY2UiOlt7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJ3aG8iLCJzdW0iOiIiLCJ2YWx1ZSI6Im93bmVyIiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJ3aGF0Iiwic3VtIjoiIiwidmFsdWUiOiJ0aGUgY3V0b3ZlciBkYXkiLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6ZmFsc2V9LHsiYWx0ZXJlZCI6ZmFsc2UsImF0IjoiIiwiY3V0IjpmYWxzZSwibmFtZSI6ImhvbGRzX2NvdW50Iiwic3VtIjoiIiwidmFsdWUiOiI2IiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6dHJ1ZSwibmFtZSI6ImhvbGRzIiwic3VtIjoic2hhMjU2OmVlZDMzMDM3OWJjM2JjNGNjYTAzMTc0NDY3YWFlOWFlNDNlYjJlOGE1NTIwZjJjZmY1YmEzOWIwMTYyYmMwM2QiLCJ2YWx1ZSI6IiIsInZhbHVlcyI6WyJDdXQgb3ZlciIsIlRlbGwgdGhlIG9uLWNhbGwiLCJDbG9zZSB0aGUgb2xkIHBvb2wiLCJBcmNoaXZlIHRoZSBydW5ib29rIiwiUmVtb3ZlIHRoZSBmbGFnIl0sIndvcmRzIjpmYWxzZX1dLCJpZCI6ImdhdGVzOjAxSlBIME5FMDAwMDAwMDAwMDAwMDAwMEcxIiwia2luZCI6ImdhdGVzIiwibWFyayI6IiIsInByb2plY3QiOiJleGFtcGxlLW9wcyIsInF1ZXN0aW9uIjp7fSwic2luY2UiOiIyMDI2LTEyLTI2VDExOjAwOjAwWiIsInRoaW5nIjoiMDFKUEgwTkUwMDAwMDAwMDAwMDAwMDAwRzEiLCJ0aXRsZSI6IkRlY2lkZSB0aGUgY3V0b3ZlciBkYXkiLCJ2IjoxfQ",
+  "detail": [
+    {
+      "name": "holds",
+      "values": [
+        "Cut over",
+        "Tell the on-call",
+        "Close the old pool",
+        "Archive the runbook",
+        "Remove the flag",
+        "Write the note"
+      ],
+      "check": "holds"
+    },
+    {
+      "name": "chain",
+      "values": [
+        "open Cut over"
+      ],
+      "unsigned": true
+    }
+  ],
+  "page": "/console/tasks/01JPH0NE0000000000000000G1",
+  "unlocked": [
+    "example-finance"
+  ]
+}

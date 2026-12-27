@@ -278,6 +278,7 @@ func (r *decideRig) refusals(reason string) int {
 			n++
 		}
 	}
+	require.NoError(r.t, rows.Err())
 	return n
 }
 
@@ -479,6 +480,7 @@ func decideVault(r *decideRig, n int) string {
 		require.NoError(r.t, rows.Scan(&id))
 		ids = append(ids, id)
 	}
+	require.NoError(r.t, rows.Err())
 	require.Greater(r.t, len(ids), n)
 	return ids[n]
 }

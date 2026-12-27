@@ -1,0 +1,5 @@
+{
+  "error": "that project is locked, and this phone has not opened it",
+  "reason": "locked",
+  "project": "example-finance"
+}
