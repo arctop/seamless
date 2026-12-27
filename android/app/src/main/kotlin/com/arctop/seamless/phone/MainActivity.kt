@@ -5,7 +5,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
@@ -16,8 +15,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import com.arctop.seamless.phone.home.Desk
 import com.arctop.seamless.phone.home.PhoneFrame
 import com.arctop.seamless.phone.home.Place
@@ -130,7 +131,7 @@ class MainActivity : ComponentActivity() {
         ContextCompat.registerReceiver(this, screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED)
         if (scene == null && savedInstanceState == null) atTheList(intent)
         setContent {
-            val standing by (link?.standing?.collectAsState() ?: mutableStateOf(Standing.NotPaired()))
+            val standing by (link?.standing?.collectAsState() ?: remember { mutableStateOf(Standing.NotPaired()) })
             LaunchedEffect(standing) {
                 // The whole window is kept out of screenshots and recents while the phone is paired, or may be. Made-up
                 // items (the demo, a debug build's scene) are the one place the screens can be pictured.
@@ -212,7 +213,7 @@ class MainActivity : ComponentActivity() {
         val origin = desk?.server?.invoke()?.url ?: return
         if (!path.startsWith("/console")) return
         try {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(origin + path)).addCategory(Intent.CATEGORY_BROWSABLE))
+            startActivity(Intent(Intent.ACTION_VIEW, (origin + path).toUri()).addCategory(Intent.CATEGORY_BROWSABLE))
             lock?.page()
         } catch (_: ActivityNotFoundException) {
             // No browser on this phone: the page stays where it is, on the console.

@@ -65,7 +65,8 @@ class DiaryScreenTest {
 
     private fun show() {
         desk.tab = Tab.Diary
-        rule.runOnUiThread { rule.activity.setContent { PhoneFrame(server.standing.value, desk, null, true, null, {}, {}, {}) } }
+        val standing = server.standing.value
+        rule.runOnUiThread { rule.activity.setContent { PhoneFrame(standing, desk, null, true, null, {}, {}, {}) } }
         rule.waitForIdle()
     }
 
