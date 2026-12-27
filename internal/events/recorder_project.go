@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/arctop/seamless/internal/core"
 )
@@ -17,8 +18,8 @@ var ErrNoProject = errors.New("events.ProjectEvents: empty project is ambiguous:
 
 // ProjectEvents returns one project's events, newest first: the events
 // recorded with project_slug = project, of the given kinds when kinds is
-// non-empty, and never of the excluded kinds. A non-positive limit defaults
-// to 50.
+// non-empty, and never of the excluded kinds or the rows about what waits on
+// the owner (needKinds). A non-positive limit defaults to 50.
 //
 // It is the project page's read (Recent activity, the plan ledger, the
 // Interactions tab). Before it, those panels read the fleet's newest events
@@ -74,10 +75,9 @@ func projectEventsQuery(project string, kinds, exclude []core.EventKind, limit i
 		q += ` AND kind IN (` + ph + `)`
 		args = append(args, inArgs...)
 	}
-	if ph, exArgs := kindArgs(exclude); ph != "" {
-		q += ` AND kind NOT IN (` + ph + `)`
-		args = append(args, exArgs...)
-	}
+	ph, exArgs := kindArgs(slices.Concat(exclude, needKinds))
+	q += ` AND kind NOT IN (` + ph + `)`
+	args = append(args, exArgs...)
 	q += ` ORDER BY ts DESC, id DESC LIMIT ?`
 	return q, append(args, limit)
 }

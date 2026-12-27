@@ -1003,6 +1003,16 @@ const (
 	EventWarrantRenewed    EventKind = "warrant.renewed"    // a scope warrant's renewal was signed (WR5; payload: catalog, warrant_action, executor, renews, chain); the renewed warrant's warrant.superseded follows
 	EventWarrantExpiring   EventKind = "warrant.expiring"   // a signed warrant is within warrants.expiring_lead of its expiry (payload: catalog, warrant_action, executor, chain for a scope warrant); latched once per warrant
 	EventWarrantCatalog    EventKind = "warrant.catalog"    // an executor declared a catalog, or a new version of one (payload: catalog, executor, superseded -- the unsigned warrants it superseded)
+
+	// What waits on the owner, as internal/notify saw it begin and end
+	// (item_id: the item's id in internal/needs, a kind, a colon and the
+	// thing's id; project: the thing's; no session and no payload). They
+	// restate what other events and rows already say, for a consumer that
+	// resumes from an id, so they are recorded only while one is following,
+	// never fanned out live, and left out of the log's own feeds
+	// (events.Recorder.RecordNeed).
+	EventNeedBegan EventKind = "need.began" // an item began to wait on the owner
+	EventNeedEnded EventKind = "need.ended" // that item no longer waits
 )
 
 // RecallFiledAway is the payload key that marks a recall's retrieval.injected
