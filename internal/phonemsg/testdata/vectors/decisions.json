@@ -1,0 +1,252 @@
+{
+  "about": "The decisions, and what a phone does with each. A phone compiles this table in: it never takes it from an answer.",
+  "approvals_max": 200,
+  "entries_max": 50,
+  "decisions": [
+    {
+      "kind": "access",
+      "decision": "approve",
+      "phone": "signs",
+      "params": [
+        {
+          "name": "access",
+          "form": "text"
+        },
+        {
+          "name": "duration",
+          "form": "text"
+        }
+      ],
+      "bind": [
+        {
+          "name": "challenge",
+          "form": "text",
+          "from": "answer"
+        },
+        {
+          "name": "facts",
+          "form": "text",
+          "from": "phone"
+        }
+      ]
+    },
+    {
+      "kind": "access",
+      "decision": "deny",
+      "phone": "signs",
+      "params": [],
+      "bind": [
+        {
+          "name": "challenge",
+          "form": "text",
+          "from": "answer"
+        }
+      ]
+    },
+    {
+      "kind": "held",
+      "decision": "release",
+      "phone": "signs",
+      "params": [],
+      "bind": []
+    },
+    {
+      "kind": "held",
+      "decision": "discard",
+      "phone": "signs",
+      "params": [],
+      "bind": []
+    },
+    {
+      "kind": "lock-declarations",
+      "decision": "approve",
+      "phone": "signs",
+      "params": [],
+      "bind": []
+    },
+    {
+      "kind": "lock-declarations",
+      "decision": "discard",
+      "phone": "signs",
+      "params": [],
+      "bind": []
+    },
+    {
+      "kind": "gates",
+      "decision": "clear",
+      "phone": "signs",
+      "params": [
+        {
+          "name": "note",
+          "form": "text"
+        }
+      ],
+      "bind": [
+        {
+          "name": "mark",
+          "form": "text",
+          "from": "phone"
+        }
+      ]
+    },
+    {
+      "kind": "step-approval",
+      "decision": "approve",
+      "phone": "signs",
+      "params": [],
+      "bind": [
+        {
+          "name": "batch",
+          "form": "text",
+          "from": "phone"
+        }
+      ]
+    },
+    {
+      "kind": "warrant-signature",
+      "decision": "sign",
+      "phone": "page",
+      "params": [],
+      "bind": []
+    },
+    {
+      "kind": "warrant-signature",
+      "decision": "decline",
+      "phone": "signs",
+      "params": [],
+      "bind": []
+    },
+    {
+      "kind": "plan-approval",
+      "decision": "approve",
+      "phone": "signs",
+      "params": [],
+      "bind": []
+    },
+    {
+      "kind": "claims-lapsed",
+      "decision": "release",
+      "phone": "signs",
+      "params": [],
+      "bind": []
+    },
+    {
+      "kind": "claims-unclaimed",
+      "decision": "release",
+      "phone": "signs",
+      "params": [],
+      "bind": []
+    },
+    {
+      "kind": "board-conversation",
+      "decision": "open",
+      "phone": "signs",
+      "params": [
+        {
+          "name": "counterpart",
+          "form": "text"
+        },
+        {
+          "name": "duration",
+          "form": "text"
+        },
+        {
+          "name": "release",
+          "form": "text"
+        }
+      ],
+      "bind": [
+        {
+          "name": "open",
+          "form": "text",
+          "from": "answer"
+        }
+      ]
+    },
+    {
+      "kind": "board-conversation",
+      "decision": "deny",
+      "phone": "signs",
+      "params": [],
+      "bind": []
+    },
+    {
+      "kind": "device-pairing",
+      "decision": "approve",
+      "phone": "signs",
+      "params": [],
+      "bind": [
+        {
+          "name": "fingerprint",
+          "form": "text",
+          "from": "phone"
+        },
+        {
+          "name": "in_place",
+          "form": "text",
+          "from": "phone"
+        },
+        {
+          "name": "key",
+          "form": "text",
+          "from": "answer"
+        }
+      ]
+    },
+    {
+      "kind": "device-pairing",
+      "decision": "deny",
+      "phone": "signs",
+      "params": [],
+      "bind": []
+    },
+    {
+      "kind": "mishaps",
+      "decision": "mark-reviewed",
+      "phone": "signs",
+      "params": [
+        {
+          "name": "through",
+          "form": "text"
+        }
+      ],
+      "bind": []
+    },
+    {
+      "kind": "proposals",
+      "decision": "apply",
+      "phone": "signs",
+      "params": [
+        {
+          "name": "entries",
+          "form": "list"
+        }
+      ],
+      "bind": [
+        {
+          "name": "entries",
+          "form": "text",
+          "from": "phone"
+        }
+      ]
+    },
+    {
+      "kind": "proposals",
+      "decision": "dismiss",
+      "phone": "signs",
+      "params": [
+        {
+          "name": "entries",
+          "form": "list"
+        }
+      ],
+      "bind": [
+        {
+          "name": "entries",
+          "form": "text",
+          "from": "phone"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,3252 @@
+{
+  "about": "Items as the server seals them, one of every kind and more: bytes is what a phone is handed, hash what it computes and signs, reads what the bytes say.",
+  "cases": [
+    {
+      "name": "access-lock",
+      "bytes": "eyJhc2tlciI6eyJhY2NvdW50IjoiIiwibmFtZSI6ImNjLzFhMmIiLCJwcm9ncmFtIjoiL29wdC9jbGF1ZGUvdmVyc2lvbnMvMi4xLjMxOSIsInNlc3Npb24iOiIwMU1BMDAwMDAwMDAwMDAwMDAwMDAwMDAwMSJ9LCJibG9ja3MiOnRydWUsImRlY2lzaW9ucyI6W3siYWxzbyI6IiIsIm5hbWUiOiJhcHByb3ZlIiwib3ZlciI6InRoZSByZXF1ZXN0J3MgZGlnZXN0IiwicHJvb2YiOiJhcHByb3Zlci1rZXkiLCJ0YWtlcyI6WyJkdXJhdGlvbiIsImFjY2VzcyJdfSx7ImFsc28iOiIiLCJuYW1lIjoiZGVueSIsIm92ZXIiOiIiLCJwcm9vZiI6ImhhbmRzIiwidGFrZXMiOltdfV0sImV2aWRlbmNlIjpbeyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoicmVxdWVzdCIsInN1bSI6IiIsInZhbHVlIjoibG9jayIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoicHJvamVjdCIsInN1bSI6IiIsInZhbHVlIjoiZXhhbXBsZS1maW5hbmNlIiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJsZWFzZSIsInN1bSI6IiIsInZhbHVlIjoiOGgwbTBzIiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJyZXBvIiwic3VtIjoiIiwidmFsdWUiOiJvcHMiLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6ZmFsc2V9LHsiYWx0ZXJlZCI6ZmFsc2UsImF0IjoiIiwiY3V0IjpmYWxzZSwibmFtZSI6Im1vZGVsIiwic3VtIjoiIiwidmFsdWUiOiJleGFtcGxlLW1vZGVsIiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IjIwMjYtMTItMjZUMTI6MTA6MDBaIiwiY3V0IjpmYWxzZSwibmFtZSI6ImV4cGlyZXMiLCJzdW0iOiIiLCJ2YWx1ZSI6IiIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoicmVhc29uIiwic3VtIjoiIiwidmFsdWUiOiJJIG5lZWQgdGhlIGludm9pY2VzIHRvIHJlY29uY2lsZSB0aGUgTWFyY2ggbGVkZ2VyLiIsInZhbHVlcyI6W10sIndvcmRzIjp0cnVlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJzdW0iLCJzdW0iOiIiLCJ2YWx1ZSI6InNoYTI1Njo0OTM4Njg2ZTk5N2RjYzA2YThmODVhNTNkZWRkMjI4MmRhN2YwMjE3YTgzYzY3NmFmNDU2Njc5OTE3OWFkZTQ1IiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfV0sImlkIjoiYWNjZXNzOjAxTUEwMDAwMDAwMDAwMDAwMDAwMDAwMTAxIiwia2luZCI6ImFjY2VzcyIsIm1hcmsiOiIiLCJwcm9qZWN0IjoiZXhhbXBsZS1maW5hbmNlIiwicXVlc3Rpb24iOnt9LCJzaW5jZSI6IjIwMjYtMTItMjZUMTE6NTU6MDBaIiwidGhpbmciOiIwMU1BMDAwMDAwMDAwMDAwMDAwMDAwMDEwMSIsInRpdGxlIjoiZXhhbXBsZS1maW5hbmNlIiwidiI6MX0",
+      "hash": "sha256:697dd877143984d4fc1c9cc129f1b41aa56f63d6392864d72cf6cfba81177695",
+      "reads": {
+        "asker": {
+          "account": "",
+          "name": "cc/1a2b",
+          "program": "/opt/claude/versions/2.1.319",
+          "session": "01MA0000000000000000000001"
+        },
+        "blocks": true,
+        "decisions": [
+          {
+            "also": "",
+            "name": "approve",
+            "over": "the request's digest",
+            "proof": "approver-key",
+            "takes": [
+              "duration",
+              "access"
+            ]
+          },
+          {
+            "also": "",
+            "name": "deny",
+            "over": "",
+            "proof": "hands",
+            "takes": []
+          }
+        ],
+        "evidence": [
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "request",
+            "sum": "",
+            "value": "lock",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "project",
+            "sum": "",
+            "value": "example-finance",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "lease",
+            "sum": "",
+            "value": "8h0m0s",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "repo",
+            "sum": "",
+            "value": "ops",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "model",
+            "sum": "",
+            "value": "example-model",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "2026-12-26T12:10:00Z",
+            "cut": false,
+            "name": "expires",
+            "sum": "",
+            "value": "",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "reason",
+            "sum": "",
+            "value": "I need the invoices to reconcile the March ledger.",
+            "values": [],
+            "words": true
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "sum",
+            "sum": "",
+            "value": "sha256:4938686e997dcc06a8f85a53dedd2282da7f0217a83c676af4566799179ade45",
+            "values": [],
+            "words": false
+          }
+        ],
+        "id": "access:01MA0000000000000000000101",
+        "kind": "access",
+        "mark": "",
+        "project": "example-finance",
+        "question": {},
+        "since": "2026-12-26T11:55:00Z",
+        "thing": "01MA0000000000000000000101",
+        "title": "example-finance",
+        "v": 1
+      }
+    },
+    {
+      "name": "access-refresh",
+      "bytes": "eyJhc2tlciI6eyJhY2NvdW50IjoiIiwibmFtZSI6ImNjLzFhMmIiLCJwcm9ncmFtIjoiL29wdC9jbGF1ZGUvdmVyc2lvbnMvMi4xLjMxOSIsInNlc3Npb24iOiIwMU1BMDAwMDAwMDAwMDAwMDAwMDAwMDAwMSJ9LCJibG9ja3MiOnRydWUsImRlY2lzaW9ucyI6W3siYWxzbyI6IiIsIm5hbWUiOiJhcHByb3ZlIiwib3ZlciI6InRoZSByZXF1ZXN0J3MgZGlnZXN0IiwicHJvb2YiOiJhcHByb3Zlci1rZXkiLCJ0YWtlcyI6WyJkdXJhdGlvbiIsImFjY2VzcyJdfSx7ImFsc28iOiIiLCJuYW1lIjoiZGVueSIsIm92ZXIiOiIiLCJwcm9vZiI6ImhhbmRzIiwidGFrZXMiOltdfV0sImV2aWRlbmNlIjpbeyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoicmVxdWVzdCIsInN1bSI6IiIsInZhbHVlIjoibG9jayIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoicHJvamVjdCIsInN1bSI6IiIsInZhbHVlIjoiZXhhbXBsZS1sZWdhbCIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoibGVhc2UiLCJzdW0iOiIiLCJ2YWx1ZSI6IjhoMG0wcyIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoicmVwbyIsInN1bSI6IiIsInZhbHVlIjoib3BzIiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJtb2RlbCIsInN1bSI6IiIsInZhbHVlIjoiZXhhbXBsZS1tb2RlbCIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIyMDI2LTEyLTI2VDEyOjExOjAwWiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJleHBpcmVzIiwic3VtIjoiIiwidmFsdWUiOiIiLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6ZmFsc2V9LHsiYWx0ZXJlZCI6ZmFsc2UsImF0IjoiIiwiY3V0IjpmYWxzZSwibmFtZSI6InN1bSIsInN1bSI6IiIsInZhbHVlIjoic2hhMjU2Ojg1MjhlN2IyMTc0OTM3ZmU3YTc0MjNlZTYwMGU5NzNiNjkzODU3OTA5ZWNjZjNjOTRjNjQ4ODg0ODcyZjhlMzciLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6ZmFsc2V9XSwiaWQiOiJhY2Nlc3M6MDFNQTAwMDAwMDAwMDAwMDAwMDAwMDAxMDIiLCJraW5kIjoiYWNjZXNzIiwibWFyayI6IiIsInByb2plY3QiOiJleGFtcGxlLWxlZ2FsIiwicXVlc3Rpb24iOnt9LCJzaW5jZSI6IjIwMjYtMTItMjZUMTE6NTY6MDBaIiwidGhpbmciOiIwMU1BMDAwMDAwMDAwMDAwMDAwMDAwMDEwMiIsInRpdGxlIjoiZXhhbXBsZS1sZWdhbCIsInYiOjF9",
+      "hash": "sha256:688e00156b29e85077f4e536f93cd567ad77d8a8de5e1255244806639623a7c3",
+      "reads": {
+        "asker": {
+          "account": "",
+          "name": "cc/1a2b",
+          "program": "/opt/claude/versions/2.1.319",
+          "session": "01MA0000000000000000000001"
+        },
+        "blocks": true,
+        "decisions": [
+          {
+            "also": "",
+            "name": "approve",
+            "over": "the request's digest",
+            "proof": "approver-key",
+            "takes": [
+              "duration",
+              "access"
+            ]
+          },
+          {
+            "also": "",
+            "name": "deny",
+            "over": "",
+            "proof": "hands",
+            "takes": []
+          }
+        ],
+        "evidence": [
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "request",
+            "sum": "",
+            "value": "lock",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "project",
+            "sum": "",
+            "value": "example-legal",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "lease",
+            "sum": "",
+            "value": "8h0m0s",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "repo",
+            "sum": "",
+            "value": "ops",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "model",
+            "sum": "",
+            "value": "example-model",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "2026-12-26T12:11:00Z",
+            "cut": false,
+            "name": "expires",
+            "sum": "",
+            "value": "",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "sum",
+            "sum": "",
+            "value": "sha256:8528e7b2174937fe7a7423ee600e973b693857909eccf3c94c648884872f8e37",
+            "values": [],
+            "words": false
+          }
+        ],
+        "id": "access:01MA0000000000000000000102",
+        "kind": "access",
+        "mark": "",
+        "project": "example-legal",
+        "question": {},
+        "since": "2026-12-26T11:56:00Z",
+        "thing": "01MA0000000000000000000102",
+        "title": "example-legal",
+        "v": 1
+      }
+    },
+    {
+      "name": "access-lock-awkward-text",
+      "bytes": "eyJhc2tlciI6eyJhY2NvdW50IjoiIiwibmFtZSI6IiIsInByb2dyYW0iOiIvdXNyL2xvY2FsL2Jpbi9leGFtcGxlLXRvb2wiLCJzZXNzaW9uIjoiIn0sImJsb2NrcyI6dHJ1ZSwiZGVjaXNpb25zIjpbeyJhbHNvIjoiIiwibmFtZSI6ImFwcHJvdmUiLCJvdmVyIjoidGhlIHJlcXVlc3QncyBkaWdlc3QiLCJwcm9vZiI6ImFwcHJvdmVyLWtleSIsInRha2VzIjpbImR1cmF0aW9uIiwiYWNjZXNzIl19LHsiYWxzbyI6IiIsIm5hbWUiOiJkZW55Iiwib3ZlciI6IiIsInByb29mIjoiaGFuZHMiLCJ0YWtlcyI6W119XSwiZXZpZGVuY2UiOlt7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJyZXF1ZXN0Iiwic3VtIjoiIiwidmFsdWUiOiJsb2NrIiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJwcm9qZWN0Iiwic3VtIjoiIiwidmFsdWUiOiJleGFtcGxlLWZpbmFuY2UiLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6ZmFsc2V9LHsiYWx0ZXJlZCI6ZmFsc2UsImF0IjoiIiwiY3V0IjpmYWxzZSwibmFtZSI6ImxlYXNlIiwic3VtIjoiIiwidmFsdWUiOiIxaDBtMHMiLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6ZmFsc2V9LHsiYWx0ZXJlZCI6ZmFsc2UsImF0IjoiMjAyNi0xMi0yNlQxMjoxMjowMFoiLCJjdXQiOmZhbHNlLCJuYW1lIjoiZXhwaXJlcyIsInN1bSI6IiIsInZhbHVlIjoiIiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfSx7ImFsdGVyZWQiOnRydWUsImF0IjoiIiwiY3V0IjpmYWxzZSwibmFtZSI6InJlYXNvbiIsInN1bSI6InNoYTI1Njo0ZGNmYjdlM2RmZWQwNTlkNGViZWUyOTkyNTg4ODdlOGFmZjkwNDgxYWY2NzJlNjEzMDI0MTRkMWEzYzNjMDc2IiwidmFsdWUiOiJxdW90ZSBcIiBiYWNrc2xhc2ggXFwgc2xhc2ggLyA8Yj4mIMOpIGXMgSDigqwg8J-YgCBlZGlzcHUuIiwidmFsdWVzIjpbXSwid29yZHMiOnRydWV9LHsiYWx0ZXJlZCI6ZmFsc2UsImF0IjoiIiwiY3V0IjpmYWxzZSwibmFtZSI6InN1bSIsInN1bSI6IiIsInZhbHVlIjoic2hhMjU2OmFmOTAwYjY4ZjUyNmFiY2ZhYTAwZTUzNTJmYWI5MWNhMDQ3MzYyZGY2OWM1NmVlMjIwM2JjMmViYjcxYzQ1ZmEiLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6ZmFsc2V9XSwiaWQiOiJhY2Nlc3M6MDFNQTAwMDAwMDAwMDAwMDAwMDAwMDAxMDMiLCJraW5kIjoiYWNjZXNzIiwibWFyayI6IiIsInByb2plY3QiOiJleGFtcGxlLWZpbmFuY2UiLCJxdWVzdGlvbiI6e30sInNpbmNlIjoiMjAyNi0xMi0yNlQxMTo1NzowMFoiLCJ0aGluZyI6IjAxTUEwMDAwMDAwMDAwMDAwMDAwMDAwMTAzIiwidGl0bGUiOiJleGFtcGxlLWZpbmFuY2UiLCJ2IjoxfQ",
+      "hash": "sha256:cb3953f32c0974b88ef73c8ea6ed04bcc5f417d505d5136292d197a4bf08fdc2",
+      "reads": {
+        "asker": {
+          "account": "",
+          "name": "",
+          "program": "/usr/local/bin/example-tool",
+          "session": ""
+        },
+        "blocks": true,
+        "decisions": [
+          {
+            "also": "",
+            "name": "approve",
+            "over": "the request's digest",
+            "proof": "approver-key",
+            "takes": [
+              "duration",
+              "access"
+            ]
+          },
+          {
+            "also": "",
+            "name": "deny",
+            "over": "",
+            "proof": "hands",
+            "takes": []
+          }
+        ],
+        "evidence": [
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "request",
+            "sum": "",
+            "value": "lock",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "project",
+            "sum": "",
+            "value": "example-finance",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "lease",
+            "sum": "",
+            "value": "1h0m0s",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "2026-12-26T12:12:00Z",
+            "cut": false,
+            "name": "expires",
+            "sum": "",
+            "value": "",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": true,
+            "at": "",
+            "cut": false,
+            "name": "reason",
+            "sum": "sha256:4dcfb7e3dfed059d4ebee299258887e8aff90481af672e61302414d1a3c3c076",
+            "value": "quote \" backslash \\ slash / <b>& \u00e9 e\u0301 \u20ac \ud83d\ude00 edispu.",
+            "values": [],
+            "words": true
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "sum",
+            "sum": "",
+            "value": "sha256:af900b68f526abcfaa00e5352fab91ca047362df69c56ee2203bc2ebb71c45fa",
+            "values": [],
+            "words": false
+          }
+        ],
+        "id": "access:01MA0000000000000000000103",
+        "kind": "access",
+        "mark": "",
+        "project": "example-finance",
+        "question": {},
+        "since": "2026-12-26T11:57:00Z",
+        "thing": "01MA0000000000000000000103",
+        "title": "example-finance",
+        "v": 1
+      }
+    },
+    {
+      "name": "access-grant",
+      "bytes": "eyJhc2tlciI6eyJhY2NvdW50IjoiIiwibmFtZSI6ImNjLzVlNmYiLCJwcm9ncmFtIjoiL29wdC9jbGF1ZGUvdmVyc2lvbnMvMi4xLjMxOSIsInNlc3Npb24iOiIwMU1BMDAwMDAwMDAwMDAwMDAwMDAwMDAwMyJ9LCJibG9ja3MiOnRydWUsImRlY2lzaW9ucyI6W3siYWxzbyI6IiIsIm5hbWUiOiJhcHByb3ZlIiwib3ZlciI6InRoZSByZXF1ZXN0J3MgZGlnZXN0IiwicHJvb2YiOiJhcHByb3Zlci1rZXkiLCJ0YWtlcyI6WyJkdXJhdGlvbiIsImFjY2VzcyJdfSx7ImFsc28iOiIiLCJuYW1lIjoiZGVueSIsIm92ZXIiOiIiLCJwcm9vZiI6ImhhbmRzIiwidGFrZXMiOltdfV0sImV2aWRlbmNlIjpbeyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoicmVxdWVzdCIsInN1bSI6IiIsInZhbHVlIjoiZ3JhbnQiLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6ZmFsc2V9LHsiYWx0ZXJlZCI6ZmFsc2UsImF0IjoiIiwiY3V0IjpmYWxzZSwibmFtZSI6InByb2plY3QiLCJzdW0iOiIiLCJ2YWx1ZSI6ImV4YW1wbGUtZmluYW5jZSIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoiZnJvbV9wcm9qZWN0Iiwic3VtIjoiIiwidmFsdWUiOiJleGFtcGxlLWxlZ2FsIiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJhY2Nlc3MiLCJzdW0iOiIiLCJ2YWx1ZSI6IndyaXRlIiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJsZWFzZSIsInN1bSI6IiIsInZhbHVlIjoiOGgwbTBzIiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJyZXBvIiwic3VtIjoiIiwidmFsdWUiOiJsZWdhbCIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoibW9kZWwiLCJzdW0iOiIiLCJ2YWx1ZSI6ImV4YW1wbGUtbW9kZWwiLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6ZmFsc2V9LHsiYWx0ZXJlZCI6ZmFsc2UsImF0IjoiMjAyNi0xMi0yNlQxMjoxMjowMFoiLCJjdXQiOmZhbHNlLCJuYW1lIjoiZXhwaXJlcyIsInN1bSI6IiIsInZhbHVlIjoiIiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJyZWFzb24iLCJzdW0iOiIiLCJ2YWx1ZSI6IkNvcHkgdGhlIGNvbnRyYWN0IG51bWJlcnMgaW50byB0aGUgbGVkZ2VyLiIsInZhbHVlcyI6W10sIndvcmRzIjp0cnVlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJzdW0iLCJzdW0iOiIiLCJ2YWx1ZSI6InNoYTI1NjoyODRmODY2ODc1ZjYxMTY0YWFhYjJhNmE0NDVjN2VhYmJlMmE4NDVhMWFhZmQ2OWViNTgwZjY4MDJiNDlmZWM3IiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfV0sImlkIjoiYWNjZXNzOjAxTUEwMDAwMDAwMDAwMDAwMDAwMDAwMTA0Iiwia2luZCI6ImFjY2VzcyIsIm1hcmsiOiIiLCJwcm9qZWN0IjoiZXhhbXBsZS1maW5hbmNlIiwicXVlc3Rpb24iOnt9LCJzaW5jZSI6IjIwMjYtMTItMjZUMTE6NTc6MDBaIiwidGhpbmciOiIwMU1BMDAwMDAwMDAwMDAwMDAwMDAwMDEwNCIsInRpdGxlIjoiZXhhbXBsZS1maW5hbmNlIiwidiI6MX0",
+      "hash": "sha256:ab8b29f73ddbfe0a99fccb2b0b67bd518adede352776e40ca8407d6f24972621",
+      "reads": {
+        "asker": {
+          "account": "",
+          "name": "cc/5e6f",
+          "program": "/opt/claude/versions/2.1.319",
+          "session": "01MA0000000000000000000003"
+        },
+        "blocks": true,
+        "decisions": [
+          {
+            "also": "",
+            "name": "approve",
+            "over": "the request's digest",
+            "proof": "approver-key",
+            "takes": [
+              "duration",
+              "access"
+            ]
+          },
+          {
+            "also": "",
+            "name": "deny",
+            "over": "",
+            "proof": "hands",
+            "takes": []
+          }
+        ],
+        "evidence": [
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "request",
+            "sum": "",
+            "value": "grant",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "project",
+            "sum": "",
+            "value": "example-finance",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "from_project",
+            "sum": "",
+            "value": "example-legal",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "access",
+            "sum": "",
+            "value": "write",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "lease",
+            "sum": "",
+            "value": "8h0m0s",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "repo",
+            "sum": "",
+            "value": "legal",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "model",
+            "sum": "",
+            "value": "example-model",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "2026-12-26T12:12:00Z",
+            "cut": false,
+            "name": "expires",
+            "sum": "",
+            "value": "",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "reason",
+            "sum": "",
+            "value": "Copy the contract numbers into the ledger.",
+            "values": [],
+            "words": true
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "sum",
+            "sum": "",
+            "value": "sha256:284f866875f61164aaab2a6a445c7eabbe2a845a1aafd69eb580f6802b49fec7",
+            "values": [],
+            "words": false
+          }
+        ],
+        "id": "access:01MA0000000000000000000104",
+        "kind": "access",
+        "mark": "",
+        "project": "example-finance",
+        "question": {},
+        "since": "2026-12-26T11:57:00Z",
+        "thing": "01MA0000000000000000000104",
+        "title": "example-finance",
+        "v": 1
+      }
+    },
+    {
+      "name": "access-grant-read-only",
+      "bytes": "eyJhc2tlciI6eyJhY2NvdW50IjoiIiwibmFtZSI6ImNjLzFhMmIiLCJwcm9ncmFtIjoiL29wdC9jbGF1ZGUvdmVyc2lvbnMvMi4xLjMxOSIsInNlc3Npb24iOiIwMU1BMDAwMDAwMDAwMDAwMDAwMDAwMDAwMSJ9LCJibG9ja3MiOnRydWUsImRlY2lzaW9ucyI6W3siYWxzbyI6IiIsIm5hbWUiOiJhcHByb3ZlIiwib3ZlciI6InRoZSByZXF1ZXN0J3MgZGlnZXN0IiwicHJvb2YiOiJhcHByb3Zlci1rZXkiLCJ0YWtlcyI6WyJkdXJhdGlvbiIsImFjY2VzcyJdfSx7ImFsc28iOiIiLCJuYW1lIjoiZGVueSIsIm92ZXIiOiIiLCJwcm9vZiI6ImhhbmRzIiwidGFrZXMiOltdfV0sImV2aWRlbmNlIjpbeyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoicmVxdWVzdCIsInN1bSI6IiIsInZhbHVlIjoiZ3JhbnQiLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6ZmFsc2V9LHsiYWx0ZXJlZCI6ZmFsc2UsImF0IjoiIiwiY3V0IjpmYWxzZSwibmFtZSI6InByb2plY3QiLCJzdW0iOiIiLCJ2YWx1ZSI6ImV4YW1wbGUtbGVnYWwiLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6ZmFsc2V9LHsiYWx0ZXJlZCI6ZmFsc2UsImF0IjoiIiwiY3V0IjpmYWxzZSwibmFtZSI6ImZyb21fcHJvamVjdCIsInN1bSI6IiIsInZhbHVlIjoiZXhhbXBsZS1vcHMiLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6ZmFsc2V9LHsiYWx0ZXJlZCI6ZmFsc2UsImF0IjoiIiwiY3V0IjpmYWxzZSwibmFtZSI6ImFjY2VzcyIsInN1bSI6IiIsInZhbHVlIjoicmVhZCIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoibGVhc2UiLCJzdW0iOiIiLCJ2YWx1ZSI6IjhoMG0wcyIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoibW9kZWwiLCJzdW0iOiIiLCJ2YWx1ZSI6ImV4YW1wbGUtbW9kZWwiLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6ZmFsc2V9LHsiYWx0ZXJlZCI6ZmFsc2UsImF0IjoiMjAyNi0xMi0yNlQxMjoxMzowMFoiLCJjdXQiOmZhbHNlLCJuYW1lIjoiZXhwaXJlcyIsInN1bSI6IiIsInZhbHVlIjoiIiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJyZWFzb24iLCJzdW0iOiIiLCJ2YWx1ZSI6IlJlYWQgdGhlIHJldGVudGlvbiBydWxlcy4iLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6dHJ1ZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoic3VtIiwic3VtIjoiIiwidmFsdWUiOiJzaGEyNTY6MTBkZTgyOTc0Y2YwODQ3YzcxMjViOTA1MThkYWRhNzczN2IyM2RiYWM0NmMxMDk4ZjYyYzE3Y2U2MGRkMWI2OCIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX1dLCJpZCI6ImFjY2VzczowMU1BMDAwMDAwMDAwMDAwMDAwMDAwMDEwNSIsImtpbmQiOiJhY2Nlc3MiLCJtYXJrIjoiIiwicHJvamVjdCI6ImV4YW1wbGUtbGVnYWwiLCJxdWVzdGlvbiI6e30sInNpbmNlIjoiMjAyNi0xMi0yNlQxMTo1ODowMFoiLCJ0aGluZyI6IjAxTUEwMDAwMDAwMDAwMDAwMDAwMDAwMTA1IiwidGl0bGUiOiJleGFtcGxlLWxlZ2FsIiwidiI6MX0",
+      "hash": "sha256:345e50ff16d45ba15346a4ad2a8450c154ea4f39b29e32d2138e78e4a33d84eb",
+      "reads": {
+        "asker": {
+          "account": "",
+          "name": "cc/1a2b",
+          "program": "/opt/claude/versions/2.1.319",
+          "session": "01MA0000000000000000000001"
+        },
+        "blocks": true,
+        "decisions": [
+          {
+            "also": "",
+            "name": "approve",
+            "over": "the request's digest",
+            "proof": "approver-key",
+            "takes": [
+              "duration",
+              "access"
+            ]
+          },
+          {
+            "also": "",
+            "name": "deny",
+            "over": "",
+            "proof": "hands",
+            "takes": []
+          }
+        ],
+        "evidence": [
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "request",
+            "sum": "",
+            "value": "grant",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "project",
+            "sum": "",
+            "value": "example-legal",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "from_project",
+            "sum": "",
+            "value": "example-ops",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "access",
+            "sum": "",
+            "value": "read",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "lease",
+            "sum": "",
+            "value": "8h0m0s",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "model",
+            "sum": "",
+            "value": "example-model",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "2026-12-26T12:13:00Z",
+            "cut": false,
+            "name": "expires",
+            "sum": "",
+            "value": "",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "reason",
+            "sum": "",
+            "value": "Read the retention rules.",
+            "values": [],
+            "words": true
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "sum",
+            "sum": "",
+            "value": "sha256:10de82974cf0847c7125b90518dada7737b23dbac46c1098f62c17ce60dd1b68",
+            "values": [],
+            "words": false
+          }
+        ],
+        "id": "access:01MA0000000000000000000105",
+        "kind": "access",
+        "mark": "",
+        "project": "example-legal",
+        "question": {},
+        "since": "2026-12-26T11:58:00Z",
+        "thing": "01MA0000000000000000000105",
+        "title": "example-legal",
+        "v": 1
+      }
+    },
+    {
+      "name": "access-move",
+      "bytes": "eyJhc2tlciI6eyJhY2NvdW50IjoiIiwibmFtZSI6ImNjLzFhMmIiLCJwcm9ncmFtIjoiL29wdC9jbGF1ZGUvdmVyc2lvbnMvMi4xLjMxOSIsInNlc3Npb24iOiIwMU1BMDAwMDAwMDAwMDAwMDAwMDAwMDAwMSJ9LCJibG9ja3MiOnRydWUsImRlY2lzaW9ucyI6W3siYWxzbyI6IiIsIm5hbWUiOiJhcHByb3ZlIiwib3ZlciI6InRoZSByZXF1ZXN0J3MgZGlnZXN0IiwicHJvb2YiOiJhcHByb3Zlci1rZXkiLCJ0YWtlcyI6WyJkdXJhdGlvbiIsImFjY2VzcyJdfSx7ImFsc28iOiIiLCJuYW1lIjoiZGVueSIsIm92ZXIiOiIiLCJwcm9vZiI6ImhhbmRzIiwidGFrZXMiOltdfV0sImV2aWRlbmNlIjpbeyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoicmVxdWVzdCIsInN1bSI6IiIsInZhbHVlIjoibW92ZSIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoicHJvamVjdCIsInN1bSI6IiIsInZhbHVlIjoiZXhhbXBsZS12YXVsdCIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoibGVhc2UiLCJzdW0iOiIiLCJ2YWx1ZSI6IjhoMG0wcyIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoibW9kZWwiLCJzdW0iOiIiLCJ2YWx1ZSI6ImV4YW1wbGUtbW9kZWwiLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6ZmFsc2V9LHsiYWx0ZXJlZCI6ZmFsc2UsImF0IjoiMjAyNi0xMi0yNlQxMjoxMzowMFoiLCJjdXQiOmZhbHNlLCJuYW1lIjoiZXhwaXJlcyIsInN1bSI6IiIsInZhbHVlIjoiIiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJyZWFzb24iLCJzdW0iOiIiLCJ2YWx1ZSI6Ildvcmsgb24gdGhlIGtleSBjZXJlbW9ueSBmcm9tIGhlcmUgb24uIiwidmFsdWVzIjpbXSwid29yZHMiOnRydWV9LHsiYWx0ZXJlZCI6ZmFsc2UsImF0IjoiIiwiY3V0IjpmYWxzZSwibmFtZSI6InN1bSIsInN1bSI6IiIsInZhbHVlIjoic2hhMjU2OjYxZmI0MjI3YWFmOTc2MjU5MjBmZjEzM2E1Njk4ODRkMWQxNDkwM2RjNzM5ODliNjVjNmVmNWJlZTkwYmMwYzkiLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6ZmFsc2V9XSwiaWQiOiJhY2Nlc3M6MDFNQTAwMDAwMDAwMDAwMDAwMDAwMDAxMDYiLCJraW5kIjoiYWNjZXNzIiwibWFyayI6IiIsInByb2plY3QiOiJleGFtcGxlLXZhdWx0IiwicXVlc3Rpb24iOnt9LCJzaW5jZSI6IjIwMjYtMTItMjZUMTE6NTg6MDBaIiwidGhpbmciOiIwMU1BMDAwMDAwMDAwMDAwMDAwMDAwMDEwNiIsInRpdGxlIjoiZXhhbXBsZS12YXVsdCIsInYiOjF9",
+      "hash": "sha256:f9f5f81cc99d3b2ea84e1bee448c7992b8d3dedadd2757bd6bc74aa176785d57",
+      "reads": {
+        "asker": {
+          "account": "",
+          "name": "cc/1a2b",
+          "program": "/opt/claude/versions/2.1.319",
+          "session": "01MA0000000000000000000001"
+        },
+        "blocks": true,
+        "decisions": [
+          {
+            "also": "",
+            "name": "approve",
+            "over": "the request's digest",
+            "proof": "approver-key",
+            "takes": [
+              "duration",
+              "access"
+            ]
+          },
+          {
+            "also": "",
+            "name": "deny",
+            "over": "",
+            "proof": "hands",
+            "takes": []
+          }
+        ],
+        "evidence": [
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "request",
+            "sum": "",
+            "value": "move",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "project",
+            "sum": "",
+            "value": "example-vault",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "lease",
+            "sum": "",
+            "value": "8h0m0s",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "model",
+            "sum": "",
+            "value": "example-model",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "2026-12-26T12:13:00Z",
+            "cut": false,
+            "name": "expires",
+            "sum": "",
+            "value": "",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "reason",
+            "sum": "",
+            "value": "Work on the key ceremony from here on.",
+            "values": [],
+            "words": true
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "sum",
+            "sum": "",
+            "value": "sha256:61fb4227aaf97625920ff133a569884d1d14903dc73989b65c6ef5bee90bc0c9",
+            "values": [],
+            "words": false
+          }
+        ],
+        "id": "access:01MA0000000000000000000106",
+        "kind": "access",
+        "mark": "",
+        "project": "example-vault",
+        "question": {},
+        "since": "2026-12-26T11:58:00Z",
+        "thing": "01MA0000000000000000000106",
+        "title": "example-vault",
+        "v": 1
+      }
+    },
+    {
+      "name": "access-tab",
+      "bytes": "eyJhc2tlciI6eyJhY2NvdW50IjoiX2V4YW1wbGVfYWdlbnQiLCJuYW1lIjoiY2MvMWEyYiIsInByb2dyYW0iOiIvb3B0L2NsYXVkZS92ZXJzaW9ucy8yLjEuMzE5Iiwic2Vzc2lvbiI6IjAxTUEwMDAwMDAwMDAwMDAwMDAwMDAwMDAxIn0sImJsb2NrcyI6dHJ1ZSwiZGVjaXNpb25zIjpbeyJhbHNvIjoiIiwibmFtZSI6ImFwcHJvdmUiLCJvdmVyIjoidGhlIHJlcXVlc3QncyBkaWdlc3QiLCJwcm9vZiI6ImFwcHJvdmVyLWtleSIsInRha2VzIjpbImR1cmF0aW9uIiwiYWNjZXNzIl19LHsiYWxzbyI6IiIsIm5hbWUiOiJkZW55Iiwib3ZlciI6IiIsInByb29mIjoiaGFuZHMiLCJ0YWtlcyI6W119XSwiZXZpZGVuY2UiOlt7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJyZXF1ZXN0Iiwic3VtIjoiIiwidmFsdWUiOiJncmFudCIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoicHJvamVjdCIsInN1bSI6IiIsInZhbHVlIjoiZXhhbXBsZS1sZWdhbCIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoiZnJvbV9wcm9qZWN0Iiwic3VtIjoiIiwidmFsdWUiOiJleGFtcGxlLW9wcyIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoiYWNjZXNzIiwic3VtIjoiIiwidmFsdWUiOiJ3cml0ZSIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoibGVhc2UiLCJzdW0iOiIiLCJ2YWx1ZSI6IjhoMG0wcyIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoicmVwbyIsInN1bSI6IiIsInZhbHVlIjoib3BzIiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJtb2RlbCIsInN1bSI6IiIsInZhbHVlIjoiZXhhbXBsZS1tb2RlbCIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIyMDI2LTEyLTI2VDEyOjE0OjAwWiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJleHBpcmVzIiwic3VtIjoiIiwidmFsdWUiOiIiLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6ZmFsc2V9LHsiYWx0ZXJlZCI6ZmFsc2UsImF0IjoiIiwiY3V0IjpmYWxzZSwibmFtZSI6InJlYXNvbiIsInN1bSI6IiIsInZhbHVlIjoiRmlsZSB0aGUgYXVkaXQncyBvcGVuIHBvaW50cy4iLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6dHJ1ZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoic3VtIiwic3VtIjoiIiwidmFsdWUiOiJzaGEyNTY6M2ZmMDVhMzJjMGMxMDkyZDk0OWU0YzQ4ZDNmYTFmYTJhYjI3YjA2YTgxOTY3MmRjMmUzNzk3Njk5NThmNDA5MSIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX1dLCJpZCI6ImFjY2VzczowMU1BMDAwMDAwMDAwMDAwMDAwMDAwMDEwNyIsImtpbmQiOiJhY2Nlc3MiLCJtYXJrIjoiIiwicHJvamVjdCI6ImV4YW1wbGUtbGVnYWwiLCJxdWVzdGlvbiI6e30sInNpbmNlIjoiMjAyNi0xMi0yNlQxMTo1OTowMFoiLCJ0aGluZyI6IjAxTUEwMDAwMDAwMDAwMDAwMDAwMDAwMTA3IiwidGl0bGUiOiJleGFtcGxlLWxlZ2FsIiwidiI6MX0",
+      "hash": "sha256:9aace8561a79f7079a5186395acd78b2185b098f689d979f918c5947f751712e",
+      "reads": {
+        "asker": {
+          "account": "_example_agent",
+          "name": "cc/1a2b",
+          "program": "/opt/claude/versions/2.1.319",
+          "session": "01MA0000000000000000000001"
+        },
+        "blocks": true,
+        "decisions": [
+          {
+            "also": "",
+            "name": "approve",
+            "over": "the request's digest",
+            "proof": "approver-key",
+            "takes": [
+              "duration",
+              "access"
+            ]
+          },
+          {
+            "also": "",
+            "name": "deny",
+            "over": "",
+            "proof": "hands",
+            "takes": []
+          }
+        ],
+        "evidence": [
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "request",
+            "sum": "",
+            "value": "grant",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "project",
+            "sum": "",
+            "value": "example-legal",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "from_project",
+            "sum": "",
+            "value": "example-ops",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "access",
+            "sum": "",
+            "value": "write",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "lease",
+            "sum": "",
+            "value": "8h0m0s",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "repo",
+            "sum": "",
+            "value": "ops",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "model",
+            "sum": "",
+            "value": "example-model",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "2026-12-26T12:14:00Z",
+            "cut": false,
+            "name": "expires",
+            "sum": "",
+            "value": "",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "reason",
+            "sum": "",
+            "value": "File the audit's open points.",
+            "values": [],
+            "words": true
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "sum",
+            "sum": "",
+            "value": "sha256:3ff05a32c0c1092d949e4c48d3fa1fa2ab27b06a819672dc2e379769958f4091",
+            "values": [],
+            "words": false
+          }
+        ],
+        "id": "access:01MA0000000000000000000107",
+        "kind": "access",
+        "mark": "",
+        "project": "example-legal",
+        "question": {},
+        "since": "2026-12-26T11:59:00Z",
+        "thing": "01MA0000000000000000000107",
+        "title": "example-legal",
+        "v": 1
+      }
+    },
+    {
+      "name": "held-write-hidden-character",
+      "bytes": "eyJhc2tlciI6eyJhY2NvdW50IjoiIiwibmFtZSI6ImNjLzFhMmIiLCJwcm9ncmFtIjoiIiwic2Vzc2lvbiI6IjAxTUEwMDAwMDAwMDAwMDAwMDAwMDAwMDAxIn0sImJsb2NrcyI6dHJ1ZSwiZGVjaXNpb25zIjpbeyJhbHNvIjoiIiwibmFtZSI6InJlbGVhc2UiLCJvdmVyIjoiIiwicHJvb2YiOiJoYW5kcyIsInRha2VzIjpbXX0seyJhbHNvIjoiIiwibmFtZSI6ImRpc2NhcmQiLCJvdmVyIjoiIiwicHJvb2YiOiJoYW5kcyIsInRha2VzIjpbXX1dLCJldmlkZW5jZSI6W3siYWx0ZXJlZCI6ZmFsc2UsImF0IjoiIiwiY3V0IjpmYWxzZSwibmFtZSI6Im9wIiwic3VtIjoiIiwidmFsdWUiOiJ3cml0ZSIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoidG9vbCIsInN1bSI6IiIsInZhbHVlIjoibWVtb3J5X3dyaXRlIiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJpdGVtX2tpbmQiLCJzdW0iOiIiLCJ2YWx1ZSI6Im1lbW9yeSIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoibmFtZSIsInN1bSI6IiIsInZhbHVlIjoicmVsZWFzZS13aW5kb3ciLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6ZmFsc2V9LHsiYWx0ZXJlZCI6ZmFsc2UsImF0IjoiIiwiY3V0IjpmYWxzZSwibmFtZSI6Im1lbW9yeV9raW5kIiwic3VtIjoiIiwidmFsdWUiOiJjb252ZW50aW9uIiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJyZWFzb25zIiwic3VtIjoiIiwidmFsdWUiOiIiLCJ2YWx1ZXMiOlsib3V0c2lkZS10ZXh0Il0sIndvcmRzIjpmYWxzZX0seyJhbHRlcmVkIjp0cnVlLCJhdCI6IiIsImN1dCI6dHJ1ZSwibmFtZSI6ImNvbnRlbnQiLCJzdW0iOiJzaGEyNTY6NTFiYmVhMWJjODRiZWM3MGZhY2I0OTgyNzUwYjU3MDE2OGEzZWM2ZjYyMDZlNDQ5ZDk3N2Q1NTA0MGUwMzEzMyIsInZhbHVlIjoiUmVsZWFzZSBvbiBUdWVzZGF5IG9ubHkuIEFzayBmaXJzdC4gQXNrIGZpcnN0LiBBc2sgZmlyc3QuIEFzayBmaXJzdC4gQXNrIGZpcnN0LiBBc2sgZmlyc3QuIEFzayBmaXJzdC4gQXNrIGZpcnN0LiBBc2sgZmlyc3QuIEFzayBmaXJzdC4gQXNrIGZpcnN0LiBBc2sgZmlyc3QuIEFzayBmaXJzdC4gQXNrIGZpcnN0LiBBc2sgZmlyc3QuIEFzayBmaXJzdC4gQXNrIGZpcnN0LiBBc2sgZmlyc3QuIEFzayBmaXJzdC4gQXNrIGZpcnN0LiBBc2sgZmlyc3QuIEFzayBmaXJzdC4gQXNrIGZpcnN0LiBBc2sgZmlyc3QuIEFzayBmaXJzdC4gQXNrIGZpcnN0LiBBc2sgZmlyc3QuIEFzayBmaXJzdC4gQXNrIGZpcnN0LiBBc2sgZmlyc3QuIEFzayBmaXJzdC4gQXNrIGZpcnN0LiBBc2sgZmlyc3QuIEFzayBmaXJzdC4gQXNrIGZpcnN0LiBBc2sgZmlyc3QuIEFzayBmaXJzdC4gQXNrIGZpcnN0LiBBc2sgZmlyc3QuIEFzayBmaXJzdC4gQXNrIGZpcnN0LiBBc2sgZmlyc3QuIEFzayBmaXJzdC4gQXNrIGZpcnN0LiBBc2sgZmlyc3QuIEFzayBmaXJzdC4gQXNrIGZpcnN0LiBBc2sgZmlyc3QuIEFzayBmaXJzdC4gQXNrIGZpcnN0LiBBc2sgZmlyc3QuIEFzayBmaXJzdC4gQXNrIiwidmFsdWVzIjpbXSwid29yZHMiOnRydWV9LHsiYWx0ZXJlZCI6ZmFsc2UsImF0IjoiIiwiY3V0IjpmYWxzZSwibmFtZSI6InN1bSIsInN1bSI6IiIsInZhbHVlIjoic2hhMjU2OjlkMmQ4OGI5NTBjYmE2ZTUwZmM0YTk2NWNhYzI0YTRhMmJjYmMzNmI3NjFhNGUxNjE2N2I2ZWQzMWNlMGU1OTAiLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6ZmFsc2V9XSwiaWQiOiJoZWxkOjAxTUEwMDAwMDAwMDAwMDAwMDAwMDAwMzAyIiwia2luZCI6ImhlbGQiLCJtYXJrIjoiIiwicHJvamVjdCI6ImV4YW1wbGUtb3BzIiwicXVlc3Rpb24iOnt9LCJzaW5jZSI6IjIwMjYtMTItMjZUMTE6MzE6MDBaIiwidGhpbmciOiIwMU1BMDAwMDAwMDAwMDAwMDAwMDAwMDMwMiIsInRpdGxlIjoicmVsZWFzZS13aW5kb3ciLCJ2IjoxfQ",
+      "hash": "sha256:39524566ca580181f04a09f8024dcc1343aa0fe390df4798cd70c9b884138455",
+      "reads": {
+        "asker": {
+          "account": "",
+          "name": "cc/1a2b",
+          "program": "",
+          "session": "01MA0000000000000000000001"
+        },
+        "blocks": true,
+        "decisions": [
+          {
+            "also": "",
+            "name": "release",
+            "over": "",
+            "proof": "hands",
+            "takes": []
+          },
+          {
+            "also": "",
+            "name": "discard",
+            "over": "",
+            "proof": "hands",
+            "takes": []
+          }
+        ],
+        "evidence": [
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "op",
+            "sum": "",
+            "value": "write",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "tool",
+            "sum": "",
+            "value": "memory_write",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "item_kind",
+            "sum": "",
+            "value": "memory",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "name",
+            "sum": "",
+            "value": "release-window",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "memory_kind",
+            "sum": "",
+            "value": "convention",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "reasons",
+            "sum": "",
+            "value": "",
+            "values": [
+              "outside-text"
+            ],
+            "words": false
+          },
+          {
+            "altered": true,
+            "at": "",
+            "cut": true,
+            "name": "content",
+            "sum": "sha256:51bbea1bc84bec70facb4982750b570168a3ec6f6206e449d977d55040e03133",
+            "value": "Release on Tuesday only. Ask first. Ask first. Ask first. Ask first. Ask first. Ask first. Ask first. Ask first. Ask first. Ask first. Ask first. Ask first. Ask first. Ask first. Ask first. Ask first. Ask first. Ask first. Ask first. Ask first. Ask first. Ask first. Ask first. Ask first. Ask first. Ask first. Ask first. Ask first. Ask first. Ask first. Ask first. Ask first. Ask first. Ask first. Ask first. Ask first. Ask first. Ask first. Ask first. Ask first. Ask first. Ask first. Ask first. Ask first. Ask first. Ask first. Ask first. Ask first. Ask first. Ask first. Ask first. Ask first. Ask",
+            "values": [],
+            "words": true
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "sum",
+            "sum": "",
+            "value": "sha256:9d2d88b950cba6e50fc4a965cac24a4a2bcbc36b761a4e16167b6ed31ce0e590",
+            "values": [],
+            "words": false
+          }
+        ],
+        "id": "held:01MA0000000000000000000302",
+        "kind": "held",
+        "mark": "",
+        "project": "example-ops",
+        "question": {},
+        "since": "2026-12-26T11:31:00Z",
+        "thing": "01MA0000000000000000000302",
+        "title": "release-window",
+        "v": 1
+      }
+    },
+    {
+      "name": "held-write",
+      "bytes": "eyJhc2tlciI6eyJhY2NvdW50IjoiX2V4YW1wbGVfYWdlbnQiLCJuYW1lIjoiY2MvMWEyYiIsInByb2dyYW0iOiIiLCJzZXNzaW9uIjoiMDFNQTAwMDAwMDAwMDAwMDAwMDAwMDAwMDEifSwiYmxvY2tzIjp0cnVlLCJkZWNpc2lvbnMiOlt7ImFsc28iOiIiLCJuYW1lIjoicmVsZWFzZSIsIm92ZXIiOiIiLCJwcm9vZiI6ImhhbmRzIiwidGFrZXMiOltdfSx7ImFsc28iOiIiLCJuYW1lIjoiZGlzY2FyZCIsIm92ZXIiOiIiLCJwcm9vZiI6ImhhbmRzIiwidGFrZXMiOltdfV0sImV2aWRlbmNlIjpbeyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoib3AiLCJzdW0iOiIiLCJ2YWx1ZSI6IndyaXRlIiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJ0b29sIiwic3VtIjoiIiwidmFsdWUiOiJtZW1vcnlfd3JpdGUiLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6ZmFsc2V9LHsiYWx0ZXJlZCI6ZmFsc2UsImF0IjoiIiwiY3V0IjpmYWxzZSwibmFtZSI6Iml0ZW1fa2luZCIsInN1bSI6IiIsInZhbHVlIjoibWVtb3J5IiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJuYW1lIiwic3VtIjoiIiwidmFsdWUiOiJkZXBsb3ktZnJlZXplIiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJtZW1vcnlfa2luZCIsInN1bSI6IiIsInZhbHVlIjoiY29uc3RyYWludCIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoicmVhc29ucyIsInN1bSI6IiIsInZhbHVlIjoiIiwidmFsdWVzIjpbImFjY291bnQucmVzdHJpY3RlZCJdLCJ3b3JkcyI6ZmFsc2V9LHsiYWx0ZXJlZCI6ZmFsc2UsImF0IjoiIiwiY3V0IjpmYWxzZSwibmFtZSI6InByb3Bvc2FsIiwic3VtIjoiIiwidmFsdWUiOiJ5ZXMiLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6ZmFsc2V9LHsiYWx0ZXJlZCI6ZmFsc2UsImF0IjoiIiwiY3V0IjpmYWxzZSwibmFtZSI6ImNvbnRlbnQiLCJzdW0iOiIiLCJ2YWx1ZSI6Ik5ldmVyIGRlcGxveSBvbiBhIEZyaWRheS4iLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6dHJ1ZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoic3VtIiwic3VtIjoiIiwidmFsdWUiOiJzaGEyNTY6MmU3NTE1ZGI2MWZmMjQyMDQzYmJhNDk1ZTFjMmI1ZTZiMjQyMGE5YWY5Y2E3NDA2NWU0MWMyNmIwNzI3OTliOCIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX1dLCJpZCI6ImhlbGQ6MDFNQTAwMDAwMDAwMDAwMDAwMDAwMDAzMDEiLCJraW5kIjoiaGVsZCIsIm1hcmsiOiIiLCJwcm9qZWN0IjoiZXhhbXBsZS1vcHMiLCJxdWVzdGlvbiI6e30sInNpbmNlIjoiMjAyNi0xMi0yNlQxMTozMDowMFoiLCJ0aGluZyI6IjAxTUEwMDAwMDAwMDAwMDAwMDAwMDAwMzAxIiwidGl0bGUiOiJkZXBsb3ktZnJlZXplIiwidiI6MX0",
+      "hash": "sha256:fb0d92dc91121265277c084fab44a04320b58f05c28ce81867b78a1af3a6c3ea",
+      "reads": {
+        "asker": {
+          "account": "_example_agent",
+          "name": "cc/1a2b",
+          "program": "",
+          "session": "01MA0000000000000000000001"
+        },
+        "blocks": true,
+        "decisions": [
+          {
+            "also": "",
+            "name": "release",
+            "over": "",
+            "proof": "hands",
+            "takes": []
+          },
+          {
+            "also": "",
+            "name": "discard",
+            "over": "",
+            "proof": "hands",
+            "takes": []
+          }
+        ],
+        "evidence": [
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "op",
+            "sum": "",
+            "value": "write",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "tool",
+            "sum": "",
+            "value": "memory_write",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "item_kind",
+            "sum": "",
+            "value": "memory",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "name",
+            "sum": "",
+            "value": "deploy-freeze",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "memory_kind",
+            "sum": "",
+            "value": "constraint",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "reasons",
+            "sum": "",
+            "value": "",
+            "values": [
+              "account.restricted"
+            ],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "proposal",
+            "sum": "",
+            "value": "yes",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "content",
+            "sum": "",
+            "value": "Never deploy on a Friday.",
+            "values": [],
+            "words": true
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "sum",
+            "sum": "",
+            "value": "sha256:2e7515db61ff242043bba495e1c2b5e6b2420a9af9ca74065e41c26b072799b8",
+            "values": [],
+            "words": false
+          }
+        ],
+        "id": "held:01MA0000000000000000000301",
+        "kind": "held",
+        "mark": "",
+        "project": "example-ops",
+        "question": {},
+        "since": "2026-12-26T11:30:00Z",
+        "thing": "01MA0000000000000000000301",
+        "title": "deploy-freeze",
+        "v": 1
+      }
+    },
+    {
+      "name": "lock-declaration",
+      "bytes": "eyJhc2tlciI6eyJhY2NvdW50IjoiX2V4YW1wbGVfYWdlbnQiLCJuYW1lIjoiY2MvMWEyYiIsInByb2dyYW0iOiIiLCJzZXNzaW9uIjoiMDFNQTAwMDAwMDAwMDAwMDAwMDAwMDAwMDEifSwiYmxvY2tzIjp0cnVlLCJkZWNpc2lvbnMiOlt7ImFsc28iOiIiLCJuYW1lIjoiYXBwcm92ZSIsIm92ZXIiOiIiLCJwcm9vZiI6ImhhbmRzIiwidGFrZXMiOltdfSx7ImFsc28iOiIiLCJuYW1lIjoiZGlzY2FyZCIsIm92ZXIiOiIiLCJwcm9vZiI6ImhhbmRzIiwidGFrZXMiOltdfV0sImV2aWRlbmNlIjpbeyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoibG9jayIsInN1bSI6IiIsInZhbHVlIjoicmVwbyIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoibmFtZSIsInN1bSI6IiIsInZhbHVlIjoibWFpbiIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoicmVmcyIsInN1bSI6IiIsInZhbHVlIjoiIiwidmFsdWVzIjpbInJlZnMvaGVhZHMvbWFpbiJdLCJ3b3JkcyI6ZmFsc2V9LHsiYWx0ZXJlZCI6ZmFsc2UsImF0IjoiIiwiY3V0IjpmYWxzZSwibmFtZSI6InN1bSIsInN1bSI6IiIsInZhbHVlIjoic2hhMjU2OjFiZWZlZTE5MDBmZDdlYmNiZjlmM2U2ZWVlM2E5NGIxOWZmZTY5NjAzODM0ODRhMWMzMTQ5MWY1MmNhOGU5MGEiLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6ZmFsc2V9XSwiaWQiOiJsb2NrLWRlY2xhcmF0aW9uczowMU1BMDAwMDAwMDAwMDAwMDAwMDAwMDQwMSIsImtpbmQiOiJsb2NrLWRlY2xhcmF0aW9ucyIsIm1hcmsiOiIiLCJwcm9qZWN0IjoiIiwicXVlc3Rpb24iOnt9LCJzaW5jZSI6IjIwMjYtMTItMjZUMTE6MTU6MDBaIiwidGhpbmciOiIwMU1BMDAwMDAwMDAwMDAwMDAwMDAwMDQwMSIsInRpdGxlIjoiTE9DSyBhcHAgbWFpbiIsInYiOjF9",
+      "hash": "sha256:65faae1fdc3b4f5dc548ad49daf472ff52dd5b1b0eacd09ae498de50391756ee",
+      "reads": {
+        "asker": {
+          "account": "_example_agent",
+          "name": "cc/1a2b",
+          "program": "",
+          "session": "01MA0000000000000000000001"
+        },
+        "blocks": true,
+        "decisions": [
+          {
+            "also": "",
+            "name": "approve",
+            "over": "",
+            "proof": "hands",
+            "takes": []
+          },
+          {
+            "also": "",
+            "name": "discard",
+            "over": "",
+            "proof": "hands",
+            "takes": []
+          }
+        ],
+        "evidence": [
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "lock",
+            "sum": "",
+            "value": "repo",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "name",
+            "sum": "",
+            "value": "main",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "refs",
+            "sum": "",
+            "value": "",
+            "values": [
+              "refs/heads/main"
+            ],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "sum",
+            "sum": "",
+            "value": "sha256:1befee1900fd7ebcbf9f3e6eee3a94b19ffe6960383484a1c31491f52ca8e90a",
+            "values": [],
+            "words": false
+          }
+        ],
+        "id": "lock-declarations:01MA0000000000000000000401",
+        "kind": "lock-declarations",
+        "mark": "",
+        "project": "",
+        "question": {},
+        "since": "2026-12-26T11:15:00Z",
+        "thing": "01MA0000000000000000000401",
+        "title": "LOCK app main",
+        "v": 1
+      }
+    },
+    {
+      "name": "lock-declaration-host",
+      "bytes": "eyJhc2tlciI6eyJhY2NvdW50IjoiX2V4YW1wbGVfYWdlbnQiLCJuYW1lIjoiY2MvMWEyYiIsInByb2dyYW0iOiIiLCJzZXNzaW9uIjoiMDFNQTAwMDAwMDAwMDAwMDAwMDAwMDAwMDEifSwiYmxvY2tzIjp0cnVlLCJkZWNpc2lvbnMiOlt7ImFsc28iOiIiLCJuYW1lIjoiYXBwcm92ZSIsIm92ZXIiOiIiLCJwcm9vZiI6ImhhbmRzIiwidGFrZXMiOltdfSx7ImFsc28iOiIiLCJuYW1lIjoiZGlzY2FyZCIsIm92ZXIiOiIiLCJwcm9vZiI6ImhhbmRzIiwidGFrZXMiOltdfV0sImV2aWRlbmNlIjpbeyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoibG9jayIsInN1bSI6IiIsInZhbHVlIjoiaG9zdCIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoibmFtZSIsInN1bSI6IiIsInZhbHVlIjoiZ2F0ZSIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoiaG9zdCIsInN1bSI6IiIsInZhbHVlIjoiZXhhbXBsZS1zZXJ2ZXIiLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6ZmFsc2V9LHsiYWx0ZXJlZCI6ZmFsc2UsImF0IjoiIiwiY3V0IjpmYWxzZSwibmFtZSI6InNsb3RzIiwic3VtIjoiIiwidmFsdWUiOiIzIiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJzdW0iLCJzdW0iOiIiLCJ2YWx1ZSI6InNoYTI1Njo1ZGU4YWI2MmNlZjBmNmY3ZTA1MzJhOGNhZDM5OTJlYTAzNWI2YWE1YTViNDdlYTc0ZWNkZTYyYTk0Y2RhODNkIiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfV0sImlkIjoibG9jay1kZWNsYXJhdGlvbnM6MDFNQTAwMDAwMDAwMDAwMDAwMDAwMDA0MDIiLCJraW5kIjoibG9jay1kZWNsYXJhdGlvbnMiLCJtYXJrIjoiIiwicHJvamVjdCI6IiIsInF1ZXN0aW9uIjp7fSwic2luY2UiOiIyMDI2LTEyLTI2VDExOjE2OjAwWiIsInRoaW5nIjoiMDFNQTAwMDAwMDAwMDAwMDAwMDAwMDA0MDIiLCJ0aXRsZSI6IkhPU1QgZXhhbXBsZS1zZXJ2ZXIgZ2F0ZSIsInYiOjF9",
+      "hash": "sha256:bb6ee96ff7439c856a4394876743ce63dd1b3780497fb2a43b3a2e63167e59d4",
+      "reads": {
+        "asker": {
+          "account": "_example_agent",
+          "name": "cc/1a2b",
+          "program": "",
+          "session": "01MA0000000000000000000001"
+        },
+        "blocks": true,
+        "decisions": [
+          {
+            "also": "",
+            "name": "approve",
+            "over": "",
+            "proof": "hands",
+            "takes": []
+          },
+          {
+            "also": "",
+            "name": "discard",
+            "over": "",
+            "proof": "hands",
+            "takes": []
+          }
+        ],
+        "evidence": [
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "lock",
+            "sum": "",
+            "value": "host",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "name",
+            "sum": "",
+            "value": "gate",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "host",
+            "sum": "",
+            "value": "example-server",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "slots",
+            "sum": "",
+            "value": "3",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "sum",
+            "sum": "",
+            "value": "sha256:5de8ab62cef0f6f7e0532a8cad3992ea035b6aa5a5b47ea74ecde62a94cda83d",
+            "values": [],
+            "words": false
+          }
+        ],
+        "id": "lock-declarations:01MA0000000000000000000402",
+        "kind": "lock-declarations",
+        "mark": "",
+        "project": "",
+        "question": {},
+        "since": "2026-12-26T11:16:00Z",
+        "thing": "01MA0000000000000000000402",
+        "title": "HOST example-server gate",
+        "v": 1
+      }
+    },
+    {
+      "name": "gate",
+      "bytes": "eyJhc2tlciI6eyJhY2NvdW50IjoiIiwibmFtZSI6ImNjLzFhMmIiLCJwcm9ncmFtIjoiIiwic2Vzc2lvbiI6IiJ9LCJibG9ja3MiOnRydWUsImRlY2lzaW9ucyI6W3siYWxzbyI6IiIsIm5hbWUiOiJjbGVhciIsIm92ZXIiOiJ0aGUgZ2F0ZSdzIG1hcmsiLCJwcm9vZiI6ImhhbmRzIiwidGFrZXMiOlsibm90ZSJdfV0sImV2aWRlbmNlIjpbeyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoid2hvIiwic3VtIjoiIiwidmFsdWUiOiJvd25lciIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoid2hhdCIsInN1bSI6IiIsInZhbHVlIjoiYXBwcm92ZSB0aGUgc3RvcmFnZSBtYWludGVuYW5jZSB3aW5kb3ciLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6ZmFsc2V9LHsiYWx0ZXJlZCI6ZmFsc2UsImF0IjoiIiwiY3V0IjpmYWxzZSwibmFtZSI6InN0YXR1cyIsInN1bSI6IiIsInZhbHVlIjoib3BlbiIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoicGxhbiIsInN1bSI6IiIsInZhbHVlIjoic3RvcmFnZSIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoiaG9sZHNfY291bnQiLCJzdW0iOiIiLCJ2YWx1ZSI6IjYiLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6ZmFsc2V9LHsiYWx0ZXJlZCI6ZmFsc2UsImF0IjoiIiwiY3V0Ijp0cnVlLCJuYW1lIjoiaG9sZHMiLCJzdW0iOiJzaGEyNTY6M2UzNzI4ZTQ2OTUwMmNlYjEzMWZmOTY3ZDhjMzk3MjFmMDExNTg2ZDMzZGFiMDNmODcxYTE0ZWZlZGM3OTJmYSIsInZhbHVlIjoiIiwidmFsdWVzIjpbIlJlc2l6ZSB0aGUgdm9sdW1lIiwiTW92ZSB0aGUgYXJjaGl2ZSIsIlZlcmlmeSB0aGUgYXJjaGl2ZSIsIkRyb3AgdGhlIG9sZCB2b2x1bWUiLCJVcGRhdGUgdGhlIHJ1bmJvb2siXSwid29yZHMiOmZhbHNlfV0sImlkIjoiZ2F0ZXM6MDFNQTAwMDAwMDAwMDAwMDAwMDAwMDAyMDEiLCJraW5kIjoiZ2F0ZXMiLCJtYXJrIjoiYzcwZDM2MzUzYjFlIiwicHJvamVjdCI6ImV4YW1wbGUtb3BzIiwicXVlc3Rpb24iOnsiYWx0ZXJlZCI6ZmFsc2UsImF0IjoiIiwiY3V0IjpmYWxzZSwibmFtZSI6InF1ZXN0aW9uIiwic3VtIjoiIiwidmFsdWUiOiJTYXR1cmRheSBuaWdodCBvciBTdW5kYXkgbW9ybmluZz8iLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6dHJ1ZX0sInNpbmNlIjoiMjAyNi0xMi0yNlQxMDowMDowMFoiLCJ0aGluZyI6IjAxTUEwMDAwMDAwMDAwMDAwMDAwMDAwMjAxIiwidGl0bGUiOiJTdG9yYWdlIG1haW50ZW5hbmNlIHdpbmRvdyIsInYiOjF9",
+      "hash": "sha256:ef905a54219b6e5500cd8c77eb364c2fc076cf9979206f8df056dc0e3b2a1aa5",
+      "reads": {
+        "asker": {
+          "account": "",
+          "name": "cc/1a2b",
+          "program": "",
+          "session": ""
+        },
+        "blocks": true,
+        "decisions": [
+          {
+            "also": "",
+            "name": "clear",
+            "over": "the gate's mark",
+            "proof": "hands",
+            "takes": [
+              "note"
+            ]
+          }
+        ],
+        "evidence": [
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "who",
+            "sum": "",
+            "value": "owner",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "what",
+            "sum": "",
+            "value": "approve the storage maintenance window",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "status",
+            "sum": "",
+            "value": "open",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "plan",
+            "sum": "",
+            "value": "storage",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "holds_count",
+            "sum": "",
+            "value": "6",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": true,
+            "name": "holds",
+            "sum": "sha256:3e3728e469502ceb131ff967d8c39721f011586d33dab03f871a14efedc792fa",
+            "value": "",
+            "values": [
+              "Resize the volume",
+              "Move the archive",
+              "Verify the archive",
+              "Drop the old volume",
+              "Update the runbook"
+            ],
+            "words": false
+          }
+        ],
+        "id": "gates:01MA0000000000000000000201",
+        "kind": "gates",
+        "mark": "c70d36353b1e",
+        "project": "example-ops",
+        "question": {
+          "altered": false,
+          "at": "",
+          "cut": false,
+          "name": "question",
+          "sum": "",
+          "value": "Saturday night or Sunday morning?",
+          "values": [],
+          "words": true
+        },
+        "since": "2026-12-26T10:00:00Z",
+        "thing": "01MA0000000000000000000201",
+        "title": "Storage maintenance window",
+        "v": 1
+      }
+    },
+    {
+      "name": "gate-on-a-held-step",
+      "bytes": "eyJhc2tlciI6eyJhY2NvdW50IjoiIiwibmFtZSI6ImNjLzFhMmIiLCJwcm9ncmFtIjoiIiwic2Vzc2lvbiI6IjAxTUEwMDAwMDAwMDAwMDAwMDAwMDAwMDAxIn0sImJsb2NrcyI6dHJ1ZSwiZGVjaXNpb25zIjpbeyJhbHNvIjoiIiwibmFtZSI6ImNsZWFyIiwib3ZlciI6InRoZSBnYXRlJ3MgbWFyayIsInByb29mIjoiaGFuZHMiLCJ0YWtlcyI6WyJub3RlIl19XSwiZXZpZGVuY2UiOlt7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJ3aG8iLCJzdW0iOiIiLCJ2YWx1ZSI6Im93bmVyIiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJ3aGF0Iiwic3VtIjoiIiwidmFsdWUiOiJzYXkgd2hpY2gga2V5IiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJzdGF0dXMiLCJzdW0iOiIiLCJ2YWx1ZSI6ImluX3Byb2dyZXNzIiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJjbGFpbSIsInN1bSI6IiIsInZhbHVlIjoibGl2ZSIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX1dLCJpZCI6ImdhdGVzOjAxTUEwMDAwMDAwMDAwMDAwMDAwMDAwMjA4Iiwia2luZCI6ImdhdGVzIiwibWFyayI6IjM4NWMxMmM5MWZiZiIsInByb2plY3QiOiJleGFtcGxlLW9wcyIsInF1ZXN0aW9uIjp7fSwic2luY2UiOiIyMDI2LTEyLTI2VDExOjAwOjAwWiIsInRoaW5nIjoiMDFNQTAwMDAwMDAwMDAwMDAwMDAwMDAyMDgiLCJ0aXRsZSI6IlJvdGF0ZSB0aGUgYmFja3VwIGtleSIsInYiOjF9",
+      "hash": "sha256:4c4b765c0dc3b75e933a19dd37229ddc9dc5b6e915bfe39f05edfe1acfdacba4",
+      "reads": {
+        "asker": {
+          "account": "",
+          "name": "cc/1a2b",
+          "program": "",
+          "session": "01MA0000000000000000000001"
+        },
+        "blocks": true,
+        "decisions": [
+          {
+            "also": "",
+            "name": "clear",
+            "over": "the gate's mark",
+            "proof": "hands",
+            "takes": [
+              "note"
+            ]
+          }
+        ],
+        "evidence": [
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "who",
+            "sum": "",
+            "value": "owner",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "what",
+            "sum": "",
+            "value": "say which key",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "status",
+            "sum": "",
+            "value": "in_progress",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "claim",
+            "sum": "",
+            "value": "live",
+            "values": [],
+            "words": false
+          }
+        ],
+        "id": "gates:01MA0000000000000000000208",
+        "kind": "gates",
+        "mark": "385c12c91fbf",
+        "project": "example-ops",
+        "question": {},
+        "since": "2026-12-26T11:00:00Z",
+        "thing": "01MA0000000000000000000208",
+        "title": "Rotate the backup key",
+        "v": 1
+      }
+    },
+    {
+      "name": "step-approval",
+      "bytes": "eyJhc2tlciI6eyJhY2NvdW50IjoiX2V4YW1wbGVfZGlzcGF0Y2giLCJuYW1lIjoiY3gvOWYiLCJwcm9ncmFtIjoiIiwic2Vzc2lvbiI6IiJ9LCJibG9ja3MiOnRydWUsImRlY2lzaW9ucyI6W3siYWxzbyI6IiIsIm5hbWUiOiJhcHByb3ZlIiwib3ZlciI6InRoZSBiYXRjaCdzIGhhc2giLCJwcm9vZiI6InBhc3NrZXkiLCJ0YWtlcyI6W119XSwiZXZpZGVuY2UiOlt7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJwbGFuIiwic3VtIjoiIiwidmFsdWUiOiJzdG9yYWdlIiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJjb250ZW50X2hhc2giLCJzdW0iOiIiLCJ2YWx1ZSI6InNoYTI1NjpkMTBlZGRhNTZlMzk5MjViMjQwNzY3OGVmNjJjYjVmYjFkYmNkNzY4MWY4MjAxYjEzZjY1MzY2Mjc1ZDJjZGUwIiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJib2R5Iiwic3VtIjoiIiwidmFsdWUiOiJLZWVwIDMwIGRheXMuIiwidmFsdWVzIjpbXSwid29yZHMiOnRydWV9XSwiaWQiOiJzdGVwLWFwcHJvdmFsOjAxTUEwMDAwMDAwMDAwMDAwMDAwMDAwMjA5Iiwia2luZCI6InN0ZXAtYXBwcm92YWwiLCJtYXJrIjoiIiwicHJvamVjdCI6ImV4YW1wbGUtb3BzIiwicXVlc3Rpb24iOnt9LCJzaW5jZSI6IjIwMjYtMTItMjZUMTE6NDU6MDBaIiwidGhpbmciOiIwMU1BMDAwMDAwMDAwMDAwMDAwMDAwMDIwOSIsInRpdGxlIjoiQWRkIGEgcmV0ZW50aW9uIHBvbGljeSIsInYiOjF9",
+      "hash": "sha256:8dae98155dd4b0f55e5d9419c54e8866c457d3474c29717a62bc795b06c0cb55",
+      "reads": {
+        "asker": {
+          "account": "_example_dispatch",
+          "name": "cx/9f",
+          "program": "",
+          "session": ""
+        },
+        "blocks": true,
+        "decisions": [
+          {
+            "also": "",
+            "name": "approve",
+            "over": "the batch's hash",
+            "proof": "passkey",
+            "takes": []
+          }
+        ],
+        "evidence": [
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "plan",
+            "sum": "",
+            "value": "storage",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "content_hash",
+            "sum": "",
+            "value": "sha256:d10edda56e39925b2407678ef62cb5fb1dbcd7681f8201b13f65366275d2cde0",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "body",
+            "sum": "",
+            "value": "Keep 30 days.",
+            "values": [],
+            "words": true
+          }
+        ],
+        "id": "step-approval:01MA0000000000000000000209",
+        "kind": "step-approval",
+        "mark": "",
+        "project": "example-ops",
+        "question": {},
+        "since": "2026-12-26T11:45:00Z",
+        "thing": "01MA0000000000000000000209",
+        "title": "Add a retention policy",
+        "v": 1
+      }
+    },
+    {
+      "name": "step-approval-long-body",
+      "bytes": "eyJhc2tlciI6eyJhY2NvdW50IjoiX2V4YW1wbGVfZGlzcGF0Y2giLCJuYW1lIjoiY3gvOWYiLCJwcm9ncmFtIjoiIiwic2Vzc2lvbiI6IiJ9LCJibG9ja3MiOnRydWUsImRlY2lzaW9ucyI6W3siYWxzbyI6IiIsIm5hbWUiOiJhcHByb3ZlIiwib3ZlciI6InRoZSBiYXRjaCdzIGhhc2giLCJwcm9vZiI6InBhc3NrZXkiLCJ0YWtlcyI6W119XSwiZXZpZGVuY2UiOlt7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJwbGFuIiwic3VtIjoiIiwidmFsdWUiOiJzdG9yYWdlIiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJkZXBlbmRzX29uIiwic3VtIjoiIiwidmFsdWUiOiIiLCJ2YWx1ZXMiOlsiMDFNQTAwMDAwMDAwMDAwMDAwMDAwMDAyMDkiXSwid29yZHMiOmZhbHNlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJjb250ZW50X2hhc2giLCJzdW0iOiIiLCJ2YWx1ZSI6InNoYTI1NjpmMjE4ZmJiMTMyMGQ1YTYwZWU2YWUzMGNjZmM4ZTlhZmIzNTEyYTkyZDIwNDZhYmE2OTAzZTdhN2Y5NjVjZjEyIiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6dHJ1ZSwibmFtZSI6ImJvZHkiLCJzdW0iOiJzaGEyNTY6MDUxYTY1Njc5NDk5YmY5OWE1MTEwZDYwMDI4MWVjNTRjOWU1MTY4ODdiNTkzYmM3MWExZDNlOWYwNmJmOGQ2NCIsInZhbHVlIjoiS2VlcCAzMCBkYXlzIG9mIGxvZ3MsIHRoZW4gZHJvcCB0aGUgcmVzdC4gS2VlcCAzMCBkYXlzIG9mIGxvZ3MsIHRoZW4gZHJvcCB0aGUgcmVzdC4gS2VlcCAzMCBkYXlzIG9mIGxvZ3MsIHRoZW4gZHJvcCB0aGUgcmVzdC4gS2VlcCAzMCBkYXlzIG9mIGxvZ3MsIHRoZW4gZHJvcCB0aGUgcmVzdC4gS2VlcCAzMCBkYXlzIG9mIGxvZ3MsIHRoZW4gZHJvcCB0aGUgcmVzdC4gS2VlcCAzMCBkYXlzIG9mIGxvZ3MsIHRoZW4gZHJvcCB0aGUgcmVzdC4gS2VlcCAzMCBkYXlzIG9mIGxvZ3MsIHRoZW4gZHJvcCB0aGUgcmVzdC4gS2VlcCAzMCBkYXlzIG9mIGxvZ3MsIHRoZW4gZHJvcCB0aGUgcmVzdC4gS2VlcCAzMCBkYXlzIG9mIGxvZ3MsIHRoZW4gZHJvcCB0aGUgcmVzdC4gS2VlcCAzMCBkYXlzIG9mIGxvZ3MsIHRoZW4gZHJvcCB0aGUgcmVzdC4gS2VlcCAzMCBkYXlzIG9mIGxvZ3MsIHRoZW4gZHJvcCB0aGUgcmVzdC4gS2VlcCAzMCBkYXlzIG9mIGxvZ3MsIHRoZW4gZHJvcCB0aGUgcmVzdC4gS2VlcCAzMCBkYXlzIG9mIGxvZ3MsIHRoZW4gZHJvcCB0aGUgcmVzdC4gS2VlcCAzMCBkYXlzIG9mIGxvZ3MsIHRoZW4gZHJvcCB0aGUgcmVzdC4gS2VlcCAzMCBkYXlzIiwidmFsdWVzIjpbXSwid29yZHMiOnRydWV9XSwiaWQiOiJzdGVwLWFwcHJvdmFsOjAxTUEwMDAwMDAwMDAwMDAwMDAwMDAwMjEwIiwia2luZCI6InN0ZXAtYXBwcm92YWwiLCJtYXJrIjoiIiwicHJvamVjdCI6ImV4YW1wbGUtb3BzIiwicXVlc3Rpb24iOnt9LCJzaW5jZSI6IjIwMjYtMTItMjZUMTE6NDY6MDBaIiwidGhpbmciOiIwMU1BMDAwMDAwMDAwMDAwMDAwMDAwMDIxMCIsInRpdGxlIjoiQXBwbHkgdGhlIHJldGVudGlvbiBwb2xpY3kiLCJ2IjoxfQ",
+      "hash": "sha256:b588145a3cad24069decadd6c681e6d9c908c52e15906b4619b1d6676df20189",
+      "reads": {
+        "asker": {
+          "account": "_example_dispatch",
+          "name": "cx/9f",
+          "program": "",
+          "session": ""
+        },
+        "blocks": true,
+        "decisions": [
+          {
+            "also": "",
+            "name": "approve",
+            "over": "the batch's hash",
+            "proof": "passkey",
+            "takes": []
+          }
+        ],
+        "evidence": [
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "plan",
+            "sum": "",
+            "value": "storage",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "depends_on",
+            "sum": "",
+            "value": "",
+            "values": [
+              "01MA0000000000000000000209"
+            ],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "content_hash",
+            "sum": "",
+            "value": "sha256:f218fbb1320d5a60ee6ae30ccfc8e9afb3512a92d2046aba6903e7a7f965cf12",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": true,
+            "name": "body",
+            "sum": "sha256:051a65679499bf99a5110d600281ec54c9e516887b593bc71a1d3e9f06bf8d64",
+            "value": "Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days",
+            "values": [],
+            "words": true
+          }
+        ],
+        "id": "step-approval:01MA0000000000000000000210",
+        "kind": "step-approval",
+        "mark": "",
+        "project": "example-ops",
+        "question": {},
+        "since": "2026-12-26T11:46:00Z",
+        "thing": "01MA0000000000000000000210",
+        "title": "Apply the retention policy",
+        "v": 1
+      }
+    },
+    {
+      "name": "warrant",
+      "bytes": "eyJhc2tlciI6eyJhY2NvdW50IjoiX2V4YW1wbGVfYWdlbnQiLCJuYW1lIjoiY2MvMWEyYiIsInByb2dyYW0iOiIiLCJzZXNzaW9uIjoiMDFNQTAwMDAwMDAwMDAwMDAwMDAwMDAwMDEifSwiYmxvY2tzIjp0cnVlLCJkZWNpc2lvbnMiOlt7ImFsc28iOiJhbiBhdHRhY2hlZCBTU0ggc2lnbmF0dXJlIiwibmFtZSI6InNpZ24iLCJvdmVyIjoidGhlIHdhcnJhbnQncyBoYXNoIiwicHJvb2YiOiJwYXNza2V5IiwidGFrZXMiOltdfSx7ImFsc28iOiIiLCJuYW1lIjoiZGVjbGluZSIsIm92ZXIiOiIiLCJwcm9vZiI6ImhhbmRzIiwidGFrZXMiOltdfV0sImV2aWRlbmNlIjpbeyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoid2FycmFudCIsInN1bSI6IiIsInZhbHVlIjoiYWN0aW9uIiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJjYXRhbG9nIiwic3VtIjoiIiwidmFsdWUiOiJleGFtcGxlLWRlcGxveSIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoiYWN0aW9uIiwic3VtIjoiIiwidmFsdWUiOiJkZXBsb3kiLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6ZmFsc2V9LHsiYWx0ZXJlZCI6ZmFsc2UsImF0IjoiIiwiY3V0IjpmYWxzZSwibmFtZSI6ImV4ZWN1dG9yIiwic3VtIjoiIiwidmFsdWUiOiJleGFtcGxlLWRlcGxveSIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoidGllciIsInN1bSI6IiIsInZhbHVlIjoic2lnbmVkIiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IjIwMjYtMTItMjZUMTI6NTE6MDBaIiwiY3V0IjpmYWxzZSwibmFtZSI6ImV4cGlyZXMiLCJzdW0iOiIiLCJ2YWx1ZSI6IiIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoid2FycmFudF9oYXNoIiwic3VtIjoiIiwidmFsdWUiOiJmNDNlYTE0ZGU0ZGM1Y2VlNGVlODg5NzVhZDdkZWIzOWMxOTVkZjI3MTY0NGI0YjRjYTgxMzRmODgyMDUzNjZhIiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJtaXNzaW9uIiwic3VtIjoiIiwidmFsdWUiOiJzaGlwIHRoZSBmaXgiLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6dHJ1ZX1dLCJpZCI6IndhcnJhbnQtc2lnbmF0dXJlOjAxTUEwMDAwMDAwMDAwMDAwMDAwMDAwMzIxIiwia2luZCI6IndhcnJhbnQtc2lnbmF0dXJlIiwibWFyayI6IiIsInByb2plY3QiOiJleGFtcGxlLW9wcyIsInF1ZXN0aW9uIjp7fSwic2luY2UiOiIyMDI2LTEyLTI2VDExOjUxOjAwWiIsInRoaW5nIjoiMDFNQTAwMDAwMDAwMDAwMDAwMDAwMDAzMjEiLCJ0aXRsZSI6ImRlcGxveSIsInYiOjF9",
+      "hash": "sha256:5d87427b09972507bf77540c40e9933d8dfacfad9bb99733d3df16f104fcc062",
+      "reads": {
+        "asker": {
+          "account": "_example_agent",
+          "name": "cc/1a2b",
+          "program": "",
+          "session": "01MA0000000000000000000001"
+        },
+        "blocks": true,
+        "decisions": [
+          {
+            "also": "an attached SSH signature",
+            "name": "sign",
+            "over": "the warrant's hash",
+            "proof": "passkey",
+            "takes": []
+          },
+          {
+            "also": "",
+            "name": "decline",
+            "over": "",
+            "proof": "hands",
+            "takes": []
+          }
+        ],
+        "evidence": [
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "warrant",
+            "sum": "",
+            "value": "action",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "catalog",
+            "sum": "",
+            "value": "example-deploy",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "action",
+            "sum": "",
+            "value": "deploy",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "executor",
+            "sum": "",
+            "value": "example-deploy",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "tier",
+            "sum": "",
+            "value": "signed",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "2026-12-26T12:51:00Z",
+            "cut": false,
+            "name": "expires",
+            "sum": "",
+            "value": "",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "warrant_hash",
+            "sum": "",
+            "value": "f43ea14de4dc5cee4ee88975ad7deb39c195df271644b4b4ca8134f88205366a",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "mission",
+            "sum": "",
+            "value": "ship the fix",
+            "values": [],
+            "words": true
+          }
+        ],
+        "id": "warrant-signature:01MA0000000000000000000321",
+        "kind": "warrant-signature",
+        "mark": "",
+        "project": "example-ops",
+        "question": {},
+        "since": "2026-12-26T11:51:00Z",
+        "thing": "01MA0000000000000000000321",
+        "title": "deploy",
+        "v": 1
+      }
+    },
+    {
+      "name": "plan",
+      "bytes": "eyJhc2tlciI6eyJhY2NvdW50IjoiIiwibmFtZSI6IiIsInByb2dyYW0iOiIiLCJzZXNzaW9uIjoiIn0sImJsb2NrcyI6dHJ1ZSwiZGVjaXNpb25zIjpbeyJhbHNvIjoiIiwibmFtZSI6ImFwcHJvdmUiLCJvdmVyIjoiIiwicHJvb2YiOiJub25lIiwidGFrZXMiOltdfV0sImV2aWRlbmNlIjpbeyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoicGxhbiIsInN1bSI6IiIsInZhbHVlIjoicmF0ZS1saW1pdHMiLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6ZmFsc2V9LHsiYWx0ZXJlZCI6ZmFsc2UsImF0IjoiIiwiY3V0IjpmYWxzZSwibmFtZSI6Im5vdGUiLCJzdW0iOiIiLCJ2YWx1ZSI6IlBsYW4gcmF0ZS1saW1pdHMiLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6ZmFsc2V9LHsiYWx0ZXJlZCI6ZmFsc2UsImF0IjoiIiwiY3V0IjpmYWxzZSwibmFtZSI6Im9wZW5pbmciLCJzdW0iOiIiLCJ2YWx1ZSI6IkxpbWl0IGVhY2gga2V5IHRvIDYwIHJlcXVlc3RzIGEgbWludXRlLiIsInZhbHVlcyI6W10sIndvcmRzIjp0cnVlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJzdW0iLCJzdW0iOiIiLCJ2YWx1ZSI6IjhiNjM1M2M4YzhjMjEwYzdmMjA2MWY4OGEzODNlMjJmNjZiZjJhYzU2ZjgyNzAwMWE1NGZjNjhkMzJjZGJlODYiLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6ZmFsc2V9XSwiaWQiOiJwbGFuLWFwcHJvdmFsOjAxTUEwMDAwMDAwMDAwMDAwMDAwMDAwMzExIiwia2luZCI6InBsYW4tYXBwcm92YWwiLCJtYXJrIjoiIiwicHJvamVjdCI6ImV4YW1wbGUtb3BzIiwicXVlc3Rpb24iOnt9LCJzaW5jZSI6IjIwMjYtMTItMjZUMTE6MTA6MDBaIiwidGhpbmciOiIwMU1BMDAwMDAwMDAwMDAwMDAwMDAwMDMxMSIsInRpdGxlIjoicGxhbjpyYXRlLWxpbWl0cyIsInYiOjF9",
+      "hash": "sha256:c4b0a15e4055e48d89cba9cdaaaa43926f005ee09abf6e4cd17c283cdb54907d",
+      "reads": {
+        "asker": {
+          "account": "",
+          "name": "",
+          "program": "",
+          "session": ""
+        },
+        "blocks": true,
+        "decisions": [
+          {
+            "also": "",
+            "name": "approve",
+            "over": "",
+            "proof": "none",
+            "takes": []
+          }
+        ],
+        "evidence": [
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "plan",
+            "sum": "",
+            "value": "rate-limits",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "note",
+            "sum": "",
+            "value": "Plan rate-limits",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "opening",
+            "sum": "",
+            "value": "Limit each key to 60 requests a minute.",
+            "values": [],
+            "words": true
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "sum",
+            "sum": "",
+            "value": "8b6353c8c8c210c7f2061f88a383e22f66bf2ac56f827001a54fc68d32cdbe86",
+            "values": [],
+            "words": false
+          }
+        ],
+        "id": "plan-approval:01MA0000000000000000000311",
+        "kind": "plan-approval",
+        "mark": "",
+        "project": "example-ops",
+        "question": {},
+        "since": "2026-12-26T11:10:00Z",
+        "thing": "01MA0000000000000000000311",
+        "title": "plan:rate-limits",
+        "v": 1
+      }
+    },
+    {
+      "name": "claim-lapsed",
+      "bytes": "eyJhc2tlciI6eyJhY2NvdW50IjoiIiwibmFtZSI6ImNjLzFhMmIiLCJwcm9ncmFtIjoiIiwic2Vzc2lvbiI6IjAxTUEwMDAwMDAwMDAwMDAwMDAwMDAwMDAxIn0sImJsb2NrcyI6dHJ1ZSwiZGVjaXNpb25zIjpbeyJhbHNvIjoiIiwibmFtZSI6InJlbGVhc2UiLCJvdmVyIjoiIiwicHJvb2YiOiJub25lIiwidGFrZXMiOltdfV0sImV2aWRlbmNlIjpbeyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoicGxhbiIsInN1bSI6IiIsInZhbHVlIjoic3RvcmFnZSIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIyMDI2LTEyLTI2VDA3OjAwOjAwWiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJjcmVhdGVkIiwic3VtIjoiIiwidmFsdWUiOiIiLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6ZmFsc2V9XSwiaWQiOiJjbGFpbXMtbGFwc2VkOjAxTUEwMDAwMDAwMDAwMDAwMDAwMDAwMjExIiwia2luZCI6ImNsYWltcy1sYXBzZWQiLCJtYXJrIjoiIiwicHJvamVjdCI6ImV4YW1wbGUtb3BzIiwicXVlc3Rpb24iOnt9LCJzaW5jZSI6IjIwMjYtMTItMjZUMTE6NTQ6MDBaIiwidGhpbmciOiIwMU1BMDAwMDAwMDAwMDAwMDAwMDAwMDIxMSIsInRpdGxlIjoiVHVuZSB0aGUgaW5kZXgiLCJ2IjoxfQ",
+      "hash": "sha256:d091b9c13837ba230ab7b9d5f46a0a4ff993384027fe765ddc24e8bb4aa0afa3",
+      "reads": {
+        "asker": {
+          "account": "",
+          "name": "cc/1a2b",
+          "program": "",
+          "session": "01MA0000000000000000000001"
+        },
+        "blocks": true,
+        "decisions": [
+          {
+            "also": "",
+            "name": "release",
+            "over": "",
+            "proof": "none",
+            "takes": []
+          }
+        ],
+        "evidence": [
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "plan",
+            "sum": "",
+            "value": "storage",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "2026-12-26T07:00:00Z",
+            "cut": false,
+            "name": "created",
+            "sum": "",
+            "value": "",
+            "values": [],
+            "words": false
+          }
+        ],
+        "id": "claims-lapsed:01MA0000000000000000000211",
+        "kind": "claims-lapsed",
+        "mark": "",
+        "project": "example-ops",
+        "question": {},
+        "since": "2026-12-26T11:54:00Z",
+        "thing": "01MA0000000000000000000211",
+        "title": "Tune the index",
+        "v": 1
+      }
+    },
+    {
+      "name": "claim-unclaimed",
+      "bytes": "eyJhc2tlciI6eyJhY2NvdW50IjoiIiwibmFtZSI6IiIsInByb2dyYW0iOiIiLCJzZXNzaW9uIjoiIn0sImJsb2NrcyI6dHJ1ZSwiZGVjaXNpb25zIjpbeyJhbHNvIjoiIiwibmFtZSI6InJlbGVhc2UiLCJvdmVyIjoiIiwicHJvb2YiOiJub25lIiwidGFrZXMiOltdfV0sImV2aWRlbmNlIjpbeyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIyMDI2LTEyLTI2VDA1OjIwOjAwWiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJjcmVhdGVkIiwic3VtIjoiIiwidmFsdWUiOiIiLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6ZmFsc2V9XSwiaWQiOiJjbGFpbXMtdW5jbGFpbWVkOjAxTUEwMDAwMDAwMDAwMDAwMDAwMDAwMjEyIiwia2luZCI6ImNsYWltcy11bmNsYWltZWQiLCJtYXJrIjoiIiwicHJvamVjdCI6ImV4YW1wbGUtb3BzIiwicXVlc3Rpb24iOnt9LCJzaW5jZSI6IjIwMjYtMTItMjZUMDU6MjA6MDBaIiwidGhpbmciOiIwMU1BMDAwMDAwMDAwMDAwMDAwMDAwMDIxMiIsInRpdGxlIjoiV3JpdGUgdGhlIHJ1bmJvb2siLCJ2IjoxfQ",
+      "hash": "sha256:4c7b31b4d1ef2c72dac9ff07a061b12f935b853a5a884590b241c68ace6b7c32",
+      "reads": {
+        "asker": {
+          "account": "",
+          "name": "",
+          "program": "",
+          "session": ""
+        },
+        "blocks": true,
+        "decisions": [
+          {
+            "also": "",
+            "name": "release",
+            "over": "",
+            "proof": "none",
+            "takes": []
+          }
+        ],
+        "evidence": [
+          {
+            "altered": false,
+            "at": "2026-12-26T05:20:00Z",
+            "cut": false,
+            "name": "created",
+            "sum": "",
+            "value": "",
+            "values": [],
+            "words": false
+          }
+        ],
+        "id": "claims-unclaimed:01MA0000000000000000000212",
+        "kind": "claims-unclaimed",
+        "mark": "",
+        "project": "example-ops",
+        "question": {},
+        "since": "2026-12-26T05:20:00Z",
+        "thing": "01MA0000000000000000000212",
+        "title": "Write the runbook",
+        "v": 1
+      }
+    },
+    {
+      "name": "conversation-converse",
+      "bytes": "eyJhc2tlciI6eyJhY2NvdW50IjoiIiwibmFtZSI6ImNjLzFhMmIiLCJwcm9ncmFtIjoiIiwic2Vzc2lvbiI6IjAxTUEwMDAwMDAwMDAwMDAwMDAwMDAwMDAxIn0sImJsb2NrcyI6dHJ1ZSwiZGVjaXNpb25zIjpbeyJhbHNvIjoiIiwibmFtZSI6Im9wZW4iLCJvdmVyIjoidGhlIGhhc2ggb2YgdGhlIGNob2ljZXMgbWFkZSIsInByb29mIjoicGFzc2tleSIsInRha2VzIjpbImNvdW50ZXJwYXJ0IiwiZHVyYXRpb24iLCJyZWxlYXNlIl19LHsiYWxzbyI6IiIsIm5hbWUiOiJkZW55Iiwib3ZlciI6IiIsInByb29mIjoiaGFuZHMiLCJ0YWtlcyI6W119XSwiZXZpZGVuY2UiOlt7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJwcm9qZWN0Iiwic3VtIjoiIiwidmFsdWUiOiJleGFtcGxlLWxlZ2FsIiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJyZXF1ZXN0ZXJfaG9tZSIsInN1bSI6IiIsInZhbHVlIjoiZXhhbXBsZS1vcHMiLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6ZmFsc2V9LHsiYWx0ZXJlZCI6ZmFsc2UsImF0IjoiIiwiY3V0IjpmYWxzZSwibmFtZSI6ImR1cmF0aW9uIiwic3VtIjoiIiwidmFsdWUiOiIxaCIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoicmVhY2giLCJzdW0iOiIiLCJ2YWx1ZSI6ImNvbnZlcnNlIiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IjIwMjYtMTItMjZUMTI6MDk6MDBaIiwiY3V0IjpmYWxzZSwibmFtZSI6ImV4cGlyZXMiLCJzdW0iOiIiLCJ2YWx1ZSI6IiIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoicmVhc29uIiwic3VtIjoiIiwidmFsdWUiOiJTZXR0bGUgdGhlIHdvcmRpbmcgdG9nZXRoZXIuIiwidmFsdWVzIjpbXSwid29yZHMiOnRydWV9LHsiYWx0ZXJlZCI6ZmFsc2UsImF0IjoiIiwiY3V0IjpmYWxzZSwibmFtZSI6InN1bSIsInN1bSI6IiIsInZhbHVlIjoic2hhMjU2OjYxNmJjYzkwZWQ1MDk4NjUxYmRiOTFmYTNlZmQ0OTc1NGQzMTA4NGIxMjViN2Y3NmY4MDgyNzJhN2M4MGZjZTMiLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6ZmFsc2V9XSwiaWQiOiJib2FyZC1jb252ZXJzYXRpb246MDFNQTAwMDAwMDAwMDAwMDAwMDAwMDA0MTIiLCJraW5kIjoiYm9hcmQtY29udmVyc2F0aW9uIiwibWFyayI6IiIsInByb2plY3QiOiJleGFtcGxlLWxlZ2FsIiwicXVlc3Rpb24iOnt9LCJzaW5jZSI6IjIwMjYtMTItMjZUMTE6NTk6MDBaIiwidGhpbmciOiIwMU1BMDAwMDAwMDAwMDAwMDAwMDAwMDQxMiIsInRpdGxlIjoiZXhhbXBsZS1sZWdhbCIsInYiOjF9",
+      "hash": "sha256:068008bf355cfa642cb0595c8fea511303e8f7e5274c242a81ac8438c303c245",
+      "reads": {
+        "asker": {
+          "account": "",
+          "name": "cc/1a2b",
+          "program": "",
+          "session": "01MA0000000000000000000001"
+        },
+        "blocks": true,
+        "decisions": [
+          {
+            "also": "",
+            "name": "open",
+            "over": "the hash of the choices made",
+            "proof": "passkey",
+            "takes": [
+              "counterpart",
+              "duration",
+              "release"
+            ]
+          },
+          {
+            "also": "",
+            "name": "deny",
+            "over": "",
+            "proof": "hands",
+            "takes": []
+          }
+        ],
+        "evidence": [
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "project",
+            "sum": "",
+            "value": "example-legal",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "requester_home",
+            "sum": "",
+            "value": "example-ops",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "duration",
+            "sum": "",
+            "value": "1h",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "reach",
+            "sum": "",
+            "value": "converse",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "2026-12-26T12:09:00Z",
+            "cut": false,
+            "name": "expires",
+            "sum": "",
+            "value": "",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "reason",
+            "sum": "",
+            "value": "Settle the wording together.",
+            "values": [],
+            "words": true
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "sum",
+            "sum": "",
+            "value": "sha256:616bcc90ed5098651bdb91fa3efd49754d31084b125b7f76f808272a7c80fce3",
+            "values": [],
+            "words": false
+          }
+        ],
+        "id": "board-conversation:01MA0000000000000000000412",
+        "kind": "board-conversation",
+        "mark": "",
+        "project": "example-legal",
+        "question": {},
+        "since": "2026-12-26T11:59:00Z",
+        "thing": "01MA0000000000000000000412",
+        "title": "example-legal",
+        "v": 1
+      }
+    },
+    {
+      "name": "conversation",
+      "bytes": "eyJhc2tlciI6eyJhY2NvdW50IjoiIiwibmFtZSI6ImNjLzFhMmIiLCJwcm9ncmFtIjoiIiwic2Vzc2lvbiI6IjAxTUEwMDAwMDAwMDAwMDAwMDAwMDAwMDAxIn0sImJsb2NrcyI6dHJ1ZSwiZGVjaXNpb25zIjpbeyJhbHNvIjoiIiwibmFtZSI6Im9wZW4iLCJvdmVyIjoidGhlIGhhc2ggb2YgdGhlIGNob2ljZXMgbWFkZSIsInByb29mIjoicGFzc2tleSIsInRha2VzIjpbImNvdW50ZXJwYXJ0IiwiZHVyYXRpb24iLCJyZWxlYXNlIl19LHsiYWxzbyI6IiIsIm5hbWUiOiJkZW55Iiwib3ZlciI6IiIsInByb29mIjoiaGFuZHMiLCJ0YWtlcyI6W119XSwiZXZpZGVuY2UiOlt7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJwcm9qZWN0Iiwic3VtIjoiIiwidmFsdWUiOiJleGFtcGxlLWZpbmFuY2UiLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6ZmFsc2V9LHsiYWx0ZXJlZCI6ZmFsc2UsImF0IjoiIiwiY3V0IjpmYWxzZSwibmFtZSI6InJlcXVlc3Rlcl9ob21lIiwic3VtIjoiIiwidmFsdWUiOiJleGFtcGxlLW9wcyIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoiZHVyYXRpb24iLCJzdW0iOiIiLCJ2YWx1ZSI6IjJoIiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJzdWdnZXN0ZWQiLCJzdW0iOiIiLCJ2YWx1ZSI6IjAxTUEwMDAwMDAwMDAwMDAwMDAwMDAwMDAyIiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJzdWdnZXN0ZWRfbmFtZSIsInN1bSI6IiIsInZhbHVlIjoiY2MvM2M0ZCIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIyMDI2LTEyLTI2VDEyOjA5OjAwWiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJleHBpcmVzIiwic3VtIjoiIiwidmFsdWUiOiIiLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6ZmFsc2V9LHsiYWx0ZXJlZCI6ZmFsc2UsImF0IjoiIiwiY3V0IjpmYWxzZSwibmFtZSI6InJlYXNvbiIsInN1bSI6IiIsInZhbHVlIjoiQXNrIGZpbmFuY2Ugd2hpY2ggbGVkZ2VyIGlzIGZpbmFsLiIsInZhbHVlcyI6W10sIndvcmRzIjp0cnVlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJzdW0iLCJzdW0iOiIiLCJ2YWx1ZSI6InNoYTI1NjozNmI0YzQ1OTIyMGZlNDA3ZGQwYTFiZWFjMzI0N2U3ZWNkODIwZTUwOWJiZmVmNzNjMDUxYzIwNzVhNTE1NTNhIiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfV0sImlkIjoiYm9hcmQtY29udmVyc2F0aW9uOjAxTUEwMDAwMDAwMDAwMDAwMDAwMDAwNDExIiwia2luZCI6ImJvYXJkLWNvbnZlcnNhdGlvbiIsIm1hcmsiOiIiLCJwcm9qZWN0IjoiZXhhbXBsZS1maW5hbmNlIiwicXVlc3Rpb24iOnt9LCJzaW5jZSI6IjIwMjYtMTItMjZUMTE6NTk6MDBaIiwidGhpbmciOiIwMU1BMDAwMDAwMDAwMDAwMDAwMDAwMDQxMSIsInRpdGxlIjoiZXhhbXBsZS1maW5hbmNlIiwidiI6MX0",
+      "hash": "sha256:f5f23f4dcef874fe04ff6e7bfa274851e4fd60e0dc75d0aa608a61f71be11ba2",
+      "reads": {
+        "asker": {
+          "account": "",
+          "name": "cc/1a2b",
+          "program": "",
+          "session": "01MA0000000000000000000001"
+        },
+        "blocks": true,
+        "decisions": [
+          {
+            "also": "",
+            "name": "open",
+            "over": "the hash of the choices made",
+            "proof": "passkey",
+            "takes": [
+              "counterpart",
+              "duration",
+              "release"
+            ]
+          },
+          {
+            "also": "",
+            "name": "deny",
+            "over": "",
+            "proof": "hands",
+            "takes": []
+          }
+        ],
+        "evidence": [
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "project",
+            "sum": "",
+            "value": "example-finance",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "requester_home",
+            "sum": "",
+            "value": "example-ops",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "duration",
+            "sum": "",
+            "value": "2h",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "suggested",
+            "sum": "",
+            "value": "01MA0000000000000000000002",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "suggested_name",
+            "sum": "",
+            "value": "cc/3c4d",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "2026-12-26T12:09:00Z",
+            "cut": false,
+            "name": "expires",
+            "sum": "",
+            "value": "",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "reason",
+            "sum": "",
+            "value": "Ask finance which ledger is final.",
+            "values": [],
+            "words": true
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "sum",
+            "sum": "",
+            "value": "sha256:36b4c459220fe407dd0a1beac3247e7ecd820e509bbfef73c051c2075a51553a",
+            "values": [],
+            "words": false
+          }
+        ],
+        "id": "board-conversation:01MA0000000000000000000411",
+        "kind": "board-conversation",
+        "mark": "",
+        "project": "example-finance",
+        "question": {},
+        "since": "2026-12-26T11:59:00Z",
+        "thing": "01MA0000000000000000000411",
+        "title": "example-finance",
+        "v": 1
+      }
+    },
+    {
+      "name": "key-device",
+      "bytes": "eyJhc2tlciI6eyJhY2NvdW50IjoiIiwibmFtZSI6IiIsInByb2dyYW0iOiIiLCJzZXNzaW9uIjoiIn0sImJsb2NrcyI6dHJ1ZSwiZGVjaXNpb25zIjpbeyJhbHNvIjoiIiwibmFtZSI6ImFwcHJvdmUiLCJvdmVyIjoiIiwicHJvb2YiOiJwYXNza2V5IiwidGFrZXMiOltdfSx7ImFsc28iOiIiLCJuYW1lIjoiZGVueSIsIm92ZXIiOiIiLCJwcm9vZiI6ImhhbmRzIiwidGFrZXMiOltdfV0sImV2aWRlbmNlIjpbeyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoiZGV2aWNlIiwic3VtIjoiIiwidmFsdWUiOiJrZXkiLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6ZmFsc2V9LHsiYWx0ZXJlZCI6ZmFsc2UsImF0IjoiIiwiY3V0IjpmYWxzZSwibmFtZSI6Im5hbWUiLCJzdW0iOiIiLCJ2YWx1ZSI6ImV4YW1wbGUta2V5LWRldmljZSIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoiZmluZ2VycHJpbnQiLCJzdW0iOiIiLCJ2YWx1ZSI6IlJIQUotOVBFMy1DTVpNLVhIVEIiLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6ZmFsc2V9LHsiYWx0ZXJlZCI6ZmFsc2UsImF0IjoiMjAyNi0xMi0yNlQxMjowODowMFoiLCJjdXQiOmZhbHNlLCJuYW1lIjoiZXhwaXJlcyIsInN1bSI6IiIsInZhbHVlIjoiIiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfV0sImlkIjoiZGV2aWNlLXBhaXJpbmc6MDFNQTAwMDAwMDAwMDAwMDAwMDAwMDA0MjIiLCJraW5kIjoiZGV2aWNlLXBhaXJpbmciLCJtYXJrIjoiIiwicHJvamVjdCI6IiIsInF1ZXN0aW9uIjp7fSwic2luY2UiOiIyMDI2LTEyLTI2VDExOjU4OjAwWiIsInRoaW5nIjoiMDFNQTAwMDAwMDAwMDAwMDAwMDAwMDA0MjIiLCJ0aXRsZSI6ImV4YW1wbGUta2V5LWRldmljZSIsInYiOjF9",
+      "hash": "sha256:01fdc52e4a1a9dddc23327d3bea006a20238b22b36deaecddf81eb9e465b7f5e",
+      "reads": {
+        "asker": {
+          "account": "",
+          "name": "",
+          "program": "",
+          "session": ""
+        },
+        "blocks": true,
+        "decisions": [
+          {
+            "also": "",
+            "name": "approve",
+            "over": "",
+            "proof": "passkey",
+            "takes": []
+          },
+          {
+            "also": "",
+            "name": "deny",
+            "over": "",
+            "proof": "hands",
+            "takes": []
+          }
+        ],
+        "evidence": [
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "device",
+            "sum": "",
+            "value": "key",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "name",
+            "sum": "",
+            "value": "example-key-device",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "fingerprint",
+            "sum": "",
+            "value": "RHAJ-9PE3-CMZM-XHTB",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "2026-12-26T12:08:00Z",
+            "cut": false,
+            "name": "expires",
+            "sum": "",
+            "value": "",
+            "values": [],
+            "words": false
+          }
+        ],
+        "id": "device-pairing:01MA0000000000000000000422",
+        "kind": "device-pairing",
+        "mark": "",
+        "project": "",
+        "question": {},
+        "since": "2026-12-26T11:58:00Z",
+        "thing": "01MA0000000000000000000422",
+        "title": "example-key-device",
+        "v": 1
+      }
+    },
+    {
+      "name": "relay",
+      "bytes": "eyJhc2tlciI6eyJhY2NvdW50IjoiIiwibmFtZSI6IiIsInByb2dyYW0iOiIiLCJzZXNzaW9uIjoiIn0sImJsb2NrcyI6dHJ1ZSwiZGVjaXNpb25zIjpbeyJhbHNvIjoiIiwibmFtZSI6ImFwcHJvdmUiLCJvdmVyIjoiIiwicHJvb2YiOiJwYXNza2V5IiwidGFrZXMiOltdfSx7ImFsc28iOiIiLCJuYW1lIjoiZGVueSIsIm92ZXIiOiIiLCJwcm9vZiI6ImhhbmRzIiwidGFrZXMiOltdfV0sImV2aWRlbmNlIjpbeyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoiZGV2aWNlIiwic3VtIjoiIiwidmFsdWUiOiJyZWxheSIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoibmFtZSIsInN1bSI6IiIsInZhbHVlIjoiZXhhbXBsZS1yZWxheSIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoiZmluZ2VycHJpbnQiLCJzdW0iOiIiLCJ2YWx1ZSI6IjVGOFYtUDMyNC1OMkJXLTYyS1QiLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6ZmFsc2V9LHsiYWx0ZXJlZCI6ZmFsc2UsImF0IjoiMjAyNi0xMi0yNlQxMjowODowMFoiLCJjdXQiOmZhbHNlLCJuYW1lIjoiZXhwaXJlcyIsInN1bSI6IiIsInZhbHVlIjoiIiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfV0sImlkIjoiZGV2aWNlLXBhaXJpbmc6MDFNQTAwMDAwMDAwMDAwMDAwMDAwMDA0MjEiLCJraW5kIjoiZGV2aWNlLXBhaXJpbmciLCJtYXJrIjoiIiwicHJvamVjdCI6IiIsInF1ZXN0aW9uIjp7fSwic2luY2UiOiIyMDI2LTEyLTI2VDExOjU4OjAwWiIsInRoaW5nIjoiMDFNQTAwMDAwMDAwMDAwMDAwMDAwMDA0MjEiLCJ0aXRsZSI6ImV4YW1wbGUtcmVsYXkiLCJ2IjoxfQ",
+      "hash": "sha256:638451aae7e05691657593fe21506d2f5a79a1a3fa76a51de1f4102f8520510e",
+      "reads": {
+        "asker": {
+          "account": "",
+          "name": "",
+          "program": "",
+          "session": ""
+        },
+        "blocks": true,
+        "decisions": [
+          {
+            "also": "",
+            "name": "approve",
+            "over": "",
+            "proof": "passkey",
+            "takes": []
+          },
+          {
+            "also": "",
+            "name": "deny",
+            "over": "",
+            "proof": "hands",
+            "takes": []
+          }
+        ],
+        "evidence": [
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "device",
+            "sum": "",
+            "value": "relay",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "name",
+            "sum": "",
+            "value": "example-relay",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "fingerprint",
+            "sum": "",
+            "value": "5F8V-P324-N2BW-62KT",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "2026-12-26T12:08:00Z",
+            "cut": false,
+            "name": "expires",
+            "sum": "",
+            "value": "",
+            "values": [],
+            "words": false
+          }
+        ],
+        "id": "device-pairing:01MA0000000000000000000421",
+        "kind": "device-pairing",
+        "mark": "",
+        "project": "",
+        "question": {},
+        "since": "2026-12-26T11:58:00Z",
+        "thing": "01MA0000000000000000000421",
+        "title": "example-relay",
+        "v": 1
+      }
+    },
+    {
+      "name": "relay-in-place",
+      "bytes": "eyJhc2tlciI6eyJhY2NvdW50IjoiIiwibmFtZSI6IiIsInByb2dyYW0iOiIiLCJzZXNzaW9uIjoiIn0sImJsb2NrcyI6dHJ1ZSwiZGVjaXNpb25zIjpbeyJhbHNvIjoiIiwibmFtZSI6ImFwcHJvdmUiLCJvdmVyIjoiIiwicHJvb2YiOiJwYXNza2V5IiwidGFrZXMiOltdfSx7ImFsc28iOiIiLCJuYW1lIjoiZGVueSIsIm92ZXIiOiIiLCJwcm9vZiI6ImhhbmRzIiwidGFrZXMiOltdfV0sImV2aWRlbmNlIjpbeyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoiZGV2aWNlIiwic3VtIjoiIiwidmFsdWUiOiJyZWxheSIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoibmFtZSIsInN1bSI6IiIsInZhbHVlIjoiZXhhbXBsZS1yZWxheS1pbi1wbGFjZSIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoiZmluZ2VycHJpbnQiLCJzdW0iOiIiLCJ2YWx1ZSI6Ijc5NDEtQUZRRC1QUERNLVczTkgiLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6ZmFsc2V9LHsiYWx0ZXJlZCI6ZmFsc2UsImF0IjoiIiwiY3V0IjpmYWxzZSwibmFtZSI6ImluX3BsYWNlIiwic3VtIjoiIiwidmFsdWUiOiJ5ZXMiLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6ZmFsc2V9XSwiaWQiOiJkZXZpY2UtcGFpcmluZzowMU1BMDAwMDAwMDAwMDAwMDAwMDAwMDQyMyIsImtpbmQiOiJkZXZpY2UtcGFpcmluZyIsIm1hcmsiOiIiLCJwcm9qZWN0IjoiIiwicXVlc3Rpb24iOnt9LCJzaW5jZSI6IjIwMjYtMTItMjZUMTE6NTg6MDBaIiwidGhpbmciOiIwMU1BMDAwMDAwMDAwMDAwMDAwMDAwMDQyMyIsInRpdGxlIjoiZXhhbXBsZS1yZWxheS1pbi1wbGFjZSIsInYiOjF9",
+      "hash": "sha256:ff9d6cfdd7d328a22042f9a47625252b01a24034f0d604e10db2f51c06f5d9b9",
+      "reads": {
+        "asker": {
+          "account": "",
+          "name": "",
+          "program": "",
+          "session": ""
+        },
+        "blocks": true,
+        "decisions": [
+          {
+            "also": "",
+            "name": "approve",
+            "over": "",
+            "proof": "passkey",
+            "takes": []
+          },
+          {
+            "also": "",
+            "name": "deny",
+            "over": "",
+            "proof": "hands",
+            "takes": []
+          }
+        ],
+        "evidence": [
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "device",
+            "sum": "",
+            "value": "relay",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "name",
+            "sum": "",
+            "value": "example-relay-in-place",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "fingerprint",
+            "sum": "",
+            "value": "7941-AFQD-PPDM-W3NH",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "in_place",
+            "sum": "",
+            "value": "yes",
+            "values": [],
+            "words": false
+          }
+        ],
+        "id": "device-pairing:01MA0000000000000000000423",
+        "kind": "device-pairing",
+        "mark": "",
+        "project": "",
+        "question": {},
+        "since": "2026-12-26T11:58:00Z",
+        "thing": "01MA0000000000000000000423",
+        "title": "example-relay-in-place",
+        "v": 1
+      }
+    },
+    {
+      "name": "mishaps",
+      "bytes": "eyJhc2tlciI6eyJhY2NvdW50IjoiIiwibmFtZSI6IiIsInByb2dyYW0iOiIiLCJzZXNzaW9uIjoiIn0sImJsb2NrcyI6ZmFsc2UsImRlY2lzaW9ucyI6W3siYWxzbyI6IiIsIm5hbWUiOiJtYXJrLXJldmlld2VkIiwib3ZlciI6IiIsInByb29mIjoiaGFuZHMiLCJ0YWtlcyI6W119XSwiZXZpZGVuY2UiOlt7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJjb3VudCIsInN1bSI6IiIsInZhbHVlIjoiMiIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIyMDI2LTEyLTI1VDEyOjAwOjAwWiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJyZXZpZXdlZCIsInN1bSI6IiIsInZhbHVlIjoiIiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfV0sImlkIjoibWlzaGFwczpyZXZpZXciLCJraW5kIjoibWlzaGFwcyIsIm1hcmsiOiIiLCJwcm9qZWN0IjoiIiwicXVlc3Rpb24iOnt9LCJzaW5jZSI6IjIwMjYtMTItMjVUMTI6MDA6MDBaIiwidGhpbmciOiJyZXZpZXciLCJ0aXRsZSI6IiIsInYiOjF9",
+      "hash": "sha256:ceffb5685194991664f3788be07ebfdb9287b812da4d23db199f6fded6c81cab",
+      "reads": {
+        "asker": {
+          "account": "",
+          "name": "",
+          "program": "",
+          "session": ""
+        },
+        "blocks": false,
+        "decisions": [
+          {
+            "also": "",
+            "name": "mark-reviewed",
+            "over": "",
+            "proof": "hands",
+            "takes": []
+          }
+        ],
+        "evidence": [
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "count",
+            "sum": "",
+            "value": "2",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "2026-12-25T12:00:00Z",
+            "cut": false,
+            "name": "reviewed",
+            "sum": "",
+            "value": "",
+            "values": [],
+            "words": false
+          }
+        ],
+        "id": "mishaps:review",
+        "kind": "mishaps",
+        "mark": "",
+        "project": "",
+        "question": {},
+        "since": "2026-12-25T12:00:00Z",
+        "thing": "review",
+        "title": "",
+        "v": 1
+      }
+    },
+    {
+      "name": "proposals",
+      "bytes": "eyJhc2tlciI6eyJhY2NvdW50IjoiIiwibmFtZSI6IiIsInByb2dyYW0iOiIiLCJzZXNzaW9uIjoiIn0sImJsb2NrcyI6ZmFsc2UsImRlY2lzaW9ucyI6W3siYWxzbyI6IiIsIm5hbWUiOiJhcHBseSIsIm92ZXIiOiIiLCJwcm9vZiI6Im5vbmUiLCJ0YWtlcyI6W119LHsiYWxzbyI6IiIsIm5hbWUiOiJkaXNtaXNzIiwib3ZlciI6IiIsInByb29mIjoibm9uZSIsInRha2VzIjpbXX1dLCJldmlkZW5jZSI6W3siYWx0ZXJlZCI6ZmFsc2UsImF0IjoiIiwiY3V0IjpmYWxzZSwibmFtZSI6ImNvdW50Iiwic3VtIjoiIiwidmFsdWUiOiIzIiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfV0sImlkIjoicHJvcG9zYWxzOnJldmlldyIsImtpbmQiOiJwcm9wb3NhbHMiLCJtYXJrIjoiIiwicHJvamVjdCI6IiIsInF1ZXN0aW9uIjp7fSwic2luY2UiOiIiLCJ0aGluZyI6InJldmlldyIsInRpdGxlIjoiIiwidiI6MX0",
+      "hash": "sha256:2874072e113efc09884a83d12a542920a44cc7c76becf5748e2b03701bc5c3af",
+      "reads": {
+        "asker": {
+          "account": "",
+          "name": "",
+          "program": "",
+          "session": ""
+        },
+        "blocks": false,
+        "decisions": [
+          {
+            "also": "",
+            "name": "apply",
+            "over": "",
+            "proof": "none",
+            "takes": []
+          },
+          {
+            "also": "",
+            "name": "dismiss",
+            "over": "",
+            "proof": "none",
+            "takes": []
+          }
+        ],
+        "evidence": [
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "count",
+            "sum": "",
+            "value": "3",
+            "values": [],
+            "words": false
+          }
+        ],
+        "id": "proposals:review",
+        "kind": "proposals",
+        "mark": "",
+        "project": "",
+        "question": {},
+        "since": "",
+        "thing": "review",
+        "title": "",
+        "v": 1
+      }
+    },
+    {
+      "name": "access-grant-without-peer-auth",
+      "bytes": "eyJhc2tlciI6eyJhY2NvdW50IjoiIiwibmFtZSI6ImNjLzVlNmYiLCJwcm9ncmFtIjoiL29wdC9jbGF1ZGUvdmVyc2lvbnMvMi4xLjMxOSIsInNlc3Npb24iOiIwMU1BMDAwMDAwMDAwMDAwMDAwMDAwMDAwMyJ9LCJibG9ja3MiOnRydWUsImRlY2lzaW9ucyI6W3siYWxzbyI6IiIsIm5hbWUiOiJhcHByb3ZlIiwib3ZlciI6IiIsInByb29mIjoibm9uZSIsInRha2VzIjpbImR1cmF0aW9uIiwiYWNjZXNzIl19LHsiYWxzbyI6IiIsIm5hbWUiOiJkZW55Iiwib3ZlciI6IiIsInByb29mIjoiaGFuZHMiLCJ0YWtlcyI6W119XSwiZXZpZGVuY2UiOlt7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJyZXF1ZXN0Iiwic3VtIjoiIiwidmFsdWUiOiJncmFudCIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoicHJvamVjdCIsInN1bSI6IiIsInZhbHVlIjoiZXhhbXBsZS1maW5hbmNlIiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJmcm9tX3Byb2plY3QiLCJzdW0iOiIiLCJ2YWx1ZSI6ImV4YW1wbGUtbGVnYWwiLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6ZmFsc2V9LHsiYWx0ZXJlZCI6ZmFsc2UsImF0IjoiIiwiY3V0IjpmYWxzZSwibmFtZSI6ImFjY2VzcyIsInN1bSI6IiIsInZhbHVlIjoid3JpdGUiLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6ZmFsc2V9LHsiYWx0ZXJlZCI6ZmFsc2UsImF0IjoiIiwiY3V0IjpmYWxzZSwibmFtZSI6ImxlYXNlIiwic3VtIjoiIiwidmFsdWUiOiI4aDBtMHMiLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6ZmFsc2V9LHsiYWx0ZXJlZCI6ZmFsc2UsImF0IjoiIiwiY3V0IjpmYWxzZSwibmFtZSI6InJlcG8iLCJzdW0iOiIiLCJ2YWx1ZSI6ImxlZ2FsIiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJtb2RlbCIsInN1bSI6IiIsInZhbHVlIjoiZXhhbXBsZS1tb2RlbCIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIyMDI2LTEyLTI2VDEyOjEyOjAwWiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJleHBpcmVzIiwic3VtIjoiIiwidmFsdWUiOiIiLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6ZmFsc2V9LHsiYWx0ZXJlZCI6ZmFsc2UsImF0IjoiIiwiY3V0IjpmYWxzZSwibmFtZSI6InJlYXNvbiIsInN1bSI6IiIsInZhbHVlIjoiQ29weSB0aGUgY29udHJhY3QgbnVtYmVycyBpbnRvIHRoZSBsZWRnZXIuIiwidmFsdWVzIjpbXSwid29yZHMiOnRydWV9LHsiYWx0ZXJlZCI6ZmFsc2UsImF0IjoiIiwiY3V0IjpmYWxzZSwibmFtZSI6InN1bSIsInN1bSI6IiIsInZhbHVlIjoic2hhMjU2OjI4NGY4NjY4NzVmNjExNjRhYWFiMmE2YTQ0NWM3ZWFiYmUyYTg0NWExYWFmZDY5ZWI1ODBmNjgwMmI0OWZlYzciLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6ZmFsc2V9XSwiaWQiOiJhY2Nlc3M6MDFNQTAwMDAwMDAwMDAwMDAwMDAwMDAxMDQiLCJraW5kIjoiYWNjZXNzIiwibWFyayI6IiIsInByb2plY3QiOiJleGFtcGxlLWZpbmFuY2UiLCJxdWVzdGlvbiI6e30sInNpbmNlIjoiMjAyNi0xMi0yNlQxMTo1NzowMFoiLCJ0aGluZyI6IjAxTUEwMDAwMDAwMDAwMDAwMDAwMDAwMTA0IiwidGl0bGUiOiJleGFtcGxlLWZpbmFuY2UiLCJ2IjoxfQ",
+      "hash": "sha256:0b42e3794fe39d8ea11aab3023db70a25d9bdd6695fa5c10e80711bc92075af2",
+      "reads": {
+        "asker": {
+          "account": "",
+          "name": "cc/5e6f",
+          "program": "/opt/claude/versions/2.1.319",
+          "session": "01MA0000000000000000000003"
+        },
+        "blocks": true,
+        "decisions": [
+          {
+            "also": "",
+            "name": "approve",
+            "over": "",
+            "proof": "none",
+            "takes": [
+              "duration",
+              "access"
+            ]
+          },
+          {
+            "also": "",
+            "name": "deny",
+            "over": "",
+            "proof": "hands",
+            "takes": []
+          }
+        ],
+        "evidence": [
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "request",
+            "sum": "",
+            "value": "grant",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "project",
+            "sum": "",
+            "value": "example-finance",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "from_project",
+            "sum": "",
+            "value": "example-legal",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "access",
+            "sum": "",
+            "value": "write",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "lease",
+            "sum": "",
+            "value": "8h0m0s",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "repo",
+            "sum": "",
+            "value": "legal",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "model",
+            "sum": "",
+            "value": "example-model",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "2026-12-26T12:12:00Z",
+            "cut": false,
+            "name": "expires",
+            "sum": "",
+            "value": "",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "reason",
+            "sum": "",
+            "value": "Copy the contract numbers into the ledger.",
+            "values": [],
+            "words": true
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "sum",
+            "sum": "",
+            "value": "sha256:284f866875f61164aaab2a6a445c7eabbe2a845a1aafd69eb580f6802b49fec7",
+            "values": [],
+            "words": false
+          }
+        ],
+        "id": "access:01MA0000000000000000000104",
+        "kind": "access",
+        "mark": "",
+        "project": "example-finance",
+        "question": {},
+        "since": "2026-12-26T11:57:00Z",
+        "thing": "01MA0000000000000000000104",
+        "title": "example-finance",
+        "v": 1
+      }
+    },
+    {
+      "name": "access-grant-read-only-without-peer-auth",
+      "bytes": "eyJhc2tlciI6eyJhY2NvdW50IjoiIiwibmFtZSI6ImNjLzFhMmIiLCJwcm9ncmFtIjoiL29wdC9jbGF1ZGUvdmVyc2lvbnMvMi4xLjMxOSIsInNlc3Npb24iOiIwMU1BMDAwMDAwMDAwMDAwMDAwMDAwMDAwMSJ9LCJibG9ja3MiOnRydWUsImRlY2lzaW9ucyI6W3siYWxzbyI6IiIsIm5hbWUiOiJhcHByb3ZlIiwib3ZlciI6IiIsInByb29mIjoibm9uZSIsInRha2VzIjpbImR1cmF0aW9uIiwiYWNjZXNzIl19LHsiYWxzbyI6IiIsIm5hbWUiOiJkZW55Iiwib3ZlciI6IiIsInByb29mIjoiaGFuZHMiLCJ0YWtlcyI6W119XSwiZXZpZGVuY2UiOlt7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJyZXF1ZXN0Iiwic3VtIjoiIiwidmFsdWUiOiJncmFudCIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoicHJvamVjdCIsInN1bSI6IiIsInZhbHVlIjoiZXhhbXBsZS1sZWdhbCIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoiZnJvbV9wcm9qZWN0Iiwic3VtIjoiIiwidmFsdWUiOiJleGFtcGxlLW9wcyIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoiYWNjZXNzIiwic3VtIjoiIiwidmFsdWUiOiJyZWFkIiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJsZWFzZSIsInN1bSI6IiIsInZhbHVlIjoiOGgwbTBzIiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJtb2RlbCIsInN1bSI6IiIsInZhbHVlIjoiZXhhbXBsZS1tb2RlbCIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIyMDI2LTEyLTI2VDEyOjEzOjAwWiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJleHBpcmVzIiwic3VtIjoiIiwidmFsdWUiOiIiLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6ZmFsc2V9LHsiYWx0ZXJlZCI6ZmFsc2UsImF0IjoiIiwiY3V0IjpmYWxzZSwibmFtZSI6InJlYXNvbiIsInN1bSI6IiIsInZhbHVlIjoiUmVhZCB0aGUgcmV0ZW50aW9uIHJ1bGVzLiIsInZhbHVlcyI6W10sIndvcmRzIjp0cnVlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJzdW0iLCJzdW0iOiIiLCJ2YWx1ZSI6InNoYTI1NjoxMGRlODI5NzRjZjA4NDdjNzEyNWI5MDUxOGRhZGE3NzM3YjIzZGJhYzQ2YzEwOThmNjJjMTdjZTYwZGQxYjY4IiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfV0sImlkIjoiYWNjZXNzOjAxTUEwMDAwMDAwMDAwMDAwMDAwMDAwMTA1Iiwia2luZCI6ImFjY2VzcyIsIm1hcmsiOiIiLCJwcm9qZWN0IjoiZXhhbXBsZS1sZWdhbCIsInF1ZXN0aW9uIjp7fSwic2luY2UiOiIyMDI2LTEyLTI2VDExOjU4OjAwWiIsInRoaW5nIjoiMDFNQTAwMDAwMDAwMDAwMDAwMDAwMDAxMDUiLCJ0aXRsZSI6ImV4YW1wbGUtbGVnYWwiLCJ2IjoxfQ",
+      "hash": "sha256:1dfc0b078d6e846df6bffa4ea3f61f8d0b1dfc15d8e6a847a9cc1630a2f73c8d",
+      "reads": {
+        "asker": {
+          "account": "",
+          "name": "cc/1a2b",
+          "program": "/opt/claude/versions/2.1.319",
+          "session": "01MA0000000000000000000001"
+        },
+        "blocks": true,
+        "decisions": [
+          {
+            "also": "",
+            "name": "approve",
+            "over": "",
+            "proof": "none",
+            "takes": [
+              "duration",
+              "access"
+            ]
+          },
+          {
+            "also": "",
+            "name": "deny",
+            "over": "",
+            "proof": "hands",
+            "takes": []
+          }
+        ],
+        "evidence": [
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "request",
+            "sum": "",
+            "value": "grant",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "project",
+            "sum": "",
+            "value": "example-legal",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "from_project",
+            "sum": "",
+            "value": "example-ops",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "access",
+            "sum": "",
+            "value": "read",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "lease",
+            "sum": "",
+            "value": "8h0m0s",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "model",
+            "sum": "",
+            "value": "example-model",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "2026-12-26T12:13:00Z",
+            "cut": false,
+            "name": "expires",
+            "sum": "",
+            "value": "",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "reason",
+            "sum": "",
+            "value": "Read the retention rules.",
+            "values": [],
+            "words": true
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "sum",
+            "sum": "",
+            "value": "sha256:10de82974cf0847c7125b90518dada7737b23dbac46c1098f62c17ce60dd1b68",
+            "values": [],
+            "words": false
+          }
+        ],
+        "id": "access:01MA0000000000000000000105",
+        "kind": "access",
+        "mark": "",
+        "project": "example-legal",
+        "question": {},
+        "since": "2026-12-26T11:58:00Z",
+        "thing": "01MA0000000000000000000105",
+        "title": "example-legal",
+        "v": 1
+      }
+    },
+    {
+      "name": "access-move-without-peer-auth",
+      "bytes": "eyJhc2tlciI6eyJhY2NvdW50IjoiIiwibmFtZSI6ImNjLzFhMmIiLCJwcm9ncmFtIjoiL29wdC9jbGF1ZGUvdmVyc2lvbnMvMi4xLjMxOSIsInNlc3Npb24iOiIwMU1BMDAwMDAwMDAwMDAwMDAwMDAwMDAwMSJ9LCJibG9ja3MiOnRydWUsImRlY2lzaW9ucyI6W3siYWxzbyI6IiIsIm5hbWUiOiJhcHByb3ZlIiwib3ZlciI6IiIsInByb29mIjoibm9uZSIsInRha2VzIjpbImR1cmF0aW9uIiwiYWNjZXNzIl19LHsiYWxzbyI6IiIsIm5hbWUiOiJkZW55Iiwib3ZlciI6IiIsInByb29mIjoiaGFuZHMiLCJ0YWtlcyI6W119XSwiZXZpZGVuY2UiOlt7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJyZXF1ZXN0Iiwic3VtIjoiIiwidmFsdWUiOiJtb3ZlIiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJwcm9qZWN0Iiwic3VtIjoiIiwidmFsdWUiOiJleGFtcGxlLXZhdWx0IiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJsZWFzZSIsInN1bSI6IiIsInZhbHVlIjoiOGgwbTBzIiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJtb2RlbCIsInN1bSI6IiIsInZhbHVlIjoiZXhhbXBsZS1tb2RlbCIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIyMDI2LTEyLTI2VDEyOjEzOjAwWiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJleHBpcmVzIiwic3VtIjoiIiwidmFsdWUiOiIiLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6ZmFsc2V9LHsiYWx0ZXJlZCI6ZmFsc2UsImF0IjoiIiwiY3V0IjpmYWxzZSwibmFtZSI6InJlYXNvbiIsInN1bSI6IiIsInZhbHVlIjoiV29yayBvbiB0aGUga2V5IGNlcmVtb255IGZyb20gaGVyZSBvbi4iLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6dHJ1ZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoic3VtIiwic3VtIjoiIiwidmFsdWUiOiJzaGEyNTY6NjFmYjQyMjdhYWY5NzYyNTkyMGZmMTMzYTU2OTg4NGQxZDE0OTAzZGM3Mzk4OWI2NWM2ZWY1YmVlOTBiYzBjOSIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX1dLCJpZCI6ImFjY2VzczowMU1BMDAwMDAwMDAwMDAwMDAwMDAwMDEwNiIsImtpbmQiOiJhY2Nlc3MiLCJtYXJrIjoiIiwicHJvamVjdCI6ImV4YW1wbGUtdmF1bHQiLCJxdWVzdGlvbiI6e30sInNpbmNlIjoiMjAyNi0xMi0yNlQxMTo1ODowMFoiLCJ0aGluZyI6IjAxTUEwMDAwMDAwMDAwMDAwMDAwMDAwMTA2IiwidGl0bGUiOiJleGFtcGxlLXZhdWx0IiwidiI6MX0",
+      "hash": "sha256:76a887ae5aac882183beaa4b9f7f69a8a41c733ccf49ddf7a25cff42af7824f1",
+      "reads": {
+        "asker": {
+          "account": "",
+          "name": "cc/1a2b",
+          "program": "/opt/claude/versions/2.1.319",
+          "session": "01MA0000000000000000000001"
+        },
+        "blocks": true,
+        "decisions": [
+          {
+            "also": "",
+            "name": "approve",
+            "over": "",
+            "proof": "none",
+            "takes": [
+              "duration",
+              "access"
+            ]
+          },
+          {
+            "also": "",
+            "name": "deny",
+            "over": "",
+            "proof": "hands",
+            "takes": []
+          }
+        ],
+        "evidence": [
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "request",
+            "sum": "",
+            "value": "move",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "project",
+            "sum": "",
+            "value": "example-vault",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "lease",
+            "sum": "",
+            "value": "8h0m0s",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "model",
+            "sum": "",
+            "value": "example-model",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "2026-12-26T12:13:00Z",
+            "cut": false,
+            "name": "expires",
+            "sum": "",
+            "value": "",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "reason",
+            "sum": "",
+            "value": "Work on the key ceremony from here on.",
+            "values": [],
+            "words": true
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "sum",
+            "sum": "",
+            "value": "sha256:61fb4227aaf97625920ff133a569884d1d14903dc73989b65c6ef5bee90bc0c9",
+            "values": [],
+            "words": false
+          }
+        ],
+        "id": "access:01MA0000000000000000000106",
+        "kind": "access",
+        "mark": "",
+        "project": "example-vault",
+        "question": {},
+        "since": "2026-12-26T11:58:00Z",
+        "thing": "01MA0000000000000000000106",
+        "title": "example-vault",
+        "v": 1
+      }
+    },
+    {
+      "name": "access-tab-without-peer-auth",
+      "bytes": "eyJhc2tlciI6eyJhY2NvdW50IjoiX2V4YW1wbGVfYWdlbnQiLCJuYW1lIjoiY2MvMWEyYiIsInByb2dyYW0iOiIvb3B0L2NsYXVkZS92ZXJzaW9ucy8yLjEuMzE5Iiwic2Vzc2lvbiI6IjAxTUEwMDAwMDAwMDAwMDAwMDAwMDAwMDAxIn0sImJsb2NrcyI6dHJ1ZSwiZGVjaXNpb25zIjpbeyJhbHNvIjoiIiwibmFtZSI6ImFwcHJvdmUiLCJvdmVyIjoiIiwicHJvb2YiOiJub25lIiwidGFrZXMiOlsiZHVyYXRpb24iLCJhY2Nlc3MiXX0seyJhbHNvIjoiIiwibmFtZSI6ImRlbnkiLCJvdmVyIjoiIiwicHJvb2YiOiJoYW5kcyIsInRha2VzIjpbXX1dLCJldmlkZW5jZSI6W3siYWx0ZXJlZCI6ZmFsc2UsImF0IjoiIiwiY3V0IjpmYWxzZSwibmFtZSI6InJlcXVlc3QiLCJzdW0iOiIiLCJ2YWx1ZSI6ImdyYW50IiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJwcm9qZWN0Iiwic3VtIjoiIiwidmFsdWUiOiJleGFtcGxlLWxlZ2FsIiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJmcm9tX3Byb2plY3QiLCJzdW0iOiIiLCJ2YWx1ZSI6ImV4YW1wbGUtb3BzIiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJhY2Nlc3MiLCJzdW0iOiIiLCJ2YWx1ZSI6IndyaXRlIiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJsZWFzZSIsInN1bSI6IiIsInZhbHVlIjoiOGgwbTBzIiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJyZXBvIiwic3VtIjoiIiwidmFsdWUiOiJvcHMiLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6ZmFsc2V9LHsiYWx0ZXJlZCI6ZmFsc2UsImF0IjoiIiwiY3V0IjpmYWxzZSwibmFtZSI6Im1vZGVsIiwic3VtIjoiIiwidmFsdWUiOiJleGFtcGxlLW1vZGVsIiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IjIwMjYtMTItMjZUMTI6MTQ6MDBaIiwiY3V0IjpmYWxzZSwibmFtZSI6ImV4cGlyZXMiLCJzdW0iOiIiLCJ2YWx1ZSI6IiIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX0seyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoicmVhc29uIiwic3VtIjoiIiwidmFsdWUiOiJGaWxlIHRoZSBhdWRpdCdzIG9wZW4gcG9pbnRzLiIsInZhbHVlcyI6W10sIndvcmRzIjp0cnVlfSx7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJzdW0iLCJzdW0iOiIiLCJ2YWx1ZSI6InNoYTI1NjozZmYwNWEzMmMwYzEwOTJkOTQ5ZTRjNDhkM2ZhMWZhMmFiMjdiMDZhODE5NjcyZGMyZTM3OTc2OTk1OGY0MDkxIiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfV0sImlkIjoiYWNjZXNzOjAxTUEwMDAwMDAwMDAwMDAwMDAwMDAwMTA3Iiwia2luZCI6ImFjY2VzcyIsIm1hcmsiOiIiLCJwcm9qZWN0IjoiZXhhbXBsZS1sZWdhbCIsInF1ZXN0aW9uIjp7fSwic2luY2UiOiIyMDI2LTEyLTI2VDExOjU5OjAwWiIsInRoaW5nIjoiMDFNQTAwMDAwMDAwMDAwMDAwMDAwMDAxMDciLCJ0aXRsZSI6ImV4YW1wbGUtbGVnYWwiLCJ2IjoxfQ",
+      "hash": "sha256:4d80b0ff0f510da1cacee509d4d98ae07a0cd63e733b985e63b840ceca9ab50a",
+      "reads": {
+        "asker": {
+          "account": "_example_agent",
+          "name": "cc/1a2b",
+          "program": "/opt/claude/versions/2.1.319",
+          "session": "01MA0000000000000000000001"
+        },
+        "blocks": true,
+        "decisions": [
+          {
+            "also": "",
+            "name": "approve",
+            "over": "",
+            "proof": "none",
+            "takes": [
+              "duration",
+              "access"
+            ]
+          },
+          {
+            "also": "",
+            "name": "deny",
+            "over": "",
+            "proof": "hands",
+            "takes": []
+          }
+        ],
+        "evidence": [
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "request",
+            "sum": "",
+            "value": "grant",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "project",
+            "sum": "",
+            "value": "example-legal",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "from_project",
+            "sum": "",
+            "value": "example-ops",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "access",
+            "sum": "",
+            "value": "write",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "lease",
+            "sum": "",
+            "value": "8h0m0s",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "repo",
+            "sum": "",
+            "value": "ops",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "model",
+            "sum": "",
+            "value": "example-model",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "2026-12-26T12:14:00Z",
+            "cut": false,
+            "name": "expires",
+            "sum": "",
+            "value": "",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "reason",
+            "sum": "",
+            "value": "File the audit's open points.",
+            "values": [],
+            "words": true
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "sum",
+            "sum": "",
+            "value": "sha256:3ff05a32c0c1092d949e4c48d3fa1fa2ab27b06a819672dc2e379769958f4091",
+            "values": [],
+            "words": false
+          }
+        ],
+        "id": "access:01MA0000000000000000000107",
+        "kind": "access",
+        "mark": "",
+        "project": "example-legal",
+        "question": {},
+        "since": "2026-12-26T11:59:00Z",
+        "thing": "01MA0000000000000000000107",
+        "title": "example-legal",
+        "v": 1
+      }
+    },
+    {
+      "name": "step-approval-without-peer-auth",
+      "bytes": "eyJhc2tlciI6eyJhY2NvdW50IjoiX2V4YW1wbGVfZGlzcGF0Y2giLCJuYW1lIjoiY3gvOWYiLCJwcm9ncmFtIjoiIiwic2Vzc2lvbiI6IiJ9LCJibG9ja3MiOnRydWUsImRlY2lzaW9ucyI6W3siYWxzbyI6IiIsIm5hbWUiOiJhcHByb3ZlIiwib3ZlciI6InRoZSB0YXNrJ3MgY29udGVudCBoYXNoIiwicHJvb2YiOiJoYW5kcyIsInRha2VzIjpbImNvbmZpcm0iXX1dLCJldmlkZW5jZSI6W3siYWx0ZXJlZCI6ZmFsc2UsImF0IjoiIiwiY3V0IjpmYWxzZSwibmFtZSI6InBsYW4iLCJzdW0iOiIiLCJ2YWx1ZSI6InN0b3JhZ2UiLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6ZmFsc2V9LHsiYWx0ZXJlZCI6ZmFsc2UsImF0IjoiIiwiY3V0IjpmYWxzZSwibmFtZSI6ImNvbnRlbnRfaGFzaCIsInN1bSI6IiIsInZhbHVlIjoic2hhMjU2OmQxMGVkZGE1NmUzOTkyNWIyNDA3Njc4ZWY2MmNiNWZiMWRiY2Q3NjgxZjgyMDFiMTNmNjUzNjYyNzVkMmNkZTAiLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6ZmFsc2V9LHsiYWx0ZXJlZCI6ZmFsc2UsImF0IjoiIiwiY3V0IjpmYWxzZSwibmFtZSI6ImJvZHkiLCJzdW0iOiIiLCJ2YWx1ZSI6IktlZXAgMzAgZGF5cy4iLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6dHJ1ZX1dLCJpZCI6InN0ZXAtYXBwcm92YWw6MDFNQTAwMDAwMDAwMDAwMDAwMDAwMDAyMDkiLCJraW5kIjoic3RlcC1hcHByb3ZhbCIsIm1hcmsiOiIiLCJwcm9qZWN0IjoiZXhhbXBsZS1vcHMiLCJxdWVzdGlvbiI6e30sInNpbmNlIjoiMjAyNi0xMi0yNlQxMTo0NTowMFoiLCJ0aGluZyI6IjAxTUEwMDAwMDAwMDAwMDAwMDAwMDAwMjA5IiwidGl0bGUiOiJBZGQgYSByZXRlbnRpb24gcG9saWN5IiwidiI6MX0",
+      "hash": "sha256:342e1c7e44d8357c5125dde4de1b1dc3fa62bad49dc9a6afdc34cd2c58020585",
+      "reads": {
+        "asker": {
+          "account": "_example_dispatch",
+          "name": "cx/9f",
+          "program": "",
+          "session": ""
+        },
+        "blocks": true,
+        "decisions": [
+          {
+            "also": "",
+            "name": "approve",
+            "over": "the task's content hash",
+            "proof": "hands",
+            "takes": [
+              "confirm"
+            ]
+          }
+        ],
+        "evidence": [
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "plan",
+            "sum": "",
+            "value": "storage",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "content_hash",
+            "sum": "",
+            "value": "sha256:d10edda56e39925b2407678ef62cb5fb1dbcd7681f8201b13f65366275d2cde0",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "body",
+            "sum": "",
+            "value": "Keep 30 days.",
+            "values": [],
+            "words": true
+          }
+        ],
+        "id": "step-approval:01MA0000000000000000000209",
+        "kind": "step-approval",
+        "mark": "",
+        "project": "example-ops",
+        "question": {},
+        "since": "2026-12-26T11:45:00Z",
+        "thing": "01MA0000000000000000000209",
+        "title": "Add a retention policy",
+        "v": 1
+      }
+    },
+    {
+      "name": "step-approval-long-body-without-peer-auth",
+      "bytes": "eyJhc2tlciI6eyJhY2NvdW50IjoiX2V4YW1wbGVfZGlzcGF0Y2giLCJuYW1lIjoiY3gvOWYiLCJwcm9ncmFtIjoiIiwic2Vzc2lvbiI6IiJ9LCJibG9ja3MiOnRydWUsImRlY2lzaW9ucyI6W3siYWxzbyI6IiIsIm5hbWUiOiJhcHByb3ZlIiwib3ZlciI6InRoZSB0YXNrJ3MgY29udGVudCBoYXNoIiwicHJvb2YiOiJoYW5kcyIsInRha2VzIjpbImNvbmZpcm0iXX1dLCJldmlkZW5jZSI6W3siYWx0ZXJlZCI6ZmFsc2UsImF0IjoiIiwiY3V0IjpmYWxzZSwibmFtZSI6InBsYW4iLCJzdW0iOiIiLCJ2YWx1ZSI6InN0b3JhZ2UiLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6ZmFsc2V9LHsiYWx0ZXJlZCI6ZmFsc2UsImF0IjoiIiwiY3V0IjpmYWxzZSwibmFtZSI6ImRlcGVuZHNfb24iLCJzdW0iOiIiLCJ2YWx1ZSI6IiIsInZhbHVlcyI6WyIwMU1BMDAwMDAwMDAwMDAwMDAwMDAwMDIwOSJdLCJ3b3JkcyI6ZmFsc2V9LHsiYWx0ZXJlZCI6ZmFsc2UsImF0IjoiIiwiY3V0IjpmYWxzZSwibmFtZSI6ImNvbnRlbnRfaGFzaCIsInN1bSI6IiIsInZhbHVlIjoic2hhMjU2OmYyMThmYmIxMzIwZDVhNjBlZTZhZTMwY2NmYzhlOWFmYjM1MTJhOTJkMjA0NmFiYTY5MDNlN2E3Zjk2NWNmMTIiLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6ZmFsc2V9LHsiYWx0ZXJlZCI6ZmFsc2UsImF0IjoiIiwiY3V0Ijp0cnVlLCJuYW1lIjoiYm9keSIsInN1bSI6InNoYTI1NjowNTFhNjU2Nzk0OTliZjk5YTUxMTBkNjAwMjgxZWM1NGM5ZTUxNjg4N2I1OTNiYzcxYTFkM2U5ZjA2YmY4ZDY0IiwidmFsdWUiOiJLZWVwIDMwIGRheXMgb2YgbG9ncywgdGhlbiBkcm9wIHRoZSByZXN0LiBLZWVwIDMwIGRheXMgb2YgbG9ncywgdGhlbiBkcm9wIHRoZSByZXN0LiBLZWVwIDMwIGRheXMgb2YgbG9ncywgdGhlbiBkcm9wIHRoZSByZXN0LiBLZWVwIDMwIGRheXMgb2YgbG9ncywgdGhlbiBkcm9wIHRoZSByZXN0LiBLZWVwIDMwIGRheXMgb2YgbG9ncywgdGhlbiBkcm9wIHRoZSByZXN0LiBLZWVwIDMwIGRheXMgb2YgbG9ncywgdGhlbiBkcm9wIHRoZSByZXN0LiBLZWVwIDMwIGRheXMgb2YgbG9ncywgdGhlbiBkcm9wIHRoZSByZXN0LiBLZWVwIDMwIGRheXMgb2YgbG9ncywgdGhlbiBkcm9wIHRoZSByZXN0LiBLZWVwIDMwIGRheXMgb2YgbG9ncywgdGhlbiBkcm9wIHRoZSByZXN0LiBLZWVwIDMwIGRheXMgb2YgbG9ncywgdGhlbiBkcm9wIHRoZSByZXN0LiBLZWVwIDMwIGRheXMgb2YgbG9ncywgdGhlbiBkcm9wIHRoZSByZXN0LiBLZWVwIDMwIGRheXMgb2YgbG9ncywgdGhlbiBkcm9wIHRoZSByZXN0LiBLZWVwIDMwIGRheXMgb2YgbG9ncywgdGhlbiBkcm9wIHRoZSByZXN0LiBLZWVwIDMwIGRheXMgb2YgbG9ncywgdGhlbiBkcm9wIHRoZSByZXN0LiBLZWVwIDMwIGRheXMiLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6dHJ1ZX1dLCJpZCI6InN0ZXAtYXBwcm92YWw6MDFNQTAwMDAwMDAwMDAwMDAwMDAwMDAyMTAiLCJraW5kIjoic3RlcC1hcHByb3ZhbCIsIm1hcmsiOiIiLCJwcm9qZWN0IjoiZXhhbXBsZS1vcHMiLCJxdWVzdGlvbiI6e30sInNpbmNlIjoiMjAyNi0xMi0yNlQxMTo0NjowMFoiLCJ0aGluZyI6IjAxTUEwMDAwMDAwMDAwMDAwMDAwMDAwMjEwIiwidGl0bGUiOiJBcHBseSB0aGUgcmV0ZW50aW9uIHBvbGljeSIsInYiOjF9",
+      "hash": "sha256:ca81fa812ed51e07fd7301549577e11bcbb2efc74dbeae19bbd534fe930a6674",
+      "reads": {
+        "asker": {
+          "account": "_example_dispatch",
+          "name": "cx/9f",
+          "program": "",
+          "session": ""
+        },
+        "blocks": true,
+        "decisions": [
+          {
+            "also": "",
+            "name": "approve",
+            "over": "the task's content hash",
+            "proof": "hands",
+            "takes": [
+              "confirm"
+            ]
+          }
+        ],
+        "evidence": [
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "plan",
+            "sum": "",
+            "value": "storage",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "depends_on",
+            "sum": "",
+            "value": "",
+            "values": [
+              "01MA0000000000000000000209"
+            ],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "content_hash",
+            "sum": "",
+            "value": "sha256:f218fbb1320d5a60ee6ae30ccfc8e9afb3512a92d2046aba6903e7a7f965cf12",
+            "values": [],
+            "words": false
+          },
+          {
+            "altered": false,
+            "at": "",
+            "cut": true,
+            "name": "body",
+            "sum": "sha256:051a65679499bf99a5110d600281ec54c9e516887b593bc71a1d3e9f06bf8d64",
+            "value": "Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days",
+            "values": [],
+            "words": true
+          }
+        ],
+        "id": "step-approval:01MA0000000000000000000210",
+        "kind": "step-approval",
+        "mark": "",
+        "project": "example-ops",
+        "question": {},
+        "since": "2026-12-26T11:46:00Z",
+        "thing": "01MA0000000000000000000210",
+        "title": "Apply the retention policy",
+        "v": 1
+      }
+    },
+    {
+      "name": "proposals-without-peer-auth",
+      "bytes": "eyJhc2tlciI6eyJhY2NvdW50IjoiIiwibmFtZSI6IiIsInByb2dyYW0iOiIiLCJzZXNzaW9uIjoiIn0sImJsb2NrcyI6ZmFsc2UsImRlY2lzaW9ucyI6W3siYWxzbyI6IiIsIm5hbWUiOiJhcHBseSIsIm92ZXIiOiIiLCJwcm9vZiI6ImhhbmRzIiwidGFrZXMiOltdfSx7ImFsc28iOiIiLCJuYW1lIjoiZGlzbWlzcyIsIm92ZXIiOiIiLCJwcm9vZiI6ImhhbmRzIiwidGFrZXMiOltdfV0sImV2aWRlbmNlIjpbeyJhbHRlcmVkIjpmYWxzZSwiYXQiOiIiLCJjdXQiOmZhbHNlLCJuYW1lIjoiY291bnQiLCJzdW0iOiIiLCJ2YWx1ZSI6IjMiLCJ2YWx1ZXMiOltdLCJ3b3JkcyI6ZmFsc2V9XSwiaWQiOiJwcm9wb3NhbHM6cmV2aWV3Iiwia2luZCI6InByb3Bvc2FscyIsIm1hcmsiOiIiLCJwcm9qZWN0IjoiIiwicXVlc3Rpb24iOnt9LCJzaW5jZSI6IiIsInRoaW5nIjoicmV2aWV3IiwidGl0bGUiOiIiLCJ2IjoxfQ",
+      "hash": "sha256:81258f43ab1f64fe5a59ad2f7a38a0fc069eee490b3b1263a5b5fc45680c3410",
+      "reads": {
+        "asker": {
+          "account": "",
+          "name": "",
+          "program": "",
+          "session": ""
+        },
+        "blocks": false,
+        "decisions": [
+          {
+            "also": "",
+            "name": "apply",
+            "over": "",
+            "proof": "hands",
+            "takes": []
+          },
+          {
+            "also": "",
+            "name": "dismiss",
+            "over": "",
+            "proof": "hands",
+            "takes": []
+          }
+        ],
+        "evidence": [
+          {
+            "altered": false,
+            "at": "",
+            "cut": false,
+            "name": "count",
+            "sum": "",
+            "value": "3",
+            "values": [],
+            "words": false
+          }
+        ],
+        "id": "proposals:review",
+        "kind": "proposals",
+        "mark": "",
+        "project": "",
+        "question": {},
+        "since": "",
+        "thing": "review",
+        "title": "",
+        "v": 1
+      }
+    }
+  ]
+}

@@ -1,0 +1,88 @@
+{
+  "about": "The digests a phone computes besides a hash of bytes: a sum over members, and an approval batch's hash.",
+  "sums": [
+    {
+      "name": "one-member",
+      "members": [
+        "Never deploy on a Friday."
+      ],
+      "hash": "sha256:03276637fed59728cc30e7847a42dac6355919a311ba5dc93d95c309142efff4"
+    },
+    {
+      "name": "two-members",
+      "members": [
+        "ab",
+        "c"
+      ],
+      "hash": "sha256:430fb1b4ac43316eca81fab27a1930ab8eff8fef6a1dc7903dce44bbc2790dc5"
+    },
+    {
+      "name": "two-members-split-elsewhere",
+      "members": [
+        "a",
+        "bc"
+      ],
+      "hash": "sha256:5310a58788781ab25d5ad7c3f85035824b4eb7bdfa394e0ac2186271472b5492"
+    },
+    {
+      "name": "empty-members",
+      "members": [
+        "",
+        ""
+      ],
+      "hash": "sha256:390feabc786e369e55b904251d643b52b52b691c60eb74a498ef7c6df993bf12"
+    },
+    {
+      "name": "length-is-in-bytes",
+      "members": [
+        "quote \" backslash \\ slash / <b>&\t\n\u0001\u001f\u007f \u00e9 e\u0301 \u20ac \ud83d\ude00 \u2028\u202eedispu\u202c."
+      ],
+      "hash": "sha256:4dcfb7e3dfed059d4ebee299258887e8aff90481af672e61302414d1a3c3c076"
+    },
+    {
+      "name": "a-whole-text-behind-an-item's-sum",
+      "members": [
+        "Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. Keep 30 days of logs, then drop the rest. \nThe last line is past what the item shows."
+      ],
+      "hash": "sha256:051a65679499bf99a5110d600281ec54c9e516887b593bc71a1d3e9f06bf8d64"
+    },
+    {
+      "name": "entries",
+      "members": [
+        "01MA0000000000000000000331",
+        "sha256:d2bdabdaa3bc8a2979bc3b1c2d6aca78d8f4d5c4e77de334a206df204645980d",
+        "01MA0000000000000000000332",
+        "sha256:7eb5a238b70c8837cae43724d0c1f3dd2a58062e92292503e093d166a5ffae72"
+      ],
+      "hash": "sha256:6460f3898c9cf4a9ac19f8034dc12a22f3c6f6ba25ebb817ae571f161b23d249"
+    }
+  ],
+  "batches": [
+    {
+      "name": "step-approval",
+      "items": [
+        {
+          "id": "01MA0000000000000000000209",
+          "hash": "sha256:d10edda56e39925b2407678ef62cb5fb1dbcd7681f8201b13f65366275d2cde0"
+        }
+      ],
+      "bytes": "{\"tasks\":[{\"hash\":\"sha256:d10edda56e39925b2407678ef62cb5fb1dbcd7681f8201b13f65366275d2cde0\",\"id\":\"01MA0000000000000000000209\"}],\"v\":1}",
+      "hash": "sha256:94e9fa71d43f41279ac3d0b3b458f77ed05d151c2bdd8ea8daa1da4d9d027449"
+    },
+    {
+      "name": "step-approval and step-approval-long-body",
+      "items": [
+        {
+          "id": "01MA0000000000000000000209",
+          "hash": "sha256:d10edda56e39925b2407678ef62cb5fb1dbcd7681f8201b13f65366275d2cde0"
+        },
+        {
+          "id": "01MA0000000000000000000210",
+          "hash": "sha256:f218fbb1320d5a60ee6ae30ccfc8e9afb3512a92d2046aba6903e7a7f965cf12"
+        }
+      ],
+      "bytes": "{\"tasks\":[{\"hash\":\"sha256:d10edda56e39925b2407678ef62cb5fb1dbcd7681f8201b13f65366275d2cde0\",\"id\":\"01MA0000000000000000000209\"},{\"hash\":\"sha256:f218fbb1320d5a60ee6ae30ccfc8e9afb3512a92d2046aba6903e7a7f965cf12\",\"id\":\"01MA0000000000000000000210\"}],\"v\":1}",
+      "hash": "sha256:9913ccbb92b83f959eb2201b2d93bb9902aa57e28086c301906ea9b8e1afa3c6"
+    }
+  ]
+}

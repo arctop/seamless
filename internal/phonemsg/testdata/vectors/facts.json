@@ -1,0 +1,345 @@
+{
+  "about": "An access request's facts, one of every kind of request: bytes is what a phone is handed beside the item, hash the facts member of bind.",
+  "cases": [
+    {
+      "name": "access-lock",
+      "item": "access-lock",
+      "bytes": "eyJhY2Nlc3MiOiJyZWFkLXdyaXRlIiwiYWNjZXNzX2Nob2ljZXMiOltdLCJhY2NvdW50IjoiIiwiYWdlbnQiOiJDbGF1ZGUgQ29kZSAyLjEuMzE5IiwiYXNrZWRfYWNjZXNzIjoiIiwiY2FycnkiOnt9LCJjd2QiOiIvd29yay9vcHMiLCJkaWdlc3QiOiJlYTgyMjJjNTIzYzYxOTlhYzViNmY2NTE1NmI4ZDU2NjI3OWIzMDE5MTM1M2MyYjkwZDE0NjRiOGJmMmFlYzk2IiwiZXhwaXJlc19hdCI6IjIwMjYtMTItMjZUMTI6MTA6MDAuMDAwMDAwMDAwWiIsImZyb20iOiIiLCJpZCI6IjAxTUEwMDAwMDAwMDAwMDAwMDAwMDAwMTAxIiwiaXNvbGF0aW9uIjoiY29uZmlkZW50aWFsIiwia2luZCI6InJlcXVlc3QiLCJsb2NrZWQiOiJubyIsIm1vZGVsIjoiZXhhbXBsZS1tb2RlbCIsInBpZCI6IjQyNDIiLCJwcm9ncmFtIjoiL29wdC9jbGF1ZGUvdmVyc2lvbnMvMi4xLjMxOSIsInByb2plY3QiOiJleGFtcGxlLWZpbmFuY2UiLCJyZWFkX3dyaXRlIjoiIiwicmVhc29uIjoiSSBuZWVkIHRoZSBpbnZvaWNlcyB0byByZWNvbmNpbGUgdGhlIE1hcmNoIGxlZGdlci4iLCJyZXBvIjoib3BzIiwicmVxdWVzdGVkX2F0IjoiMjAyNi0xMi0yNlQxMTo1NTowMC4wMDAwMDAwMDBaIiwic2Vzc2lvbiI6ImNjLzFhMmIiLCJzZXNzaW9uX2lkIjoiMDFNQTAwMDAwMDAwMDAwMDAwMDAwMDAwMDEiLCJzaG9ydF9pZCI6IlItMDEwMSIsInVpZCI6IjUwMSIsInYiOiIxIiwid2FybmluZ3MiOlt7ImNvZGUiOiJvdGhlcl9wZW5kaW5nIiwidGV4dCI6InRoZSBzYW1lIGFnZW50IGlzIGFsc28gYXNraW5nIGZvciBleGFtcGxlLWxlZ2FsIn0seyJjb2RlIjoiY3dkX291dHNpZGVfcmVwbyIsInRleHQiOiJ0aGUgc2Vzc2lvbiB3b3JrcyBvdXRzaWRlIGV4YW1wbGUtZmluYW5jZSdzIHJlcG9zaXRvcnkifV19",
+      "hash": "sha256:ac20db1d7ea6fe91ce849180159336955090098c27f35444f79c798a5d1fe216",
+      "reads": {
+        "access": "read-write",
+        "access_choices": [],
+        "account": "",
+        "agent": "Claude Code 2.1.319",
+        "asked_access": "",
+        "carry": {},
+        "cwd": "/work/ops",
+        "digest": "ea8222c523c6199ac5b6f65156b8d566279b30191353c2b90d1464b8bf2aec96",
+        "expires_at": "2026-12-26T12:10:00.000000000Z",
+        "from": "",
+        "id": "01MA0000000000000000000101",
+        "isolation": "confidential",
+        "kind": "request",
+        "locked": "no",
+        "model": "example-model",
+        "pid": "4242",
+        "program": "/opt/claude/versions/2.1.319",
+        "project": "example-finance",
+        "read_write": "",
+        "reason": "I need the invoices to reconcile the March ledger.",
+        "repo": "ops",
+        "requested_at": "2026-12-26T11:55:00.000000000Z",
+        "session": "cc/1a2b",
+        "session_id": "01MA0000000000000000000001",
+        "short_id": "R-0101",
+        "uid": "501",
+        "v": "1",
+        "warnings": [
+          {
+            "code": "other_pending",
+            "text": "the same agent is also asking for example-legal"
+          },
+          {
+            "code": "cwd_outside_repo",
+            "text": "the session works outside example-finance's repository"
+          }
+        ]
+      }
+    },
+    {
+      "name": "access-refresh",
+      "item": "access-refresh",
+      "bytes": "eyJhY2Nlc3MiOiJyZWFkLXdyaXRlIiwiYWNjZXNzX2Nob2ljZXMiOltdLCJhY2NvdW50IjoiIiwiYWdlbnQiOiJDbGF1ZGUgQ29kZSAyLjEuMzE5IiwiYXNrZWRfYWNjZXNzIjoiIiwiY2FycnkiOnt9LCJjd2QiOiIvd29yay9vcHMiLCJkaWdlc3QiOiI1MmMxMjdlYzEwMDBlZjA4MmYzNWYwZTU5YmE2NWE4Y2Y4NzRmNGUyY2M0MWM5Zjg3Njc3NjAyYTA4MzdkYTE0IiwiZXhwaXJlc19hdCI6IjIwMjYtMTItMjZUMTI6MTE6MDAuMDAwMDAwMDAwWiIsImZyb20iOiIiLCJpZCI6IjAxTUEwMDAwMDAwMDAwMDAwMDAwMDAwMTAyIiwiaXNvbGF0aW9uIjoiY29uZmlkZW50aWFsIiwia2luZCI6InJlZnJlc2giLCJsb2NrZWQiOiJubyIsIm1vZGVsIjoiZXhhbXBsZS1tb2RlbCIsInBpZCI6IjQyNDIiLCJwcm9ncmFtIjoiL29wdC9jbGF1ZGUvdmVyc2lvbnMvMi4xLjMxOSIsInByb2plY3QiOiJleGFtcGxlLWxlZ2FsIiwicmVhZF93cml0ZSI6IiIsInJlYXNvbiI6IiIsInJlcG8iOiJvcHMiLCJyZXF1ZXN0ZWRfYXQiOiIyMDI2LTEyLTI2VDExOjU2OjAwLjAwMDAwMDAwMFoiLCJzZXNzaW9uIjoiY2MvMWEyYiIsInNlc3Npb25faWQiOiIwMU1BMDAwMDAwMDAwMDAwMDAwMDAwMDAwMSIsInNob3J0X2lkIjoiUi0wMTAyIiwidWlkIjoiNTAxIiwidiI6IjEiLCJ3YXJuaW5ncyI6W3siY29kZSI6Im90aGVyX3BlbmRpbmciLCJ0ZXh0IjoidGhlIHNhbWUgYWdlbnQgaXMgYWxzbyBhc2tpbmcgZm9yIGV4YW1wbGUtZmluYW5jZSJ9LHsiY29kZSI6ImN3ZF9vdXRzaWRlX3JlcG8iLCJ0ZXh0IjoidGhlIHNlc3Npb24gd29ya3Mgb3V0c2lkZSBleGFtcGxlLWxlZ2FsJ3MgcmVwb3NpdG9yeSJ9LHsiY29kZSI6InJlZnJlc2giLCJ0ZXh0IjoidGhpcyBzZXNzaW9uIGFscmVhZHkgaG9sZHMgYSBsZWFzZSBvbiB0aGUgcHJvamVjdDsgYXBwcm92aW5nIHJlcGxhY2VzIGl0In1dfQ",
+      "hash": "sha256:89cca6c06cb8a8b4601c432ff13c25eb6512885aa3a59f2f9db0b3992b06b711",
+      "reads": {
+        "access": "read-write",
+        "access_choices": [],
+        "account": "",
+        "agent": "Claude Code 2.1.319",
+        "asked_access": "",
+        "carry": {},
+        "cwd": "/work/ops",
+        "digest": "52c127ec1000ef082f35f0e59ba65a8cf874f4e2cc41c9f87677602a0837da14",
+        "expires_at": "2026-12-26T12:11:00.000000000Z",
+        "from": "",
+        "id": "01MA0000000000000000000102",
+        "isolation": "confidential",
+        "kind": "refresh",
+        "locked": "no",
+        "model": "example-model",
+        "pid": "4242",
+        "program": "/opt/claude/versions/2.1.319",
+        "project": "example-legal",
+        "read_write": "",
+        "reason": "",
+        "repo": "ops",
+        "requested_at": "2026-12-26T11:56:00.000000000Z",
+        "session": "cc/1a2b",
+        "session_id": "01MA0000000000000000000001",
+        "short_id": "R-0102",
+        "uid": "501",
+        "v": "1",
+        "warnings": [
+          {
+            "code": "other_pending",
+            "text": "the same agent is also asking for example-finance"
+          },
+          {
+            "code": "cwd_outside_repo",
+            "text": "the session works outside example-legal's repository"
+          },
+          {
+            "code": "refresh",
+            "text": "this session already holds a lease on the project; approving replaces it"
+          }
+        ]
+      }
+    },
+    {
+      "name": "access-lock-awkward-text",
+      "item": "access-lock-awkward-text",
+      "bytes": "eyJhY2Nlc3MiOiJyZWFkLXdyaXRlIiwiYWNjZXNzX2Nob2ljZXMiOltdLCJhY2NvdW50IjoiIiwiYWdlbnQiOiIiLCJhc2tlZF9hY2Nlc3MiOiIiLCJjYXJyeSI6e30sImN3ZCI6IiIsImRpZ2VzdCI6IjkyZWVlYTIwY2Y0YTdlMzU2MDgzYmFiMjhjZjlhZWJiNTIzODFmNDE1Y2IwNzAyNDY0MzAzNzI4ZTJjOGFiYWQiLCJleHBpcmVzX2F0IjoiMjAyNi0xMi0yNlQxMjoxMjowMC4wMDAwMDAwMDBaIiwiZnJvbSI6IiIsImlkIjoiMDFNQTAwMDAwMDAwMDAwMDAwMDAwMDAxMDMiLCJpc29sYXRpb24iOiJjb25maWRlbnRpYWwiLCJraW5kIjoicmVxdWVzdCIsImxvY2tlZCI6Im5vIiwibW9kZWwiOiIiLCJwaWQiOiI0MzQzIiwicHJvZ3JhbSI6Ii91c3IvbG9jYWwvYmluL2V4YW1wbGUtdG9vbCIsInByb2plY3QiOiJleGFtcGxlLWZpbmFuY2UiLCJyZWFkX3dyaXRlIjoiIiwicmVhc29uIjoicXVvdGUgXCIgYmFja3NsYXNoIFxcIHNsYXNoIC8gPGI-Jlx0XG5cdTAwMDFcdTAwMWZ_IMOpIGXMgSDigqwg8J-YgCDigKjigK5lZGlzcHXigKwuIiwicmVwbyI6IiIsInJlcXVlc3RlZF9hdCI6IjIwMjYtMTItMjZUMTE6NTc6MDAuMDAwMDAwMDAwWiIsInNlc3Npb24iOiIiLCJzZXNzaW9uX2lkIjoiIiwic2hvcnRfaWQiOiJSLTAxMDMiLCJ1aWQiOiI1MDEiLCJ2IjoiMSIsIndhcm5pbmdzIjpbeyJjb2RlIjoibm9fc2Vzc2lvbiIsInRleHQiOiJubyBzZXNzaW9uIG5hbWVkIHRoaXMgYWdlbnQ7IGl0cyBjd2QgYW5kIG1vZGVsIGFyZSB1bmtub3duIn1dfQ",
+      "hash": "sha256:ae0ee2f71536921e6d5f37356185df3a4dfeda73ad463a7476addef12e06edc6",
+      "reads": {
+        "access": "read-write",
+        "access_choices": [],
+        "account": "",
+        "agent": "",
+        "asked_access": "",
+        "carry": {},
+        "cwd": "",
+        "digest": "92eeea20cf4a7e356083bab28cf9aebb52381f415cb0702464303728e2c8abad",
+        "expires_at": "2026-12-26T12:12:00.000000000Z",
+        "from": "",
+        "id": "01MA0000000000000000000103",
+        "isolation": "confidential",
+        "kind": "request",
+        "locked": "no",
+        "model": "",
+        "pid": "4343",
+        "program": "/usr/local/bin/example-tool",
+        "project": "example-finance",
+        "read_write": "",
+        "reason": "quote \" backslash \\ slash / <b>&\t\n\u0001\u001f\u007f \u00e9 e\u0301 \u20ac \ud83d\ude00 \u2028\u202eedispu\u202c.",
+        "repo": "",
+        "requested_at": "2026-12-26T11:57:00.000000000Z",
+        "session": "",
+        "session_id": "",
+        "short_id": "R-0103",
+        "uid": "501",
+        "v": "1",
+        "warnings": [
+          {
+            "code": "no_session",
+            "text": "no session named this agent; its cwd and model are unknown"
+          }
+        ]
+      }
+    },
+    {
+      "name": "access-grant",
+      "item": "access-grant",
+      "bytes": "eyJhY2Nlc3MiOiJyZWFkLW9ubHkiLCJhY2Nlc3NfY2hvaWNlcyI6WyJyZWFkLW9ubHkiLCJyZWFkLXdyaXRlIl0sImFjY291bnQiOiIiLCJhZ2VudCI6IkNsYXVkZSBDb2RlIDIuMS4zMTkiLCJhc2tlZF9hY2Nlc3MiOiJyZWFkLXdyaXRlIiwiY2FycnkiOnsiaG9sZHMiOlsiZXhhbXBsZS1maW5hbmNlIiwiZXhhbXBsZS1sZWdhbCJdLCJob21lIjoiZXhhbXBsZS1sZWdhbCIsIndyaXRlX3RvIjpbImV4YW1wbGUtbGVnYWwiXX0sImN3ZCI6Ii93b3JrL2xlZ2FsIiwiZGlnZXN0IjoiYWNkZGQwMzQzMjljYjE4NzE2YmJhNTE4ZWFiODRkMmZhYjg2Y2UwZDhlYTY5ODRjODgyOGRmYTRiYjQwM2FhYiIsImV4cGlyZXNfYXQiOiIyMDI2LTEyLTI2VDEyOjEyOjAwLjAwMDAwMDAwMFoiLCJmcm9tIjoiZXhhbXBsZS1sZWdhbCIsImlkIjoiMDFNQTAwMDAwMDAwMDAwMDAwMDAwMDAxMDQiLCJpc29sYXRpb24iOiJjb25maWRlbnRpYWwiLCJraW5kIjoiZ3JhbnQiLCJsb2NrZWQiOiJ5ZXMiLCJtb2RlbCI6ImV4YW1wbGUtbW9kZWwiLCJwaWQiOiI0NDQ0IiwicHJvZ3JhbSI6Ii9vcHQvY2xhdWRlL3ZlcnNpb25zLzIuMS4zMTkiLCJwcm9qZWN0IjoiZXhhbXBsZS1maW5hbmNlIiwicmVhZF93cml0ZSI6ImNvbnRlbnQgZnJvbSBleGFtcGxlLWZpbmFuY2UgbWF5IGJlIGNvcGllZCBpbnRvIGV4YW1wbGUtbGVnYWwsIGFuZCBpdCBtYXkgY2hhbmdlIGV4YW1wbGUtZmluYW5jZSdzIHRhc2tzLCBtZW1vcmllcyBhbmQgbm90ZXM7IGNvbnRlbnQgZnJvbSBleGFtcGxlLWxlZ2FsIG1heSBiZSBjb3BpZWQgaW50byBleGFtcGxlLWZpbmFuY2UiLCJyZWFzb24iOiJDb3B5IHRoZSBjb250cmFjdCBudW1iZXJzIGludG8gdGhlIGxlZGdlci4iLCJyZXBvIjoibGVnYWwiLCJyZXF1ZXN0ZWRfYXQiOiIyMDI2LTEyLTI2VDExOjU3OjAwLjAwMDAwMDAwMFoiLCJzZXNzaW9uIjoiY2MvNWU2ZiIsInNlc3Npb25faWQiOiIwMU1BMDAwMDAwMDAwMDAwMDAwMDAwMDAwMyIsInNob3J0X2lkIjoiUi0wMTA0IiwidWlkIjoiNTAxIiwidiI6IjEiLCJ3YXJuaW5ncyI6W3siY29kZSI6ImNvcHlfaW50byIsInRleHQiOiJjb250ZW50IGZyb20gZXhhbXBsZS1maW5hbmNlIG1heSBiZSBjb3BpZWQgaW50byBleGFtcGxlLWxlZ2FsIn0seyJjb2RlIjoic2Vzc2lvbl90YWludGVkIiwidGV4dCI6InRoZSBzZXNzaW9uIHJlYWQgdGV4dCBmcm9tIG91dHNpZGUgKGEgd2ViIHBhZ2UsIGEgZmlsZSBpdCB3YXMgaGFuZGVkKTogaXRzIHJlYXNvbiBtYXkgbm90IGJlIGl0cyBvd24ifSx7ImNvZGUiOiJjd2Rfb3V0c2lkZV9yZXBvIiwidGV4dCI6InRoZSBzZXNzaW9uIHdvcmtzIG91dHNpZGUgZXhhbXBsZS1sZWdhbCdzIHJlcG9zaXRvcnkifV19",
+      "hash": "sha256:e12817642eb9abbeb5bacd2f515beb030634bf854a6b02133820a844ca3862aa",
+      "reads": {
+        "access": "read-only",
+        "access_choices": [
+          "read-only",
+          "read-write"
+        ],
+        "account": "",
+        "agent": "Claude Code 2.1.319",
+        "asked_access": "read-write",
+        "carry": {
+          "holds": [
+            "example-finance",
+            "example-legal"
+          ],
+          "home": "example-legal",
+          "write_to": [
+            "example-legal"
+          ]
+        },
+        "cwd": "/work/legal",
+        "digest": "acddd034329cb18716bba518eab84d2fab86ce0d8ea6984c8828dfa4bb403aab",
+        "expires_at": "2026-12-26T12:12:00.000000000Z",
+        "from": "example-legal",
+        "id": "01MA0000000000000000000104",
+        "isolation": "confidential",
+        "kind": "grant",
+        "locked": "yes",
+        "model": "example-model",
+        "pid": "4444",
+        "program": "/opt/claude/versions/2.1.319",
+        "project": "example-finance",
+        "read_write": "content from example-finance may be copied into example-legal, and it may change example-finance's tasks, memories and notes; content from example-legal may be copied into example-finance",
+        "reason": "Copy the contract numbers into the ledger.",
+        "repo": "legal",
+        "requested_at": "2026-12-26T11:57:00.000000000Z",
+        "session": "cc/5e6f",
+        "session_id": "01MA0000000000000000000003",
+        "short_id": "R-0104",
+        "uid": "501",
+        "v": "1",
+        "warnings": [
+          {
+            "code": "copy_into",
+            "text": "content from example-finance may be copied into example-legal"
+          },
+          {
+            "code": "session_tainted",
+            "text": "the session read text from outside (a web page, a file it was handed): its reason may not be its own"
+          },
+          {
+            "code": "cwd_outside_repo",
+            "text": "the session works outside example-legal's repository"
+          }
+        ]
+      }
+    },
+    {
+      "name": "access-grant-read-only",
+      "item": "access-grant-read-only",
+      "bytes": "eyJhY2Nlc3MiOiJyZWFkLW9ubHkiLCJhY2Nlc3NfY2hvaWNlcyI6W10sImFjY291bnQiOiIiLCJhZ2VudCI6IkNsYXVkZSBDb2RlIDIuMS4zMTkiLCJhc2tlZF9hY2Nlc3MiOiIiLCJjYXJyeSI6e30sImN3ZCI6IiIsImRpZ2VzdCI6ImViMTZmNzY5MGY5ZTBhNTg4YmE3MDc0NDBmN2UyZDUwZDNiMWM3OTI5NDA4N2M5ZDczYzRjODhlMmYyZjI3ZGIiLCJleHBpcmVzX2F0IjoiMjAyNi0xMi0yNlQxMjoxMzowMC4wMDAwMDAwMDBaIiwiZnJvbSI6ImV4YW1wbGUtb3BzIiwiaWQiOiIwMU1BMDAwMDAwMDAwMDAwMDAwMDAwMDEwNSIsImlzb2xhdGlvbiI6ImNvbmZpZGVudGlhbCIsImtpbmQiOiJncmFudCIsImxvY2tlZCI6InllcyIsIm1vZGVsIjoiZXhhbXBsZS1tb2RlbCIsInBpZCI6IjQ1NDUiLCJwcm9ncmFtIjoiL29wdC9jbGF1ZGUvdmVyc2lvbnMvMi4xLjMxOSIsInByb2plY3QiOiJleGFtcGxlLWxlZ2FsIiwicmVhZF93cml0ZSI6IiIsInJlYXNvbiI6IlJlYWQgdGhlIHJldGVudGlvbiBydWxlcy4iLCJyZXBvIjoiIiwicmVxdWVzdGVkX2F0IjoiMjAyNi0xMi0yNlQxMTo1ODowMC4wMDAwMDAwMDBaIiwic2Vzc2lvbiI6ImNjLzFhMmIiLCJzZXNzaW9uX2lkIjoiMDFNQTAwMDAwMDAwMDAwMDAwMDAwMDAwMDEiLCJzaG9ydF9pZCI6IlItMDEwNSIsInVpZCI6IjUwMSIsInYiOiIxIiwid2FybmluZ3MiOlt7ImNvZGUiOiJjb3B5X2ludG8iLCJ0ZXh0IjoiY29udGVudCBmcm9tIGV4YW1wbGUtbGVnYWwgbWF5IGJlIGNvcGllZCBpbnRvIGV4YW1wbGUtb3BzJ3MgbWVtb3JpZXMifV19",
+      "hash": "sha256:ab5605ab216ad01362d97217b4ae74710c9cbd4d4fe4e40009469222bbbcd52c",
+      "reads": {
+        "access": "read-only",
+        "access_choices": [],
+        "account": "",
+        "agent": "Claude Code 2.1.319",
+        "asked_access": "",
+        "carry": {},
+        "cwd": "",
+        "digest": "eb16f7690f9e0a588ba707440f7e2d50d3b1c79294087c9d73c4c88e2f2f27db",
+        "expires_at": "2026-12-26T12:13:00.000000000Z",
+        "from": "example-ops",
+        "id": "01MA0000000000000000000105",
+        "isolation": "confidential",
+        "kind": "grant",
+        "locked": "yes",
+        "model": "example-model",
+        "pid": "4545",
+        "program": "/opt/claude/versions/2.1.319",
+        "project": "example-legal",
+        "read_write": "",
+        "reason": "Read the retention rules.",
+        "repo": "",
+        "requested_at": "2026-12-26T11:58:00.000000000Z",
+        "session": "cc/1a2b",
+        "session_id": "01MA0000000000000000000001",
+        "short_id": "R-0105",
+        "uid": "501",
+        "v": "1",
+        "warnings": [
+          {
+            "code": "copy_into",
+            "text": "content from example-legal may be copied into example-ops's memories"
+          }
+        ]
+      }
+    },
+    {
+      "name": "access-move",
+      "item": "access-move",
+      "bytes": "eyJhY2Nlc3MiOiJyZWFkLXdyaXRlIiwiYWNjZXNzX2Nob2ljZXMiOltdLCJhY2NvdW50IjoiIiwiYWdlbnQiOiJDbGF1ZGUgQ29kZSAyLjEuMzE5IiwiYXNrZWRfYWNjZXNzIjoiIiwiY2FycnkiOnsiaG9sZHMiOlsiZXhhbXBsZS1sZWdhbCIsImV4YW1wbGUtdmF1bHQiXSwiaG9tZSI6IiIsIndyaXRlX3RvIjpbImV4YW1wbGUtdmF1bHQiXX0sImN3ZCI6IiIsImRpZ2VzdCI6ImZmMTljNTAzOWVkN2RkN2E0MDUxZWYyMzdjNDcwZjI4YjNjYjVlZjFhYTcwZDBkMzlmMTkxMjQ4YzJhNmRmNmYiLCJleHBpcmVzX2F0IjoiMjAyNi0xMi0yNlQxMjoxMzowMC4wMDAwMDAwMDBaIiwiZnJvbSI6IiIsImlkIjoiMDFNQTAwMDAwMDAwMDAwMDAwMDAwMDAxMDYiLCJpc29sYXRpb24iOiJzZWFsZWQiLCJraW5kIjoibW92ZSIsImxvY2tlZCI6Im5vIiwibW9kZWwiOiJleGFtcGxlLW1vZGVsIiwicGlkIjoiNDY0NiIsInByb2dyYW0iOiIvb3B0L2NsYXVkZS92ZXJzaW9ucy8yLjEuMzE5IiwicHJvamVjdCI6ImV4YW1wbGUtdmF1bHQiLCJyZWFkX3dyaXRlIjoiIiwicmVhc29uIjoiV29yayBvbiB0aGUga2V5IGNlcmVtb255IGZyb20gaGVyZSBvbi4iLCJyZXBvIjoiIiwicmVxdWVzdGVkX2F0IjoiMjAyNi0xMi0yNlQxMTo1ODowMC4wMDAwMDAwMDBaIiwic2Vzc2lvbiI6ImNjLzFhMmIiLCJzZXNzaW9uX2lkIjoiMDFNQTAwMDAwMDAwMDAwMDAwMDAwMDAwMDEiLCJzaG9ydF9pZCI6IlItMDEwNiIsInVpZCI6IjUwMSIsInYiOiIxIiwid2FybmluZ3MiOlt7ImNvZGUiOiJtb3ZlIiwidGV4dCI6IlRoaXMgYWdlbnQgaGFzIHdvcmtlZCBpbiB0aGUgZ2xvYmFsIHNjb3BlIGFuZCByZWFkIGV4YW1wbGUtbGVnYWwuIElmIHlvdSBhcHByb3ZlLCBpdCB3b3JrcyBpbiBleGFtcGxlLXZhdWx0IGZyb20gbm93IG9uLCBhbmQgd2hhdCBpdCBzYXcgbWF5IGJlIHdyaXR0ZW4gaW50byBleGFtcGxlLXZhdWx0LiBleGFtcGxlLXZhdWx0IGlzIHNlYWxlZCwgc28gbm90aGluZyBlbnRlcnMgaXQgb3RoZXJ3aXNlOiBhcHByb3ZpbmcgbGV0cyBpbiB3aGF0IHRoaXMgYWdlbnQgY2FycmllcyBmcm9tIHRoZSBnbG9iYWwgc2NvcGUgYW5kIGV4YW1wbGUtbGVnYWwuIEl0IGNhbiBubyBsb25nZXIgd3JpdGUgdG8gdGhlIGdsb2JhbCBzY29wZSB1bnRpbCB0aGUgYWdlbnQgcHJvY2VzcyBleGl0cy4ifV19",
+      "hash": "sha256:51904491e7f52eacd5e624d6741e07e724c8b80144bff73a480bbe26311ceffb",
+      "reads": {
+        "access": "read-write",
+        "access_choices": [],
+        "account": "",
+        "agent": "Claude Code 2.1.319",
+        "asked_access": "",
+        "carry": {
+          "holds": [
+            "example-legal",
+            "example-vault"
+          ],
+          "home": "",
+          "write_to": [
+            "example-vault"
+          ]
+        },
+        "cwd": "",
+        "digest": "ff19c5039ed7dd7a4051ef237c470f28b3cb5ef1aa70d0d39f191248c2a6df6f",
+        "expires_at": "2026-12-26T12:13:00.000000000Z",
+        "from": "",
+        "id": "01MA0000000000000000000106",
+        "isolation": "sealed",
+        "kind": "move",
+        "locked": "no",
+        "model": "example-model",
+        "pid": "4646",
+        "program": "/opt/claude/versions/2.1.319",
+        "project": "example-vault",
+        "read_write": "",
+        "reason": "Work on the key ceremony from here on.",
+        "repo": "",
+        "requested_at": "2026-12-26T11:58:00.000000000Z",
+        "session": "cc/1a2b",
+        "session_id": "01MA0000000000000000000001",
+        "short_id": "R-0106",
+        "uid": "501",
+        "v": "1",
+        "warnings": [
+          {
+            "code": "move",
+            "text": "This agent has worked in the global scope and read example-legal. If you approve, it works in example-vault from now on, and what it saw may be written into example-vault. example-vault is sealed, so nothing enters it otherwise: approving lets in what this agent carries from the global scope and example-legal. It can no longer write to the global scope until the agent process exits."
+          }
+        ]
+      }
+    },
+    {
+      "name": "access-tab",
+      "item": "access-tab",
+      "bytes": "eyJhY2Nlc3MiOiJyZWFkLXdyaXRlIiwiYWNjZXNzX2Nob2ljZXMiOltdLCJhY2NvdW50IjoiX2V4YW1wbGVfYWdlbnQiLCJhZ2VudCI6IkNsYXVkZSBDb2RlIDIuMS4zMTkiLCJhc2tlZF9hY2Nlc3MiOiIiLCJjYXJyeSI6eyJob2xkcyI6WyJleGFtcGxlLWxlZ2FsIl0sImhvbWUiOiJleGFtcGxlLW9wcyIsIndyaXRlX3RvIjpbImV4YW1wbGUtbGVnYWwiXX0sImN3ZCI6Ii93b3JrL29wcyIsImRpZ2VzdCI6ImM0MGJiZGRmNWM3MWU0ZjhmNDIwNWNkMTJjMmE0MTkzNDA3NTY1M2VkNTcyMTEyZTIwMzVlYmU0YmZhYzkyNzAiLCJleHBpcmVzX2F0IjoiMjAyNi0xMi0yNlQxMjoxNDowMC4wMDAwMDAwMDBaIiwiZnJvbSI6ImV4YW1wbGUtb3BzIiwiaWQiOiIwMU1BMDAwMDAwMDAwMDAwMDAwMDAwMDEwNyIsImlzb2xhdGlvbiI6ImNvbmZpZGVudGlhbCIsImtpbmQiOiJncmFudCIsImxvY2tlZCI6InllcyIsIm1vZGVsIjoiZXhhbXBsZS1tb2RlbCIsInBpZCI6IjQ3NDciLCJwcm9ncmFtIjoiL29wdC9jbGF1ZGUvdmVyc2lvbnMvMi4xLjMxOSIsInByb2plY3QiOiJleGFtcGxlLWxlZ2FsIiwicmVhZF93cml0ZSI6IiIsInJlYXNvbiI6IkZpbGUgdGhlIGF1ZGl0J3Mgb3BlbiBwb2ludHMuIiwicmVwbyI6Im9wcyIsInJlcXVlc3RlZF9hdCI6IjIwMjYtMTItMjZUMTE6NTk6MDAuMDAwMDAwMDAwWiIsInNlc3Npb24iOiJjYy8xYTJiIiwic2Vzc2lvbl9pZCI6IjAxTUEwMDAwMDAwMDAwMDAwMDAwMDAwMDAxIiwic2hvcnRfaWQiOiJSLTAxMDciLCJ1aWQiOiI1MDIiLCJ2IjoiMSIsIndhcm5pbmdzIjpbeyJjb2RlIjoidGFiIiwidGV4dCI6InRoaXMgb3BlbnMgZXhhbXBsZS1sZWdhbCB0byBvbmUgYWdlbnQgdGFiIG9mIHJlc3RyaWN0ZWQgYWNjb3VudCBfZXhhbXBsZV9hZ2VudCwgcmVhZGluZyBhbmQgd3JpdGluZyBpbnNpZGUgZXhhbXBsZS1sZWdhbCwgdW50aWwgdGhhdCB0YWIncyBzZXNzaW9uIGVuZHMgb3IgdGhlIHRpbWUgY2hvc2VuLCB3aGljaGV2ZXIgY29tZXMgZmlyc3Q7IHdoaWxlIGl0IGxhc3RzIHRoZSB0YWIgd3JpdGVzIG9ubHkgaW5zaWRlIGV4YW1wbGUtbGVnYWwsIGFuZCBhZnRlciBpdCBlbmRzIHRoZSB0YWIgd3JpdGVzIG5vd2hlcmUuIE9ubHkgYSBwYXNza2V5IG9yIHNlYW0gYXBwcm92ZSBpbiBhIHRlcm1pbmFsIG9mIHlvdXIgb3duIGFwcHJvdmVzIGl0OiB0aGUgaW4tc2Vzc2lvbiBUb3VjaCBJRCBkaWFsb2cgaXMgbm90IG9mZmVyZWQgZm9yIGl0OiB0aGUgYXBwcm92ZXIga2V5IGxpdmVzIGluIHRoZSBvd25lcidzIGFjY291bnQsIG5vdCB0aGlzIG9uZSJ9LHsiY29kZSI6ImN3ZF9vdXRzaWRlX3JlcG8iLCJ0ZXh0IjoidGhlIHNlc3Npb24gd29ya3Mgb3V0c2lkZSBleGFtcGxlLW9wcydzIHJlcG9zaXRvcnkifV19",
+      "hash": "sha256:9c577a65a1953f0fffeca6b126b2bf8555d5e531cc80bebfe8cae67d74f67afc",
+      "reads": {
+        "access": "read-write",
+        "access_choices": [],
+        "account": "_example_agent",
+        "agent": "Claude Code 2.1.319",
+        "asked_access": "",
+        "carry": {
+          "holds": [
+            "example-legal"
+          ],
+          "home": "example-ops",
+          "write_to": [
+            "example-legal"
+          ]
+        },
+        "cwd": "/work/ops",
+        "digest": "c40bbddf5c71e4f8f4205cd12c2a41934075653ed572112e2035ebe4bfac9270",
+        "expires_at": "2026-12-26T12:14:00.000000000Z",
+        "from": "example-ops",
+        "id": "01MA0000000000000000000107",
+        "isolation": "confidential",
+        "kind": "grant",
+        "locked": "yes",
+        "model": "example-model",
+        "pid": "4747",
+        "program": "/opt/claude/versions/2.1.319",
+        "project": "example-legal",
+        "read_write": "",
+        "reason": "File the audit's open points.",
+        "repo": "ops",
+        "requested_at": "2026-12-26T11:59:00.000000000Z",
+        "session": "cc/1a2b",
+        "session_id": "01MA0000000000000000000001",
+        "short_id": "R-0107",
+        "uid": "502",
+        "v": "1",
+        "warnings": [
+          {
+            "code": "tab",
+            "text": "this opens example-legal to one agent tab of restricted account _example_agent, reading and writing inside example-legal, until that tab's session ends or the time chosen, whichever comes first; while it lasts the tab writes only inside example-legal, and after it ends the tab writes nowhere. Only a passkey or seam approve in a terminal of your own approves it: the in-session Touch ID dialog is not offered for it: the approver key lives in the owner's account, not this one"
+          },
+          {
+            "code": "cwd_outside_repo",
+            "text": "the session works outside example-ops's repository"
+          }
+        ]
+      }
+    }
+  ]
+}

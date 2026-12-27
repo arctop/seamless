@@ -20,6 +20,10 @@
 /internal/approval/ @0x3k
 /internal/passkey/ @0x3k
 
+# What a paired phone signs, and which decisions it may sign.
+/internal/phonemsg/ @0x3k
+/internal/needs/phone*.go @0x3k
+
 # Who a caller is: the agent process, the relay, paired devices, the
 # peer_auth transport edge.
 /internal/agentproc/ @0x3k

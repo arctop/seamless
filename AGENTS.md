@@ -2915,6 +2915,17 @@ every proof to how `console.go` registers the route; a kind that counts also
 goes into `ownerneeds.Kinds`, with its read in `Reader.Count`. An agent's own words are a `Fact` with `Words` set: plain text, one line,
 bounded.
 
+What a paired phone does with a decision is one table, `needs.PhoneRows`, which
+`DecisionsFor` puts on its decisions (`Phone`, `Params`, `Bind`) outside the hash
+and the JSON: a new decision gets its row there, and one without a row is the
+page's. A phone draws what it signs from bytes it hashes itself: `Item.Sealed`
+(what `Seal` hashes), `approval.CanonicalFacts` for an access request, and
+`needs.SealProposal` for a proposal, so a new member of `approval.Facts` goes
+into `CanonicalFacts` under a new version of its form. `digestOf` stays the
+digest every other proof binds. The vectors a phone is tested against are
+generated from this code (`internal/phonemsg/testdata/vectors`, its README has
+the command), and phones in use hold the forms they state.
+
 That something began to wait is told outside the page by `internal/notify`
 alone, to a consumer that resumes from the last id it saw; its package comment
 is the contract. It compares the items with the log's own `need.began` and

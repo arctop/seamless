@@ -349,7 +349,10 @@ func (r Reader) items(rw rows) []Item {
 		who := asker(a.SessionID, a.Account)
 		who.Program = a.Program
 		asked := ""
-		if sub != accessLock {
+		if sub == store.AccessKindGrant {
+			// A lock's request and a move ask no access of their own: a lock
+			// and a move open the project to read and write, and a move's row
+			// holds the column's default, which says nothing about it.
 			asked = a.RequestedAccess
 		}
 		lease := ""
@@ -410,7 +413,7 @@ func (r Reader) items(rw rows) []Item {
 			text("who", t.Gate.Who), text("what", t.Gate.What), text("status", string(t.Status)), text("claim", claim),
 			text("plan", t.PlanSlug), text("holds_count", count), holdsFact(holds),
 		))
-		if q := Words("question", t.Gate.Decision); q.Value != "" {
+		if q := Words("question", t.Gate.Decision); q.Value != "" || q.Sum != "" { // words of hidden characters alone are said to be there
 			it.Question = &q
 		}
 		it.Mark = store.GateMark(t.Gate)
@@ -469,7 +472,7 @@ func (r Reader) items(rw rows) []Item {
 		if rw.inPlace[d.ID] {
 			inPlace, expires = "yes", Fact{}
 		}
-		out = append(out, item(Device, "", d.ID, "", d.Name, d.CreatedAt, Asker{}, facts(
+		out = append(out, item(Device, d.Kind, d.ID, "", d.Name, d.CreatedAt, Asker{}, facts(
 			text("device", d.Kind), text("name", d.Name), text("fingerprint", d.Fingerprint), text("in_place", inPlace), expires,
 		)))
 	}
