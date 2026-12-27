@@ -196,8 +196,11 @@ func TestHomeBrief_TellsWithTheDiaryOff(t *testing.T) {
 // With the Diary on, yesterday's four figures are that day's own line in the
 // Diary, and the line leads to that day.
 func TestHomeBrief_YesterdayIsTheDiarysLine(t *testing.T) {
-	_, mux, _ := dySeeded(t, config.Features{Diary: true})
+	db, mux, _ := dySeeded(t, config.Features{Diary: true})
 	day := dyMidnight(time.Now()).AddDate(0, 0, -1)
+	// The fixture's weekends have no work, so on a Sunday and a Monday
+	// yesterday has no figures: this session gives it some on every weekday.
+	dyWorkedSession(t, db, "01KSESS0000000000000000021", "cc/yesterday", "", "claude-opus-5-5", day.Add(9*time.Hour), 40, 40_000)
 	page := dyPage(t, mux, homePath)
 	m := hbYesterday.FindStringSubmatch(page)
 	require.NotNil(t, m)
