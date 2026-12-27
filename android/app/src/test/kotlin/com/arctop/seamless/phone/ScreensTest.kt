@@ -44,6 +44,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -679,6 +680,51 @@ class ScreensTest {
         rule.onNodeWithTag("act dismiss").assertIsEnabled().performClick()
         rule.waitForIdle()
         assertArrayEquals(case.message, approver.asked.single().message)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h4000dp")
+    fun whenTheLastEntryIsDecidedTheScreenSaysSoAndGoesBackToHome() {
+        val case = Vectors.decision("dismiss-a-proposal")
+        val server = Vectors.serverFor(case)
+        app.start(server, TestApprover())
+        open("proposals:review")
+        reach("entries").performClick()
+        rule.waitForIdle()
+        for (id in (case.params.getValue("entries") as Json.Arr).values.map { (it as Json.Text).value }) rule.onNodeWithTag("entry $id").performClick()
+        rule.onNodeWithTag("act dismiss").performClick()
+        rule.waitForIdle()
+        // None waits any more: the server lists no review.
+        server.things.clear()
+        wake(server)
+        tag("outcome").assertExists()
+        rule.onNodeWithText("Dismiss: done", substring = true, useUnmergedTree = true).assertExists()
+        rule.onAllNodesWithTag("gone", useUnmergedTree = true).assertCountEquals(0)
+        tag("home").performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.onAllNodesWithTag("outcome", useUnmergedTree = true).assertCountEquals(0)
+        rule.onNodeWithTag("this-phone-open", useUnmergedTree = true).assertExists()
+    }
+
+    /** The gardener adds one, or the console settles one, while the review stands on the screen. */
+    @Test
+    @Config(qualifiers = "w411dp-h4000dp")
+    fun theReviewIsReadAnewWhenAnotherProposalComesOrGoes() {
+        val server = Vectors.server("proposals")
+        app.start(server, TestApprover())
+        open("proposals:review")
+        reach("entries").performClick()
+        rule.waitForIdle()
+        val whole = "0 ticked, ${Vectors.entries.size} of ${Vectors.entries.size} read"
+        says("tally", whole)
+        val sealed = String(server.things.single().sealed)
+        val count = server.things.single().item.line("count")!!.value
+        val other = sealed.replace("\"value\":\"$count\"", "\"value\":\"${count.toInt() + 1}\"")
+        assertNotEquals(sealed, other)
+        server.things[0] = FakeServer.Thing(other.toByteArray())
+        wake(server)
+        assertEquals(count.toInt() + 1, app.activity().desk!!.shelf.queue!!.rows.filterIsInstance<Row.Whole>().single().item.line("count")!!.value.toInt())
+        says("tally", whole)
     }
 
     @Test

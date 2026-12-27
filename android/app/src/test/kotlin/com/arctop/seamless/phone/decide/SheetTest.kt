@@ -12,6 +12,7 @@ import com.arctop.seamless.phone.core.Wording
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -44,8 +45,10 @@ class SheetTest {
             if (row.facts == null) {
                 // Every line of evidence is drawn: as somebody's words, as a stated value, or as the digest to compare.
                 // (The project stands once: a line that only says it again is not drawn a second time.)
+                // (A question stands in the title's place, so the task's own name is a line more.)
+                val asks = if (item.kind == "gates" && !item.question?.value.isNullOrEmpty()) 1 else 0
                 val again = item.evidence.count { it.name == "project" && !it.words && it.value == item.project && item.project.isNotEmpty() }
-                assertEquals(name, item.evidence.size - again + (if (item.project.isEmpty()) 0 else 1) + (if (item.since.isEmpty()) 0 else 1),
+                assertEquals(name, item.evidence.size - again + asks + (if (item.project.isEmpty()) 0 else 1) + (if (item.since.isEmpty()) 0 else 1),
                     sheet.said.size - (if (item.question == null) 0 else 1) + sheet.signed.size + (if (sheet.compare == null) 0 else 1))
             } else {
                 // A request is drawn from its facts: the warnings, the reason whole, and who asks.
@@ -154,6 +157,36 @@ class SheetTest {
         val item = Vectors.thing("access-lock")
         val server = FakeServer().apply { things += FakeServer.Thing(item.sealed, Vectors.facts.getValue("access-grant")) }
         assertTrue(LinkApi(server).one(item.item.id) is Row.Unread)
+    }
+
+    @Test
+    fun aQuestionNamesTheTaskItIsAbout() {
+        val row = row("gate")
+        assertTrue(row.item.title.isNotEmpty() && !row.item.question?.value.isNullOrEmpty())
+        val sheet = sheetOf(row)
+        assertTrue(sheet.title.contains(row.item.question!!.value))
+        assertEquals(row.item.title, sheet.signed.single { it.label == "The task" }.value)
+    }
+
+    @Test
+    fun aServerThatKnowsNoProcessIsNotDrawnAsTheAdministrators() {
+        val asked = row("access-grant-read-only")
+        val known = String(Vectors.facts.getValue("access-grant-read-only"))
+        val none = known.replace(Regex("\"pid\":\"[0-9]*\""), "\"pid\":\"\"").replace(Regex("\"uid\":\"[0-9]*\""), "\"uid\":\"0\"")
+        assertNotEquals(known, none)
+        val labels = { sheet: Sheet -> sheet.signed.map { it.label } }
+        assertTrue(labels(sheetOf(asked)).containsAll(listOf("User id", "Program", "Process")))
+        val sheet = sheetOf(Row.Whole(asked.item, read = true, facts = Facts.read(none.toByteArray())))
+        assertFalse("User id" in labels(sheet))
+        assertTrue(sheet.signed.single { it.label == "Process" }.value.contains("does not know"))
+    }
+
+    /** What the server's live detail names (internal/needs/detail.go) reads as words, not as a member of an answer. */
+    @Test
+    fun theNamesOfTheLiveDetailHaveWords() {
+        for (name in listOf("lease_expires", "holder_status", "holder_seen", "holder_last_event", "last_transition", "chain", "steps", "diff", "filed_for", "filed_via")) {
+            assertNotEquals(Words.line("no-such-name").replace("no-such-name", name), Words.line(name))
+        }
     }
 
     @Test

@@ -80,7 +80,7 @@ const phoneNoteMax = 4 << 10
 // same reach, and the two reviews are among them, as in the console's list.
 // A read that fails costs its kind, never the list.
 func (s *Service) PhoneItems(ctx context.Context) ([]needs.Item, error) {
-	items := s.needsModel(ctx, time.Now().UTC(), true).Items
+	items := homeOrder(s.needsModel(ctx, time.Now().UTC(), true).Items)
 	if items == nil {
 		items = []needs.Item{}
 	}

@@ -54,6 +54,7 @@
 
     <string name="fail_name">The server does not take that name. Use lower-case letters, digits, - _ and .</string>
     <string name="fail_offline">The server cannot be reached. Check that this phone is on its network.</string>
+    <string name="fail_local_network">Android keeps this app off the network this phone is on. If the server is on it, allow it in the phone\'s settings, on this app\'s page: Permissions, Nearby devices.</string>
     <string name="fail_other_certificate">The server shows another certificate than this line names. Copy the line from the server again.</string>
     <string name="fail_dates">The server\'s certificate is outside its dates, or this phone\'s clock is wrong.</string>
     <string name="fail_connection">The connection to the server is not one this phone trusts.</string>

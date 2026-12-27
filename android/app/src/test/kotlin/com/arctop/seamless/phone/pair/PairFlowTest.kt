@@ -1,5 +1,7 @@
 package com.arctop.seamless.phone.pair
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.compose.ui.test.assertTextEquals
@@ -24,6 +26,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -78,6 +81,43 @@ class PairFlowTest {
     private fun show() {
         rule.runOnUiThread { rule.activity.setContent { PairFlow(asked, scanner = null, suggested = "pixel-8") {} } }
         rule.waitForIdle()
+    }
+
+    /** What the owner answers to Android's own question. */
+    @Suppress("DEPRECATION")
+    private fun answer(granted: Boolean) {
+        val question = shadowOf(rule.activity).lastRequestedPermission
+        assertEquals(listOf(Manifest.permission.ACCESS_LOCAL_NETWORK), question.requestedPermissions.toList())
+        val result = if (granted) PackageManager.PERMISSION_GRANTED else PackageManager.PERMISSION_DENIED
+        rule.runOnUiThread { rule.activity.onRequestPermissionsResult(question.requestCode, question.requestedPermissions, intArrayOf(result)) }
+    }
+
+    /** Android 17 keeps an app off the phone's own network until the owner allows it: a server there times out. */
+    @Test
+    fun theLocalNetworkIsAskedForBeforeTheServerIsCalledAndANoIsSaid() {
+        var keptOff = true
+        asked.answer = Failure.Offline
+        rule.runOnUiThread { rule.activity.setContent { PairFlow(asked, scanner = null, suggested = "pixel-8", keptOff = { keptOff }) {} } }
+        rule.waitForIdle()
+        rule.onNodeWithTag("line").performTextReplacement(line)
+        assertNull("not before the press", shadowOf(rule.activity).lastRequestedPermission)
+        rule.onNodeWithTag("continue").performScrollTo().performClick()
+        until { shadowOf(rule.activity).lastRequestedPermission != null }
+        assertNull("the server is not called before the answer", asked.paired)
+        answer(granted = false)
+        until { asked.paired != null }
+        rule.waitForIdle()
+        rule.onNodeWithText(words(R.string.fail_local_network)).assertExists()
+
+        asked.answer = null
+        asked.paired = null
+        rule.onNodeWithTag("continue").performScrollTo().performClick()
+        rule.waitForIdle()
+        keptOff = false
+        answer(granted = true)
+        until { asked.paired != null }
+        rule.waitForIdle()
+        rule.onNodeWithText(words(R.string.fail_local_network)).assertDoesNotExist()
     }
 
     private fun words(id: Int): String = rule.activity.getString(id)

@@ -428,11 +428,12 @@ func TestAxWords(t *testing.T) {
 	creds := map[string]store.ApproverCredential{
 		"01KEY": {ID: "01KEY", Kind: store.ApproverPasskey, Name: "desk key"},
 		"01MAC": {ID: "01MAC", Kind: store.ApproverTouchID, Name: "laptop"},
+		"01TEL": {ID: "01TEL", Kind: store.ApproverPhone, Name: "phone-one"},
 	}
 	for by, want := range map[string]string{
 		"": "", axDecidedByTerminal: "from a terminal", axDecidedByBearerKey: "with the bearer key",
 		approval.DecidedByDialog: "in the agent's approval dialog", "01KEY": "with the passkey desk key",
-		"01MAC": "with Touch ID (laptop)", "01GONE": "with an approver since removed",
+		"01MAC": "with Touch ID (laptop)", "01TEL": "with the phone phone-one", "01GONE": "with an approver since removed",
 	} {
 		require.Equal(t, want, axHowApproved(by, creds), by)
 	}

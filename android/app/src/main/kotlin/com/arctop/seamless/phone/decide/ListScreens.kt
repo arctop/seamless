@@ -205,7 +205,8 @@ fun ReviewScreen(row: Waiting.Whole, desk: Desk, onBack: () -> Unit) {
     val picking = remember { Picking(Decisions.ENTRIES_MAX) }
     val state = rememberLazyListState()
     val byId = entries.associateBy { it.id }
-    LaunchedEffect(Unit) { desk.shelf.readReview() }
+    // Read anew whenever the review itself is another one: what was read of the one before is dropped with it, below.
+    LaunchedEffect(row.item.hash) { desk.shelf.readReview() }
     LaunchedEffect(byId.keys) { picking.keep(byId.keys) }
     DisposableEffect(row.item.hash) {
         desk.stage.put(row.item)

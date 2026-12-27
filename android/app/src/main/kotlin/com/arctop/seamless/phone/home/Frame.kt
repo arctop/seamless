@@ -132,7 +132,7 @@ private fun Paired(desk: Desk, started: Boolean, onPair: (() -> Unit)?, onPage: 
         }
     }
     val place = desk.places.lastOrNull()
-    BackHandler(enabled = place != null) { desk.back() }
+    BackHandler(enabled = place != null) { if (place == Place.Batch || place == Place.Review) desk.leaveList() else desk.back() }
     val row = (place as? Place.Decide)?.let { desk.shelf.row(it.id) }
     val review = if (place == Place.Review) desk.shelf.row("proposals:review") else null
     when {
@@ -143,10 +143,12 @@ private fun Paired(desk: Desk, started: Boolean, onPair: (() -> Unit)?, onPage: 
             onBatch = { desk.go(Place.Batch) }, onReview = { desk.go(Place.Review) },
         )
         place == Place.ThisPhone -> ThisPhoneScreen(desk, now, desk::back, onPair)
-        place == Place.Batch -> BatchScreen(desk, desk::back)
+        place == Place.Batch -> BatchScreen(desk, desk::leaveList)
         place == Place.Review && review != null -> ReviewScreen(review, desk, desk::back)
         // The item left the shelf: decided, withdrawn, locked again. The screen says what became of it, and keeps nothing of it.
         place is Place.Decide -> OutcomeScreen(desk, desk::back)
+        // So does the review, when its last entry was decided.
+        place == Place.Review -> OutcomeScreen(desk, desk::leaveList)
         else -> {
             // A place whose item is gone (decided, withdrawn, locked again) has nothing to show: back to the tabs.
             // A plan and a task are read inside the tabs.

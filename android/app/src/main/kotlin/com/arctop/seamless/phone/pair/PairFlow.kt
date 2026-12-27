@@ -29,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
@@ -54,10 +55,17 @@ import kotlinx.coroutines.launch
  * certificate that changed, and unpairing. It draws what [pairer] says and decides nothing itself.
  *
  * [scanner] reads the line with the camera where there is one; without it the line is typed or pasted.
- * [suggested] is a name to start from. [done] is called when the owner leaves a finished pairing.
+ * [suggested] is a name to start from. [keptOff] says whether Android keeps this app off the phone's network. [done]
+ * is called when the owner leaves a finished pairing.
  */
 @Composable
-fun PairFlow(pairer: Pairer, scanner: Scanner?, suggested: String, done: () -> Unit) {
+fun PairFlow(
+    pairer: Pairer,
+    scanner: Scanner?,
+    suggested: String,
+    keptOff: () -> Boolean = LocalContext.current.let { { keptOffLocalNetwork(it) } },
+    done: () -> Unit,
+) {
     val standing by pairer.standing.collectAsState()
     val trouble by pairer.trouble.collectAsState()
     Box(
@@ -78,11 +86,11 @@ fun PairFlow(pairer: Pairer, scanner: Scanner?, suggested: String, done: () -> U
         ) {
             when (val now = standing) {
                 Standing.Starting -> Unit
-                is Standing.NotPaired -> Enter(pairer, scanner, suggested, now.why, trouble)
+                is Standing.NotPaired -> Enter(pairer, scanner, suggested, keptOff, now.why, trouble)
                 is Standing.Waiting -> Waiting(pairer, now)
-                is Standing.Paired -> Paired(pairer, scanner, now, trouble, done)
+                is Standing.Paired -> Paired(pairer, scanner, keptOff, now, trouble, done)
                 is Standing.OtherCertificate -> Rescan(
-                    pairer, scanner,
+                    pairer, scanner, keptOff,
                     before = {
                         Title(stringResource(R.string.other_title))
                         Warning(stringResource(R.string.other_text))
@@ -96,7 +104,7 @@ fun PairFlow(pairer: Pairer, scanner: Scanner?, suggested: String, done: () -> U
 }
 
 @Composable
-private fun Enter(pairer: Pairer, scanner: Scanner?, suggested: String, why: Ended?, trouble: Trouble?) {
+private fun Enter(pairer: Pairer, scanner: Scanner?, suggested: String, keptOff: () -> Boolean, why: Ended?, trouble: Trouble?) {
     var line by rememberSaveable { mutableStateOf("") }
     var name by rememberSaveable { mutableStateOf(suggested) }
     var busy by remember { mutableStateOf(false) }
@@ -105,6 +113,7 @@ private fun Enter(pairer: Pairer, scanner: Scanner?, suggested: String, why: End
     var fitted by remember { mutableStateOf(false) }
     var scanning by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val allowed = rememberLocalNetwork(keptOff)
 
     if (scanning && scanner != null) {
         scanner.Scan(
@@ -151,6 +160,7 @@ private fun Enter(pairer: Pairer, scanner: Scanner?, suggested: String, why: End
     if (fitted) Warning(stringResource(R.string.pair_name_fitted)) else Small(stringResource(R.string.pair_name_rule))
     if (badLine) Warning(stringResource(R.string.pair_bad_line))
     failure?.let { Warning(words(it)) }
+    if (failure == Failure.Offline && keptOff()) Warning(stringResource(R.string.fail_local_network))
     if (busy) {
         Words(stringResource(R.string.pair_working))
     } else {
@@ -169,6 +179,7 @@ private fun Enter(pairer: Pairer, scanner: Scanner?, suggested: String, why: End
             failure = null
             scope.launch {
                 try {
+                    allowed()
                     failure = pairer.pair(code, name)
                 } finally {
                     busy = false
@@ -206,11 +217,11 @@ private fun Waiting(pairer: Pairer, now: Standing.Waiting) {
  * knows this phone, and the scan is never the way out of the pairing.
  */
 @Composable
-private fun Paired(pairer: Pairer, scanner: Scanner?, now: Standing.Paired, trouble: Trouble?, done: () -> Unit) {
+private fun Paired(pairer: Pairer, scanner: Scanner?, keptOff: () -> Boolean, now: Standing.Paired, trouble: Trouble?, done: () -> Unit) {
     var again by rememberSaveable { mutableStateOf(false) }
     if (again) {
         Rescan(
-            pairer, scanner,
+            pairer, scanner, keptOff,
             before = {
                 Title(stringResource(R.string.again_title))
                 Words(stringResource(R.string.again_text, now.server.url))
@@ -234,6 +245,7 @@ private fun Paired(pairer: Pairer, scanner: Scanner?, now: Standing.Paired, trou
 private fun Rescan(
     pairer: Pairer,
     scanner: Scanner?,
+    keptOff: () -> Boolean,
     before: @Composable () -> Unit,
     after: @Composable () -> Unit,
     stood: () -> Unit = {},
@@ -244,6 +256,7 @@ private fun Rescan(
     var badLine by remember { mutableStateOf(false) }
     var scanning by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val allowed = rememberLocalNetwork(keptOff)
     if (scanning && scanner != null) {
         scanner.Scan(
             onText = {
@@ -262,6 +275,7 @@ private fun Rescan(
     if (scanner != null) Button(stringResource(R.string.pair_scan), "scan", quiet = true) { scanning = true }
     if (badLine) Warning(stringResource(R.string.pair_bad_line))
     failure?.let { Warning(words(it)) }
+    if (failure == Failure.Offline && keptOff()) Warning(stringResource(R.string.fail_local_network))
     if (!busy) {
         Button(stringResource(R.string.pair_continue), "continue") {
             val code = try {
@@ -274,6 +288,7 @@ private fun Rescan(
             failure = null
             scope.launch {
                 try {
+                    allowed()
                     failure = pairer.rescan(code)
                     if (failure == null) stood()
                 } finally {

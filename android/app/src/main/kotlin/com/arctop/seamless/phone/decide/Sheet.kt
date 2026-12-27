@@ -111,6 +111,12 @@ internal object Words {
         "count" to "Count", "reviewed" to "Reviewed through", "sum" to "Sum", "question" to "The question",
         "text" to "The whole text", "aliases" to "Aliases", "projects" to "Projects", "flags" to "Flags",
         "target" to "Target", "justification" to "The requester's justification",
+        // The live detail (internal/needs/detail.go). "chain" is a warrant's chain, and all that a gate still holds back.
+        "lease_expires" to "The claim ended", "holder_status" to "The holder's session is", "holder_seen" to "The holder was last seen",
+        "holder_last_event" to "The holder's last event", "last_transition" to "Status last changed", "chain" to "The chain",
+        "steps" to "The plan's steps", "diff" to "Against the file as it is", "filed_for" to "Filed for", "filed_via" to "Filed through",
+        "params" to "Parameters", "objects" to "Objects", "preconditions" to "Preconditions", "scope" to "Scope", "renews" to "Renews",
+        "attachments" to "Attachments", "issued" to "Issued", "nonce" to "Nonce", "principal" to "The requester's account", "held" to "The conversation held",
     )
 
     fun line(name: String): String = lines[name] ?: iso(name)
@@ -171,6 +177,8 @@ fun sheetOf(row: Row.Whole, fold: Int = 0): Sheet {
     if (facts != null) {
         accessLines(facts, said, signed, reported)
     } else {
+        // The question stands in the title's place there: the task it is about is named beside it.
+        if (item.kind == "gates" && !item.question?.value.isNullOrEmpty()) signed += Stated("The task", item.title)
         if (item.project.isNotEmpty()) signed += Stated("Project", item.project, plain = true)
         for (line in item.evidence) {
             when {
@@ -316,9 +324,14 @@ private fun accessLines(
     signed += if (facts.agent.isEmpty()) Stated("Agent", "unknown", own = true) else Stated("Agent", facts.agent)
     signed += if (facts.session.isEmpty()) Stated("Session", "none named", own = true) else Stated("Session", facts.session, mono = true, plain = true)
     signed += if (facts.account.isEmpty()) Stated("Account", "the owner's own", own = true) else Stated("Account", facts.account, plain = true)
-    signed += Stated("User id", facts.uid, mono = true)
-    signed += Stated("Program", facts.program, mono = true, plain = true)
-    signed += Stated("Process", facts.pid, mono = true)
+    if (facts.pid.isEmpty()) {
+        // A server without peer_auth knows no process, and its user id 0 is no user: least of all the administrator.
+        signed += Stated("Process", "This server does not know which program asks, nor which account runs it", own = true)
+    } else {
+        signed += Stated("User id", facts.uid, mono = true)
+        signed += Stated("Program", facts.program, mono = true, plain = true)
+        signed += Stated("Process", facts.pid, mono = true)
+    }
     signed += Stated("Request", facts.shortId, mono = true)
     signed += Stated("Asked at", facts.requestedAt, time = true)
     signed += Stated("Runs out at", facts.expiresAt, time = true)

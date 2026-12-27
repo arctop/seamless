@@ -1025,3 +1025,54 @@ func TestPhoneDecide_TwoFinishesOfOneTicketApplyOnce(t *testing.T) {
 		})
 	}
 }
+
+// What a phone approved is said to be the phone's, by its name, wherever the
+// console says who approved: its key is no passkey "since removed".
+func TestPhoneDecide_TheConsoleNamesThePhoneThatApproved(t *testing.T) {
+	r := decideNew(t)
+	i := slices.IndexFunc(decideRows, func(row decideRow) bool { return row.kind == needs.Access && row.decision == needs.Approve })
+	require.GreaterOrEqual(t, i, 0)
+	b := r.begin(r.one, r.ask(decideRows[i], decideRows[i].seed(r)))
+	_, err := r.finish(r.one, b.answer)
+	require.NoError(t, err)
+
+	creds, err := r.cs.approverCreds(r.ctx)
+	require.NoError(t, err)
+	leases, _, err := r.cs.accessGrants(r.ctx, creds)
+	require.NoError(t, err)
+	require.Len(t, leases, 1)
+	require.Equal(t, "with the phone phone-one", axHowApproved(leases[0].decidedBy, creds))
+
+	who, err := r.cs.convDecider(r.ctx, store.ConversationRecord{Grants: []store.AccessGrant{{DecidedBy: leases[0].decidedBy}}})
+	require.NoError(t, err)
+	require.Equal(t, "phone phone-one", who(leases[0].decidedBy))
+}
+
+// The phone's list is Home's: the same items in the same order, what has
+// waited longest first within Waiting and Loose ends, the reviews last.
+func TestPhoneItems_AreInHomesOrder(t *testing.T) {
+	r := decideNew(t)
+	// Seeded against the kinds' own order (needs.Kinds), each at its own
+	// second: an order by kind and an order by age differ.
+	for _, seed := range []func(*decideRig) string{decideSeedMishap, decideSeedPlan, decideSeedLapsed, decideSeedGate,
+		decideSeedLock, decideSeedHeld} {
+		seed(r)
+	}
+	ctx := r.reach(r.one)
+	items, err := r.cs.PhoneItems(ctx)
+	require.NoError(t, err)
+	var phone, kinds []string
+	for _, it := range items {
+		if homeKinds[it.Kind].Lane != "" {
+			phone = append(phone, it.ID)
+		}
+		kinds = append(kinds, it.Kind)
+	}
+	var home []string
+	for _, row := range homeRows(r.cs.needsModel(ctx, time.Now().UTC(), false).Items) {
+		home = append(home, row.ID)
+	}
+	require.Len(t, home, 5)
+	require.Equal(t, home, phone)
+	require.Equal(t, needs.Mishaps, kinds[len(kinds)-1], "the reviews are Housekeeping, after both lanes")
+}

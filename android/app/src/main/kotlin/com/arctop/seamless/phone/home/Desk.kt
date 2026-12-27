@@ -106,6 +106,16 @@ class Desk private constructor(
     }
 
     /**
+     * Leaves a list that decides several at once. The item it was opened from may have been decided with it: its page
+     * would only say that it is gone, as if somebody else had decided it.
+     */
+    fun leaveList() {
+        back()
+        val under = places.lastOrNull() as? Place.Decide ?: return
+        if (shelf.row(under.id) == null) back()
+    }
+
+    /**
      * Drops everything that was read, and returns to Home: the app locked, or the pairing ended. It hands back the
      * projects whose unlock the server may still count ([Shelf.dropAll]).
      */

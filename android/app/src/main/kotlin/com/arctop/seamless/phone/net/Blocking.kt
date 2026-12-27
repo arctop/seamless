@@ -5,7 +5,8 @@ import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resumeWithException
 
-private val threads = Dispatchers.IO.asExecutor()
+/** Threads that may wait on the network. */
+internal val threads = Dispatchers.IO.asExecutor()
 
 /**
  * Runs [block], which waits on the network or the keystore, on a thread that may wait. A caller that goes away stops
