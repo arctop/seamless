@@ -32,6 +32,9 @@
     <string name="paired_text">This phone is paired with %1$s as %2$s.</string>
     <string name="paired_done">Done</string>
     <string name="paired_unpair">Unpair this phone</string>
+    <string name="unpair_sure">Unpair this phone? It stops working with the server at once. Pairing it again takes the step in a terminal on the server.</string>
+    <string name="unpair_yes">Unpair</string>
+    <string name="unpair_no">Keep it paired</string>
 
     <string name="other_title">The server\'s certificate changed</string>
     <string name="other_text">The server\'s certificate changed. Scan its code again.</string>

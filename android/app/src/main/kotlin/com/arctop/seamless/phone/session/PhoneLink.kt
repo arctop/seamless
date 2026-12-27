@@ -68,6 +68,7 @@ class PhoneLink internal constructor(
 ) : Link, Approver, Upkeep, Pairer {
     private val gate = Mutex()
     private val leaving = Mutex()
+    private val prompting = Mutex()
     private val sessions = Sessions(connector, vault::signTransport, mono)
 
     @Volatile
@@ -143,11 +144,24 @@ class PhoneLink internal constructor(
                 } catch (_: Exception) {
                     troubles.value = Trouble.NoKeystore
                 }
-                else -> look(record.pairing)
+                else -> try {
+                    look(record.pairing)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // The keystore gave no answer about the key. Nothing is concluded and nothing is deleted; until a
+                    // look goes through the phone shows nothing of a server, asks it nothing and signs nothing.
+                    sessions.drop()
+                    troubles.value = Trouble.NoKeystore
+                    state.value = Standing.NotPaired()
+                }
             }
         }
         after()
     }
+
+    /** The key could not be looked at (start or return): the pairing is not used until it was. */
+    private fun unlooked(): Boolean = troubles.value == Trouble.NoKeystore
 
     private suspend fun after() {
         farewell()
@@ -272,7 +286,7 @@ class PhoneLink internal constructor(
     override suspend fun post(path: String, body: ByteArray): Reply = call("POST", path, body)
 
     private suspend fun paired(): Pairing =
-        gate.withLock { record.pairing?.takeUnless { it.waiting } } ?: throw NoReply(NoReply.Why.NotPaired)
+        gate.withLock { record.pairing?.takeUnless { it.waiting || unlooked() } } ?: throw NoReply(NoReply.Why.NotPaired)
 
     /**
      * A session for [pairing]: the one held, or a new one. A new one is held to what this phone knows before anyone
@@ -323,7 +337,7 @@ class PhoneLink internal constructor(
         try {
             var last: Answer? = null
             repeat(3) {
-                val now = gate.withLock { record.pairing?.takeIf { it.device == pairing.device } } ?: throw NoReply(NoReply.Why.NotPaired)
+                val now = gate.withLock { record.pairing?.takeIf { it.device == pairing.device && !unlooked() } } ?: throw NoReply(NoReply.Why.NotPaired)
                 val token = session(now)
                 val answer = blocking { stop ->
                     connector.connect(now.reach.origin, now.reach.trust, stop).use { wire ->
@@ -377,7 +391,7 @@ class PhoneLink internal constructor(
 
     private suspend fun stream(pairing: Pairing, path: String, stop: Stop): Lines {
         repeat(2) {
-            val now = gate.withLock { record.pairing?.takeIf { it.device == pairing.device } } ?: throw NoReply(NoReply.Why.NotPaired)
+            val now = gate.withLock { record.pairing?.takeIf { it.device == pairing.device && !unlooked() } } ?: throw NoReply(NoReply.Why.NotPaired)
             val token = session(now)
             val opened = blocking(stop) { inner ->
                 val wire = connector.connect(now.reach.origin, now.reach.trust, inner)
@@ -445,7 +459,19 @@ class PhoneLink internal constructor(
     // Approver.
 
     override suspend fun sign(message: ByteArray, title: String, text: String): Signed {
-        val pairing = gate.withLock { record.pairing?.takeUnless { it.waiting } } ?: return Signed.Cancelled
+        // One prompt at a time. A second one would take the first one's place on the screen, under a finger that is
+        // already on its way: it is turned away, and its caller asks again.
+        if (!prompting.tryLock()) return Signed.Cancelled
+        try {
+            // The bytes as they are now. Whatever the caller does with its array while the prompt is up signs nothing.
+            return signOne(message.copyOf(), title, text)
+        } finally {
+            prompting.unlock()
+        }
+    }
+
+    private suspend fun signOne(message: ByteArray, title: String, text: String): Signed {
+        val pairing = gate.withLock { record.pairing?.takeUnless { it.waiting || unlooked() } } ?: return Signed.Cancelled
         val signed = vault.signApprover(pairing.keys, message, title, text)
         if (signed is Signed.Signature) return signed
         // No signature: the key may be why. It is looked at now, and a key that ended unpairs the phone.
@@ -572,7 +598,7 @@ class PhoneLink internal constructor(
     }
 
     override suspend fun look(): Failure? {
-        val pairing = gate.withLock { record.pairing?.takeIf { it.waiting } } ?: return Failure.NotPaired
+        val pairing = gate.withLock { record.pairing?.takeIf { it.waiting && !unlooked() } } ?: return Failure.NotPaired
         return try {
             var credential = ""
             val token = sessions.token(pairing.reach, pairing.device, pairing.keys) { token, stop ->
