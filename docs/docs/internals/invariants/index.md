@@ -290,8 +290,9 @@ fenced project's text, and that nothing updates or deletes. The processes come f
 kernel's program names (`approval.TreeFor`), never from what a client says of
 itself. A session row names one process and moves with a resume, so a label
 read from the row alone would follow it. One type holds the rule for both edges
-(`approval.Marks`): `Read` before a text goes out, `Hold` for a tool call,
-which reads by all its chain holds, `Start` for a SessionStart,
+(`approval.Marks`): `Read` before a text goes out, or `ReadAll` with every
+project the text was drawn from, a grant's target read beside the home among
+them; `Hold` for a tool call, which reads by all its chain holds, `Start` for a SessionStart,
 `Speak` for a hook of a conversation its tree does not run, `Stamp` for the one
 column that names a session's process.
 
@@ -299,7 +300,8 @@ Each hook is a process of its own, so each has a mark to write, and one long
 write on the store's only writer can keep it past the hook's time. What could
 not be marked is not answered, with one exception: a tool-time rule that refuses
 (`treeAnswer`, `internal/hooks/toolrules.go`). The refusal always stands. An
-agent whose own process and every one above it hold the project's mark already
+agent whose own process and every one above it hold the marks of the rules'
+projects already
 (`Marks.AgentHolds`, which only reads) is shown the rule's name and text, since
 its label counts them whatever is recorded now; the mark still missing, that of
 the hook's process and a shell between, is written behind the answer. Any other

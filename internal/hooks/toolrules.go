@@ -106,9 +106,7 @@ func (h *Handler) preToolUse(w http.ResponseWriter, r *http.Request) {
 		answer retrieve.ToolRulesAnswer
 		err    error
 	)
-	project := func() (string, error) { return store.ResolveProjectForCWD(ctx, h.db, host, p.CWD) }
 	if home, also, ok := h.conversationScope(ctx, client, p.SessionID); ok {
-		project = func() (string, error) { return home, nil }
 		answer, err = h.retrieve.ProjectToolRules(ctx, home, also, call)
 	} else {
 		answer, err = h.retrieve.ToolRules(ctx, host, p.CWD, call)
@@ -121,7 +119,7 @@ func (h *Handler) preToolUse(w http.ResponseWriter, r *http.Request) {
 	// A family-shaped restricted account's match counts against its process
 	// tree before its text is answered (tree.go).
 	if len(answer.Hits) > 0 && h.shaped(ctx) {
-		answer = h.treeAnswer(ctx, client, named, call.Tool, answer, project)
+		answer = h.treeAnswer(ctx, client, named, call.Tool, answer)
 	}
 	if len(answer.Hits) == 0 {
 		writeHookAck(w)
@@ -158,54 +156,52 @@ const (
 )
 
 // treeAnswer is what a family-shaped restricted account is answered for a
-// match, in a call whose own project is project's. A rule of the global scope
-// or of a project that is not fenced is no text to record, and is shown
-// whatever the store does. For a fenced project's, the answer is recorded
-// first (mayRead). When that fails -- one long write on the store's only
+// match. A rule of the global scope or of a project that is not fenced is no
+// text to record, and is shown whatever the store does. Every fenced project a
+// matched rule is of, the call's own or one granted beside it, is recorded
+// before the answer (mayRead). When that fails -- one long write on the store's only
 // writer is enough, since each hook is a process with a mark of its own to
 // write -- a refusal still refuses, with a line of its own that says so:
 //
-//   - to an agent that holds the project already, all above it too
+//   - to an agent that holds each of those projects already, all above it too
 //     (approval.Marks.AgentHolds), with the rule's name and text: its label
 //     counts them whatever is recorded now, and the mark of the processes
 //     between is written behind the answer;
 //   - to any other tree, with the rule's id alone.
 //
 // A warning that could not be recorded is only text, and is dropped.
-func (h *Handler) treeAnswer(ctx context.Context, client Client, named, tool string, answer retrieve.ToolRulesAnswer, project func() (string, error)) retrieve.ToolRulesAnswer {
+func (h *Handler) treeAnswer(ctx context.Context, client Client, named, tool string, answer retrieve.ToolRulesAnswer) retrieve.ToolRulesAnswer {
 	const hook = "pre-tool-use"
-	fenced := map[string]bool{}
+	var fenced []string
 	for _, hit := range answer.Hits {
+		if slices.Contains(fenced, hit.Project) {
+			continue
+		}
 		// A project that cannot be judged counts as fenced.
 		if is, err := store.Fenced(ctx, h.db, hit.Project); is || err != nil {
-			fenced[hit.Project] = true
+			fenced = append(fenced, hit.Project)
 		}
 	}
 	if len(fenced) == 0 {
 		return answer
 	}
-	home, err := project()
-	if err != nil {
-		h.recordHookError(ctx, "tree-mark-project", client, err, "hook", hook)
-	} else {
-		// The write leaves a fifth of the match's time for the read below.
-		wctx, cancel := context.WithTimeout(ctx, h.markBudget(ctx))
-		recorded := h.mayRead(wctx, client, named, home, hook)
-		cancel()
-		if recorded {
-			return answer
-		}
-		if answer.Refused && h.marks.AgentHolds(ctx, home) {
-			h.recordBehind(ctx, func(ctx context.Context) {
-				if _, err := h.marks.Read(ctx, home, conversationOf(client, named)); err != nil {
-					h.recordHookError(ctx, "tree-mark-behind", client, err, "hook", hook)
-				}
-			})
-			answer.Text += "\n" + unrecordedRuleLine
-			return answer
-		}
+	// The write leaves a fifth of the match's time for the read below.
+	wctx, cancel := context.WithTimeout(ctx, h.markBudget(ctx))
+	recorded := h.mayRead(wctx, client, named, fenced, hook)
+	cancel()
+	if recorded {
+		return answer
 	}
-	withheld := func(hit retrieve.ToolRuleHit) bool { return fenced[hit.Project] }
+	if answer.Refused && h.marks.AgentHolds(ctx, fenced...) {
+		h.recordBehind(ctx, func(ctx context.Context) {
+			if _, err := h.marks.ReadAll(ctx, fenced, conversationOf(client, named)); err != nil {
+				h.recordHookError(ctx, "tree-mark-behind", client, err, "hook", hook)
+			}
+		})
+		answer.Text += "\n" + unrecordedRuleLine
+		return answer
+	}
+	withheld := func(hit retrieve.ToolRuleHit) bool { return slices.Contains(fenced, hit.Project) }
 	byID := slices.ContainsFunc(answer.Hits, func(hit retrieve.ToolRuleHit) bool { return hit.Refuses && withheld(hit) })
 	answer = answer.Withholding(tool, withheld)
 	if byID {

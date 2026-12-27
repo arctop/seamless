@@ -97,7 +97,9 @@ func (h *Handler) subagentStart(w http.ResponseWriter, r *http.Request) {
 	)
 	readable := func() bool { return h.mayReadCWD(ctx, client, named, host, p.CWD, "subagent-start") }
 	if home, also, ok := h.conversationScope(ctx, client, p.ParentSessionID); ok {
-		readable = func() bool { return h.mayRead(ctx, client, named, home, "subagent-start") }
+		readable = func() bool {
+			return h.mayRead(ctx, client, named, append([]string{home}, also...), "subagent-start")
+		}
 		in.Also = also
 		briefing, injectedIDs, err = h.retrieve.ProjectBriefing(ctx, home, in)
 	} else {

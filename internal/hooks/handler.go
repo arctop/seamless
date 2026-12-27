@@ -491,7 +491,7 @@ func (h *Handler) sessionStart(w http.ResponseWriter, r *http.Request) {
 		if home, stays := h.startHome(ctx, client, host, p); stays {
 			project = home
 		}
-		if !tied || !h.mayRead(ctx, client, p.SessionID, project, "session-start") {
+		if !tied || !h.mayRead(ctx, client, p.SessionID, []string{project}, "session-start") {
 			h.writeContextResponse(ctx, w, "SessionStart", "session-start", client,
 				p.SessionID, "", untiedNotice(acct), false, nil)
 			return
@@ -1702,7 +1702,9 @@ func (h *Handler) userPromptSubmit(w http.ResponseWriter, r *http.Request) {
 	readable := func() bool { return h.mayReadCWD(ctx, client, named, p.Host, p.CWD, "user-prompt-submit") }
 	if home, also, ok := h.conversationScope(ctx, client, p.SessionID); ok {
 		out, injectedIDs, err = h.retrieve.ProjectPromptRecall(ctx, home, also, p.UserPrompt)
-		readable = func() bool { return h.mayRead(ctx, client, named, home, "user-prompt-submit") }
+		readable = func() bool {
+			return h.mayRead(ctx, client, named, append([]string{home}, also...), "user-prompt-submit")
+		}
 	} else {
 		out, injectedIDs, err = h.retrieve.PromptRecall(ctx, p.Host, p.CWD, p.UserPrompt)
 	}

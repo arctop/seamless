@@ -1243,10 +1243,12 @@ any of it.
   answered, on the daemon's word alone** (`approval.Marks`, `store.MarkTree`,
   migration 080; `internal/hooks/tree.go`, `internal/mcp/restricted_family.go`).
   Its label is what its process tree read, so whatever answers a fenced
-  project's text to it calls `Marks.Read` first and answers nothing on an
+  project's text to it calls `Marks.Read` first (`ReadAll` with every project an
+  answer was drawn from: a grant's target read beside the home is in the label
+  only while the tab that holds the grant is there) and answers nothing on an
   error. The one exception is a tool-time rule that refuses
   (`Handler.treeAnswer`): the refusal stands, and an agent that holds the
-  project already, with every process above it (`Marks.AgentHolds`), is shown
+  rules' projects already, with every process above it (`Marks.AgentHolds`), is shown
   the rule while the mark is written behind the answer; any other tree gets the
   rule's id alone. A new hook that injects text goes through `Handler.mayRead`, a new
   MCP path that places a session through `familyClearance`, where every tool
