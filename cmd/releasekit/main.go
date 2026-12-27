@@ -13,6 +13,7 @@
 //	                                                         hold the draft's darwin assets to the tag's manifest
 //	releasekit check-draft    -tag vX.Y.Z -tag-object FILE -checksums FILE -bundle FILE
 //	                                                         hold a draft's checksums.txt to its Sigstore bundle and the tag's manifest
+//	releasekit check-assets   -checksums FILE -assets DIR    hold every asset of a draft, its bytes, to checksums.txt
 //	releasekit owner-keys     -tag vX.Y.Z [-require]         print the keys that may sign the release (release_signers)
 //	releasekit verify-owner   -tag vX.Y.Z -checksums FILE -sig FILE [-require]
 //	                                                         check the owner's checksums.txt.sshsig against them
@@ -29,6 +30,8 @@
 //	releasekit compare-apk      A.apk B.apk                    whether two APKs are equal but for their signatures
 //	releasekit android-handover -tag vX.Y.Z -commit SHA -from DIR -out DIR
 //	                                                           take the checked app into macos.sh's assets
+//	releasekit bundletool-jars  -metadata FILE -classpath FILE -out DIR
+//	                                                           copy bundletool's jars, each held to its sha256, and print their classpath
 //
 // The owner's signature (check-draft, owner-keys, verify-owner) is step D of
 // plan agent-accounts-and-releases: CI leaves the release a draft, the owner
@@ -58,7 +61,7 @@ func main() {
 }
 
 const usage = "usage: releasekit darwin-build|darwin-archive|manifest|check-darwin|check-draft|owner-keys|verify-owner|cask|" +
-	"android-version|check-apk|check-bundle|compare-apk|android-handover [flags]"
+	"check-assets|android-version|check-apk|check-bundle|compare-apk|android-handover|bundletool-jars [flags]"
 
 func run(args []string, stdout io.Writer) error {
 	if len(args) == 0 {
@@ -172,6 +175,23 @@ func run(args []string, stdout io.Writer) error {
 			}
 		}
 		return nil
+
+	case "check-assets":
+		checksums := fs.String("checksums", "", "the draft's checksums.txt")
+		assets := fs.String("assets", "", "directory holding every asset of the draft")
+		if err := parse(fs, args, false, "checksums", "assets"); err != nil {
+			return err
+		}
+		sums, err := os.ReadFile(*checksums)
+		if err != nil {
+			return err
+		}
+		n, err := checkAssets(sums, *assets)
+		if err != nil {
+			return err
+		}
+		_, err = fmt.Fprintf(stdout, "every asset is checksums.txt's (sha256 %s): %d of them\n", sha256Hex(sums), n)
+		return err
 
 	case "owner-keys":
 		require := fs.Bool("require", false, "refuse a release with no release_signers at this tag or the previous release's")
@@ -346,7 +366,8 @@ func run(args []string, stdout io.Writer) error {
 				return err
 			}
 		}
-		_, err = fmt.Fprintf(stdout, "equal but for the signing block (sha256 without it: %s)\n", sum)
+		_, err = fmt.Fprintf(stdout, "equal but for the signing block (sha256 without it: %s)\n"+
+			"this says nothing about who signed it: checksums.txt and the owner's signature over it do\n", sum)
 		return err
 
 	case "android-handover":
@@ -366,6 +387,24 @@ func run(args []string, stdout io.Writer) error {
 			}
 		}
 		return nil
+
+	case "bundletool-jars":
+		metadata := fs.String("metadata", "", "the release's android/gradle/verification-metadata.xml")
+		classpath := fs.String("classpath", "", "the file :app:bundletoolClasspath wrote")
+		out := fs.String("out", "", "the folder to copy the jars to; it must not exist")
+		if err := parse(fs, args, false, "metadata", "classpath", "out"); err != nil {
+			return err
+		}
+		files, err := readFiles(*metadata, *classpath)
+		if err != nil {
+			return err
+		}
+		copies, err := bundletoolJars(files[0], string(files[1]), *out)
+		if err != nil {
+			return err
+		}
+		_, err = fmt.Fprintln(stdout, copies)
+		return err
 	}
 	return fmt.Errorf("unknown command %q; %s", cmd, usage)
 }

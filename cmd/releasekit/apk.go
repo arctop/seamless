@@ -25,10 +25,14 @@ const (
 
 // The values a signing block may hold. Android reads no other, and an app
 // could: anything else is something the source does not account for.
+// sigBlockV31 is the v3.1 signature: a second signer, which Android 13 and
+// later trust and older phones never see. This project writes none, so an APK
+// that has one was signed by somebody else, whatever its files are.
+const sigBlockV31 = 0x1b93ad61
+
 var sigBlockIDs = map[uint32]string{
 	0x7109871a: "v2 signature",
 	0xf05368c0: "v3 signature",
-	0x1b93ad61: "v3.1 signature",
 	0x42726577: "padding",
 }
 
@@ -89,6 +93,9 @@ func unsignedAPK(raw []byte) (content []byte, held []string, err error) {
 				return nil, nil, errors.New("a broken signing block")
 			}
 			id := le.Uint32(raw[at+8:])
+			if id == sigBlockV31 {
+				return nil, nil, errors.New("the signing block holds a v3.1 signature, a second signer for Android 13 and later, and this project writes none")
+			}
 			name, ok := sigBlockIDs[id]
 			if !ok {
 				return nil, nil, fmt.Errorf("the signing block holds a value 0x%08x that is no signature", id)

@@ -5,10 +5,11 @@
 #
 # release.yml runs it before goreleaser, and scripts/release/macos.sh right
 # after it uploads, so both hold the very bytes the draft serves to the
-# manifest in the tag (go run ./cmd/releasekit check-darwin). With assets
-# named -- release.yml's publish job and scripts/release/sign.sh fetch
-# checksums.txt and its signatures -- only those are downloaded, and each
-# must be on the draft exactly once. It fails unless exactly one release
+# manifest in the tag (go run ./cmd/releasekit check-darwin).
+# scripts/release/sign.sh and release.yml's publish job run it too, and hold
+# every asset to checksums.txt (releasekit check-assets). With assets named
+# -- scripts/release/android.sh fetches the two it just uploaded -- only those
+# are downloaded, and each must be on the draft exactly once. It fails unless exactly one release
 # carries the tag and it is still a draft, and DIR must not exist yet. The
 # repository defaults to $GITHUB_REPOSITORY (CI), else the one gh resolves
 # from this clone.

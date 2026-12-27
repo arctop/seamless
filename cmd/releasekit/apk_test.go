@@ -88,6 +88,7 @@ func TestCompareAPKs(t *testing.T) {
 		{"one file less", apkOf(t, "classes.dex", "code\x00\x00"), "only in the first: AndroidManifest.xml"},
 		{"another order", apkOf(t, "AndroidManifest.xml", "manifest\x00", "classes.dex", "code\x00\x00"), "packed another way"},
 		{"something else in the signing block", signedAPK(t, plain, "", v3, sigValue{0x01020304, "payload"}), "a value 0x01020304 that is no signature"},
+		{"a second signer for newer phones", signedAPK(t, plain, "", v2, v3, sigValue{0x1b93ad61, "other"}), "a v3.1 signature"},
 		{"something in the padding", signedAPK(t, plain, "", v3, sigValue{0x42726577, "payload"}), "padding is not empty"},
 		{"something before the signing block", signedAPK(t, plain, "payload", v3), "7 bytes between the last file and the directory belong to nothing"},
 		{"too much before the signing block", signedAPK(t, plain, string(make([]byte, 4096)), v3), "4096 bytes between"},
@@ -136,7 +137,8 @@ func TestPhoneCommands_Output(t *testing.T) {
 	a, b, c := filepath.Join(dir, "a.apk"), filepath.Join(dir, "b.apk"), filepath.Join(dir, "c.apk")
 	out.Reset()
 	require.NoError(t, run([]string{"compare-apk", a, b}, &out))
-	require.Equal(t, a+": v2 signature, v3 signature\n"+b+": unsigned\nequal but for the signing block (sha256 without it: "+sha256Hex(plain)+")\n", out.String())
+	require.Equal(t, a+": v2 signature, v3 signature\n"+b+": unsigned\nequal but for the signing block (sha256 without it: "+sha256Hex(plain)+")\n"+
+		"this says nothing about who signed it: checksums.txt and the owner's signature over it do\n", out.String())
 	out.Reset()
 	require.Error(t, run([]string{"compare-apk", a, c}, &out))
 	require.Empty(t, out.String())

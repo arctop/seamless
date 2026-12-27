@@ -137,6 +137,9 @@ the repository root, an OpenSSH allowed_signers file in the namespace
    - holds the draft's `checksums.txt` to its Sigstore bundle for this exact
      tag, and its macOS lines to the tag's manifest (`releasekit
      check-draft`);
+   - fetches every asset of the draft and holds it to `checksums.txt`
+     (`releasekit check-assets`). The publish job does so once more, right
+     before it publishes;
    - prints `checksums.txt`, the keys that may sign this release, and any
      key this tag adds or removes, and asks you to type the tag;
    - signs `checksums.txt` in namespace `seamless-release` with the release
@@ -211,9 +214,10 @@ version), except that the tree must be clean. The archives and their
 what to do when a key is stolen. In short, for a release that carries the app:
 
 - **`scripts/release/android.sh vX.Y.Z` runs before `macos.sh`,** on the same
-  commit. It builds the APK and Google Play's bundle from the commit, signs each
-  with its own key, checks the finished files, builds the APK a second time in
-  another folder and compares, and puts two assets on the tag's draft:
+  commit. It builds the APK and Google Play's bundle from the commit, builds the
+  APK a second time in another folder and compares, asks for the keys'
+  passwords, signs each with its own key, checks the finished files, and puts
+  two assets on the tag's draft:
   - `seamless-phone_<version>_android.apk`;
   - `seamless-phone_<version>_play-transparency.pem`, the certificate that
     Google's copy of the app is checked with.
@@ -230,7 +234,11 @@ what to do when a key is stolen. In short, for a release that carries the app:
   the release is published.
 - **Without `android.sh` a release has no app,** which `macos.sh` says and
   no check refuses. `android.sh` refuses while `android/gradle.properties` holds
-  placeholders for the names.
+  placeholders for the names, and while Gradle has no checksum
+  (`distributionSha256Sum` in `gradle-wrapper.properties`).
+- **The build runs in a sandbox, away from the keys.** `android.sh` stops when a
+  process of the build still runs, and names it. What the sandbox does not cover
+  is in `android/RELEASE.md`, "The build and the keys".
 - **Dry run:** `scripts/release/android.sh vX.Y.Z --dry-run`, with throwaway
   keys, up to the draft. It asks GitHub nothing.
 - **Anyone can hold the published APK to the source:**
