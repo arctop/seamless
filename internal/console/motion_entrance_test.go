@@ -197,9 +197,13 @@ func TestMotionEntrance_NothingWaitsOrFades(t *testing.T) {
 	require.Len(t, rules, 1, "one rule moves the page, so no block has a delay of its own")
 	require.Equal(t, ".reveal .main > div > :nth-child(n+2):not(a, button, .plan-board, .tl-list)", rules[0].selector)
 	require.Equal(t, "animation: settle-in var(--dur-med) var(--ease-out);", strings.TrimSpace(rules[0].body))
-	props := regexp.MustCompile(`([\w-]+)\s*:`).FindAllStringSubmatch(keyframesBody(t, "settle-in"), -1)
-	require.Len(t, props, 1)
-	require.Equal(t, "transform", props[0][1], "the entrance never fades a word")
+	// The reader's sheet is what Home and Review open on, so its own entrance
+	// follows the rule: a fade there held the briefing back 220 ms.
+	for _, name := range []string{"settle-in", "reader-in"} {
+		props := regexp.MustCompile(`([\w-]+)\s*:`).FindAllStringSubmatch(keyframesBody(t, name), -1)
+		require.Len(t, props, 1, name)
+		require.Equal(t, "transform", props[0][1], "%s never fades a word", name)
+	}
 
 	// The blocks the rule leaves alone are the pages' own.
 	for name, block := range map[string]string{
