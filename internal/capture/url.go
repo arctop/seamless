@@ -2,7 +2,8 @@
 // is ported and trimmed from Seam v1 internal/capture: the URL path is kept
 // (private-IP rejection, DNS-rebinding-safe pinned dialer, port allowlist,
 // redirect-scheme and downgrade validation, response size cap); voice
-// transcription is dropped.
+// transcription is dropped. GuardedDialer lends the guard to a package that
+// sends out by itself (internal/push).
 package capture
 
 import (
@@ -123,13 +124,53 @@ type dialContextFunc func(ctx context.Context, network, addr string) (net.Conn, 
 // per-fetcher and configurable; keep the check here, since a port check anywhere
 // above the dialer (say in FetchURL) is bypassable by a redirect hop.
 func ssrfSafeDialer(lookup lookupIPFunc, dial dialContextFunc, allowedPorts map[int]bool) dialContextFunc {
+	return guardedDialer(lookup, dial, allowedPorts, nil)
+}
+
+// DialerConfig shapes GuardedDialer. Its zero value is the policy a fetch has
+// with no configured ports.
+type DialerConfig struct {
+	// Ports are the ports any host may be dialed on. Empty means 80 and 443,
+	// never "any port".
+	Ports []int
+	// Listed reports whether the owner named this host and port in the config
+	// file, and takes both as they are dialed. A listed one may be on any port
+	// and at an address of the owner's own network (ownNetwork); every other
+	// refusal stands for it too. Nil lists nothing. Never answer it from
+	// anything a request carried.
+	Listed func(host, port string) bool
+	// Lookup and Dial are the resolver and the dialer. Nil means the system's,
+	// with five seconds for a dial; a test puts its own here.
+	Lookup func(ctx context.Context, host string) ([]net.IPAddr, error)
+	Dial   func(ctx context.Context, network, addr string) (net.Conn, error)
+}
+
+// GuardedDialer returns the DialContext of an http.Transport that dials out
+// under the guard of a fetch (ssrfSafeDialer), for a package that makes
+// requests of its own to an address it was handed. Give that transport no
+// Proxy: a proxy is what would be dialed and judged, and the host would be
+// resolved behind it, where no guard looks.
+func GuardedDialer(cfg DialerConfig) func(ctx context.Context, network, addr string) (net.Conn, error) {
+	if cfg.Lookup == nil {
+		cfg.Lookup = net.DefaultResolver.LookupIPAddr
+	}
+	if cfg.Dial == nil {
+		cfg.Dial = (&net.Dialer{Timeout: 5 * time.Second}).DialContext
+	}
+	return guardedDialer(cfg.Lookup, cfg.Dial, portSet(cfg.Ports), cfg.Listed)
+}
+
+// guardedDialer is the guard itself: ssrfSafeDialer's policy, and beside it
+// what the owner listed (DialerConfig.Listed), when listed is not nil.
+func guardedDialer(lookup lookupIPFunc, dial dialContextFunc, allowedPorts map[int]bool, listed func(host, port string) bool) dialContextFunc {
 	return func(ctx context.Context, network, addr string) (net.Conn, error) {
 		host, portStr, err := net.SplitHostPort(addr)
 		if err != nil {
 			return nil, fmt.Errorf("capture.ssrfSafeDialer: %w", err)
 		}
+		named := listed != nil && listed(host, portStr)
 		port, err := strconv.Atoi(portStr)
-		if err != nil || !allowedPorts[port] {
+		if err != nil || !allowedPorts[port] && !named {
 			return nil, fmt.Errorf("capture.ssrfSafeDialer: %w: %q", ErrDisallowedPort, portStr)
 		}
 		ips, err := lookup(ctx, host)
@@ -140,7 +181,7 @@ func ssrfSafeDialer(lookup lookupIPFunc, dial dialContextFunc, allowedPorts map[
 			return nil, fmt.Errorf("capture.ssrfSafeDialer: no addresses for %s", host)
 		}
 		for _, ip := range ips {
-			if isPrivateIP(ip.IP) {
+			if isPrivateIP(ip.IP) && (!named || !ownNetwork(host, ip.IP)) {
 				return nil, fmt.Errorf("capture.ssrfSafeDialer: %s: %w", host, ErrPrivateIP)
 			}
 		}
@@ -154,6 +195,22 @@ func ssrfSafeDialer(lookup lookupIPFunc, dial dialContextFunc, allowedPorts map[
 		}
 		return nil, fmt.Errorf("capture.ssrfSafeDialer: dial %s: %w", host, errs)
 	}
+}
+
+// sharedNet is the shared address space (RFC 6598): a carrier's inner network,
+// and the addresses a tailnet gives its computers.
+var sharedNet = mustCIDRs("100.64.0.0/10")[0]
+
+// ownNetwork reports whether ip, which isPrivateIP refuses, is one a host the
+// owner listed may be at: a private network's or a tailnet's. Loopback and
+// link-local, where this computer's own services and a cloud's metadata answer,
+// only when the entry is that address itself: where a listed name leads is
+// decided by whoever runs its DNS, not by the owner who listed it.
+func ownNetwork(host string, ip net.IP) bool {
+	if ip.IsPrivate() || sharedNet.Contains(ip) {
+		return true
+	}
+	return net.ParseIP(host) != nil && (ip.IsLoopback() || ip.IsLinkLocalUnicast())
 }
 
 // reservedNets are non-global ranges the stdlib net.IP helpers do not cover:
