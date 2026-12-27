@@ -22,7 +22,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,6 +69,7 @@ import com.arctop.seamless.phone.ui.Space
 import com.arctop.seamless.phone.ui.Spread
 import com.arctop.seamless.phone.ui.Tone
 import com.arctop.seamless.phone.ui.Type
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /**
@@ -182,7 +182,7 @@ fun HomeScreen(
                 // What is wrong with the pairing, a renewed certificate, an update that is due: before anything that waits.
                 UpkeepLines(desk.upkeep) { desk.go(Place.ThisPhone) }
                 Freshness(shelf, queue, now)
-                if (shelf.failed == Why.Offline && keptOff()) KeptOff(keptOff) { shelf.refresh() }
+                if (shelf.failed == Why.Offline && keptOff()) KeptOff(keptOff, desk.scope) { shelf.refresh() }
             }
         }
         if (queue == null) return@LazyColumn
@@ -254,12 +254,12 @@ private fun Freshness(shelf: Shelf, queue: Queue?, now: Long) {
 
 /**
  * Android keeps the app off the network the phone is on (Android 17 and later), which a server at home is on: a
- * connection there only times out. Said where the list could not be read, with the way to allow it.
+ * connection there only times out. Said where the list could not be read, with the way to allow it. This leaves the
+ * screen as soon as it is allowed, so what follows runs in a [scope] that stays.
  */
 @Composable
-private fun KeptOff(keptOff: () -> Boolean, then: suspend () -> Unit) {
+private fun KeptOff(keptOff: () -> Boolean, scope: CoroutineScope, then: suspend () -> Unit) {
     val allowed = rememberLocalNetwork(keptOff)
-    val scope = rememberCoroutineScope()
     Notice(
         "Android keeps this app off the network this phone is on, so it cannot reach a server there. Allow it below. " +
             "If Android does not ask, allow it in this app's page of Android's settings.",
