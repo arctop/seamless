@@ -104,7 +104,8 @@ internal fun paramsOf(row: Waiting.Whole, decision: String, chosen: Chosen): Pai
         }
         "mishaps" to "mark-reviewed" -> {
             // The mark takes every report up to a time with it. Older ones that this phone was not sent would go unread.
-            if (row.reportsMore > 0) return null to unlisted(row.reportsMore)
+            val unsent = unsent(row)
+            if (unsent > 0) return null to unlisted(unsent)
             // The newest report that is shown: everything up to it is what the owner marks.
             val through = row.reports.maxOfOrNull { it.at }.orEmpty()
             if (through.isEmpty()) null to "No report is listed here to mark through. Review them at the desk." else mapOf("through" to text(through)) to ""
@@ -112,6 +113,9 @@ internal fun paramsOf(row: Waiting.Whole, decision: String, chosen: Chosen): Pai
         else -> emptyMap<String, Json>() to ""
     }
 }
+
+/** The older reports this phone was not sent: as the server says beside the item, and as the sealed item counts them. */
+private fun unsent(row: Waiting.Whole): Int = maxOf(row.reportsMore, (line(row, "count").toIntOrNull() ?: 0) - row.reports.size)
 
 private fun unlisted(count: Int): String =
     if (count == 1) "One older report is not listed on this phone. Review them at the desk." else "$count older reports are not listed on this phone. Review them at the desk."
@@ -458,7 +462,7 @@ private fun ColumnScope.Choices(row: Waiting.Whole, chosen: Chosen) {
     }
     if (item.kind == "mishaps") {
         val through = row.reports.maxOfOrNull { it.at }.orEmpty()
-        if (through.isNotEmpty() && row.reportsMore == 0) {
+        if (through.isNotEmpty() && unsent(row) == 0) {
             Say("Marks every report up to the newest one listed above as reviewed: the one of ${Times.local(through).let(::iso)}.", style = Type.body)
             // The mark is one time for the whole server: it takes what this phone may not read with it.
             Say(

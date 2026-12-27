@@ -193,7 +193,7 @@ class RecordFile(private val directory: File) {
                 Leaving(
                     reach(one), id(string(one, "device")), keys(string(one, "keys")),
                     since = if (end.isEmpty()) 0 else count(string(one, "since")),
-                    tries = if (end.isEmpty()) 0 else count(string(one, "tries")).toInt(),
+                    tries = if (end.isEmpty()) 0 else Math.toIntExact(count(string(one, "tries"))),
                 )
             }
             val ended = string(all, "ended").let { name -> if (name.isEmpty()) null else Ended.valueOf(name) }
@@ -225,7 +225,7 @@ class RecordFile(private val directory: File) {
         /** A count or a time in seconds: digits alone, as [Long.toString] writes them, and no more than a time takes. */
         private fun count(text: String): Long {
             require(text.length in 1..12 && text.all { it in '0'..'9' } && (text == "0" || text[0] != '0')) { "not a count" }
-            return text.toLong().also { require(it <= Int.MAX_VALUE) { "not a count" } }
+            return text.toLong()
         }
 
         private fun id(text: String): String = text.also { require(DEVICE.matches(it)) { "not a device id" } }

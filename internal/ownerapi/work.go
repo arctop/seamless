@@ -7,7 +7,9 @@ package ownerapi
 // alone, and pages the lists.
 
 import (
+	"context"
 	"slices"
+	"time"
 
 	"github.com/arctop/seamless/internal/approval"
 	"github.com/arctop/seamless/internal/validate"
@@ -18,6 +20,11 @@ const (
 	workPage, workPageMax = 50, 200
 	// The lenses of the plans board, and the windows of its shipped lens.
 	lensPlans, lensShipped = "plans", "shipped"
+	// firstDayBudget is how long a day's answer waits for the first recorded
+	// day. With a locked project closed the read passes over every row of it
+	// that is older than what the phone is shown, on every day the phone
+	// turns to: past the budget the day is answered without it.
+	firstDayBudget = 200 * time.Millisecond
 )
 
 // windows are the windows the shipped lens takes, the default first.
@@ -213,10 +220,18 @@ func (h *Handler) serveDiary(q *request) {
 	out := diaryOf(entry)
 	boundDay(&out)
 	// Where going back ends. The day is whole without it, so it costs no
-	// answer: a phone that is not told goes on by the calendar.
-	if first, err := h.cfg.Backend.PhoneDiaryFirst(q.ctx); err != nil {
+	// answer, and no more time than firstDayBudget: a phone that is not told
+	// goes on by the calendar.
+	within, cancel := context.WithTimeout(q.ctx, firstDayBudget)
+	first, err := h.cfg.Backend.PhoneDiaryFirst(within)
+	late := within.Err() != nil
+	cancel()
+	switch {
+	case err != nil && late:
+		h.cfg.Logger.Debug("ownerapi: the first recorded day took too long", "error", err)
+	case err != nil:
 		h.cfg.Logger.Warn("ownerapi: the first recorded day", "error", err)
-	} else {
+	default:
 		out.First = Day(first)
 	}
 	out.Locked, out.Unlocked = list(rc.Locked), list(rc.Open)

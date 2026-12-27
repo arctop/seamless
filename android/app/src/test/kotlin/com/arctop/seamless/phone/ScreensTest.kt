@@ -641,6 +641,19 @@ class ScreensTest {
         assertTrue(approver.asked.isEmpty())
     }
 
+    /** A server that does not say how many reports it left out is held to the sealed item's own count: it says two. */
+    @Test
+    fun aReportTheSealedItemCountsAndThePhoneWasNotSentIsNotMarkedEither() {
+        val reports = """"detail":[],"reports":[{"at":"2026-12-26T11:30:00.123456789Z","type":"wrong-target","project":"example-ops","session":"cc/1a2b","text":"One of two."}]"""
+        val server = Vectors.serverFor(Vectors.decision("mark-mishaps-reviewed")).apply { things[0] = Vectors.thing("mishaps", more = reports) }
+        val approver = TestApprover()
+        app.start(server, approver)
+        open("mishaps:review")
+        reach("act mark-reviewed").assertIsNotEnabled()
+        rule.onNodeWithText("One older report is not listed on this phone.", substring = true, useUnmergedTree = true).assertExists()
+        assertTrue(approver.asked.isEmpty())
+    }
+
     @Test
     @Config(qualifiers = "w411dp-h4000dp")
     fun theReviewsEntriesAreDecidedOverExactlyTheOnesTicked() {
