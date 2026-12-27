@@ -65,7 +65,7 @@ a.workspace-tag.fenced:hover { border-color: var(--fence); color: var(--fence-in
 .workspace-unbound-icon { display: inline-flex; margin-top: 2px; color: var(--role-wait); }
 .workspace-unbound > div { min-width: 0; }
 .workspace-unbound > div > div { display: flex; flex-wrap: wrap; gap: 5px; }
-.registry-empty { padding: 34px 16px; color: var(--muted); font-size: var(--text-sm); font-style: italic; text-align: center; }
+.registry-empty { padding: 34px 16px; color: var(--muted); font-size: var(--text-sm); text-align: center; }
 
 @media (max-width: 900px) {
   .workspace-columns { display: none; }
@@ -193,7 +193,7 @@ a.workspace-tag.fenced:hover { border-color: var(--fence); color: var(--fence-in
 .bk-made, .bk-path { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 0 0 6px; overflow-wrap: anywhere; }
 .bk-table { max-width: 100%; overflow-x: auto; }
 .bk-projects { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.bk-projects tr.is-now th, .bk-projects tr.is-now td { color: var(--muted); font-style: italic; }
+.bk-projects tr.is-now th, .bk-projects tr.is-now td { color: var(--muted); }
 
 .bk-confirm { border-color: color-mix(in oklab, var(--brand) 40%, var(--border)); }
 .bk-confirm:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
