@@ -674,6 +674,28 @@ func TestLockCheck_PrePushLineIsReadFromItsEnd(t *testing.T) {
 	require.NoError(t, push("\n"), "no line at all")
 }
 
+// Each part of a push's line lands in its own place: the remote ref's value is
+// the old one and the local one the new, a side with no value (a ref the push
+// creates, or deletes) reads as any other, and so do SHA-256 object names.
+func TestLockCheck_PrePushPartsKeepTheirPlaces(t *testing.T) {
+	long := func(oid string) string { return oid + oid[:24] }
+	for name, tc := range map[string]struct{ local, remote string }{
+		"a move":                  {lcOidB, lcOidA},
+		"a ref it creates":        {lcOidB, lcOidZero},
+		"a deletion":              {lcOidZero, lcOidA},
+		"SHA-256":                 {long(lcOidB), long(lcOidA)},
+		"SHA-256, one it creates": {long(lcOidB), long(lcOidZero)},
+	} {
+		t.Run(name, func(t *testing.T) {
+			u, ok := lcReadUpdate(lcHookPrePush, "HEAD^{/a bug} "+tc.local+" refs/heads/main "+tc.remote)
+			require.True(t, ok)
+			require.Equal(t, lcUpdate{ref: "refs/heads/main", old: tc.remote, new: tc.local}, u)
+		})
+	}
+	_, ok := lcReadUpdate(lcHookPrePush, "topic "+lcOidB+"2 refs/heads/main "+lcOidA)
+	require.False(t, ok, "41 digits are no object name")
+}
+
 // A line that does not read as the hook's parts is said, with the line, and
 // never passes in silence: exit 1, on which the hook script warns.
 func TestLockCheck_ALineThatDoesNotReadIsSaid(t *testing.T) {
