@@ -128,6 +128,78 @@
   {{end}}
 </section>
 
+{{with .Phones}}
+<section aria-labelledby="devices-phones-title" data-phones>
+  <h2 id="devices-phones-title">Phones</h2>
+  {{if .On}}
+  <p class="held-sub">A phone pairs through the Seamless app. It makes two keys that never leave its hardware, one that opens its sessions and one that signs your decisions, and shows its name, a short code and both keys' fingerprints. One command in a terminal on this server pairs it, after you compared them. Nothing on this page does: no passkey and no button pairs a phone.</p>
+  {{if .Facts.Text}}
+  <p class="held-sub">In the app, type or paste this to find this server. It is not a secret: it names this server and its certificate, and pairs nothing.</p>
+  <div class="ap-cmd" id="devices-phone-text" data-phone-text><code>{{.Facts.Text}}</code>{{copyBtn .Facts.Text}}</div>
+  {{if .Facts.Loopback}}<p class="held-sub" id="devices-phone-loopback">{{icon "triangle-alert"}} This address is this computer's loopback, which no phone reaches. Set <code>server_url</code> to the https address phones reach this server at, then restart the daemon.</p>{{end}}
+  {{else}}
+  <p class="held-sub" id="devices-phone-why">{{icon "triangle-alert"}} No phone can find this server yet: {{.Facts.Why}}.</p>
+  {{end}}
+  {{else}}
+  <p class="held-sub" id="devices-phones-off">{{icon "triangle-alert"}} The phones feature is off on this server, so no phone pairs and none opens a session. The phones it still holds are listed here: revoke the ones you no longer use.</p>
+  {{end}}
+  {{if .On}}
+  <h3 id="devices-phones-waiting-title">Waiting for the terminal</h3>
+  {{if .Waiting}}
+  <ul class="access-list" aria-labelledby="devices-phones-waiting-title">
+    {{range .Waiting}}
+    <li class="access-item" data-device="{{.ID}}" data-phone="waiting">
+      <span class="badge">Phone</span>
+      <strong>{{.Name}}</strong>
+      <small>transport key <code>{{.Fingerprint}}</code> &middot; approver key <code>{{.ApproverFingerprint}}</code></small>
+      <small>asked {{clock .CreatedAt}} from {{.From}}, waits until {{clock .PendingUntil}} &middot; it says of itself: {{.Reported}}</small>
+      <form method="post" action="/console/devices/{{.ID}}/revoke">
+        <button class="btn" type="submit">Deny</button>
+      </form>
+    </li>
+    {{end}}
+  </ul>
+  <p class="held-sub">To pair one, run this in a terminal on the server and type the code the phone shows. It shows you the phone's name and both fingerprints and asks before it pairs: say yes only when they are the ones on the phone's own screen. A phone you do not recognize is someone else's: deny it.</p>
+  <div class="ap-cmd" id="devices-phone-command" data-phone-command><code>{{.Command}}</code>{{copyBtn .Command}}</div>
+  <p class="held-sub">What a waiting phone says of itself is its own report, and nothing checks it. Anyone who reaches this server can ask to pair: a phone that waits has no access, and is gone after ten minutes.</p>
+  {{else}}
+  <p class="held-sub">No phone is waiting. One that asks to pair appears here for ten minutes, with the command that pairs it.</p>
+  {{end}}
+  {{end}}
+  {{if .Paired}}
+  <h3 id="devices-phones-paired-title">Paired phones</h3>
+  <ul class="access-list" aria-labelledby="devices-phones-paired-title">
+    {{range .Paired}}
+    <li class="access-item" data-device="{{.ID}}" data-phone="paired">
+      <span class="badge">Phone</span>
+      <strong>{{.Name}}</strong>
+      <small>transport key <code>{{.Fingerprint}}</code> &middot; approver key <code>{{.ApproverFingerprint}}</code></small>
+      <small>paired {{with .EnrolledAt}}{{clockDate .}}{{end}} in the terminal &middot; {{if .LastUsedAt}}last seen {{clockDate .LastUsedAt}}{{else}}not seen yet{{end}} &middot; it says of itself: {{.Reported}}</small>
+      <form method="post" action="/console/devices/{{.ID}}/revoke">
+        <button class="btn" type="submit">Revoke</button>
+      </form>
+    </li>
+    {{end}}
+  </ul>
+  <p class="held-sub">Revoking a phone works at once: its sessions end, its approver key is removed, and the leases and read grants that key approved end with it. A lost phone is revoked here, or with <code>seamlessd devices revoke</code> on the server.</p>
+  {{else if .On}}
+  <p class="held-sub">No phone is paired yet.</p>
+  {{end}}
+  {{if .Ended}}
+  <h3 id="devices-phones-ended-title">Revoked, denied and expired phones</h3>
+  <ul class="access-list" aria-labelledby="devices-phones-ended-title">
+    {{range .Ended}}
+    <li class="access-item" data-device="{{.ID}}" data-phone="ended">
+      <span class="badge">Phone</span>
+      <strong>{{.Name}}</strong>
+      <small>{{.Now}}{{with .RevokedAt}} {{clockDate .}}{{end}}{{with .RevokedBy}} from the {{.}}{{end}} &middot; transport key <code>{{.Fingerprint}}</code></small>
+    </li>
+    {{end}}
+  </ul>
+  {{end}}
+</section>
+{{end}}
+
 {{if .Ended}}
 <section aria-labelledby="devices-ended-title">
   <h2 id="devices-ended-title">Revoked and expired</h2>

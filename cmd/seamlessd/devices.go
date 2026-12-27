@@ -280,7 +280,7 @@ the server: as the daemon's own account under peer_auth.
 // server whose phones feature is on: a default install's usage is devicesUsage
 // alone, word for word.
 const devicesPhoneUsage = `  phone [--code XXXX-XXXX]
-                         print what a phone scans to find this server, then pair the phone
+                         print what the app needs to find this server, then pair the phone
                          that shows the code: it shows the phone's name and both key
                          fingerprints and asks first, so it runs only at a terminal
 `

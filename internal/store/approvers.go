@@ -379,7 +379,10 @@ func enrollApproverTx(ctx context.Context, db *sql.DB, cred ApproverCredential, 
 // insertApproverTx stores cred inside tx as an enrolled credential added by
 // addedBy, under cred.ID or a fresh id when it has none. The caller has judged
 // the proof (a consumed enrollment code, an approved passkey enrollment); a
-// credential of that kind and id already enrolled is ErrApproverExists.
+// credential of that kind and id already enrolled is ErrApproverExists, and a
+// key a waiting or paired phone holds is ErrKeyOfAPhone beside it
+// (keyOfAPhoneTx).
+// Every passkey and Touch ID key is enrolled through here.
 func insertApproverTx(ctx context.Context, tx *sql.Tx, cred ApproverCredential, addedBy string, now time.Time) (ApproverCredential, error) {
 	cred.Name = strings.TrimSpace(cred.Name)
 	if err := validApproverCredential(cred); err != nil {
@@ -399,6 +402,13 @@ func insertApproverTx(ctx context.Context, tx *sql.Tx, cred ApproverCredential, 
 	}
 	if dup > 0 {
 		return ApproverCredential{}, ErrApproverExists
+	}
+	// Never a phone's key, in either of its roles: enrolled here it would
+	// sign as a passkey or a Touch ID key does, and outlive its phone.
+	if phones, err := keyOfAPhoneTx(ctx, tx, cred.PublicKey); err != nil {
+		return ApproverCredential{}, err
+	} else if phones {
+		return ApproverCredential{}, fmt.Errorf("%w: %w", ErrApproverExists, ErrKeyOfAPhone)
 	}
 	cred.AddedAt, cred.AddedBy, cred.LastUsedAt = now, addedBy, nil
 	if _, err := tx.ExecContext(ctx, `INSERT INTO approver_credentials (id, kind, credential_id, public_key, alg, sign_count,

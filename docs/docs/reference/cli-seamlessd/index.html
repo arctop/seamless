@@ -411,6 +411,10 @@ Checks stop early if config or the database cannot be loaded at all.</p>
 <td>Off, or the certificate's expiry (a warning from 30 days out, nothing auto-renews) and whether its SANs cover the host of <code>server_url</code> - the one that fails at the client's handshake with a message that names no file on the server. From 14 days out, on a server with relays paired, <code>relay renewal</code> warns too, naming each relay: a renewal means re-pairing each.</td>
 </tr>
 <tr>
+<td><code>phones</code></td>
+<td>Only while <code>features.phones</code> is set, in the file or the environment (a default doctor has no such row). On: how a phone pairs, how many are paired and how many wait for <code>seamlessd devices phone</code>, and, where <code>phones.certificates</code> lists any, how many it accepts beside the daemon's own. A <strong>warn</strong> when no phone can find the server (its address is not https, names a user, or is this computer's loopback), and when the feature was asked for and did not start, with why: no TLS on the daemon's own listener, or an install that runs no server of its own. A <strong>fail</strong> when the certificate file cannot be read. <a href="../../guides/network-install/#pair-a-phone">Pair a phone</a>.</td>
+</tr>
+<tr>
 <td><code>tls.key_file</code></td>
 <td>Without peer_auth, on a server other computers reach: who can read the TLS key. Your account alone is <strong>info</strong> (the daemon runs as you, so every process of yours can read it and serve the daemon's name on any port; locked projects move it out of their reach); group- or world-readable is a <strong>warn</strong> with the <code>chmod 600</code>. Under peer_auth the <code>peer_auth</code> rows judge it, as <code>serve</code> does.</td>
 </tr>
@@ -1860,10 +1864,14 @@ removing a passkey. The export is recorded, as the console's <strong>Export for
 executors</strong> records it, so <code>doctor</code> (<code>warrants.keys_export</code>) and the Approvers
 page say when the passkeys changed since.</li>
 <li><code>remove</code> deletes one credential. Leases it already approved are untouched; the
-browsers it had signed in are signed out.</li>
+browsers it had signed in are signed out. A paired phone's approver key is
+refused: it ends with its phone, and the refusal names the
+<code>seamlessd devices revoke</code> that ends both.</li>
 <li><code>reset --yes</code> deletes every credential and every unused code, revokes every
 live lease, signs out every signed-in browser and drops every waiting passkey,
-in one transaction: for when a credential may be in someone else's hands.</li>
+in one transaction: for when a credential may be in someone else's hands. It
+revokes every <a href="../../guides/network-install/#pair-a-phone">phone</a> too, paired or
+waiting, and says how many: a phone's approver key is a credential too.</li>
 </ul>
 <p>With no credential enrolled, <code>seamlessd doctor</code> warns while a project is
 locked: only the terminal path can approve then. Both doctor and <code>list</code> say how
@@ -1911,12 +1919,15 @@ supplies them all.</p>
 <div class="code-block" data-lang="bash"><pre class="chroma"><code><span class="line"><span class="cl">seamlessd devices code <span class="o">[</span>--json<span class="o">]</span>
 </span></span><span class="line"><span class="cl">seamlessd devices list <span class="o">[</span>--json<span class="o">]</span>
 </span></span><span class="line"><span class="cl">seamlessd devices revoke &lt;id<span class="p">|</span>name&gt;
+</span></span><span class="line"><span class="cl">seamlessd devices phone <span class="o">[</span>--code XXXX-XXXX<span class="o">]</span>
 </span></span></code></pre></div>
 <p>The computers paired with this server: relays (macOS and Linux clients) and key devices (Windows, or a machine where you have no root). Only on a server that serves other computers (TLS, a bind beyond loopback, or a <code>server_url</code> naming another host); elsewhere every verb refuses. Each verb opens the database directly: run it on the server, as the daemon's own account under peer_auth.</p>
 <ul>
 <li><code>code</code> mints a one-time pairing code (10 minutes, one computer; only its hash is stored) and prints what the other computer needs: this server's address, its certificate's SHA-256 fingerprint (as <code>openssl x509 -noout -fingerprint -sha256</code> prints it), the code and the client one-liners, which carry the fingerprint (<code>SEAMLESS_SERVER_FINGERPRINT</code>) so the other computer's setup compares it before it sends the code. The code works once, so the line left in that computer's shell history is dead after use. Where <code>server_url</code> is plain http to another host it refuses (<code>pairing needs TLS here</code>) and mints nothing. Where <code>server_url</code> names a user it refuses too (<code>server_url names a user: remove it, Seamless uses none</code>), giving both reasons when both hold, and mints nothing; the address it prints never carries a user. Where the address is this computer's loopback (no <code>server_url</code> on a wildcard bind) it mints the code, for a client on this computer, and says another computer cannot use the one-liners and that <code>server_url</code> is the fix; <code>--json</code> adds <code>&quot;loopback&quot;: true</code>. Without peer_auth the code is the approval; under it the pairing waits for your passkey on the console's Devices page.</li>
-<li><code>list</code> prints every device: id, name, kind, status, fingerprint or key prefix, last seen.</li>
-<li><code>revoke</code> revokes a paired device (refused from its next request; the daemon ends its running requests within 30 seconds, and a relay's leases, read grants and waiting access requests at once) or denies a pairing that waits, named by its id or by a live device's name. <a href="../../guides/network-install/#devices">The Devices page</a> does the same in the console.</li>
+<li><code>list</code> prints every device: id, name, kind, status, fingerprint or key prefix, last seen. Where the server holds <a href="../../guides/network-install/#pair-a-phone">phones</a>, they follow in a table of their own, each with both key fingerprints; <code>--json</code> lists them after the computers, with <code>kind</code> <code>phone</code> and <code>approver_fingerprint</code>.</li>
+<li><code>revoke</code> revokes a paired device (refused from its next request; the daemon ends its running requests within 30 seconds, and a relay's leases, read grants and waiting access requests at once) or denies a pairing that waits, named by its id or by a live device's name. <a href="../../guides/network-install/#devices">The Devices page</a> does the same in the console.
+A phone is revoked the same way: its sessions end, its approver key is removed, and the leases and read grants that key approved end, in one step. A name that more than one live device has (a phone that waits holds none of its own) is refused, with their ids.</li>
+<li><code>phone</code>, only with the <a href="../../guides/network-install/#pair-a-phone">phones feature</a> on (<code>features.phones</code>, and TLS on the daemon's own listener; elsewhere it refuses and says which is missing), is the one step that pairs a phone. Without <code>--code</code> it prints the pairing text the app takes to find this server (the server's https address and its certificate's fingerprint, no secret), and at a terminal asks for the code the phone then shows. With a code it shows the phone that code names (its name, both keys' fingerprints, the address it asked from, until when it waits, and what the app says of itself, which nothing checks), asks <code>[y/N]</code>, and on a yes pairs the phone and enrolls its approver key in one transaction; any other answer, or the end of input, changes nothing. Anyone who reaches the server can ask to pair, so a code someone sends you names their phone: say yes only when the name and both fingerprints are the ones your own phone shows. Because it asks, it runs only at a terminal (over ssh, <code>ssh -t</code>), with or without <code>--code</code>, and no flag skips the question. A phone waits 10 minutes. When another device has the phone's name, the command names it and changes nothing: revoke that device and run the command again, or pair the phone again under another name.</li>
 </ul>
 <h2 id="seamlessd_relay">seamlessd relay</h2>
 <div class="code-block" data-lang="bash"><pre class="chroma"><code><span class="line"><span class="cl">seamlessd relay serve <span class="o">[</span>--data-dir DIR<span class="o">]</span> <span class="o">[</span>--socket PATH<span class="o">]</span> <span class="o">[</span>--socket-mode MODE<span class="o">]</span> <span class="o">[</span>--socket-group GROUP<span class="o">]</span>

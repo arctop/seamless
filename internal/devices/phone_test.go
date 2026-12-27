@@ -1106,6 +1106,7 @@ func TestPhone_RefusalsAreRecordedCoalesced(t *testing.T) {
 	for i := range 5 {
 		bad(i)
 	}
+	require.Equal(t, core.EventPhoneRefused, EventPhoneRefused, "the kind this package records is the one core lists")
 	got := f.eventsOf(t, EventPhoneRefused)
 	require.Len(t, got, 1, "five refusals in a minute are one event")
 	require.Equal(t, map[string]any{"reason": RefusedSignature, "count": float64(1)}, got[0].Payload)

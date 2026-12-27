@@ -690,7 +690,7 @@ nothing, and their rows say so.</p>
 <tr>
 <td>Begin a device approval</td>
 <td><code>POST /console/devices/{id}/approve/begin</code></td>
-<td>Only under peer_auth, from a signed-in browser, for a pairing that waits, or for a relay that waits for its approval in place: active, paired with its one-time code alone, and mapped in <code>peer_auth.relays</code>. Returns the WebAuthn challenge, bound to that device's id, kind, name, fingerprint and key (and, in place, to its status and that purpose), and a ticket. Writes nothing.</td>
+<td>Only under peer_auth, from a signed-in browser, for a pairing that waits, or for a relay that waits for its approval in place: active, paired with its one-time code alone, and mapped in <code>peer_auth.relays</code>. Never for a phone: no passkey pairs one (409, and the answer names <code>seamlessd devices phone</code>). Returns the WebAuthn challenge, bound to that device's id, kind, name, fingerprint and key (and, in place, to its status and that purpose), and a ticket. Writes nothing.</td>
 </tr>
 <tr>
 <td>Approve a device</td>
@@ -700,7 +700,7 @@ nothing, and their rows say so.</p>
 <tr>
 <td>Revoke a device, or deny a pairing</td>
 <td><code>POST /console/devices/{id}/revoke</code></td>
-<td>Revokes a paired device: its credential is refused from its next request, and the requests it is making end. A pairing that waits is denied instead. Refused from an agent's process on the peer_auth socket, and from a paired device, peer_auth on or off.</td>
+<td>Revokes a paired device: its credential is refused from its next request, and the requests it is making end. A pairing that waits is denied instead. A <a href="../../guides/network-install/#pair-a-phone">phone</a> is revoked or denied by the same route: its sessions end, its approver key is removed, and the leases and read grants that key approved end with it. Refused from an agent's process on the peer_auth socket, and from a paired device, peer_auth on or off.</td>
 </tr>
 <tr>
 <td>File a scope warrant's renewal</td>
@@ -6112,6 +6112,23 @@ minute per device, so a new one shows from that computer's first request
 (its next hook, for <code>seam</code>) a minute or more after the last record. The JSON
 carries them in each device's <code>builds</code> (<code>relay</code>, <code>seam</code>: <code>version</code>, <code>source</code>,
 <code>none</code>, <code>behind</code>, <code>seen_at</code>), and this server's release as <code>server_build</code>.</li>
+<li><strong>Phones</strong> - only while the server has the
+<a href="../../guides/network-install/#pair-a-phone">phones feature</a> on, or still holds
+a phone: the pairing text the app takes to find this server (its https
+address and its certificate's fingerprint, no secret), and the terminal
+command that pairs a phone, each with a copy button. <strong>Waiting for the
+terminal</strong> lists each phone that asked: its name, both key fingerprints,
+the address it asked from, until when it waits and what the app says of
+itself (its own report, which nothing checks), with <strong>Deny</strong>. <strong>Paired
+phones</strong> lists each with <strong>Revoke</strong>, and the revoked, denied and expired
+ones follow. Nothing on the page pairs a phone: no button and no passkey
+does, only <code>seamlessd devices phone</code> in the server's terminal. Where no
+phone can find the server (its address is not https, names a user, or is
+this computer's loopback) the section says why. With the feature off it
+says so and lists the phones the server still holds, so they can be
+revoked. The JSON carries the section as <code>phones</code> (<code>on</code>, <code>facts</code>,
+<code>command</code>, <code>waiting</code>, <code>paired</code>, <code>ended</code>), absent on a server with the
+feature off and no phone.</li>
 <li><strong>Revoked and expired</strong> - what ended, when, and from where.</li>
 </ul>
 <p>It shows at every <a href="#choose-how-much-you-see">level</a>, in the sidebar's System

@@ -30,7 +30,7 @@ type Phones struct {
 	// of the certificate's DER form: 64 hex digits, or the upper-case pairs
 	// joined by colons that `openssl x509 -noout -fingerprint -sha256`
 	// prints. The certificate the daemon's own listener serves is always
-	// accepted beside them. The first one listed is the one the pairing code
+	// accepted beside them. The first one listed is the one the pairing text
 	// on the Devices page and `seamlessd devices phone` name, so list the
 	// certificate phones see now first, and before a renewal the next one
 	// after it. Empty, the default, accepts the daemon's own alone.

@@ -654,6 +654,56 @@ func TestDevicesCommand_ListsAndRevokesPhones(t *testing.T) {
 	require.Contains(t, list(), "revoked", "an ended phone stays on the list")
 }
 
+// `approvers` and a phone's key: the list shows it apart from the passkeys and
+// Touch ID keys, `remove` refuses it and names the command that revokes
+// its phone, and `reset` revokes every phone and says how many.
+func TestApproversCommand_APhonesKeyEndsWithItsPhone(t *testing.T) {
+	r := pairPhNewTerminalRig(t)
+	ctx := context.Background()
+	approvers := func(args ...string) (string, error) {
+		tty, out := signinTTY("", false)
+		err := signinRun(t, r.db, r.cfg, tty, r.now, args...)
+		return out.String(), err
+	}
+	one, code := r.begin(t, "phone-one", "203.0.113.7")
+	_, err := r.run(code, "y\n", true)
+	require.NoError(t, err)
+	two, _ := r.begin(t, "phone-two", "203.0.113.8")
+	cred, err := store.PhoneApprover(ctx, r.db, one.ID)
+	require.NoError(t, err)
+
+	said, err := approvers("list")
+	require.NoError(t, err)
+	require.Contains(t, said, "No approver credentials are enrolled.")
+	apart, phones, ok := strings.Cut(said, "Paired phones' keys (1):")
+	require.True(t, ok, said)
+	require.NotContains(t, apart, cred.ID, "it is no credential of the list itself")
+	require.Contains(t, phones, cred.ID)
+	require.Contains(t, phones, "seamlessd devices revoke")
+
+	_, err = approvers("remove", cred.ID)
+	require.ErrorIs(t, err, store.ErrApproverOfPhone)
+	require.ErrorContains(t, err, "seamlessd devices revoke "+one.ID)
+	still, err := store.PhoneApprover(ctx, r.db, one.ID)
+	require.NoError(t, err)
+	require.Equal(t, cred.ID, still.ID, "the refused removal removed nothing")
+
+	said, err = approvers("reset", "--yes")
+	require.NoError(t, err)
+	require.Contains(t, said, "Removed 0 credential(s) and revoked 0 live lease(s).\n")
+	require.Contains(t, said, "Revoked 2 phone(s), paired or waiting")
+	for id, status := range map[string]string{one.ID: store.DeviceRevoked, two.ID: store.DeviceDenied} {
+		p, err := store.PhoneByID(ctx, r.db, id)
+		require.NoError(t, err)
+		require.Equal(t, status, p.Status, "the paired phone is revoked, the waiting one denied")
+		_, err = store.PhoneApprover(ctx, r.db, id)
+		require.ErrorIs(t, err, store.ErrApproverNotFound)
+	}
+	said, err = approvers("reset", "--yes")
+	require.NoError(t, err)
+	require.Equal(t, "Removed 0 credential(s) and revoked 0 live lease(s).\n", said, "no word of phones when there was none")
+}
+
 // The feature is on only where a phone can be served: asked for and unable
 // to start, the daemon says why, in doctor and in one line as it starts.
 func TestPhones_OnOnlyWhereAPhoneCanBeServed(t *testing.T) {

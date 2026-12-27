@@ -669,6 +669,119 @@ certificate, and every relay refuses it until it pairs again.
 A relay paired with an earlier release recorded no expiry: its doctor says so
 (`relay.certificate`, **info**), and re-pairing records it.
 
+## Pair a phone {#pair-a-phone}
+
+A phone with the Seamless app is a third kind of device, beside relays and key
+devices. It is an optional feature, off by default. A paired phone opens short
+sessions on the Server's owner API (`/api/owner/v1`) and nowhere else: its
+session token is no key for MCP, the hooks, A2A or the console.
+
+**Turn it on.** Set `features.phones: true` in the daemon's config file (or
+`SEAMLESS_FEATURES_PHONES=true` in its environment) and restart the daemon.
+The console has no switch for it. It needs TLS on the daemon's own listener
+(`tls.cert_file` and `tls.key_file`): the Server serves nothing of a phone's
+over plain http, loopback included. Asked for where it cannot start, the
+feature stays off, and `seamlessd doctor` (its `phones` row) and one line in
+the daemon's log at startup say why.
+
+**Behind a proxy that ends TLS.** A phone checks the Server's certificate
+itself. It signs the SHA-256 fingerprint of the certificate it saw into its
+pairing and into every session it opens, and the Server refuses one that names
+a certificate it does not serve. The daemon knows its own listener's
+certificate. A proxy's it cannot know, so list it:
+
+```yaml
+phones:
+  certificates:
+    - "<SHA-256 fingerprint of the certificate phones see now>"
+    - "<the next one, before a renewal>"
+```
+
+The first entry is the one the pairing text names, so keep the certificate
+phones see now first, and add the next one after it before a renewal. The
+daemon's own certificate is accepted beside them. The proxy must dial the
+daemon over TLS too. The list holds at most 8 entries, each 64 hex digits or
+what `openssl x509 -noout -fingerprint -sha256` prints. It is read from the
+file alone.
+
+**Pair.**
+
+1. Give the app the pairing text. The Devices page shows it under **Phones**,
+   and `seamlessd devices phone` prints it. It is not a secret: it names the
+   Server's https address and its certificate's fingerprint, and pairs
+   nothing.
+2. The phone makes two keys that stay in its hardware - a transport key that
+   opens its sessions, and an approver key that signs your decisions - and
+   asks to pair. It then shows its name, a code (`XXXX-XXXX`) and both keys'
+   fingerprints, and waits 10 minutes.
+3. In a terminal on the Server (as the daemon's account under peer_auth, like
+   `devices code`), run:
+
+   ```bash
+   seamlessd devices phone --code XXXX-XXXX
+   ```
+
+   It shows the phone that code names: its name, both fingerprints, the
+   address it asked from, until when it waits, and what the app says of itself
+   (its own report, which nothing checks). Answer `y` only when the name and
+   both fingerprints are the ones on the phone's own screen. That pairs the
+   phone and enrolls its approver key, in one step.
+
+Only that command pairs a phone. It runs only at a terminal, and no flag skips
+its question: anyone who reaches the Server can ask to pair, so a code someone
+sent you names their phone. The Devices page lists the phones that wait, each
+with **Deny**, and has no button that pairs one. No passkey pairs one either.
+
+A phone's name has a host name's shape: lower-case letters, digits, `-`, `_`
+and `.`. A phone that waits holds no name. When another device has the name
+at the moment you pair it, the command names that device and changes nothing:
+revoke that one and run the command again, or pair the phone again under
+another name.
+
+At most 4 phones wait from one address, and 32 in all. A new one never waits
+for room: it pushes out the oldest from its own address, or, when 32 wait in
+all, the oldest from the address that holds the most. A phone nobody paired
+in its 10 minutes reads as expired, and the next pairing request deletes it.
+
+**Sessions.** A paired phone opens a session by signing a one-time ticket
+with its transport key. A session lasts 15 minutes and is never renewed (the
+phone opens another), a phone holds at most 4, and none survives a restart of
+the daemon.
+
+**Limits.** In one minute the Server takes at most 6 pairing requests and 60
+ticket requests from one address, and after 10 failed session opens from an
+address it refuses that address's next ones unread. The limits count by
+source address, never by phone: failures from elsewhere in a phone's name do
+not lock that phone out. A refusal is recorded as an `access.phone_refused`
+event with a fixed word for its reason, at most one event a reason a minute.
+
+### Revoke a phone {#revoke-a-phone}
+
+**Revoke** under **Phones** on the Devices page, or in the Server's terminal:
+
+```bash
+seamlessd devices revoke <id or name>
+```
+
+The phone's sessions end and it is refused from its next request; a request
+it is making ends at once from the page, within 30 seconds from the terminal.
+In the same step its approver key is removed, and the leases and read grants
+that key approved end. A phone that waits is denied instead. The app can also
+unpair its own phone, which does the same. `seamlessd devices list` shows
+every phone beside the computers, with both key fingerprints.
+
+A lost phone is revoked this way. It pairs again from the pairing text, as a
+new phone.
+
+A phone's approver key is no passkey and no Touch ID key: `seamlessd
+approvers list` and the Approvers page show it apart from those, under the
+phone it belongs to, and `seamlessd approvers remove` refuses it and names the
+`devices revoke` that ends it. `seamlessd approvers reset --yes` revokes every
+phone with the credentials it removes.
+`seamlessd import` of an archive revokes every phone the archive held, as it
+does every computer. [`seamlessd restore`](/guides/data/#restore) and the
+console's restore keep the phones paired today.
+
 ## Sign in to the console from another computer {#console-sign-in}
 
 The console is the Server's: open `https://<server name>:8081/console/` in a

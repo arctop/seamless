@@ -534,6 +534,46 @@ catalog's bound, and each catalog
 The block is new after v0.11.9; releases before it refuse config keys they do
 not know, so the example file leaves it commented out.
 
+### Phones {#phones}
+
+`features.phones` (`SEAMLESS_FEATURES_PHONES`) lets a phone with the Seamless
+app [pair with this server](/guides/network-install/#pair-a-phone) and open
+short sessions on its owner API (`/api/owner/v1`). It is off by default, and
+unlike the other `features:` keys it is no console switch: the file and the
+environment alone turn it on, no stored override covers it, and a restart
+applies it. It needs TLS on the daemon's own listener (`tls.cert_file` and
+`tls.key_file`), since nothing of a phone's is served over plain http,
+loopback included. Asked for where it cannot start, it stays off, and
+`seamlessd doctor` (`phones`) and one line at startup say why. Off, the owner
+API does not exist and no phone pairs or opens a session; no phone is
+deleted, and the ones the server still holds stay listed and revocable.
+
+The keys of the `phones:` block are read from the file alone:
+
+- `certificates` lists the server certificates a phone may see where TLS ends
+  somewhere other than this daemon, at a proxy in front of it. Each entry is
+  the SHA-256 fingerprint of a certificate's DER form: 64 hex digits, or what
+  `openssl x509 -noout -fingerprint -sha256` prints. At most 8. The
+  certificate the daemon's own listener serves is always accepted beside
+  them. The first entry is the one the pairing text names, so list the
+  certificate phones see now first, and the next one after it before a
+  renewal. A proxy that ends TLS must dial the daemon over TLS too. Anything
+  that is not such a fingerprint stops the daemon at startup.
+- `keep_out_of_locked_projects` (default false) keeps every paired phone away
+  from locked projects: no phone approves anything that opens one, and none
+  unlocks one to read it. Those stay with a passkey, the Touch ID key and the
+  terminal. A phone still decides everything else it may, and still denies. It
+  means something only under `peer_auth`, where projects are locked.
+- `push_hosts` lists push servers of your own that a phone may be woken
+  through (UnifiedPush): a host name or an address, with `:port` when that is
+  not 443, or a range of a private network or a tailnet. Any public https host
+  on port 443 works without an entry, and Google's push service needs none.
+- `push_contact` is what every push tells the push service of you, a `mailto:`
+  or `https:` address. Empty, the default, tells it nothing.
+
+All of it is new after v0.13.1; releases before it refuse config keys they do
+not know, so the example file leaves them commented out.
+
 ### Feeding a security monitor {#security-monitor}
 
 `screening.feed_socket` and `screening.feed_spool` deliver a metadata feed of
