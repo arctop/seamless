@@ -445,15 +445,9 @@ func mishapRows(named []store.MishapNamedMemory, total int) *ledgerRows {
 }
 
 // askedAndMissing is the searches that found nothing lately: the first of
-// them, how many there are, and how often they were asked.
+// them, how many there are, and how often they were asked. It is read anew
+// each time: a search is an agent's own words, and they leave the page the
+// moment their session moves into a project the handle hides.
 func (s *Service) askedAndMissing(ctx context.Context, now time.Time) ([]store.AskedMissing, int, int, error) {
-	type answer struct {
-		list         []store.AskedMissing
-		total, calls int
-	}
-	a, err := remember(ctx, s, "asked and missing", func(ctx context.Context, db *sql.DB) (a answer, err error) {
-		a.list, a.total, a.calls, err = store.AskedAndMissing(ctx, db, now.Add(-store.AskedWindow), ledgerRowsShown)
-		return a, err
-	})
-	return a.list, a.total, a.calls, err
+	return store.AskedAndMissing(ctx, s.db(ctx), now.Add(-store.AskedWindow), ledgerRowsShown)
 }
