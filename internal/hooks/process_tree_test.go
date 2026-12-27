@@ -959,7 +959,7 @@ func TestProcessTree_AnEventNotWrittenComesWithTheNextHook(t *testing.T) {
 		answered := make([]bool, 6)
 		var wg sync.WaitGroup
 		for i := range answered {
-			wg.Go(func() { answered[i] = e.h.mayRead(ctx, ClientClaudeCode, "", fhVault, "user-prompt-submit") })
+			wg.Go(func() { answered[i] = e.h.mayRead(ctx, ClientClaudeCode, "", []string{fhVault}, "user-prompt-submit") })
 		}
 		wg.Wait()
 		require.NotContains(t, answered, false, "the answer never waits for its event")

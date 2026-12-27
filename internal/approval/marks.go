@@ -88,37 +88,62 @@ func (c Conversation) named() bool { return c.Client != "" && c.ID != "" }
 // before (Jobs): the caller records it. A request Marks does nothing for is
 // nil.
 func (m Marks) Read(ctx context.Context, project string, c Conversation) (unanchored *Unanchored, err error) {
+	all, err := m.ReadAll(ctx, []string{project}, c)
+	if err != nil || len(all) == 0 {
+		return nil, err
+	}
+	return all[0], nil
+}
+
+// ReadAll is Read for an answer drawn from several projects: the tree is
+// marked with every fenced one of them in one write, or with none.
+func (m Marks) ReadAll(ctx context.Context, projects []string, c Conversation) (unanchored []*Unanchored, err error) {
 	r, shaped := m.Reader(ctx, "")
 	if !shaped {
 		return nil, nil
 	}
-	fenced, err := store.Fenced(ctx, m.DB, project)
-	if err != nil || !fenced {
+	var fenced []string
+	for _, project := range projects {
+		is, err := store.Fenced(ctx, m.DB, project)
+		if err != nil {
+			return nil, err
+		}
+		if is && !slices.Contains(fenced, project) {
+			fenced = append(fenced, project)
+		}
+	}
+	if len(fenced) == 0 {
+		return nil, nil
+	}
+	if err := m.hold(ctx, r, fenced, c); err != nil {
 		return nil, err
 	}
-	if err := m.hold(ctx, r, []string{project}, c); err != nil {
-		return nil, err
+	for _, project := range fenced {
+		if u := m.unanchored(r, project); u != nil {
+			unanchored = append(unanchored, u)
+		}
 	}
-	return m.unanchored(r, project), nil
+	return unanchored, nil
 }
 
 // AgentHolds reports whether the agent program the request's tree runs under,
-// and every process of the tree above it, is marked with project already. Text
-// of project answered to such a tree reaches an agent whose label counts it
-// whatever is recorded now; what Read would still add are the hops below the
-// agent, the hook's own process and a shell between. It only reads. It is false
-// for a request Marks does nothing for, for a tree that is not known or has no
-// agent program in it, and when the marks could not be read.
-func (m Marks) AgentHolds(ctx context.Context, project string) bool {
+// and every process of the tree above it, is marked with every one of projects
+// already. Their text answered to such a tree reaches an agent whose label
+// counts it whatever is recorded now; what ReadAll would still add are the hops
+// below the agent, the hook's own process and a shell between. It only reads.
+// It is false for a request Marks does nothing for, for a tree that is not
+// known or has no agent program in it, for no project, and when the marks could
+// not be read.
+func (m Marks) AgentHolds(ctx context.Context, projects ...string) bool {
 	r, shaped := m.Reader(ctx, "")
-	if !shaped || !r.OK || r.NoAgent || project == "" {
+	if !shaped || !r.OK || r.NoAgent || len(projects) == 0 || slices.Contains(projects, "") {
 		return false
 	}
 	agent := slices.Index(r.Hops, r.Agent)
 	if agent < 0 {
 		return false
 	}
-	left, err := store.Unmarked(ctx, m.DB, r.Account, r.Keys()[agent:], []string{project})
+	left, err := store.Unmarked(ctx, m.DB, r.Account, r.Keys()[agent:], projects)
 	return err == nil && len(left) == 0
 }
 

@@ -679,7 +679,7 @@ of a [fenced](https://thereisnospoon.org/docs/concepts/project-isolation/) proje
 A rule of the global scope, or of a project that is not fenced, needs no such
 record. When the record of a fenced project's rule cannot be written in time, a
 refusal still refuses, and the last line of its text says what was not
-recorded. An agent that holds the project already is shown the rule as always:
+recorded. An agent that holds that project already is shown the rule as always:
 
 ```text
 Seamless could not record this answer against this agent's process tree in time. That changes nothing about the refusal.

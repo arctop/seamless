@@ -7,7 +7,8 @@ package hooks
 //   - record a fenced project's text against the tree the kernel's chain gives
 //     before they answer it (mayRead), and answer none of it when that fails:
 //     a briefing, a prompt's recall, a subagent's briefing, what a plan
-//     capture recalls. A tool-time rule that refuses is the one exception: to
+//     capture recalls. That is every project the answer was drawn from, the
+//     targets of a grant beside the home included. A tool-time rule that refuses is the one exception: to
 //     an agent that holds the project already it is shown with the record
 //     still to be written (treeAnswer, toolrules.go);
 //   - carry what a conversation holds into the tree that starts, resumes or
@@ -62,22 +63,27 @@ func conversationOf(client Client, externalID string) approval.Conversation {
 	return approval.Conversation{Client: client.externalIdentity(), ID: externalID}
 }
 
-// mayRead reports whether project's text may be answered to this hook, once it
-// is recorded against the caller's process tree (approval.Marks.Read): true at
-// once for every request but a family-shaped restricted account's, and for a
-// project that is not fenced. hook names the event for the record of a tree
-// with no agent program in it. A failure is a hook error, and false.
-func (h *Handler) mayRead(ctx context.Context, client Client, externalID, project, hook string) bool {
-	unanchored, err := h.marks.Read(ctx, project, conversationOf(client, externalID))
+// mayRead reports whether the text of projects may be answered to this hook,
+// once it is recorded against the caller's process tree
+// (approval.Marks.ReadAll): true at once for every request but a family-shaped
+// restricted account's, and for projects that are not fenced. projects are all
+// the answer was drawn from, the granted ones read beside a home among them: a
+// grant is in the label only while the process that holds it is in the
+// caller's chain. hook names the event for the record of a tree with no agent
+// program in it. A failure is a hook error, and false.
+func (h *Handler) mayRead(ctx context.Context, client Client, externalID string, projects []string, hook string) bool {
+	unanchored, err := h.marks.ReadAll(ctx, projects, conversationOf(client, externalID))
 	if err != nil {
 		h.recordHookError(ctx, "tree-mark", client, err, "hook", hook)
 		return false
 	}
-	if unanchored != nil && h.events != nil {
+	if len(unanchored) > 0 && h.events != nil {
 		h.recordBehind(ctx, func(ctx context.Context) {
-			if _, err := h.events.Record(ctx, unanchored.Event("hooks", hook, "")); err != nil {
-				unanchored.Lost()
-				h.recordHookError(ctx, "record-unanchored", client, err)
+			for _, u := range unanchored {
+				if _, err := h.events.Record(ctx, u.Event("hooks", hook, "")); err != nil {
+					u.Lost()
+					h.recordHookError(ctx, "record-unanchored", client, err)
+				}
 			}
 		})
 	}
@@ -95,7 +101,7 @@ func (h *Handler) mayReadCWD(ctx context.Context, client Client, externalID, hos
 		h.recordHookError(ctx, "tree-mark-project", client, err, "hook", hook)
 		return false
 	}
-	return h.mayRead(ctx, client, externalID, project, hook)
+	return h.mayRead(ctx, client, externalID, []string{project}, hook)
 }
 
 // shaped reports whether the request is a family-shaped restricted account's.
