@@ -241,8 +241,9 @@ func TestCSP_ServedPagesCarryNoInlineScript(t *testing.T) {
 			continue
 		}
 		rr := getPeek(t, mux, p)
-		if at := rr.Header().Get("Location"); rr.Code == http.StatusFound && strings.HasPrefix(at, settingsPath) {
-			rr = getPeek(t, mux, at) // a section that was a screen
+		at := rr.Header().Get("Location")
+		if rr.Code == http.StatusFound && strings.HasPrefix(at, settingsPath) || p == retrievalPath && rr.Code == http.StatusSeeOther {
+			rr = getPeek(t, mux, at) // a screen that is a section now, or Retrieval's charts on Review
 		}
 		if rr.Code != http.StatusOK || !strings.HasPrefix(rr.Header().Get("Content-Type"), "text/html") {
 			continue
