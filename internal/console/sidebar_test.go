@@ -141,7 +141,7 @@ func TestSbSidebar_InventoryRendersNoCountAndAQueueAtZeroNone(t *testing.T) {
 	page := sbPage(t, c.mux, "/console/settings")
 	badges := sbBadges(t, page)
 	for _, href := range []string{"/console/memories", "/console/notes", "/console/sessions", "/console/projects",
-		"/console/labs", "/console/trials", "/console/settings", "/console/held", "/console/plans", "/console/tasks",
+		"/console/labs", "/console/settings", "/console/held", "/console/plans", "/console/tasks",
 		"/console/locks", "/console/board"} {
 		b, ok := badges[href]
 		require.True(t, ok, "%s is on the sidebar", href)

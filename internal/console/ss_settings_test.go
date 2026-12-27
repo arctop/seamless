@@ -114,7 +114,7 @@ func TestSsSubnav_UpdatesAndBackupsStates(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			st := tc.st
 			_, mux := ssConsole(t, "advanced", &st, tc.fb)
-			for _, section := range settingsSectionIDs() {
+			for _, section := range everywhereSections() {
 				page := getPeek(t, mux, "/console/settings?s="+section).Body.String()
 				up, bk := ssRow(t, page, "updates"), ssRow(t, page, "backups")
 				require.Contains(t, up, ssChip(tc.upWord, tc.upTone), "s=%s", section)
@@ -175,7 +175,7 @@ func TestSsSubnav_StatesFromTheSettingsData(t *testing.T) {
 
 	// Every section has a state in the JSON answer, the hidden ones too.
 	status := ssStatus(t, mux, "")
-	require.Len(t, status, len(settingsSections))
+	require.Len(t, status, len(everywhereSections()))
 	require.Equal(t, sectionState{Word: "Keywords only", Tone: "warn"}, status["engine"])
 
 	// A briefing that matches no preset is Custom; none on is quiet.
@@ -475,7 +475,7 @@ func TestSsJSON_KeepsEveryFieldAndAddsSectionStatus(t *testing.T) {
 	require.Equal(t, gardenerKeys, keys(first["gardenerSwitches"].(map[string]any)), "the gardener switches keep their fields")
 
 	status := first["sectionStatus"].(map[string]any)
-	require.Equal(t, settingsSectionIDs(), func() []string {
+	require.Equal(t, everywhereSections(), func() []string {
 		ids := keys(status)
 		order := settingsSectionIDs()
 		slices.SortFunc(ids, func(a, b string) int { return slices.Index(order, a) - slices.Index(order, b) })
@@ -514,7 +514,6 @@ func TestSsSubnav_LockedProjectIsNotCounted(t *testing.T) {
 // nothing uses any more are gone.
 func TestSsStyles_RowsHeadsAndNoDeadRules(t *testing.T) {
 	css := string(consoleCSS)
-	require.Contains(t, css, "/* UX 34: Settings' sub-nav states and one-line heads.")
 	for _, rule := range []string{".settings-subnav-state {", ".settings-subnav-label {", ".settings-subnav-rule {",
 		".settings-section-head > .src-chip {"} {
 		require.Contains(t, css, rule)
@@ -536,9 +535,9 @@ func TestSsStyles_RowsHeadsAndNoDeadRules(t *testing.T) {
 // is centered when the script runs and once more when the typefaces are there,
 // since the chips grow with them, and not when the owner moved it in between.
 func TestSsSubnav_IsCenteredAgainWithTheTypeface(t *testing.T) {
-	js := string(staticFiles["page-settings.js"].body)
-	first := strings.Index(js, "var row = revealActiveSection(), left = row ? row.scrollLeft : 0;")
-	again := strings.Index(js, "document.fonts.ready.then(function () { if (row.isConnected && row.scrollLeft === left) revealActiveSection(); });")
+	js := string(staticFiles["page-settings-frame.js"].body)
+	first := strings.Index(js, "var row = reveal(), left = row ? row.scrollLeft : 0;")
+	again := strings.Index(js, "document.fonts.ready.then(function () { if (life.live() && row.isConnected && row.scrollLeft === left) reveal(); });")
 	require.Greater(t, first, 0)
 	require.Greater(t, again, first)
 }

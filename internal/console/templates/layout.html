@@ -94,8 +94,9 @@
 {{- end}}
       {{/* Palette-only rows (no sidebar link): pages without a nav row and the
            Settings sections this level offers. Inside the nav so they change
-           with it; search.js reads them as Jump to entries. */}}
-      <div class="nav-jumps" hidden>{{range .Jumps}}<a href="{{.Href}}" data-jump="{{.Title}}"{{with .Hint}} data-hint="{{.}}"{{end}} tabindex="-1">{{icon .Icon}}</a>{{end}}</div>
+           with it; search.js reads them as Jump to entries, and shell.js the
+           g key of a section that was a screen, under its place. */}}
+      <div class="nav-jumps" hidden>{{range .Jumps}}<a href="{{.Href}}" data-jump="{{.Title}}"{{with .Hint}} data-hint="{{.}}"{{end}}{{if .Key}} data-key="{{.Key}}" data-tip="{{.Name}}" data-place="{{.Place}}"{{end}} tabindex="-1">{{icon .Icon}}</a>{{end}}</div>
     </nav>{{end}}
     <div class="side-foot">
       <div class="account">

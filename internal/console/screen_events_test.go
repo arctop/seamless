@@ -181,7 +181,7 @@ func TestScreenEvents_QuietGroups(t *testing.T) {
 func TestScreenEvents_AStarReachesOnlyScreensThatShowStars(t *testing.T) {
 	star := eventGroupOf(core.EventFavoriteChanged)
 	require.NotEmpty(t, star)
-	for _, id := range []string{"sessions", "locks", "board", "mishaps", "labs"} {
+	for _, id := range []string{"sessions", "locks", "board", "mishaps"} {
 		require.Contains(t, quietGroups(id, false), star, "%s shows no star", id)
 	}
 	require.NotContains(t, quietGroups("sessions", true), star, "a session's own page has its star")
@@ -199,7 +199,7 @@ func TestScreenEvents_AStarReachesOnlyScreensThatShowStars(t *testing.T) {
 			require.NotContains(t, quietGroups(id, false), star, "templates/%s.html draws stars: the screen must hear favorite.changed", id)
 		}
 	}
-	for _, id := range []string{"memories", "notes", "tasks", "plans", "trials"} {
+	for _, id := range []string{"memories", "notes", "tasks", "plans", "labs"} {
 		require.NotContains(t, quietGroups(id, false), star, "%s shows stars", id)
 	}
 
@@ -237,8 +237,8 @@ func TestScreenEvents_APageFindsItsEntryByScreenAndAddress(t *testing.T) {
 	require.Contains(t, taskList, note, "the list names a plan by its slug")
 	require.NotContains(t, taskPage, note, "a task's page names it by its narrative note's title")
 	require.ElementsMatch(t, taskList, append(taskPage, note), "and leaves alone all else the list does")
-	require.Empty(t, pageData{Active: "projects", Screen: "context", ReturnPath: "/console/context"}.LiveQuiet(),
-		"Context is its own screen, whatever it highlights")
+	require.Empty(t, pageData{Active: "settings", Screen: "system", ReturnPath: "/console/settings?s=system"}.LiveQuiet(),
+		"a section with a page of its own skips nothing")
 	require.Empty(t, pageData{Active: "tasks", ReturnPath: "/console/elsewhere"}.LiveQuiet(),
 		"a page at another address skips nothing")
 	require.Empty(t, pageData{ReturnPath: "/console/events/01M8000000000000000000EVNT"}.LiveQuiet(),

@@ -118,7 +118,7 @@ func TestDevices_InPlaceApprovalThroughThePage(t *testing.T) {
 	require.True(t, page.InPlace[0].InPlace)
 	require.Equal(t, []string{studio.ID}, ipIDs(page.Paired), "an unmapped one is not offered")
 	require.Contains(t, ipIDs(page.Ended), old.ID, "a revoked one is not offered: it pairs again")
-	html := getPeek(t, mux, "/console/devices").Body.String()
+	html := getPeek(t, mux, "/console/settings?s=devices").Body.String()
 	require.Contains(t, html, `data-device-in-place="`+laptop.ID+`"`)
 	require.Contains(t, html, "Paired while this server ran without peer_auth")
 	require.NotContains(t, html, `data-device-in-place="`+studio.ID+`"`)

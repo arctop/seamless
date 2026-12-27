@@ -219,7 +219,7 @@
     var groups = {};
     gotoLinks().forEach(function (a) {
       var list = a.closest('.nav-list');
-      var name = list ? list.getAttribute('aria-label') : '';
+      var name = list ? list.getAttribute('aria-label') : a.dataset.place || ''; // a Settings section says its place
       (groups[name] = groups[name] || []).push(a);
     });
     Object.keys(groups).forEach(function (name) { draw(name, groups[name]); });
@@ -508,12 +508,12 @@
     [/^(plan\.|subagent\.)/, '/console/plans', 'violet'],
     [/^gardener\./, '/console/gardener', 'brand'],
     [/^recall\./, '/console/retrieval', 'danger'],
-    [/^trial\./, '/console/trials', 'ok'],
+    [/^trial\./, '/console/labs', 'ok'],
     [/^(tool\.call|hook\.prompt)$/, '/console/interactions', 'brand'],
     [/^project\./, '/console/projects', 'violet'],
     [/^update\./, '/console/settings', 'warn']
   ];
-  var WRITE_HOME = { 'memory.written': '/console/memories', 'note.written': '/console/notes', 'trial.recorded': '/console/trials' };
+  var WRITE_HOME = { 'memory.written': '/console/memories', 'note.written': '/console/notes', 'trial.recorded': '/console/labs' };
   function routeOf(kind) {
     for (var i = 0; i < ROUTES.length; i++) {
       if (ROUTES[i][0].test(kind)) return { href: ROUTES[i][1] || WRITE_HOME[kind], tone: ROUTES[i][2] };

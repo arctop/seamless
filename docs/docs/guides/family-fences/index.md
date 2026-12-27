@@ -41,7 +41,7 @@ worth a request each time an agent needs it.
   ([configuration](https://thereisnospoon.org/docs/reference/configuration/)).
 
 The switch gates the surfaces that make and change fences: the
-[Families screen](https://thereisnospoon.org/docs/reference/console/#family-fences)'s changes, the restricted
+[Families section](https://thereisnospoon.org/docs/reference/console/#family-fences)'s changes, the restricted
 accounts' family-shaped reach, the `family_change` tool and the approval of
 proposed tasks. It never gates enforcement: a fence you made keeps holding
 with the switch off ([below](#when-the-switch-is-off)).
@@ -122,16 +122,16 @@ Isolation: confidential compartment of family example-co -- writes outside this 
 ```
 
 A project belongs to at most one fenced family, and a member of one belongs
-to no open family. Its isolation changes only on the Families screen (the role
+to no open family. Its isolation changes only in Settings > Families (the role
 change below): the isolation control on its project page refuses a member.
 Parent links stay inside one unit, never across the family's edge and never
 to or from a compartment, and `gardener_propose` refuses to split a member.
 
 ## Fence a family
 
-The **Families** screen (`/console/families`) holds every family, open and
-fenced; it is in the sidebar's System place (at every level once the switch is
-on), and Settings > Features and Settings > Workspaces both link it. Each
+**Settings > Families** (`/console/families` opens it) holds every family, open
+and fenced; it is in Settings' list at every level once the switch is on, and
+Settings > Features and Settings > Workspaces both link it. Each
 family is drawn as its fence: a dashed line for an open family, a solid one
 for confidential, a doubled one for sealed. An open family's card has a
 **Fence** menu, and its page **Fence it** tiles, that fence it at a level;
@@ -152,7 +152,7 @@ seamlessd family list
 
 ## Changing a family: releases and tightenings
 
-There are eight kinds of change. Fencing starts on `/console/families`; every
+There are eight kinds of change. Fencing starts in Settings > Families; every
 other change is made from the family's own page, `/console/families/<name>`,
 and a role or a level can move either way:
 
@@ -636,8 +636,8 @@ you, and while the feature is on Home and the Tasks badge count them.
 Turning family fences off deletes nothing and loosens nothing:
 
 - **Every fence keeps holding.** The matrix never reads the switch.
-- **The Families screen still shows each fenced family, read-only.** It stays
-  in the sidebar while a fence holds; nothing on it can be pressed, and every
+- **Settings > Families still shows each fenced family, read-only.** It stays
+  in the list while a fence holds; nothing on it can be pressed, and every
   change route answers that the feature is off.
 - **A family-shaped restricted entry reaches nothing**, and `family_change` is
   not offered. The daemon reads the switch at each such request, and a read

@@ -69,6 +69,12 @@ func ffPreviewPath(change url.Values) string {
 	return "/console/families/" + ffFamily + "/change?" + change.Encode()
 }
 
+// ffPreviewPage is the page a browser gets for it: the index's address opens
+// the section.
+func ffPreviewPage(change url.Values) string {
+	return strings.Replace(ffPreviewPath(change), "/console/families?", "/console/settings?s=families&", 1)
+}
+
 // ffPreview reads change's preview as JSON with the bearer key.
 func ffPreview(t *testing.T, mux http.Handler, change url.Values) ffPreviewAnswer {
 	t.Helper()
@@ -141,7 +147,7 @@ func TestFF6Families_OffWithNoFenceOffersNoFence(t *testing.T) {
 	_, err := store.SaveProjectFamily(context.Background(), db, "", ffFamily, []string{ffAlpha, ffBeta})
 	require.NoError(t, err)
 
-	index := getHTMLBody(t, mux, "/console/families")
+	index := getHTMLBody(t, mux, "/console/settings?s=families")
 	require.Contains(t, index, `data-open-family="`+ffFamily+`"`)
 	require.Contains(t, index, "data-family-new")
 	for _, fence := range []string{`class="fam-key"`, "kind=fence", `<input type="radio" name="level"`, "data-families-readonly"} {
@@ -196,7 +202,7 @@ func TestFF6Families_OffShowsAFenceReadOnly(t *testing.T) {
 	require.Contains(t, page, "sealed compartment")
 	require.NotContains(t, page, `name="kind"`, "no change form while off")
 	require.NotContains(t, page, "data-seam-query data-role-to", "no member menu while off")
-	index := getHTMLBody(t, mux, "/console/families")
+	index := getHTMLBody(t, mux, "/console/settings?s=families")
 	require.Contains(t, index, "data-families-readonly")
 	require.Contains(t, index, `class="fam-key"`, "a fence that holds keeps the key that reads it")
 	require.Contains(t, index, `View<svg`, "switched off, a fenced card opens its page to read, not to manage")
@@ -207,7 +213,7 @@ func TestFF6Families_OffShowsAFenceReadOnly(t *testing.T) {
 
 	change := url.Values{"kind": {"level"}, "level": {"sealed"}}
 	preview := ffPreview(t, mux, change)
-	previewPage := getHTMLBody(t, mux, ffPreviewPath(change))
+	previewPage := getHTMLBody(t, mux, ffPreviewPage(change))
 	require.NotContains(t, previewPage, `name="confirm"`, "a preview offers nothing to press while off")
 	rr := ffPost(t, mux, ffChangePath, ffApplyForm(change, preview.Hash), nil)
 	require.Equal(t, http.StatusForbidden, rr.Code, rr.Body.String())
@@ -225,7 +231,7 @@ func TestFF6Families_EveryChangePreviewsThenApplies(t *testing.T) {
 	ffProjects(t, db)
 	ctx := context.Background()
 
-	index := getHTMLBody(t, mux, "/console/families")
+	index := getHTMLBody(t, mux, "/console/settings?s=families")
 	require.Contains(t, index, "data-family-new")
 	require.Contains(t, index, `value="`+ffAlpha+`"`)
 
@@ -254,7 +260,7 @@ func TestFF6Families_EveryChangePreviewsThenApplies(t *testing.T) {
 		p := ffPreview(t, mux, change)
 		require.Equal(t, step.release, p.Release, kind)
 		require.Equal(t, store.FamilyProofConfirm, p.Proof, kind)
-		page := getHTMLBody(t, mux, ffPreviewPath(change))
+		page := getHTMLBody(t, mux, ffPreviewPage(change))
 		require.Contains(t, page, "data-family-preview", kind)
 		require.Contains(t, page, p.Hash, "%s: the page shows the hash it approves", kind)
 		require.Contains(t, page, `name="confirm" value="1"`, kind)
@@ -329,7 +335,7 @@ func TestFF6Families_BrowserFollowsToTheRecord(t *testing.T) {
 	ffProjects(t, db)
 	change := url.Values{"kind": {"fence"}, "level": {"confidential"}, "members": {ffAlpha}}
 	p := ffPreview(t, mux, change)
-	page := getHTMLBody(t, mux, ffPreviewPath(change))
+	page := getHTMLBody(t, mux, ffPreviewPage(change))
 	require.Contains(t, page, `action="`+ffChangePath+`"`)
 	require.Contains(t, page, "data-confirm=")
 
@@ -450,7 +456,7 @@ func TestFF6Families_UnderPeerAuthEveryReleaseTakesThePasskey(t *testing.T) {
 	require.Equal(t, http.StatusConflict, rr.Code, rr.Body.String())
 	require.Contains(t, rr.Body.String(), "takes your passkey")
 
-	_, page := lc.get(t, ffPreviewPath(attach), "")
+	_, page := lc.get(t, ffPreviewPage(attach), "")
 	require.Contains(t, page, "data-needs-passkey", "no passkey is enrolled yet")
 	ceremony := url.Values{"hash": {p.Hash}}
 	for k, v := range attach {
@@ -463,7 +469,7 @@ func TestFF6Families_UnderPeerAuthEveryReleaseTakesThePasskey(t *testing.T) {
 	key, err := passkeytest.New(true)
 	require.NoError(t, err)
 	cred := enrollPasskeyByCode(t, lc.db, lc.svc, key, "key")
-	_, page = lc.get(t, ffPreviewPath(attach), "")
+	_, page = lc.get(t, ffPreviewPage(attach), "")
 	require.Contains(t, page, `id="fam-passkey"`)
 	require.Contains(t, page, `data-passkey-begin="`+ffChangePath+`/begin"`)
 	require.NotContains(t, page, `name="confirm" value="1"`, "a release offers no confirm under peer_auth")
@@ -549,7 +555,7 @@ func TestFF6Families_OpenFamiliesOfferFenceIt(t *testing.T) {
 	_, err := store.SaveProjectFamily(context.Background(), db, "", ffFamily, []string{ffAlpha, ffBeta})
 	require.NoError(t, err)
 
-	index := getHTMLBody(t, mux, "/console/families")
+	index := getHTMLBody(t, mux, "/console/settings?s=families")
 	for _, level := range []string{"confidential", "sealed"} {
 		require.Contains(t, index, `<a href="/console/families/`+ffFamily+`/change?kind=fence&amp;level=`+level+`" data-seam-query>`)
 	}
@@ -679,34 +685,36 @@ func TestFF6Families_APreviewWithholdsALockedProjectsWork(t *testing.T) {
 	require.Equal(t, 1, p.Preview.Info.Copies)
 }
 
-// Families is a sidebar screen of its own, with its chord, and its pages
-// light it rather than Projects. With fences on, or a fence that still holds
-// with them off, it shows at every level; with neither it is the open
-// families' screen, from Standard up.
-func TestFF6Families_SidebarScreen(t *testing.T) {
+// Families is a section of Settings with its chord, and its pages light
+// Settings and mark its row. With fences on, or a fence that still holds with
+// them off, it is listed at every level; with neither it is the open
+// families' section, from Standard up.
+func TestFF6Families_SettingsSection(t *testing.T) {
 	db, mux := newConsoleFeatures(t, config.Features{FamilyFences: true})
 	ffProjects(t, db)
-	link := `<a href="/console/families" data-key="z" data-tip="Families" class="`
-	for _, path := range []string{"/console/families",
-		ffPreviewPath(url.Values{"kind": {"fence"}, "level": {"confidential"}, "members": {ffAlpha}})} {
-		nav := sbNav(t, sbPage(t, mux, path))
-		require.Contains(t, nav, link+`active" aria-current="page">`, path)
+	link := `<a href="/console/settings?s=families" data-jump="`
+	for _, path := range []string{"/console/settings?s=families",
+		ffPreviewPage(url.Values{"kind": {"fence"}, "level": {"confidential"}, "members": {ffAlpha}})} {
+		page := sbPage(t, mux, path)
+		nav := sbNav(t, page)
+		require.Regexp(t, `<a href="/console/settings" data-key="," data-tip="Settings" class="active" aria-current="page">`, nav, path)
+		require.Contains(t, page, `data-section-link="families" class="active" aria-current="page"`, path)
 		require.NotRegexp(t, `<a href="/console/projects"[^>]*class="[^"]*active`, nav, path)
 	}
-	require.Contains(t, sbNav(t, sbPage(t, mux, "/console/")), link+`">`, "offered, and not lit, on another screen")
+	require.Contains(t, sbNav(t, sbPage(t, mux, "/console/")), link, "offered on another screen")
 
 	_, basic := newConsoleLevel(t, config.Features{FamilyFences: true}, "basic")
-	require.Contains(t, sbNav(t, sbPage(t, basic, "/console/")), link, "Basic shows a screen its owner turned on")
+	require.Contains(t, sbNav(t, sbPage(t, basic, "/console/")), link, "Basic shows a section its owner turned on")
 
 	offDB, off := newConsoleLevel(t, config.Features{}, "basic")
-	require.NotContains(t, sbNav(t, sbPage(t, off, "/console/")), `href="/console/families"`, "Basic, off, nothing fenced")
+	require.NotContains(t, sbNav(t, sbPage(t, off, "/console/")), "s=families", "Basic, off, nothing fenced")
 	storetest.FenceFamily(t, offDB, ffFamily, core.IsolationConfidential, map[string]core.Isolation{ffAlpha: core.IsolationOpen})
-	require.Contains(t, sbNav(t, sbPage(t, off, "/console/")), link, "a fence that still holds keeps its screen")
+	require.Contains(t, sbNav(t, sbPage(t, off, "/console/")), link, "a fence that still holds keeps its section")
 
 	for _, lvl := range []string{"standard", "advanced"} {
 		_, plain := newConsoleLevel(t, config.Features{}, lvl)
-		require.Contains(t, sbNav(t, sbPage(t, plain, "/console/")), link, "%s: the open families' screen", lvl)
-		require.Contains(t, sbNav(t, sbPage(t, plain, "/console/families")), link+`active" aria-current="page">`, lvl)
+		require.Contains(t, sbNav(t, sbPage(t, plain, "/console/")), link, "%s: the open families' section", lvl)
+		require.Contains(t, sbPage(t, plain, "/console/settings?s=families"), `data-section-link="families" class="active" aria-current="page"`, lvl)
 	}
 }
 
@@ -753,7 +761,7 @@ func TestFF6Families_MemberMenuOpensPreviews(t *testing.T) {
 		{"kind": {"role"}, "own": {"sealed"}, "project": {ffAlpha}},
 		{"kind": {"detach"}, "project": {ffBeta}},
 	} {
-		require.Contains(t, getHTMLBody(t, mux, ffPreviewPath(link)), "data-family-preview", link.Encode())
+		require.Contains(t, getHTMLBody(t, mux, ffPreviewPage(link)), "data-family-preview", link.Encode())
 	}
 }
 
@@ -788,7 +796,7 @@ func TestFF6Families_AttachDefaultsToTheProjectsOwnLevel(t *testing.T) {
 		attach := url.Values{"kind": {"attach"}, "project": {tc.slug}, "own": {""}}
 		p := ffPreview(t, mux, attach)
 		require.Equal(t, tc.summary, p.Summary, tc.slug)
-		preview := getHTMLBody(t, mux, ffPreviewPath(attach))
+		preview := getHTMLBody(t, mux, ffPreviewPage(attach))
 		require.Contains(t, preview, `name="own" value="`+string(tc.own)+`"`, "%s: the apply form names the level", tc.slug)
 
 		resolved := url.Values{"kind": {"attach"}, "project": {tc.slug}, "own": {string(tc.own)}}

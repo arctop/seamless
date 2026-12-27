@@ -114,6 +114,9 @@ type privacyData struct {
 	Fences      []privacyFence `json:"fences"`
 	Steps       []privacyStep  `json:"steps"`
 	Plan        privacyPlan    `json:"plan"`
+	// Crossings is what crosses projects beyond the default, read for the page
+	// alone (context_exceptions.go).
+	Crossings contextCrossings `json:"-"`
 }
 
 // Dedicated reports the daemon running as its own account (peer_auth).
@@ -150,8 +153,19 @@ const (
 	peerAuthGuide   = helpPath + "/guides/peer-auth"
 )
 
+// privacyPage is the Privacy section of Settings, and the JSON of
+// /console/privacy.
 func (s *Service) privacyPage(w http.ResponseWriter, r *http.Request) {
-	s.render(w, r, "privacy", pageData{Title: "Privacy", Active: "privacy", Data: s.privacyData(r.Context())})
+	d := s.privacyData(r.Context())
+	if !wantsJSON(r) {
+		crossings, err := s.contextExceptions(r.Context())
+		if err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		d.Crossings = crossings
+	}
+	s.render(w, r, "privacy", pageData{Title: "Privacy", Active: "privacy", Data: d})
 }
 
 func (s *Service) privacyData(ctx context.Context) privacyData {
@@ -228,7 +242,7 @@ func (s *Service) privacyFences(ctx context.Context, peerAuth bool) []privacyFen
 			Empty: "No sealed projects yet."},
 		{Key: fenceLocked, Name: "Locked", Promise: "Even its own agents ask you first.",
 			Fits: "Money, health, credentials: projects where you want to say yes before an agent reads them, every time.",
-			How:  "Make the project confidential, then lock it on its project page with a passkey. Or force lock it in the daemon's config file, which only the file can undo:", Code: "peer_auth:\n  force_locked: [example-finance]",
+			How:  "Settings, Locked projects says what a lock needs and leads to each project's. Or force lock it in the daemon's config file, which only the file can undo:", Code: "peer_auth:\n  force_locked: [example-finance]",
 			Empty: "No locked projects yet."},
 	}
 	if !peerAuth {
@@ -375,7 +389,7 @@ func privacySteps(d privacyData) []privacyStep {
 			Text: "Approve requests on the Access requests screen, or in your terminal with seam approve."})
 	case d.Dedicated():
 		out = append(out, privacyStep{State: "todo", Title: "Lock your most sensitive project", Sub: "its agents then wait for your approval",
-			Text: "Enroll a passkey on the Approvers screen, make the project confidential, and lock it on its project page. To force lock it instead, list it under peer_auth.force_locked in the daemon's config and restart.",
+			Text: "Add a passkey in Settings, Approvers, make the project confidential, and lock it on its project page. To force lock it instead, list it under peer_auth.force_locked in the daemon's config and restart.",
 			Code: "peer_auth:\n  force_locked: [example-finance]"})
 	default:
 		out = append(out, privacyStep{State: "later", Title: "Lock your most sensitive project", Sub: "after Seamless has its own account",

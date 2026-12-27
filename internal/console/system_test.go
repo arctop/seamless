@@ -91,7 +91,7 @@ func TestSystem_ChainsNameRealParts(t *testing.T) {
 // part of the page: a browser asks for it once the owner turns the view on.
 func TestSystem_PageOwnsItsLiveness(t *testing.T) {
 	_, mux := newConsole(t)
-	rec := getPeek(t, mux, "/console/system")
+	rec := getPeek(t, mux, "/console/settings?s=system")
 	require.Equal(t, http.StatusOK, rec.Code)
 	body := rec.Body.String()
 	require.Contains(t, body, `id="sys-stage" data-live-skip`, "the morph never touches the canvas")

@@ -62,25 +62,6 @@ window.SEAM_NO_LIVE_REFRESH = true; // preserve unsaved form state on this contr
     var input = event.target.closest ? event.target.closest('[data-theme-choice] input[name="theme"]') : null;
     if (input && window.SeamTheme) window.SeamTheme.set(input.value);
   });
-  // On a phone the sub-nav is a scrolling row of chips: keep the open section's
-  // chip in view, including one reached by URL from above the level.
-  function revealActiveSection() {
-    var chip = document.querySelector('.settings-subnav a.active');
-    var nav = chip && chip.parentElement;
-    if (!nav || nav.scrollWidth <= nav.clientWidth) return null;
-    // Rects, not offsetLeft: the phone row is position: static, so a chip's
-    // offsetParent is some ancestor rather than the row it scrolls in.
-    var gap = chip.getBoundingClientRect().left - nav.getBoundingClientRect().left;
-    nav.scrollLeft = Math.max(0, nav.scrollLeft + gap - (nav.clientWidth - chip.offsetWidth) / 2);
-    return nav;
-  }
-  // The chips grow when the typeface arrives, after this script runs: center
-  // the open one again then, unless the owner has moved the row meanwhile.
-  var row = revealActiveSection(), left = row ? row.scrollLeft : 0;
-  if (row && document.fonts && document.fonts.ready) {
-    document.fonts.ready.then(function () { if (row.isConnected && row.scrollLeft === left) revealActiveSection(); });
-  }
-  document.addEventListener('seam:content-updated', revealActiveSection);
   document.addEventListener('seam:theme', syncThemeChoice);
   document.addEventListener('seam:content-updated', syncThemeChoice);
   syncThemeChoice();

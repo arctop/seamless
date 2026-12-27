@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -99,8 +100,8 @@ func TestTrialsLibrary_FiltersAndReader(t *testing.T) {
 	seedTrial(t, db, "hot-lab", "boot passes", core.OutcomePass, "demo", "", nil, 2)
 	seedTrial(t, db, "cold-lab", "elsewhere", core.OutcomePass, "", "", nil, 3)
 
-	// The list URL groups by lab and auto-opens the newest trial.
-	page := getPeek(t, mux, "/console/trials")
+	// The list opens on the most recently active lab, its trials below it.
+	page := getPeek(t, mux, "/console/labs")
 	require.Equal(t, http.StatusOK, page.Code)
 	body := page.Body.String()
 	require.Contains(t, body, `id="lib-reader"`)
@@ -126,9 +127,14 @@ func TestTrialsLibrary_FiltersAndReader(t *testing.T) {
 	require.Len(t, byLab.Groups, 1)
 
 	// Rail links carry the active filters.
-	filtered := getPeek(t, mux, "/console/trials?lab=hot-lab&outcome=fail")
+	filtered := getPeek(t, mux, "/console/labs?lab=hot-lab&outcome=fail")
 	require.Equal(t, http.StatusOK, filtered.Code)
 	require.Contains(t, filtered.Body.String(), "lab=hot-lab&amp;outcome=fail")
+
+	// The address the trials had as a screen opens Labs and keeps its filters.
+	old := getPeek(t, mux, "/console/trials?lab=hot-lab&outcome=fail")
+	require.Equal(t, http.StatusFound, old.Code)
+	require.Equal(t, "/console/labs?lab=hot-lab&outcome=fail", old.Header().Get("Location"))
 
 	// Trial detail: JSON carries the record and its metrics.
 	var d trialDetailData
@@ -230,11 +236,13 @@ func TestTrialsLibrary_HeadCountsPastTheCut(t *testing.T) {
 	getJSON(t, mux, "/console/trials?format=json", &list)
 	require.Equal(t, trialListLimit, list.Count)
 	require.Equal(t, trialListLimit+3, list.Total)
-	body := getPeek(t, mux, "/console/trials").Body.String()
-	require.Contains(t, body, `<strong>203</strong>trials<small>newest 200 shown</small>`)
-	require.NotContains(t, body, "across 1 lab", "a lab count of the cut would leave lab-old out")
+	body := getPeek(t, mux, "/console/labs").Body.String()
+	require.Contains(t, body, `<strong>2</strong>labs<small>203 trials recorded &middot; newest 200 listed</small>`)
+	require.Contains(t, body, `id="ri-lab-lab-old"`, "a lab whose trials are all past the cut has its row")
 
 	getJSON(t, mux, "/console/trials?lab=lab-old&format=json", &list)
 	require.Equal(t, 3, list.Total, "under the cut the head is the rows")
-	require.Contains(t, getPeek(t, mux, "/console/trials?lab=lab-old").Body.String(), `<strong>3</strong>trials<small>across 1 lab</small>`)
+	one := getPeek(t, mux, "/console/labs?lab=lab-old").Body.String()
+	require.Equal(t, 3, strings.Count(one, `href="/console/trials/`)/2, "its three trials, in the rail and in the reader")
+	require.NotContains(t, one, "newest 200 listed")
 }

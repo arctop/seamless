@@ -2218,16 +2218,7 @@ tr:hover .copy-btn, tr:focus-within .copy-btn,
 .lineage { display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-2xs); color: var(--muted); }
 .lineage .ico { width: 11px; height: 11px; }
 
-/* --- CONTEXT: briefing scope topology ------------------------------------- */
-.context-page { display: flex; flex-direction: column; gap: 18px; }
-
-.context-picker { display: flex; align-items: center; gap: 8px; }
-.context-picker label { font-size: var(--text-2xs); color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: var(--tracking-wide); }
-.context-picker select { min-width: 210px; height: 31px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); padding: 0 30px 0 9px; background: var(--surface); color: var(--text-primary); font: inherit; font-size: var(--text-xs); }
-.context-policy-link { margin-left: auto; display: flex; align-items: center; gap: 9px; font-size: var(--text-xs); }
-.context-policy-link a { color: var(--muted); }
-.context-policy-link a:hover { color: var(--brand); }
-
+/* --- CONTEXT: a project's Context tab ------------------------------------- */
 .context-rule-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 22px; }
 .context-rule { position: relative; display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 11px; min-height: 112px; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); overflow: hidden; }
 .context-rule.active { border-color: color-mix(in oklab, var(--brand) 24%, var(--border)); }
@@ -2251,8 +2242,7 @@ tr:hover .copy-btn, tr:focus-within .copy-btn,
 .context-section-head h2 { margin: 0; font-family: var(--font-display); font-size: var(--text-lg); font-weight: 600; }
 .context-section-note { max-width: 470px; color: var(--muted); font-size: var(--text-2xs); text-align: right; }
 
-.context-scope-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
-.context-scope-grid.focused { grid-template-columns: minmax(0, 1fr); }
+.context-scope-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
 .context-scope-card { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-sm); overflow: hidden; }
 .context-scope-card.retired { opacity: 0.76; }
 .context-scope-card.warned { border-color: var(--role-wait-line); }
@@ -2262,9 +2252,6 @@ tr:hover .copy-btn, tr:focus-within .copy-btn,
 .context-scope-title a, .context-scope-title strong { color: var(--text-primary); font-weight: 700; }
 .context-scope-title .mono { color: var(--muted); font-size: var(--text-2xs); }
 .context-role { color: var(--muted); font-size: var(--text-2xs); }
-.context-focus-link { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: var(--text-2xs); font-weight: 600; white-space: nowrap; }
-.context-focus-link:hover { color: var(--brand); }
-.context-focus-link .ico { width: 12px; height: 12px; }
 .context-scope-desc { margin: 0; padding: 10px 15px 0; color: var(--muted); font-size: var(--text-xs); }
 .context-pool-strip { display: flex; gap: 8px; padding: 12px 15px; border-bottom: 1px solid var(--border); }
 .context-pool-strip > span { min-width: 72px; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 5px 8px; border-radius: var(--radius-sm); background: var(--surface-2); }
@@ -2334,12 +2321,8 @@ tr:hover .copy-btn, tr:focus-within .copy-btn,
 
 @media (max-width: 1080px) {
   .context-rule-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .context-scope-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 760px) {
-  .context-picker { width: 100%; flex-wrap: wrap; }
-  .context-picker select { flex: 1; min-width: 150px; }
-  .context-policy-link { width: 100%; margin-left: 0; justify-content: space-between; }
   .context-section-head { align-items: start; flex-direction: column; gap: 4px; }
   .context-section-note { text-align: left; }
   .context-flow-columns { grid-template-columns: 1fr; }
@@ -2354,8 +2337,6 @@ tr:hover .copy-btn, tr:focus-within .copy-btn,
   .context-pool-strip { flex-wrap: wrap; }
   .context-pool-strip > span { flex: 1; }
   .context-scope-head { align-items: flex-start; }
-  .context-focus-link { font-size: 0; }
-  .context-focus-link .ico { width: 16px; height: 16px; }
 }
 
 /* --- outcome chips (trial rows) ------------------------------------------- */
@@ -4971,7 +4952,7 @@ a:focus-visible, button:focus-visible, summary:focus-visible, [tabindex]:focus-v
 /* ---- One instrument voice for small labels --------------------------------
    Every eyebrow, kicker, column head, and field label: Instrument Sans at the
    smallest size, 600, upper case, one tracking. Each keeps its own color. */
-.board-colhd, .brief-group > header span:not(.brief-group-icon), .briefing-title > div > span, .budget-stat small, .context-family-card > header small, .context-picker label, .context-rule-label, .context-section-kicker, .embedder-facts > div > span, .event-card-eyebrow, .event-detail-eyebrow, .event-raw-card > summary small, .family-dialog-head > div > span, .funnel .step .l, .gardener-fenced-note > div > span, .gardener-request-origin > span, .gardener-retarget label, .grp-hd, .ix-section-title, .mem-index .hd, .metricbar .k, .now-tape-label, .ops-stage-eyebrow, .ov2-vital-label, .plan-ledger .lbl, .project-summary-copy > span, .proposal-document-head > div > span, .proposal-memory > span, .proposal-move-map div > span, .proposal-object > div:nth-child(2) > span, .proposal-project > span, .proposal-query-list > span, .proposal-reason > span, .proposal-source-list > span, .proposal-target-projects > div > span, .registry-panel-head > div > span, .retrieval-instrument-copy > span, .retrieval-panel-head > div > span, .retrieval-reach-core span, .runtime-card-head > div > span, .search-control-label, .search-sort label, .session-card-eyebrow, .session-peek-section-head > div > span, .session-work-section h3, .settings-mode > span, .sky-card-facts dt, .sky-eyebrow, .stale-strip .lab, .stat .label, .workspace-cell-label, .workspace-columns span {
+.board-colhd, .brief-group > header span:not(.brief-group-icon), .briefing-title > div > span, .budget-stat small, .context-family-card > header small, .context-rule-label, .context-section-kicker, .embedder-facts > div > span, .event-card-eyebrow, .event-detail-eyebrow, .event-raw-card > summary small, .family-dialog-head > div > span, .funnel .step .l, .gardener-fenced-note > div > span, .gardener-request-origin > span, .gardener-retarget label, .grp-hd, .ix-section-title, .mem-index .hd, .metricbar .k, .now-tape-label, .ops-stage-eyebrow, .ov2-vital-label, .plan-ledger .lbl, .project-summary-copy > span, .proposal-document-head > div > span, .proposal-memory > span, .proposal-move-map div > span, .proposal-object > div:nth-child(2) > span, .proposal-project > span, .proposal-query-list > span, .proposal-reason > span, .proposal-source-list > span, .proposal-target-projects > div > span, .registry-panel-head > div > span, .retrieval-instrument-copy > span, .retrieval-panel-head > div > span, .retrieval-reach-core span, .runtime-card-head > div > span, .search-control-label, .search-sort label, .session-card-eyebrow, .session-peek-section-head > div > span, .session-work-section h3, .settings-mode > span, .sky-card-facts dt, .sky-eyebrow, .stale-strip .lab, .stat .label, .workspace-cell-label, .workspace-columns span {
   font-family: var(--font-sans); font-size: var(--text-xs); font-weight: 600; letter-spacing: var(--tracking-wide);
 }
 .now-evt .kindchip { font-family: var(--font-sans); letter-spacing: 0; text-transform: none; }
@@ -5142,28 +5123,11 @@ a:focus-visible, button:focus-visible, summary:focus-visible, [tabindex]:focus-v
 }
 
 /* ---- Settings: one section at a time (console levels) -----------------------
-   A left sub-nav swaps sections in place (data-seam-query); under 720px i
-   becomes a row of horizontal chips. Sections carry a quiet head, a one-line
-   precedence note where a form has an override, and a save bar that appears
-   only once a form is dirty (without script it stays, so saving still works). */
+   The list of sections is static/screen-settings-frame.css. Sections carry a
+   quiet head, a one-line precedence note where a form has an override, and a
+   save bar that appears only once a form is dirty (without script it stays,
+   so saving still works). */
 .nav-jumps[hidden] { display: none; }
-.settings-subnav {
-  position: sticky; top: 14px; display: flex; flex-direction: column; gap: 3px; padding: 6px;
-  border: 1px solid var(--border); border-radius: var(--radius-lg);
-  background: color-mix(in oklab, var(--ink) 3%, var(--surface-solid)); box-shadow: inset 0 1px 0 var(--sheen);
-}
-.settings-subnav a {
-  display: flex; align-items: flex-start; gap: 10px; min-width: 0; padding: 9px 10px; border-radius: var(--radius-md);
-  color: var(--ink-2); transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
-}
-.settings-subnav a:hover { background: color-mix(in oklab, var(--ink) 6%, transparent); color: var(--ink); text-decoration: none; }
-.settings-subnav a.active {
-  color: var(--ink);
-  background: linear-gradient(180deg, color-mix(in oklab, var(--brand) 20%, var(--surface-solid)), color-mix(in oklab, var(--brand) 10%, var(--surface-solid)));
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--brand) 34%, transparent);
-}
-.settings-subnav-ico .ico { width: 16px; height: 16px; }
-.settings-subnav a.active .settings-subnav-ico { color: var(--brand); }
 .settings-section-head h2 {
   margin: 1px 0 0; font-family: var(--font-serif); font-weight: 560; font-variation-settings: "SOFT" 60, "opsz" 48;
   font-size: var(--text-xl); letter-spacing: -0.015em; line-height: 1.15;
@@ -5180,14 +5144,6 @@ html:not(.js) [data-form-discard] { display: none; }
 .setup-facts dt { color: var(--faint); font-size: var(--text-xs); font-weight: 600; }
 .setup-facts dd { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin: 0; min-width: 0; color: var(--ink-2); font-size: var(--text-sm); overflow-wrap: anywhere; }
 @media (max-width: 720px) {
-  .settings-subnav {
-    position: static; flex-direction: row; gap: 6px; padding: 0 0 4px; overflow-x: auto;
-    border: 0; background: none; box-shadow: none; scrollbar-width: none;
-  }
-  .settings-subnav a {
-    flex: none; align-items: center; gap: 6px; padding: 6px 11px; border: 1px solid var(--border);
-    border-radius: var(--radius-pill); background: color-mix(in oklab, var(--ink) 4%, var(--surface-solid));
-  }
   .setup-facts > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
 }
 

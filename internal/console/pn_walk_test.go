@@ -229,7 +229,7 @@ func pnDoneWalk(t *testing.T, mux *http.ServeMux) {
 // panel's header (a plan's link names it instead).
 func pnEveryFragmentFits(t *testing.T, mux *http.ServeMux) {
 	found := map[string]string{}
-	for _, page := range append(slices.Clone(pnWalkPages), "/console/now", "/console/trials") {
+	for _, page := range append(slices.Clone(pnWalkPages), "/console/now", "/console/labs") {
 		for _, href := range pnRead(t, pnGet(t, mux, page)) {
 			if k := pnKind(href); found[k] == "" {
 				found[k] = href

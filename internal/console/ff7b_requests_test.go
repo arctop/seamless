@@ -36,7 +36,7 @@ func TestFF7bConsole_RequestsFollowFamilyFencesLive(t *testing.T) {
 	state := func(stage string, want bool) {
 		t.Helper()
 		access := getPeek(t, mux, "/console/access?format=json")
-		privacy := getPeek(t, mux, "/console/privacy")
+		privacy := getPeek(t, mux, "/console/settings?s=privacy")
 		require.Equal(t, http.StatusOK, privacy.Code, stage)
 		if want {
 			require.Equal(t, http.StatusOK, access.Code, "%s: %s", stage, access.Body.String())

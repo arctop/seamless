@@ -241,6 +241,9 @@ func TestCSP_ServedPagesCarryNoInlineScript(t *testing.T) {
 			continue
 		}
 		rr := getPeek(t, mux, p)
+		if at := rr.Header().Get("Location"); rr.Code == http.StatusFound && strings.HasPrefix(at, settingsPath) {
+			rr = getPeek(t, mux, at) // a section that was a screen
+		}
 		if rr.Code != http.StatusOK || !strings.HasPrefix(rr.Header().Get("Content-Type"), "text/html") {
 			continue
 		}

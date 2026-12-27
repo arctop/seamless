@@ -22,7 +22,6 @@ import (
 	"github.com/arctop/seamless/internal/approval"
 	"github.com/arctop/seamless/internal/config"
 	"github.com/arctop/seamless/internal/core"
-	"github.com/arctop/seamless/internal/devices"
 	"github.com/arctop/seamless/internal/events"
 	"github.com/arctop/seamless/internal/ownerneeds"
 	"github.com/arctop/seamless/internal/store/storetest"
@@ -38,8 +37,8 @@ var plMap = []struct {
 	{"work", []string{"projects", "plans", "tasks", "locks"}},
 	{"diary", []string{"diary"}},
 	{"agents", []string{"now", "sessions", "board", "interactions", "mishaps"}},
-	{"library", []string{"memories", "notes", "sky", "gardener", "held", "labs", "trials", "context", "search"}},
-	{"system", []string{"settings", "system", "privacy", "families", "devices", "approvers", "access", "warrants"}},
+	{"library", []string{"memories", "notes", "sky", "gardener", "held", "labs", "search"}},
+	{"system", []string{"settings", "access", "warrants"}},
 }
 
 // plLink is one link of the sidebar as the page draws it.
@@ -102,8 +101,8 @@ func plRows(links []plLink) int {
 }
 
 // visibleScreens lists the registry's screens this feature state and level
-// show, place by place: what a console with no lock, no paired device and no
-// restricted account offers beside Families.
+// show, place by place: what a console with no lock and no restricted account
+// offers.
 func visibleScreens(feats config.Features, lvl level) []screen {
 	return slices.DeleteFunc(knownScreens(), func(sc screen) bool {
 		_, core := screenByID(sc.ID)
@@ -124,7 +123,7 @@ func TestPlaces_EveryScreenIsInOne(t *testing.T) {
 		require.NotEmpty(t, p.Icon)
 	}
 	every := map[string]int{}
-	for _, sc := range slices.Concat(screens, lockScreens, []screen{devicesScreen, warrantsScreen, familiesScreen}) {
+	for _, sc := range slices.Concat(screens, lockScreens, []screen{warrantsScreen}) {
 		every[sc.ID]++
 	}
 	named := map[string]int{}
@@ -184,10 +183,11 @@ func TestPlaces_ThePagesPlaceIsOpen(t *testing.T) {
 		{"/console/sessions", "agents", "Sessions"},
 		{"/console/mishaps", "agents", "Mishaps"},
 		{"/console/gardener", "library", "Review"},
-		{"/console/context", "library", "Context"},
+		{"/console/labs", "library", "Labs"},
 		{"/console/search?q=x", "library", ""},
 		{"/console/settings", "system", "Settings"},
-		{"/console/families", "system", "Families"},
+		{"/console/settings?s=families", "system", "Settings"},
+		{"/console/settings?s=system", "system", "Settings"},
 	} {
 		nav := sbNav(t, sbPage(t, c.mux, tc.path))
 		open, current := "", []string{}
@@ -217,11 +217,11 @@ func TestPlaces_ThePagesPlaceIsOpen(t *testing.T) {
 
 	// At Basic the page of a hidden screen opens its place, with no row.
 	low := ndNew(t, "basic", featuresAll(true))
-	links := plNav(t, sbNav(t, sbPage(t, low.mux, "/console/context")))
+	links := plNav(t, sbNav(t, sbPage(t, low.mux, "/console/labs")))
 	at := slices.IndexFunc(links, func(l plLink) bool { return l.Open })
 	require.GreaterOrEqual(t, at, 0)
 	require.Equal(t, "library", links[at].Place)
-	require.False(t, slices.ContainsFunc(links, func(l plLink) bool { return l.Current || l.Label == "Context" }))
+	require.False(t, slices.ContainsFunc(links, func(l plLink) bool { return l.Current || l.Label == "Labs" }))
 }
 
 // A level only removes: the order, the names, the addresses and the keys are
@@ -286,9 +286,9 @@ func TestPlaces_TheSidebarFits(t *testing.T) {
 		lvl  level
 		want map[string]int
 	}{
-		{levelBasic, map[string]int{homeScreenID: 6, "projects": 9, "sessions": 9, "memories": 11, "settings": 12}},
-		{levelStandard, map[string]int{homeScreenID: 6, "projects": 10, "sessions": 10, "memories": 13, "settings": 14}},
-		{levelAdvanced, map[string]int{homeScreenID: 6, "projects": 10, "sessions": 11, "memories": 14, "settings": 14}},
+		{levelBasic, map[string]int{homeScreenID: 6, "projects": 9, "sessions": 9, "memories": 11, "settings": 9}},
+		{levelStandard, map[string]int{homeScreenID: 6, "projects": 10, "sessions": 10, "memories": 12, "settings": 9}},
+		{levelAdvanced, map[string]int{homeScreenID: 6, "projects": 10, "sessions": 11, "memories": 12, "settings": 9}},
 	} {
 		// Every screen some deployment has, at this level.
 		var most []screen
@@ -327,7 +327,7 @@ func TestPlaces_EachDeploymentsScreens(t *testing.T) {
 		}
 		return out
 	}
-	only := []string{"Access requests", "Approvers", "Devices", "Warrants"}
+	only := []string{"Access requests", "Warrants"}
 	for _, lvl := range config.ConsoleLevels {
 		// None of them on a plain console, whatever features are on.
 		plain := ndNew(t, lvl, featuresAll(true))
@@ -336,34 +336,29 @@ func TestPlaces_EachDeploymentsScreens(t *testing.T) {
 			require.NotContains(t, got, label, lvl)
 		}
 
-		// A locked project: Access requests and Approvers.
+		// A locked project: Access requests (Approvers is a section of
+		// Settings, TestSettingsFrame_OnlyWhatTheDeploymentHas).
 		lc := signinNewLockedConsole(t, func(cfg *Config) { cfg.Level = lvl })
 		status, page := lc.get(t, "/console/memories", "")
 		require.Equal(t, http.StatusOK, status)
 		links := plNav(t, sbNav(t, page))
-		for _, label := range only[:2] {
-			at := slices.IndexFunc(links, func(l plLink) bool { return l.Label == label })
-			require.GreaterOrEqual(t, at, 0, "%s: %s", lvl, label)
-			require.Equal(t, "system", links[at].Place)
-		}
+		at := slices.IndexFunc(links, func(l plLink) bool { return l.Label == only[0] })
+		require.GreaterOrEqual(t, at, 0, lvl)
+		require.Equal(t, "system", links[at].Place)
 
-		// Read grants with no locked project: Access requests alone. A server
-		// that pairs computers: Devices.
+		// Read grants with no locked project: Access requests alone.
 		db, err := storetest.OpenFresh(t, filepath.Join(t.TempDir(), "seam.db"))
 		require.NoError(t, err)
 		t.Cleanup(func() { _ = db.Close() })
 		rec := events.NewRecorder(db)
 		cs, err := New(Config{DB: db, Events: rec, APIKey: testKey, Level: lvl,
 			Grants:            approval.NewGrants(approval.GrantsConfig{DB: db, Events: rec, LeaseCap: 8 * time.Hour}),
-			IsolationRequests: true,
-			Devices:           devices.New(devices.Config{DB: db, Events: rec, LocalHost: "example-server"})})
+			IsolationRequests: true})
 		require.NoError(t, err)
 		mux := http.NewServeMux()
 		cs.Register(mux)
 		got = offered(mux)
 		require.Equal(t, "system", got["Access requests"], lvl)
-		require.Equal(t, "system", got["Devices"], lvl)
-		require.NotContains(t, got, "Approvers", "no approver credentials without peer_auth")
 	}
 }
 
@@ -437,7 +432,7 @@ func TestPlaces_TheKeysAndThePaletteAreByPlace(t *testing.T) {
 // Help's "This screen" names the place the screen is in.
 func TestPlaces_HelpNamesThePlace(t *testing.T) {
 	c := ndNew(t, "advanced", featuresAll(true))
-	for path, place := range map[string]string{"/console/gardener": "Library", "/console/tasks": "Work", "/console/system": "System"} {
+	for path, place := range map[string]string{"/console/gardener": "Library", "/console/tasks": "Work", "/console/settings": "System", "/console/system": "System"} {
 		require.Contains(t, sbPage(t, c.mux, "/console/help/sheet?at="+path), "<small>in "+place+"</small>", path)
 	}
 	require.NotContains(t, sbPage(t, c.mux, "/console/help/sheet?at=/console/"), "<small>in ", "a place that is one screen is not in itself")
@@ -480,9 +475,6 @@ func TestPlaces_TheGuidesMapIsTheTable(t *testing.T) {
 			}
 			if !sc.NavRow {
 				from = "no row"
-			}
-			if sc.ID == familiesScreen.ID {
-				from = familiesCoreScreen.Min.Label()
 			}
 			doc, anchor, _ := strings.Cut(sc.Doc, "#")
 			if doc = "/" + doc + "/"; doc == "/reference/console/" {

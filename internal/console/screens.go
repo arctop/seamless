@@ -35,11 +35,11 @@ type screen struct {
 	Icon string
 	// Href is where the screen lives.
 	Href string
-	// Items is where the screen's items live when that is not below Href:
-	// Home's, whose own address every console path begins with.
+	// Items is where items of the screen live beside Href: Home's, whose own
+	// address every console path begins with, and the trials of Labs.
 	Items string
 	// Key is the g-chord (g then Key) that opens the screen. Every letter is
-	// taken, so a screen may have none (Context, Search).
+	// taken, so a screen may have none (Search).
 	Key string
 	// Min is the lowest level whose sidebar shows the screen. A screen is
 	// reachable by URL at every level regardless.
@@ -187,24 +187,18 @@ var screens = []screen{
 		Purpose: "Agent writes kept out of briefings, recall and the gardener until you decide. Release one to let it land exactly as the agent wrote it; discard it to erase it.",
 		Doc:     "reference/console#held", Words: []string{"Held writes", "Write screening", "Restricted local account"},
 		Min: levelBasic, Feature: features.Screening, NavRow: true},
-	{ID: "labs", Label: "Labs", Icon: "flask-conical", Href: "/console/labs", Key: "l",
-		Purpose: "Lines of investigation, each with its outcomes and experiments in one place. A lab appears when its first trial is recorded.",
+	// Labs (labs.go): each lab with its trials, and one of either in the
+	// reader. The Trials screen is part of it since plan:console-next S8, and
+	// a trial's page keeps its address.
+	{ID: "labs", Label: "Labs", Icon: "flask-conical", Href: labsPath, Items: trialsPath, Key: "l",
+		Purpose: "Experiments on record, lab by lab: what was expected, what happened, and the numbers. A lab is one line of investigation, and appears when its first trial is recorded.",
 		Doc:     "reference/console#labs", Words: []string{"Lab", "Trial"},
-		Min: levelStandard, Feature: features.Research, NavRow: true},
-	{ID: "trials", Label: "Trials", Icon: "test-tube", Href: "/console/trials", Key: "x",
-		Purpose: "Experiments on record: what was expected, what happened, and the numbers. Newest first, grouped by lab.",
-		Doc:     "reference/console#trials", Words: []string{"Trial", "Lab"},
 		Min: levelStandard, Feature: features.Research, NavRow: true, Scope: "trials"},
-	{ID: "system", Label: "System", Icon: "orbit", Href: "/console/system", Key: "y",
-		Purpose: "Every part of Seamless on this server: whether it runs, and what it did in the last day. Open a part for the rest, and for how to turn on what is off.",
-		Doc:     "reference/console#system", Words: []string{"Server", "Gardener", "Recall"},
-		Min: levelStandard, NavRow: true},
-	{ID: "privacy", Label: "Privacy", Icon: "shield", Href: "/console/privacy", Key: "v",
-		Purpose: "What your agents can reach on this server, and what one could do if it were compromised. Then where each project's knowledge may go, and which fence or lock fits it.",
-		Doc:     "reference/console#privacy", Words: []string{"Isolation", "Confidential", "Sealed", "locked project", "Restricted local account"},
-		Min: levelStandard, NavRow: true},
+	// Settings (settings_frame.go): its sections are a registry of their own
+	// (settings_sections.go), and System, Privacy, Families, Devices and
+	// Approvers are among them.
 	{ID: "settings", Label: "Settings", Icon: "settings", Href: "/console/settings", Key: ",",
-		Purpose: "How much of the console you see, what is switched on, and how this installation is set up. The higher levels add what agents are briefed with and how the knowledge engine runs.",
+		Purpose: "How much of the console you see, what is switched on, and how this installation is set up. The higher levels add the server's parts, privacy, what agents are briefed with and the knowledge engine.",
 		Doc:     "reference/console#settings", Words: []string{"Briefing", "Backup", "Gardener"},
 		Min: levelBasic, NavRow: true},
 	// A page of the Library with no sidebar row: the field at the sidebar's
@@ -213,27 +207,28 @@ var screens = []screen{
 		Purpose: "Everything the console can link to, in one query, with every filter and sort.",
 		Doc:     "reference/console#search", Words: []string{"Recall", "Memory", "Note"},
 		Min: levelBasic},
-	{ID: "context", Label: "Context", Icon: "share-2", Href: "/console/context",
-		Purpose: "How knowledge crosses project boundaries: global memory, shared parents, sibling families and splits.",
-		Doc:     "reference/console#context", Words: []string{"Global", "Family", "Split", "Briefing"},
-		Min: levelAdvanced, NavRow: true},
 }
 
-// lockScreens are the screens that exist only while peer_auth locks a project
-// (Config.Approvals set): the access requests agents file at the lock, with
-// the live leases and console unlocks, and the approver credentials that
-// decide them. They are deliberately not in screens: a console with nothing
-// locked has no such pages, so its sidebar, palette and docs matrix
-// (LevelMatrix) never name them. offered says when each exists (read grants
+// mergedScreens are screens that are part of another now: no list of screens
+// has them, and the things that still go by their id find their name and level
+// here (screenByID). A project's Context tab is the Context screen for one
+// project; the research feature still names Trials among its screens.
+var mergedScreens = []screen{
+	{ID: "context", Label: "Context", Icon: "share-2", Href: contextPath, Min: levelAdvanced},
+	{ID: "trials", Label: "Trials", Icon: "test-tube", Href: trialsPath, Key: "x", Min: levelStandard, Feature: features.Research},
+}
+
+// lockScreens are the screens that exist only while agents may have to ask the
+// owner for a project: the access requests agents file, with the live leases
+// and console unlocks (the credentials that decide them are Settings'
+// Approvers section). They are deliberately not in screens: a console with
+// nothing locked has no such page, so its sidebar, palette and docs matrix
+// (LevelMatrix) never name it. offered says when it exists (read grants
 // bring the access requests without a lock), and then it shows at every level.
 var lockScreens = []screen{
 	{ID: "access", Label: "Access requests", Icon: "lock", Href: "/console/access", Key: "a",
 		Purpose: "Agents asking for a project they cannot reach: a locked one, or a confidential one they want to read. Approve one here, or in your own terminal with seam approve; nothing is granted until you do.",
 		Doc:     "guides/peer-auth#requests", Words: []string{"locked project", "Approver", "Lease", "Confidential"},
-		Min: levelBasic, NavRow: true},
-	{ID: "approvers", Label: "Approvers", Icon: "key-round", Href: "/console/approvers", Key: "k",
-		Purpose: "The passkeys and Touch ID keys that approve an agent's access to a locked project. A passkey also unlocks a project in this browser and changes a lock; a Touch ID key only approves agents' requests.",
-		Doc:     "reference/console#approvers", Words: []string{"Approver", "locked project"},
 		Min: levelBasic, NavRow: true},
 }
 
@@ -244,8 +239,9 @@ var lockScreens = []screen{
 // send the owner there. A path no screen owns (an event page) is offered at
 // every level.
 type linkOffer struct {
-	visible []screen
-	lvl     level
+	visible  []screen
+	sections []settingsSection
+	lvl      level
 }
 
 // linkOfferFor is the request's linkOffer.
@@ -257,7 +253,8 @@ func (s *Service) linkOfferFor(ctx context.Context) linkOffer {
 // an address takes the highest level's: levels hide, and never change what a
 // client reads.
 func (s *Service) linkOfferAt(ctx context.Context, lvl level) linkOffer {
-	return linkOffer{visible: s.offeredScreens(ctx, s.effectiveFeatures(ctx), lvl), lvl: lvl}
+	feats := s.effectiveFeatures(ctx)
+	return linkOffer{visible: s.offeredScreens(ctx, feats, lvl), sections: s.offeredSections(ctx, feats, lvl), lvl: lvl}
 }
 
 // offers reports whether href is a link this request offers. Anything but a
@@ -272,28 +269,21 @@ func (o linkOffer) offers(href string) bool {
 	if u.Path == retrievalPath {
 		return o.lvl >= levelAdvanced
 	}
+	if sec, ok := settingsSectionAt(u); ok {
+		return slices.ContainsFunc(o.sections, func(v settingsSection) bool { return v.ID == sec.ID })
+	}
 	sc, ok := screenForPath(knownScreens(), u.Path)
-	if !ok {
-		return true
-	}
-	if !slices.ContainsFunc(o.visible, func(v screen) bool { return v.ID == sc.ID }) {
-		return false
-	}
-	if sc.ID == "settings" {
-		if sec, found := settingsSectionByID(u.Query().Get("s")); found && o.lvl < sec.Min {
-			return false
-		}
-	}
-	return true
+	return !ok || slices.ContainsFunc(o.visible, func(v screen) bool { return v.ID == sc.ID })
 }
 
 // screenRegistry returns the ordered screens. The slice is a copy, so a caller
 // cannot mutate the registry.
 func screenRegistry() []screen { return slices.Clone(screens) }
 
-// screenByID returns the registry entry for id; found is false for an unknown id.
+// screenByID returns the registry entry for id, one that is part of another
+// screen now included; found is false for an unknown id.
 func screenByID(id string) (screen, bool) {
-	for _, sc := range screens {
+	for _, sc := range slices.Concat(screens, mergedScreens) {
 		if sc.ID == id {
 			return sc, true
 		}
@@ -371,7 +361,7 @@ type surface struct {
 // surfaces is the in-page gate registry, grouped by page in sidebar order.
 var surfaces = []surface{
 	{Where: "Projects", Template: "projects.html", Label: "reach, the Reach sort and the Reach window", Min: levelStandard},
-	{Where: "Projects", Template: "projects.html", Label: "the links to the Context screen", Min: levelAdvanced},
+	{Where: "Projects", Template: "projects.html", Label: "the links to how knowledge crosses projects", Min: levelAdvanced},
 	{Where: "Sessions", Template: "sessions.html", Label: "the Kept filter", Min: levelStandard},
 	{Where: "Sessions", Template: "sessions.html", Label: "the Sort menu", Min: levelStandard},
 	{Where: "Sessions", Template: "session.html", Label: "a session's review signals", Min: levelStandard},

@@ -1,10 +1,16 @@
 package console
 
-// The Context screen explains the durable scope topology that shapes a
-// SessionStart briefing: global memories, optional parent-memory inheritance,
-// configured sibling-family crossover, and retired-project split lineage. It
+// How knowledge crosses projects: the durable scope topology that shapes a
+// SessionStart briefing (global memories, optional parent-memory inheritance,
+// configured sibling-family crossover, and retired-project split lineage). It
 // deliberately does not infer task execution provenance. Plans and tasks own
-// execution state; Context owns where knowledge is eligible to flow.
+// execution state; this owns where knowledge is eligible to flow.
+//
+// It is drawn twice: whole for one project, on the project page's Context tab
+// (context-map), and as the short list of what is not the default, on the
+// Privacy section (contextExceptions). /console/context was a screen that drew
+// it for every project; it answers with the one or the other, and with the
+// whole topology for a client that asks for JSON.
 
 import (
 	"context"
@@ -20,6 +26,9 @@ import (
 	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/store"
 )
+
+// contextPath is the address of the topology.
+const contextPath = "/console/context"
 
 // contextScopeKeys are the strict scope enum for /console/context. The all view
 // renders every known project scope; project focuses the same topology on one
@@ -146,7 +155,23 @@ func (s *Service) contextView(w http.ResponseWriter, r *http.Request) {
 	}
 	data.Scope = scope
 	data.Project = selected
-	s.render(w, r, "context", pageData{Title: "Context", Active: "context", Data: data})
+	if wantsJSON(r) {
+		writeJSON(w, http.StatusOK, data)
+		return
+	}
+	// A scope with a project page is its Context tab. The rest, a scope only
+	// some knowledge or a route names, is a warning on the list.
+	to := contextExceptionsHref()
+	if selected != "" && data.Projects[0].Registered {
+		to = projectContextHref(selected)
+	}
+	http.Redirect(w, r, to, http.StatusFound)
+}
+
+// contextExceptionsHref is the list on the Privacy section.
+func contextExceptionsHref() string {
+	sec, _ := settingsSectionByID("privacy")
+	return sec.Href() + "#pv-crossings"
 }
 
 // contextParams treats the Context query string as a bookmarkable API: a
@@ -191,15 +216,11 @@ func contextParams(values url.Values) (scope, project string, err error) {
 // one canonical URL. The query string is carried intact so a focused legacy
 // link remains focused after the redirect.
 func (s *Service) relationsRedirect(w http.ResponseWriter, r *http.Request) {
-	target := "/console/context"
-	if r.URL.RawQuery != "" {
-		target += "?" + r.URL.RawQuery
-	}
-	http.Redirect(w, r, target, http.StatusPermanentRedirect)
+	http.Redirect(w, r, withQuery(contextPath, r.URL.RawQuery), http.StatusPermanentRedirect)
 }
 
 func contextProjectHref(slug string) string {
-	return "/console/context?scope=project&project=" + url.QueryEscape(slug)
+	return contextPath + "?scope=project&project=" + url.QueryEscape(slug)
 }
 
 func projectContextHref(slug string) string {

@@ -1,5 +1,10 @@
-{{define "styles"}}<link rel="stylesheet" href="{{static "screen-families.css"}}">{{end}}
+{{define "styles"}}{{template "settings-frame-styles"}}<link rel="stylesheet" href="{{static "screen-families.css"}}">{{end}}
 {{define "content"}}
+<div class="settings-page" data-section="families">
+  {{template "settings-bar"}}
+  <div class="settings-layout">
+    {{template "settings-nav" $}}
+    <div class="settings-body">
 {{with .Data}}
 {{/* The Families screen (families.go): every family, open and fenced. The
      index draws each family as a card whose border is its fence (open dashed,
@@ -14,6 +19,9 @@
 {{if .Preview}}{{template "family-preview" .}}{{else if .Family}}{{template "family-detail" .}}{{else if .OpenFamily}}{{template "family-open" .}}{{else}}{{template "family-index" .}}{{end}}
 </div>
 {{end}}
+    </div>
+  </div>
+</div>
 {{end}}
 
 {{define "family-off-note"}}{{if .FencesReadOnly}}
@@ -39,7 +47,7 @@
 
 {{define "family-index"}}
 <header class="mv2-bar fam-bar">
-  <h1>{{icon "folder-tree"}}Families</h1>{{about "families"}}
+  <h2>{{icon "folder-tree"}}Families</h2>{{about "families"}}
   {{if .Total}}<span class="mv2-count" aria-label="{{.Total}} {{if eq .Total 1}}family{{else}}families{{end}}{{with len .Families}}, {{.}} fenced{{end}}"><strong>{{.Total}}</strong>{{if eq .Total 1}}family{{else}}families{{end}}</span>{{end}}
   <span class="fam-bar-end"><button class="btn primary" type="button" data-dialog-open="family-new" aria-haspopup="dialog" aria-controls="family-new"{{if not .NewChoices}} disabled title="Register a project first"{{end}}>{{icon "plus"}}New family</button></span>
 </header>
@@ -187,7 +195,7 @@
 {{define "family-open"}}{{$d := .}}{{with .OpenEdit}}{{$href := .Href}}
 <nav class="wr-crumb" aria-label="Where this is"><a href="/console/families">Families</a><span aria-hidden="true"> &rsaquo; </span><span>{{.Name}}</span></nav>
 <header class="mv2-bar fam-bar lv-open">
-  <h1>{{icon "git-fork"}}{{.Name}}</h1>{{template "fam-level" "open"}}
+  <h2>{{icon "git-fork"}}{{.Name}}</h2>{{template "fam-level" "open"}}
   <span class="mv2-count"><strong>{{len .Members}}</strong>project{{if ne (len .Members) 1}}s{{end}}</span>
   <span class="fam-bar-end"><button class="btn small" type="button" data-dialog-open="{{.ID}}" aria-haspopup="dialog" aria-controls="{{.ID}}">{{icon "pencil"}}Edit</button></span>
 </header>
@@ -234,7 +242,7 @@
 {{define "family-detail"}}{{$on := .On}}{{$d := .}}{{with .Family}}{{$base := printf "%s/change" .Href}}{{$level := printf "%s" .Level}}
 <nav class="wr-crumb" aria-label="Where this is"><a href="/console/families">Families</a><span aria-hidden="true"> &rsaquo; </span><span>{{.Name}}</span></nav>
 <header class="mv2-bar fam-bar lv-{{.Level}}">
-  <h1>{{icon "lock"}}{{.Name}}</h1>{{template "fam-level" .Level}}
+  <h2>{{icon "lock"}}{{.Name}}</h2>{{template "fam-level" .Level}}
   <span class="mv2-count"><strong>{{len .Members}}</strong>project{{if ne (len .Members) 1}}s{{end}}</span>
 </header>
 {{template "family-off-note" $d}}
@@ -352,7 +360,7 @@
 <nav class="wr-crumb fam-crumb" aria-label="Where this is"><a href="/console/families">Families</a><span aria-hidden="true"> &rsaquo; </span><a href="{{.Back}}">{{.Change.Family}}</a><span aria-hidden="true"> &rsaquo; </span><span>Preview</span></nav>
 <section class="door fam-preview" aria-labelledby="fam-preview-title" data-family-preview data-proof="{{.Proof}}"{{if .Release}} data-release{{end}}{{if .Blocked}} data-blocked{{end}}>
   <div class="door-medallion" aria-hidden="true">{{if .Release}}{{icon "lock-open"}}{{else}}{{icon "lock"}}{{end}}</div>
-  <h1 class="door-title" id="fam-preview-title">{{.Summary}}?</h1>
+  <h2 class="door-title" id="fam-preview-title">{{.Summary}}?</h2>
   {{if .Release}}
   <p class="door-sub"><span class="badge warn">release</span> {{with .ReleaseWhy}}{{.}}{{else}}This change lets content reach a place it could not reach before.{{end}}</p>
   {{else}}
@@ -408,6 +416,7 @@
 {{end}}{{end}}
 
 {{define "scripts"}}
+{{template "settings-frame-scripts"}}
 <script src="{{static "passkey.js"}}"></script>
 <script src="{{static "page-families.js"}}"></script>
 {{end}}

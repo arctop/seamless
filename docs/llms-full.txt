@@ -9347,10 +9347,10 @@ agents](/guides/coordinate-agents/).
 
 The console has a twin for this surface:
 [`/console/labs`](/reference/console/#labs) lists each investigation with its
-trial and outcome counts, and [`/console/trials`](/reference/console/#trials)
-shows every trial with expected and actual side by side - which is where a
-mis-predicted expectation is easiest to spot. Watch there while a fleet works a
-lab; nothing on either screen writes.
+trial and outcome counts, its trials under it, and opens
+[a trial](/reference/console/#trials) with expected and actual side by side -
+which is where a mis-predicted expectation is easiest to spot. Watch there
+while a fleet works a lab; nothing on the screen writes.
 
 ## Distill, then stop {#distil-then-stop}
 
@@ -10472,7 +10472,7 @@ run doctor as that account to see it
 
 A Server that serves other computers - TLS, a bind beyond loopback, or a
 `server_url` naming another host - has a **Devices** page in its console,
-`/console/devices`, and `seamlessd devices` does the same in the Server's
+under Settings (`/console/devices` opens it), and `seamlessd devices` does the same in the Server's
 terminal ([reference](/reference/cli-seamlessd/#seamlessd_devices)). Elsewhere
 neither exists.
 
@@ -13097,7 +13097,7 @@ worth a request each time an agent needs it.
   ([configuration](/reference/configuration/)).
 
 The switch gates the surfaces that make and change fences: the
-[Families screen](/reference/console/#family-fences)'s changes, the restricted
+[Families section](/reference/console/#family-fences)'s changes, the restricted
 accounts' family-shaped reach, the `family_change` tool and the approval of
 proposed tasks. It never gates enforcement: a fence you made keeps holding
 with the switch off ([below](#when-the-switch-is-off)).
@@ -13178,16 +13178,16 @@ Isolation: confidential compartment of family example-co -- writes outside this 
 ```
 
 A project belongs to at most one fenced family, and a member of one belongs
-to no open family. Its isolation changes only on the Families screen (the role
+to no open family. Its isolation changes only in Settings > Families (the role
 change below): the isolation control on its project page refuses a member.
 Parent links stay inside one unit, never across the family's edge and never
 to or from a compartment, and `gardener_propose` refuses to split a member.
 
 ## Fence a family
 
-The **Families** screen (`/console/families`) holds every family, open and
-fenced; it is in the sidebar's System place (at every level once the switch is
-on), and Settings > Features and Settings > Workspaces both link it. Each
+**Settings > Families** (`/console/families` opens it) holds every family, open
+and fenced; it is in Settings' list at every level once the switch is on, and
+Settings > Features and Settings > Workspaces both link it. Each
 family is drawn as its fence: a dashed line for an open family, a solid one
 for confidential, a doubled one for sealed. An open family's card has a
 **Fence** menu, and its page **Fence it** tiles, that fence it at a level;
@@ -13208,7 +13208,7 @@ seamlessd family list
 
 ## Changing a family: releases and tightenings
 
-There are eight kinds of change. Fencing starts on `/console/families`; every
+There are eight kinds of change. Fencing starts in Settings > Families; every
 other change is made from the family's own page, `/console/families/<name>`,
 and a role or a level can move either way:
 
@@ -13692,8 +13692,8 @@ you, and while the feature is on Home and the Tasks badge count them.
 Turning family fences off deletes nothing and loosens nothing:
 
 - **Every fence keeps holding.** The matrix never reads the switch.
-- **The Families screen still shows each fenced family, read-only.** It stays
-  in the sidebar while a fence holds; nothing on it can be pressed, and every
+- **Settings > Families still shows each fenced family, read-only.** It stays
+  in the list while a fence holds; nothing on it can be pressed, and every
   change route answers that the feature is off.
 - **A family-shaped restricted entry reaches nothing**, and `family_change` is
   not offered. The daemon reads the switch at each such request, and a read
@@ -16846,7 +16846,7 @@ injected while they are running. See
 [optional feature](/reference/console/#optional-features), and optional features
 ship **off**. Nothing is broken and nothing was deleted - the feature's data is
 untouched, and every surface returns the moment it is switched back on. Tools
-and whole screens belong to research (the Labs and Trials screens, the trials
+and whole screens belong to research (the Labs screen, the trials
 search scope, and `lab_open`, `trial_record`, `trial_query`); the Repo locks
 screen, the `locks_*` tools and `seam lock` belong to repo locks; the Diary
 screen, with its Open in Diary link on a Sessions day view, belongs to the
@@ -24891,7 +24891,7 @@ will see. Work simply proceeds without a briefing, and nothing announces it.
 
 Most failures the daemon swallows are still recorded, each as a `hook.error`
 event (the stage that failed, the first line of its error, and the client):
-the console's System page counts them as hook errors today, and the gardener's
+the console's Settings > System counts them as hook errors today, and the gardener's
 tool-error pass reads them. That holds when the failure is the hook's own
 deadline or a client that gave up: a hook's event writes outlive its deadline,
 with a bound of their own, so they land once the store answers, and the hook
@@ -26830,17 +26830,16 @@ is a place while that [optional feature](#optional-features) is on.
 |  | [Review](#gardener) | `g` `g` | Basic | |
 |  | [Held writes](#held) | `g` `h` | Basic | write screening is on, or restricted accounts are configured |
 |  | [Labs](#labs) | `g` `l` | Standard | research is on |
-|  | [Trials](#trials) | `g` `x` | Standard | research is on |
-|  | [Context](#context) | no key | Advanced | |
 |  | [Search](#search) | no key | no row | the search field above the places opens it |
 | **System** | [Settings](#settings) | `g` `,` | Basic | |
-|  | [System](#system) | `g` `y` | Standard | |
-|  | [Privacy](#privacy) | `g` `v` | Standard | |
-|  | [Families](#family-fences) | `g` `z` | Standard | at every level while family fences are on or a family is fenced |
-|  | [Devices](#devices) | `g` `c` | Basic | a server that [serves other computers](#devices) |
-|  | [Approvers](#approvers) | `g` `k` | Basic | `peer_auth` locks a project |
 |  | [Access requests](/guides/peer-auth/#requests) | `g` `a` | Basic | `peer_auth` locks a project, or read grants are on |
 |  | [Warrants](#warrants) | `g` `u` | Basic | the feature is on, under `peer_auth` |
+
+Five sections of [Settings](#settings) and the trials were screens once, and
+their keys still open them: `g` `y` [System](#system), `g` `v`
+[Privacy](#privacy), `g` `z` [Families](#family-fences), `g` `c`
+[Devices](#devices), `g` `k` [Approvers](#approvers), and `g` `x` the trials in
+[Labs](#labs).
 
 **From** is the first [level](#choose-how-much-you-see) that lists the screen.
 A level only removes rows: the order, the names, the addresses and the keys are
@@ -27119,9 +27118,10 @@ Every page links its stylesheets and scripts by their version, a digest of the
 file this build serves (`/console/static/console.css?v=...`). The browser
 keeps each one until a build changes it, so the first page load after an
 upgrade uses the new stylesheets and scripts, and loads after that fetch none
-of them again. A page links two stylesheets at most: the one every page shares
-and, where the screen has rules of its own, that screen's
-(`/console/static/screen-now.css`). The icons are one file too
+of them again. A page links the stylesheet every page shares and, where the
+screen has rules of its own, that screen's
+(`/console/static/screen-now.css`); a Settings section links one more, for the
+list beside it. The icons are one file too
 (`/console/static/icons.svg`), which a page names once per icon and the
 browser fetches once. A static file asked for without its version, such as the
 worker's import of `browserkey.js`, is checked with the daemon on each use.
@@ -27151,19 +27151,19 @@ Claude Code or Codex and wants to know it works: the work the agents follow
 (Mishaps), what they remember (Memories, Notes), cleanup suggestions to accept
 or decline (Review), and what reached them (the Knowledge sky, with one line
 for the last day) - plus the Experience, Features, Your setup, Updates,
-Backups and Gardener settings. [Home](#home) is the same screen at every level:
+Backups, Gardener and Locked projects settings. [Home](#home) is the same screen at every level:
 what waits on you, and at its foot one line that says which agent clients are
 working here, whether semantic recall is on, when the last briefing went out,
 and the version (which says when a newer release is out).
 
 **Standard** adds watching the agents live and looking after the server: Now
-(and Locks, and Labs and Trials, when their features are on), System and Privacy, the
-Knowledge sky's window and vitals, the Briefing and Workspaces
-settings, and the finer controls on the screens Basic already had.
+(and Locks, and Labs, when their features are on), the
+Knowledge sky's window and vitals, the System, Privacy, Families, Briefing and
+Workspaces settings, and the finer controls on the screens Basic already had.
 
 **Advanced** is every screen and every knob: Interactions (the tool-call
-transport), Retrieval's charts (a fold under Review's ledger), Context, the
-Knowledge engine settings, and raw event payloads.
+transport), Retrieval's charts (a fold under Review's ledger), a project's
+Context tab, the Knowledge engine settings, and raw event payloads.
 
 A fresh installation starts at **Basic**, and Home's [getting-started
 lines](#getting-started) end by offering all three. Beside the levels they list
@@ -27183,7 +27183,7 @@ screens**) and the palette's **Change experience level** action go there too.
 **Hidden, not locked, and never a dead end.** A level removes screens from the
 sidebar and the shortcut map; it never locks them. [The
 palette](#the-command-palette) still names them, with where they live
-("Privacy: a Standard screen"), and so does every link that leads to one. A link
+("Now: a Standard screen"), and so does every link that leads to one. A link
 to a screen above your level -
 from these docs, an agent's finding, a briefing, a bookmark - still opens it,
 under a note saying it is not in your sidebar, with a button to switch;
@@ -27226,12 +27226,8 @@ What each level shows, generated from the console's own registries:
 | **Review** | shown | shown | shown |
 | **Held writes** - while the screening feature is on | shown | shown | shown |
 | **Labs** - while the research feature is on | - | shown | shown |
-| **Trials** - while the research feature is on | - | shown | shown |
-| **Context** | - | - | shown |
 | **Search** - no sidebar entry: the palette and links reach it | shown | shown | shown |
 | **Settings** | shown | shown | shown |
-| **System** | - | shown | shown |
-| **Privacy** | - | shown | shown |
 
 ### Settings sections
 
@@ -27243,6 +27239,12 @@ What each level shows, generated from the console's own registries:
 | **Updates** - New releases, and whether this install checks for and installs them | shown | shown | shown |
 | **Backups** - Automatic backups, the folder they go to, and restoring one | shown | shown | shown |
 | **Gardener** - Who may apply what the gardener suggests, and what applies by itself | shown | shown | shown |
+| **Locked projects** - Lock a project, so even its own agents ask you first | shown | shown | shown |
+| **Devices** - The other computers that use this server, and how to pair one | shown | shown | shown |
+| **Approvers** - The passkeys and Touch ID keys that prove it is you | shown | shown | shown |
+| **System** - Every part of Seamless on this server, and whether it runs | - | shown | shown |
+| **Privacy** - What your agents can reach, and where each project's knowledge may go | - | shown | shown |
+| **Families** - Projects grouped because they work together, and the fences around them | - | shown | shown |
 | **Briefing** - What every new agent session starts with | - | shown | shown |
 | **Workspaces** - Projects, repo routes, and families | - | shown | shown |
 | **Knowledge engine** - Semantic index, ranking, storage, and policy | - | - | shown |
@@ -27252,7 +27254,7 @@ What each level shows, generated from the console's own registries:
 | | Basic | Standard | Advanced |
 |---|---|---|---|
 | **Projects: reach, the Reach sort and the Reach window** | - | shown | shown |
-| **Projects: the links to the Context screen** | - | - | shown |
+| **Projects: the links to how knowledge crosses projects** | - | - | shown |
 | **Sessions: the Kept filter** | - | shown | shown |
 | **Sessions: the Sort menu** | - | shown | shown |
 | **Sessions: a session's review signals** | - | shown | shown |
@@ -28417,9 +28419,9 @@ agent, then the most recent.
 
 The global (`""`) scope is not a project, so no view lists it. It is one line
 under the summary tiles, "Global scope: N memories, N notes, reach N%"
-(without the reach at Basic). At Advanced, where the [Context](#context)
-screen is offered, the line links to it and the header has a **Context**
-button; below Advanced the line is plain text and the button is not drawn.
+(without the reach at Basic). At Advanced the line links to [what crosses
+projects](#context) and the header has a **Context** button that goes there;
+below Advanced the line is plain text and the button is not drawn.
 
 Under `peer_auth`, a locked project this browser has not unlocked is a row in
 the same bands, sorted with the others, with a lock badge: its name, its
@@ -29404,167 +29406,60 @@ session stays *unreported* until then; a session that touched more than
 one plan is disclosed as *shared* rather than split by guesswork - which is
 also why plan totals must never be summed across plans.
 
-## Families {#family-fences}
-
-`/console/families` is the Families screen: every family, open and fenced, on
-one page. An open family's projects see each other's recent findings in their
-briefings, and their memories too when [Settings >
-Briefing](#briefing) includes sibling memories. With [family
-fences](#optional-features) on, a family can also be fenced: isolated as one
-unit, at confidential or sealed. [Fence a family of
-projects](/guides/family-fences/) is the guide to fences: the layout, releases
-and tightenings, standing flows, restricted accounts and the clearance rule.
-
-The screen is in the sidebar's System place from
-[Standard](#choose-how-much-you-see) up, and at every level while family
-fences are on or a fenced family exists; `g` then `z` opens it. [Settings >
-Workspaces](#workspaces) links it from its head, from its count of families
-and from each family its Family column names; the Family fences row of
-[Settings > Features](#optional-features) opens it too, and the Context
-view's family cards link their family.
-
-**Each family is drawn as its fence.** A card's border is the family's level,
-in the colors the isolation pill gives a level everywhere: open is a dashed
-neutral line (no fence), confidential a solid line in the brand color, sealed
-a doubled line in violet. A fenced family's card lists its plain
-members, each compartment boxed in its own level's line, and underneath, each
-standing flow (an arrow into the project it reaches, and what it carries) or
-**nothing leaves**; **Manage** opens its page. An open family's card lists its
-projects and what they share, as the briefing settings in force have it
-(findings, memories, both, or nothing while both are off), with **Edit** and,
-while family fences are on, a **Fence** menu that opens the preview of fencing
-it at confidential or sealed. While fences show, a key above the cards gives
-each level its line and three marks - whether it reads in, whether it writes
-in, and how anything leaves (freely, or only through a standing flow) - and
-the compartment's box.
-
-**New family** opens a dialog: a name, the projects to pick (with a filter)
-and, while family fences are on, the level as three tiles that carry those
-marks. An open family is saved at once, to the same `project_families`
-setting [`seamlessd family`](/reference/cli-seamlessd/#seamlessd_family)
-manages, so a change on either surface shows up on the other. Members come
-from a closed picker of registered projects; the CLI is the route for
-pre-registering a slug that does not exist yet. A confidential or sealed
-family is not saved there: the dialog's button reads **Preview the fence**,
-and the answer is that fence's preview, which fences nothing until you confirm
-it. A project that is itself confidential or sealed is offered only at those
-levels, where it joins as a compartment at its own level, and a project a
-fenced family holds is offered to no other family. An open family's **Edit**
-dialog renames it or changes its projects (its members listed first) and holds
-**Delete family**, which asks first and leaves the projects and their
-knowledge as they are.
-
-`/console/families/{name}` is one family's page. A fenced family's page draws
-its fence as a map: the plain members inside it, each compartment boxed below
-them, the level's marks at its foot, and on the right its standing flows, each
-a wire leaving the fence into its project with the kinds it carries, since
-when, and an **x** that ends it. Each member's chip is a menu: open the
-project, make it a plain member or a confidential or sealed compartment, or
-detach it. **Attach** sits with the members (by default at the project's own
-level: an open project as a plain member, a confidential or sealed one as a
-compartment at that level; joining at a looser level is chosen by name and is
-a release), and **Open a flow** under the flows (into a project outside the
-family, for tasks, notes, board messages or warrants). Below the map are the
-level as tiles (the one in force marked **Now**, the other a **Preview** of
-the change), **Unfence**, and the family's **History**: each change, whether
-it was a tightening or a release, who confirmed it and its hash. An open
-family's page draws the same map with a dashed line, its projects and **Add or
-remove** (its Edit dialog), and, while family fences are on, **Fence it**: the
-three levels as tiles, open marked **Now**.
-
-**Every change shows its preview first.** Each of those opens
-`/console/families/{name}/change` (a change that fences a new family,
-`/console/families?kind=fence`): the fences that move, what changes, in the
-danger tone when it is a release, and, as things stand now, the live grants it
-ends, the live conversations the new fences judge at their next request, and
-the items a detach releases with its project. What it
-touches in a locked project this browser has not unlocked stays out, and the
-preview says so in one line; the hash is still over everything. The
-preview's hash is what you approve: applying sends it back, and a change that
-moved since - another change landed, a member's isolation changed - is refused
-with a fresh preview. A pure tightening takes a confirm. A release takes your
-passkey under peer_auth, over the change's canonical hash, from the browser you
-sign in to the console with; without peer_auth it is refused from an agent's
-process and from a paired device, then takes your confirm. Each applied change
-records a `family.changed` event with ids and hashes only.
-
-With the switch off, a fence that exists keeps holding, and the screen still
-shows it, read-only, under a notice: its card opens with **View**, and nothing
-on its page can be pressed until the switch is on again. The open families
-stay editable either way.
-
-**Proposed tasks.** A task a restricted account files through a control view
-is proposed: not ready and not claimable until you approve it. Its plan's page
-lists the plan's proposed steps under **Waiting for your approval**, and a
-proposed task's own page shows it the same way: its project, title, whole
-body, dependencies and content hash, with **Approve**, and **Approve selected**
-for the checked ones at once. Under peer_auth approving takes one passkey over
-the batch's hash; without it, a confirm. Approving records each task's hash,
-so a later change to its title, body or dependencies brings it back here. The
-Tasks list holds them in their own group, **Waiting for your approval**, right
-after Needs you, plan steps included, and a plan's counts say how many are
-proposed. While family fences are on, Home (`step-approval`) and the Tasks
-badge count them; switched off, they still show, marked proposed,
-with nothing to press.
-
 ## Labs
 
-`/console/labs`, `/console/labs/{name}`
+`/console/labs`, `/console/labs/{name}`, `/console/trials/{id}`
 
-The research-lab surface (the console twin of `lab_open` / `trial_record` /
-`trial_query`). Labs and Trials are one [optional feature](#optional-features)
-and ship off; while it is off both screens answer with a short "switched off"
-page and neither appears in the nav.
+The research labs and every trial in them (the console twin of `lab_open`,
+`trial_record` and `trial_query`): one [optional feature](#optional-features),
+which ships off. While it is off the screen answers with a short "switched off"
+page and is not in the nav.
 
 A lab is not a stored entity - it is the label its trials carry, a stable name
-for one line of investigation - so this screen is an aggregation over the trials
-table and there is nothing to write.
+for one line of investigation - so this screen is read from the trials alone
+and there is nothing to write.
 
-The same library shape: a rail of labs, most recently active first, each with
-its trial count and pass/fail tallies. The reader shows one lab's whole
-identity - outcome tallies (pass, fail, partial, inconclusive, and *other* for
-free-form or empty outcomes), the projects and sessions its trials touched,
-first and last activity - and its trial history, newest first, each entry
-linking into the Trials screen. Long histories cap at 100 with a pointer to the
-uncapped, filterable view.
+The rail lists the labs, most recently active first, each with its trial count
+and its passes and fails, and its newest trials below it. Choosing a lab opens
+it in the reader: its outcomes (pass, fail, partial, inconclusive, and *other*
+for free-form or empty outcomes), the projects and sessions its trials touched,
+its first and last activity, and its trials, newest first. Past 100 it says so,
+with a link to all of them.
 
-## Trials
+### A trial {#trials}
 
-`/console/trials`, `/console/trials/{id}`
+Choosing a trial opens its whole record in the same reader: what changed,
+**expected** and **actual** side by side (the actual pane tinted by outcome),
+the structured metrics `trial_record` captured, and its lab, project and
+recording session, each linked. Trials also surface in [search](#search), which
+keeps their scope, and in the command palette, and a session's page lists the
+trials it recorded.
 
-The flat, filterable view over every recorded trial - the console twin of the
-`trial_query` MCP tool, and part of the same
-[optional feature](#optional-features) as [Labs](#labs). The rail groups trials
-by lab (a group sits where its newest trial does) and filters by `?lab=` and
-`?outcome=`. Choosing an outcome opens the list anew, with its newest match in
-the reader, never beside the trial that was open. Outcomes are
-free-form by design, so `?outcome=` is an exact-match filter rather than a
-validated enum; the seg offers the conventional values (`pass`, `fail`,
-`partial`, `inconclusive`).
-
-The reader shows one trial's full record: what changed, **expected vs actual**
-side by side (the actual pane tinted by outcome), the structured metrics
-`trial_record` captured, and its provenance - lab, project, and the recording
-session, each linked. Trial hits also surface in [search](#search) and the
-command palette, and a session's page lists the trials it recorded.
+`?outcome=` and `?lab=` narrow the rail to the trials that match. Choosing an
+outcome opens the list anew, with its newest match in the reader, never beside
+the trial that was open. Outcomes are free-form by design, so `?outcome=` is an
+exact-match filter; the bar offers the conventional values (`pass`, `fail`,
+`partial`, `inconclusive`). `/console/trials`, where the trials were a screen of
+their own, opens Labs and keeps its filters; `?format=json` there answers the
+trials alone, as it did.
 
 ## Context
 
-`/console/context`
+How knowledge crosses between projects at SessionStart: global memory, one-way
+parent memory, families (findings, and their memories where that is on), and
+the memory a split left behind. It shows in two places, since one is a question
+about a project and the other about all of them:
 
-The briefing topology that the plans board does not show: which knowledge pools
-are eligible at SessionStart, which configured edges are currently enabled by
-the effective briefing settings, and where project splits moved durable memory.
-It covers global memory, one-way parent-memory inheritance, bidirectional sibling
-families (findings and the opt-in memory channel), unregistered-project warnings,
-and retired-project split lineage reconstructed from the memory-move event log.
+- **A project's Context tab** (Advanced; `?tab=context` on
+  [its page](#projects)) draws every edge of that project, on or off.
+- **[Privacy](#privacy)'s Crossings between projects** lists the exceptions
+  only: every parent and family edge, every project that differs from the rule,
+  and every warning, each linked to its project's Context tab.
 
-`?scope=all` (**All projects**) renders every known project, with global memory shown as the
-shared source pool; `?scope=project&project=<slug>` focuses the same topology on
-one project. The legacy `/console/relations` route permanently redirects here
-and preserves its query string.
-
-Reachable from the Projects board.
+`/console/context` opens Privacy's list, and
+`/console/context?scope=project&project=<slug>` that project's tab.
+`?format=json` there answers the whole topology, for all projects or for one,
+as it did. The legacy `/console/relations` redirects to it with its query.
 
 ## Knowledge sky {#knowledge-sky}
 
@@ -29979,80 +29874,6 @@ gives the channel, and the requesting session's id. Once its title or body
 changed after the filing it shows "filed via <label>, edited since filing"
 instead ([Filing tasks for a requester](/guides/warrants/#filing-tasks)).
 
-## System
-
-`/console/system`
-
-Every part of Seamless on this server, as a list: the **doors**
-where agents and you come in (MCP, hooks, the peer_auth socket, the listener,
-the console, A2A), the **work** the daemon does (retrieval, tasks and plans,
-sessions, labs, approvals, write screening, updates, commit records, the
-metadata feed, URL capture, the gardener, lifecycle), the **core** that keeps
-knowledge on disk (the database, the file watcher, memory and note files,
-embeddings, the search index, backups, the event log), and
-the **outside** services it calls (the embeddings provider, and
-GitHub releases).
-
-- **State is the server's.** Each part is running, quiet (on, with nothing in
-  the event log for the last 15 minutes), needs attention, or off. The header
-  counts each state; click a count to show only those parts, and again to show
-  them all.
-- **Open a part** for what it does, its numbers, its settings, what turning it
-  on takes when it is off, the parts it works with, and the screen that holds
-  more. `#<part>` on the URL opens one directly. The list works without
-  scripts, and follows the live stream like any screen.
-- **3D view** in the header draws the same parts as structures on one base,
-  above the list. It is off until you turn it on, this browser remembers your
-  choice, and nothing of the view is loaded before that. Pick a part on the
-  deck or in the list for its readout, which adds its events per minute for
-  the last 30 minutes.
-- **Motion in the 3D view is evidence.** A part moves only while it works, and
-  light runs along a trace only along the path a recorded event's data took: a
-  memory write runs from MCP through the memory files, the watcher and the
-  database to the search index, and on to embeddings and the provider. With
-  nothing recorded the view is still and draws no frames, and it draws none
-  while the tab is hidden or the view is scrolled away. It keeps to a pixel
-  budget on very large displays and asks for the low-power GPU. **Still** (and
-  the system's reduced-motion setting) keeps everything in place.
-- **Without WebGL** the 3D view cannot be drawn: turned on, it says so in one
-  line, and the list stays as it is.
-
-It is a Standard screen: Basic installs reach it by URL.
-
-## Privacy
-
-`/console/privacy`
-
-What your agents can reach on this server, what one could do if it were
-compromised, and where each project's knowledge may go.
-
-- **Your setup** - whether Seamless runs as your own account or as its own
-  ([peer_auth](/guides/peer-auth/)), and five protection layers: project
-  fences, write screening, Seamless in its own account, locked projects, and a
-  restricted agent account, each on, off, or waiting on an earlier one.
-- **Who can reach what** - the machine drawn as a plan: rooms are OS accounts,
-  walls are what the operating system enforces, doors are how Seamless is
-  reached. Switch between your account, a dedicated account and a dedicated
-  account with restricted agents, and turn on **Compromised agent** to see how
-  far one gets in each: in your own account it reads every project's files
-  directly, sealed ones too, and takes the bearer key; in a dedicated account
-  the data folder is out of its reach and a locked project waits for your
-  approval.
-- **Where knowledge is allowed to go** - your projects around the global
-  scope, with the flows each fence allows.
-- **The four fences** - open, confidential, sealed and locked, always all
-  four, empty or not: what each promises, what kind of project belongs there,
-  the projects in it, and how to put a project there. A locked project shows
-  by name and counts only. Under peer_auth the Locked card also lists every
-  confidential or sealed project not locked yet, each linked to its lock page
-  (`/console/lock/<project>`); without it the card says what locking needs.
-- **Find the fence for a project** - three yes-or-no questions that end in a
-  recommendation and its command.
-- **What to do next** - the steps that would tighten this server, in order.
-
-It reads; it changes nothing. It is a Standard screen: Basic installs reach it
-by URL.
-
 ## Warrants {#warrants}
 
 `/console/warrants`
@@ -30124,62 +29945,6 @@ they prove you to Seamless and leave nothing an executor can check. Every
 Warrants route refuses a process an agent started, and a warrant filed from a
 locked project is absent until you unlock it in this browser.
 
-## Devices {#devices}
-
-`/console/devices`
-
-Only on a server that serves other computers (TLS, a bind beyond loopback, or a
-`server_url` naming another host); elsewhere the page and its routes do not
-exist. The computers paired with this server, and how to pair another
-([the guide](/guides/network-install/#devices)):
-
-- **Pair a computer** - this server's address and its certificate's
-  fingerprint, and **Get a pairing code**: a code shown once, valid for 10
-  minutes and for one computer, with the client one-liners, which carry the
-  fingerprint for setup on the other computer to compare. The code works once,
-  so the line left in that computer's shell history is dead after use. Without
-  peer_auth the page says the code is the approval. Where this server's address
-  is plain http to another host the page says pairing needs TLS, and offers no
-  code. Where it names a user the page shows it without the user, says to
-  take it out of `server_url`, and offers no code. Where it is this computer's loopback (no `server_url` on a wildcard
-  bind) the page says the one-liners carry it, so another computer cannot use
-  them, and that `server_url` is the fix; it still offers a code, for a client
-  on this computer.
-- **Waiting for your approval** - under peer_auth only: each computer that used
-  a code, its fingerprint and until when it waits, with **Approve with a
-  passkey** and **Deny**. Approving needs a signed-in browser on the
-  [passkey origin](/guides/peer-auth/#the-passkey-origin) and an enrolled
-  passkey; the page says which is missing. A relay paired with its one-time
-  code alone, while peer_auth was off, waits here too once `peer_auth.relays`
-  maps it: it is refused until **Approve with a passkey** approves it in place,
-  the same device and certificate, so it need not pair again, and **Revoke**
-  ends it. The JSON lists it under `in_place`, not `paired`. A revoked or
-  expired relay is not offered.
-- **Paired** - each relay and key device: its key's fingerprint or the start
-  of its key, when it paired, whether your passkey or its one-time code
-  approved it, when it was last seen, and **Revoke**. A relay shows the uid its
-  pairing recorded as yours on its computer; without peer_auth one that
-  recorded none (paired before, or by a relay of an earlier release) is warned
-  about: re-pair it to bind the owner's uid. From 14 days before this server's
-  certificate expires, and past it, the section names every relay paired here:
-  a renewal means re-pairing each relay. Each device also shows the builds it
-  last reported ([build headers](/reference/hooks/#build-headers)), as release
-  versions: a relay's `seamlessd` and the `seam` its hooks run (a key device's
-  `seam` alone). A build that names no release reads **a source build**; a
-  relay of a release from before relays named their build reads **of an
-  earlier release, which names no build**. A build behind this server's release
-  is marked **behind**, and so is such an earlier relay, with a line naming the
-  release to update that computer to. Nothing is compared while this server
-  runs a build that names no release. Each build is recorded at most once a
-  minute per device, so a new one shows from that computer's first request
-  (its next hook, for `seam`) a minute or more after the last record. The JSON
-  carries them in each device's `builds` (`relay`, `seam`: `version`, `source`,
-  `none`, `behind`, `seen_at`), and this server's release as `server_build`.
-- **Revoked and expired** - what ended, when, and from where.
-
-It shows at every [level](#choose-how-much-you-see), in the sidebar's System
-place; `g` then `c` opens it.
-
 ## Warrant renewals {#warrant-renewals}
 
 A scope warrant lets accounts start sessions within its scope until its expiry;
@@ -30223,7 +29988,9 @@ version (Your setup, amber while semantic recall's settings have a mistake),
 **Up to date**, **v0.7.3 ready**, **Checks off**, **Paused** or **Failed**
 (Updates), when the last backup ran, **Off**, **None yet** or **Failing**
 (Backups), what the gardener may change without you (Gardener), the briefing
-preset or **Custom**, how many projects (Workspaces),
+preset or **Custom**, how many projects (Workspaces), whether a part of the
+server needs attention (System), how many projects are fenced (Privacy) or
+locked (Locked projects),
 and **Semantic** or **Keywords only** (Knowledge engine). Green is fine, amber
 is worth a look, red needs you. A row's tooltip is what the section is for.
 `/console/settings` alone opens
@@ -30231,6 +29998,16 @@ is worth a look, red needs you. A row's tooltip is what the section is for.
 sections a level offers is in the [matrix above](#choose-how-much-you-see); a
 section above your level still opens from a link, under the same note a hidden
 screen gets. Old `/console/settings#...` bookmarks land on the matching section.
+
+**System**, **Privacy**, **Families**, **Devices** and **Approvers** were
+screens of their own. Each keeps its page, its actions and its level, beside the
+same list: `/console/system` opens `/console/settings?s=system` and keeps the
+query, and so do the other four; `?format=json` at the old address answers as
+it did. Devices and Approvers are listed only where the server has them.
+Families is listed at every level while family fences are on or a family is
+fenced. Below the sections the list ends with the pages that hold a queue and
+not a setting ([Access requests](/guides/peer-auth/#requests),
+[Warrants](#warrants)), and with what the levels above yours add, by name.
 
 Each section opens with one line: its title, a [hint](#shared-parts) with the
 longer why, one sentence, and - where its values can be set here - the source
@@ -30306,7 +30083,7 @@ chip for the data it keeps when it holds any ("8 trials kept", "1 write held"),
 a link to each screen the feature owns that your sidebar shows (**Open
 Board**, **Open Families**), and its switch. The name's [hint](#shared-parts) holds the rest: what the
 feature is, a generated sentence naming exactly what turning it off takes away
-("Turning this off hides the Labs & Trials screens, ..."), and, while it holds
+("Turning this off hides the Labs screen, ..."), and, while it holds
 data, what is kept ("Data kept: 12 trials across 3 labs"). A switch saves as
 soon as you flip it, with no Save button: the toast names the change
 ("Diary is off. Agents see it from their next session.") and offers
@@ -30404,11 +30181,11 @@ projects it controls. An account whose entry sets `tighten` gets the
 tightenings, never a release. Turn it on here, with
 `features.family_fences: true` in the config file, or with
 `SEAMLESS_FEATURES_FAMILY_FENCES=true`. It
-owns [the Families screen](#family-fences) and the approval of proposed tasks, and
+owns the changes in [Settings > Families](#family-fences) and the approval of proposed tasks, and
 while it is on, access requests are on too, whatever `isolation.requests` says
 ([Asking for access](/concepts/project-isolation/#asking-for-access)). Off,
 a family-shaped entry reaches nothing, `family_change` is not offered, and
-nothing on the Families screen or a proposals panel can be pressed; a fence that
+nothing in Settings > Families or a proposals panel can be pressed; a fence that
 exists keeps holding and still shows there, read-only, and nothing is deleted.
 [Fence a family of projects](/guides/family-fences/) walks through it.
 
@@ -30728,6 +30505,258 @@ An old link to the switches' place in Knowledge
 engine (`?s=engine#settings-gardener`) opens this section. **Your setup**
 shows both as chips, with a link to this section.
 
+### Locked projects {#locked-projects}
+
+`/console/settings?s=locked`
+
+Locking a project, at every level. The section says first what a lock needs
+here, each with whether it is done: Seamless in an account of its own
+([peer_auth](/guides/peer-auth/)), a passkey to unlock with
+([Approvers](#approvers)), and a project that is confidential or sealed. Then
+the projects ready for a lock, each with **Lock**, which opens its lock page
+(`/console/lock/<project>`: what changes, and the confirmation); and the ones
+that are locked, each with **Unlock**. Nothing here locks or unlocks by
+itself: the lock page and its passkey decide, as they do from a project.
+
+### Devices {#devices}
+
+`/console/settings?s=devices`
+
+Only on a server that serves other computers (TLS, a bind beyond loopback, or a
+`server_url` naming another host); elsewhere the page and its routes do not
+exist. The computers paired with this server, and how to pair another
+([the guide](/guides/network-install/#devices)):
+
+- **Pair a computer** - this server's address and its certificate's
+  fingerprint, and **Get a pairing code**: a code shown once, valid for 10
+  minutes and for one computer, with the client one-liners, which carry the
+  fingerprint for setup on the other computer to compare. The code works once,
+  so the line left in that computer's shell history is dead after use. Without
+  peer_auth the page says the code is the approval. Where this server's address
+  is plain http to another host the page says pairing needs TLS, and offers no
+  code. Where it names a user the page shows it without the user, says to
+  take it out of `server_url`, and offers no code. Where it is this computer's loopback (no `server_url` on a wildcard
+  bind) the page says the one-liners carry it, so another computer cannot use
+  them, and that `server_url` is the fix; it still offers a code, for a client
+  on this computer.
+- **Waiting for your approval** - under peer_auth only: each computer that used
+  a code, its fingerprint and until when it waits, with **Approve with a
+  passkey** and **Deny**. Approving needs a signed-in browser on the
+  [passkey origin](/guides/peer-auth/#the-passkey-origin) and an enrolled
+  passkey; the page says which is missing. A relay paired with its one-time
+  code alone, while peer_auth was off, waits here too once `peer_auth.relays`
+  maps it: it is refused until **Approve with a passkey** approves it in place,
+  the same device and certificate, so it need not pair again, and **Revoke**
+  ends it. The JSON lists it under `in_place`, not `paired`. A revoked or
+  expired relay is not offered.
+- **Paired** - each relay and key device: its key's fingerprint or the start
+  of its key, when it paired, whether your passkey or its one-time code
+  approved it, when it was last seen, and **Revoke**. A relay shows the uid its
+  pairing recorded as yours on its computer; without peer_auth one that
+  recorded none (paired before, or by a relay of an earlier release) is warned
+  about: re-pair it to bind the owner's uid. From 14 days before this server's
+  certificate expires, and past it, the section names every relay paired here:
+  a renewal means re-pairing each relay. Each device also shows the builds it
+  last reported ([build headers](/reference/hooks/#build-headers)), as release
+  versions: a relay's `seamlessd` and the `seam` its hooks run (a key device's
+  `seam` alone). A build that names no release reads **a source build**; a
+  relay of a release from before relays named their build reads **of an
+  earlier release, which names no build**. A build behind this server's release
+  is marked **behind**, and so is such an earlier relay, with a line naming the
+  release to update that computer to. Nothing is compared while this server
+  runs a build that names no release. Each build is recorded at most once a
+  minute per device, so a new one shows from that computer's first request
+  (its next hook, for `seam`) a minute or more after the last record. The JSON
+  carries them in each device's `builds` (`relay`, `seam`: `version`, `source`,
+  `none`, `behind`, `seen_at`), and this server's release as `server_build`.
+- **Revoked and expired** - what ended, when, and from where.
+
+It shows at every [level](#choose-how-much-you-see), in the sidebar's System
+place; `g` then `c` opens it.
+
+### System {#system}
+
+`/console/settings?s=system`
+
+Every part of Seamless on this server, as a list: the **doors**
+where agents and you come in (MCP, hooks, the peer_auth socket, the listener,
+the console, A2A), the **work** the daemon does (retrieval, tasks and plans,
+sessions, labs, approvals, write screening, updates, commit records, the
+metadata feed, URL capture, the gardener, lifecycle), the **core** that keeps
+knowledge on disk (the database, the file watcher, memory and note files,
+embeddings, the search index, backups, the event log), and
+the **outside** services it calls (the embeddings provider, and
+GitHub releases).
+
+- **State is the server's.** Each part is running, quiet (on, with nothing in
+  the event log for the last 15 minutes), needs attention, or off. The header
+  counts each state; click a count to show only those parts, and again to show
+  them all.
+- **Open a part** for what it does, its numbers, its settings, what turning it
+  on takes when it is off, the parts it works with, and the screen that holds
+  more. `#<part>` on the URL opens one directly. The list works without
+  scripts, and follows the live stream like any screen.
+- **3D view** in the header draws the same parts as structures on one base,
+  above the list. It is off until you turn it on, this browser remembers your
+  choice, and nothing of the view is loaded before that. Pick a part on the
+  deck or in the list for its readout, which adds its events per minute for
+  the last 30 minutes.
+- **Motion in the 3D view is evidence.** A part moves only while it works, and
+  light runs along a trace only along the path a recorded event's data took: a
+  memory write runs from MCP through the memory files, the watcher and the
+  database to the search index, and on to embeddings and the provider. With
+  nothing recorded the view is still and draws no frames, and it draws none
+  while the tab is hidden or the view is scrolled away. It keeps to a pixel
+  budget on very large displays and asks for the low-power GPU. **Still** (and
+  the system's reduced-motion setting) keeps everything in place.
+- **Without WebGL** the 3D view cannot be drawn: turned on, it says so in one
+  line, and the list stays as it is.
+
+It is a Standard section: at Basic, [Home](#home)'s health line names a part
+that needs attention and links here.
+
+### Privacy {#privacy}
+
+`/console/settings?s=privacy`
+
+What your agents can reach on this server, what one could do if it were
+compromised, and where each project's knowledge may go.
+
+- **Your setup** - whether Seamless runs as your own account or as its own
+  ([peer_auth](/guides/peer-auth/)), and five protection layers: project
+  fences, write screening, Seamless in its own account, locked projects, and a
+  restricted agent account, each on, off, or waiting on an earlier one.
+- **Who can reach what** - the machine drawn as a plan: rooms are OS accounts,
+  walls are what the operating system enforces, doors are how Seamless is
+  reached. Switch between your account, a dedicated account and a dedicated
+  account with restricted agents, and turn on **Compromised agent** to see how
+  far one gets in each: in your own account it reads every project's files
+  directly, sealed ones too, and takes the bearer key; in a dedicated account
+  the data folder is out of its reach and a locked project waits for your
+  approval.
+- **Where knowledge is allowed to go** - your projects around the global
+  scope, with the flows each fence allows.
+- **The four fences** - open, confidential, sealed and locked, always all
+  four, empty or not: what each promises, what kind of project belongs there,
+  the projects in it, and how to put a project there. A locked project shows
+  by name and counts only. Under peer_auth the Locked card also lists every
+  confidential or sealed project not locked yet, each linked to its lock page
+  (`/console/lock/<project>`); without it the card says what locking needs.
+- **Crossings between projects** - only what differs from the rule that every
+  session gets its own project's knowledge and the global one: parents,
+  families, projects a session named but nobody registered, and projects whose
+  memory a split moved. Each row opens its project's [Context](#context) tab.
+- **Find the fence for a project** - three yes-or-no questions that end in a
+  recommendation and its command.
+- **What to do next** - the steps that would tighten this server, in order.
+
+It reads; it changes nothing. It is a Standard section; to lock a project,
+[Locked projects](#locked-projects) is there at every level.
+
+### Families {#family-fences}
+
+`/console/settings?s=families` is the Families section (`/console/families`
+opens it): every family, open and fenced, on
+one page. An open family's projects see each other's recent findings in their
+briefings, and their memories too when [Settings >
+Briefing](#briefing) includes sibling memories. With [family
+fences](#optional-features) on, a family can also be fenced: isolated as one
+unit, at confidential or sealed. [Fence a family of
+projects](/guides/family-fences/) is the guide to fences: the layout, releases
+and tightenings, standing flows, restricted accounts and the clearance rule.
+
+The screen is in the sidebar's System place from
+[Standard](#choose-how-much-you-see) up, and at every level while family
+fences are on or a fenced family exists; `g` then `z` opens it. [Settings >
+Workspaces](#workspaces) links it from its head, from its count of families
+and from each family its Family column names; the Family fences row of
+[Settings > Features](#optional-features) opens it too, and the Context
+view's family cards link their family.
+
+**Each family is drawn as its fence.** A card's border is the family's level,
+in the colors the isolation pill gives a level everywhere: open is a dashed
+neutral line (no fence), confidential a solid line in the brand color, sealed
+a doubled line in violet. A fenced family's card lists its plain
+members, each compartment boxed in its own level's line, and underneath, each
+standing flow (an arrow into the project it reaches, and what it carries) or
+**nothing leaves**; **Manage** opens its page. An open family's card lists its
+projects and what they share, as the briefing settings in force have it
+(findings, memories, both, or nothing while both are off), with **Edit** and,
+while family fences are on, a **Fence** menu that opens the preview of fencing
+it at confidential or sealed. While fences show, a key above the cards gives
+each level its line and three marks - whether it reads in, whether it writes
+in, and how anything leaves (freely, or only through a standing flow) - and
+the compartment's box.
+
+**New family** opens a dialog: a name, the projects to pick (with a filter)
+and, while family fences are on, the level as three tiles that carry those
+marks. An open family is saved at once, to the same `project_families`
+setting [`seamlessd family`](/reference/cli-seamlessd/#seamlessd_family)
+manages, so a change on either surface shows up on the other. Members come
+from a closed picker of registered projects; the CLI is the route for
+pre-registering a slug that does not exist yet. A confidential or sealed
+family is not saved there: the dialog's button reads **Preview the fence**,
+and the answer is that fence's preview, which fences nothing until you confirm
+it. A project that is itself confidential or sealed is offered only at those
+levels, where it joins as a compartment at its own level, and a project a
+fenced family holds is offered to no other family. An open family's **Edit**
+dialog renames it or changes its projects (its members listed first) and holds
+**Delete family**, which asks first and leaves the projects and their
+knowledge as they are.
+
+`/console/families/{name}` is one family's page. A fenced family's page draws
+its fence as a map: the plain members inside it, each compartment boxed below
+them, the level's marks at its foot, and on the right its standing flows, each
+a wire leaving the fence into its project with the kinds it carries, since
+when, and an **x** that ends it. Each member's chip is a menu: open the
+project, make it a plain member or a confidential or sealed compartment, or
+detach it. **Attach** sits with the members (by default at the project's own
+level: an open project as a plain member, a confidential or sealed one as a
+compartment at that level; joining at a looser level is chosen by name and is
+a release), and **Open a flow** under the flows (into a project outside the
+family, for tasks, notes, board messages or warrants). Below the map are the
+level as tiles (the one in force marked **Now**, the other a **Preview** of
+the change), **Unfence**, and the family's **History**: each change, whether
+it was a tightening or a release, who confirmed it and its hash. An open
+family's page draws the same map with a dashed line, its projects and **Add or
+remove** (its Edit dialog), and, while family fences are on, **Fence it**: the
+three levels as tiles, open marked **Now**.
+
+**Every change shows its preview first.** Each of those opens
+`/console/families/{name}/change` (a change that fences a new family,
+`/console/families?kind=fence`): the fences that move, what changes, in the
+danger tone when it is a release, and, as things stand now, the live grants it
+ends, the live conversations the new fences judge at their next request, and
+the items a detach releases with its project. What it
+touches in a locked project this browser has not unlocked stays out, and the
+preview says so in one line; the hash is still over everything. The
+preview's hash is what you approve: applying sends it back, and a change that
+moved since - another change landed, a member's isolation changed - is refused
+with a fresh preview. A pure tightening takes a confirm. A release takes your
+passkey under peer_auth, over the change's canonical hash, from the browser you
+sign in to the console with; without peer_auth it is refused from an agent's
+process and from a paired device, then takes your confirm. Each applied change
+records a `family.changed` event with ids and hashes only.
+
+With the switch off, a fence that exists keeps holding, and the screen still
+shows it, read-only, under a notice: its card opens with **View**, and nothing
+on its page can be pressed until the switch is on again. The open families
+stay editable either way.
+
+**Proposed tasks.** A task a restricted account files through a control view
+is proposed: not ready and not claimable until you approve it. Its plan's page
+lists the plan's proposed steps under **Waiting for your approval**, and a
+proposed task's own page shows it the same way: its project, title, whole
+body, dependencies and content hash, with **Approve**, and **Approve selected**
+for the checked ones at once. Under peer_auth approving takes one passkey over
+the batch's hash; without it, a confirm. Approving records each task's hash,
+so a later change to its title, body or dependencies brings it back here. The
+Tasks list holds them in their own group, **Waiting for your approval**, right
+after Needs you, plan steps included, and a plan's counts say how many are
+proposed. While family fences are on, Home (`step-approval`) and the Tasks
+badge count them; switched off, they still show, marked proposed,
+with nothing to press.
+
 ### Briefing
 
 `/console/settings?s=briefing`
@@ -30789,7 +30818,7 @@ how the blended order behaves once active.
 `/console/settings?s=workspaces`
 
 Which project each repository resolves to. Families are made and changed on
-the [Families](#family-fences) screen, which the section's head opens
+the [Families](#family-fences) section, which this one's head opens
 (**Families**), as do its count of families and each family the directory
 names. One bounded directory lists every project with its repo
 routes, plus a Family column when any project has a family or a parent: its
@@ -31538,7 +31567,7 @@ exists**; moving it to one that does not is a *split*.
 **Restricted local account** - a second OS account whose agents work beside
 yours under *peer_auth*, listed in `peer_auth.restricted`. It reaches every
 open project that is not locked, reads the global scope without writing it, and
-everything it writes is labeled with its name. The console's Privacy screen
+everything it writes is labeled with its name. The console's Settings > Privacy
 calls it a "Restricted agent account". See [Restricted local
 accounts](/guides/peer-auth/#restricted-local-accounts).
 

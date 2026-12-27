@@ -135,13 +135,8 @@
     out.push({ title: 'Keyboard shortcuts', run: function () { shell.openHelp('keys'); } });
     // A navigation, not a run(): the level is chosen on its own Settings page.
     out.push({ title: 'Change experience level', href: '/console/settings?s=experience' });
-    // A lock is set on each project's own page, which exists only under
-    // peer_auth; Privacy's Locked card says what locking needs here and links
-    // the projects ready for it. Where the level hides Privacy the row says so.
-    var privacy = found.places.filter(function (p) { return p.href === '/console/privacy'; })[0];
-    if (privacy || document.querySelector('nav.nav a[href="/console/privacy"]')) {
-      out.push({ title: 'Lock a project', meta: privacy ? 'on ' + privacy.title + ', ' + privacy.where : '', href: '/console/privacy#pv-fence-locked' });
-    }
+    // What a lock needs here, and each project's way to its lock page.
+    out.push({ title: 'Lock a project', href: '/console/settings?s=locked' });
     return out;
   }
   function recents() {
@@ -163,6 +158,9 @@
     for (var j = 0; j < text.length && i < q.length; j++) if (text.charAt(j) === q.charAt(i)) i++;
     return i === q.length ? 1 : 0;
   }
+  // called scores a row by its title, or by its last part: a section is
+  // "Settings \u203a System", and "System" is its name.
+  function called(title, q) { return Math.max(score(title, q), score((title || '').split(' \u203a ').pop(), q)); }
   // starts says a word of text begins with q.
   function starts(text, q) { return (' ' + (text || '').toLowerCase()).indexOf(' ' + q.toLowerCase()) >= 0; }
   // ranked keeps what q names, best first: by its title, or by a word of the
@@ -170,9 +168,9 @@
   // for more than letters scattered over a title. A line counts only while no
   // title fits, and strict drops the scattered letters.
   function ranked(items, q, strict) {
-    var named = items.some(function (it) { return score(it.title, q) >= 2; });
+    var named = items.some(function (it) { return called(it.title, q) >= 2; });
     return items.map(function (it) {
-      var s = score(it.title, q);
+      var s = called(it.title, q);
       if (s < 2 && !named && q.length >= MIN_CHARS && starts(it.about, q)) s = 1.5;
       return { it: it, s: s === 1 && strict ? 0 : s };
     }).filter(function (x) { return x.s > 0; }).sort(function (a, b) { return b.s - a.s; });

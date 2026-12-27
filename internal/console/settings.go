@@ -74,10 +74,12 @@ type settingsData struct {
 	// level as the three fields above do; the rest is level-blind.
 	SectionStatus map[string]sectionState `json:"sectionStatus"`
 
-	// Section is the ?s= section the page shows and Subnav its menu; page
-	// state only, so JSON callers get the same payload whatever s says.
-	Section string             `json:"-"`
-	Subnav  []settingsNavEntry `json:"-"`
+	// Section is the ?s= section the page shows (its menu is the frame's,
+	// settings_frame.go); page state only, so JSON callers get the same
+	// payload whatever s says.
+	Section string `json:"-"`
+	// Locked is the Locked projects section's, filled for its page only.
+	Locked lockedPanel `json:"-"`
 	// LevelCards are the Experience section's three levels, the one in force
 	// marked, each with its generated list of what it shows.
 	LevelCards []levelCard `json:"-"`
@@ -109,9 +111,13 @@ type settingsData struct {
 
 func (s *Service) settings(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	section, err := settingsSectionParam(r.URL.Query())
+	section, err := s.settingsSectionParam(r.URL.Query())
 	if err != nil {
 		s.badRequest(w, r, err.Error())
+		return
+	}
+	if page := s.framedPage(section.ID); page != nil && !wantsJSON(r) {
+		page(w, r)
 		return
 	}
 	switched, err := switchedFeatureParam(r.URL.Query())
@@ -202,6 +208,10 @@ func (s *Service) settings(w http.ResponseWriter, r *http.Request) {
 	if section.ID == "backups" && !wantsJSON(r) {
 		backups = s.backupsPanelFor(r, time.Now())
 	}
+	var locked lockedPanel
+	if section.ID == lockedSection && !wantsJSON(r) {
+		locked = s.lockedPanelFor(ctx)
+	}
 
 	lvl := s.consoleLevel(ctx)
 	data := settingsData{
@@ -241,6 +251,7 @@ func (s *Service) settings(w http.ResponseWriter, r *http.Request) {
 		Setup:                  s.setupData(ctx),
 		Updates:                updates,
 		Backups:                backups,
+		Locked:                 locked,
 		PreviewProjects:        previewProjects,
 		PreviewProject:         previewProject,
 	}
@@ -249,14 +260,9 @@ func (s *Service) settings(w http.ResponseWriter, r *http.Request) {
 	data.Features = s.toolRulesKept(ctx, data.Features)
 	data.Features = toolRulesPrompt(data.Features, switched == features.ToolRules)
 	data.Features = withFeatureScreens(data.Features, s.offeredScreens(ctx, featuresCfg, lvl.Level))
-	data.SectionStatus = s.settingsSectionStates(&data, lvl.Level, time.Now())
-	data.Subnav = settingsSubnav(lvl.Level, section.ID, data.SectionStatus)
-	s.render(w, r, "settings", pageData{
-		Title:       "Settings \u00b7 " + section.Label,
-		Active:      "settings",
-		LevelBanner: sectionBanner(section, lvl.Level),
-		Data:        data,
-	})
+	data.Features = withFeatureSections(data.Features, s.familiesOffered(ctx, featuresCfg))
+	data.SectionStatus = s.settingsSectionStates(ctx, &data, lvl.Level, time.Now())
+	s.render(w, r, "settings", pageData{Title: section.Label, Data: data})
 }
 
 // eventFeaturesChanged records an optional-feature toggle in the event log, so

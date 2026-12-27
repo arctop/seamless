@@ -295,7 +295,7 @@ injected while they are running. See
 [optional feature](/reference/console/#optional-features), and optional features
 ship **off**. Nothing is broken and nothing was deleted - the feature's data is
 untouched, and every surface returns the moment it is switched back on. Tools
-and whole screens belong to research (the Labs and Trials screens, the trials
+and whole screens belong to research (the Labs screen, the trials
 search scope, and `lab_open`, `trial_record`, `trial_query`); the Repo locks
 screen, the `locks_*` tools and `seam lock` belong to repo locks; the Diary
 screen, with its Open in Diary link on a Sessions day view, belongs to the

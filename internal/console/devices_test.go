@@ -96,7 +96,7 @@ func TestDevices_PageCodeAndRevoke(t *testing.T) {
 	answer, err := pairing.Pair(ctx, devices.PairInput{Code: minted.Code, Kind: devices.KindKey, Name: "example-ci", Secret: secret})
 	require.NoError(t, err)
 
-	page := getPeek(t, mux, "/console/devices")
+	page := getPeek(t, mux, "/console/settings?s=devices")
 	require.Equal(t, http.StatusOK, page.Code)
 	body := page.Body.String()
 	require.Contains(t, body, "example-ci")
@@ -171,25 +171,19 @@ func TestDevices_DeviceCredentialIsBearerAndSignsNoBrowserIn(t *testing.T) {
 	require.Contains(t, rr.Body.String(), "invalid key")
 }
 
-// The Devices screen is no part of a console that pairs nothing
-// (TestPlaces_EachDeploymentsScreens says when it is offered).
-func TestDevices_ScreenOnlyWhenOn(t *testing.T) {
-	for _, sc := range screens {
-		require.NotEqual(t, "devices", sc.ID, "not in the registry: a console that pairs nothing never names it")
-		require.NotEqual(t, devicesScreen.Key, sc.Key, "its g-chord is its own")
-	}
-	for _, sc := range lockScreens {
-		require.NotEqual(t, devicesScreen.Key, sc.Key)
-	}
-}
+// Devices is no part of a console that pairs nothing: no page of it names the
+// section, and its address says so in words (TestSettingsFrame_OnlyWhatThe
+// DeploymentHas says the same of the list).
+func TestDevices_SectionOnlyWhenOn(t *testing.T) {
+	_, plain := newConsole(t)
+	require.NotContains(t, getPeek(t, plain, "/console/").Body.String(), "s=devices")
+	require.NotContains(t, getPeek(t, plain, "/console/settings").Body.String(), "s=devices")
 
-// With pairing on, the sidebar links the Devices page (the screen render.go
-// is drawn from).
-func TestDevices_NavLinkWhenOn(t *testing.T) {
 	_, _, mux := deviceConsole(t)
 	home := getPeek(t, mux, "/console/")
 	require.Equal(t, http.StatusOK, home.Code)
-	require.Contains(t, home.Body.String(), `href="/console/devices"`)
+	require.Contains(t, home.Body.String(), `href="/console/settings?s=devices"`, "g c and the palette read the row of the section")
+	require.Contains(t, getPeek(t, mux, "/console/settings").Body.String(), `data-section-link="devices"`)
 }
 
 // Under peer_auth a pairing waits on the page until the owner approves it
@@ -225,7 +219,7 @@ func TestDevices_PasskeyApprovalThroughThePage(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, devices.StatusPending, waiting.Status)
 
-	page := getPeek(t, mux, "/console/devices")
+	page := getPeek(t, mux, "/console/settings?s=devices")
 	require.Contains(t, page.Body.String(), "Waiting for your approval")
 	require.Contains(t, page.Body.String(), waiting.Device.Fingerprint, "the page shows the fingerprint the device shows")
 	require.Contains(t, page.Body.String(), "A code alone pairs nothing here")
@@ -296,7 +290,7 @@ func devices2Console(t *testing.T, facts devices.ServerFacts) (*sql.DB, *http.Se
 // pairing needs TLS and offers no code, and the code route mints none (409).
 func TestDevices2_PairingNeedsTLSMintsNothing(t *testing.T) {
 	db, mux := devices2Console(t, devices.ServerFacts{URL: "http://192.0.2.10:8081"})
-	page := getPeek(t, mux, "/console/devices")
+	page := getPeek(t, mux, "/console/settings?s=devices")
 	require.Equal(t, http.StatusOK, page.Code)
 	body := page.Body.String()
 	require.Contains(t, body, "Pairing needs TLS here")
@@ -353,7 +347,7 @@ func TestFdev_DevicesPageNamesLoopback(t *testing.T) {
 		{URL: "https://127.0.0.1:8081", TLS: true, CertFingerprint: devices.CertFingerprint([]byte("example certificate"))},
 	} {
 		_, mux := devices2Console(t, facts)
-		page := getPeek(t, mux, "/console/devices")
+		page := getPeek(t, mux, "/console/settings?s=devices")
 		require.Equal(t, http.StatusOK, page.Code)
 		body := page.Body.String()
 		require.Contains(t, body, `id="devices-loopback"`, facts.URL)
@@ -379,7 +373,7 @@ func TestFdev_DevicesPageNamesLoopback(t *testing.T) {
 	}
 
 	_, mux := devices2Console(t, devices.ServerFacts{URL: "https://example-server.example.ts.net:8081", TLS: true, CertFingerprint: "AB:CD"})
-	page := getPeek(t, mux, "/console/devices")
+	page := getPeek(t, mux, "/console/settings?s=devices")
 	require.Equal(t, http.StatusOK, page.Code)
 	require.NotContains(t, page.Body.String(), `id="devices-loopback"`)
 	req := httptest.NewRequest(http.MethodGet, "/console/devices", nil)

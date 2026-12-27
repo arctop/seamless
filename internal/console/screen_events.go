@@ -165,21 +165,16 @@ var screenEvents = map[string][]eventGroup{
 	// The Gardener draws itself.
 	"gardener": everyEvent,
 	"held":     everyEvent,
-	"labs":     watch(evTrials),
-	// Trials, their stars, and the session that recorded one.
-	"trials": watch(evTrials, evStars, evSessions),
-	// System lights every kind of event; Privacy and Settings draw themselves.
-	"system":   everyEvent,
-	"privacy":  everyEvent,
+	// The labs and their trials, the trials' stars, and the session that
+	// recorded one.
+	"labs": watch(evTrials, evStars, evSessions),
+	// Settings draws itself, and so do the sections that have a page of their
+	// own (LiveQuiet finds no entry for them, so they skip nothing).
 	"settings": everyEvent,
 	"search":   everyEvent,
-	"context":  everyEvent,
 	// The screens outside the registry (knownScreens).
-	"access":    everyEvent,
-	"approvers": everyEvent,
-	"devices":   everyEvent,
-	"warrants":  everyEvent,
-	"families":  everyEvent,
+	"access":   everyEvent,
+	"warrants": everyEvent,
 }
 
 // screenItemEvents is the entry of the pages below a screen's own address

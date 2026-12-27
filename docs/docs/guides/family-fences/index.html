@@ -323,7 +323,7 @@ optional features at the end of Home's getting-started lines.</li>
 (<a href="../../reference/configuration/">configuration</a>).</li>
 </ul>
 <p>The switch gates the surfaces that make and change fences: the
-<a href="../../reference/console/#family-fences">Families screen</a>'s changes, the restricted
+<a href="../../reference/console/#family-fences">Families section</a>'s changes, the restricted
 accounts' family-shaped reach, the <code>family_change</code> tool and the approval of
 proposed tasks. It never gates enforcement: a fence you made keeps holding
 with the switch off (<a href="#when-the-switch-is-off">below</a>).</p>
@@ -443,14 +443,14 @@ says where it stands, for example:</p>
 </span></span><span class="line"><span class="cl">Isolation: confidential compartment of family example-co -- writes outside this project are disabled
 </span></span></code></pre></div>
 <p>A project belongs to at most one fenced family, and a member of one belongs
-to no open family. Its isolation changes only on the Families screen (the role
+to no open family. Its isolation changes only in Settings &gt; Families (the role
 change below): the isolation control on its project page refuses a member.
 Parent links stay inside one unit, never across the family's edge and never
 to or from a compartment, and <code>gardener_propose</code> refuses to split a member.</p>
 <h2 id="fence-a-family">Fence a family</h2>
-<p>The <strong>Families</strong> screen (<code>/console/families</code>) holds every family, open and
-fenced; it is in the sidebar's System place (at every level once the switch is
-on), and Settings &gt; Features and Settings &gt; Workspaces both link it. Each
+<p><strong>Settings &gt; Families</strong> (<code>/console/families</code> opens it) holds every family, open
+and fenced; it is in Settings' list at every level once the switch is on, and
+Settings &gt; Features and Settings &gt; Workspaces both link it. Each
 family is drawn as its fence: a dashed line for an open family, a solid one
 for confidential, a doubled one for sealed. An open family's card has a
 <strong>Fence</strong> menu, and its page <strong>Fence it</strong> tiles, that fence it at a level;
@@ -466,7 +466,7 @@ members' roles (<a href="../../reference/cli-seamlessd/#seamlessd_family">the CL
 </span></span><span class="line"><span class="cl">seamlessd family list
 </span></span></code></pre></div>
 <h2 id="changing-a-family-releases-and-tightenings">Changing a family: releases and tightenings</h2>
-<p>There are eight kinds of change. Fencing starts on <code>/console/families</code>; every
+<p>There are eight kinds of change. Fencing starts in Settings &gt; Families; every
 other change is made from the family's own page, <code>/console/families/&lt;name&gt;</code>,
 and a role or a level can move either way:</p>
 <div class="table-wrap">
@@ -990,8 +990,8 @@ you, and while the feature is on Home and the Tasks badge count them.</p>
 <p>Turning family fences off deletes nothing and loosens nothing:</p>
 <ul>
 <li><strong>Every fence keeps holding.</strong> The matrix never reads the switch.</li>
-<li><strong>The Families screen still shows each fenced family, read-only.</strong> It stays
-in the sidebar while a fence holds; nothing on it can be pressed, and every
+<li><strong>Settings &gt; Families still shows each fenced family, read-only.</strong> It stays
+in the list while a fence holds; nothing on it can be pressed, and every
 change route answers that the feature is off.</li>
 <li><strong>A family-shaped restricted entry reaches nothing</strong>, and <code>family_change</code> is
 not offered. The daemon reads the switch at each such request, and a read

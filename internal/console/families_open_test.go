@@ -96,7 +96,7 @@ func TestOpenFamilySave_AFencedLevelOpensThePreview(t *testing.T) {
 	require.Equal(t, http.StatusSeeOther, rr.Code)
 	want := url.Values{"kind": {"fence"}, "family": {"example-new"}, "level": {"sealed"}, "members": {ffAlpha, ffBeta}}
 	require.Equal(t, "/console/families?"+want.Encode(), rr.Header().Get("Location"))
-	page := getHTMLBody(t, mux, rr.Header().Get("Location"))
+	page := getHTMLBody(t, mux, strings.Replace(rr.Header().Get("Location"), "/console/families?", "/console/settings?s=families&", 1))
 	require.Contains(t, page, "data-family-preview")
 	require.Contains(t, page, `<a class="btn small door-way" href="/console/families">Cancel</a>`,
 		"a family that is not yet anywhere goes back to the index")
@@ -253,7 +253,7 @@ func TestFamilies_IndexDrawsEachFamilyAsItsFence(t *testing.T) {
 	ffProjects(t, db)
 	ctx := context.Background()
 
-	empty := getHTMLBody(t, mux, "/console/families")
+	empty := getHTMLBody(t, mux, "/console/settings?s=families")
 	require.Contains(t, empty, `<section class="fam-empty"`)
 	require.Contains(t, empty, `data-dialog-open="family-new"`)
 	require.NotContains(t, empty, `<ul class="fam-cards"`)
@@ -263,7 +263,7 @@ func TestFamilies_IndexDrawsEachFamilyAsItsFence(t *testing.T) {
 	_, err := store.SaveProjectFamily(ctx, db, "", "example-open", []string{ffGamma, ffOutTo})
 	require.NoError(t, err)
 
-	index := getHTMLBody(t, mux, "/console/families")
+	index := getHTMLBody(t, mux, "/console/settings?s=families")
 	require.Contains(t, index, `<div class="fam-key" role="list"`)
 	require.Contains(t, index, `<li class="fam-card lv-confidential" id="family-`+ffFamily+`" data-family="`+ffFamily+`">`)
 	require.Contains(t, index, `<a class="fam-chip is-walled lv-sealed" href="/console/projects/`+ffBeta+`"`)
@@ -278,7 +278,7 @@ func TestFamilies_IndexDrawsEachFamilyAsItsFence(t *testing.T) {
 	require.NoError(t, store.SetProjectIsolation(ctx, db, ffOutTo, core.IsolationSealed))
 	_, err = store.RemoveFamilyMembers(ctx, db, "example-open", []string{ffOutTo})
 	require.NoError(t, err)
-	index = getHTMLBody(t, mux, "/console/families")
+	index = getHTMLBody(t, mux, "/console/settings?s=families")
 	for _, level := range []string{"open", "confidential", "sealed"} {
 		require.Contains(t, index, `<input type="radio" name="level" value="`+level+`"`)
 	}
@@ -289,7 +289,7 @@ func TestFamilies_IndexDrawsEachFamilyAsItsFence(t *testing.T) {
 	offDB, off := newConsoleFeatures(t, config.Features{})
 	ffProjects(t, offDB)
 	require.NoError(t, store.SetProjectIsolation(ctx, offDB, ffOutTo, core.IsolationSealed))
-	page := getHTMLBody(t, off, "/console/families")
+	page := getHTMLBody(t, off, "/console/settings?s=families")
 	require.NotContains(t, page, `<input type="radio" name="level"`)
 	require.NotContains(t, page, `value="`+ffOutTo+`"`)
 	require.Contains(t, page, `value="`+ffAlpha+`"`)

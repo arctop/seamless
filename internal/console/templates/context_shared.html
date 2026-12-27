@@ -1,3 +1,6 @@
+{{/* A project's Context tab (project_tabs.go): what crosses its line, on or
+     off. The exceptions of every project are Privacy's list
+     (context_exceptions.go). */}}
 {{define "context-map"}}
 {{$context := .}}
 <section class="context-rule-grid" aria-label="Effective briefing flow rules">
@@ -25,11 +28,10 @@
 
 <section class="context-section" aria-labelledby="context-scopes-title">
   <header class="context-section-head">
-    <div><span class="context-section-kicker">Briefing paths</span><h2 id="context-scopes-title">{{if .Project}}What {{.Project}} receives and shares{{else}}Project-by-project context flow{{end}}</h2></div>
+    <div><span class="context-section-kicker">Briefing paths</span><h2 id="context-scopes-title">What {{.Project}} receives and shares</h2></div>
     <span class="context-section-note">Active memories are eligibility pools; age and token-budget trims still apply.</span>
   </header>
-  {{if .Projects}}
-  <div class="context-scope-grid{{if .Project}} focused{{end}}">
+  <div class="context-scope-grid">
     {{range .Projects}}
     <article class="context-scope-card{{if .Retired}} retired{{end}}{{if .Warnings}} warned{{end}}">
       <header class="context-scope-head">
@@ -38,7 +40,6 @@
           <div class="context-scope-title">{{if .Href}}<a href="{{.Href}}">{{.Name}}</a>{{else}}<strong>{{.Name}}</strong>{{end}}{{if ne .Name .Slug}}<span class="mono">{{.Slug}}</span>{{end}}</div>
           <span class="context-role">{{.Role}}</span>
         </div>
-        <a class="context-focus-link" href="{{.FocusHref}}">focus {{icon "arrow-right"}}</a>
       </header>
       {{if .Description}}<p class="context-scope-desc">{{.Description}}</p>{{end}}
       <div class="context-pool-strip" aria-label="Memory pools">
@@ -74,7 +75,6 @@
     </article>
     {{end}}
   </div>
-  {{else}}<div class="empty dotgrid"><span class="empty-ico">{{icon "share-2"}}</span><div>No projects to map yet.</div></div>{{end}}
 </section>
 
 {{if .Families}}

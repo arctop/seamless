@@ -28,7 +28,7 @@ func TestFsLevelCards_ChipsComeFromTheRegistries(t *testing.T) {
 
 		var sections []string
 		for _, sec := range settingsSections {
-			if sec.Min == c.Level {
+			if sec.Min == c.Level && !deploymentSection(sec.ID) {
 				sections = append(sections, sec.Label)
 			}
 		}

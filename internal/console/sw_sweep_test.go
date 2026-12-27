@@ -39,20 +39,20 @@ func TestSwTrialsOutcomeLinksOpenTheList(t *testing.T) {
 	passID := seedTrial(t, db, "hot-lab", "boot passes", core.OutcomePass, "demo", "", nil, 2)
 
 	links := swOutcomeLinks(t, getHTMLBody(t, mux, "/console/trials/"+passID))
-	require.Equal(t, "/console/trials", links["all"])
-	require.Equal(t, "/console/trials?outcome=fail", links["fail"])
-	require.Equal(t, "/console/trials?outcome=pass", links["pass"])
+	require.Equal(t, "/console/labs", links["all"])
+	require.Equal(t, "/console/labs?outcome=fail", links["fail"])
+	require.Equal(t, "/console/labs?outcome=pass", links["pass"])
 	for label, href := range links {
 		require.NotContains(t, href, passID, "%s keeps no selection", label)
 	}
 
 	// The lab filter rides along, with no stray separator.
 	links = swOutcomeLinks(t, getHTMLBody(t, mux, "/console/trials/"+passID+"?lab=hot-lab"))
-	require.Equal(t, "/console/trials?lab=hot-lab", links["all"])
-	require.Equal(t, "/console/trials?lab=hot-lab&amp;outcome=fail", links["fail"])
+	require.Equal(t, "/console/labs?lab=hot-lab", links["all"])
+	require.Equal(t, "/console/labs?lab=hot-lab&amp;outcome=fail", links["fail"])
 
 	// Where that link lands: the failed trial in the reader.
-	failed := getHTMLBody(t, mux, "/console/trials?outcome=fail")
+	failed := getHTMLBody(t, mux, "/console/labs?outcome=fail")
 	require.Contains(t, failed, `data-auto-url="/console/trials/`+failID+`?outcome=fail"`)
 	require.Contains(t, failed, "boot fails")
 	require.NotContains(t, failed, "boot passes")
@@ -64,7 +64,7 @@ func TestSwTrialsOutcomeLinksOpenTheList(t *testing.T) {
 func TestSwFeatureSwitchSaysWhatOffDoes(t *testing.T) {
 	_, mux := newConsoleFeatures(t, config.Features{Research: true})
 	page := getHTMLBody(t, mux, "/console/settings?s=features")
-	require.Contains(t, page, `working the same lab. Turning this off hides the Labs &amp; Trials screens`,
+	require.Contains(t, page, `working the same lab. Turning this off hides the Labs screen`,
 		"an enabled switch says what switching it off takes away")
 	require.NotContains(t, page, "Available in the console and to agents")
 	require.NotContains(t, page, "<small>Hides ")

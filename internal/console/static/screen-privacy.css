@@ -149,7 +149,7 @@
 .pv-fnode.ghost .pv-label { fill: var(--muted); }
 a.pv-fnode:hover .body, a.pv-fnode:focus-visible .body { stroke-width: 3; }
 
-.pv-fences { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.pv-fences { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 12px; }
 .pv-fence { padding: 16px; display: grid; gap: 12px; align-content: start; border-top: 3px solid var(--fc); }
 .pv-fence[data-f="open"] { --fc: var(--pv-open); }
 .pv-fence[data-f="confidential"] { --fc: var(--pv-conf); }
@@ -199,10 +199,8 @@ a.pv-fnode:hover .body, a.pv-fnode:focus-visible .body { stroke-width: 3; }
   .pv-posture, .pv-machine, .pv-flow, .pv-chooser { grid-template-columns: 1fr; }
   .pv-say { border-right: 0; border-bottom: 1px solid var(--border); }
   .pv-reach, .pv-flow-side, .pv-answer { border-left: 0; border-top: 1px solid var(--border); }
-  .pv-fences { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 560px) {
-  .pv-fences { grid-template-columns: 1fr; }
   .pv-say > p.pv-big { font-size: var(--text-xl); }
   .pv-step .more { padding-left: 14px; }
 }

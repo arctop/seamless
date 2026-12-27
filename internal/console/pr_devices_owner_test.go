@@ -68,7 +68,7 @@ func prDevicesConsoleAt(t *testing.T, peerAuth bool, notAfter time.Time) (*http.
 
 func TestPRDevicesPage_OwnerUIDWithoutPeerAuth(t *testing.T) {
 	mux, bound, unbound := prDevicesConsole(t, false)
-	page := getPeek(t, mux, "/console/devices")
+	page := getPeek(t, mux, "/console/settings?s=devices")
 	require.Equal(t, http.StatusOK, page.Code)
 	body := page.Body.String()
 	require.Contains(t, body, `data-device-unbound="`+unbound.ID+`"`, "the relay that recorded no uid is warned about")
@@ -88,7 +88,7 @@ func TestPRDevicesPage_OwnerUIDWithoutPeerAuth(t *testing.T) {
 
 func TestPRDevicesPage_OwnerUIDUnderPeerAuth(t *testing.T) {
 	mux, _, unbound := prDevicesConsole(t, true)
-	page := getPeek(t, mux, "/console/devices")
+	page := getPeek(t, mux, "/console/settings?s=devices")
 	require.Equal(t, http.StatusOK, page.Code)
 	body := page.Body.String()
 	require.NotContains(t, body, "data-device-unbound", "under peer_auth, peer_auth.relays judges: nothing to bind")
@@ -117,7 +117,7 @@ func TestPRDevicesPage_RenewalWarning(t *testing.T) {
 			notAfter = time.Now().Add(tc.left)
 		}
 		mux, _, _ := prDevicesConsoleAt(t, false, notAfter)
-		page := getPeek(t, mux, "/console/devices")
+		page := getPeek(t, mux, "/console/settings?s=devices")
 		require.Equal(t, http.StatusOK, page.Code, name)
 		body := page.Body.String()
 		js := getPeek(t, mux, "/console/devices?format=json").Body.String()

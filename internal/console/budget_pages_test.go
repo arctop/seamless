@@ -182,6 +182,9 @@ func TestBudgetPages(t *testing.T) {
 		}
 		for _, path := range paths {
 			rr := getPeek(t, mux, path)
+			if at := rr.Header().Get("Location"); rr.Code == http.StatusFound && strings.HasPrefix(at, settingsPath) {
+				rr = getPeek(t, mux, at) // the address of a screen that is a section now
+			}
 			require.Equal(t, want, rr.Code, "%s (%s) on the %s fixture: %s", p.name, path, fixture, budgetHead(rr.Body.String()))
 			page := rr.Body.String()
 			bytes += len(page)

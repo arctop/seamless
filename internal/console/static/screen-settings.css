@@ -13,8 +13,6 @@
    runtime values are a read-only instrument panel, briefing injection is an
    editable recipe, and workspace topology is a bounded registry explorer.
    =========================================================================== */
-.settings-page { min-width: 0; }
-
 .settings-zone { margin: 0 0 44px; scroll-margin-top: 88px; }
 .registry-panel-head h3 { margin: 0; font-family: var(--font-display); font-size: var(--text-md); line-height: 1.25; }
 .runtime-icon {
@@ -94,9 +92,6 @@ a.workspace-tag.fenced:hover { border-color: var(--fence); color: var(--fence-in
    activation timestamp reads as the witnessed "unlocked <date>" note. A
    static line in the ok tone -- no motion, the date verbatim. */
 .ur-row .mom-unlocked { color: var(--ok); font-variant-numeric: tabular-nums; }
-.settings-layout { display: grid; grid-template-columns: 232px minmax(0, 1fr); align-items: start; gap: 22px; }
-.settings-subnav-ico { display: inline-flex; flex: none; margin-top: 1px; color: var(--muted); }
-.settings-body { min-width: 0; }
 .settings-section { margin-bottom: 28px; scroll-margin-top: 20px; }
 .settings-section-head {
   position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 14px;
@@ -116,12 +111,7 @@ a.workspace-tag.fenced:hover { border-color: var(--fence); color: var(--fence-in
   .js .brief-actions.settings-savebar { position: sticky; bottom: 8px; gap: 8px; padding: 9px 10px; }
   .js .settings-savebar .btn-row { flex-direction: row; }
 }
-@media (max-width: 1100px) {
-  .settings-layout { grid-template-columns: 200px minmax(0, 1fr); gap: 16px; }
-}
 @media (max-width: 720px) {
-  .settings-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .settings-subnav::-webkit-scrollbar { display: none; }
   .settings-section-head { grid-template-columns: minmax(0, 1fr); }
 }
 
@@ -251,30 +241,11 @@ a.workspace-tag.fenced:hover { border-color: var(--fence); color: var(--fence-in
   .set-row-control { margin-left: 0; }
 }
 
-/* UX 34: Settings' sub-nav states and one-line heads. A sub-nav row reads
-   icon, label and the section's state chip (settings_sections.go), with a
-   rule after the Basic sections; where the column narrows the chip drops
-   under the label, and on a phone the rows stay one scrolling line of pills
-   that keep their chips. A section's head is its title with a hint, one
-   sentence, and the source chip; a switch the config file decides carries its
-   locked chip beside it. Tokens only. */
-.settings-layout { grid-template-columns: 248px minmax(0, 1fr); }
-.settings-subnav a { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 4px 9px; padding: 8px 10px; }
-.settings-subnav-ico { margin-top: 0; }
-.settings-subnav-label { min-width: 0; font-size: var(--text-sm); font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
-.settings-subnav-state { justify-self: end; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.settings-subnav-rule { display: block; height: 1px; margin: 5px 10px; background: var(--border); }
+/* UX 34: Settings' one-line heads. A section's head is its title with a hint,
+   one sentence, and the source chip; a switch the config file decides carries
+   its locked chip beside it. Tokens only. */
 .settings-section-head > .src-chip { justify-self: end; margin-top: 2px; }
-@media (max-width: 1100px) {
-  .settings-layout { grid-template-columns: 200px minmax(0, 1fr); }
-  .settings-subnav a { grid-template-columns: 16px minmax(0, 1fr); }
-  .settings-subnav-state { grid-column: 2; justify-self: start; }
-}
 @media (max-width: 720px) {
-  .settings-layout { grid-template-columns: minmax(0, 1fr); }
-  .settings-subnav a { display: flex; gap: 6px; padding: 5px 6px 5px 11px; }
-  .settings-subnav-label { font-size: var(--text-xs); white-space: nowrap; overflow-wrap: normal; }
-  .settings-subnav-rule { display: none; }
   .settings-section-head > .src-chip { justify-self: start; }
 }
 .feature-row:has(> .set-switch > input:checked) .feature-row-ico { background: var(--brand-soft); color: var(--brand); }

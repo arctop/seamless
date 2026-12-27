@@ -103,7 +103,7 @@ func TestFirstrunFeatures_NeedsOwnAccountInPrivacysWordsWithTheGuide(t *testing.
 
 	// Privacy says the same name on its layer, its Locked fence and its step,
 	// and links the same guide.
-	privacy := getHTMLBody(t, mux, "/console/privacy")
+	privacy := getHTMLBody(t, mux, "/console/settings?s=privacy")
 	require.Contains(t, privacy, `<span class="nm">`+ownAccountName+`</span>`)
 	require.Contains(t, privacy, `<span class="pv-needs">`+needsOwnAccount+`</span>`)
 	require.Contains(t, privacy, `<a href="`+peerAuthGuide+`">`)
@@ -212,13 +212,13 @@ func TestFirstrunProjects_LevelsOnlyRemoveReachAndTheWayIntoContext(t *testing.T
 		}
 	}
 	require.Equal(t, 1, standard, "one Standard surface on Projects: knowledge reach")
-	require.Equal(t, 1, advanced, "one Advanced surface on Projects: the links to the Context screen")
+	require.Equal(t, 1, advanced, "one Advanced surface on Projects: the links to how knowledge crosses projects")
 	require.False(t, projectsShowReach(levelBasic))
 	require.True(t, projectsShowReach(levelStandard))
 	require.True(t, projectsShowReach(levelAdvanced))
-	contextScreen, ok := screenForPath(screenRegistry(), "/console/context")
+	contextScreen, ok := screenByID("context")
 	require.True(t, ok)
-	require.Equal(t, levelAdvanced, contextScreen.Min, "the links follow the level that offers the Context screen")
+	require.Equal(t, levelAdvanced, contextScreen.Min, "the links follow the level that offers a project's Context tab")
 }
 
 // Who may apply a gardener proposal has one name on the three surfaces that

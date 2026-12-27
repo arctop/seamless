@@ -1,28 +1,11 @@
-{{define "styles"}}<link rel="stylesheet" href="{{static "screen-settings.css"}}">{{end}}
+{{define "styles"}}{{template "settings-frame-styles"}}<link rel="stylesheet" href="{{static "screen-settings.css"}}">{{end}}
 {{define "content"}}
 {{with .Data}}
 <div class="settings-page" data-settings data-section="{{.Section}}">
-  <header class="mv2-bar">
-    <h1>{{icon "settings"}}Settings</h1>{{about "settings"}}
-  </header>
+  {{template "settings-bar"}}
 
   <div class="settings-layout">
-    {{/* One section at a time. The sub-nav swaps sections in place through the
-         shared no-reload path (data-seam-query); a section above the console
-         level still opens by URL, under the level banner, and shows here while
-         it is the one open. Each row reads icon, label and the section's state
-         (settingsSectionStates); its blurb is the link's title, and its name
-         carries the state ("Updates, up to date"). */}}
-    <nav class="settings-subnav" aria-label="Settings sections" data-seam-query>
-      {{range .Subnav}}{{if .Rule}}
-      <span class="settings-subnav-rule" aria-hidden="true"></span>{{end}}
-      <a href="{{.Href}}" data-section-link="{{.ID}}" class="{{if .Active}}active{{end}}"{{if .Active}} aria-current="page"{{end}} title="{{.Title}}" aria-label="{{.Name}}">
-        <span class="settings-subnav-ico">{{icon .Icon}}</span>
-        <span class="settings-subnav-label">{{.Label}}</span>
-        {{with .State}}<span class="badge compact {{.Tone}} settings-subnav-state" data-section-state>{{.Word}}</span>{{end}}
-      </a>
-      {{end}}
-    </nav>
+    {{template "settings-nav" $}}
 
     <div class="settings-body">
     {{if eq .Section "experience"}}{{template "settings-experience" $}}{{end}}
@@ -39,6 +22,7 @@
 
     {{if eq .Section "gardener"}}{{template "settings-gardener" $}}{{end}}
 
+    {{if eq .Section "locked"}}{{template "settings-locked" $}}{{end}}
 
     {{if eq .Section "workspaces"}}{{template "settings-workspaces" $}}{{end}}
 
@@ -55,6 +39,7 @@
      Both are inert without their markup, as is attention.js, which works
      Experience's Notifications row (settings_attention.html). */}}
 {{define "scripts"}}
+{{template "settings-frame-scripts"}}
 <script src="{{static "passkey.js"}}"></script>
 <script src="{{static "backups.js"}}"></script>
 <script src="{{static "attention.js"}}"></script>

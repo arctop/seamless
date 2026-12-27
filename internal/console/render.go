@@ -107,10 +107,11 @@ var attentionJS []byte
 // layout so it can supply the "content" (and optional "scripts") blocks. Pages
 // are added here as their handlers land, phase by phase.
 var pageNames = []string{
-	"login", "sky", "now", "search", "interactions", "projects", "projectdetail", "context", "sessions", "session",
-	"memories", "notes", "tasks", "plans", "labs", "trials", "gardener", "settings", "event", "error",
+	"login", "sky", "now", "search", "interactions", "projects", "projectdetail", "sessions", "session",
+	"memories", "notes", "tasks", "plans", "labs", "gardener", "settings", "event", "error",
 	"feature_off", "held", "approvers", "access", "access_one", "unlock", "lock", "system", "privacy", "diary",
 	"mishaps",
+	"devices", // Settings > Devices, on a server that pairs other computers
 	// The Warrants screen: its queue, a warrant's page and a batch's
 	// (warrants.go), one template.
 	"warrants",
@@ -199,6 +200,11 @@ type pageData struct {
 	// Jumps are the palette's Jump to rows that have no sidebar link: the
 	// screens without a nav row and the Settings sections this level offers.
 	Jumps []jumpEntry
+	// Settings is Settings' list of sections, on a page that is one of them
+	// (settings_frame.go); nil on every other.
+	Settings *settingsFrame
+	// sections are the Settings sections this request is offered.
+	sections []settingsSection
 	// More is the quiet row at the sidebar's foot: how many screens and
 	// Settings sections the levels above this one add; nil draws none.
 	More *moreScreens
@@ -226,20 +232,35 @@ type jumpEntry struct {
 	Hint  string
 	Href  string
 	Icon  string
+	// Key is the g-chord of a section that was a screen; Name is what the
+	// lists of keys call it, and Place the sidebar's place they put it in.
+	Key, Name, Place string
 }
 
 // jumpEntries lists the palette rows with no sidebar link at this level: the
-// visible screens without a nav row (Search), then the visible
-// Settings sections as "Settings > <section>".
-func jumpEntries(visible []screen, lvl level) []jumpEntry {
+// visible screens without a nav row (Search), then the offered Settings
+// sections as "Settings > <section>", with the g key of the ones that have it.
+func jumpEntries(visible []screen, sections []settingsSection) []jumpEntry {
+	system, _ := screenPlace("settings")
 	var out []jumpEntry
 	for _, sc := range visible {
 		if !sc.NavRow {
 			out = append(out, jumpEntry{Title: sc.Label, Hint: brief(sc.Purpose), Href: sc.Href, Icon: sc.Icon})
 		}
 	}
-	for _, sec := range visibleSettingsSections(lvl) {
-		out = append(out, jumpEntry{Title: "Settings \u203a " + sec.Label, Hint: sec.Blurb, Href: sec.Href(), Icon: sec.Icon})
+	// Trials is part of Labs: typed or pressed, its name and its key open it.
+	if i := slices.IndexFunc(visible, func(sc screen) bool { return sc.ID == "labs" }); i >= 0 {
+		trials, _ := screenByID("trials")
+		library, _ := screenPlace("labs")
+		out = append(out, jumpEntry{Title: visible[i].Label + " \u203a " + trials.Label, Hint: "Each experiment, under its lab", Href: visible[i].Href,
+			Icon: trials.Icon, Key: trials.Key, Name: trials.Label, Place: library.Label})
+	}
+	for _, sec := range sections {
+		e := jumpEntry{Title: "Settings \u203a " + sec.Label, Hint: sec.Blurb, Href: sec.Href(), Icon: sec.Icon}
+		if sec.Key != "" {
+			e.Key, e.Name, e.Place = sec.Key, sec.Label, system.Label
+		}
+		out = append(out, e)
 	}
 	return out
 }
@@ -295,8 +316,9 @@ func (s *Service) withChrome(ctx context.Context, pd pageData) pageData {
 	pd.NavPlaces = navPlacesOf(pd.Screens, pd.Active, pd.Nav)
 	pd.VisibleScopes = strings.Join(slices.DeleteFunc(searchScopesFor(pd.Features, pd.Level),
 		func(scope string) bool { return scope == "all" }), " ")
-	pd.Jumps = jumpEntries(pd.Screens, pd.Level)
-	pd.More = moreAbove(pd.Features, pd.Screens, pd.Level)
+	pd.sections = s.offeredSections(ctx, pd.Features, pd.Level)
+	pd.Jumps = jumpEntries(pd.Screens, pd.sections)
+	pd.More = s.moreAbove(pd.Features, pd.Screens, pd.sections, pd.Level)
 	if pd.LevelBanner == nil {
 		id := pd.Screen
 		if id == "" {
@@ -671,6 +693,7 @@ var settingsPartials = []string{
 	"templates/settings_workspaces.html",
 	"templates/settings_engine.html",
 	"templates/settings_gardener.html",
+	"templates/settings_locked.html",
 }
 
 // parseTemplates parses the layout + every page into its own template set (an
@@ -682,7 +705,7 @@ func parseTemplates() (pages, fragments map[string]*template.Template, err error
 	for _, name := range pageNames {
 		t := template.New("layout").Funcs(funcs)
 		files := []string{"templates/layout.html", "templates/" + name + ".html"}
-		if name == "context" || name == "projectdetail" {
+		if name == "projectdetail" {
 			files = append(files, "templates/context_shared.html")
 		}
 		if name == "projectdetail" || name == "plans" {
@@ -690,6 +713,11 @@ func parseTemplates() (pages, fragments map[string]*template.Template, err error
 		}
 		if name == "settings" {
 			files = append(files, settingsPartials...)
+		}
+		// Settings' list of sections, beside every page that is one
+		// (settings_frame.go).
+		if sec, ok := settingsSectionByID(name); name == "settings" || ok && sec.Path != "" {
+			files = append(files, "templates/settings_frame_shared.html")
 		}
 		// The task blocks (task_shared.html): the tasks page's own, and the
 		// id chip and the gate's question every page that lists tasks draws.
@@ -821,7 +849,14 @@ func (s *Service) render(w http.ResponseWriter, r *http.Request, page string, pd
 		writeJSON(w, http.StatusOK, pd.Data)
 		return
 	}
+	sec, framed := framedSection(page, pd)
+	if framed {
+		pd = pd.inSettings(sec)
+	}
 	pd = s.withChrome(r.Context(), pd)
+	if framed {
+		pd.Settings, pd.LevelBanner = s.settingsFrameFor(r.Context(), sec, pd)
+	}
 	pd = withFlash(r, pd)
 	pd.ReturnPath = returnPath(r)
 	pd.Page, pd.SwapAsked = page, r.Header.Get(swapHeader) == "1"

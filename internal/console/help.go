@@ -64,10 +64,14 @@ func brief(purpose string) string {
 // announced as a button by assistive tech.
 func pageAbout(id string, text ...string) (template.HTML, error) {
 	i := slices.IndexFunc(knownScreens(), func(sc screen) bool { return sc.ID == id })
-	if i < 0 {
+	var sc screen
+	if i >= 0 {
+		sc = knownScreens()[i]
+	} else if sec, ok := settingsSectionByID(id); ok && sec.Path != "" {
+		sc = screen{ID: id, Label: sec.Label, Purpose: sec.Purpose, Doc: sec.Doc}
+	} else {
 		return "", fmt.Errorf("console: about: no screen %q", id)
 	}
-	sc := knownScreens()[i]
 	words := sc.Purpose
 	if len(text) > 0 {
 		words = text[0]
@@ -312,7 +316,16 @@ func (s *Service) helpSheetRoute(w http.ResponseWriter, r *http.Request) {
 		p := book.Pages[page]
 		sheet.Start = append(sheet.Start, helpRef{Name: p.Title, Href: p.href("")})
 	}
-	if sc, ok := screenForPath(knownScreens(), at.Path); ok {
+	sc, ok := screenForPath(knownScreens(), at.Path)
+	if sec, in := settingsSectionAt(at); in && s.hasSection(sec.ID) {
+		settings, _ := screenByID("settings")
+		sc, ok = settings, true
+		sc.Label, sc.Icon, sc.Purpose, sc.Doc = "Settings \u203a "+sec.Label, sec.Icon, sec.Blurb+".", sec.Doc
+		if sec.Purpose != "" {
+			sc.Purpose, sc.Words = sec.Purpose, sec.Words
+		}
+	}
+	if ok {
 		sheet.Name, sheet.Icon, sheet.Purpose, sheet.More = sc.Label, sc.Icon, sc.Purpose, docHref(sc.Doc)
 		if p, ok := screenPlace(sc.ID); ok && !p.alone() {
 			sheet.Place = p.Label
@@ -320,12 +333,6 @@ func (s *Service) helpSheetRoute(w http.ResponseWriter, r *http.Request) {
 		for _, name := range sc.Words {
 			if word, ok := helpWordNamed(words, name); ok {
 				sheet.Used = append(sheet.Used, word)
-			}
-		}
-		if sc.ID == "settings" {
-			if sec, err := settingsSectionParam(at.Query()); err == nil {
-				sheet.Name = "Settings \u203a " + sec.Label
-				sheet.Icon, sheet.Purpose, sheet.More = sec.Icon, sec.Blurb+".", docHref(sec.Doc)
 			}
 		}
 	}
@@ -353,7 +360,7 @@ func (s *Service) hiddenPlaces(ctx context.Context) []place {
 	offered := s.offeredScreens(ctx, feats, lvl)
 	out := []place{}
 	named := map[features.Key]bool{}
-	for _, sc := range levelRegistry(feats) {
+	for _, sc := range levelRegistry() {
 		if slices.ContainsFunc(offered, func(v screen) bool { return v.ID == sc.ID }) {
 			continue
 		}
@@ -365,8 +372,9 @@ func (s *Service) hiddenPlaces(ctx context.Context) []place {
 		}
 		out = append(out, p)
 	}
+	sections := s.offeredSections(ctx, feats, lvl)
 	for _, sec := range settingsSections {
-		if lvl < sec.Min {
+		if s.hasSection(sec.ID) && !slices.ContainsFunc(sections, func(v settingsSection) bool { return v.ID == sec.ID }) {
 			out = append(out, place{Title: sec.Label, Line: sec.Blurb,
 				Where: "a Settings section at " + sec.Min.Label(), Href: sec.Href()})
 		}
@@ -445,15 +453,15 @@ type moreScreens struct {
 // moreAbove counts what the levels above lvl add and the sidebar does not
 // already offer: the names the Experience cards list under those levels, where
 // the row leads. nil when nothing is hidden.
-func moreAbove(feats config.Features, offered []screen, lvl level) *moreScreens {
+func (s *Service) moreAbove(feats config.Features, offered []screen, listed []settingsSection, lvl level) *moreScreens {
 	screens, sections := 0, 0
-	for _, sc := range levelRegistry(feats) {
+	for _, sc := range levelRegistry() {
 		if sc.Min > lvl && sc.visibleAt(feats, sc.Min) && !slices.ContainsFunc(offered, func(v screen) bool { return v.ID == sc.ID }) {
 			screens++
 		}
 	}
 	for _, sec := range settingsSections {
-		if sec.Min > lvl {
+		if sec.Min > lvl && s.hasSection(sec.ID) && !slices.ContainsFunc(listed, func(v settingsSection) bool { return v.ID == sec.ID }) {
 			sections++
 		}
 	}

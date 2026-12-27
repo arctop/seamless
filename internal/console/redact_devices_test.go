@@ -34,7 +34,7 @@ func TestRedact_DevicesPageRefusesAUserInTheAddress(t *testing.T) {
 	fp := devices.CertFingerprint([]byte("example certificate"))
 	db, mux := devices2Console(t, devices.ServerFacts{URL: "https://alice:" + redactSecret + "@example-server.example:8081", TLS: true,
 		CertFingerprint: fp})
-	page := getPeek(t, mux, "/console/devices")
+	page := getPeek(t, mux, "/console/settings?s=devices")
 	require.Equal(t, http.StatusOK, page.Code)
 	body := page.Body.String()
 	redactRequireNoUser(t, body)
@@ -77,7 +77,7 @@ func TestRedact_DevicesPageRefusesAUserInTheAddress(t *testing.T) {
 // one-liner is shown for the loopback note to be about.
 func TestRedact_DevicesPageNamesEveryRefusal(t *testing.T) {
 	_, mux := devices2Console(t, devices.ServerFacts{URL: "http://alice:" + redactSecret + "@192.0.2.10:8081"})
-	body := getPeek(t, mux, "/console/devices").Body.String()
+	body := getPeek(t, mux, "/console/settings?s=devices").Body.String()
 	redactRequireNoUser(t, body)
 	require.Contains(t, body, `id="devices-names-user"`)
 	require.Contains(t, body, `id="devices-needs-tls"`)
@@ -88,7 +88,7 @@ func TestRedact_DevicesPageNamesEveryRefusal(t *testing.T) {
 	require.Contains(t, rr.Body.String(), "pairing needs TLS here")
 
 	_, mux = devices2Console(t, devices.ServerFacts{URL: "http://alice:" + redactSecret + "@127.0.0.1:8081"})
-	body = getPeek(t, mux, "/console/devices").Body.String()
+	body = getPeek(t, mux, "/console/settings?s=devices").Body.String()
 	redactRequireNoUser(t, body)
 	require.Contains(t, body, `id="devices-names-user"`)
 	require.NotContains(t, body, `id="devices-loopback"`)

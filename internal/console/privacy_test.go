@@ -43,7 +43,7 @@ func TestPrivacy_FourFencesAlwaysShow(t *testing.T) {
 	require.Len(t, d.Layers, 5)
 	require.Len(t, d.Steps, 6)
 
-	page := getPeek(t, mux, "/console/privacy")
+	page := getPeek(t, mux, "/console/settings?s=privacy")
 	require.Equal(t, http.StatusOK, page.Code)
 	body := page.Body.String()
 	for _, key := range []string{fenceOpen, fenceConf, fenceSealed, fenceLocked} {
@@ -118,7 +118,7 @@ func TestPrivacy_P11BindingLimitFollowsTheSwitch(t *testing.T) {
 	const off = "A confidential or sealed fence keeps a careful agent out, but an agent running as you can name that " +
 		"project as its own, so lock what must stay shut.</p>"
 	page := func(requests bool) string {
-		rec := getPeek(t, p11PrivacyMux(t, requests), "/console/privacy")
+		rec := getPeek(t, p11PrivacyMux(t, requests), "/console/settings?s=privacy")
 		require.Equal(t, http.StatusOK, rec.Code)
 		return rec.Body.String()
 	}

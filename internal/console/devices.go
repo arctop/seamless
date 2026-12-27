@@ -1,6 +1,6 @@
 package console
 
-// The Devices page (plan networked-relay): the computers paired with this
+// The Devices section of Settings (plan networked-relay): the computers paired with this
 // server, relays and key devices together, how to pair another, and the
 // owner's approval of a pairing under peer_auth. It exists only on a server
 // that serves other computers (Config.Devices set); on a default install
@@ -46,14 +46,8 @@ type DevicesView interface {
 	InPlace(d store.Device) bool
 }
 
-// devicesScreen is the Devices page's registry entry. Like the lock screens
-// it is not in screens: a console that pairs nothing has no such page, so its
-// sidebar, palette and docs matrix never name it (places.go's offered).
-// Its chord is c (the computers it pairs): d is the Diary's.
-var devicesScreen = screen{ID: "devices", Label: "Devices", Icon: "link", Href: "/console/devices", Key: "c",
-	Purpose: "The other computers that use this server, each with a credential of its own. A device pairs once, with a one-time code you get here, and revoking it ends its credential at once.",
-	Doc:     "reference/console#devices", Words: []string{"Pairing", "Server", "Client", "Relay"},
-	Min: levelBasic, NavRow: true}
+// devicesPath is the address of the Devices section (settings_sections.go).
+const devicesPath = "/console/devices"
 
 // devicesOff reports that this console pairs no devices, having answered a
 // 404.
@@ -375,7 +369,7 @@ func (s *Service) devicesRevoke(w http.ResponseWriter, r *http.Request) {
 	if d.Status == store.DeviceDenied {
 		notice = "Denied the pairing of " + d.Name + "."
 	}
-	http.Redirect(w, r, "/console/devices?notice="+url.QueryEscape(notice), http.StatusSeeOther)
+	http.Redirect(w, r, devicesPath+"?notice="+url.QueryEscape(notice), http.StatusSeeOther)
 }
 
 // devicesApproval reads what both approval routes share, and writes the

@@ -1,42 +1,68 @@
+{{/* Labs (labs.go): the rail is each lab and, under it, its trials, newest
+     first; the reader shows the one chosen. Every rail row is a link that
+     static/library.js reads in place, a lab's and a trial's alike, so j and k
+     walk a lab and then its trials. */}}
 {{define "content"}}
 {{with .Data}}
-{{$sel := .Selected}}
+{{$d := .}}{{$lab := .SelectedLab}}{{$trial := .SelectedTrial}}
 <div class="lib-page" data-library="labs">
 <header class="mv2-bar">
   <h1>{{icon "flask-conical"}}Labs</h1>{{about "labs"}}
   <span class="mv2-count" aria-label="{{.Count}} labs">
-    <strong>{{.Count}}</strong>lab{{if ne .Count 1}}s{{end}}<small>{{.TrialsSum}} trial{{if ne .TrialsSum 1}}s{{end}} recorded</small>
+    <strong>{{.Count}}</strong>lab{{if ne .Count 1}}s{{end}}<small>{{.TrialsSum}} trial{{if ne .TrialsSum 1}}s{{end}} recorded{{if gt .Trials.Total .Trials.Count}} &middot; newest {{.Trials.Count}} listed{{end}}</small>
   </span>
+  {{with .Trials.Lab}}
+  <span class="lib-active-filter">{{icon "flask-conical"}}<span>Lab <strong class="mono">{{.}}</strong></span><a href="/console/labs{{with $d.Trials.Outcome}}?outcome={{.}}{{end}}" data-seam-query>Clear</a></span>
+  {{end}}
+  {{if .Count}}
   <button type="button" class="mv2-filter-toggle" data-filters-toggle aria-expanded="false" aria-controls="mv2-controls">{{icon "sliders"}}<span>Filters</span></button>
   <span class="mv2-spacer"></span>
   <div class="mv2-controls" id="mv2-controls">
-  <a class="btn small" href="/console/trials">{{icon "test-tube"}} Browse every trial</a>
+  <div class="mv2-sort">
+    <span class="mv2-sort-label">Outcome</span>
+    {{- /* An outcome is a new list: its link opens the first match, never the
+         trial on screen. */ -}}
+    <div class="seg" data-seam-query>{{range outcomeSegs .Trials.Outcome}}<a class="{{if .Active}}on{{end}}" href="{{$d.OutcomeHref .Key}}">{{.Label}}</a>{{end}}</div>
   </div>
+  </div>
+  {{end}}
 </header>
 
-{{if .Rows}}
-<div class="lib-layout"{{if and .Selected .SelectedAuto}} data-auto-url="{{labPath .Selected.Row.Lab}}"{{end}}>
-  <nav class="lib-rail" aria-label="Labs">
-    <div class="rail-overview"><span>Research map</span><span>Most recently active first</span></div>
+{{if .Count}}
+<div class="lib-layout"{{with .AutoURL}} data-auto-url="{{.}}"{{end}}>
+  <nav class="lib-rail" aria-label="Labs and their trials">
+    <div class="rail-overview"><span>Lab &rarr; trial</span><span>Most recently active first</span></div>
     <div class="rail-scroll">
+    {{if .Rail}}
     <div class="rail-groups">
-      <section class="rail-group" id="rg-labs">
-        <header class="rail-group-hd">labs <span class="n">{{.Count}}</span></header>
+      {{range .Rail}}
+      <section class="rail-group" id="rg-lab-{{.Lab.Lab}}" aria-label="Lab {{.Lab.Lab}}">
         <div class="rail-items">
-          {{range .Rows}}
-          <a class="rail-item{{if and $sel (eq .Lab $sel.Row.Lab)}} selected{{end}}" id="ri-lab-{{.Lab}}" href="{{labPath .Lab}}" data-title="{{.Lab}}" data-context="Most recently active"{{if and $sel (eq .Lab $sel.Row.Lab)}} aria-current="page"{{end}}>
-            <span class="ri-title mono">{{.Lab}}</span>
-            <span class="ri-meta">{{.Trials}} trial{{if ne .Trials 1}}s{{end}}{{if .Pass}} &middot; <span class="t-ok">{{.Pass}} pass</span>{{end}}{{if .Fail}} &middot; <span class="t-danger">{{.Fail}} fail</span>{{end}}{{if .Partial}} &middot; {{.Partial}} partial{{end}}{{if .Inconclusive}} &middot; {{.Inconclusive}} inconclusive{{end}} &middot; {{agoTime .Last}}</span>
+          <a class="rail-item{{if eq .Lab.Lab $lab}} selected{{end}}" id="ri-lab-{{.Lab.Lab}}" href="{{$d.LabHref .Lab.Lab}}" data-title="{{.Lab.Lab}}" data-context="{{.Lab.Lab}}"{{if eq .Lab.Lab $lab}} aria-current="page"{{end}}>
+            <span class="ri-title mono">{{.Lab.Lab}}</span>
+            <span class="ri-meta">{{.Lab.Trials}} trial{{if ne .Lab.Trials 1}}s{{end}}{{if .Lab.Pass}} &middot; <span class="t-ok">{{.Lab.Pass}} pass</span>{{end}}{{if .Lab.Fail}} &middot; <span class="t-danger">{{.Lab.Fail}} fail</span>{{end}}{{if .Lab.Partial}} &middot; {{.Lab.Partial}} partial{{end}}{{if .Lab.Inconclusive}} &middot; {{.Lab.Inconclusive}} inconclusive{{end}} &middot; {{agoTime .Lab.Last}}</span>
+          </a>
+          {{with .Trials}}<div class="rail-items" style="margin-left:14px">
+          {{range .}}
+          <a class="rail-item{{if eq .ID $trial}} selected{{end}}" id="ri-{{.ID}}" href="{{$d.TrialHref .ID}}" data-title="{{shownTitle .Title}}" data-context="{{.Lab}}"{{if eq .ID $trial}} aria-current="page"{{end}}>
+            <span class="ri-title">{{if .Favorite}}<span class="ri-star" title="Starred">{{icon "star"}}</span>{{end}}{{shownTitle .Title}}</span>
+            <span class="ri-meta">{{if .Outcome}}<span class="t-{{outcomeTone .Outcome}}">{{.Outcome}}</span> &middot; {{end}}{{if .Project}}{{.Project}}{{else}}global{{end}}{{if .Metrics}} &middot; {{.Metrics}} metric{{if ne .Metrics 1}}s{{end}}{{end}} &middot; {{agoTime .Created}}{{with .Account}} <span class="kind faint" data-account="{{.}}" title="Written by a restricted local account (peer_auth.restricted)">written by account {{.}}</span>{{end}}</span>
           </a>
           {{end}}
+          </div>{{end}}
+          {{if .More}}<p class="rail-none">{{.More}} older trial{{if ne .More 1}}s{{end}} in the lab itself</p>{{end}}
         </div>
       </section>
+      {{end}}
     </div>
+    {{else}}
+    <div class="rail-none">No trials match this filter.</div>
+    {{end}}
     </div><!-- .rail-scroll -->
   </nav>
-  <section class="lib-reader" id="lib-reader" data-base="/console/labs" aria-live="polite" aria-label="Lab">
-    {{if .Selected}}{{template "lab-reader" .Selected}}{{else}}
-    <div class="reader-empty dotgrid"><span class="empty-ico">{{icon "flask-conical"}}</span><div>Select a lab to inspect its trials here.</div></div>
+  <section class="lib-reader" id="lib-reader" data-base="/console/trials" aria-live="polite" aria-label="Labs">
+    {{if .Trial}}{{template "trial-reader" .Trial}}{{else if .Selected}}{{template "lab-reader" .Selected}}{{else}}
+    <div class="reader-empty dotgrid"><span class="empty-ico">{{icon "flask-conical"}}</span><div>Select a lab or a trial to read it here.</div></div>
     {{end}}
   </section>
 </div>
@@ -60,7 +86,6 @@
       {{if .Row.Sessions}}<span class="fact">{{.Row.Sessions}} session{{if ne .Row.Sessions 1}}s{{end}}</span>{{end}}
       <span class="fact">first {{agoTime .Row.First}}</span>
       <span class="fact">last {{agoTime .Row.Last}}</span>
-      <span class="fact"><a href="/console/trials?lab={{.Row.Lab}}">{{icon "test-tube"}} open in Trials</a></span>
     </div>
     <div class="reader-facts outcome-tally">
       {{if .Row.Pass}}<span class="badge ok">{{.Row.Pass}} pass</span>{{end}}
@@ -78,8 +103,63 @@
       <li><a href="/console/trials/{{.ID}}">{{shownTitle .Title}}</a> {{if .Outcome}}<span class="badge {{outcomeTone .Outcome}}">{{.Outcome}}</span>{{end}} <span class="muted">{{agoTime .Created}}</span>{{with .Account}} <span class="kind faint" data-account="{{.}}" title="Written by a restricted local account (peer_auth.restricted)">written by account {{.}}</span>{{end}}</li>
       {{end}}
     </ul>
-    {{if .More}}<div class="peek-note">{{.More}} older trial{{if ne .More 1}}s{{end}} not shown: <a href="/console/trials?lab={{.Row.Lab}}">open in Trials</a>.</div>{{end}}
+    {{if .More}}<div class="peek-note">{{.More}} older trial{{if ne .More 1}}s{{end}} not shown: an outcome filter reaches further back.</div>{{end}}
   </section>
+  {{end}}
+</article>
+{{end}}
+
+{{define "trial-reader"}}
+<article class="reader-sheet">
+  <header class="reader-head">
+    <div class="reader-eyebrow">
+      <span class="mono-id">{{shortID .ID}}</span>{{copyBtn .ID}}
+      {{if .Outcome}}<span class="badge {{outcomeTone .Outcome}}">{{.Outcome}}</span>{{end}}
+      <a class="kind" href="{{labPath .Lab}}" data-seam-query>lab:{{.Lab}}</a>{{with .Account}} <span class="kind faint" data-account="{{.}}" title="Written by a restricted local account (peer_auth.restricted)">written by account {{.}}</span>{{end}}
+      {{if .Project}}<a class="chip-parent" href="/console/projects/{{.Project}}">{{icon "git-branch"}}{{.Project}}</a>{{else}}<span class="chip-parent">{{icon "git-branch"}}global</span>{{end}}
+    </div>
+    <h2 class="reader-title">{{shownTitle .Title}}{{copyBtn .Title}}
+      <form class="star-form" method="post" action="/console/favorites/trial/{{.ID}}">
+        <input type="hidden" name="favorite" value="{{if .Favorite}}0{{else}}1{{end}}">
+        <input type="hidden" name="next" value="/console/trials/{{.ID}}">
+        <button class="star{{if .Favorite}} on{{end}}" type="submit" aria-pressed="{{if .Favorite}}true{{else}}false{{end}}" title="{{if .Favorite}}Unstar{{else}}Star{{end}} this trial">{{icon "star"}}</button>
+      </form>
+    </h2>
+    <div class="reader-facts">
+      <span class="fact">recorded {{agoTime .Created}}</span>
+      {{if .SessionID}}<span class="fact">by <a href="/console/sessions/{{.SessionID}}">{{if .SessionName}}<span class="mono">{{.SessionName}}</span>{{else}}session {{shortID .SessionID}}{{end}}</a></span>{{end}}
+    </div>
+  </header>
+  {{if .Changes}}
+  <section class="trial-section">
+    <h3>What changed</h3>
+    <div class="prose doc">{{.Changes}}</div>
+  </section>
+  {{end}}
+  {{if or .Expected .Actual}}
+  <section class="trial-section">
+    <div class="trial-cmp">
+      <div class="trial-cell">
+        <h3>Expected</h3>
+        {{if .Expected}}<div class="prose doc">{{.Expected}}</div>{{else}}<div class="peek-note">Not recorded</div>{{end}}
+      </div>
+      <div class="trial-cell {{outcomeTone .Outcome}}">
+        <h3>Actual</h3>
+        {{if .Actual}}<div class="prose doc">{{.Actual}}</div>{{else}}<div class="peek-note">Not recorded</div>{{end}}
+      </div>
+    </div>
+  </section>
+  {{end}}
+  {{if .Metrics}}
+  <section class="trial-section">
+    <h3>Metrics <span class="count">{{len .Metrics}}</span></h3>
+    <dl class="peek-kv">
+      {{range .Metrics}}<dt class="mono">{{.Key}}</dt><dd class="mono">{{.Value}}</dd>{{end}}
+    </dl>
+  </section>
+  {{end}}
+  {{if not (or .Changes .Expected .Actual .Metrics)}}
+  <div class="peek-note">Only the title and outcome were recorded for this trial.</div>
   {{end}}
 </article>
 {{end}}

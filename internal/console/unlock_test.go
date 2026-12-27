@@ -382,7 +382,7 @@ func TestLockedConsole_CrawlLocked(t *testing.T) {
 
 	// The nav offers the access screens while a project is locked.
 	require.Contains(t, page, `href="/console/access" data-key="a"`)
-	require.Contains(t, page, `href="/console/approvers" data-key="k"`)
+	require.Regexp(t, `href="/console/settings\?s=approvers" data-jump="[^"]*" data-hint="[^"]*" data-key="k"`, page)
 }
 
 func TestLockedConsole_UnlockedBrowserReads(t *testing.T) {
@@ -936,7 +936,7 @@ func TestConsoleOff_LockedSurfacesAbsent(t *testing.T) {
 	for _, target := range []string{"/console/projects", "/console/settings", "/console/projects?format=json", "/console/memories?format=json"} {
 		without := page(target, "")
 		require.Equal(t, without, page(target, cookie), "%s: an unlock cookie and its proof change nothing with nothing locked", target)
-		for _, s := range []string{"Access requests", `href="/console/approvers"`, "project-locked", `"locked"`, "/console/unlock",
+		for _, s := range []string{"Access requests", "s=approvers", "project-locked", "data-unlock", "/console/unlock",
 			"browserkey.js", "data-browser-proof"} {
 			require.NotContains(t, without, s, target)
 		}

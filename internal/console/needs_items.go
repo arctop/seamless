@@ -175,7 +175,7 @@ func needScreen(it needs.Item) string {
 	case needs.Conversation:
 		return boardConversationsPath + id
 	case needs.Device:
-		return devicesScreen.Href
+		return devicesPath
 	case needs.Mishaps:
 		return mishapsPath
 	case needs.Proposals:

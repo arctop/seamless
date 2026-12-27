@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
+	"strings"
 	"testing"
 	"time"
 
@@ -35,6 +37,45 @@ func contextFlowByKind(t *testing.T, flows []contextFlow, kind string) contextFl
 	}
 	t.Fatalf("no %q flow in %#v", kind, flows)
 	return contextFlow{}
+}
+
+// contextLocation is where a browser's visit to a Context address goes.
+func contextLocation(t *testing.T, mux *http.ServeMux, path string) string {
+	t.Helper()
+	rr := getPeek(t, mux, path)
+	require.Equal(t, http.StatusFound, rr.Code, path)
+	return rr.Header().Get("Location")
+}
+
+// contextList is Privacy's list of what crosses projects.
+func contextList(t *testing.T, mux *http.ServeMux) string {
+	t.Helper()
+	page := getHTMLBody(t, mux, "/console/settings?s=privacy")
+	from := strings.Index(page, `id="pv-crossings"`)
+	require.Positive(t, from)
+	to := strings.Index(page[from:], `aria-labelledby="pv-fences-h"`)
+	require.Positive(t, to)
+	return page[from : from+to]
+}
+
+// contextNames is the names its rows lead with, in order.
+func contextNames(list string) []string {
+	var out []string
+	for _, m := range regexp.MustCompile(`<p class="kit-title"><a href="[^"]*">([^<]*)</a>`).FindAllStringSubmatch(list, -1) {
+		out = append(out, m[1])
+	}
+	return out
+}
+
+// With no edge at all the list is one quiet line, and no project is named.
+func TestContextExceptions_NoneIsOneLine(t *testing.T) {
+	db, mux := newConsole(t)
+	_, err := store.EnsureProject(context.Background(), db, "example-ops", "example-ops")
+	require.NoError(t, err)
+	list := contextList(t, mux)
+	require.Empty(t, contextNames(list))
+	require.Contains(t, list, "Nothing does: no parent, family, standing flow or split.")
+	require.Contains(t, list, "1 project gets 0 global memories and nothing of another project.")
 }
 
 func TestContext_AllScopesShowsEffectiveBriefingTopology(t *testing.T) {
@@ -86,13 +127,17 @@ func TestContext_AllScopesShowsEffectiveBriefingTopology(t *testing.T) {
 	require.Contains(t, family.Detail, "acme-web")
 	require.Contains(t, family.Detail, "sibling memories are off")
 
-	body := getHTMLBody(t, mux, "/console/context")
-	require.Contains(t, body, ">Context</h1>")
-	require.Contains(t, body, "Global memory")
-	require.Contains(t, body, "Briefing families")
-	require.Contains(t, body, `/console/settings?s=briefing`)
-	require.NotContains(t, body, "context-must-not-render-this-task")
-	require.NotContains(t, body, "old-relations-tree")
+	// The page for every project is Privacy's list of exceptions: the edges
+	// the owner made, and a line for the projects with none.
+	require.Equal(t, "/console/settings?s=privacy#pv-crossings", contextLocation(t, mux, "/console/context"))
+	list := contextList(t, mux)
+	require.Equal(t, []string{"acme-ios", "clients"}, contextNames(list))
+	require.Contains(t, list, "Reads its parent acme: 1 memory.")
+	require.Contains(t, list, "A family: acme-ios and acme-web share recent findings.")
+	require.Contains(t, list, "1 project gets 1 global memory and nothing of another project.")
+	require.Contains(t, list, `/console/settings?s=briefing`)
+	require.NotContains(t, list, "context-must-not-render-this-task")
+	require.NotContains(t, list, "old-relations-tree")
 }
 
 func TestContext_FocusedScopeAndDisabledChannels(t *testing.T) {
@@ -127,10 +172,19 @@ func TestContext_FocusedScopeAndDisabledChannels(t *testing.T) {
 	require.False(t, contextFlowByKind(t, data.Projects[0].Incoming, "family").Enabled)
 	require.Contains(t, data.Families[0].Warnings, "Both sibling channels are disabled in briefing settings.")
 
-	body := getHTMLBody(t, mux, "/console/context?scope=project&project=ios")
+	require.Equal(t, "/console/projects/ios?tab=context", contextLocation(t, mux, "/console/context?scope=project&project=ios"))
+	body := getHTMLBody(t, mux, "/console/projects/ios?tab=context")
 	require.Contains(t, body, "What ios receives and shares")
 	require.Contains(t, body, "Parent-memory inheritance is disabled")
 	require.Contains(t, body, "both sibling briefing channels are off")
+
+	// Switched off by the briefing settings: the list says so, and the family
+	// that shares nothing is a warning first.
+	list := contextList(t, mux)
+	require.Equal(t, []string{"mobile", "ios", "mobile"}, contextNames(list))
+	require.Contains(t, list, "Both sibling channels are disabled in briefing settings.")
+	require.Contains(t, list, "Has the parent shared, and parent memories are switched off in Settings, Briefing.")
+	require.Equal(t, 1, strings.Count(list, "data-warn"))
 }
 
 func TestContext_SplitLineageUsesMoveHistory(t *testing.T) {
@@ -174,13 +228,18 @@ func TestContext_SplitLineageUsesMoveHistory(t *testing.T) {
 	require.Equal(t, "vanished", data.Lineages[0].Destinations[3].Scope.Slug)
 	require.Empty(t, data.Lineages[0].Destinations[3].Scope.FocusHref,
 		"historical destinations absent from the current topology must not produce dead links")
-	require.Contains(t, getHTMLBody(t, mux, "/console/context"), "scope no longer known")
-	require.Contains(t, getHTMLBody(t, mux, "/console/context"), "shared pool")
+	list := contextList(t, mux)
+	require.Equal(t, []string{"old-app", "old-app"}, contextNames(list))
+	require.Contains(t, list, "It was split into vanished, which is no longer known here.")
+	require.Contains(t, list, "Retired and split: 5 memories moved to global, backend, ios and vanished.")
+	split := getHTMLBody(t, mux, "/console/projects/old-app?tab=context")
+	require.Contains(t, split, "scope no longer known")
+	require.Contains(t, split, "shared pool")
 
 	// Focusing a destination keeps the historical edge that reaches it.
 	getJSON(t, mux, "/console/context?format=json&scope=project&project=ios", &data)
 	require.Len(t, data.Lineages, 1)
-	require.Contains(t, getHTMLBody(t, mux, "/console/context?scope=project&project=ios"), "Split lineage")
+	require.Contains(t, getHTMLBody(t, mux, "/console/projects/ios?tab=context"), "Split lineage")
 }
 
 func TestContext_SplitLineagePagesTheFullMoveHistory(t *testing.T) {

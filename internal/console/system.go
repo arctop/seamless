@@ -1,7 +1,7 @@
 package console
 
-// The System screen: every part of the daemon, each with the state and the
-// numbers this server knows about it. The page is the list of parts
+// The System section of Settings: every part of the daemon, each with the
+// state and the numbers this server knows about it. The page is the list of parts
 // (templates/system.html), whole without a script. The owner may turn on the
 // 3D view, which draws the same parts as structures on one deck
 // (static/orrery.js); until then a browser asks for none of it. The server owns
@@ -522,9 +522,9 @@ func (s *Service) systemData(ctx context.Context, now time.Time) systemData {
 		Hero:  systemStat{Value: "Off", Label: "peer_auth is not configured"},
 		Talks: []string{"approvals"},
 		Facts: []systemFact{{"Setting", "peer_auth.enabled: false"}},
-		TurnOn: &systemHow{Text: "Run the daemon as its own account and turn peer_auth on. The Privacy screen shows what changes.",
+		TurnOn: &systemHow{Text: "Run the daemon as its own account and turn peer_auth on. Settings, Privacy shows what changes.",
 			Code: "peer_auth:\n  enabled: true\n  owner: <your account>\n  socket:\n    path: /opt/seamless/run/seamlessd.sock"},
-		Href: "/console/privacy", HrefLabel: "Open Privacy",
+		Href: "/console/settings?s=privacy", HrefLabel: "Open Privacy",
 	}
 	if dep.PeerAuth {
 		socket.State, socket.TurnOn = partIdle, nil
@@ -872,7 +872,7 @@ func (s *Service) approvalsPart(ctx context.Context, now time.Time) systemPart {
 		Facts: []systemFact{{"Setting", "peer_auth: off"}},
 		TurnOn: &systemHow{Text: "Locks need the daemon in its own account (peer_auth). Then lock a project from its page, or force lock it in the config file.",
 			Code: "peer_auth:\n  force_locked: [example-finance]"},
-		Href: "/console/privacy", HrefLabel: "Open Privacy",
+		Href: "/console/settings?s=" + lockedSection, HrefLabel: "Open Locked projects",
 	}
 	if s.cfg.Approvals == nil && !s.grantsOn(ctx) {
 		return p

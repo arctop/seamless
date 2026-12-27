@@ -89,7 +89,7 @@ func TestGsRegistry_GardenerAtBasicAfterBackups(t *testing.T) {
 	require.Equal(t, "basic", row.Min)
 	require.Equal(t, sec.Blurb, row.Note)
 	require.Contains(t, levelAddsScreens(config.Features{}, levelBasic),
-		"Settings: Experience, Features, Your setup, Updates, Backups, and Gardener")
+		"Settings: Experience, Features, Your setup, Updates, Backups, Gardener, and Locked projects")
 }
 
 // At Basic the section opens in its place in the sub-nav, with no level

@@ -1,0 +1,59 @@
+/* Settings' frame: the list of sections beside every page that is one
+   (templates/settings_frame_shared.html), linked by the settings page and by
+   the sections that have a stylesheet of their own. */
+@layer tokens, legacy, kit, screen;
+@layer screen {
+
+/* A row reads icon, label and the section's state (settings_sections.go), with
+   a rule after the Basic sections; where the column narrows the state drops
+   under the label, and on a phone the rows are one scrolling line of pills. */
+.settings-page, .settings-body { min-width: 0; }
+.settings-layout { display: grid; grid-template-columns: 248px minmax(0, 1fr); align-items: start; gap: 22px; }
+.settings-subnav {
+  position: sticky; top: 14px; display: flex; flex-direction: column; gap: 3px; max-height: calc(100vh - 28px); padding: 6px; overflow-y: auto;
+  border: 1px solid var(--border); border-radius: var(--radius-lg);
+  background: color-mix(in oklab, var(--ink) 3%, var(--surface-solid)); box-shadow: inset 0 1px 0 var(--sheen);
+}
+.settings-subnav a[class], .settings-subnav a[data-section-page] {
+  display: grid; flex: none; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 4px 9px; min-width: 0; padding: 8px 10px; border-radius: var(--radius-md);
+  color: var(--ink-2); transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+.settings-subnav a:hover { background: color-mix(in oklab, var(--ink) 6%, transparent); color: var(--ink); text-decoration: none; }
+.settings-subnav a.active {
+  color: var(--ink);
+  background: linear-gradient(180deg, color-mix(in oklab, var(--brand) 20%, var(--surface-solid)), color-mix(in oklab, var(--brand) 10%, var(--surface-solid)));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--brand) 34%, transparent);
+}
+.settings-subnav-ico { display: inline-flex; flex: none; color: var(--muted); }
+.settings-subnav-ico .ico { width: 16px; height: 16px; }
+.settings-subnav a.active .settings-subnav-ico { color: var(--brand); }
+.settings-subnav-label { min-width: 0; font-size: var(--text-sm); font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.settings-subnav-state { justify-self: end; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.settings-subnav-rule { display: block; flex: none; height: 1px; margin: 5px 10px; background: var(--border); }
+.settings-subnav-more { margin: 4px 0 0; padding: 8px 10px 6px; border-top: 1px solid var(--border); color: var(--muted); font-size: var(--text-xs); line-height: 1.5; }
+.settings-subnav-more a { display: inline; }
+/* A section that was a screen keeps its bar, whose title stands under Settings'. */
+.settings-body .mv2-bar h2 { display: inline-flex; align-items: center; gap: 9px; margin: 0; font-family: var(--font-serif); font-size: var(--text-xl); font-weight: 560; letter-spacing: -0.015em; line-height: 1.15; }
+.settings-body .mv2-bar h2 .ico { width: 18px; height: 18px; color: var(--brand); }
+@media (max-width: 1100px) {
+  .settings-layout { grid-template-columns: 200px minmax(0, 1fr); gap: 16px; }
+  .settings-subnav a[class], .settings-subnav a[data-section-page] { grid-template-columns: 16px minmax(0, 1fr); }
+  .settings-subnav-state { grid-column: 2; justify-self: start; }
+  .settings-subnav a[data-section-page] .settings-subnav-state { display: none; }
+}
+@media (max-width: 720px) {
+  .settings-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .settings-subnav {
+    position: static; flex-direction: row; gap: 6px; padding: 0 0 4px; overflow-x: auto;
+    border: 0; background: none; box-shadow: none; scrollbar-width: none;
+  }
+  .settings-subnav::-webkit-scrollbar, .settings-subnav-rule, .settings-subnav-more { display: none; }
+  .settings-subnav a[class], .settings-subnav a[data-section-page] {
+    display: flex; gap: 6px; padding: 5px 6px 5px 11px; border: 1px solid var(--border);
+    border-radius: var(--radius-pill); background: color-mix(in oklab, var(--ink) 4%, var(--surface-solid));
+  }
+  .settings-subnav a[data-section-page] { padding-right: 11px; }
+  .settings-subnav-label { font-size: var(--text-xs); white-space: nowrap; overflow-wrap: normal; }
+}
+
+}
