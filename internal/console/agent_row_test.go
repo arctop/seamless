@@ -238,3 +238,23 @@ func TestSessionPage_SaysWhatReachedItAndWhatItLeftBehind(t *testing.T) {
 	require.Contains(t, page, "<strong>let 1 claim lapse</strong>")
 	require.Contains(t, page[strings.Index(page, `id="session-wrong"`):], `id="left-`+task.ID+`"`)
 }
+
+// The second line joins what there is of it, with one dot between two parts
+// and none before the first.
+func TestAgentRow_TheSecondLineJoinsItsParts(t *testing.T) {
+	svc, err := New(Config{APIKey: testKey})
+	require.NoError(t, err)
+	today := &nowContribVM{Closed: 2}
+	for want, r := range map[string]agentRow{
+		"holds no claim":                                                      {},
+		"holds no claim &middot; read the logs":                               {Line: "read the logs"},
+		"holds no claim &middot; today 2 tasks closed":                        {Today: today},
+		"holds no claim &middot; read the logs &middot; today 2 tasks closed": {Line: "read the logs", Today: today},
+		"today 2 tasks closed":                                                {Today: today, Claims: []nowClaimVM{{ID: "01T", Title: "A task"}}},
+	} {
+		r.ID, r.Name, r.State = "01S", "cc/7c31a9e2", store.SessionStateLive
+		var b strings.Builder
+		require.NoError(t, svc.pages["now"].ExecuteTemplate(&b, "agent-row", r))
+		require.Contains(t, b.String(), `<span class="kit-sub">`+want+`</span>`)
+	}
+}
