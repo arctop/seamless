@@ -919,7 +919,8 @@ type taskListRow struct {
 	// Href opens the task with the list's state, which its page places it
 	// in. Next is where the row's action returns: the list, at the row,
 	// wherever its new group puts it (a gate's answer returns to the list
-	// with no row named: Work). PlanHref is its plan's line on Plans.
+	// with no row named: Work). PlanHref is its plan: its line on Plans,
+	// or its page.
 	Href, Next, PlanHref string
 	// Suggest is the Gardener's waiting suggestion about the task
 	// (suggest.go), nil for none: a quiet mark on the row, decided on the
@@ -1207,8 +1208,11 @@ func (s *Service) buildTaskList(ctx context.Context, data *tasksData, q taskQuer
 			out.Tone = "warn"
 		}
 		if r.Plan != "" {
-			// The step's plan, on the Plans lens at its line.
-			out.PlanHref = planLineHref(r.Project, r.Plan)
+			// The step's plan, on the Plans lens at its line. A closed step's
+			// may have shipped, and then has none: its own page is always there.
+			if out.PlanHref = planLineHref(r.Project, r.Plan); core.TaskStatus(r.Status).Closed() {
+				out.PlanHref = planHref(r.Project, r.Plan)
+			}
 		}
 		return out
 	}

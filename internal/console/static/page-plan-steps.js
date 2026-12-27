@@ -194,4 +194,18 @@ SeamConsole.page('page-plan-steps.js', function (main, life) {
     box.removeAttribute('data-loaded');
     fill(box);
   });
+
+  // An empty answer to a gate asks once more, as on Home (inbox.js): the
+  // button's data-confirm stands exactly while its field is empty.
+  function syncAnswers() {
+    main.querySelectorAll('button[data-empty-confirm]').forEach(function (btn) {
+      var field = btn.form && btn.form.elements.note;
+      if (!field || btn.hasAttribute('data-armed')) return;
+      if (field.value.trim()) btn.removeAttribute('data-confirm');
+      else btn.setAttribute('data-confirm', btn.getAttribute('data-empty-confirm'));
+    });
+  }
+  life.on(document, 'input', syncAnswers);
+  life.on(document, 'seam:content-updated', syncAnswers);
+  syncAnswers();
 });

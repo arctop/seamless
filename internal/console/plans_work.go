@@ -52,7 +52,10 @@ type workWait struct {
 	// Mark is the row\'s state mark, in the task rows\' vocabulary.
 	Mark       string
 	Title, Sub string
-	// Question is what the agent asks, in the agent's words.
+	// What is what must happen before a gate is cleared, in the agent's
+	// words, and Question what the agent asks, "" for none. An answer is
+	// given on the row only because the row says both.
+	What      string
 	Question  string
 	Since     time.Time
 	Blocking  bool
@@ -89,6 +92,10 @@ var workInPlace = map[string]bool{
 var workKinds = map[string]bool{
 	needs.Gates: true, needs.Proposed: true, needs.Plans: true, needs.Lapsed: true, needs.Unclaimed: true,
 }
+
+// workNoProject is the kinds that belong to no project, whose empty project
+// is therefore not the global scope.
+var workNoProject = map[string]bool{needs.Locks: true, needs.Device: true}
 
 // workLenses is the three lenses under a scope: project is the scope's
 // ?project= value, "" for every project.
@@ -131,7 +138,9 @@ func (s *Service) workWaits(r *http.Request, project string, scoped bool, ret st
 		if _, drawn := homeKinds[it.Kind]; !drawn || skip[it.Kind] {
 			continue
 		}
-		if scoped && it.Project != project {
+		// An item of no project is not one of the global scope: a lock's
+		// declaration and a device's pairing are Home's alone.
+		if scoped && (it.Project != project || workNoProject[it.Kind]) {
 			continue
 		}
 		if !scoped && !workKinds[it.Kind] {
@@ -158,6 +167,7 @@ func (s *Service) workWaits(r *http.Request, project string, scoped bool, ret st
 		default:
 			w.Mark = "gate"
 		}
+		w.What = it.Value("what")
 		if it.Question != nil {
 			w.Question = it.Question.Value
 		}
@@ -202,9 +212,9 @@ func (s *Service) workFrameFor(r *http.Request, lens, project, slug string, ret 
 	return f
 }
 
-// planLineHref is a plan on the Plans lens, at its line: the board with the
-// plan's project as its scope, which opens the line the address names
-// (page-plan-steps.js).
+// planLineHref is an open plan on the Plans lens, at its line: the board with
+// the plan's project as its scope, which opens the line the address names
+// (page-plan-steps.js). A plan whose every step closed has no line there.
 func planLineHref(project, slug string) string {
 	return "/console/plans?project=" + url.QueryEscape(planProjectParam(project)) + "#" + planAnchor(project, slug)
 }

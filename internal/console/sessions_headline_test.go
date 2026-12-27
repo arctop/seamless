@@ -549,3 +549,33 @@ func TestSnSessionDetail_OneMain(t *testing.T) {
 	require.Equal(t, http.StatusOK, code)
 	require.Zero(t, strings.Count(peek, "<main"))
 }
+
+// A title and a row's line show no secret and no hidden character: they are
+// what the session's own page says of the same words, redacted before the cut.
+func TestSessionHeadlines_ShowNoSecretAndNoHiddenCharacter(t *testing.T) {
+	db, mux := newConsole(t)
+	rec := events.NewRecorder(db)
+	token := "ghp_" + strings.Repeat("a1B2", 9)
+	asker := snSession(t, db, "cc/7c31a9f1", "example-ops", core.SessionActive, "", time.Minute)
+	snPrompt(t, rec, asker, "push with "+token+" to\u200b the\u202e mirror")
+	found := snSession(t, db, "cc/7c31a9f2", "example-ops", core.SessionCompleted, "The key was "+token+" all along.", 2*time.Minute)
+	line := snSession(t, db, "cc/7c31a9f3", "example-ops", core.SessionCompleted, "Used "+token+" once.", 3*time.Minute)
+	snPrompt(t, rec, line, strings.Repeat("word ", 40)+token+" "+strings.Repeat("and more ", 400))
+	_, page := snGet(t, mux, "/console/sessions")
+	require.NotContains(t, page, token, "no row and no line")
+	for _, sess := range []core.Session{asker, found} {
+		_, page := snGet(t, mux, "/console/sessions/"+sess.ID)
+		require.NotContains(t, ppBlock(t, page, "<title>", "</title>"), token)
+		require.NotContains(t, ppBlock(t, page, "<h1", "</h1>"), token)
+	}
+	heads := map[string]string{}
+	var list sessionsData
+	getJSON(t, mux, "/console/sessions?format=json", &list)
+	for _, r := range list.Sessions {
+		heads[r.ID] = r.Headline
+		require.NotContains(t, r.Headline, token)
+	}
+	require.Equal(t, "push with [redacted secret] to[U+200B] the[U+202E] mirror", heads[asker.ID])
+	require.Equal(t, "The key was [redacted secret] all along.", heads[found.ID])
+	require.NotContains(t, shownWords(strings.Repeat("x ", 505)+token+" end"), "ghp_", "nor a piece of one at the end of what is read")
+}

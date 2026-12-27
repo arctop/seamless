@@ -23,6 +23,7 @@ import (
 	"github.com/arctop/seamless/internal/diary"
 	"github.com/arctop/seamless/internal/features"
 	"github.com/arctop/seamless/internal/markdown"
+	"github.com/arctop/seamless/internal/screening"
 	"github.com/arctop/seamless/internal/store"
 )
 
@@ -104,7 +105,7 @@ func (r agentRow) Says() *agentSaid {
 		return nil
 	}
 	said := *r.Said
-	said.Same = r.From == headlineTask && said.Act.TargetHref == "/console/tasks/"+r.Claims[0].ID
+	said.Same = r.From == headlineTask && len(r.Claims) > 0 && said.Act.TargetHref == "/console/tasks/"+r.Claims[0].ID
 	return &said
 }
 
@@ -191,7 +192,7 @@ func (s *Service) agentRowsUnsaid(ctx context.Context, sessions []core.Session, 
 			r.Title = agentHandle(cmp.Or(r.Name, shortID(r.ID)))
 		}
 		if h.From != headlineFinding {
-			r.Line = snippet(markdown.PlainText(sess.Findings), agentLineMax)
+			r.Line = snippet(markdown.PlainText(shownWords(sess.Findings)), agentLineMax)
 		}
 		for _, t := range h.Held {
 			r.Claims = append(r.Claims, claimView(t, now))
@@ -419,12 +420,12 @@ func (s *Service) sessionHeadlines(ctx context.Context, sessions []core.Session,
 			s.logger.Warn("console: session headlines: first prompts", "error", err)
 		}
 		for _, id := range ids {
-			title(id, diary.FirstLine(prompts[id]), headlinePrompt)
+			title(id, headlineText(prompts[id]), headlinePrompt)
 		}
 	}
 	for _, sess := range sessions {
 		if out[sess.ID].Text == "" && diary.ExplicitFindings(sess.Findings) {
-			title(sess.ID, diary.FirstLine(sess.Findings), headlineFinding)
+			title(sess.ID, headlineText(sess.Findings), headlineFinding)
 		}
 	}
 	if ids := untitled(); len(ids) > 0 {
@@ -437,6 +438,28 @@ func (s *Service) sessionHeadlines(ctx context.Context, sessions []core.Session,
 		}
 	}
 	return out
+}
+
+// headlineText is a prompt or a finding as a title: its first line.
+func headlineText(text string) string { return diary.FirstLine(shownWords(text)) }
+
+// shownWordsMax is how much of a text a line of it is made from.
+const shownWordsMax = 1024
+
+// shownWords is the start of what an agent or its owner wrote, as a line of it
+// is shown: every secret redacted before the line is cut (one a cut went
+// through would no longer look like one) and every hidden character spelled
+// out, as the session's page shows the whole prompt (sessionAsked). A list
+// asks it of each of its rows, so it reads no more than a line can take, up to
+// the last whole word.
+func shownWords(text string) string {
+	if text = strings.TrimSpace(text); len(text) > shownWordsMax {
+		text = strings.ToValidUTF8(text[:shownWordsMax], "")
+		if at := strings.LastIndexAny(text, " \t\n"); at > 0 {
+			text = text[:at]
+		}
+	}
+	return screening.RevealHidden(screening.RedactSecrets(text))
 }
 
 // andMore is a task's title as a session's, with how many more of the n there

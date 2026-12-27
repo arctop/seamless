@@ -411,7 +411,6 @@ func (s *Service) nowWork(ctx context.Context, now time.Time, scope string) (now
 	// Claims held by a live session ride that agent's card; everything else in
 	// flight is a loose end.
 	namer := s.sessionNamer(ctx)
-	claims := map[string][]core.Task{}
 	var looseTasks []core.Task
 	for _, t := range inProg {
 		// A gate someone marked in progress is no agent's work in flight: it
@@ -420,10 +419,8 @@ func (s *Service) nowWork(ctx context.Context, now time.Time, scope string) (now
 			continue
 		}
 		data.InFlight++
-		holder, holderLive := liveByID[t.ClaimedBy]
-		if t.ClaimLive(now) && holderLive {
-			claims[holder.ID] = append(claims[holder.ID], t)
-			continue
+		if _, holderLive := liveByID[t.ClaimedBy]; t.ClaimLive(now) && holderLive {
+			continue // it rides its agent's card
 		}
 		looseTasks = append(looseTasks, t)
 	}
@@ -505,13 +502,11 @@ func (s *Service) nowWork(ctx context.Context, now time.Time, scope string) (now
 			vm.Name = shortID(sess.ID)
 		}
 		vm.Title, vm.from = cmp.Or(heads[sess.ID].Text, vm.Name), heads[sess.ID].From
-		for _, t := range claims[sess.ID] {
-			claim := nowClaimVM{ID: t.ID, Title: t.Title, Project: t.ProjectSlug, PlanSlug: t.PlanSlug, Gate: gateView(t)}
-			if t.LeaseExpiresAt != nil {
-				claim.LeaseExp = t.LeaseExpiresAt.UTC().Format(time.RFC3339)
-				claim.LeaseLeft = leaseLeft(*t.LeaseExpiresAt, now)
-			}
-			vm.Claims = append(vm.Claims, claim)
+		// What it holds, from the read its title is made of: every live claim
+		// of its own, in whatever project, so the row never names a task it
+		// does not list.
+		for _, t := range heads[sess.ID].Held {
+			vm.Claims = append(vm.Claims, claimView(t, now))
 		}
 		vm.Lapsed = lapsedBy[sess.ID]
 		for _, c := range vm.Claims {
