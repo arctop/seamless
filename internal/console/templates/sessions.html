@@ -5,7 +5,7 @@
 <header class="mv2-bar">
   <h1>{{icon "terminal"}}Sessions</h1>{{about "sessions"}}
   <span class="mv2-count" aria-label="{{.Total}} sessions, {{.Active}} live">
-    <strong>{{.Total}}</strong>recorded<small>{{.Active}} live{{if .Idle}} &middot; {{.Idle}} idle{{end}} &middot; {{if .Day}}{{.DayLabel}}{{else}}{{.WindowLabel}}{{end}} view</small>
+    <strong>{{.Total}}</strong>recorded<small>{{.Active}} {{term "live"}}{{if .Idle}} &middot; {{.Idle}} {{term "idle"}}{{end}} &middot; {{if .Day}}{{.DayLabel}}{{else}}{{.WindowLabel}}{{end}} view</small>
   </span>{{with .Project}}
   <span class="lib-active-filter" data-project-filter="{{.}}">{{icon "folder-tree"}}<span>Project <strong class="mono">{{.}}</strong></span><a href="/console/sessions?status={{$filter}}{{with $w}}&amp;w={{.}}{{end}}&amp;sort={{$sort}}&amp;q={{$query}}&amp;day={{$day}}&amp;retained={{$retained}}{{with $verdict}}&amp;verdict={{.}}{{end}}" data-seam-query>Clear</a></span>{{end}}
   <form class="search lib-query" method="get" action="/console/sessions" data-seam-query>
@@ -26,7 +26,8 @@
     <span class="mv2-sort-label">Status</span>
     <div class="seg" data-seam-query>
       <a class="{{if eq .Filter ""}}on{{end}}" href="/console/sessions?sort={{.Sort}}{{with $w}}&amp;w={{.}}{{end}}&amp;q={{.Query}}&amp;day={{.Day}}&amp;retained={{.Retained}}{{with $verdict}}&amp;verdict={{.}}{{end}}{{with $project}}&amp;project={{.}}{{end}}">All</a>
-      <a class="{{if eq .Filter "active"}}on{{end}}" href="/console/sessions?status=active{{with $w}}&amp;w={{.}}{{end}}&amp;sort={{.Sort}}&amp;q={{.Query}}&amp;day={{.Day}}&amp;retained={{.Retained}}{{with $verdict}}&amp;verdict={{.}}{{end}}{{with $project}}&amp;project={{.}}{{end}}">Active</a>
+      <a class="{{if eq .Filter "live"}}on{{end}}" href="/console/sessions?status=live{{with $w}}&amp;w={{.}}{{end}}&amp;sort={{.Sort}}&amp;q={{.Query}}&amp;day={{.Day}}&amp;retained={{.Retained}}{{with $verdict}}&amp;verdict={{.}}{{end}}{{with $project}}&amp;project={{.}}{{end}}">Live</a>
+      <a class="{{if eq .Filter "idle"}}on{{end}}" href="/console/sessions?status=idle{{with $w}}&amp;w={{.}}{{end}}&amp;sort={{.Sort}}&amp;q={{.Query}}&amp;day={{.Day}}&amp;retained={{.Retained}}{{with $verdict}}&amp;verdict={{.}}{{end}}{{with $project}}&amp;project={{.}}{{end}}">Idle</a>
       <a class="{{if eq .Filter "completed"}}on{{end}}" href="/console/sessions?status=completed{{with $w}}&amp;w={{.}}{{end}}&amp;sort={{.Sort}}&amp;q={{.Query}}&amp;day={{.Day}}&amp;retained={{.Retained}}{{with $verdict}}&amp;verdict={{.}}{{end}}{{with $project}}&amp;project={{.}}{{end}}">Completed</a>
       <a class="{{if eq .Filter "expired"}}on{{end}}" href="/console/sessions?status=expired{{with $w}}&amp;w={{.}}{{end}}&amp;sort={{.Sort}}&amp;q={{.Query}}&amp;day={{.Day}}&amp;retained={{.Retained}}{{with $verdict}}&amp;verdict={{.}}{{end}}{{with $project}}&amp;project={{.}}{{end}}">Expired</a>
     </div>
@@ -91,81 +92,16 @@
     <div class="ops-stage-title">
       <strong>{{if .Capped}}Newest {{len .Sessions}} of {{.Matched}} runs{{else}}{{len .Sessions}} run{{if ne (len .Sessions) 1}}s{{end}}{{end}} {{if .Day}}on {{.DayLabel}}{{else}}in this view{{end}}</strong>{{with .DiaryHref}}<a class="dy-open-chip" href="{{.}}" title="This day's page in the Diary">{{icon "book-open"}}Open in Diary</a>{{end}}
     </div>
-    <div class="ops-stage-meta"><span class="status-key live"><span class="live-dot"></span>{{.Active}} live</span>{{if .Idle}}<span class="status-key idle">{{.Idle}} idle</span>{{end}}<span class="status-key done">{{.Completed}} completed</span><span class="status-key expired">{{.Expired}} expired</span></div>
   </header>
-<div class="ops-list">
-{{if .Sessions}}
-
-{{if and (or (eq .Filter "") (eq .Filter "active")) (or .Active .Idle)}}
-<div class="sess-group state-active">
-  <h2><span class="sess-group-title"><span class="live-dot"></span> Active <span class="count">{{add .Active .Idle}}</span></span><span class="sess-group-note">{{.Active}} heartbeating{{if .Idle}} &middot; {{.Idle}} awaiting expiry{{end}}</span></h2>
-  <div class="sess-list">
-    {{range .Sessions}}{{if eq .Status "active"}}
-    <div id="{{.ID}}" class="sess-row row-link{{if not .Live}} idle{{end}}" data-href="/console/sessions/{{.ID}}" data-peek>
-      <div class="sess-main">
-        <span class="sess-state {{if .Live}}live{{else}}idle{{end}}" aria-hidden="true"></span>
-        <div class="sess-copy">
-          <div class="id-line"><a{{if .Headline}} class="sess-headline{{if eq .HeadlineFrom "prompt"}} is-prompt{{end}}"{{end}} href="/console/sessions/{{.ID}}" data-peek>{{.Heading}}</a>{{copyBtn .ID}}{{agentPill .Harness .Model}}{{if .Verdict}} <span class="badge {{.Tone}} flag-badge" data-verdict="{{.Verdict}}" title="Flagged {{.Verdict}}{{with .Reason}}: {{.}}{{end}}{{if .Kept}} &middot; transcript copy kept{{end}}">{{icon "flag"}}{{.Verdict}}</span>{{end}}{{with .Account}} <span class="kind faint" data-account="{{.}}" title="Written by a restricted local account (peer_auth.restricted)">written by account {{.}}</span>{{end}}{{if not (sameHost .Host $.HostName)}}<span class="kind faint" title="Ran on another machine">{{.Host}}</span>{{end}}{{if and .Source (ne .Source "startup")}}<span class="kind faint" title="How this session began">{{.Source}}</span>{{end}}{{if .Tokens}}<span class="kind faint" title="Real model tokens consumed this session, harvested from the transcript">{{compactNum .Tokens}} tok</span>{{end}}{{if not .Live}}<span class="kind faint" title="No activity within the idle window and no live claim; the reaper will mark it expired">idle</span>{{end}}</div>{{if .Headline}}
-          <div class="find sess-name"><span class="mono">{{.NameOrID}}</span> &middot; {{if eq .HeadlineFrom "task"}}has claimed this task{{else}}its first prompt{{end}}</div>{{end}}
-          {{if .Verdict}}{{with .Reason}}<div class="find flag-reason">{{icon "flag"}}{{.}}</div>{{end}}{{end}}{{if .Findings}}<div class="find">{{.Findings}}</div>{{else if not .Headline}}<div class="find faint">Work in progress: no findings yet</div>{{end}}
-        </div>
-      </div>
-      <span class="proj">{{if .Project}}<a href="/console/projects/{{.Project}}" data-peek>{{icon "folder-tree"}}{{.Project}}</a>{{else}}global{{end}}</span>
-      <span class="when">{{agoTime .Updated}}</span>
-    </div>
-    {{end}}{{end}}
-  </div>
-</div>
-{{end}}
-
-{{if or (eq .Filter "") (eq .Filter "completed")}}
-{{if .Completed}}
-<div class="sess-group state-completed">
-  <h2><span class="sess-group-title">Completed <span class="count">{{.Completed}}</span></span><span class="sess-group-note">Findings kept for future work</span></h2>
-  <div class="sess-list">
-    {{range .Sessions}}{{if eq .Status "completed"}}
-    <div id="{{.ID}}" class="sess-row row-link" data-href="/console/sessions/{{.ID}}" data-peek>
-      <div class="sess-main">
-        <span class="sess-state completed" aria-hidden="true"></span>
-        <div class="sess-copy">
-          <div class="id-line"><a{{if .Headline}} class="sess-headline{{if eq .HeadlineFrom "prompt"}} is-prompt{{end}}"{{end}} href="/console/sessions/{{.ID}}" data-peek>{{.Heading}}</a>{{copyBtn .ID}}{{agentPill .Harness .Model}}{{if .Verdict}} <span class="badge {{.Tone}} flag-badge" data-verdict="{{.Verdict}}" title="Flagged {{.Verdict}}{{with .Reason}}: {{.}}{{end}}{{if .Kept}} &middot; transcript copy kept{{end}}">{{icon "flag"}}{{.Verdict}}</span>{{end}}{{with .Account}} <span class="kind faint" data-account="{{.}}" title="Written by a restricted local account (peer_auth.restricted)">written by account {{.}}</span>{{end}}{{if not (sameHost .Host $.HostName)}}<span class="kind faint" title="Ran on another machine">{{.Host}}</span>{{end}}{{if and .Source (ne .Source "startup")}}<span class="kind faint" title="How this session began">{{.Source}}</span>{{end}}{{if .Tokens}}<span class="kind faint" title="Real model tokens consumed this session, harvested from the transcript">{{compactNum .Tokens}} tok</span>{{end}}</div>{{if .Headline}}
-          <div class="find sess-name"><span class="mono">{{.NameOrID}}</span> &middot; {{if eq .HeadlineFrom "task"}}has claimed this task{{else}}its first prompt{{end}}</div>{{end}}
-          {{if .Verdict}}{{with .Reason}}<div class="find flag-reason">{{icon "flag"}}{{.}}</div>{{end}}{{end}}<div class="find">{{if .Findings}}{{.Findings}}{{else}}No findings recorded{{end}}</div>
-        </div>
-      </div>
-      <span class="proj">{{if .Project}}<a href="/console/projects/{{.Project}}" data-peek>{{icon "folder-tree"}}{{.Project}}</a>{{else}}global{{end}}</span>
-      <span class="when">{{agoTime .Updated}}</span>
-    </div>
-    {{end}}{{end}}
-  </div>
-</div>
-{{end}}
-{{end}}
-
-{{if or (eq .Filter "") (eq .Filter "expired")}}
-{{if .Expired}}
-<div class="sess-group state-expired">
-  <h2><span class="sess-group-title">Expired <span class="count">{{.Expired}}</span></span><span class="sess-group-note">Reaped after going quiet</span></h2>
-  <div class="sess-list">
-    {{range .Sessions}}{{if eq .Status "expired"}}
-    <div id="{{.ID}}" class="sess-row row-link expired" data-href="/console/sessions/{{.ID}}" data-peek>
-      <div class="sess-main">
-        <span class="sess-state expired" aria-hidden="true"></span>
-        <div class="sess-copy">
-          <div class="id-line"><a{{if .Headline}} class="sess-headline{{if eq .HeadlineFrom "prompt"}} is-prompt{{end}}"{{end}} href="/console/sessions/{{.ID}}" data-peek>{{.Heading}}</a>{{copyBtn .ID}}{{agentPill .Harness .Model}}{{if .Verdict}} <span class="badge {{.Tone}} flag-badge" data-verdict="{{.Verdict}}" title="Flagged {{.Verdict}}{{with .Reason}}: {{.}}{{end}}{{if .Kept}} &middot; transcript copy kept{{end}}">{{icon "flag"}}{{.Verdict}}</span>{{end}}{{with .Account}} <span class="kind faint" data-account="{{.}}" title="Written by a restricted local account (peer_auth.restricted)">written by account {{.}}</span>{{end}}{{if not (sameHost .Host $.HostName)}}<span class="kind faint" title="Ran on another machine">{{.Host}}</span>{{end}}{{if and .Source (ne .Source "startup")}}<span class="kind faint" title="How this session began">{{.Source}}</span>{{end}}{{if .Tokens}}<span class="kind faint" title="Real model tokens consumed this session, harvested from the transcript">{{compactNum .Tokens}} tok</span>{{end}}<span class="kind faint" title="Reaped after going idle without a graceful session_end">reaped</span></div>{{if .Headline}}
-          <div class="find sess-name"><span class="mono">{{.NameOrID}}</span> &middot; {{if eq .HeadlineFrom "task"}}has claimed this task{{else}}its first prompt{{end}}</div>{{end}}
-          {{if .Verdict}}{{with .Reason}}<div class="find flag-reason">{{icon "flag"}}{{.}}</div>{{end}}{{end}}<div class="find">{{if .Findings}}{{.Findings}}{{else}}No findings recorded{{end}}</div>
-        </div>
-      </div>
-      <span class="proj">{{if .Project}}<a href="/console/projects/{{.Project}}" data-peek>{{icon "folder-tree"}}{{.Project}}</a>{{else}}global{{end}}</span>
-      <span class="when">{{agoTime .Updated}}</span>
-    </div>
-    {{end}}{{end}}
-  </div>
-</div>
-{{end}}
-{{end}}
-
+<div class="kit-sec is-list" data-rows>
+{{/* One group a state, and one row an agent (agent_shared.html): a session
+     still open but not live has the word idle, and is counted apart from the
+     live ones. A head counts every session the filters keep. */}}
+{{range .Groups}}
+<section class="kit-group" data-group="{{.State}}">
+  <header class="kit-head is-group"><h2>{{.Title}}</h2><p class="kit-gloss">{{.Gloss}}</p>{{template "kit-count" .Count}}</header>
+  {{range .Rows}}{{template "agent-row" .}}{{end}}
+</section>
 {{end}}
 {{if not .Sessions}}
 {{if not .Total}}
@@ -197,11 +133,11 @@
 {{if and .Total (ne .Window "all") (not .Day)}}
 <div class="widen" role="note">
   {{icon "history"}}
-  <span>{{if and .Sessions (not .Filter) (not .Query) (not .Retained) (not .Verdict) (not .Project) (not .Capped)}}{{len .Sessions}} of {{.Total}} sessions were active in the last {{.WindowLabel}}.{{else}}Showing sessions active in the last {{.WindowLabel}}.{{end}}</span>
+  <span>{{if and .Sessions (not .Filter) (not .Query) (not .Retained) (not .Verdict) (not .Project) (not .Capped)}}{{len .Sessions}} of {{.Total}} sessions ran in the last {{.WindowLabel}}.{{else}}Showing the sessions of the last {{.WindowLabel}}.{{end}}</span>
   <span class="widen-acts" data-seam-query>Widen to {{range .Windows}}{{if .Wider}}<a href="/console/sessions?status={{$filter}}&amp;w={{.Key}}&amp;sort={{$sort}}&amp;q={{$query}}&amp;retained={{$retained}}{{with $verdict}}&amp;verdict={{.}}{{end}}{{with $project}}&amp;project={{.}}{{end}}">{{.Label}}</a>{{end}}{{end}}</span>
 </div>
 {{end}}
-</div><!-- .ops-list -->
+</div>
 </section>
 </div><!-- .ops-page -->
 {{end}}

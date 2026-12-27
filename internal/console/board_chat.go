@@ -12,14 +12,15 @@ package console
 //     status/1) an action bubble that says what happened in words ("started
 //     <task>", "is blocked: a test failure").
 //   - Each agent wears one identity on the whole page -- in every
-//     conversation, the rail, the chat and "Who's doing what" -- a color and
+//     conversation, the rail and the chat -- a color and
 //     a pattern (bdIdentities): five colors kept clear of the brand and the
 //     state colors, times four patterns, twenty in all. A name and initials
 //     always go with them.
-//   - The glance says what is going on: who is working, blocked or waiting,
-//     and how busy the board has been. It asks nothing of the owner: a status
-//     that asked for the owner says, where it is drawn, what became of it
-//     and where the owner acts on it (bdAskOf).
+//   - The glance says what is going on: which live agents say they are
+//     working, blocked or waiting, and how busy the board has been. Its
+//     agents are the rows every screen draws (agent_row.go). It asks nothing
+//     of the owner: a status that asked for the owner says, where it is
+//     drawn, what became of it and where the owner acts on it (bdAskOf).
 
 import (
 	"cmp"
@@ -53,6 +54,8 @@ const (
 	bdFacesShown = 5
 	// bdRosterShown is how many agents "Who's doing what" draws.
 	bdRosterShown = 8
+	// bdStatusScan is how many senders' newest statuses the glance reads.
+	bdStatusScan = 64
 	// bdFresh is how recent a status must be to count as what an agent is
 	// doing now.
 	bdFresh = 24 * time.Hour
@@ -259,21 +262,24 @@ type bdChat struct {
 	Newest string
 }
 
-// bdAgent is one agent in "Who's doing what": its newest status.
+// bdAgent is one live agent in "Who's doing what": its newest status, in the
+// JSON, and its row, the one every screen draws (agent_row.go), on the page.
 type bdAgent struct {
-	Face   bdFace    `json:"face"`
-	Act    bdAct     `json:"act"`
-	State  string    `json:"state"`
-	At     time.Time `json:"at"`
-	Fresh  bool      `json:"fresh"`
-	Where  string    `json:"where,omitempty"`
-	Href   string    `json:"href,omitempty"`
-	Direct bool      `json:"-"`
+	Face  bdFace    `json:"face"`
+	Act   bdAct     `json:"act"`
+	State string    `json:"state"`
+	At    time.Time `json:"at"`
+	Fresh bool      `json:"fresh"`
+	Where string    `json:"where,omitempty"`
+	Href  string    `json:"href,omitempty"`
+	Row   agentRow  `json:"-"`
 }
 
-// bdGlance is the top of the page: what is going on. Working, Waiting and
-// Blocked count the agents whose newest status (in the last bdFresh) says
-// so; DoneDay the done statuses of the last day; LastHour and Day the
+// bdGlance is the top of the page: what is going on. Agents are the live
+// agents that post here (store.LiveSessions: a status outlives its agent, so
+// one that is not live is in the chat and never here), and Working, Waiting
+// and Blocked count those of them whose newest status (in the last bdFresh)
+// says so; DoneDay the done statuses of the last day; LastHour and Day the
 // messages of the last hour and day, and LiveConvos the conversations the
 // last hour's were in.
 type bdGlance struct {
@@ -318,7 +324,7 @@ func bdStory(g bdGlance, now time.Time) []bdBit {
 	}
 	var clauses [][]bdBit
 	if g.Working > 0 {
-		clauses = append(clauses, []bdBit{{Strong: plural(g.Working, "agent", "agents")}, {Text: " working"}})
+		clauses = append(clauses, []bdBit{{Strong: plural(g.Working, "live agent", "live agents")}, {Text: " working"}})
 	}
 	if g.Waiting > 0 {
 		clauses = append(clauses, []bdBit{{Strong: fmt.Sprint(g.Waiting)}, {Text: " waiting"}})
@@ -327,7 +333,7 @@ func bdStory(g bdGlance, now time.Time) []bdBit {
 		clauses = append(clauses, []bdBit{{Strong: fmt.Sprint(g.Blocked)}, {Text: " blocked or failed"}})
 	}
 	if len(clauses) == 0 {
-		out = append(out, bdBit{Text: "No agent has said it is working in the last day. "})
+		out = append(out, bdBit{Text: "No live agent has said what it is doing in the last day. "})
 	} else {
 		for i, c := range clauses {
 			switch {
@@ -931,17 +937,30 @@ func bdReplyText(r bdRow, tasks map[string]core.Task) string {
 	return ""
 }
 
-// bdGlanceOf reads the top of the page: each agent's newest status (and,
-// into set.newest, its seq) and the last day's activity.
+// bdGlanceOf reads the top of the page: each live agent's newest status, the
+// last day's activity, and, into set.newest, the seq of every sender's newest
+// status.
 func (s *Service) bdGlanceOf(ctx context.Context, db *sql.DB, names *bdNames, d *bdPageData, set bdConvoSet, tasks map[string]core.Task, now time.Time) (bdGlance, error) {
 	g := bdGlance{Agents: []bdAgent{}}
-	latest, err := store.BoardLatestStatuses(ctx, db, 64)
+	latest, err := store.BoardLatestStatuses(ctx, db, bdStatusScan)
 	if err != nil {
 		return bdGlance{}, err
 	}
-	rows := make([]bdRow, 0, len(latest))
+	sessions, err := store.LiveSessions(ctx, db, now, s.idleTTL())
+	if err != nil {
+		return bdGlance{}, err
+	}
+	live := make(map[string]core.Session, len(sessions))
+	for _, sess := range sessions {
+		live[sess.ID] = sess
+	}
+	var rows []bdRow
+	var posted []core.Session
 	for _, m := range latest {
-		rows = append(rows, names.row(m))
+		set.newest[m.Sender.Session] = m.Seq
+		if sess, ok := live[m.Sender.Session]; ok {
+			rows, posted = append(rows, names.row(m)), append(posted, sess)
+		}
 	}
 	more, err := bdTasksOf(ctx, db, rows)
 	if err != nil {
@@ -950,8 +969,9 @@ func (s *Service) bdGlanceOf(ctx context.Context, db *sql.DB, names *bdNames, d 
 	for id, t := range more {
 		tasks[id] = t
 	}
-	for _, r := range rows {
-		set.newest[r.FromID] = r.Seq
+	g.AgentsMore = max(len(rows)-bdRosterShown, 0)
+	drawn := s.agentRowsUnsaid(ctx, posted[:len(posted)-g.AgentsMore], now, "")
+	for i, r := range rows {
 		state := bdFieldMap(r.Fields)["state"]
 		fresh := now.Sub(r.SentAt) < bdFresh
 		if fresh {
@@ -964,38 +984,37 @@ func (s *Service) bdGlanceOf(ctx context.Context, db *sql.DB, names *bdNames, d 
 				g.Blocked++
 			}
 		}
-		key := bdConvoKey(r)
-		a := bdAgent{Face: set.face(names, r.FromID), State: state, At: r.SentAt, Fresh: fresh}
+		if i >= len(drawn) {
+			continue
+		}
+		a := bdAgent{Face: set.face(names, r.FromID), State: state, At: r.SentAt, Fresh: fresh, Row: drawn[i]}
 		if act := bdActOf(r, tasks, bdAddressee(r)); act != nil {
 			a.Act = *act
 			a.Act.Ask = bdAskOf(r, tasks, r.Seq)
+			a.Row.Said = &agentSaid{Act: a.Act, At: a.At}
 		}
-		if c, ok := set.get(key); ok {
-			a.Where, a.Href, a.Direct = c.Title, c.Href, c.Kind == "direct"
+		if c, ok := set.get(bdConvoKey(r)); ok {
+			a.Where, a.Href = c.Title, c.Href
 		}
-		if len(g.Agents) < bdRosterShown {
-			g.Agents = append(g.Agents, a)
-		} else {
-			g.AgentsMore++
-		}
+		g.Agents = append(g.Agents, a)
 	}
 	day, dayMore, err := store.BoardSince(ctx, db, now.Add(-24*time.Hour), bdDayScan)
 	if err != nil {
 		return bdGlance{}, err
 	}
 	g.Day, g.DayMore = len(day), dayMore
-	live := map[string]bool{}
+	busy := map[string]bool{}
 	for _, m := range day {
 		r := names.row(m)
 		if now.Sub(m.CreatedAt) < time.Hour {
 			g.LastHour++
-			live[bdConvoKey(r)] = true
+			busy[bdConvoKey(r)] = true
 		}
 		if r.Type == string(store.BoardStatus) && bdFieldMap(r.Fields)["state"] == "done" {
 			g.DoneDay++
 		}
 	}
-	g.LiveConvos = len(live)
+	g.LiveConvos = len(busy)
 	if len(set.list) > 0 {
 		g.LastAt = set.list[0].LastAt
 	}

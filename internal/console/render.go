@@ -116,8 +116,9 @@ var pageNames = []string{
 	// (warrants.go), one template.
 	"warrants",
 	"families", // the family page (families.go)
-	// A board conversation's page (board_conversations.go).
-	"board_conversation",
+	// The Board (board.go) and a board conversation's page
+	// (board_conversations.go).
+	"board", "board_conversation",
 	"inbox", // Home: the queue, decided in place (inbox.go)
 	// The guide, and the ? dialog's fragment (help.go).
 	"help",
@@ -721,12 +722,17 @@ func parseTemplates() (pages, fragments map[string]*template.Template, err error
 		}
 		// The task blocks (task_shared.html): the tasks page's own, and the
 		// id chip and the gate's question every page that lists tasks draws.
-		if name == "tasks" || name == "projectdetail" || name == "plans" || name == "now" || name == "inbox" {
+		if name == "tasks" || name == "projectdetail" || name == "plans" || name == "now" || name == "inbox" ||
+			name == "sessions" || name == "board" {
 			files = append(files, "templates/task_shared.html")
 		}
 		// Retrieval's charts, the fold under Review's ledger (ledger.go).
 		if name == "gardener" {
 			files = append(files, "templates/retrieval.html")
+		}
+		// An agent's row (agent_row.go), beside every screen that lists agents.
+		if agentRowPages[name] {
+			files = append(files, "templates/agent_shared.html")
 		}
 		// A scope warrant's renewal chain, beside the warrant's page
 		// (warrant_renewal.go).
@@ -773,6 +779,9 @@ func parseTemplates() (pages, fragments map[string]*template.Template, err error
 		files := []string{"templates/peek_" + name + ".html"}
 		if name == "task" || name == "plan" {
 			files = append(files, "templates/task_shared.html")
+		}
+		if name == "session" {
+			files = append(files, "templates/task_shared.html", "templates/agent_shared.html")
 		}
 		t, perr := t.ParseFS(templateFS, files...)
 		if perr != nil {

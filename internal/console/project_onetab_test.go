@@ -332,27 +332,18 @@ func TestPvSessionsTab_CountsEachStateAndLinksAll(t *testing.T) {
 	require.Contains(t, panel, `<span class="h2-meta" data-session-tally>1 live &middot; 1 idle &middot; 62 completed &middot; 1 expired</span>`,
 		"expired is not completed, and idle is not live")
 	require.Contains(t, panel, `<p class="sess-more">60 of 65 &middot; <a href="/console/sessions?project=demo">all sessions</a></p>`)
-	require.Len(t, regexp.MustCompile(`<div id="[0-9A-Z]{26}" class="r">`).FindAllString(panel, -1), 60, "the newest 60 rows")
+	require.Equal(t, 60, strings.Count(panel, `<div class="kit-row is-list agent-row row-link"`), "the newest 60 rows")
 	require.Equal(t, "65", pvPill(t, page, "Sessions"))
 
-	row := func(id string) string {
-		at := strings.Index(panel, `<div id="`+id+`"`)
-		require.GreaterOrEqual(t, at, 0, "no row %s", id)
-		r := panel[at:]
-		return r[:strings.Index(r, `<span class="when">`)]
+	for id, state := range map[string]string{live: "live", idle: "idle", expired: "expired", resumed: "completed"} {
+		require.Contains(t, agRow(t, panel, id), `data-state="`+state+`"`)
 	}
-	require.Contains(t, row(live), `data-session-state="live"`)
-	require.Contains(t, row(idle), `data-session-state="idle"`)
-	require.Contains(t, row(expired), `data-session-state="expired"`)
-	require.Contains(t, row(resumed), `data-session-state="completed"`)
-	require.Contains(t, row(resumed), `title="How this session began">resume</span>`, "a source worth saying is said")
-	require.NotContains(t, panel, ">startup<", "an ended row is badged by its state, not its start")
-
-	claim := row(live)[strings.Index(row(live), `<span class="claim"`):]
-	require.Contains(t, claim, `<a href="/console/tasks/`+held+`">Ship the pv report</a>`, "the held task by title, linked")
-	require.Contains(t, claim, "ico-terminal")
+	require.NotContains(t, panel, ">startup<", "a row says its state, not its start")
+	claim := agRow(t, panel, live)
+	require.Contains(t, claim, `id="cl-`+held+`"`, "the held task, under its holder")
+	require.Contains(t, claim, `data-list-row data-from="task">Ship the pv report</a>`, "which it titles")
 	require.NotContains(t, panel, "ico-lock", "a claim is never drawn as a lock")
-	require.NotContains(t, row(idle), `class="claim"`)
+	require.NotContains(t, agRow(t, panel, idle), `class="agent-claim`)
 }
 
 // A step in progress that no live claim holds carries a strip worded in the

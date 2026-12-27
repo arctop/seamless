@@ -842,7 +842,7 @@ agent's access request for one, and its withdrawal, arrive as their kind, id
 and time alone, so the open page refreshes its Access requests count.
 
 A page refreshes only for the events that change what it shows. Each screen
-lists them: a starred memory refreshes Memories and not Sessions or Locks, and
+lists them: a starred memory refreshes Memories and not Mishaps or Locks, and
 an agent's read, which only moves a reach number, refreshes Memories and
 not Tasks or Plans. Home, Now and a few other screens
 show every kind of event and refresh for all of them, and an event of a kind
@@ -1296,8 +1296,8 @@ it answers the stamp alone, or nothing.
 
 The exploded live view: what every agent is doing right now, across every
 project and plan at once. Where the project workspace is task-centric, Now is
-agent-centric - the unit is the live session, and everything it holds rides its
-card. The number on the sidebar's Agents row is the live agent count, and the page refreshes
+agent-centric - the unit is the live agent, and everything it holds rides its
+row. The number on the sidebar's Agents row is the live agent count, and the page refreshes
 on **every** event kind (tool calls included - here they are the signal, not
 noise), morphing in place like every other screen.
 
@@ -1309,19 +1309,17 @@ Top to bottom:
 - **A project strip** - **all**, then one chip per project with a live agent
   (`?scope=<slug>`; the global scope filters as `global`). Filtering narrows
   every zone except the pulse.
-- **On duty** - one card per live session, headed by the title of the task it
-  holds, else by its first prompt as the Sessions screen titles its rows, else
-  by its session name, with the session name,
-  harness+model pill and account under it; then its project, when it was last
-  seen (cards are toned hot/warm/quiet by heartbeat age), how long it has been
-  running, cumulative tokens, a star toggle, every claim it holds with a live
-  lease countdown and [its id chip](#tasks), and a short trail of what it just
-  produced. When the agent set a gate on the step it holds, the claim shows
-  who it waits on, what must happen and the question, and, while it waits on
-  you, takes your answer beside **Mark as handled**: the agent is waiting for
-  it. A claim it let lapse reads on its card as it reads in Loose ends: "claim
-  lapsed 12m ago:" and the task's title. A live agent holding nothing says so:
-  "holds no claim".
+- **On duty** - one row per live agent, the row every screen draws an agent
+  by ([Sessions](#agent-row)): what it is doing, its project, its name as a
+  chip that copies, how long it has been running, its claims with their leases
+  counting down, and, while the [message board](#board) is on, what it last
+  said there. The second line is the last thing it wrote and what it produced
+  today. When the agent set a gate on the step it holds, the claim shows who it
+  waits on, what must happen and the question, and, while it waits on you,
+  takes your answer beside **Mark as handled**: the agent is waiting for it. A
+  claim it let lapse reads here as it reads in Loose ends: "claim lapsed 12m
+  ago" and the task's title. An agent holding nothing says so: "holds no
+  claim".
 - **Loose ends** - `in_progress` tasks no live agent is carrying: a lapsed
   lease, a claimless start (`tasks_update status=in_progress` without a
   claim), or a holder that went quiet mid-lease. Each row says its state once,
@@ -1341,6 +1339,8 @@ Top to bottom:
   chip to copy. Its heading says whose it lists: any project, or the project
   the strip narrowed the page to.
 - **The wire** - the freshest business events, filtered by the project strip.
+  The same sentence from the same session is one line with how many times it
+  was said ("×3"), so one busy agent does not fill it.
 
 Everything links onward - sessions, tasks, plans, projects, events - and the
 lease countdowns tick client-side between refreshes. A title wraps to two
@@ -1380,7 +1380,7 @@ the page, always on (it used to be the optional gamification feature):
 
 - **The day tape**: today's judged output - tasks closed, memories and notes
   written, plans touched, sessions started - each cell against its trailing
-  7-day daily average. An agent card adds its own today line: the memories,
+  7-day daily average. An agent's row adds its own today line: the memories,
   notes and closed tasks its events show.
 - **The personal-records rail**: latched bests (most tasks closed in a day,
   most memories written in a day, most agents live at once). Records only ever
@@ -1420,7 +1420,9 @@ you arrived** divider, with what arrived live above it. The empty feed offers
 the window you loaded last time in this browser as its first button, and the
 other windows beside it; that choice is kept in this browser only and never
 loads by itself. Filters operate over the rows already in memory, by event
-category and session lane. Pausing buffers new arrivals rather than discarding
+type and by session, a list of the sessions the rows are from. The same
+sentence from the same session, over and over, is one row with how many times
+it was said ("×3"), a button that shows each. Pausing buffers new arrivals rather than discarding
 them.
 
 Each compact row expands just enough to expose its request/result or injected
@@ -2042,20 +2044,45 @@ mistyped tab, say) offers **Back to <project>** when that project exists.
 
 `/console/sessions`, `/console/sessions/{id}`, `/console/sessions/{id}/transcript`
 
-The list separates **active** (live: active and heartbeated within the idle TTL)
-from **idle** (active but gone quiet past it, awaiting the reaper) from
-**completed** and **expired**. Filterable by status, searchable, windowed, and
+Every session is in one of four states, and one rule decides which, for every
+screen: **live** (heard from within the idle window, 45 minutes unless
+[`gardener.session_idle_minutes`](/reference/configuration/) sets another, or
+holding a claim whose lease still runs), **idle** (still open, but neither;
+the gardener closes it as expired), **completed** and **expired**. So the
+Agents number in the sidebar, Now, Projects, the Board and this list count the
+same live agents, and an open session gone quiet is never counted as one. The
+list draws one group a state, and each group's number counts every session the
+filters keep, not only the rows listed. It is filterable by state
+(`?status=live|idle|completed|expired`; `active` still answers, as live and
+idle together), searchable, windowed, and
 filterable by retention (`?retained=yes|no`): whether the session left a
 durable artifact behind - non-empty findings, or a written memory, note, or
 recorded trial, the same covered-ness test the coverage numbers apply. The
 Knowledge sky's Knowledge kept vital links straight to `?retained=no`, so its click
 answers "which sessions dropped knowledge".
 
-A row is titled by what the session is doing: the task it holds with a live
-claim (and how many more it holds), else its first prompt, chosen and
-shortened as the [Diary](#diary)'s about line is. Findings its agent wrote come
-first, so a session that has them keeps its name as the title and shows them.
-A titled row's second line is the session's generated name (`cc/...`).
+### An agent's row {#agent-row}
+
+An agent is one row, the same on Now, in this list and on the Board: a dot for
+its state, its title over its second line, its project, its name, its harness
+and model, how long it ran and when it was last seen. Under them stand what it
+last said on the message board (while that is on) and its claims, each with
+the time left on its lease, its plan and [its id chip](#tasks). A click on the
+row, or `Enter`, reads the session in place; `c` copies its name, `s` stars a
+live one, and `Right` goes in to its claims.
+
+A session is titled by what it did, never by its generated name while there is
+anything better. The sources, in order:
+
+1. the task it holds with a live claim, and how many more it holds;
+2. its first prompt, chosen and shortened as the [Diary](#diary)'s about line is;
+3. its agent's own finding (a summary Seamless harvested is not one);
+4. the task it closed last, and how many more it closed;
+5. its name.
+
+The name (`cc/1a2b3c4d`) is a chip beside the title that copies the whole of
+it, the form an agent takes. The same title heads the session's page, its
+panel and the browser tab.
 
 `?project=<slug>` lists one project's sessions (`global` lists the global
 scope's), over all time unless a window is chosen, and every filter and sort
@@ -2064,38 +2091,56 @@ like any other bad value; a locked project's refusal says it is locked, and
 its sessions stay out.
 
 The list defaults to the last 24 hours (`?w=24h|7d|30d|all`; any other value is
-refused). When that leaves most sessions out, the list ends by saying so ("3 of 212 sessions were active in the last 24h") and
+refused). When that leaves most sessions out, the list ends by saying so ("3 of 212 sessions ran in the last 24h") and
 offers the wider windows in place, so a quiet day never reads as an empty
 system. The list shows the newest 200 sessions its filters keep, and past
 that says so ("Newest 200 of 559"). The search and every filter apply before
 that cap, so a session older than the newest 200 is still found; each word
 searched for must appear in the session's name, project, findings or id.
 A row names its host only when the session ran on a different machine
-from the console's, and its source only when it was not a normal startup.
+from the console's.
 
 A day view (`?day=YYYY-MM-DD`, what a click on the
 [capture calendar](#momentum) opens)
 lists the sessions started on that day, whatever the window. While the
 [Diary](#diary) is on, its heading carries **Open in Diary**, that day's page.
 
-A session's page is the workspace: its first prompt under its name (the
-line its row in the list is titled by, shown whatever titles the row), the
-mishaps it reported when it ended (each with its type and its text as
-[Mishaps](#mishaps) reads a report, opening its event; no card when it
-reported none; `prompt` and `mishaps` in the page's JSON), its findings
-(rendered), its event
-timeline as interaction rows, newest first, per-session counts over the events the timeline
-holds (tool calls, memory reads and writes, items injected, and
-read-after-inject), the tasks it currently claims with their lease countdowns,
-and what it did: **Tasks moved** (each task it created, claimed, released,
-closed or reopened, with those moves in order), the notes it wrote, and the
-memories it produced. Only items this console still reads are listed, each
-linking to its page. With none, the card says what fits the session: an
-active one has nothing durable yet, a finished one moved no task and wrote
-nothing. The timeline holds 500 events; a longer session's says "The first
+### A session's page {#session-page}
+
+The head is the agent's row in large: the title, the state, the name chip, the
+harness and model, the project, how long it ran, and one line that says how it
+ended, or how it stands: "ended with findings · 1 mishap (shell-trap) · no
+claim left behind". Then the page answers five questions, in this order:
+
+1. **What it was asked**: its first prompt whole (its first 4,000 characters
+   when it is longer), as text, with secrets redacted and hidden characters
+   spelled out.
+2. **What it was given**: the memories and notes that reached it, the ones it
+   opened first, with how many of them it opened and a link to the first
+   event that carried them, its briefing as a rule.
+3. **What it did**: its findings (rendered), the tasks it holds with their
+   leases, **Tasks moved** (each task it created, claimed, released, closed or
+   reopened, with those moves in order), the notes and memories it wrote, and
+   the trials it recorded. Only items this console still reads are listed,
+   each linking to its page. With none, the section says what fits: a session
+   at work has nothing durable yet, a finished one moved no task and wrote
+   nothing.
+4. **What it cost**: its model tokens and their four parts, its
+   [time at work](#diary-run-time) and how much of that was background
+   commands alone, its first to last sign, and its tool calls.
+5. **Whether it went wrong**: the mishaps it reported when it ended (each with
+   its type and its text as [Mishaps](#mishaps) reads a report, opening its
+   event), the calls that failed, and the claims it left behind. When nothing
+   did, it says that.
+
+[The conversation](#conversation) follows, then the **Activity timeline**,
+folded: every call, what reached the agent, plans and errors as interaction
+rows, newest first. It holds 500 events; a longer session's says "The first
 500 of N events" and links to the latest 500 (`?timeline=latest`, which links
-back; any other value is refused). The page's title, the browser tab's, is
-the session's name and project.
+back and opens it; any other value is refused). The page's title, the browser
+tab's, is the session's title and project. With `?format=json` the answers are
+`title` (and `titleFrom`, its source), `state`, `asked`, `given`, `worked`,
+`failedCalls`, `lapsedClaims`, `mishaps` and `end`, beside the events.
 
 A [flagged session](/guides/data/#flagged-transcripts) carries a badge with its
 verdict (good, bad or notable) and its reason on the list, the peek and its
@@ -2731,12 +2776,14 @@ The board reads as conversations, top to bottom:
   [`seam board conversations`](/reference/cli-seam/#seam_board_conversations)
   prints and `seam approve --watch` polls.
 - **What's going on** - the board in a sentence or three (how many messages
-  in the last hour and across how many conversations, how many agents say
+  in the last hour and across how many conversations, how many live agents say
   they are working, waiting, or blocked or failed by their newest statuses),
   the same figures as tiles (with how many finished in the last day), and
-  **Who's doing what**: each agent's newest status in words, with the task it
-  names (a link), why, and the conversation it was in. A status older than a
-  day is drawn faded and counts in no tile. A tile also counts the messages
+  **Who's doing what**: the live agents that post here, each as [the row every
+  screen draws it by](#agent-row), with its newest status in words, the task it
+  names (a link) and why. Only live agents are counted: the last status of one
+  that ended or went quiet is no work going on. A status older than a day
+  counts in no tile. A tile also counts the messages
   **new since you last looked**: this browser keeps the newest message it
   showed you, so nothing is written for it.
 - **Conversations** - a rail of every channel (open or closed, the ones no

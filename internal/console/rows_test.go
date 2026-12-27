@@ -622,7 +622,7 @@ func TestRowsCSS_TheChipIsAlwaysVisible(t *testing.T) {
 	chip := regexp.MustCompile(`(?s)\n\.id-chip\.copy-btn \{.*?\}`).FindString(css)
 	require.Contains(t, chip, "min-height: 24px;")
 	require.Contains(t, chip, "opacity: 1;", "a table row's hover-quiet rule (tr .copy-btn) is less specific, and loses")
-	require.Contains(t, css, "tr .copy-btn, .sess-row .copy-btn { opacity: 0; }", "the other pages' quiet copy buttons are as they were")
+	require.Contains(t, css, "tr .copy-btn { opacity: 0; }", "the other pages' quiet copy buttons are as they were")
 	require.NotContains(t, css, ".step-row .copy-btn", "a step's id is the chip: nothing hides it")
 	require.NotContains(t, css, ".step .meta .copy-btn")
 	require.NotContains(t, css, ".tl-id")

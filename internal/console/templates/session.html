@@ -1,45 +1,33 @@
 {{define "styles"}}<link rel="stylesheet" href="{{static "screen-session.css"}}">{{end}}
 {{define "content"}}
 {{with .Data}}
+{{/* A session's page (sessions.go, session_page.go): the agent's row in
+     large, then the five questions it answers, in this order: what it was
+     asked, what it was given, what it did, what it cost, and whether it went
+     wrong. The conversation and the timeline of its events follow, the
+     timeline folded. */}}
 <div class="session-page">
-  <div class="crumb session-crumb"><a href="/console/sessions">Sessions</a> <span class="faint">/</span> <b>{{if .Session.Name}}{{.Session.Name}}{{else}}{{shortID .Session.ID}}{{end}}</b> {{copyBtn .Session.ID}}</div>
+  <div class="crumb session-crumb"><a href="/console/sessions">Sessions</a> <span class="faint">/</span> <b class="mono">{{.Row.Handle}}</b></div>
 
   <header class="session-detail-hero">
-    <div class="session-detail-identity">
-      <span class="tile session-detail-tile">{{icon "terminal"}}</span>
-      <div class="session-detail-heading">
-        <div class="session-detail-title-row">
-          <h1>{{if .Session.Name}}{{.Session.Name}}{{else}}{{shortID .Session.ID}}{{end}}</h1>
-          {{if eq .Session.Status "active"}}
-            {{if .Live}}<span class="badge ok"><span class="live-dot"></span>active</span>{{else}}<span class="badge">idle</span>{{end}}
-          {{else if eq .Session.Status "expired"}}
-            <span class="badge">expired</span>
-          {{else}}
-            <span class="badge">completed</span>
-          {{end}}
-          {{if .Session.Ambient}}<span class="kind faint">ambient</span>{{end}}{{with .Flag}}
-          <span class="badge {{.Tone}} flag-badge" data-verdict="{{.Verdict}}" title="Flagged {{.Verdict}}">{{icon "flag"}}{{.Verdict}}</span>{{end}}
-          {{agentPill .Harness .Session.Model}}{{with .Session.Account}} <span class="kind faint" data-account="{{.}}" title="Written by a restricted local account (peer_auth.restricted)">written by account {{.}}</span>{{end}}
-        </div>
-        {{- /* What it was asked: its first prompt, the line the Sessions
-             list titles its row by (unless it holds a task or wrote its own
-             findings; the page shows the prompt either way). */}}
-        {{- with .Prompt}}
-        <div class="session-detail-facts" data-first-prompt><span title="Its first prompt">{{icon "message-square"}}{{.}}</span></div>
-        {{- end}}
-        <div class="session-detail-facts">
-          <span>{{icon "folder-tree"}}{{if .Session.ProjectSlug}}<a href="/console/projects/{{.Session.ProjectSlug}}" data-peek>{{.Session.ProjectSlug}}</a>{{else}}global{{end}}</span>
-          <span>{{icon "timer"}}{{if .Duration}}{{.Duration}}{{else}}duration unavailable{{end}}</span>
-          <span>updated {{agoTime .Session.UpdatedAt}}</span>
-          {{if .Session.Source}}<span class="mono">{{.Session.Source}}</span>{{end}}
-        </div>
+    <div class="session-detail-heading">
+      <h1{{if not .From}} class="mono"{{end}} data-title-from="{{.From}}">{{.Title}}</h1>
+      <div class="session-detail-chips">
+        {{template "agent-state" .}}
+        {{template "agent-name" .Row}}
+        {{if .Session.Ambient}}<span class="kind faint">ambient</span>{{end}}{{with .Flag}}
+        <span class="badge {{.Tone}} flag-badge" data-verdict="{{.Verdict}}" title="Flagged {{.Verdict}}">{{icon "flag"}}{{.Verdict}}</span>{{end}}
+        {{agentPill .Harness .Session.Model}}{{with .Session.Account}} <span class="kind faint" data-account="{{.}}" title="Written by a restricted local account (peer_auth.restricted)">written by account {{.}}</span>{{end}}
       </div>
+      <div class="session-detail-facts">
+        <span>{{icon "folder-tree"}}{{if .Session.ProjectSlug}}<a href="/console/projects/{{.Session.ProjectSlug}}" data-peek>{{.Session.ProjectSlug}}</a>{{else}}global{{end}}</span>
+        <span>{{icon "timer"}}{{if .Duration}}{{if .Row.Open}}running{{else}}ran{{end}} {{.Duration}}{{else}}duration unavailable{{end}}</span>
+        <span>{{timeAs .Session.UpdatedAt (printf "last seen %s" (agoPhrase .Session.UpdatedAt))}}</span>
+      </div>
+      {{template "session-end" .}}
+      {{- with .Row.Says}}{{template "agent-said" .}}{{end}}
     </div>
-    <form class="star-form session-detail-star" method="post" action="/console/favorites/session/{{.Session.ID}}">
-      <input type="hidden" name="favorite" value="{{if .Session.Favorite}}0{{else}}1{{end}}">
-      <input type="hidden" name="next" value="/console/sessions/{{.Session.ID}}">
-      <button class="star{{if .Session.Favorite}} on{{end}}" type="submit" aria-pressed="{{if .Session.Favorite}}true{{else}}false{{end}}" title="{{if .Session.Favorite}}Unstar{{else}}Star{{end}} this session">{{icon "star"}}</button>
-    </form>
+    <div class="session-detail-star">{{template "agent-star" .Row}}</div>
   </header>
 
   {{- with .Flag}}
@@ -57,131 +45,37 @@
   </section>
   {{- end}}
 
-  {{- /* The mishaps it reported when it ended (session_end's mishaps, one
-       agent.mishap event each), as the Mishaps screen reads a report: the
-       type, the text, and the event behind it. The card takes the flag
-       card's frame and fact rows; each row is keyed by its event. */}}
-  {{- with .Mishaps}}
-  <section class="card session-flag-card" id="session-mishaps" aria-label="Mishaps reported">
-    <header class="session-card-head">
-      <div><span class="session-card-eyebrow">Reported at session end</span><h2>{{len .}} mishap{{if ne (len .) 1}}s{{end}} reported</h2></div>
-      <a class="btn small" href="/console/mishaps">{{icon "triangle-alert"}}Mishaps</a>
-    </header>
-    <dl class="session-flag-facts">
-      {{- range .}}
-      <div id="mishap-{{.ID}}"><dt>{{if .Type}}{{.Type}}{{else}}untyped{{end}}</dt><dd>{{if .Text}}{{codeSpans .Text}}{{else}}(no text){{end}}{{with .Attribution}} <span class="faint">about {{.}}</span>{{end}} <a class="faint" href="/console/events/{{.ID}}" data-peek>{{agoTime .When}}</a></dd></div>
-      {{- end}}
-    </dl>
-  </section>
-  {{- end}}
-
-  <section class="session-review-grid" aria-label="Session review">
-    <article class="card session-outcome-card">
-      <header class="session-card-head">
-        <div><h2>{{if .Findings}}Findings{{else if eq .Session.Status "active"}}Work in progress{{else}}No recorded findings{{end}}</h2></div>
-        {{if .Findings}}<span class="session-review-cue">Start here</span>{{with .Session.Account}} <span class="kind faint" data-account="{{.}}" title="Written by a restricted local account (peer_auth.restricted)">written by account {{.}}</span>{{end}}{{with .Session.MayContain}} <span class="kind faint" data-may-contain title="Provenance stamp: the agent that wrote this held content from these confidential or sealed projects. It names projects and approvals, never content.">{{mayContain .}}</span>{{end}}{{end}}
-      </header>
-      {{if .Findings}}
-        <div class="prose session-findings">{{.FindingsHTML}}</div>
-      {{else if eq .Session.Status "active"}}
-        <div class="session-outcome-empty"><span>{{icon "activity"}}</span><div><strong>The agent is still working</strong><p>Findings will appear as they are recorded or harvested at session end.</p></div></div>
-      {{else}}
-        <div class="session-outcome-empty"><span>{{icon "file-text"}}</span><div><strong>No reviewable summary was captured</strong><p>Use the activity timeline below to reconstruct what happened.</p></div></div>
-      {{end}}
-    </article>
-
-    {{if $.Level.AtLeast "standard"}}
-    <aside class="card session-scorecard">
-      <header class="session-card-head"><div><h2>Review signals</h2></div></header>
-      <div class="session-review-metrics">
-        <div class="session-review-metric"><span>Interactions</span><strong>{{len .Interactions}}</strong><small>{{.ToolCalls}} tool call{{if ne .ToolCalls 1}}s{{end}}</small></div>
-        <div class="session-review-metric"><span>Context used</span><strong>{{.Injected}}</strong><small>{{if .Injected}}{{.ReadBack}} read back &middot; {{pct .ReadBack .Injected}}%{{else}}none reached it{{end}}</small></div>
-        <div class="session-review-metric"><span>Memory activity</span><strong>{{add .Reads .Writes}}</strong><small>{{.Writes}} writes &middot; {{.Reads}} reads</small></div>
-        <div class="session-review-metric"><span>Model tokens</span><strong>{{if .Session.Tokens.Total}}{{compactNum .Session.Tokens.Total}}{{else}}n/a{{end}}</strong><small>{{if .Session.Tokens.Total}}{{compactNum .Session.Tokens.Output}} output{{else}}not harvested{{end}}</small></div>
-      </div>
-    </aside>
-    {{end}}
-  </section>
-  {{with .Conversation}}{{template "conversation" .}}{{end}}
-
   <div class="session-workspace">
     <div class="session-primary">
-      <!-- data-live-skip: the volume histogram is JS-drawn, and the kind filter +
-           row expand/clamp state are client-owned -- a live morph would clobber
-           all three. This card stays a page-load snapshot; the review and
-           inspector cards continue to refresh live. -->
-      <section class="card session-timeline-card" data-live-skip>
-        <header class="session-card-head session-timeline-head">
-          <div><h2>Activity timeline</h2><p>Inspect calls, the context that reached the agent, plans, and errors, newest first.</p></div>
-          <span class="session-card-count">{{len .Interactions}} interaction{{if ne (len .Interactions) 1}}s{{end}}</span>
-        </header>
-        {{if .TimelineCapped}}
-        <div class="widen session-timeline-cap" role="note">
-          {{icon "history"}}
-          <span>{{if .TimelineLatest}}The latest {{len .Timeline}} of {{.Events}} events.{{else}}The first {{len .Timeline}} of {{.Events}} events.{{end}}</span>
-          <span class="widen-acts">{{if .TimelineLatest}}<a href="/console/sessions/{{.Session.ID}}">The first {{len .Timeline}}</a>{{else}}<a href="/console/sessions/{{.Session.ID}}?timeline=latest">The latest {{len .Timeline}}</a>{{end}}</span>
-        </div>
-        {{end}}
-        {{if .Interactions}}
-        {{if .Strip.Show}}
-        <div class="ptl" aria-label="Session wall clock: each block is as wide as the time it took">
-          {{ptlTrack .Strip}}
-          <div class="ptl-scale">{{range .Strip.Scale}}<span>{{.}}</span>{{end}}</div>
-          <div class="ptl-legend">
-            <span><i data-class="inject"></i>reached the agent</span>
-            <span><i data-class="tool"></i>calls &amp; activity</span>
-            <span><i data-class="error"></i>error</span>
-            <span><i data-class="write"></i>knowledge write</span>
-            <span><i data-class="idle"></i>idle / thinking</span>
-          </div>
-        </div>
-        {{end}}
-        <div class="ix-controls session-timeline-controls">
-          <div class="ix-filters" id="ix-skinds">
-            <button class="ix-seg active" type="button" data-cat="all">All <span class="n">{{len .Interactions}}</span></button>
-            <button class="ix-seg err" type="button" data-cat="__err__"><span class="dot err"></span>Errors</button>
-            <button class="ix-seg" type="button" data-cat="tool"><span class="dot tool"></span>Tools</button>
-            <button class="ix-seg" type="button" data-cat="inject"><span class="dot inject"></span>Reached the agent</button>
-            <button class="ix-seg" type="button" data-cat="session"><span class="dot session"></span>Sessions</button>
-            <button class="ix-seg" type="button" data-cat="plan"><span class="dot plan"></span>Plans</button>
-          </div>
-        </div>
-        <div class="ix-feed" id="ix-sfeed">
-          {{range .Interactions}}
-          <details class="ix-row{{if .Tone}} tone-{{.Tone}}{{end}}{{if .IsError}} err{{end}}" data-sev="{{rowSev .Kind .IsError}}" data-id="{{.ID}}" data-ts="{{.TS.UnixMilli}}" data-kind="{{.Kind}}"{{if .IsError}} data-err="1"{{end}}>
-            <summary><span class="ix-ico ix-type">{{icon (evtIcon .Kind)}}</span><span class="ix-when">{{agoTime .TS}}</span><span class="kind {{.Tone}}" title="{{.Kind}}">{{evtLabel .Kind}}</span>{{if .Label}}<span class="ix-label">{{.Label}}</span>{{end}}<span class="ix-sum">{{.Summary}}</span>{{if .IsError}}<span class="badge danger">error</span>{{end}}{{if .DurationMS}}<span class="ix-meta">{{.DurationMS}}ms</span>{{else if .Items}}<span class="ix-meta">{{.Items}} items</span>{{end}}</summary>
-            <div class="ix-body">
-              {{if or .DurationMS .Items .IsError}}
-              <div class="ix-highlights">
-                {{if .DurationMS}}<span class="ix-chip"><span class="ix-chip-k">took</span><span class="ix-chip-v">{{.DurationMS}}ms</span></span>{{end}}
-                {{if .Items}}<span class="ix-chip"><span class="ix-chip-k">reached</span><span class="ix-chip-v">{{.Items}}</span></span>{{end}}
-                {{if .IsError}}<span class="ix-chip danger"><span class="ix-chip-k">status</span><span class="ix-chip-v">error</span></span>{{end}}
-              </div>
-              {{end}}
-              {{if .Request}}<pre class="ix-raw" data-ix-title="{{if eq .Kind "subagent.captured"}}Prompt{{else}}Request{{end}}">{{.Request}}</pre>{{end}}
-              {{if .Response}}<pre class="ix-raw" data-ix-title="{{if eq .Kind "retrieval.injected"}}What reached the agent{{else if hasPrefix .Kind "plan."}}Plan content{{else if eq .Kind "subagent.captured"}}Report{{else}}Response{{end}}">{{.Response}}</pre>{{end}}
-              <div class="ix-links"><a href="/console/events/{{.ID}}" data-peek>event &rarr;</a></div>
-            </div>
-          </details>
-          {{end}}
-        </div>
-        {{else}}
-          <div class="session-timeline-empty"><span>{{icon "activity"}}</span><div><strong>No interactions recorded</strong><p>This session has no captured calls or lifecycle events to review.</p></div></div>
-        {{end}}
+      <section class="kit-sec session-part" id="session-asked">
+        <header class="kit-head"><h2>What it was asked</h2><p class="kit-gloss">Its first prompt{{if .AskedCut}}, the start of it: the timeline has it whole{{end}}.</p></header>
+        {{if .Asked}}<blockquote class="session-asked" data-first-prompt tabindex="0">{{.Asked}}</blockquote>
+        {{else}}<p class="kit-empty">No prompt was recorded for this session.</p>{{end}}
       </section>
-    </div><!-- .session-primary -->
 
-    <aside class="session-inspector" aria-label="Session inspector">
-      <section class="card session-work-card">
-        <header class="session-card-head"><div><h2>Work products</h2></div></header>
+      <section class="kit-sec session-part" id="session-given">
+        <header class="kit-head"><h2>What it was given</h2><p class="kit-gloss">{{if .Injected}}The knowledge that reached it; it opened {{.ReadBack}} of {{.Injected}} ({{pct .ReadBack .Injected}}%).{{else}}Knowledge that reached it from Seamless.{{end}}</p>{{if .Injected}}{{template "kit-count" .Injected}}{{end}}</header>
+        {{if .Given}}
+        <div class="session-entity-list">
+          {{range .Given}}<a id="given-{{.ID}}" href="{{.Href}}" data-peek><span{{if ne .Kind "note"}} class="mono"{{end}}>{{shownTitle .Title}}</span><small>{{if .Read}}opened &middot; {{end}}{{.Kind}}</small></a>{{end}}
+        </div>
+        {{else if not .Injected}}<p class="kit-empty">Nothing reached it: no briefing, no matched memory, no recall.</p>{{end}}
+        {{if or .GivenMore .Briefing}}<p class="kit-foot">{{with .GivenMore}}<span>and {{.}} more</span>{{end}}{{with .Briefing}}<a href="/console/events/{{.}}" data-peek>The first of it, as the agent got it {{icon "arrow-right"}}</a>{{end}}</p>{{end}}
+      </section>
+
+      <section class="kit-sec session-part" id="session-did">
+        <header class="kit-head"><h2>What it did</h2><p class="kit-gloss">{{if .Harvested}}A summary Seamless harvested at its end, then what it moved and wrote.{{else if .Findings}}Its findings, in its own words, then what it moved and wrote.{{else if .Row.Open}}Still at work: its findings come when it ends.{{else}}It left no findings; this is what it moved and wrote.{{end}}</p></header>
+        {{if .Findings}}
+        {{if or .Session.Account .Session.MayContain}}<p class="session-findings-by">{{with .Session.Account}}<span class="kind faint" data-account="{{.}}" title="Written by a restricted local account (peer_auth.restricted)">written by account {{.}}</span>{{end}}{{with .Session.MayContain}} <span class="kind faint" data-may-contain title="Provenance stamp: the agent that wrote this held content from these confidential or sealed projects. It names projects and approvals, never content.">{{mayContain .}}</span>{{end}}</p>{{end}}
+        <div class="prose session-findings">{{.FindingsHTML}}</div>
+        {{end}}
         {{if or .ClaimedTasks .TasksMoved .Notes .Memories (and .ShowTrials .Trials)}}
+        <div class="session-work">
           {{if .ClaimedTasks}}
           <div class="session-work-section">
             <h3>Claimed tasks <span>{{len .ClaimedTasks}}</span></h3>
             <div class="session-entity-list">
-              {{range .ClaimedTasks}}
-              <a id="{{.ID}}" href="/console/tasks/{{.ID}}" data-peek><span>{{shownTitle .Title}}</span><small>{{if .PlanSlug}}<span class="mono">plan:{{.PlanSlug}}</span>{{end}}{{if and .PlanSlug .LeaseLeft}} &middot; {{end}}{{if .LeaseLeft}}{{.LeaseLeft}}{{end}}</small></a>
-              {{end}}
+              {{range .ClaimedTasks}}<a id="{{.ID}}" href="/console/tasks/{{.ID}}" data-peek><span>{{shownTitle .Title}}</span><small>{{.LeaseLeft}}{{if and .PlanSlug .LeaseLeft}} &middot; {{end}}{{if .PlanSlug}}<span class="mono">plan:{{.PlanSlug}}</span>{{end}}</small></a>{{end}}
             </div>
           </div>
           {{end}}
@@ -217,40 +111,137 @@
             </div>
           </div>
           {{end}}
-        {{else}}
-          {{if eq .Session.Status "active"}}<div class="session-inspector-empty">Nothing durable yet. Findings and memories are usually harvested when the session ends.</div>
-          {{else if .Findings}}<div class="session-inspector-empty">It moved no task and wrote no note or memory; what it found is in its findings.</div>
-          {{else}}<div class="session-inspector-empty">It ended without moving a task or writing a note or memory.</div>{{end}}
-        {{end}}
+        </div>
+        {{else}}{{if eq .Session.Status "active"}}<p class="kit-empty">Nothing durable yet. Findings and memories are usually harvested when the session ends.</p>
+          {{else if .Findings}}<p class="kit-empty">It moved no task and wrote no note or memory; what it found is in its findings.</p>
+          {{else}}<p class="kit-empty">It ended without moving a task or writing a note or memory.</p>{{end}}{{end}}
       </section>
 
+      <section class="kit-sec session-part" id="session-cost">
+        <header class="kit-head"><h2>What it cost</h2><p class="kit-gloss">Model tokens from its transcript, and time.</p></header>
+        <div class="session-cost">
+          {{with .Session.Tokens}}{{if .Total}}<div class="kit-stat is-hero"><span class="kit-stat-label">Tokens</span><span class="kit-stat-num">{{compactNum .Total}}</span><span class="kit-stat-delta">{{compactNum .Input}} input &middot; {{compactNum .Cached}} cached{{if .CacheCreation}} &middot; {{compactNum .CacheCreation}} cache write{{end}} &middot; {{compactNum .Output}} output</span></div>
+          {{else}}{{template "kit-stat" (kitStat "Tokens" "n/a" "its transcript was not read")}}{{end}}{{end}}
+          {{if .Worked}}{{template "kit-stat" (kitStat "Time at work" .Worked .Background)}}{{end}}
+          {{template "kit-stat" (kitStat "First to last sign" (or .Duration "n/a") "")}}
+          {{template "kit-stat" (kitStat "Tool calls" .ToolCalls "")}}
+        </div>
+        {{if $.Level.AtLeast "standard"}}<p class="kit-foot session-scorecard"><span>{{len .Interactions}} interaction{{if ne (len .Interactions) 1}}s{{end}} in the timeline</span><span>{{.Writes}} memory write{{if ne .Writes 1}}s{{end}}, {{.Reads}} read{{if ne .Reads 1}}s{{end}}</span></p>{{end}}
+      </section>
+
+      {{- /* The mishaps it reported when it ended (session_end's mishaps, one
+           agent.mishap event each), as the Mishaps screen reads a report: the
+           type, the text, and the event behind it, each row keyed by its
+           event; then the claims it left behind. */}}
+      <section class="kit-sec session-part" id="session-wrong"{{if .Wrong}} data-wrong{{end}}>
+        <header class="kit-head"><h2>Whether it went wrong</h2><p class="kit-gloss">{{if .Wrong}}What it reported, and what its record says.{{else}}Nothing says so: no mishap, no failed call, no claim left behind.{{end}}</p></header>
+        {{- with .Mishaps}}
+        <div class="session-work-section" id="session-mishaps">
+          <h3>{{len .}} mishap{{if ne (len .) 1}}s{{end}} reported</h3>
+          <dl class="session-flag-facts">
+            {{- range .}}
+            <div id="mishap-{{.ID}}"><dt>{{if .Type}}{{.Type}}{{else}}untyped{{end}}</dt><dd>{{if .Text}}{{codeSpans .Text}}{{else}}(no text){{end}}{{with .Attribution}} <span class="faint">about {{.}}</span>{{end}} <a class="faint" href="/console/events/{{.ID}}" data-peek>{{agoTime .When}}</a></dd></div>
+            {{- end}}
+          </dl>
+          <p class="session-wrong-more"><a href="/console/mishaps">All mishaps {{icon "arrow-right"}}</a></p>
+        </div>
+        {{- end}}
+        {{- if .Failed}}
+        <p class="kit-note">{{.Failed}} call{{if ne .Failed 1}}s{{end}} failed{{if .TimelineCapped}}, in the events the timeline holds{{end}}: the <a href="#session-timeline">timeline</a>'s Errors filter shows {{if eq .Failed 1}}it{{else}}them{{end}}.</p>
+        {{- end}}
+        {{- with .Lapsed}}
+        <div class="session-work-section">
+          <h3>Claims left behind <span>{{len .}}</span></h3>
+          <div class="session-entity-list">
+            {{range .}}<a id="left-{{.ID}}" href="/console/tasks/{{.ID}}" data-peek><span>{{shownTitle .Title}}</span><small>claim lapsed{{with .PlanSlug}} &middot; <span class="mono">plan:{{.}}</span>{{end}}</small></a>{{end}}
+          </div>
+        </div>
+        {{- end}}
+      </section>
+
+      {{with .Conversation}}{{template "conversation" .}}{{end}}
+
+      {{/* data-live-skip: the volume histogram is JS-drawn, and the kind filter,
+           the fold and the rows' expand and clamp states are client-owned: a
+           live morph would clobber them all. The timeline stays a page-load
+           snapshot; everything above it refreshes live. */}}
+      <details class="card session-timeline-card" id="session-timeline" data-live-skip{{if .TimelineLatest}} open{{end}}>
+        <summary class="session-card-head session-timeline-head">
+          <span><h2>Activity timeline</h2><span class="faint">Every call, what reached the agent, plans and errors, newest first.</span></span>
+          <span class="session-card-count">{{len .Interactions}} interaction{{if ne (len .Interactions) 1}}s{{end}}</span>
+        </summary>
+      {{if .TimelineCapped}}
+      <div class="widen session-timeline-cap" role="note">
+        {{icon "history"}}
+        <span>{{if .TimelineLatest}}The latest {{len .Timeline}} of {{.Events}} events.{{else}}The first {{len .Timeline}} of {{.Events}} events.{{end}}</span>
+        <span class="widen-acts">{{if .TimelineLatest}}<a href="/console/sessions/{{.Session.ID}}">The first {{len .Timeline}}</a>{{else}}<a href="/console/sessions/{{.Session.ID}}?timeline=latest">The latest {{len .Timeline}}</a>{{end}}</span>
+      </div>
+      {{end}}
+      {{if .Interactions}}
+      {{if .Strip.Show}}
+      <div class="ptl" aria-label="Session wall clock: each block is as wide as the time it took">
+        {{ptlTrack .Strip}}
+        <div class="ptl-scale">{{range .Strip.Scale}}<span>{{.}}</span>{{end}}</div>
+        <div class="ptl-legend">
+          <span><i data-class="inject"></i>reached the agent</span>
+          <span><i data-class="tool"></i>calls &amp; activity</span>
+          <span><i data-class="error"></i>error</span>
+          <span><i data-class="write"></i>knowledge write</span>
+          <span><i data-class="idle"></i>idle / thinking</span>
+        </div>
+      </div>
+      {{end}}
+      <div class="ix-controls session-timeline-controls">
+        <div class="ix-filters" id="ix-skinds">
+          <button class="ix-seg active" type="button" data-cat="all">All <span class="n">{{len .Interactions}}</span></button>
+          <button class="ix-seg err" type="button" data-cat="__err__"><span class="dot err"></span>Errors</button>
+          <button class="ix-seg" type="button" data-cat="tool"><span class="dot tool"></span>Tools</button>
+          <button class="ix-seg" type="button" data-cat="inject"><span class="dot inject"></span>Reached the agent</button>
+          <button class="ix-seg" type="button" data-cat="session"><span class="dot session"></span>Sessions</button>
+          <button class="ix-seg" type="button" data-cat="plan"><span class="dot plan"></span>Plans</button>
+        </div>
+      </div>
+      <div class="ix-feed" id="ix-sfeed">
+        {{range .Interactions}}
+        <details class="ix-row{{if .Tone}} tone-{{.Tone}}{{end}}{{if .IsError}} err{{end}}" data-sev="{{rowSev .Kind .IsError}}" data-id="{{.ID}}" data-ts="{{.TS.UnixMilli}}" data-kind="{{.Kind}}"{{if .IsError}} data-err="1"{{end}}>
+          <summary><span class="ix-ico ix-type">{{icon (evtIcon .Kind)}}</span><span class="ix-when">{{agoTime .TS}}</span><span class="kind {{.Tone}}" title="{{.Kind}}">{{evtLabel .Kind}}</span>{{if .Label}}<span class="ix-label">{{.Label}}</span>{{end}}<span class="ix-sum">{{.Summary}}</span>{{if .IsError}}<span class="badge danger">error</span>{{end}}{{if .DurationMS}}<span class="ix-meta">{{.DurationMS}}ms</span>{{else if .Items}}<span class="ix-meta">{{.Items}} items</span>{{end}}</summary>
+          <div class="ix-body">
+            {{if or .DurationMS .Items .IsError}}
+            <div class="ix-highlights">
+              {{if .DurationMS}}<span class="ix-chip"><span class="ix-chip-k">took</span><span class="ix-chip-v">{{.DurationMS}}ms</span></span>{{end}}
+              {{if .Items}}<span class="ix-chip"><span class="ix-chip-k">reached</span><span class="ix-chip-v">{{.Items}}</span></span>{{end}}
+              {{if .IsError}}<span class="ix-chip danger"><span class="ix-chip-k">status</span><span class="ix-chip-v">error</span></span>{{end}}
+            </div>
+            {{end}}
+            {{if .Request}}<pre class="ix-raw" data-ix-title="{{if eq .Kind "subagent.captured"}}Prompt{{else}}Request{{end}}">{{.Request}}</pre>{{end}}
+            {{if .Response}}<pre class="ix-raw" data-ix-title="{{if eq .Kind "retrieval.injected"}}What reached the agent{{else if hasPrefix .Kind "plan."}}Plan content{{else if eq .Kind "subagent.captured"}}Report{{else}}Response{{end}}">{{.Response}}</pre>{{end}}
+            <div class="ix-links"><a href="/console/events/{{.ID}}" data-peek>event &rarr;</a></div>
+          </div>
+        </details>
+        {{end}}
+      </div>
+      {{else}}
+        <div class="session-timeline-empty"><span>{{icon "activity"}}</span><div><strong>No interactions recorded</strong><p>This session has no captured calls or lifecycle events to review.</p></div></div>
+      {{end}}
+      </details>
+    </div><!-- .session-primary -->
+
+    <aside class="session-inspector" aria-label="Session details">
       <section class="card session-meta-card">
         <header class="session-card-head"><div><h2>Session details</h2></div></header>
         <dl class="session-meta-list">
+          <div><dt>Session</dt><dd class="mono">{{shortID .Session.ID}}{{copyBtn .Session.ID}}</dd></div>
           <div><dt>Project</dt><dd class="mono">{{if .Session.ProjectSlug}}<a href="/console/projects/{{.Session.ProjectSlug}}" data-peek>{{.Session.ProjectSlug}}</a>{{else}}global{{end}}</dd></div>
           <div><dt>Source</dt><dd class="mono">{{if .Session.Source}}{{.Session.Source}}{{else}}none{{end}}</dd></div>
           <div><dt title="Machine the agent ran on; blank for sessions recorded before host scoping">Host</dt><dd class="mono">{{if .Session.Host}}{{.Session.Host}}{{else}}none{{end}}</dd></div>
           <div><dt title="LLM powering this session's agent, as the provider names it">Model</dt><dd class="mono">{{if .Session.Model}}{{.Session.Model}}{{else}}none{{end}}</dd></div>
           <div><dt>Mode</dt><dd>{{if .Session.Ambient}}ambient{{else}}explicit{{end}}</dd></div>
-          <div><dt>Duration</dt><dd>{{if .Duration}}{{.Duration}}{{else}}none{{end}}</dd></div>
           <div><dt>Started</dt><dd>{{agoTime .Session.CreatedAt}}</dd></div>
           <div><dt>Updated</dt><dd>{{agoTime .Session.UpdatedAt}}</dd></div>
           <div class="session-meta-wide"><dt>CWD</dt><dd class="mono">{{if .Session.CWD}}{{.Session.CWD}}{{copyBtn .Session.CWD}}{{else}}none{{end}}</dd></div>
           <div><dt>Agent</dt><dd class="mono">{{if .Session.ExternalSessionID}}{{shortID .Session.ExternalSessionID}}{{copyBtn .Session.ExternalSessionID}}{{else}}none{{end}}</dd></div>
         </dl>
       </section>
-
-      {{with .Session.Tokens}}{{if .Total}}
-      <section class="card session-token-card">
-        <header class="session-card-head"><div><h2 title="Real model token consumption harvested from the agent transcript">Model tokens</h2></div><strong class="session-token-total">{{compactNum .Total}}</strong></header>
-        <div class="session-token-grid">
-          <div><span>Input</span><strong>{{compactNum .Input}}</strong></div>
-          <div><span>Cached</span><strong>{{compactNum .Cached}}</strong></div>
-          {{if .CacheCreation}}<div><span>Cache write</span><strong>{{compactNum .CacheCreation}}</strong></div>{{end}}
-          <div><span>Output</span><strong>{{compactNum .Output}}</strong></div>
-        </div>
-      </section>
-      {{end}}{{end}}
     </aside>
   </div>
 </div>

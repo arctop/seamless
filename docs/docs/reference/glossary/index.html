@@ -260,7 +260,7 @@ var c=q.get("client")||localStorage.getItem("clients")||"";var cs=c.split(",").f
   
   <details class="toc-inline"><summary>On this page</summary>
     <ul>
-      <li class="lvl-2"><a href="#az">A–Z</a></li><li class="lvl-2"><a href="#console-words">Words the console uses</a></li><li class="lvl-3"><a href="#word-reached">Reached</a></li><li class="lvl-3"><a href="#word-reach">Reach</a></li><li class="lvl-3"><a href="#word-asked-for">Asked for</a></li><li class="lvl-3"><a href="#word-kept">Kept</a></li><li class="lvl-3"><a href="#word-claimed-by">Claimed by</a></li><li class="lvl-3"><a href="#word-claim-lapsed">Claim lapsed</a></li><li class="lvl-3"><a href="#word-waits-on-you">Waits on you</a></li><li class="lvl-3"><a href="#word-held-writes">Held writes</a></li><li class="lvl-3"><a href="#word-repo-locks">Repo locks</a></li><li class="lvl-3"><a href="#word-locked-project">Locked project</a></li><li class="lvl-2"><a href="#four-distinctions-worth-getting-right">Four distinctions worth getting right</a></li>
+      <li class="lvl-2"><a href="#az">A–Z</a></li><li class="lvl-2"><a href="#console-words">Words the console uses</a></li><li class="lvl-3"><a href="#word-reached">Reached</a></li><li class="lvl-3"><a href="#word-reach">Reach</a></li><li class="lvl-3"><a href="#word-asked-for">Asked for</a></li><li class="lvl-3"><a href="#word-kept">Kept</a></li><li class="lvl-3"><a href="#word-live">Live</a></li><li class="lvl-3"><a href="#word-idle">Idle</a></li><li class="lvl-3"><a href="#word-claimed-by">Claimed by</a></li><li class="lvl-3"><a href="#word-claim-lapsed">Claim lapsed</a></li><li class="lvl-3"><a href="#word-waits-on-you">Waits on you</a></li><li class="lvl-3"><a href="#word-held-writes">Held writes</a></li><li class="lvl-3"><a href="#word-repo-locks">Repo locks</a></li><li class="lvl-3"><a href="#word-locked-project">Locked project</a></li><li class="lvl-2"><a href="#four-distinctions-worth-getting-right">Four distinctions worth getting right</a></li>
     </ul>
   </details>
   <p>Terms are listed alphabetically. The ones worth reading even if you think you
@@ -513,6 +513,14 @@ routes, event kinds, MCP tool names and the CLI's words stay as they are.</p>
 <p>A session kept knowledge when it left something durable behind: a finding, a memory, a note or a trial.</p>
 <p>On screen: &quot;51 of 58 sessions kept knowledge&quot;, &quot;kept nothing&quot;.</p>
 <p>Earlier names, which labels no longer say: knowledge continuity, retained.</p>
+<h3 id="word-live">Live</h3>
+<p>An agent session that works now: Seamless heard from it within the idle window (45 minutes, unless you set another), or it has claimed a task or a lock whose lease still runs.</p>
+<p>On screen: &quot;7 agents live&quot;.</p>
+<p>Earlier names, which labels no longer say: active session, heartbeating.</p>
+<h3 id="word-idle">Idle</h3>
+<p>A session that is still open but not live: nothing was heard from it within the idle window, and it has no claim. It closes as expired by itself.</p>
+<p>On screen: &quot;3 idle&quot;.</p>
+<p>Earlier names, which labels no longer say: awaiting expiry.</p>
 <h3 id="word-claimed-by">Claimed by</h3>
 <p>The agent session that has the task. Nobody else can take it until the session releases the claim, finishes the task, ends, or lets the claim lapse.</p>
 <p>On screen: &quot;claimed by cc/7c31a9e2&quot;.</p>
@@ -575,7 +583,7 @@ things that stopped being true; archive is for things that stopped mattering.</p
   <aside class="docs-toc" aria-label="On this page">
     <p class="toc-head">On this page</p>
     <ul>
-      <li class="lvl-2"><a href="#az">A–Z</a></li><li class="lvl-2"><a href="#console-words">Words the console uses</a></li><li class="lvl-3"><a href="#word-reached">Reached</a></li><li class="lvl-3"><a href="#word-reach">Reach</a></li><li class="lvl-3"><a href="#word-asked-for">Asked for</a></li><li class="lvl-3"><a href="#word-kept">Kept</a></li><li class="lvl-3"><a href="#word-claimed-by">Claimed by</a></li><li class="lvl-3"><a href="#word-claim-lapsed">Claim lapsed</a></li><li class="lvl-3"><a href="#word-waits-on-you">Waits on you</a></li><li class="lvl-3"><a href="#word-held-writes">Held writes</a></li><li class="lvl-3"><a href="#word-repo-locks">Repo locks</a></li><li class="lvl-3"><a href="#word-locked-project">Locked project</a></li><li class="lvl-2"><a href="#four-distinctions-worth-getting-right">Four distinctions worth getting right</a></li>
+      <li class="lvl-2"><a href="#az">A–Z</a></li><li class="lvl-2"><a href="#console-words">Words the console uses</a></li><li class="lvl-3"><a href="#word-reached">Reached</a></li><li class="lvl-3"><a href="#word-reach">Reach</a></li><li class="lvl-3"><a href="#word-asked-for">Asked for</a></li><li class="lvl-3"><a href="#word-kept">Kept</a></li><li class="lvl-3"><a href="#word-live">Live</a></li><li class="lvl-3"><a href="#word-idle">Idle</a></li><li class="lvl-3"><a href="#word-claimed-by">Claimed by</a></li><li class="lvl-3"><a href="#word-claim-lapsed">Claim lapsed</a></li><li class="lvl-3"><a href="#word-waits-on-you">Waits on you</a></li><li class="lvl-3"><a href="#word-held-writes">Held writes</a></li><li class="lvl-3"><a href="#word-repo-locks">Repo locks</a></li><li class="lvl-3"><a href="#word-locked-project">Locked project</a></li><li class="lvl-2"><a href="#four-distinctions-worth-getting-right">Four distinctions worth getting right</a></li>
     </ul>
   </aside>
   

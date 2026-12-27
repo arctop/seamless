@@ -128,10 +128,10 @@ const moveFrom = (screen) => [
   { keys: 'k' },
   check(`${screen}: k moves back`, 'W.rid() === W.s.r1 && W.ring()', 'W.rid()'),
 ];
-const copy = (screen, want) => [
+const copy = (screen, want, what = 'id') => [
   { eval: 'W.copied.length = 0, "clipboard watched"' },
   { key: 'c', after: 500 },
-  check(`${screen}: c copies the row's id`, `W.copied.length === 1 && (${want})`, 'W.copied.join(",") + " | " + W.toast()'),
+  check(`${screen}: c copies the row's ${what}`, `W.copied.length === 1 && (${want})`, 'W.copied.join(",") + " | " + W.toast()'),
 ];
 
 function jobs(out) {
@@ -204,8 +204,38 @@ function jobs(out) {
         { eval: INIT },
         ...move('Now'),
         ...readBack('Now', 'panel'),
-        ...copy('Now', '/^[0-9A-Z]{26}$/.test(W.copied[0])'),
+        // An agent's row (agent_shared.html): c copies its name, Right goes in to its claims.
+        ...copy('Now', 'W.copied[0] === W.row().querySelector(".agent-name").getAttribute("data-copy")', 'name'),
+        { key: 'ArrowRight', after: 300 },
+        check('Now: Right goes in to the agent\'s claims', 'W.row().matches(".agent-claim") && W.ring()', 'W.rid()'),
+        ...copy('Now, a claim', '/^[0-9A-Z]{26}$/.test(W.copied[0]) && W.rid() === "cl-" + W.copied[0]'),
+        { key: 'ArrowLeft', after: 300 },
+        check('Now: Left goes back to the agent', 'W.rid() === W.s.r1 && W.ring()', 'W.rid()'),
         shot('now-ring'),
+      ],
+    },
+    {
+      // Sessions, by the same row; then a session's page, its timeline folded.
+      url: '/console/sessions', name: 'sessions', steps: [
+        { eval: INIT },
+        ...move('Sessions'),
+        ...readBack('Sessions', 'panel'),
+        ...copy('Sessions', 'W.copied[0] === W.row().querySelector(".agent-name").getAttribute("data-copy")', 'name'),
+        // A live refresh keeps the ring on the row and the page where it was.
+        stash('at', 'W.rid()'), stash('y', 'scrollY'),
+        { eval: '(fetch(location.href, { headers: { "X-Seam-Partial": "1", "X-Seam-Live": "1" } }).then(r => r.text()).then(t => { W.s.patched = SeamConsole.patchPage(new DOMParser().parseFromString(t, "text/html"), "live"); }), "a live refresh asked for")', after: 2500 },
+        check('Sessions: a live refresh leaves the ring on its row and the page where it was', 'W.s.patched && W.rid() === W.s.at && W.ring() && scrollY === W.s.y', 'W.rid() + " " + scrollY'),
+        { key: ']', after: 300 },
+        check('Sessions: ] goes to the first row of the next state', 'W.row().closest("[data-group]").getAttribute("data-group") !== "live" && W.row() === W.row().closest("[data-group]").querySelector("[data-row]")', 'W.row().closest("[data-group]").getAttribute("data-group")'),
+        shot('sessions-ring'),
+        { press: 'Shift+Enter', after: 2000 },
+        { eval: INIT },
+        check('Session: the page answers the five questions, in order', '[...document.querySelectorAll(".session-part")].map(e => e.id).join(" ") === "session-asked session-given session-did session-cost session-wrong"', '[...document.querySelectorAll(".session-part")].map(e => e.id).join(" ")'),
+        check('Session: the timeline is folded', '!document.getElementById("session-timeline").open'),
+        { eval: 'document.querySelector("#session-timeline > summary").focus(), "on the timeline"' },
+        { key: 'Enter', after: 400 },
+        check('Session: Enter unfolds it', 'document.getElementById("session-timeline").open'),
+        shot('session-timeline'),
       ],
     },
     {

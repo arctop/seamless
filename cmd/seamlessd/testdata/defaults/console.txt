@@ -1788,7 +1788,7 @@
 ==== GET /console/sessions -> 200 ====
 <title>Sessions &middot; Seamless</title>
 ==== /console/sessions main ====
-  <main class="main" id="main" tabindex="-1" data-live-quiet="reads stars board locks mishaps screened refused hookerr">
+  <main class="main" id="main" tabindex="-1" data-live-quiet="reads locks mishaps screened refused hookerr">
     
     <div id="banner-slot">
     
@@ -1807,9 +1807,9 @@
 
 <div class="ops-page" data-ops="sessions">
 <header class="mv2-bar">
-  <h1><svg class="ico ico-terminal" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#terminal"/></svg>Sessions</h1><details class="page-about"><summary aria-label="About this page" title="About this page"><svg class="ico ico-info" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#info"/></svg></summary><p class="page-about-pop" role="note">Every agent session: the ones running, and what each finished one found and left behind. <a href="/console/help/reference/console?s=sessions" aria-label="Read more about Sessions">Read more</a></p></details>
+  <h1><svg class="ico ico-terminal" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#terminal"/></svg>Sessions</h1><details class="page-about"><summary aria-label="About this page" title="About this page"><svg class="ico ico-info" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#info"/></svg></summary><p class="page-about-pop" role="note">Every agent session, named by what it did. A session&#39;s page says what it was asked, what it was given, what it did, what it cost, and whether it went wrong. <a href="/console/help/reference/console?s=sessions" aria-label="Read more about Sessions">Read more</a></p></details>
   <span class="mv2-count" aria-label="6 sessions, 1 live">
-    <strong>6</strong>recorded<small>1 live &middot; 24h view</small>
+    <strong>6</strong>recorded<small>1 <span class="hint term"><button type="button" class="hint-btn" aria-describedby="hint-3e035883">live</button><span class="hint-pop" id="hint-3e035883" role="tooltip">An agent session that works now: Seamless heard from it within the idle window (45 minutes, unless you set another), or it has claimed a task or a lock whose lease still runs.</span></span> &middot; 24h view</small>
   </span>
   <form class="search lib-query" method="get" action="/console/sessions" data-seam-query>
     <svg class="ico ico-search" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#search"/></svg>
@@ -1826,10 +1826,11 @@
   <div class="mv2-sort">
     <span class="mv2-sort-label">Status</span>
     <div class="seg" data-seam-query>
-      <a class="on" href="/console/sessions?w=24h&amp;sort=recent&amp;q=&amp;day=&amp;retained=">All</a>
-      <a class="" href="/console/sessions?status=active&amp;w=24h&amp;sort=recent&amp;q=&amp;day=&amp;retained=">Active</a>
-      <a class="" href="/console/sessions?status=completed&amp;w=24h&amp;sort=recent&amp;q=&amp;day=&amp;retained=">Completed</a>
-      <a class="" href="/console/sessions?status=expired&amp;w=24h&amp;sort=recent&amp;q=&amp;day=&amp;retained=">Expired</a>
+      <a class="on" href="/console/sessions?sort=recent&amp;q=&amp;day=&amp;retained=">All</a>
+      <a class="" href="/console/sessions?status=live&amp;sort=recent&amp;q=&amp;day=&amp;retained=">Live</a>
+      <a class="" href="/console/sessions?status=idle&amp;sort=recent&amp;q=&amp;day=&amp;retained=">Idle</a>
+      <a class="" href="/console/sessions?status=completed&amp;sort=recent&amp;q=&amp;day=&amp;retained=">Completed</a>
+      <a class="" href="/console/sessions?status=expired&amp;sort=recent&amp;q=&amp;day=&amp;retained=">Expired</a>
     </div>
   </div>
   
@@ -1863,115 +1864,74 @@
     <div class="ops-stage-title">
       <strong>6 runs in this view</strong>
     </div>
-    <div class="ops-stage-meta"><span class="status-key live"><span class="live-dot"></span>1 live</span><span class="status-key done">5 completed</span><span class="status-key expired">0 expired</span></div>
   </header>
-<div class="ops-list">
+<div class="kit-sec is-list" data-rows>
 
 
-
-<div class="sess-group state-active">
-  <h2><span class="sess-group-title"><span class="live-dot"></span> Active <span class="count">1</span></span><span class="sess-group-note">1 heartbeating</span></h2>
-  <div class="sess-list">
-    
-    <div id="<id:1>" class="sess-row row-link" data-href="/console/sessions/<id:1>" data-peek>
-      <div class="sess-main">
-        <span class="sess-state live" aria-hidden="true"></span>
-        <div class="sess-copy">
-          <div class="id-line"><a href="/console/sessions/<id:1>" data-peek><sess:1></a><button type="button" class="copy-btn" data-copy="<id:1>" aria-label="Copy" title="Copy"><svg class="ico ico-copy" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#copy"/></svg><svg class="ico ico-check" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#check"/></svg></button><span class="agent-pill" title="example-model-1">example-model-1</span><span class="kind faint" title="Ran on another machine">dg-host.example</span><span class="kind faint" title="How this session began">explicit</span></div>
-          <div class="find">Staged the example deploy; promotion is next.</div>
-        </div>
-      </div>
-      <span class="proj"><a href="/console/projects/example-open-alpha" data-peek><svg class="ico ico-folder-tree" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#folder-tree"/></svg>example-open-alpha</a></span>
-      <span class="when"><time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
-    </div>
-    
-  </div>
+<section class="kit-group" data-group="live">
+  <header class="kit-head is-group"><h2>Live</h2><p class="kit-gloss">Heard from within the idle window, or its claim still runs</p><span class="kit-count">1</span></header>
+  <div class="kit-row is-list agent-row row-link" id="ag-<id:1>" data-href="/console/sessions/<id:1>" data-row data-mark="live" data-state="live">
+<span class="kit-mark" aria-hidden="true"></span>
+<span class="kit-main"><a class="kit-title" href="/console/sessions/<id:1>" data-peek data-list-row data-from="finding">Staged the example deploy; promotion is next.</a><span class="kit-sub">holds no claim</span></span><span class="kind faint" title="Ran on another machine">dg-host.example</span>
+<a class="kit-tag is-plain" href="/console/projects/example-open-alpha" data-peek>example-open-alpha</a>
+<button type="button" class="copy-btn id-chip agent-name" data-copy="<sess:1>" title="<sess:1>" aria-label="Copy the name <sess:1>"><span class="mono"><sess:1></span></button>
+<span class="agent-pill" title="example-model-1">example-model-1</span>
+<span class="kit-when">running &lt;1m &middot; <time datetime="<time>" data-clock="title" title="<time> UTC">seen <age></time></span><form class="star-form" method="post" action="/console/favorites/session/<id:1>"><input type="hidden" name="favorite" value="1"><input type="hidden" name="next" value="/console/sessions"><button class="star" type="submit" data-row-key="s" aria-keyshortcuts="s" aria-pressed="false" title="Star this session"><svg class="ico ico-star" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#star"/></svg></button></form>
 </div>
 
+</section>
 
+<section class="kit-group" data-group="completed">
+  <header class="kit-head is-group"><h2>Completed</h2><p class="kit-gloss">Ended by its agent, its findings kept</p><span class="kit-count">5</span></header>
+  <div class="kit-row is-list agent-row row-link" id="ag-<id:40>" data-href="/console/sessions/<id:40>" data-row data-mark="done" data-state="completed">
+<span class="kit-mark" aria-hidden="true"></span>
+<span class="kit-main"><a class="kit-title" href="/console/sessions/<id:40>" data-peek data-list-row data-from="prompt">Which day of the month the confidential ledger closes on?</a><span class="kit-sub">(auto) session ended, no summary harvested</span></span><span class="kind faint" title="Ran on another machine">dg-host.example</span>
+<a class="kit-tag is-plain" href="/console/projects/example-confidential" data-peek>example-confidential</a>
+<button type="button" class="copy-btn id-chip agent-name" data-copy="cc/dg-claud-e62f1f8d52a16194" title="cc/dg-claud-e62f1f8d52a16194" aria-label="Copy the name cc/dg-claud-e62f1f8d52a16194"><span class="mono">cc/dg-claud-e62f1f8d52a16194</span></button>
+<span class="agent-pill cc" title="Claude Code">cc</span>
+<span class="kit-when">ran &lt;1m &middot; <time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
+</div>
+<div class="kit-row is-list agent-row row-link" id="ag-<id:41>" data-href="/console/sessions/<id:41>" data-row data-mark="done" data-state="completed">
+<span class="kit-mark" aria-hidden="true"></span>
+<span class="kit-main"><a class="kit-title" href="/console/sessions/<id:41>" data-peek data-list-row>cc/dg-claud-84915c73e46aa6d5</a><span class="kit-sub">(auto) session ended, no summary harvested</span></span><span class="kind faint" title="Ran on another machine">dg-host.example</span>
+<a class="kit-tag is-plain" href="/console/projects/example-open-beta" data-peek>example-open-beta</a>
+<button type="button" class="copy-btn id-chip agent-name" data-copy="cc/dg-claud-84915c73e46aa6d5" title="cc/dg-claud-84915c73e46aa6d5" aria-label="Copy the name cc/dg-claud-84915c73e46aa6d5"><span class="mono">cc/dg-claud-84915c73e46aa6d5</span></button>
+<span class="agent-pill cc" title="Claude Code">cc</span>
+<span class="kit-when">ran &lt;1m &middot; <time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
+</div>
+<div class="kit-row is-list agent-row row-link" id="ag-<id:25>" data-href="/console/sessions/<id:25>" data-row data-mark="done" data-state="completed">
+<span class="kit-mark" aria-hidden="true"></span>
+<span class="kit-main"><a class="kit-title" href="/console/sessions/<id:25>" data-peek data-list-row data-from="finding">Rotated the sealed vault keys.</a></span><span class="kind faint" title="Ran on another machine">dg-host.example</span>
+<a class="kit-tag is-plain" href="/console/projects/example-sealed" data-peek>example-sealed</a>
+<button type="button" class="copy-btn id-chip agent-name" data-copy="<sess:3>" title="<sess:3>" aria-label="Copy the name <sess:3>"><span class="mono"><sess:3></span></button>
 
+<span class="kit-when">ran &lt;1m &middot; <time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
+</div>
+<div class="kit-row is-list agent-row row-link" id="ag-<id:20>" data-href="/console/sessions/<id:20>" data-row data-mark="done" data-state="completed">
+<span class="kit-mark" aria-hidden="true"></span>
+<span class="kit-main"><a class="kit-title" href="/console/sessions/<id:20>" data-peek data-list-row data-from="finding">Closed the confidential ledger.</a></span><span class="kind faint" title="Ran on another machine">dg-host.example</span>
+<a class="kit-tag is-plain" href="/console/projects/example-confidential" data-peek>example-confidential</a>
+<button type="button" class="copy-btn id-chip agent-name" data-copy="<sess:2>" title="<sess:2>" aria-label="Copy the name <sess:2>"><span class="mono"><sess:2></span></button>
 
-<div class="sess-group state-completed">
-  <h2><span class="sess-group-title">Completed <span class="count">5</span></span><span class="sess-group-note">Findings kept for future work</span></h2>
-  <div class="sess-list">
-    
-    <div id="<id:40>" class="sess-row row-link" data-href="/console/sessions/<id:40>" data-peek>
-      <div class="sess-main">
-        <span class="sess-state completed" aria-hidden="true"></span>
-        <div class="sess-copy">
-          <div class="id-line"><a class="sess-headline is-prompt" href="/console/sessions/<id:40>" data-peek>Which day of the month the confidential ledger closes on?</a><button type="button" class="copy-btn" data-copy="<id:40>" aria-label="Copy" title="Copy"><svg class="ico ico-copy" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#copy"/></svg><svg class="ico ico-check" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#check"/></svg></button><span class="agent-pill cc" title="Claude Code">cc</span><span class="kind faint" title="Ran on another machine">dg-host.example</span></div>
-          <div class="find sess-name"><span class="mono">cc/dg-claud-e62f1f8d52a16194</span> &middot; its first prompt</div>
-          <div class="find">(auto) session ended, no summary harvested</div>
-        </div>
-      </div>
-      <span class="proj"><a href="/console/projects/example-confidential" data-peek><svg class="ico ico-folder-tree" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#folder-tree"/></svg>example-confidential</a></span>
-      <span class="when"><time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
-    </div>
-    
-    <div id="<id:41>" class="sess-row row-link" data-href="/console/sessions/<id:41>" data-peek>
-      <div class="sess-main">
-        <span class="sess-state completed" aria-hidden="true"></span>
-        <div class="sess-copy">
-          <div class="id-line"><a href="/console/sessions/<id:41>" data-peek>cc/dg-claud-84915c73e46aa6d5</a><button type="button" class="copy-btn" data-copy="<id:41>" aria-label="Copy" title="Copy"><svg class="ico ico-copy" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#copy"/></svg><svg class="ico ico-check" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#check"/></svg></button><span class="agent-pill cc" title="Claude Code">cc</span><span class="kind faint" title="Ran on another machine">dg-host.example</span></div>
-          <div class="find">(auto) session ended, no summary harvested</div>
-        </div>
-      </div>
-      <span class="proj"><a href="/console/projects/example-open-beta" data-peek><svg class="ico ico-folder-tree" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#folder-tree"/></svg>example-open-beta</a></span>
-      <span class="when"><time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
-    </div>
-    
-    <div id="<id:25>" class="sess-row row-link" data-href="/console/sessions/<id:25>" data-peek>
-      <div class="sess-main">
-        <span class="sess-state completed" aria-hidden="true"></span>
-        <div class="sess-copy">
-          <div class="id-line"><a href="/console/sessions/<id:25>" data-peek><sess:3></a><button type="button" class="copy-btn" data-copy="<id:25>" aria-label="Copy" title="Copy"><svg class="ico ico-copy" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#copy"/></svg><svg class="ico ico-check" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#check"/></svg></button><span class="kind faint" title="Ran on another machine">dg-host.example</span><span class="kind faint" title="How this session began">explicit</span></div>
-          <div class="find">Rotated the sealed vault keys.</div>
-        </div>
-      </div>
-      <span class="proj"><a href="/console/projects/example-sealed" data-peek><svg class="ico ico-folder-tree" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#folder-tree"/></svg>example-sealed</a></span>
-      <span class="when"><time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
-    </div>
-    
-    <div id="<id:20>" class="sess-row row-link" data-href="/console/sessions/<id:20>" data-peek>
-      <div class="sess-main">
-        <span class="sess-state completed" aria-hidden="true"></span>
-        <div class="sess-copy">
-          <div class="id-line"><a href="/console/sessions/<id:20>" data-peek><sess:2></a><button type="button" class="copy-btn" data-copy="<id:20>" aria-label="Copy" title="Copy"><svg class="ico ico-copy" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#copy"/></svg><svg class="ico ico-check" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#check"/></svg></button><span class="kind faint" title="Ran on another machine">dg-host.example</span><span class="kind faint" title="How this session began">explicit</span></div>
-          <div class="find">Closed the confidential ledger.</div>
-        </div>
-      </div>
-      <span class="proj"><a href="/console/projects/example-confidential" data-peek><svg class="ico ico-folder-tree" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#folder-tree"/></svg>example-confidential</a></span>
-      <span class="when"><time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
-    </div>
-    
-    <div id="<id:27>" class="sess-row row-link" data-href="/console/sessions/<id:27>" data-peek>
-      <div class="sess-main">
-        <span class="sess-state completed" aria-hidden="true"></span>
-        <div class="sess-copy">
-          <div class="id-line"><a href="/console/sessions/<id:27>" data-peek>cc/dg-claud-393af69c59c44e2b</a><button type="button" class="copy-btn" data-copy="<id:27>" aria-label="Copy" title="Copy"><svg class="ico ico-copy" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#copy"/></svg><svg class="ico ico-check" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#check"/></svg></button><span class="agent-pill cc" title="Claude Code">cc</span><span class="kind faint" title="Ran on another machine">dg-host.example</span></div>
-          <div class="find">Staged the example deploy and recorded the cache trial.</div>
-        </div>
-      </div>
-      <span class="proj"><a href="/console/projects/example-open-alpha" data-peek><svg class="ico ico-folder-tree" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#folder-tree"/></svg>example-open-alpha</a></span>
-      <span class="when"><time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
-    </div>
-    
-  </div>
+<span class="kit-when">ran &lt;1m &middot; <time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
+</div>
+<div class="kit-row is-list agent-row row-link" id="ag-<id:27>" data-href="/console/sessions/<id:27>" data-row data-mark="done" data-state="completed">
+<span class="kit-mark" aria-hidden="true"></span>
+<span class="kit-main"><a class="kit-title" href="/console/sessions/<id:27>" data-peek data-list-row data-from="prompt">Before I deploy to production: does the staging gate apply, and when do stale cache entries clear?</a><span class="kit-sub">Staged the example deploy and recorded the cache trial.</span></span><span class="kind faint" title="Ran on another machine">dg-host.example</span>
+<a class="kit-tag is-plain" href="/console/projects/example-open-alpha" data-peek>example-open-alpha</a>
+<button type="button" class="copy-btn id-chip agent-name" data-copy="cc/dg-claud-393af69c59c44e2b" title="cc/dg-claud-393af69c59c44e2b" aria-label="Copy the name cc/dg-claud-393af69c59c44e2b"><span class="mono">cc/dg-claud-393af69c59c44e2b</span></button>
+<span class="agent-pill cc" title="Claude Code">cc</span>
+<span class="kit-when">ran &lt;1m &middot; <time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
 </div>
 
-
-
-
-
-
-
+</section>
 
 
 
 
 <div class="widen" role="note">
   <svg class="ico ico-history" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#history"/></svg>
-  <span>6 of 6 sessions were active in the last 24h.</span>
+  <span>6 of 6 sessions ran in the last 24h.</span>
   <span class="widen-acts" data-seam-query>Widen to <a href="/console/sessions?status=&amp;w=7d&amp;sort=recent&amp;q=&amp;retained=">7d</a><a href="/console/sessions?status=&amp;w=30d&amp;sort=recent&amp;q=&amp;retained=">30d</a><a href="/console/sessions?status=&amp;w=all&amp;sort=recent&amp;q=&amp;retained=">All time</a></span>
 </div>
 
@@ -2426,7 +2386,7 @@
           <input type="hidden" name="return" value="/console/settings?s=experience">
           <header class="level-card-head"><h3>Basic</h3><span class="badge ok">In use</span></header>
           <p class="level-card-line">Just the essentials: the work you follow and what your agents remember.</p>
-          <div class="level-card-items"><span class="level-card-lead" id="level-lead-basic">Shows</span><ul aria-labelledby="level-lead-basic"><li title="Everything that waits on you, one item a row: read what it asks, then decide it here">Home</li><li title="Where the work is: the live agents, plans and tasks of each project, and what needs you">Projects</li><li title="Every project&#39;s plans, one line each, grouped by the state the plan is in; a line opens in place to the plan&#39;s steps">Plans</li><li title="The backlog outside a plan: what waits on you first, then every project&#39;s tasks by state">Tasks</li><li title="Every agent session: the ones running, and what each finished one found and left behind">Sessions</li><li title="What agents reported going wrong, what each report cost, and what to change so it stops">Mishaps</li><li title="What agents carry from one session to the next: constraints, decisions, runbooks and context">Memories</li><li title="Long-form work kept for later: research, meeting context, plans and other artifacts">Notes</li><li title="Whether stored knowledge reaches your agents: every active memory as a star, placed by when it last reached one">Knowledge sky</li><li title="What is wrong with the stored knowledge, cause by cause, then the gardener&#39;s proposals grouped by why each was raised">Review</li><li title="Everything the console can link to, in one query, with every filter and sort">Search</li><li title="How much of the console you see, what is switched on, and how this installation is set up">Settings</li><li class="level-card-section" title="How much of the console you see, and how it looks"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Experience</li><li class="level-card-section" title="Optional features, for the console and agents alike"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Features</li><li class="level-card-section" title="Version, files, and what is connected"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Your setup</li><li class="level-card-section" title="New releases, and whether this install checks for and installs them"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Updates</li><li class="level-card-section" title="Automatic backups, the folder they go to, and restoring one"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Backups</li><li class="level-card-section" title="Who may apply what the gardener suggests, and what applies by itself"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Gardener</li><li class="level-card-section" title="Lock a project, so even its own agents ask you first"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Locked projects</li></ul></div>
+          <div class="level-card-items"><span class="level-card-lead" id="level-lead-basic">Shows</span><ul aria-labelledby="level-lead-basic"><li title="Everything that waits on you, one item a row: read what it asks, then decide it here">Home</li><li title="Where the work is: the live agents, plans and tasks of each project, and what needs you">Projects</li><li title="Every project&#39;s plans, one line each, grouped by the state the plan is in; a line opens in place to the plan&#39;s steps">Plans</li><li title="The backlog outside a plan: what waits on you first, then every project&#39;s tasks by state">Tasks</li><li title="Every agent session, named by what it did">Sessions</li><li title="What agents reported going wrong, what each report cost, and what to change so it stops">Mishaps</li><li title="What agents carry from one session to the next: constraints, decisions, runbooks and context">Memories</li><li title="Long-form work kept for later: research, meeting context, plans and other artifacts">Notes</li><li title="Whether stored knowledge reaches your agents: every active memory as a star, placed by when it last reached one">Knowledge sky</li><li title="What is wrong with the stored knowledge, cause by cause, then the gardener&#39;s proposals grouped by why each was raised">Review</li><li title="Everything the console can link to, in one query, with every filter and sort">Search</li><li title="How much of the console you see, what is switched on, and how this installation is set up">Settings</li><li class="level-card-section" title="How much of the console you see, and how it looks"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Experience</li><li class="level-card-section" title="Optional features, for the console and agents alike"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Features</li><li class="level-card-section" title="Version, files, and what is connected"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Your setup</li><li class="level-card-section" title="New releases, and whether this install checks for and installs them"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Updates</li><li class="level-card-section" title="Automatic backups, the folder they go to, and restoring one"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Backups</li><li class="level-card-section" title="Who may apply what the gardener suggests, and what applies by itself"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Gardener</li><li class="level-card-section" title="Lock a project, so even its own agents ask you first"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Locked projects</li></ul></div>
           
         </form>
         
@@ -2435,7 +2395,7 @@
           <input type="hidden" name="return" value="/console/settings?s=experience">
           <header class="level-card-head"><h3>Standard</h3></header>
           <p class="level-card-line">Watch your agents live, curate knowledge and look after the server.</p>
-          <div class="level-card-items"><span class="level-card-lead" id="level-lead-standard">Adds</span><dl style="display:grid;gap:9px;margin:0 0 10px;line-height:1.45"><div data-level-adds="Now"><dt style="color:var(--ink);font-weight:600">Now</dt><dd style="margin:0">Every live agent across every project, with the claims it holds</dd></div><div data-level-adds="Labs"><dt style="color:var(--ink);font-weight:600">Labs</dt><dd style="margin:0">Experiments on record, lab by lab: what was expected, what happened, and the numbers</dd></div><div data-level-adds="System"><dt style="color:var(--ink);font-weight:600">Settings &rsaquo; System</dt><dd style="margin:0">Every part of Seamless on this server, and whether it runs</dd></div><div data-level-adds="Privacy"><dt style="color:var(--ink);font-weight:600">Settings &rsaquo; Privacy</dt><dd style="margin:0">What your agents can reach, and where each project&#39;s knowledge may go</dd></div><div data-level-adds="Families"><dt style="color:var(--ink);font-weight:600">Settings &rsaquo; Families</dt><dd style="margin:0">Projects grouped because they work together, and the fences around them</dd></div><div data-level-adds="Briefing"><dt style="color:var(--ink);font-weight:600">Settings &rsaquo; Briefing</dt><dd style="margin:0">What every new agent session starts with</dd></div><div data-level-adds="Workspaces"><dt style="color:var(--ink);font-weight:600">Settings &rsaquo; Workspaces</dt><dd style="margin:0">Projects, repo routes, and families</dd></div></dl><ul aria-labelledby="level-lead-standard"><li class="level-card-more"><span class="hint"><button type="button" class="hint-btn" aria-describedby="hint-3af61726">+7 details</button><span class="hint-pop" id="hint-3af61726" role="tooltip"><span class="level-card-detail">Projects: reach, the Reach sort and the Reach window</span><span class="level-card-detail">Sessions: the Kept filter, the Sort menu, and a session&#39;s review signals</span><span class="level-card-detail">Memories: the Reach and Asked for sorts, the Never reached filter, and the asked-for score in the reader</span><span class="level-card-detail">Knowledge sky: the observation window, the vitals, and the memories that reached agents most</span><span class="level-card-detail">Review: the Hidden forever list, Retarget on a proposal, and Hide forever on a proposal</span><span class="level-card-detail">Search: the Updated window and the Sort control</span><span class="level-card-detail">Settings › Features: the source chip and the agent tool names</span></span></span></li></ul></div>
+          <div class="level-card-items"><span class="level-card-lead" id="level-lead-standard">Adds</span><dl style="display:grid;gap:9px;margin:0 0 10px;line-height:1.45"><div data-level-adds="Now"><dt style="color:var(--ink);font-weight:600">Now</dt><dd style="margin:0">Every live agent across every project, a row each: what it is doing, the claims it holds and what it last said</dd></div><div data-level-adds="Labs"><dt style="color:var(--ink);font-weight:600">Labs</dt><dd style="margin:0">Experiments on record, lab by lab: what was expected, what happened, and the numbers</dd></div><div data-level-adds="System"><dt style="color:var(--ink);font-weight:600">Settings &rsaquo; System</dt><dd style="margin:0">Every part of Seamless on this server, and whether it runs</dd></div><div data-level-adds="Privacy"><dt style="color:var(--ink);font-weight:600">Settings &rsaquo; Privacy</dt><dd style="margin:0">What your agents can reach, and where each project&#39;s knowledge may go</dd></div><div data-level-adds="Families"><dt style="color:var(--ink);font-weight:600">Settings &rsaquo; Families</dt><dd style="margin:0">Projects grouped because they work together, and the fences around them</dd></div><div data-level-adds="Briefing"><dt style="color:var(--ink);font-weight:600">Settings &rsaquo; Briefing</dt><dd style="margin:0">What every new agent session starts with</dd></div><div data-level-adds="Workspaces"><dt style="color:var(--ink);font-weight:600">Settings &rsaquo; Workspaces</dt><dd style="margin:0">Projects, repo routes, and families</dd></div></dl><ul aria-labelledby="level-lead-standard"><li class="level-card-more"><span class="hint"><button type="button" class="hint-btn" aria-describedby="hint-3af61726">+7 details</button><span class="hint-pop" id="hint-3af61726" role="tooltip"><span class="level-card-detail">Projects: reach, the Reach sort and the Reach window</span><span class="level-card-detail">Sessions: the Kept filter, the Sort menu, and a session&#39;s review signals</span><span class="level-card-detail">Memories: the Reach and Asked for sorts, the Never reached filter, and the asked-for score in the reader</span><span class="level-card-detail">Knowledge sky: the observation window, the vitals, and the memories that reached agents most</span><span class="level-card-detail">Review: the Hidden forever list, Retarget on a proposal, and Hide forever on a proposal</span><span class="level-card-detail">Search: the Updated window and the Sort control</span><span class="level-card-detail">Settings › Features: the source chip and the agent tool names</span></span></span></li></ul></div>
           <button class="btn small" type="submit">Use Standard</button>
         </form>
         

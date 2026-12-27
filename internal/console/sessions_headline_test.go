@@ -86,13 +86,12 @@ func snRow(t *testing.T, rows []sessionRow, id string) sessionRow {
 	return sessionRow{}
 }
 
-// Three live sessions read differently: each is titled by the task it holds,
-// or by its first prompt under the Diary's rules (its first line with words,
-// markdown stripped, cut on a word), and its generated name is the second
-// line. A session whose agent wrote findings keeps its name: its row shows
-// them. A finished session with no findings of its own is titled by its
-// first prompt too.
-func TestSnSessionsList_LiveRowsReadDifferently(t *testing.T) {
+// A session is named by what it did (sessionHeadlines, the one order of the
+// sources): the task it holds, else its first prompt under the Diary's rules
+// (its first line with words, markdown stripped, cut on a word), else its
+// agent's own finding, else the task it closed last, and only then by its
+// name. The name stands on the row as a chip that copies the whole of it.
+func TestSnSessionsList_NamedByWhatEachDid(t *testing.T) {
 	db, mux := newConsole(t)
 	rec := events.NewRecorder(db)
 	holder := snSession(t, db, "cc/7c31a9e2", "example-ops", core.SessionActive, "", time.Minute)
@@ -107,46 +106,58 @@ func TestSnSessionsList_LiveRowsReadDifferently(t *testing.T) {
 	quiet := snSession(t, db, "cc/7c31a9e5", "example-ops", core.SessionActive, "", 4*time.Minute)
 	wrote := snSession(t, db, "cc/7c31a9e6", "example-ops", core.SessionCompleted, "Fixed the race in the watcher.", 5*time.Minute)
 	snPrompt(t, rec, wrote, "fix the race")
-	harvested := snSession(t, db, "cc/7c31a9e7", "example-ops", core.SessionCompleted, "(auto-harvested) I looked at the logs.", 6*time.Minute)
+	found := snSession(t, db, "cc/7c31a9e7", "example-ops", core.SessionCompleted, "The **disk** was full.\n\nMore.", 6*time.Minute)
+	closer := snSession(t, db, "cc/7c31a9e8", "example-ops", core.SessionCompleted, "(auto-harvested) I looked at the logs.", 7*time.Minute)
+	for i, title := range []string{"Archive the old logs", "Move the exporter"} {
+		task := snTask(t, db, "example-ops", title)
+		_, err := rec.Record(context.Background(), core.Event{Kind: core.EventTaskTransition, SessionID: closer.ID, ItemID: task.ID,
+			TS: time.Now().UTC().Add(time.Duration(i-10) * time.Minute), Payload: map[string]any{"from": "in_progress", "to": "done"}})
+		require.NoError(t, err)
+		_, err = rec.Record(context.Background(), core.Event{Kind: core.EventTaskTransition, SessionID: quiet.ID, ItemID: task.ID,
+			Payload: map[string]any{"from": "done", "to": "done"}})
+		require.NoError(t, err)
+	}
+	harvested := snSession(t, db, "cc/7c31a9e9", "example-ops", core.SessionCompleted, "(auto-harvested) I looked at the logs.", 8*time.Minute)
 	snPrompt(t, rec, harvested, "why is the nightly job slow? "+strings.Repeat("and then some more words ", 12))
 
 	var list sessionsData
 	getJSON(t, mux, "/console/sessions?format=json", &list)
-	cases := []struct {
+	for _, c := range []struct {
 		sess          core.Session
 		headline, src string
 	}{
 		{holder, "Fix the watcher race", headlineTask},
 		{busy, "Rotate the signing keys, and 1 more task", headlineTask},
 		{asker, "Add a retry to the uploader", headlinePrompt},
-		{quiet, "", ""},
-		{wrote, "", ""},
-	}
-	for _, c := range cases {
+		{wrote, "fix the race", headlinePrompt},
+		{found, "The disk was full.", headlineFinding},
+		{closer, "Move the exporter, and 1 more task", headlineClosed},
+		{quiet, "", ""}, // an edit of a closed task closed nothing
+	} {
 		row := snRow(t, list.Sessions, c.sess.ID)
 		require.Equal(t, c.headline, row.Headline, c.sess.Name)
 		require.Equal(t, c.src, row.HeadlineFrom, c.sess.Name)
 	}
 	long := snRow(t, list.Sessions, harvested.ID)
-	require.Equal(t, headlinePrompt, long.HeadlineFrom, "harvested findings are not the agent's own: the prompt comes first")
+	require.Equal(t, headlinePrompt, long.HeadlineFrom)
 	require.True(t, strings.HasPrefix(long.Headline, "why is the nightly job slow?"))
 	require.True(t, strings.HasSuffix(long.Headline, "…"), "cut on a word, as the Diary cuts it")
-
-	headings := map[string]bool{}
-	for _, s := range []core.Session{holder, busy, asker} {
-		headings[snRow(t, list.Sessions, s.ID).Heading()] = true
-	}
-	require.Len(t, headings, 3, "three live sessions read differently")
 
 	code, page := snGet(t, mux, "/console/sessions")
 	require.Equal(t, http.StatusOK, code)
 	page = html.UnescapeString(page)
-	require.Contains(t, page, `<a class="sess-headline" href="/console/sessions/`+holder.ID+`" data-peek>Fix the watcher race</a>`)
-	require.Contains(t, page, `<a class="sess-headline is-prompt" href="/console/sessions/`+asker.ID+`" data-peek>Add a retry to the uploader</a>`)
-	require.Contains(t, page, `<span class="mono">cc/7c31a9e2</span> · has claimed this task`, "the name is the second line")
-	require.Contains(t, page, `<span class="mono">cc/7c31a9e4</span> · its first prompt`)
-	require.Contains(t, page, `<a href="/console/sessions/`+quiet.ID+`" data-peek>cc/7c31a9e5</a>`, "no headline: the name stays the title")
-	require.Equal(t, 1, strings.Count(page, "Work in progress: no findings yet"), "only the untitled live row says it")
+	title := func(sess core.Session, from, text string) string {
+		if from != "" {
+			from = ` data-from="` + from + `"`
+		}
+		return `<a class="kit-title" href="/console/sessions/` + sess.ID + `" data-peek data-list-row` + from + `>` + text + `</a>`
+	}
+	require.Contains(t, page, title(holder, "task", "Fix the watcher race"))
+	require.Contains(t, page, title(asker, "prompt", "Add a retry to the uploader"))
+	require.Contains(t, page, title(wrote, "prompt", "fix the race")+`<span class="kit-sub">Fixed the race in the watcher.</span>`, "its finding is the second line")
+	require.Contains(t, page, title(found, "finding", "The disk was full.")+`</span>`, "and is not said twice")
+	require.Contains(t, page, title(quiet, "", "cc/7c31a9e5"), "nothing better: the name")
+	require.Contains(t, page, `data-copy="cc/7c31a9e2" title="cc/7c31a9e2" aria-label="Copy the name cc/7c31a9e2"><span class="mono">cc/7c31a9e2</span>`)
 }
 
 // A locked project's claims and prompts are absent from the headline reads
@@ -167,6 +178,7 @@ func TestSnSessionHeadlines_LockedProjectIsAbsent(t *testing.T) {
 	require.NoError(t, err)
 
 	base := context.WithValue(ctx, reachKey{}, &reach{db: lc.cs.cfg.DB, lockable: []string{lockedSlug}})
+	locked.Findings = "" // what the caller holds is the caller's; the reads are what is judged
 	heads := lc.cs.sessionHeadlines(base, []core.Session{locked, open}, time.Now())
 	require.NotContains(t, heads, locked.ID, "the locked session's claim and prompt are not read")
 	require.Equal(t, "check the "+openMarker, heads[open.ID].Text)
@@ -322,6 +334,7 @@ func TestSnSessionsList_CapSaysNewestOfNAndSearchReachesPast(t *testing.T) {
 	code, page := snGet(t, mux, "/console/sessions?w=all")
 	require.Equal(t, http.StatusOK, code)
 	require.Contains(t, page, "Newest 200 of 205 runs in this view")
+	require.Contains(t, page, `<span class="kit-count">205</span>`, "a group's head counts what the filters keep, not the rows drawn")
 	require.Contains(t, page, "The newest 200 of 205 sessions in this view are listed. The search and the filters look through all 205.")
 
 	got = sessionsData{}
@@ -337,7 +350,7 @@ func TestSnSessionsList_CapSaysNewestOfNAndSearchReachesPast(t *testing.T) {
 	require.Equal(t, 100, got.Matched)
 	_, page = snGet(t, mux, "/console/sessions")
 	require.NotContains(t, page, "data-capped")
-	require.Contains(t, page, "100 of 205 sessions were active in the last 24h.")
+	require.Contains(t, page, "100 of 205 sessions ran in the last 24h.")
 }
 
 // A completed session lists the tasks it moved -- claimed, closed, released,
@@ -490,15 +503,16 @@ func TestSnSessionDetail_TimelineSaysFirstOfN(t *testing.T) {
 	require.NotContains(t, page, "session-timeline-cap")
 }
 
-// A session's tab title is its name and its project, not its id.
+// A session's tab title is what every list titles it by, and its project: the
+// name of one that did nothing yet, never its id.
 func TestSnSessionDetail_TitleNamesTheSessionAndProject(t *testing.T) {
 	db, mux := newConsole(t)
 	named := snSession(t, db, "cc/abcd1234", "example-ops", core.SessionCompleted, "", time.Minute)
 	bare := snSession(t, db, "", "", core.SessionCompleted, "", time.Minute)
 	_, page := snGet(t, mux, "/console/sessions/"+named.ID)
-	require.Contains(t, page, "<title>Session cc/abcd1234 · example-ops &middot; Seamless</title>")
+	require.Contains(t, page, "<title>cc/abcd1234 · example-ops &middot; Seamless</title>")
 	_, page = snGet(t, mux, "/console/sessions/"+bare.ID)
-	require.Contains(t, page, "<title>Session "+shortID(bare.ID)+" · global &middot; Seamless</title>")
+	require.Contains(t, page, "<title>"+shortID(bare.ID)+" · global &middot; Seamless</title>")
 }
 
 // The palette's Recent list (shell.js): an event is not recorded, and a list

@@ -3006,6 +3006,26 @@ a new screen gets the row keys (`static/rows.js`):
 5. Nothing else: no script, no class. `c` copies the row's first `.copy-btn`,
    and `z` presses the toast's button.
 
+An agent is drawn once, and called live once (plan:console-next S3):
+
+- **The row.** Every screen that lists agent sessions draws the block
+  `agent-row` (`templates/agent_shared.html`, parsed for `agentRowPages`) from
+  an `agentRow`, which `Service.agentRows` makes from the sessions a screen
+  read, and `nowAgentVM.Row` from Now's model. A page that only reads (the
+  Board) passes no `back`, and its rows carry no form. Add a fact to the row
+  there, never to one screen's copy.
+- **The title.** `sessionHeadlines` (agent_row.go) is the one order of what a
+  session is titled by: the task it holds, its first prompt, its own finding,
+  the task it closed last, its name. A row, the session's page, its panel and
+  the tab take it from there; the name is the chip that copies.
+- **Live.** `core.Session.LiveAsOf` is the rule and `sessionLive` its SQL form;
+  read a session's state with `store.SessionStateAt`, list the live ones with
+  `store.LiveSessions` (no cap) and count with `store.TallySessions` or
+  `LiveSessionCount`. Never count `status = 'active'` as live: an open session
+  that is not live is `idle`, and says so.
+- **A feed says a thing once.** `collapseRepeats` (activity.go) folds the rows
+  that say the same sentence from the same session, with `feed-times`.
+
 The shared parts of Settings and the lock screens are built once (UX 33):
 `{{hint "..."}}` and `{{hintFor "<name>" "..."}}` put an explanation one hover
 away instead of a paragraph (ids stay unique per page through render's pass,

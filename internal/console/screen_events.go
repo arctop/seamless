@@ -144,10 +144,11 @@ var screenEvents = map[string][]eventGroup{
 	// by its slug; a task's own page shows its title and is in
 	// screenItemEvents.
 	"tasks": watch(evTasks, evPlans, evSessions, evStars, evLocks),
-	// The list: the sessions, what each holds and left behind (a task, a
-	// plan, a memory, a note, a trial), and the prompt that titles a row.
-	// It shows no star. A session's own page is in screenItemEvents.
-	"sessions": watch(evSessions, evTasks, evPlans, evMemories, evNotes, evTrials, evGardener, evInjected),
+	// The list: the sessions and their stars, what each holds and left behind
+	// (a task, a plan, a memory, a note, a trial), the prompt that titles a
+	// row, and what its agent last said on the message board. A session's own
+	// page is in screenItemEvents.
+	"sessions": watch(evSessions, evTasks, evPlans, evMemories, evNotes, evTrials, evGardener, evInjected, evStars, evBoard),
 	// The locks, their holders and the tasks they are held for.
 	"locks": watch(evLocks, evSessions, evTasks),
 	// The messages, their senders, and the task whose gate an ask follows.

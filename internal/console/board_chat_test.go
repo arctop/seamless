@@ -192,8 +192,7 @@ func TestBoardChat_ActionsInWords(t *testing.T) {
 	// task holds it, so there is nowhere to go.
 	item = bdItemHTML(t, html, f.ask.ID)
 	require.Contains(t, item, `is blocked</span> <span class="bd-reason">needs a decision</span>`)
-	require.Contains(t, item, `<p class="bd-askline is-moved">`)
-	require.Contains(t, item, `Needed you &middot; it has posted a newer status since</span></p>`)
+	require.Contains(t, item, `<span class="agent-ask is-moved">Needed you &middot; it has posted a newer status since</span></p>`)
 	require.NotContains(t, item, "badge warn")
 }
 
@@ -331,15 +330,15 @@ func TestBoardGlance_SaysWhatIsGoingOn(t *testing.T) {
 	require.Contains(t, html, `<p class="bd-story"><strong>4 messages</strong> in the last hour, across 3 conversations`+
 		`. <strong>1</strong> blocked or failed, by their last statuses.</p>`)
 	require.Contains(t, html, `data-board-newest="`+fmt.Sprint(g.Newest)+`"`, "the page names its newest message for board.js")
-	require.Contains(t, html, `<li class="bd-agent tone-danger" data-state="blocked">`)
+	require.Contains(t, html, `<p class="agent-said" data-said="danger">`, "the agent's row says its newest status")
 	require.Equal(t, "loose", g.Agents[0].Act.Ask.State, "its newest status, on no task")
-	require.Contains(t, html, `Needed you &middot; no gate on a task holds it</span> <a class="bd-askline-go" href="/console/sessions/`)
+	require.Contains(t, html, `Needed you &middot; no gate on a task holds it <a href="/console/sessions/`)
 	require.NotContains(t, html, "waiting on you")
 
 	// A quiet board says when it last spoke.
 	now := time.Now()
 	require.Equal(t, []bdBit{{Text: "Quiet: the last message was " + agoAt(now.Add(-3*time.Hour), now) + ". "},
-		{Text: "No agent has said it is working in the last day. "}},
+		{Text: "No live agent has said what it is doing in the last day. "}},
 		bdStory(bdGlance{LastAt: now.Add(-3 * time.Hour)}, now))
 }
 

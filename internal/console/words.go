@@ -113,6 +113,23 @@ var canon = []canonWord{
 		},
 	},
 	{
+		Say: "live",
+		Means: "An agent session that works now: Seamless heard from it within the idle window (45 minutes, " +
+			"unless you set another), or it has claimed a task or a lock whose lease still runs.",
+		Examples: []string{"7 agents live"},
+		Retired: []retiredWord{
+			{Word: "active session", Pattern: `\bactive (agents?|sessions?)\b|\b(agents?|sessions?) (are |is |was |were )?active\b`},
+			{Word: "heartbeating", Pattern: `\bheartbeat(s|ing)?\b`},
+		},
+	},
+	{
+		Say: "idle",
+		Means: "A session that is still open but not live: nothing was heard from it within the idle window, " +
+			"and it has no claim. It closes as expired by itself.",
+		Examples: []string{"3 idle"},
+		Retired:  []retiredWord{{Word: "awaiting expiry"}},
+	},
+	{
 		Say: "claimed by",
 		Means: "The agent session that has the task. Nobody else can take it until the session releases " +
 			"the claim, finishes the task, ends, or lets the claim lapse.",

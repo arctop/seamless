@@ -171,7 +171,7 @@ func TestSessionsPage_BadStatusIsRejected(t *testing.T) {
 	require.NoError(t, json.Unmarshal(rr.Body.Bytes(), &e))
 	// Derived from core.SessionStatuses, so it names every real value -- including
 	// "expired", which seam's old --status help text omitted.
-	require.Equal(t, `invalid status "bogus": valid values are active, completed, expired`, e.Error)
+	require.Equal(t, `invalid status "bogus": valid values are live, idle, completed, expired, active`, e.Error)
 
 	// An ABSENT status stays a legitimate default: no filter, list everything.
 	var all sessionsData

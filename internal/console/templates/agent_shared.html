@@ -1,0 +1,63 @@
+{{/* One agent, one row (agent_row.go), a part of the kit: every screen that
+     shows an agent session draws this block, inside a list frame
+     (.kit-sec.is-list of .kit-group, kit_shared.html). Its look is
+     console.css's kit layer (.agent-*).
+
+     agent-row, called with an agentRow: the state mark, what the agent does
+     or did over the last thing it said or wrote, its project, its name as a
+     chip that copies, how long it has run and when it was last heard from.
+     Under them, over the row's whole width: what it last said on the message
+     board, and its claims, each a work row of its own with the time left,
+     the task's id chip and the gate's question (task_shared.html), so j and k
+     go by agent and Right goes in to the claims. A live row also carries the
+     star; a page that only reads gives the row no address to come back to
+     (Back), and it draws neither the star nor the gate's answer. c copies the name, Enter reads the session in place. */}}
+{{define "agent-row"}}<div class="kit-row is-list agent-row row-link" id="ag-{{.ID}}" data-href="/console/sessions/{{.ID}}" data-row data-mark="{{.Mark}}" data-state="{{.State}}">
+<span class="kit-mark" aria-hidden="true"></span>
+<span class="kit-main"><a class="kit-title" href="/console/sessions/{{.ID}}" data-peek data-list-row{{with .From}} data-from="{{.}}"{{end}}>{{shownTitle .Title}}</a>
+{{- if or .Line .Today .Idling}}<span class="kit-sub">{{if .Idling}}holds no claim{{if or .Line .Today}} &middot; {{end}}{{end}}{{with .Line}}{{.}}{{end}}{{if not .At.IsZero}} {{timeAs .At (agoPhrase .At)}}{{end}}{{with .Today}} &middot; today {{.Text}}{{end}}</span>{{end}}</span>
+{{- if .Verdict}}<span class="kit-chip is-{{kitTone .Tone}} is-fill flag-badge" data-verdict="{{.Verdict}}" title="Flagged {{.Verdict}}{{with .Reason}}: {{.}}{{end}}{{if .Kept}} &middot; transcript copy kept{{end}}">{{icon "flag"}}{{.Verdict}}</span>{{end}}
+{{- if eq .State "idle"}}<span class="kit-chip is-quiet">idle</span>{{end}}
+{{- with .Account}}<span class="kind faint" data-account="{{.}}" title="Written by a restricted local account (peer_auth.restricted)">written by account {{.}}</span>{{end}}
+{{- with .Host}}<span class="kind faint" title="Ran on another machine">{{.}}</span>{{end}}
+{{if .Project}}<a class="kit-tag is-plain" href="{{.ProjectHref}}" data-peek>{{.Project}}</a>{{else}}<span class="kit-tag is-plain">global</span>{{end}}
+{{template "agent-name" .}}
+{{agentPill .Harness .Model}}
+<span class="kit-when">{{with .Ran}}{{if $.Open}}running{{else}}ran{{end}} {{.}} &middot; {{end}}{{with .Tokens}}{{compactNum .}} tokens &middot; {{end}}{{if .Open}}{{timeAs .Seen (printf "seen %s" (agoPhrase .Seen))}}{{else}}{{timeAs .Seen (agoPhrase .Seen)}}{{end}}</span>
+{{- if and .Live .Back}}{{template "agent-star" .}}{{end}}
+{{- with .Says}}{{template "agent-said" .}}{{end}}
+{{- if or .Claims .Lapsed}}<div class="agent-claims">{{range .Claims}}<div class="agent-claim" data-row tabindex="-1" id="cl-{{.ID}}" data-href="/console/tasks/{{.ID}}" data-work-row>{{icon "list-checks"}}<a class="t" href="/console/tasks/{{.ID}}" title="{{shownTitle .Title}}" data-peek>{{if $.Doing}}Its task{{else}}{{shownTitle .Title}}{{end}}</a>{{if .LeaseExp}}<span class="lease" data-lease-exp="{{.LeaseExp}}">{{icon "timer"}}<span class="v">{{.LeaseLeft}}</span></span>{{end}}{{if .PlanSlug}}<a class="kit-tag" href="{{planHref .Project .PlanSlug}}" title="plan:{{.PlanSlug}}">plan:{{.PlanSlug}}</a>{{end}}{{template "work-id" .Work}}{{if $.Back}}{{template "work-gate" .Work.At $.Back}}{{end}}</div>{{end}}
+{{- range .Lapsed}}<div class="agent-claim is-lapsed" data-row tabindex="-1" id="cl-lapsed-{{.ID}}" data-href="/console/tasks/{{.ID}}" data-work-row>{{taskChip .Word}}{{with .LapsedAt}}{{timeAs . (agoPhrase .)}}{{end}}<a class="t" href="/console/tasks/{{.ID}}" title="{{shownTitle .Title}}" data-peek>{{shownTitle .Title}}</a>{{template "work-id" .Work}}</div>{{end}}</div>{{end}}
+</div>
+{{end}}
+
+{{/* agent-name is a session's name as a chip: it shows what tells the name
+     apart and copies the whole of it, the form an agent takes. Called with an
+     agentRow. */}}
+{{define "agent-name"}}<button type="button" class="copy-btn id-chip agent-name" data-copy="{{.Copies}}" title="{{.Copies}}" aria-label="Copy the name {{.Copies}}"><span class="mono">{{.Handle}}</span></button>{{end}}
+
+{{define "agent-star"}}<form class="star-form" method="post" action="/console/favorites/session/{{.ID}}"><input type="hidden" name="favorite" value="{{if .Favorite}}0{{else}}1{{end}}"><input type="hidden" name="next" value="{{.Back}}"><button class="star{{if .Favorite}} on{{end}}" type="submit" data-row-key="s" aria-keyshortcuts="s" aria-pressed="{{if .Favorite}}true{{else}}false{{end}}" title="{{if .Favorite}}Unstar{{else}}Star{{end}} this session">{{icon "star"}}</button></form>{{end}}
+
+{{/* agent-said is an agent's newest status on the message board, in words
+     (an agentSaid): what it said, of what (Same: of the task the title is),
+     why, when, and what became of it when it asked for the owner. */}}
+{{define "agent-said"}}<p class="agent-said" data-said="{{.Act.Tone}}">{{icon .Act.Icon}}<span>says it {{.Act.Verb}}{{if .Same}} it{{else if .Act.Target}} {{if .Act.TargetHref}}<a href="{{.Act.TargetHref}}" data-peek>{{.Act.Target}}</a>{{else}}{{.Act.Target}}{{end}}{{end}}{{with .Act.Reason}}: {{.}}{{end}} &middot; {{timeAs .At (agoPhrase .At)}}</span>{{with .Act.Ask}} {{template "agent-ask" .}}{{end}}</p>{{end}}
+
+{{/* agent-ask is what became of a status that needed you (a bdAsk), and where
+     you act on it: its task's gate still open, answered, settled by the task
+     closing, moved on by a newer status, or held by nothing in Seamless.
+     Information in place, never a call for attention: the gate itself is on
+     Home. */}}
+{{define "agent-ask"}}<span class="agent-ask is-{{.State}}{{if and (eq .State "open") .ForYou}} is-yours{{end}}">{{if eq .State "open"}}<strong>Needs {{if .ForYou}}you{{else}}{{.Who}}{{end}}</strong>{{with .What}}: {{.}}{{end}}{{else if eq .State "answered"}}Needed you &middot; answered {{agoTime .At}}{{with .Note}}: &ldquo;{{.}}&rdquo;{{end}}{{else if eq .State "settled"}}Needed you &middot; its task is {{.What}} since{{else if eq .State "moved"}}Needed you &middot; it has posted a newer status since{{else}}Needed you &middot; no gate on a task holds it{{end}}{{with .Href}} <a href="{{.}}" data-peek>{{$.Link}}</a>{{end}}</span>{{end}}
+
+{{/* feed-times is how many times a feed said the row's sentence, from the
+     same source, when it folded them into one (collapseRepeats). */}}
+{{define "feed-times"}}{{with .Times}} <span class="feed-times" title="{{.}} times, the first {{agoPhrase $.Since}}">&times;{{.}}</span>{{end}}{{end}}
+
+{{/* agent-state is a session's state in its one word (store.SessionState), on
+     its page and in its panel, where no row's mark says it. */}}
+{{define "agent-state"}}<span class="kit-chip is-fill is-{{if eq .State "live"}}ok{{else if eq .State "idle"}}plain{{else}}quiet{{end}}" data-state="{{.State}}">{{if eq .State "live"}}<span class="live-dot"></span>{{end}}{{.State}}</span>{{end}}
+
+{{/* session-end is how a session ended, or how it stands, in clauses (a
+     sessionDetail's End), on its page and in its panel. */}}
+{{define "session-end"}}<p class="session-end"{{if .Wrong}} data-wrong{{end}}>{{range $i, $b := .End}}{{if $i}} &middot; {{end}}{{if .Bad}}<strong>{{.Text}}</strong>{{else}}{{.Text}}{{end}}{{end}}</p>{{end}}

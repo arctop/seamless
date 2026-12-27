@@ -276,12 +276,12 @@ func pnScreensLeaveTheSplit(t *testing.T, mux *http.ServeMux) {
 	for _, m := range events {
 		require.True(t, pnItem(t).MatchString(m[1]), m[1])
 	}
-	for _, page := range []string{"/console/sessions", "/console/search?q=ops"} {
+	for page, list := range map[string]string{"/console/sessions": `<div class="kit-sec is-list" data-rows>`, "/console/search?q=ops": `<div class="ops-list`} {
 		body := pnGet(t, mux, page)
 		main := body[strings.Index(body, `<main class="main"`):strings.Index(body, "</main>")]
 		require.NotContains(t, main, `id="detail-pane"`, page)
 		require.NotContains(t, main, "list-detail-split", page)
-		require.Contains(t, main, `<div class="ops-list`, page)
+		require.Contains(t, main, list, page)
 		// Their rows read in place: each row's href is an item the panel reads,
 		// but for a project's (a Search result), which opens the project.
 		rows := regexp.MustCompile(`class="[^"]*\brow-link\b[^"]*"[^>]*data-href="([^"]+)"`).FindAllStringSubmatch(main, -1)
@@ -309,7 +309,7 @@ func pnScreensLeaveTheSplit(t *testing.T, mux *http.ServeMux) {
 		".ops-page .list-detail-split .sess-row.selected", ".search-result.selected"} {
 		require.NotContains(t, css, gone)
 	}
-	for _, kept := range []string{".sessions-stage .ops-list { margin-top: 10px; }", ".ops-page .sess-row[data-panel-current],",
+	for _, kept := range []string{".kit-row.is-list[data-panel-current] {",
 		".search-result[data-panel-current], .search-result[data-panel-current]:hover {", ".read-panel .prose { max-height: none; overflow: visible;",
 		".read-panel {", ".read-scrim {", "@media (max-width: 720px) {\n  .read-scrim { left: 0; }\n  .read-panel { width: 100%; border-left: 0; }"} {
 		require.Contains(t, css, kept)

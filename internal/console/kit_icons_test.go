@@ -97,7 +97,7 @@ func TestIcon_NoRuleReachesInsideAnIcon(t *testing.T) {
 	}
 	require.Regexp(t, inside, ".fav .ico path", "the guard sees a rule that reaches inside")
 	require.Regexp(t, inside, ".ico-star > use", "the guard sees a rule on the use")
-	require.NotRegexp(t, inside, ".session-outcome-empty .ico, .session-timeline-empty .ico")
+	require.NotRegexp(t, inside, ".session-timeline-empty .ico")
 
 	const rule = ":where(.ico) { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }"
 	core := string(coreCSS)

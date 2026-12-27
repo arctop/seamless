@@ -145,7 +145,7 @@ func TestAccountChips_ProjectWorkspaceTabs(t *testing.T) {
 	}{
 		{"tasks", `<details class="step`, "</summary>", "account step", "owner step"},
 		{"tasks", `<details class="step`, "</summary>", "account task", "owner task"},
-		{"sessions", `<div id="`, `<span class="when">`, exampleAccount + ":cc/account01", "cc/owner001"},
+		{"sessions", `id="ag-`, `<span class="kit-when">`, exampleAccount + ":cc/account01", "cc/owner001"},
 		{"memories", "<tr id=", "</tr>", "account-gotcha", "owner-gotcha"},
 		{"notes", "<tr id=", "</tr>", "Note account-note", "Note owner-note"},
 	} {

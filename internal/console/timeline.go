@@ -15,8 +15,6 @@ import (
 	"time"
 
 	"github.com/arctop/seamless/internal/core"
-	"github.com/arctop/seamless/internal/diary"
-	"github.com/arctop/seamless/internal/store"
 )
 
 const (
@@ -226,10 +224,9 @@ func ptlTrack(t sessionTimeline) template.HTML {
 
 // --- What the session said (plan:console-next G3) ---------------------------
 //
-// A session's page also says what the session was asked and what it reported
-// going wrong: its first prompt, the line its row in the Sessions list is
-// titled by, and the mishaps it reported when it ended. Neither is a row of
-// the interaction feed, so the page once showed neither.
+// A session's page also says what the session was asked (session_page.go) and
+// what it reported going wrong: the mishaps it reported when it ended.
+// Neither is a row of the interaction feed, so the page once showed neither.
 
 // sessMishapVM is a mishap the session reported at session_end, from its own
 // agent.mishap event, as the Mishaps screen reads a report: its type ("" for
@@ -246,22 +243,6 @@ type sessMishapVM struct {
 // sessionMishapsShown is how many of a session's reports its page lists: its
 // latest, in the order it reported them.
 const sessionMishapsShown = 50
-
-// sessionPrompt is a session's first prompt as the Sessions list shows one
-// (sessionHeadlines): its first line with words, markdown stripped, cut on a
-// word (diary.FirstLine), read through the request's handle, so a locked
-// project's prompt is absent. The page shows it whatever titles the row: a
-// session that holds a task or wrote findings was asked something too. ""
-// for a session with no prompt recorded. A read that fails costs the line,
-// never the page.
-func (s *Service) sessionPrompt(ctx context.Context, id string) string {
-	prompts, err := store.SessionFirstPrompts(ctx, s.db(ctx), []string{id})
-	if err != nil {
-		s.logger.Warn("console: session first prompt", "session", id, "error", err)
-		return ""
-	}
-	return diary.FirstLine(prompts[id])
-}
 
 // sessionMishaps is the mishaps a session reported, oldest first, from its
 // own agent.mishap events through the request's event log: a read of that

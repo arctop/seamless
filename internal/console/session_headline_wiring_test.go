@@ -12,9 +12,9 @@ import (
 )
 
 // The project page's Sessions tab titles its rows the way the Sessions
-// screen does (sessionHeadlines): a live session by the task it holds, any
-// other by its first prompt, with its name on a second line; a session that
-// has neither keeps its name.
+// screen does, in the same row (agent_row.go): a live session by the task it
+// holds, any other by its first prompt, with its name as a chip; a session
+// that has neither keeps its name.
 func TestFuProjectSessionsTab_RowsWearTheHeadline(t *testing.T) {
 	db, mux := newConsole(t)
 	rec := events.NewRecorder(db)
@@ -24,15 +24,17 @@ func TestFuProjectSessionsTab_RowsWearTheHeadline(t *testing.T) {
 	snClaim(t, db, held, holder)
 	asker := snSession(t, db, "cc/fu000002", "demo", core.SessionActive, "", 2*time.Minute)
 	snPrompt(t, rec, asker, "Add a **retry** to the `uploader`")
-	snSession(t, db, "cc/fu000003", "demo", core.SessionActive, "", 3*time.Minute)
+	quiet := snSession(t, db, "cc/fu000003", "demo", core.SessionActive, "", 3*time.Minute)
 
 	body := getHTMLBody(t, mux, "/console/projects/demo?tab=sessions")
-	require.Contains(t, body, `class="sess-headline" href="/console/sessions/`+holder.ID+`">Fix the watcher race</a>`)
-	require.Contains(t, body, `<span class="mono">cc/fu000001</span> &middot; has claimed this task`)
-	require.Contains(t, body, `class="sess-headline is-prompt" href="/console/sessions/`+asker.ID+`">Add a retry to the uploader</a>`)
-	require.Contains(t, body, `<span class="mono">cc/fu000002</span> &middot; its first prompt`)
-	require.Contains(t, body, `">cc/fu000003</a>`, "a session with no task and no prompt keeps its name")
-	require.Contains(t, body, `<a href="/console/tasks/`+held.ID+`">Fix the watcher race</a>`, "the held task is still linked from its claim")
+	title := func(sess core.Session, from, text string) string {
+		return `href="/console/sessions/` + sess.ID + `" data-peek data-list-row` + from + `>` + text + `</a>`
+	}
+	require.Contains(t, body, title(holder, ` data-from="task"`, "Fix the watcher race"))
+	require.Contains(t, body, title(asker, ` data-from="prompt"`, "Add a retry to the uploader"))
+	require.Contains(t, body, title(quiet, "", "cc/fu000003"), "a session with no task and no prompt keeps its name")
+	require.Contains(t, body, `data-copy="cc/fu000001"`, "its name is a chip that copies")
+	require.Contains(t, body, `id="cl-`+held.ID+`"`, "the held task is linked from its claim")
 }
 
 // A claim on a Now card wears the Tasks icon: a claim is never a lock.

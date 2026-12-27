@@ -254,13 +254,10 @@ func TestMotionStill_MarksSayWhatTheLoopsSaid(t *testing.T) {
 		".step.doing .dot": {"border-color: var(--brand)", "box-shadow: 0 0 0 3px var(--brand-soft), inset 0 0 0 2px var(--brand)"},
 		// today: a ring that stands off the cell, so it shows on any fill
 		".mom-cal-cell.today": {"outline: 1px solid var(--brand)", "outline-offset: 1px"},
-		// a live session: the green dot in its ring
-		".sess-state.live": {"background: var(--ok)", "box-shadow: 0 0 0 4px var(--ok-soft)"},
+		// a live agent, on every list: a lit dot in its ring
+		`.kit-row[data-mark="live"] .kit-mark`: {"background: var(--role-active)", "box-shadow: 0 0 0 3px var(--brand-soft)"},
 		// the newest point: a halo around it
 		".area-head-halo": {"transform: scale(2.4)", "opacity: .22"},
-		// an agent mid-flight, and one that has cooled: a lit corner, green or gray
-		`.now-agent[data-fresh="hot"]::before, .now-agent[data-fresh="warm"]::before`: {"conic-gradient(from 270deg,", "var(--orbit-c, var(--ok))"},
-		`.now-agent[data-fresh="warm"]::before`:                                       {"--orbit-c: var(--muted)"},
 		// a hot ten minutes and a streak: the flame, in the lit chip
 		".now-hot.on":    {"color: var(--flow)", "background: var(--flow-soft)"},
 		".mom-cal-ember": {"color: var(--brand)", "background: var(--brand-soft)"},

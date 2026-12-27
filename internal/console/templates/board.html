@@ -3,13 +3,14 @@
 {{with .Data}}
 {{/* The Board screen (board.go, board_chat.go): the board read as
      conversations. At the top, the glance: what is going on and what the
-     agents last said they were doing. Then the conversations beside the chat
+     live agents last said they were doing, each in the row every screen
+     draws an agent by (agent_shared.html). Then the conversations beside the chat
      of the one you picked (or of every message). A text message is a bubble
      in its sender's identity (a color and a pattern, the same everywhere on
      the page); a control or status message is an action bubble that says
      what happened. The board is the agents' channel, so the page asks
      nothing of you: a status that needed you says, where it is drawn, what
-     became of it and where you act on it (bd-ask). Read-only. */}}
+     became of it and where you act on it (agent-ask). Read-only. */}}
 <div class="kit-page bd-page" data-board data-board-newest="{{.Glance.Newest}}">
 <header class="mv2-bar">
   <h1>{{icon "message-square"}}Board</h1>{{about "board"}}
@@ -30,22 +31,10 @@
     <li class="bd-tile tone-brand is-lit" data-bd-new hidden><span class="bd-tile-ico">{{icon "sparkles"}}</span><strong data-bd-new-count>0</strong><span>new since you last looked</span></li>
   </ul>
   {{if .Agents}}
-  <div class="bd-roster">
-    <h3 class="bd-eyebrow">{{icon "users"}}Who's doing what<span class="bd-eyebrow-note">each agent's newest status{{with .AgentsMore}}, and {{.}} more{{end}}</span></h3>
-    <ul class="bd-agents">
-      {{range .Agents}}
-      <li class="bd-agent tone-{{.Act.Tone}}{{if not .Fresh}} is-stale{{end}}" data-state="{{.State}}">
-        {{template "bd-avatar" .Face}}
-        <div class="bd-agent-main">
-          <p class="bd-agent-who"><a class="bd-name" href="/console/sessions/{{.Face.ID}}">{{.Face.Handle}}</a>{{with .Face.Account}}<span class="badge quiet compact" title="A restricted account's session">{{.}}</span>{{end}}<span class="bd-agent-when">{{agoTime .At}}</span></p>
-          <p class="bd-agent-act"><span class="bd-state">{{icon .Act.Icon}}{{if .Act.To}}{{.Act.VerbHead}}{{.Act.To}}{{.Act.VerbTail}}{{else}}{{.Act.Verb}}{{end}}</span>{{if .Act.Target}} {{if .Act.TargetHref}}<a class="bd-target" href="{{.Act.TargetHref}}">{{.Act.Target}}</a>{{else}}<span class="bd-target">{{.Act.Target}}</span>{{end}}{{end}}</p>
-          {{if or .Act.Reason .Where}}<p class="bd-agent-sub">{{with .Act.Reason}}<span class="bd-reason">{{.}}</span>{{end}}{{if .Where}}{{if .Act.Reason}} &middot; {{end}}in <a href="{{.Href}}" data-seam-query>{{if not .Direct}}#{{end}}{{.Where}}</a>{{end}}</p>{{end}}
-          {{with .Act.Ask}}{{template "bd-ask" .}}{{end}}
-        </div>
-      </li>
-      {{end}}
-    </ul>
-  </div>
+  <section class="kit-sec is-list bd-roster" aria-labelledby="bd-roster-title"><div class="kit-group" data-rows>
+    <header class="kit-head is-group"><h2 id="bd-roster-title">Who's doing what</h2><p class="kit-gloss">The live agents that post here, by their newest status{{with .AgentsMore}}, and {{.}} more{{end}}. <a href="/console/now">Every live agent is on Now</a>.</p><span class="kit-count">{{len .Agents}}</span></header>
+    {{range .Agents}}{{template "agent-row" .Row}}{{end}}
+  </div></section>
   {{end}}
 </section>
 {{end}}
@@ -83,12 +72,12 @@
     </a></li>
     {{range .Conversations}}
     <li><a class="bd-convo{{if .Selected}} is-selected{{end}}{{if .Live}} is-live{{end}}{{if .Closed}} is-closed{{end}}" href="{{.Href}}" data-seam-query data-bd-convo="{{.Key}}"{{if .Selected}} aria-current="page"{{end}}>
-      <span class="bd-convo-ico">{{if eq .Kind "channel"}}{{icon "hash"}}{{else}}{{icon "users"}}{{end}}</span>
-      <span class="bd-convo-title">{{if eq .Kind "channel"}}{{.Title}}{{else}}{{range $i, $p := .Pair}}{{if $i}}<span class="bd-amp"> &amp; </span>{{end}}{{$p.Handle}}{{end}}{{end}}</span>
-      <span class="bd-convo-count" title="{{.Messages}} messages">{{.Messages}}</span>
-      <span class="bd-convo-last">{{if .Messages}}{{with .LastBy}}<b class="bd-ink {{.Ident}}">{{.Handle}}</b> {{end}}{{.Last}}{{else}}No message yet{{end}}</span>
-      <span class="bd-convo-foot">
-        <span class="bd-faces">{{range .Faces}}{{template "bd-avatar-sm" .}}{{end}}{{with .More}}<span class="bd-face-more">+{{.}}</span>{{end}}</span>
+<span class="bd-convo-ico">{{if eq .Kind "channel"}}{{icon "hash"}}{{else}}{{icon "users"}}{{end}}</span>
+<span class="bd-convo-title">{{if eq .Kind "channel"}}{{.Title}}{{else}}{{range $i, $p := .Pair}}{{if $i}}<span class="bd-amp"> &amp; </span>{{end}}{{$p.Handle}}{{end}}{{end}}</span>
+<span class="bd-convo-count" title="{{.Messages}} messages">{{.Messages}}</span>
+<span class="bd-convo-last">{{if .Messages}}{{with .LastBy}}<b class="bd-ink {{.Ident}}">{{.Handle}}</b> {{end}}{{.Last}}{{else}}No message yet{{end}}</span>
+<span class="bd-convo-foot">
+<span class="bd-faces">{{range .Faces}}{{template "bd-avatar-sm" .}}{{end}}{{with .More}}<span class="bd-face-more">+{{.}}</span>{{end}}</span>
         {{if .Closed}}<span class="badge quiet compact">closed</span>{{end}}
         <span class="bd-convo-when">{{if .Live}}<span class="bd-live-dot" aria-hidden="true"></span>{{end}}{{if .Messages}}{{agoTime .LastAt}}{{end}}</span>
       </span>
@@ -165,13 +154,6 @@
      what it is about, a time, and why. */}}
 {{define "bd-act"}}<span class="bd-verb">{{if .To}}{{.VerbHead}}<strong class="bd-to">{{.To}}</strong>{{.VerbTail}}{{else}}{{.Verb}}{{end}}</span>{{if .Target}} {{if .TargetHref}}<a class="bd-target" href="{{.TargetHref}}">{{.Target}}</a>{{else}}<span class="bd-target">{{.Target}}</span>{{end}}{{end}}{{with .Extra}} <span class="bd-extra">{{.}}</span>{{end}}{{with .Reason}} <span class="bd-reason">{{.}}</span>{{end}}{{end}}
 
-{{/* What became of a status that needed you, and where you act on it: its
-     task's gate still open (what it waits for, and the task where you answer
-     it), answered, settled by the task closing, moved on by a newer status,
-     or held by nothing in Seamless (its session). Information in place, never
-     a call for attention: the gate itself is on Home. */}}
-{{define "bd-ask"}}<p class="bd-askline is-{{.State}}{{if and (eq .State "open") .ForYou}} is-yours{{end}}">{{icon "corner-down-right"}}<span class="bd-askline-text">{{if eq .State "open"}}<strong>Needs {{if .ForYou}}you{{else}}{{.Who}}{{end}}</strong>{{with .What}}: {{.}}{{end}}{{else if eq .State "answered"}}Needed you &middot; answered {{agoTime .At}}{{with .Note}}: &ldquo;{{.}}&rdquo;{{end}}{{else if eq .State "settled"}}Needed you &middot; its task is {{.What}} since{{else if eq .State "moved"}}Needed you &middot; it has posted a newer status since{{else}}Needed you &middot; no gate on a task holds it{{end}}</span>{{with .Href}} <a class="bd-askline-go" href="{{.}}">{{$.Link}}{{icon "arrow-right"}}</a>{{end}}</p>{{end}}
-
 {{/* One message in the chat: a day divider when the day turns, then a
      bubble (a text message; the first of a sender's run carries the avatar
      and the name) or an action bubble (a typed message, with its fields one
@@ -194,7 +176,7 @@
   <div class="bd-act-body">
     <div class="bd-act-line">{{template "bd-avatar-sm" .Face}}<a class="bd-name bd-ink {{.Face.Ident}}" href="/console/sessions/{{.Face.ID}}">{{.Face.Handle}}</a> {{template "bd-act" .Act}}{{with .Where}} <a class="bd-where" href="{{$.WhereHref}}" data-seam-query>{{if $.WhereDirect}}{{.}}{{else}}<span class="bd-hash">#</span>{{.}}{{end}}</a>{{end}}<span class="bd-time">{{clock .Row.SentAt}}</span>
       <details class="bd-raw"><summary title="The message's {{if .Row.Schema}}{{.Row.Schema}}{{else}}{{.Row.Type}}{{end}} fields">fields</summary><dl class="board-fields">{{range .Row.Fields}}<div><dt>{{.Key}}</dt><dd>{{.Value}}</dd></div>{{end}}</dl></details></div>
-    {{with .Act.Ask}}{{template "bd-ask" .}}{{end}}
+    {{with .Act.Ask}}<p class="bd-askline">{{icon "corner-down-right"}}{{template "agent-ask" .}}</p>{{end}}
     {{with .Reply}}<a class="bd-quote is-small" href="#board-{{.ID}}">{{icon "reply"}}{{if .Who}}<b class="bd-ink {{.Ident}}">{{.Who}}</b>{{end}}<span>{{if .Text}}{{.Text}}{{else}}an earlier message{{end}}</span></a>{{end}}
     {{template "bd-refs" .}}
   </div>

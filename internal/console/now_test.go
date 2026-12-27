@@ -90,7 +90,7 @@ func TestNowPage_ShowsTheFleet(t *testing.T) {
 	// The agent card: identity, harness pill, claim with its lease ticker data.
 	require.Contains(t, body, `id="ag-`+agentID+`"`, "live rows need stable ids for the morph")
 	require.Contains(t, body, "cc/alpha")
-	require.Contains(t, body, `data-fresh="hot"`)
+	require.Contains(t, body, `data-mark="live" data-state="live"`)
 	require.Contains(t, body, `id="cl-`+claimedID+`"`)
 	require.Contains(t, body, `data-lease-exp=`)
 	require.Contains(t, body, "plan:ship-it")
@@ -255,9 +255,13 @@ func TestNwNow_LapsedClaimReadsTheSameOnTheCardAndInLooseEnds(t *testing.T) {
 	card := func(id string) string {
 		at := strings.Index(body, `id="ag-`+id+`"`)
 		require.GreaterOrEqual(t, at, 0, "no card for %s", id)
-		end := strings.Index(body[at:], "</article>")
+		rest := body[at:]
+		if end := strings.Index(rest[1:], `id="ag-`); end > 0 {
+			return rest[:end]
+		}
+		end := strings.Index(rest, "</section>")
 		require.Greater(t, end, 0)
-		return body[at : at+end]
+		return rest[:end]
 	}
 	loose := func(id string) string {
 		at := strings.Index(body, `id="lo-`+id+`"`)
@@ -321,10 +325,8 @@ func TestNwNow_CardTitleAndPlainTimes(t *testing.T) {
 	require.Equal(t, "cc/nwidle", byID[f.idle].Title)
 
 	body := getPeek(t, f.mux, "/console/now").Body.String()
-	require.Contains(t, body, `<span class="now-agent-handle mono" title="cc/nwholder">cc/nwholder</span>`)
-	require.NotContains(t, body, `now-agent-handle mono" title="cc/nwidle"`, "a name that is the title is not repeated")
-	require.Contains(t, body, ">last seen 2m ago</time>")
-	require.Contains(t, body, "running 40m")
+	require.Contains(t, body, `data-copy="cc/nwholder" title="cc/nwholder" aria-label="Copy the name cc/nwholder"><span class="mono">cc/nwholder</span></button>`)
+	require.Regexp(t, `<span class="kit-when">running 40m &middot; <time[^>]*>seen 2m ago</time></span>`, body)
 	require.NotContains(t, body, ">beat ")
 	require.NotContains(t, body, ">up ")
 }
@@ -335,14 +337,15 @@ func TestNwNow_ClampedTitlesKeepTheirWholeText(t *testing.T) {
 	f := nwSeedFleet(t)
 	body := getPeek(t, f.mux, "/console/now").Body.String()
 	title := "Rotate the backup encryption key with a title long enough to need a second line"
-	require.Contains(t, body, `<a class="now-agent-name" href="/console/sessions/`+f.holder+`" title="`+title+`">`+title+`</a>`)
-	require.Regexp(t, `<a class="t" href="/console/tasks/[0-9A-Z]{26}" title="`+title+`">`+title+`</a>`, body)
-	require.Regexp(t, `<a class="t" href="/console/tasks/[0-9A-Z]{26}" title="Move the metrics exporter to its new port">`, body)
+	require.Contains(t, body, `<a class="kit-title" href="/console/sessions/`+f.holder+`" data-peek data-list-row data-from="task">`+title+`</a>`,
+		"an agent's row wraps its title, and cuts none of it")
+	require.Regexp(t, `<a class="t" href="/console/tasks/[0-9A-Z]{26}" title="`+title+`" data-peek>Its task</a>`, body)
+	require.Regexp(t, `<a class="t" href="/console/tasks/[0-9A-Z]{26}" title="Move the metrics exporter to its new port"`, body)
 	require.Contains(t, body, `<span class="mono nm" title="plan:`+f.notedPlan+`">`)
-	require.Contains(t, body, `<span class="now-chip plan" title="plan:`+f.notedPlan+`">`)
+	require.Contains(t, body, `" title="plan:`+f.notedPlan+`">plan:`+f.notedPlan+`</a>`)
 
 	css := string(consoleCSS)
-	require.Contains(t, css, ".now-agent-name, .now-claim .t, .now-lapsed .t, .now-trail span, .now-plan-top .nm, .now-evt p {")
+	require.Contains(t, css, ".now-plan-top .nm, .now-evt p {")
 	require.Contains(t, css, "-webkit-line-clamp: 2; line-clamp: 2;")
 }
 
