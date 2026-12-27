@@ -28,9 +28,9 @@ rows there. A row whose feature is not in the release is struck out, together wi
 
 | Row | Do | What must be seen |
 |---|---|---|
-| P1 | `seamlessd devices phone` on the server, scan its code with the app | The app asks for the camera now, not earlier, and shows a name, a code and two fingerprints |
+| P1 | Open the console's Devices page and scan its code with the app; `seamlessd devices phone` on the server | The app asks for the camera now, not earlier, and shows a name, a code and two fingerprints |
 | P2 | Look at the console's Home and at Devices meanwhile | Home shows nothing. Devices shows a waiting phone, the command and Deny, and no way to approve it |
-| P3 | Compare the two fingerprints with the terminal's, answer `y` | They are equal. The phone asked for a finger once. The app shows Home |
+| P3 | Compare the two fingerprints with the terminal's, answer `y` | They are equal. The phone asked for a finger once to pair, and asks once more to open the app. The app shows Home |
 | P4 | Pair again, and answer `N`; and once more, and let 10 minutes pass | The phone says it was refused, or that the time is over, and stays "Not paired" |
 | P5 | Scan a code with a letter of `leaf` changed | The app refuses before it sends its keys: the certificate is not the one in the code |
 | P6 | Pair a second phone under the first one's name | The terminal refuses, names the first phone, and says the two ways on. The first phone still works |
@@ -41,7 +41,7 @@ rows there. A row whose feature is not in the release is struck out, together wi
 |---|---|---|
 | A1 | Close the app and open it | It asks for a finger before anything is drawn |
 | A2 | Use the finger that is not enrolled; press cancel; look for a way in with the PIN | No way in, and no PIN offered |
-| A3 | Leave the app for a moment, and for more than 5 minutes | The lock comes back. After 5 minutes a locked project is closed too |
+| A3 | Leave the app for a moment, and for more than 5 minutes | The lock comes back at once, and a project that was open is locked again: it takes a new touch. A page of the console that the app itself opened leaves the app open for 2 minutes |
 | A4 | Turn the lock off in the app's settings | It asks for a finger first, and says what it means. Turn it on again |
 
 ## Home and decisions

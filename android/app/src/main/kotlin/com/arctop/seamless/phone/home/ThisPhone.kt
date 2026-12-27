@@ -27,6 +27,7 @@ import com.arctop.seamless.phone.R
 import com.arctop.seamless.phone.decide.TopBar
 import com.arctop.seamless.phone.link.Trouble
 import com.arctop.seamless.phone.link.Upkeep
+import com.arctop.seamless.phone.lock.LockSwitch
 import com.arctop.seamless.phone.ui.Foreign
 import com.arctop.seamless.phone.ui.Glyph
 import com.arctop.seamless.phone.ui.Heading
@@ -158,6 +159,8 @@ fun ThisPhoneScreen(desk: Desk, now: Long, onBack: () -> Unit, onPair: (() -> Un
             Say("approver credential", style = Type.small)
             Foreign(server.credential, style = Type.mono)
         }
+
+        LockSwitch()
 
         Label("Unlocked on this phone")
         val open = desk.shelf.queue?.open.orEmpty()
