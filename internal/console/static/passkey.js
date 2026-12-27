@@ -73,9 +73,10 @@
     return promise;
   }
   function busy() { return inFlight > 0; }
-  // assert runs the authenticator over a begin's options.
-  function assert(begun) {
-    return tracked(navigator.credentials.get({ publicKey: requestOptions(begun.options.publicKey) }));
+  // assert runs the authenticator over a begin's options. The signal, here and
+  // in post, is the page's (life.view): leaving it ends the ceremony.
+  function assert(begun, signal) {
+    return tracked(navigator.credentials.get({ publicKey: requestOptions(begun.options.publicKey), signal: signal }));
   }
   // create makes a new passkey over a begin's creation options.
   function create(begun) {
@@ -83,9 +84,9 @@
   }
   // post sends one ceremony step and resolves with its JSON answer, or
   // rejects with the server's own refusal.
-  function post(path, fields) {
+  function post(path, fields, signal) {
     return tracked(fetch(path, {
-      method: 'POST', credentials: 'same-origin',
+      method: 'POST', credentials: 'same-origin', signal: signal,
       headers: { 'Accept': 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams(fields).toString()
     }).then(function (res) {

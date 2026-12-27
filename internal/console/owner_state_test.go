@@ -114,11 +114,11 @@ func TestOwnerState_APostThatLandedIsNotCalledUnchanged(t *testing.T) {
 		"var posted = options.posted || null;",
 		"posted = landing;",
 		"if (posted) {",
-		"var undo = offered;",
+		"var undo = offered, here = view();",
 		"outcome.undrawn = true;",
 		"outcome.error = posted.searchParams.get('error') || '';",
 		"(outcome.error || posted.searchParams.get('notice') || 'Saved.') + ' This page could not be refreshed.'",
-		"label: 'Reload'", "offered = undo;", "load(posted.href, { history: options.history, source: 'mutation', posted: posted });",
+		"label: 'Reload'", "offered = undo;", "load(here.aborted ? location.href : posted.href, { history: options.history, source: 'mutation', posted: posted });",
 		"return true;",
 		"flash('Could not update this view. The current data is unchanged.', 'error');")
 	require.Contains(t, string(shellJS), "if (!d.undrawn) say(save.words(save.to), 'ok',", "a switch that was saved stays as the owner set it")

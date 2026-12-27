@@ -26,6 +26,11 @@ func TestToastOwner_NavigationAlone(t *testing.T) {
 	require.NotContains(t, string(attentionJS), "seam:ask")
 	require.Contains(t, string(attentionJS), "shell.tell(ASKS[due.shift()]);")
 	require.Contains(t, lvLiveScript(t), "function tell(event) { if (window.SeamConsole) window.SeamConsole.tell(event); }")
+	// What left the Library's selection is news of the page's own: it waits for
+	// a decision's Undo to go, and says nothing of the rows the decision wrote.
+	restore := lvBody(t, string(staticFiles["page-library.js"].body), "function restore() {")
+	lvInOrder(t, restore, "if (deciding) return;", "window.SeamConsole.tell({ text: ")
+	require.NotContains(t, restore, "flash(")
 }
 
 // An event waits while a toast is up, the same words once, and shows when it

@@ -24,12 +24,15 @@
 //           click, a screen that is not opted in, Back and Forward with the
 //           scroll and the row in focus, the title, a page's flags in and
 //           out, one stream for the tab, and a swap that fails or meets
-//           another build, which loads the whole page once.
+//           another build, which loads the whole page once. And what was
+//           begun on a view that is gone: a reader's late answer, a refresh,
+//           an Undo, a passkey, a second press while the scripts load.
 //   styles  a screen's own stylesheet stays loaded after the screen is left:
 //           two screens look the same reached in either order as loaded alone.
 //
 // Exit 0 when every check says ok; 1 when one fails or a step could not run;
-// 2 for a mistyped invocation. It writes nothing to the instance.
+// 2 for a mistyped invocation. It writes nothing to the instance: a decision
+// it presses is answered in the page (posts, below).
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -66,6 +69,26 @@ const KEPT = 'window.__kept === 1';
 const landed = say(`new Promise((done) => { const P = __probe, want = (P.seen || P.swaps) + 1, t0 = Date.now(); const look = () => { if (P.swaps >= want || Date.now() - t0 > 4000) { P.seen = P.swaps; done('swaps ' + P.swaps); } else setTimeout(look, 10); }; look(); })`);
 const seen = say('(__probe.seen = __probe.swaps, "swaps so far " + __probe.swaps)');
 const go = (hrefExpr) => [seen, say(`(SeamConsole.go(${hrefExpr}), 'go ' + ${hrefExpr})`), landed];
+
+// until waits for its condition, eight seconds at most: the check after it
+// says what was there.
+const until = (expr, what) => say(`new Promise((done) => { const t0 = Date.now(); const look = () => { let is = false; try { is = !!(${expr}); } catch (e) { /* not there yet */ } if (is || Date.now() - t0 > 8000) done((is ? 'seen: ' : 'not seen in 8 s: ') + ${JSON.stringify(what)}); else setTimeout(look, 20); }; look(); })`);
+// hold keeps back the next n requests test(url, options) names, until
+// letGo(i) sends the i-th one that is left; answered counts the ones whose
+// answer the page has had two frames to draw, or to leave.
+const hold = (test, n = 1) => say(`(() => { const real = window.__real || (window.__real = window.fetch); const held = window.__held = []; let left = ${n}; window.__answered = 0; const drawn = () => requestAnimationFrame(() => requestAnimationFrame(() => { window.__answered++; }));
+  window.fetch = (u, o) => left > 0 && (${test})(String(u), o || {}) ? (left--, new Promise((go) => held.push(go)).then(() => real(u, o)).then((r) => r.text().then((text) => { drawn(); return new Response(text, { status: r.status, headers: r.headers }); }), (e) => { drawn(); throw e; })) : real(u, o);
+  return 'holding the next ' + left; })()`);
+const letGo = (i = 0) => say(`(window.__held.splice(${i}, 1)[0](), 'let go')`);
+// posts answers the decisions of this document in the page, one after the
+// other: where each lands (a real GET), and the Undo it names. Nothing
+// reaches the instance. A landing's rows read as changed by the decision
+// (their boxes' values), as they do after a real one.
+const posts = (...answers) => say(`(() => { const real = window.fetch, answers = ${JSON.stringify(answers)}; window.__posts = []; window.__submitted = 0; document.addEventListener('seam:submitted', () => { window.__submitted++; });
+  window.fetch = (u, o) => { if (o && o.method === 'POST') { const a = answers[window.__posts.length]; window.__posts.push(new URL(u, location.href).pathname); return Promise.resolve(new Response('', { headers: { 'X-Seam-Location': a.to, ...(a.undo ? { 'X-Seam-Undo': a.undo } : {}) } })); }
+    return window.__posts.length ? real(u, o).then((r) => r.text().then((text) => new Response(text.replace(/(class="ml-pick"[^>]* value="[^"]+)"/g, '$1-' + window.__posts.length + '"'), { status: r.status, headers: r.headers }))) : real(u, o); };
+  return 'the next ' + answers.length + ' decision(s) are answered here'; })()`);
+const toast = `((document.querySelector('#live-toast:not([hidden])') || {}).textContent || '')`;
 
 // The owner's round (decision D4): Home, the work, a project, back.
 // Each link stands in the sidebar when its turn comes: a place's row, or a screen of the place that is open.
@@ -207,6 +230,105 @@ function jobs(out) {
       mark,
       { eval: '(SeamConsole.go("/console/projects/no-such-project-here"), "go to a project that is not there")' }, { wait: 1800 },
       check('edges: an address that answers with an error is loaded as a page, not swapped in', 'location.pathname === "/console/projects/no-such-project-here" && window.__kept !== 1 && __probe.loads === 1 && /no view to swap in/.test(sessionStorage.getItem("seamless-swap-failed"))', 'location.pathname + " " + sessionStorage.getItem("seamless-swap-failed")'),
+    ] },
+
+    // What was begun on a view that is gone reaches no other view.
+    { url: '/console/', name: 'edges-late', probe: true, wait: 500, steps: [
+      mark,
+      hold(`(u) => u.includes('reader=1')`),
+      say(`(document.querySelectorAll('#home-rail a.rail-item')[1].click(), 'an item of Home is pressed')`), until('__held.length === 1', 'its reader is asked for'),
+      ...go('"/console/gardener"'), letGo(), until('__answered === 1', 'and answered, on another screen'),
+      check('edges: a reader answered after its view was left is not drawn there', `location.pathname.startsWith('/console/gardener') && !document.querySelector('[data-home-item]') && ${KEPT}`, 'location.pathname + " " + !!document.querySelector("[data-home-item]")'),
+      ...go('"/console/"'),
+      hold(`(u) => u.includes('reader=1')`, 2),
+      say(`(() => { const all = [...document.querySelectorAll('#home-rail a.rail-item')]; window.__last = new URL(all[2].href).pathname; all[1].click(); all[2].click(); return 'two items are pressed, then ' + window.__last; })()`),
+      until('__held.length === 2', 'both are asked for'), letGo(1), until('__answered === 1', 'the last is answered'), letGo(0), until('__answered === 2', 'then the first'),
+      check('edges: of two items pressed the last one is read, whichever is answered last', 'location.pathname === window.__last', 'location.pathname + ", not " + window.__last'),
+      // The badges: a frame of the stream that came after the patch was asked for is the newer word.
+      hold(`(u, o) => o.headers && o.headers['X-Seam-Swap']`),
+      say(`(SeamConsole.go('/console/projects'), 'go')`), until('__held.length === 1', 'the next view is asked for'),
+      say(`(() => { const row = document.querySelector('nav.nav a[href="/console/"]').cloneNode(true); row.querySelector('.count').textContent = '77'; SeamConsole.syncBadges({ links: row.outerHTML, waiting: true }); return 'a badge frame comes meanwhile'; })()`),
+      seen, letGo(), landed,
+      check('edges: a view swapped in keeps the badges the stream named after it was asked for', `location.pathname === '/console/projects' && document.querySelector('nav.nav a[href="/console/"] .count').textContent.trim() === '77' && ${KEPT}`, `document.querySelector('nav.nav a[href="/console/"]').textContent.trim()`),
+    ] },
+    { url: '/console/diary', on: 'D', name: 'edges-diary', probe: true, wait: 500, steps: [
+      mark,
+      // Its pane beside the list: none once Back has left the row, and the last of two rows pressed.
+      hold(`(u) => /[?&]peek=1/.test(u)`),
+      say(`(document.querySelector('.main .dy-page a[data-peek]').click(), 'a row is pressed')`), until('__held.length === 1', 'asked for'),
+      say(`(history.back(), 'Back')`), until('!location.hash', 'the row is left'), letGo(), until('__answered === 1', 'and answered then'),
+      check('edges: a row left before its answer opens no pane', `document.querySelector('#detail-pane').hidden && ${KEPT}`),
+      hold(`(u) => /[?&]peek=1/.test(u)`, 2),
+      say(`(() => { const rows = [...document.querySelectorAll('.main .dy-page a[data-peek]')], one = rows[0], two = rows.find((a) => a.pathname !== one.pathname); window.__two = two.getAttribute('href'); one.click(); two.click(); return 'two rows are pressed'; })()`),
+      until('__held.length === 2', 'both are asked for'), letGo(1), until('__answered === 1', 'the last is answered'),
+      say(`(window.__pane = document.querySelector('#detail-pane').textContent, 'the pane reads ' + window.__pane.trim().slice(0, 40))`), letGo(0), until('__answered === 2', 'then the first'),
+      check('edges: of two rows pressed the pane reads the last one, whichever is answered last', `!!window.__pane.trim() && document.querySelector('#detail-pane').textContent === window.__pane && location.hash === '#peek=' + encodeURIComponent(window.__two)`, 'location.hash'),
+      hold(`(u, o) => o.headers && o.headers['X-Seam-Live']`),
+      say(`(document.dispatchEvent(new CustomEvent('seam:event', { detail: { kind: 'walk' } })), 'an event on the stream')`), until('__held.length === 1', 'the Diary asks for its own refresh'),
+      ...go('"/console/projects"'), letGo(), until('__answered === 1', 'and is answered, on another screen'),
+      check('edges: the Diary\'s refresh answered after it was left is not drawn', `location.pathname === '/console/projects' && !document.querySelector('.main .dy-page') && !!document.querySelector('.main h1') && ${KEPT}`, 'document.querySelector(".main h1").textContent.trim()'),
+    ] },
+    // A decision's notice and its Undo, there and on the next screen.
+    { url: '/console/library?type=memories', name: 'edges-undo', probe: true, wait: 500, steps: [
+      mark,
+      posts({ to: '/console/library?type=memories&notice=Starred+by+the+walk.', undo: '/console/library/decide?undo=1' }, { to: '/console/library?type=memories&notice=Taken+back+by+the+walk.' }),
+      say(`(() => { const tell = SeamConsole.tell; window.__told = []; SeamConsole.tell = (e) => { window.__told.push(e.text); tell(e); }; return 'listening to what the page tells'; })()`),
+      say(`(document.querySelector('.ml-pick').click(), document.querySelector('#lib-decide button[value="star"]').click(), 'a memory is ticked and starred')`), until('__submitted === 1', 'the decision landed'),
+      check('edges: a decision over a selection keeps its notice and its Undo', `${toast}.includes('Starred by the walk.') && !!document.querySelector('#live-toast .toast-action')`, toast),
+      check('edges: and nothing is said of the rows it changed itself', '!window.__told.length', 'window.__told.join(" | ")'),
+      ...go('"/console/plans"'),
+      say(`(window.__entries = history.length, document.querySelector('#live-toast .toast-action').click(), 'Undo is pressed on Plans')`), until('__submitted === 2', 'the Undo landed'),
+      check('edges: an Undo pressed on another screen is posted and said, and moves nobody', `window.__posts.length === 2 && ${toast}.includes('Taken back') && location.pathname === '/console/plans' && !location.search && history.length === window.__entries && /Plans/.test(document.querySelector('.main h1').textContent) && ${KEPT}`, `location.pathname + location.search + ' ' + ${toast}`),
+      { keys: 'j' },
+      check('edges: and the screen\'s own keys go on', '!!document.activeElement.closest("[data-row]")', 'document.activeElement.tagName'),
+    ] },
+    // A decision that lands on another page begins that page's scripts.
+    { url: '/console/library?type=notes', name: 'edges-landing', probe: true, wait: 500, steps: [
+      mark, ...go(hrefOf('a.ml-row[href^="/console/notes/"]')),
+      posts({ to: '/console/library?type=notes&notice=Deleted+by+the+walk.' }),
+      say(`(HTMLFormElement.prototype.requestSubmit.call(document.querySelector('.main form[method="post"]')), 'a decision on ' + location.pathname)`), until('__submitted === 1', 'it landed'),
+      say(`(document.querySelector('a.ml-row').focus(), 'a row has the focus')`), { keys: 'x' },
+      check('edges: a landing on another page runs that page\'s scripts', `location.pathname === '/console/library' && document.querySelectorAll('.ml-pick:checked').length === 1 && ${KEPT}`, `location.pathname + ' ' + document.querySelectorAll('.ml-pick:checked').length + ' ticked'`),
+      ...go('"/console/plans"'),
+      check('edges: and the next link is swapped', `location.pathname === '/console/plans' && ${KEPT}`),
+    ] },
+    // Back within a screen, and onto one with the reading panel open.
+    { url: '/console/projects', name: 'edges-back', probe: true, wait: 500, steps: [
+      mark, ...go('"/console/sessions"'),
+      say(`(window.__entries = history.length, 'entries: ' + history.length)`), ...go('"/console/sessions"'),
+      check('edges: a press on the link of the screen shown adds no entry', `history.length === window.__entries && ${KEPT}`, 'history.length + ", was " + window.__entries'),
+      say(`(scrollTo(0, 400), [...document.querySelectorAll('.main [data-seam-query] a[href], .main a[data-seam-query]')].find((a) => new URL(a.href).search !== location.search && !a.hash).click(), 'a filter is pressed, scrolled to ' + scrollY)`),
+      until('location.search && !document.querySelector(".main[aria-busy]")', 'the filter is in'),
+      say(`(scrollTo(0, 0), history.back(), 'Back, from the top')`), until('!location.search && scrollY === 400', 'the scroll is back'),
+      check('edges: Back over a filter restores the scroll, also after a swap', `location.pathname === '/console/sessions' && scrollY === 400 && ${KEPT}`, 'scrollY'),
+      say(`(document.querySelector('.main a[href^="/console/sessions/"]').click(), 'a session is read in the panel')`), until('SeamPanel.isOpen() && document.querySelector("#read-panel [data-panel-full]") && !document.querySelector("[data-panel-step=\'1\']").disabled', 'the panel is open'),
+      seen, say(`(document.querySelector('[data-panel-full]').click(), 'Open full page')`), landed,
+      seen, say(`(history.back(), 'Back')`), landed, until('SeamPanel.isOpen()', 'the panel is open again'),
+      say(`(window.__peek = location.hash, 'reading ' + location.hash)`), { keys: 'j' }, until('location.hash !== window.__peek', 'j went on'),
+      check('edges: Back onto an open panel finds its list again: j goes on', `SeamPanel.isOpen() && location.hash.startsWith('#peek=') && location.hash !== window.__peek && ${KEPT}`, 'location.hash'),
+    ] },
+    // A second press while the view's script is still on its way.
+    { url: '/console/plans', name: 'edges-twice', probe: true, wait: 500, steps: [
+      mark,
+      say(`(() => { const put = document.body.appendChild; window.__let = null; document.body.appendChild = function (n) { if (n.tagName !== 'SCRIPT' || window.__let) return put.call(this, n); n.type = 'held'; put.call(this, n); window.__let = () => { n.remove(); n.removeAttribute('type'); put.call(this, n); }; return n; }; return 'the next script is held'; })()`),
+      say(`(SeamConsole.go('/console/library?type=memories'), 'pressed once')`), until('window.__let', 'its script is on its way'),
+      hold(`(u, o) => o.headers && o.headers['X-Seam-Swap']`),
+      seen, say(`(SeamConsole.go('/console/library?type=memories'), 'and again')`), until('__held.length === 1', 'asked for again'), letGo(), until('__answered === 1', 'and answered'),
+      say(`(window.__let(), 'the script comes')`), landed,
+      say(`(document.querySelector('a.ml-row').focus(), 'a row has the focus')`), { keys: 'x' },
+      check('edges: a second press while the script loads waits for it too', `document.querySelectorAll('.ml-pick:checked').length === 1 && ${KEPT}`, `document.querySelectorAll('.ml-pick:checked').length + ' ticked'`),
+    ] },
+    // A passkey ceremony ends with its page. Plans draws the form under
+    // peer_auth only: the walk brings a form, and a passkey that waits.
+    { url: '/console/plans', name: 'edges-passkey', probe: true, wait: 500, steps: [
+      mark,
+      say(`new Promise((done, failed) => { window.__sent = []; window.SeamPasskey = { supported: () => true, busy: () => true, toJSON: () => ({}), refusal: String, post: (path) => { window.__sent.push(path); return Promise.resolve({ id: 'walk', message: 'Approved by the walk.' }); }, assert: (begun, signal) => new Promise((touch) => { window.__touch = touch; window.__signal = signal; }) };
+        document.querySelector('.main').insertAdjacentHTML('beforeend', '<form id="proposals-form" method="post" data-passkey-begin="/walk/begin" data-passkey-finish="/walk/finish"><button>Approve</button></form><p id="proposals-status"></p>');
+        const code = document.createElement('script'); code.src = '/console/static/page-proposals.js'; code.onload = () => done('the form is there'); code.onerror = failed; document.body.appendChild(code); })`),
+      say(`(document.querySelector('#proposals-form button').click(), 'Approve is pressed')`), until('window.__touch', 'the passkey is asked for'),
+      ...go('"/console/projects"'),
+      say(`new Promise((done) => { window.__touch({}); requestAnimationFrame(() => requestAnimationFrame(() => done('touched, on another screen'))); })`),
+      check('edges: a passkey asked for on a page that was left is called off, and nothing is posted', `window.__sent.join() === '/walk/begin' && !!window.__signal && window.__signal.aborted && ${KEPT}`, 'window.__sent.join(" ")'),
     ] },
 
     // ---- styles: a screen's stylesheet changes nothing on another screen ------

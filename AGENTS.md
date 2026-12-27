@@ -2630,8 +2630,10 @@ swap into a view that links the file, and everything it starts goes through
 type, fn, options)` for a listener, `life.after`, `life.every` and `life.frame`
 for timers, `life.hold(x)` for an observer, a stream, a channel or a request,
 `life.key` and `life.scope` for `SeamKeys`, `life.set(name, value)` for a
-window name such as `SEAM_NO_LIVE_REFRESH`; a function it returns is called
-first. A swapped view is drawn from new nodes, so a listener on a node of the
+window name such as `SEAM_NO_LIVE_REFRESH`. `life.view()` is an AbortSignal
+that ends when the view is left or another address of it is drawn: a fetch
+that draws, and any wait that ends in a post, takes it. A function the page's
+body returns is called first. A swapped view is drawn from new nodes, so a listener on a node of the
 view needs nothing. The shell's own scripts run once a document and must not
 assume the first view is the only one. A screen is opted in in
 `internal/console/swap.go` (`swapPages` by template name, `swapPaths` by

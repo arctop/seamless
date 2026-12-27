@@ -82,7 +82,7 @@ SeamConsole.page('diary.js', function (main, life) {
     last = Date.now();
     var pane = document.getElementById('detail-pane');
     if (pane && !pane.hidden) pane.setAttribute('data-live-skip', '');
-    fetch(location.href, { credentials: 'same-origin', headers: { 'X-Seam-Live': '1' } })
+    fetch(location.href, { credentials: 'same-origin', headers: { 'X-Seam-Live': '1' }, signal: life.view() })
       .then(function (r) {
         if (!r.ok) throw new Error('http ' + r.status);
         return r.text();

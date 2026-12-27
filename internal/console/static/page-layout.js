@@ -22,14 +22,11 @@
   var debounce = null;
 
   /* What this page shows (screen_events.go). The stream names each sorted
-       event's group on its row, and the page's main element names the groups
-       that change nothing on it (data-live-quiet): the page is not drawn
-       again for those. navigation.js reads the list (watch) from the view
-       shown, so it follows an in-place load, and while the address and the
-       view disagree every event counts, as before. Nothing here differs
-       from page to page: this script is part of the shell every page
-       shares. The sidebar's badges do not wait for a refresh: the stream
-       carries them (watch.join, below). */
+       event's group on its row, and the page's main element the groups that
+       change nothing on it (data-live-quiet): the page is not drawn again
+       for those. navigation.js reads the list (watch) from the view shown,
+       and while the address and the view disagree every event counts. The
+       sidebar's badges come on the stream (watch.join, below). */
   var watch = window.SeamConsole && window.SeamConsole.watch();
 
   function fieldFocused() { var a = document.activeElement; return !!(a && a.matches && a.matches('input, textarea, select, [contenteditable=""], [contenteditable="true"]')); }
@@ -56,11 +53,9 @@
 
   // A refresh with no answer after LIVE_TIMEOUT is given up. Its fetch waits
   // for one of the few connections a browser opens to the console, and while
-  // every one is held it waits forever: the page stopped updating with no
-  // sign of it (measured in Chrome with six console tabs open). Given up, it
-  // leaves the pill, as any refresh that fails does. A live answer takes well
-  // under a second; 15 s is far past a slow one and still short of the owner
-  // giving up on the page.
+  // every one is held it waits forever (measured in Chrome with six console
+  // tabs open). Given up, it leaves the pill, as any refresh that fails does.
+  // A live answer takes well under a second; 15 s is far past a slow one.
   var LIVE_TIMEOUT = 15000;
   // manual: the owner tapped the pill. Only that refresh says "Updated": one
   // the stream starts changes the page in place without a word, or every
@@ -111,16 +106,13 @@
   // One stream per page at a time, and only while the page is in sight. The
   // console is served over plain http, where a browser opens only a few
   // connections to it (six in Chrome) and each open stream keeps one: with
-  // six console tabs open, every other request to the console waited for a
-  // connection forever (measured in Chrome). So a page hidden for
-  // STREAM_GRACE (a background tab, a minimized window) lets its stream go,
-  // and a page put into the back/forward cache lets it go at once; a quick
-  // look at another tab keeps it. Shown again, the page opens a new stream
-  // and, once it is open, catches up once, since events went by unseen
-  // meanwhile. A stream the browser had to open again after an error catches
-  // up the same way. Letting a stream go leaves the orb and the live dots as
-  // they were: the stream opens again the moment the page is shown, and they
-  // follow what that stream does.
+  // six console tabs open, every other request waited for a connection
+  // forever (measured in Chrome). So a page hidden for STREAM_GRACE lets its
+  // stream go, and a page put into the back/forward cache lets it go at once;
+  // a quick look at another tab keeps it. Shown again, the page opens a new
+  // stream and, once it is open, catches up once, since events went by unseen
+  // meanwhile; so does a stream the browser had to open again after an error.
+  // Letting a stream go leaves the orb and the live dots as they were.
   var STREAM_GRACE = 10000;
   var es = null;
   var hideTimer = null;
@@ -141,18 +133,12 @@
     es.addEventListener('build', function (ev) {
       if (window.SeamConsole && window.SeamConsole.noticeBuild) window.SeamConsole.noticeBuild(ev.data);
     });
-    /* The stream's two page frames (sse.go), read in navigation.js. The
-         counts frame is the sidebar's badges as the server draws them, as
-         the stream opens and after events whenever they changed: applied on
-         every page, whether or not the page draws itself again for the
-         event. The recent frame says what was recorded lately and when:
-         navigation.js works out how many kinds of news this document missed
-         because it was drawn before them (a prefetched document was drawn
-         when its link was hovered; any document a moment before its stream
-         opened) and hands the count here, once per document and only on the
-         first stream it joins: they count as events just heard, and the page
-         refreshes like for any other. Later streams of the same document are
-         the gap's (missed, above). */
+    /* The stream's two page frames (sse.go), read in navigation.js: the
+         sidebar's badges, applied on every page, and what was recorded
+         lately, from which it works out how many kinds of news this document
+         missed because it was drawn before them. It hands the count here,
+         once per document, on the first stream it joins: they count as events
+         just heard. Later streams are the gap's (missed, above). */
     if (watch) watch.join(es, function (late) { n += late; schedule(); });
     es.onmessage = function (ev) {
       // Ignore transport-level rows (tool.call / hook.prompt): those live on the
@@ -260,17 +246,14 @@
 (function () {
   /* Detail split: the Diary and Interactions keep a pane of their own beside
      the list (every other screen reads in the panel, static/panel.js). Inside
-     the .list-detail-split, a [data-peek] row/link fetches the entity
-     fragment (?peek=1) and loads it into #detail-pane. The clicked row is
-     marked .selected/aria-current; a #peek= hash + one history entry make browser
-     Back deselect, while in-pane wiki-links/chips drill into the same pane (each a
-     new history entry, so Back steps back through them). A history entry the
-     reading panel owns (state.seamPanel) is the panel's, never the pane's.
-     Inert unless the page has the split. Fragments are same-origin
-     auto-escaped html/template output. */
-  // Nodes are re-queried lazily (not cached at load): the SSE live client can
-  // morph the list in place and replace these nodes, so the controls must always
-  // resolve the current DOM rather than hold a reference that goes stale.
+     the .list-detail-split, a [data-peek] row/link loads the entity's fragment
+     (?peek=1) into #detail-pane. The clicked row is marked
+     .selected/aria-current; a #peek= hash and one history entry make Back
+     deselect, while links in the pane drill into it (each a new entry, so Back
+     steps back through them). A history entry the reading panel owns
+     (state.seamPanel) is the panel's, never the pane's. Inert unless the page
+     has the split. */
+  // Nodes are looked up each time: a refresh in place may have replaced them.
   function split() { return document.querySelector('.list-detail-split'); }
   function pane() { return document.getElementById('detail-pane'); }
   function pbody() { var p = pane(); return p ? p.querySelector('.detail-pane-body') : null; }
@@ -310,13 +293,16 @@
     var lo = Math.max(box.top, 0) + 8, hi = Math.min(box.bottom, window.innerHeight) - r.height - 8;
     k.lp.scrollTop += r.top - Math.max(lo, Math.min(k.top, hi));
   }
+  // Only the newest read is drawn: none after the pane closed or its view was left.
+  var asked = 0;
   function load(href) {
-    return fetch(peekURL(href)).then(function (r) {
+    var mine = ++asked, view = window.SeamConsole.view();
+    return fetch(peekURL(href), { signal: view }).then(function (r) {
       if (!r.ok) throw new Error('http ' + r.status);
       return r.text();
     }).then(function (html) {
       var b = pbody(), p = pane(), s = split();
-      if (!b || !p || !s) return;
+      if (!b || !p || !s || mine !== asked) return;
       b.innerHTML = html;
       if (window.IX) window.IX.enhance(b);
       var openLink = p.querySelector('.detail-open');
@@ -327,10 +313,12 @@
       restore(keep);
       b.scrollTop = 0;
     }).catch(function () {
+      if (view.aborted || mine !== asked) return;
       if (window.SeamConsole) window.SeamConsole.flash('Could not update the detail view. The current data is unchanged.', 'error');
     });
   }
   function teardown() {
+    asked++;
     var p = pane(), s = split(), b = pbody();
     if (p) p.hidden = true;
     if (s) s.classList.remove('detail-open');
@@ -400,7 +388,7 @@
     if (panelEntry() || !split() || !pane()) return;
     var mm = location.hash.match(/^#peek=(.+)$/);
     if (mm) { var hp = decodeURIComponent(mm[1]); pushed = true; load(hp); mark(hp); }
-    else { var p = pane(); if (p && !p.hidden) teardown(); }
+    else { asked++; var p = pane(); if (p && !p.hidden) teardown(); }
   });
   // Deep-link on load: adopt the current #peek without pushing (Back leaves the
   // page rather than reopening), matching a shared/bookmarked detail URL.
@@ -473,14 +461,13 @@
   }
 })();
 (function () {
-  /* Quick-copy: document-level delegation on .copy-btn[data-copy] so it keeps
-     working after the reading panel or a detail pane swaps its content. Copies the
-     FULL value, flashes a check for ~1s, and stops propagation so copying
-     inside a table row doesn't also select the row / navigate. A task's id
-     chip (shell.js's Work rows) is asked first, and told after: an id this
-     browser already copied, with no claim on its task yet, shows that
-     instead of copying again. A button that names what it copies (the chip
-     names its task) gets its own label back after the flash. */
+  /* Quick-copy: document-level delegation on .copy-btn[data-copy], so it keeps
+     working after the reading panel or a detail pane swaps its content. Copies
+     the FULL value, flashes a check for ~1s, and stops propagation so the row
+     is not selected too. A task's id chip (shell.js's Work rows) is asked
+     first, and told after: an id this browser already copied, with no claim on
+     its task yet, shows that instead. A button that names what it copies gets
+     its own label back after the flash. */
   function flash(btn) {
     var label = btn.getAttribute('aria-label');
     if (label && label !== 'Copied') btn.seamCopyLabel = label;

@@ -13,6 +13,16 @@
   var requestSeq = 0;
   var toastTimer = null;
   var currentViewURL = new URL(location.href);
+  // view is an AbortSignal that ends as another screen, or another address of
+  // this one, is drawn. What is asked for on a view (a reader's fragment, a
+  // page's refresh, a passkey) takes it: no late answer reaches the next view.
+  var shownView = new AbortController();
+  function view() { return shownView.signal; }
+  function newView() {
+    shownView.abort();
+    shownView = new AbortController();
+    if (offered) offered.view = view(); // its notice shows on the view to come
+  }
 
   /* Held views. A server-versioned island names its version in data-live-v
      (the Knowledge sky's chart). A fetch of the page sends back the
@@ -49,49 +59,34 @@
     document.querySelectorAll('.main [data-live-v]').forEach(function (el) { el.setAttribute('data-live-v', 'lost'); });
   }
 
-  /* What the server last said. A live refresh draws the same view again, and
-     most of it is the same each time. The page's scripts, meanwhile, have
-     changed the nodes they look after: a clock's title, a chart cell's
-     tooltip, a menu's roles. Compared with the page, the server's markup
-     always differed there, so each refresh took those changes off and the
-     scripts put them back: hundreds of writes for a view that had not
-     changed.
-
-     So a live refresh compares the server's markup with what the server said
-     last time, not with the page. Each element of the page has a twin
-     (told): the same element in the server's markup as it was last applied
-     there. A live refresh then:
+  /* What the server last said. The page's scripts change the nodes they look
+     after (a clock's title, a chart cell's tooltip, a menu's roles). Server
+     markup compared with the page always differs there, and a refresh that
+     says nothing new would take those changes off for the scripts to put
+     back. So a live refresh compares the answer with the server's markup as
+     it was last applied: each element of the page has a twin in it (told).
+     A live refresh then:
 
        - leaves an element and everything under it as the page has it, when
-         the answer's element equals its twin (isEqualNode: the server says
-         what it said last time);
+         the answer's element equals its twin (isEqualNode);
        - leaves an element's attributes as the page has them, when the
-         answer's attributes equal the twin's, and goes on into its children;
-       - writes what changed, as before, everywhere else.
+         answer's equal the twin's, and goes on into its children;
+       - writes what changed everywhere else.
 
      Only a live refresh (source 'live') skips on the twins. A load the owner
-     started, a query or a posted form, is drawn as the server says, whole,
-     as before: a form just sent comes back empty. Every patch records them.
+     started, a query or a posted form, is drawn whole: a form just sent
+     comes back empty. Every patch records them.
 
-     The twins live in one tree: the last answer. An element the morph
+     The twins live in one tree, the last answer. An element the morph
      applies takes the answer's element as its twin; one it skips keeps its
-     twin, which is moved into the answer in the equal element's place, so
-     the answer before it holds nothing and goes. The page as it arrives is
-     the first thing the server said: remember() twins it with a copy of
-     itself when this script loads, before the scripts that load after it
-     have changed anything. An element with no twin (one a script changed or
-     made before this script ran) is morphed as before, once, and has one
-     from then on.
-
-     An answer drawn against a held view (the markers above) is the server's
-     markup like any other: a stub that equals the stub before it says the
-     same thing. When an answer turns out not to apply (StaleView), every
-     twin is forgotten with the held views, and the whole answer that follows
-     is morphed as before.
+     twin, moved into the answer in the equal element's place, so the answer
+     before it goes. remember() twins the page as it arrives with a copy of
+     itself, before the scripts that load later change it. An element with no
+     twin is morphed once, and has one from then on. When an answer turns out
+     not to apply (StaleView), every twin is forgotten with the held views.
 
      A live refresh that changed nothing says nothing: patchPage sends
-     seam:content-updated only when the morph wrote something, so the page's
-     scripts do not enhance again a page that is as they left it. */
+     seam:content-updated only when the morph wrote something. */
   var told = new WeakMap();   // an element of the page -> its twin in the server's last markup
   var tracking = false;       // patchPage is applying an answer: the twins follow it
   var lean = false;           // that answer is a live refresh: equal twins are skipped
@@ -132,17 +127,15 @@
     return true;
   }
 
-  /* The build. The daemon names its build -- one digest over its static
-     files (static.go) -- in each page's head (meta seamless-build), on each
-     page and patch it draws (the X-Seam-Build header), and at the start of
-     each live stream (sse.go, which layout.html hands here). An answer from
-     another build is applied as usual, but this document keeps the stylesheet
-     and scripts it loaded first, which may not match the markup the new build
-     draws. So the page reveals its build notice, once, and announces the new
+  /* The build. The daemon names its build, one digest over its static files
+     (static.go), in each page's head (meta seamless-build), on each page and
+     patch (the X-Seam-Build header), and at the start of each live stream
+     (sse.go). An answer from another build is applied as usual, but this
+     document keeps the stylesheet and scripts it loaded, which may not match
+     the new markup. So the page reveals its build notice and announces the
      build (seam:build-changed), once per build: layout.html reloads the page
-     at the first moment nothing is in progress, and the notice's Reload, a
-     plain link, is there until then. Nothing here reloads, navigates, or
-     swaps a script. */
+     at the first moment nothing is in progress. Nothing here reloads,
+     navigates, or swaps a script. */
   var BUILD_HEADER = 'X-Seam-Build';
   function buildOf(doc) {
     var meta = doc.querySelector('meta[name="seamless-build"]');
@@ -404,16 +397,12 @@
   }
 
   // syncNav keeps the sidebar in step with the fetched document. Each link's
-  // badge and the active marker are patched in place, because that is what
-  // preserves the count bump. A queue's badge is drawn only while something
-  // waits (screens.go), so a link gains or loses its badge with the link set
-  // unchanged: syncCount adds, updates or removes it. The nav's own attributes
-  // follow too -- data-waiting lights the phone bar's menu button. A changed
-  // link set is a structural change the in-place patch cannot express -- the
-  // two node lists no longer line up index by index -- so the whole nav is
-  // morphed instead. Without that branch, switching an optional feature off
-  // in Settings would leave the sidebar offering its screens until the next
-  // full page load, and switching one on would hide them just as long.
+  // badge and the active marker are patched in place, which preserves the
+  // count bump; a link gains or loses its badge with the link set unchanged
+  // (syncCount). The nav's own attributes follow too: data-waiting lights the
+  // phone bar's menu button. Where the link set itself changed (an optional
+  // feature switched in Settings), the two node lists no longer line up, and
+  // the whole nav is morphed.
   function syncNav(currentNav, freshNav) {
     if (navShape(currentNav) !== navShape(freshNav)) {
       morphNode(currentNav, freshNav);
@@ -460,13 +449,11 @@
   }
 
   // syncBadges applies the sidebar's badges as the event stream carries them
-  // (sse.go's counts frame; layout.html hands it here), so a page that does
-  // not draw itself again for an event still shows the right counts. The
-  // frame holds the sidebar links that can carry a badge, each as the
-  // server draws it, and whether the nav is marked waiting. This applies
-  // them and decides nothing: a link's badge, or its absence, is taken as it
-  // is drawn (syncCount), whatever its kind. A place's row comes before its
-  // screens' and is the one the frame means where both lead to one address.
+  // (sse.go's counts frame; layout.html hands it here): the links that can
+  // carry a badge, each as the server draws it, and whether the nav is marked
+  // waiting. A place's row comes before its screens' and is the one the frame
+  // means where both lead to one address.
+  var counted = null; // the last frame, and when it came
   function syncBadges(frame) {
     var nav = document.querySelector('nav.nav');
     if (!nav || !frame || typeof frame.links !== 'string') return;
@@ -476,6 +463,7 @@
       var row = nav.querySelector('a[href="' + fresh.getAttribute('href') + '"]');
       if (row) syncCount(row, fresh);
     });
+    counted = { at: Date.now(), frame: frame };
     if (nav.hasAttribute('data-waiting') !== !!frame.waiting) nav.toggleAttribute('data-waiting', !!frame.waiting);
     sayWaiting();
     stripAnimations();
@@ -551,18 +539,15 @@
   window.addEventListener('pageshow', function (event) { left = false; if (event.persisted) listen(); });
 
   /* The live watch: what layout.html's live script asks about the stream it
-     holds (it keeps the stream, the counters and the refresh; the frames are
-     read here, so a page carries a few lines for it).
+     holds.
 
      The groups of event that change nothing on the view shown are named on
-     its main element (data-live-quiet, screen_events.go). Every patch answer
-     carries that element and the morph syncs it, so the list is always the
-     one drawn with the view: after an in-place load it is the new view's.
-     It counts only while the address is the one that view was drawn for
-     (currentViewURL) and the view is whole: with a load in flight after
-     Back, after the library reader has moved the address by itself, or
-     after a morph that stopped part way, every event changes the page, as
-     before. watch() returns:
+     its main element (data-live-quiet, screen_events.go), which every patch
+     answer carries. The list counts only while the address is the one that
+     view was drawn for (currentViewURL) and the view is whole: with a load
+     in flight after Back, after the library reader has moved the address, or
+     after a morph that stopped part way, every event changes the page.
+     watch() returns:
 
        shows(row)         whether the event on that stream row changes the
                           view shown. A row with no group does.
@@ -576,13 +561,11 @@
                           frame has nothing to tell it.
 
      Whether a document was drawn before an event is worked out without
-     comparing two clocks. The recent frame gives the server's time now and
-     the time of each group's newest event; this browser knows how long ago
-     the document was asked for (drawnAgo); the difference is counted on the
-     server's clock. A document the browser prefetched was asked for when its
-     link was first hovered, which the page before it noted (noteLink); its
-     own timing says nothing of that. A document whose age cannot be told (a
-     prefetch nobody noted, a cached copy) counts as late. */
+     comparing two clocks: the recent frame gives the server's time now and
+     the time of each group's newest event, and this browser knows how long
+     ago the document was asked for (drawnAgo). A prefetched document was
+     asked for when its link was first hovered, which the page before it
+     noted (noteLink). A document whose age cannot be told counts as late. */
   var PREFETCH_LIFE = 5 * 60 * 1000; // how long a browser may keep a prefetched page
   var HOVERED = 'seamless-hovered';
   var noted = {};
@@ -805,7 +788,9 @@
      carries Undo as its action. Undo posts the named fields to the named
      route through load() and ends as every in-place POST does, with
      seam:submitted (no form); its own answer offers none. An error, or a
-     landing that says nothing, drops the offer.
+     landing that says nothing, drops the offer. Pressed once the view it was
+     offered on is gone, Undo moves nobody: the screen shown is drawn again
+     with its notice.
 
      The toast never sits on a reader's decision bar (button[data-reader-key],
      the Gardener's Apply and Dismiss): it rises above the nearest box around
@@ -826,11 +811,12 @@
     var undo;
     try { undo = new URL(raw, location.href); } catch (e) { return; }
     if (undo.origin !== location.origin || undo.pathname.indexOf('/console/') !== 0) return;
-    offered = {
+    var offer = offered = {
       label: 'Undo',
+      view: view(),
       run: function () {
-        var outcome = {};
-        load(undo.pathname, { method: 'POST', body: new URLSearchParams(undo.search), history: 'replace', source: 'mutation', undoing: true, outcome: outcome })
+        var outcome = {}, away = offer.view.aborted;
+        load(undo.pathname, { method: 'POST', body: new URLSearchParams(undo.search), history: away ? 'none' : 'replace', source: away ? 'live' : 'mutation', undoing: true, away: away, outcome: outcome })
           .then(function (landed) {
             if (landed === null) return;
             document.dispatchEvent(new CustomEvent('seam:submitted', {
@@ -988,6 +974,7 @@
     setBusy(true);
 
     var headers = { Accept: 'text/html', 'X-Seam-Partial': '1' };
+    if (sound) headers['X-Seam-Swap'] = '1'; // the answer names its scripts
     // A mutation is answered whole: a stale answer is retried, and a POST
     // must never be sent twice.
     if (!mutation) heldViews(headers);
@@ -1004,7 +991,9 @@
     // posted is where a mutation's answer sent us: it was made, or refused in
     // ?error='s words, whatever becomes of the GET after it.
     var posted = options.posted || null;
+    var next = null; // the scripts of a landing on another page: its view begins anew
     var signal = controller ? controller.signal : undefined;
+    if (mutation) warmed = null;
     return fetch(target.href, {
       method: method,
       body: method === 'GET' || method === 'HEAD' ? undefined : options.body,
@@ -1019,12 +1008,14 @@
       landing = new URL(named, target.href);
       if (!landing.hash) landing.hash = target.hash;
       if (landing.origin !== location.origin) throw new Error('redirect away from the console');
+      if (options.away) {
+        var said = landing.searchParams;
+        landing = new URL(location.href);
+        ['notice', 'error'].forEach(function (key) { if (said.get(key)) landing.searchParams.set(key, said.get(key)); });
+      }
       posted = landing;
-      return fetch(landing.href, {
-        credentials: 'same-origin',
-        headers: { Accept: 'text/html', 'X-Seam-Partial': '1' },
-        signal: signal
-      });
+      delete headers['X-Seam-Follow'];
+      return fetch(landing.href, { credentials: 'same-origin', headers: headers, signal: signal });
     }).then(function (response) {
       var finalURL = new URL(response.url || landing.href, location.href);
       // response.url never carries the fragment: keep landing's. A redirect
@@ -1043,14 +1034,14 @@
       var build = response.headers.get(BUILD_HEADER);
       return response.text().then(function (html) {
         var doc = new DOMParser().parseFromString(html, 'text/html');
-        return (seq === requestSeq && doc.querySelector('.sidebar') ? adoptStyles(doc) : Promise.resolve()).then(function () { return doc; });
+        if (seq !== requestSeq) return doc;
+        if (!doc.querySelector('.sidebar')) throw new Error('invalid console document');
+        var names = viewScripts(doc), page = sound && pageOf(doc);
+        if (page && (page !== viewPage || names.join() !== viewNames.join()) && names.every(function (name) { return lifeScripts[name]; })) next = names;
+        return Promise.all([adoptStyles(doc), next && adoptScripts(doc)]).then(function () { return doc; });
       }).then(function (doc) {
-        if (seq !== requestSeq) return false;
-        if (!doc.querySelector('.sidebar') || !patchPage(doc, options.source || 'query', build)) {
-          throw new Error('invalid console document');
-        }
-        var nextURL = canonicalURL(doc, finalURL.href);
-        var canonical = new URL(nextURL, location.href);
+        if (seq !== requestSeq) { next = null; return false; }
+        var canonical = new URL(canonicalURL(doc, finalURL.href), location.href);
         if (!canonical.hash) canonical.hash = finalURL.hash;
         // A flash is one-shot: shell.js has just shown it from the page drawn
         // (and stripped it from the entry the page was on), so the address
@@ -1059,17 +1050,21 @@
         ['notice', 'error'].forEach(function (key) {
           if (canonical.searchParams.has(key)) canonical.searchParams.delete(key);
         });
-        nextURL = canonical.href;
+        if (next) { endView(); document.querySelector('.main').replaceChildren(); } // drawn from new nodes, as a swap is
+        else if (canonical.pathname + canonical.search !== currentViewURL.pathname + currentViewURL.search) newView();
+        if (!patchPage(doc, options.source || 'query', build)) throw new Error('invalid console document');
+        var nextURL = canonical.href;
         if (options.history !== 'none') {
-          var state = { seamView: 'query' };
+          var state = { seamView: 'query', seamKey: newKey() };
           if (options.history === 'replace') history.replaceState(state, '', nextURL);
-          else history.pushState(state, '', nextURL);
+          else { stay(); history.pushState(state, '', nextURL); }
+          atKey = state.seamKey;
         }
         currentViewURL = new URL(nextURL, location.href);
         // Land on the #anchor, as a page load would. A mutation always lands;
         // a GET of the view already shown (drawing it again in place) keeps
         // the owner's scroll, as a reload would.
-        if (currentViewURL.hash && (mutation || currentViewURL.href !== shown)) {
+        if (currentViewURL.hash && !options.away && (mutation || currentViewURL.href !== shown)) {
           try {
             var anchor = document.getElementById(decodeURIComponent(currentViewURL.hash.slice(1)));
             if (anchor) anchor.scrollIntoView({ block: 'start' });
@@ -1078,6 +1073,7 @@
         return true;
       });
     }).catch(function (error) {
+      next = null;
       if (error && error.name === 'AbortError') return false;
       if (stale(error) && !mutation && !options.whole) {
         // patchPage has forgotten the held views, so this fetch is answered
@@ -1090,13 +1086,13 @@
       }
       document.dispatchEvent(new CustomEvent('seam:content-error', { detail: { error: error } }));
       if (posted) {
-        var undo = offered;
+        var undo = offered, here = view();
         outcome.undrawn = true;
         outcome.error = posted.searchParams.get('error') || '';
         flash((outcome.error || posted.searchParams.get('notice') || 'Saved.') + ' This page could not be refreshed.', outcome.error ? 'error' : 'ok', {
           label: 'Reload', run: function () {
             offered = undo;
-            load(posted.href, { history: options.history, source: 'mutation', posted: posted });
+            load(here.aborted ? location.href : posted.href, { history: options.history, source: 'mutation', posted: posted });
           }
         });
         return true;
@@ -1105,9 +1101,11 @@
       flash('Could not update this view. The current data is unchanged.', 'error');
       return false;
     }).finally(function () {
-      if (seq !== requestSeq) return;
-      inflight = null;
-      setBusy(false);
+      if (seq === requestSeq) {
+        inflight = null;
+        setBusy(false);
+      }
+      if (next) beginView(next);
     });
   }
 
@@ -1203,17 +1201,16 @@
      opted-in screen to another loads no new document: the next view is
      fetched as a patch and put in the place of this one, and the stylesheet,
      the shell's scripts, the sidebar and the event stream stay. Every
-     address is still a whole server-rendered page for a direct visit, a
-     reload, a new tab, a modified click and a browser without script.
+     address is still a whole page for a direct visit, a reload, a new tab, a
+     modified click and a browser without script.
 
      The server says which screens are in (swap.go): the head lists the
      addresses a link may be swapped to and the script files that have a
      life (meta seamless-swap), and a page that is in names itself (meta
-     seamless-page; a patch carries it). A swap starts only from such a
-     page's view, in a document whose own page scripts all have a life, and
-     lands only on an answer that is one. Anything else (an error page, the
-     sign-in, a locked project's page, another build's page, a script with
-     no life, any failure) is a plain navigation, once.
+     seamless-page). A swap starts only from such a page's view, in a
+     document whose own page scripts all have a life, and lands only on an
+     answer that is one. Anything else (an error page, the sign-in, another
+     build's page, any failure) is a plain navigation, once.
 
      A page script has a life. SeamConsole.page(file, init) registers it;
      init(main, life) runs as the file loads on a whole-page load and after
@@ -1231,12 +1228,14 @@
        life.set(name, value)                a window name; returns the
                                             function that puts it back
        life.live()                          false once the view was left
+       life.view()                          the view's AbortSignal (above)
 
      and the function init returns is called first. A swapped view is drawn
      from new nodes (replaceView): nothing left on a node outlives it. */
   var pages = {};     // a page script's file name -> its inits
   var running = [];   // the lives of the view shown, in the order they began
-  var adopting = {};  // files a swap is loading: they register now and begin with their view
+  var viewNames = []; // their files
+  var adopting = {};  // files being loaded: they register now and begin with their view
   var swapMeta = document.querySelector('meta[name="seamless-swap"]');
   var swapPaths = swapMeta ? (swapMeta.getAttribute('content') || '').split(' ') : [];
   var lifeScripts = {};
@@ -1302,7 +1301,8 @@
         undo.push(back);
         return back; // for a name held only for a while (a ceremony's flag)
       },
-      live: function () { return live; }
+      live: function () { return live; },
+      view: view
     };
     return {
       api: api,
@@ -1334,9 +1334,13 @@
   function endView() {
     var lives = running;
     running = [];
+    viewNames = [];
+    newView();
     for (var i = lives.length - 1; i >= 0; i--) lives[i].end();
   }
   function beginView(names) {
+    viewNames = names;
+    viewPage = shownPage;
     names.forEach(function (name) { (pages[name] || []).forEach(begin); });
   }
 
@@ -1352,10 +1356,10 @@
     document.querySelectorAll('script[src]').forEach(function (el) { held[scriptName(el)] = true; });
     doc.querySelectorAll('body > script[src]').forEach(function (el) {
       var name = scriptName(el);
+      if (adopting[name]) { waits.push(adopting[name]); return; } // an earlier press asked for it
       if (held[name]) return;
       held[name] = true;
-      adopting[name] = true;
-      waits.push(new Promise(function (done, failed) {
+      waits.push(adopting[name] = new Promise(function (done, failed) {
         var code = document.createElement('script');
         code.async = false; // in the order they are linked
         code.onload = function () {
@@ -1378,8 +1382,8 @@
   var shownPage = viewPage;         // the page of the last answer drawn, by any path
   var sound = false; // this document's own page scripts all have a life: known once it is read whole
   // A swap starts only from a view whose scripts are the ones that run.
-  // After an in-place load that landed on another page (a posted form's
-  // redirect: its markup, none of its scripts) the next link loads whole.
+  // After an in-place load that landed on a page that is not in (its markup,
+  // none of its scripts) the next link loads whole.
   function canSwap() {
     var main = document.querySelector('.main');
     return sound && !!viewPage && !torn && !!main && shownPage === viewPage && !!window.AbortController;
@@ -1387,7 +1391,7 @@
   function sounded() {
     var own = viewScripts(document);
     var shell = own.indexOf('page-layout.js');
-    own = own.slice(shell + 1).filter(function (name) { return name !== 'browserkey.js'; });
+    viewNames = own = own.slice(shell + 1).filter(function (name) { return name !== 'browserkey.js'; });
     sound = shell >= 0 && own.every(function (name) { return lifeScripts[name]; }) && !document.querySelector('.main script[src]');
     markChrome();
   }
@@ -1414,7 +1418,8 @@
      that will be swapped is taken out of those rules (data-no-prefetch) and
      its patch is asked for here, after a short rest of the pointer on it
      or as it is pressed, so the press costs one request and the server
-     draws the view once. A patch is used once, while it is fresh. */
+     draws the view once. A patch is used once, while it is fresh, and never
+     after a decision was posted (load). */
   var HOVER_MS = 100;
   var WARM_MS = 10000;
   var warmed = null;
@@ -1513,6 +1518,13 @@
       places[state.seamKey] = at;
     } catch (e) {}
   }
+  // stay: the next entry is of this same view, so the scroll is the browser's
+  // to restore again, in this entry and in the next, which takes its mode.
+  function stay() {
+    if (history.scrollRestoration !== 'manual') return;
+    leave(place());
+    history.scrollRestoration = 'auto';
+  }
   // arrive puts the owner where a navigation would: at the entry's kept
   // place (Back, Forward), else the #anchor, else the top; the focus on
   // the row that had it, else on what the page asks for, else on the
@@ -1591,7 +1603,9 @@
         if (!back) leave(place());
         endView();
         if (!back) {
-          history.pushState({ seamView: 'swap', seamKey: newKey() }, '', finalURL.href);
+          // The address already shown takes no second entry, as in a browser.
+          var again = finalURL.pathname + finalURL.search === location.pathname + location.search;
+          history[again ? 'replaceState' : 'pushState']({ seamView: 'swap', seamKey: newKey() }, '', finalURL.href);
           history.scrollRestoration = 'manual';
           pushed = true;
         }
@@ -1599,7 +1613,8 @@
         currentViewURL = new URL(location.href);
         lastIn = '';
         if (!patchPage(doc, 'swap', got.build)) throw new Error('invalid console document');
-        viewPage = pageOf(doc);
+        // A badge frame younger than the patch says what the patch could not.
+        if (counted && counted.at > got.at) syncBadges(counted.frame);
         swapped = true;
         arrive(options.at, currentViewURL.hash);
         beginView(names);
@@ -1662,7 +1677,7 @@
     if (!anchor || anchor.target || anchor.hasAttribute('download') || anchor.hasAttribute('data-no-swap') || !anchor.getAttribute('href')) return;
     var target;
     try { target = new URL(anchor.href, location.href); } catch (e) { return; }
-    if (target.pathname === location.pathname && target.search === location.search && target.hash) return;
+    if (target.pathname === location.pathname && target.search === location.search && target.hash) { stay(); return; }
     if (!swappable(target)) return;
     event.preventDefault();
     swapTo(target, { history: 'push' });
@@ -1718,6 +1733,7 @@
     syncBadges: syncBadges,
     tell: tell,
     title: tabTitle,
+    view: view,
     waiting: waitingNow,
     watch: watch
   };
