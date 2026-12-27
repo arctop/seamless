@@ -400,7 +400,9 @@ for (const l of log.split('\n')) {
     const half = (ROUNDS / 2) * A_ROUND.detached;
     const leaked = (k) => {
       if (k === 'detached') return mid[k] - first[k] >= half && last[k] - mid[k] >= half;
-      return frames && WITH_THE_VIEW.includes(k) ? last[k] - first[k] >= ROUNDS : last[k] !== first[k];
+      // A timer the first view still had pending may have run out by the last
+      // reading: less of what goes with the view is no leak.
+      return WITH_THE_VIEW.includes(k) ? last[k] - first[k] >= (frames ? ROUNDS : 1) : last[k] !== first[k];
     };
     const moved = HELD.filter(leaked).map((k) => `${k} ${first[k]} -> ${mid[k]} -> ${last[k]}`);
     const drift = HELD.filter((k) => last[k] !== first[k] && !leaked(k)).map((k) => `${k} ${first[k]} -> ${last[k]}`);

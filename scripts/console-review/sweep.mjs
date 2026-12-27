@@ -77,7 +77,7 @@ export async function resolve(pages, state) {
     }
     let value = '';
     if (page.find.list) {
-      value = firstItem(page.find.list, await get(inst, page.find.list));
+      value = firstItem(page.url, await get(inst, page.find.list));
       if (!value) throw new Error(`page ${page.name}: ${inst.base}${page.find.list} links to no item`);
     } else {
       if (!inst.seedLog) throw new Error(`page ${page.name}: instance ${page.on} has no seed summary`);
