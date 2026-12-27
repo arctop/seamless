@@ -53,6 +53,7 @@ func commands() []cmd {
 
 		readyCmd,
 		taskListCmd,
+		taskShowCmd,
 		taskAddCmd,
 		taskDoneCmd,
 		taskStartCmd,

@@ -140,14 +140,15 @@ func (a arity) name(i int) string {
 }
 
 // render returns the positional half of a usage synopsis: "<id>" for a required
-// argument, "[<id>]" for an optional one, "<word>..." for an unbounded tail.
+// argument, "[<id>]" for an optional one, "<word>..." for an unbounded tail. A
+// tail that may be empty beside a required argument is "<id> [<text>...]".
 func (a arity) render() string {
 	if a.max == 0 {
 		return "" // noArgs; a negative max is unbounded, not empty
 	}
 	n := a.max
 	if a.max < 0 {
-		n = max(a.min, 1) // unbounded: the last slot carries the "..."
+		n = max(a.min, len(a.names), 1) // unbounded: the last slot carries the "..."
 	}
 	parts := make([]string, 0, n)
 	for i := range n {
