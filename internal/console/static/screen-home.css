@@ -100,6 +100,7 @@
 .home-where a { color: var(--muted); }
 .home-where a:hover { color: var(--brand); }
 .home-asked { color: var(--faint); }
+.home-what, .home-does { font-weight: 600; }
 .home-top .reader-title { font-size: var(--text-2xl); line-height: 1.14; }
 .home-top .is-long .reader-title, .home-top .is-longer .reader-title { font-size: var(--text-xl); line-height: 1.25; }
 .home-head.has-ask .reader-title { color: var(--ink-2); font-family: var(--font-sans); font-size: var(--text-md); font-weight: 600; font-variation-settings: normal; letter-spacing: 0; line-height: 1.4; }
@@ -112,7 +113,8 @@
 
 /* What a held write says, under its ask; its file and fields behind a fold. */
 .home-lead { max-width: 72ch; margin: 0 0 18px; color: var(--ink-2); font-size: var(--text-md); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
-.home-land { margin: 0 0 12px; }
+.home-does { margin: 0 0 14px; font-size: var(--text-sm); overflow-wrap: anywhere; }
+.home-land { margin: 0 0 8px; }
 .home-land > summary { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 0 -4px; padding: 3px 8px 3px 4px; border-radius: var(--radius-xs); color: var(--muted); font-size: var(--text-sm); cursor: pointer; list-style: none; }
 .home-land > summary::-webkit-details-marker { display: none; }
 .home-land > summary:hover { color: var(--ink); }
@@ -125,10 +127,7 @@
    three, a long text in a box of its own that scrolls. */
 .home-top .home-facts { margin-bottom: 14px; }
 .home-top .home-list .home-facts { margin: 0; }
-.home-top .home-words pre, .home-top .home-diff pre { max-height: 190px; }
-.home-top .home-land > summary { margin-bottom: 0; }
-.home-top .home-land[open] > summary { margin-bottom: 12px; }
-.home-top .home-land { margin: 0 0 8px; }
+.home-top .home-words pre, .home-top .home-diff pre { max-height: 260px; }
 .home-fold { margin-top: 2px; color: var(--muted); font-size: var(--text-sm); }
 .home-fold summary { width: fit-content; padding-left: 18px; border-radius: var(--radius-xs); color: var(--brand); cursor: pointer; list-style: none; }
 .home-fold summary::-webkit-details-marker { display: none; }

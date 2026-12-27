@@ -522,7 +522,7 @@ func TestHomeDeck_AHeldWriteLeadsWithWhatItSays(t *testing.T) {
 		{"---\ndescription: never closed", "", "---\ndescription: never closed"},
 		{"", "", ""},
 	} {
-		says, rest := homeHeldLead(tc.text)
+		says, _, rest := homeHeldLead(tc.text, nil)
 		require.Equal(t, []string{tc.says, tc.body}, []string{says, rest}, "%q", tc.text)
 	}
 }

@@ -405,7 +405,7 @@ func homeDeckOf(q homeRead, deck []homeRanked, alive []string, pick string, coun
 	for i, c := range rest[:few(homePeeksShown, len(rest))] {
 		k := homeKinds[c.item.Kind]
 		peek := homePeek{ID: c.item.ID, Dom: "hd-" + strings.TrimPrefix(homeDom(c.item.ID), "hq-"), N: i + 2,
-			Href: homeDeckHref(alive, c.item.ID), Icon: k.Icon, Label: k.Label, Title: homeTitle(c.item),
+			Href: homeDeckHref(alive, c.item.ID), Icon: k.Icon, Label: homeLabel(c.item), Title: homeTitle(c.item),
 			Where: homeWhere(c.item), Since: c.item.Since}
 		if whys := homeWhys(c.item, c.rank, q.now); len(whys) > 0 {
 			peek.Why = whys[0]
@@ -512,12 +512,16 @@ const (
 	// homeQuestionLabel heads a question in the asker's own words.
 	homeQuestionLabel = "The agent asks"
 	homeGateWho       = "Waits on"
-	homeHeldText      = "The write, as it would land"
-	homeHeldFold      = "As it would land"
-	// homeSaysMax bounds what a held write says of itself, and homeLeadMax
-	// the text the card shows under it: a few lines, cut between two words.
-	homeSaysMax = 600
+	homeHeldFold      = "The file, and how it was written"
+	// homeReleasing heads what a release does, where the write has no words
+	// of its own.
+	homeReleasing = "What releasing does"
+	// homeLeadMax is the longest text the card sets as a paragraph. A longer
+	// one is shown whole too, in a box that scrolls.
 	homeLeadMax = 320
+	// homeBoxHolds and homeBoxLines are about what that box shows at once.
+	homeBoxHolds = 800
+	homeBoxLines = 13
 )
 
 // homePeekAsk is what a card named under the open one asks, for the kinds
@@ -548,13 +552,22 @@ func homePeekAsk(it needs.Item) (ask, label, fit string) {
 // homeDeckAsk gives the open card its ask where the item has no question of
 // its own, so the first thing under the title is what is asked or the one
 // sentence that decides it, never a table of fields: a gate's what must
-// happen; a held write's description, with its body under it and the raw
-// file and its fields behind one fold; and for the other kinds the console's
-// own sentence of what the decision does. The queue's pane keeps every fact
-// in the open.
+// happen; a held write's description, or what releasing it does; and for the
+// other kinds the console's own sentence of what the decision does. The
+// queue's pane keeps every fact in the open.
 func homeDeckAsk(p *homePane, it needs.Item) {
 	for i := range p.Lists {
-		p.Lists[i].Deck = true
+		// A long list folds, but never one that says what an approval lets
+		// through.
+		p.Lists[i].Deck = !homeShownWhole[it.Kind]
+		if p.Lists[i].Diff {
+			p.Lists[i].Label = homeScrolls(p.Lists[i].Label, strings.Join(p.Lists[i].Items, "\n"))
+		}
+	}
+	for i := range p.Words {
+		if p.Words[i].Block {
+			p.Words[i].Label = homeScrolls(p.Words[i].Label, p.Words[i].Text)
+		}
 	}
 	if it.Kind == needs.Gates {
 		// Every card waits on the owner: the card says who only when it is
@@ -575,29 +588,7 @@ func homeDeckAsk(p *homePane, it needs.Item) {
 			}
 		}
 	case needs.Held:
-		p.Fold = homeHeldFold
-		for i := range p.Lists {
-			p.Lists[i].Out = !p.Lists[i].Diff // why it is held stays in the open
-		}
-		for _, w := range p.Words {
-			if w.Label != homeHeldText {
-				continue
-			}
-			says, body := homeHeldLead(w.Text)
-			if says == "" {
-				says, body = body, ""
-			}
-			if says == "" {
-				return
-			}
-			says, cut := homeCutWords(says, homeSaysMax)
-			p.Question = &homeWords{Label: "The write says", Text: says, Cut: cut, Altered: w.Altered}
-			if body != "" {
-				body, long := homeCutWords(body, homeLeadMax)
-				p.Lead = &homeWords{Text: body, Cut: long || w.Cut}
-			}
-			return
-		}
+		homeHeldCard(p, map[string]string{"name": p.Row.Title, "kind": it.Value("memory_kind"), "project": it.Project})
 	case needs.Locks:
 		ask("What approving does", "An agent declared this lock. Approved, it becomes an active lock, which agents may then hold.")
 	case needs.Plans:
@@ -626,6 +617,64 @@ func homeDeckAsk(p *homePane, it needs.Item) {
 	}
 }
 
+// homeShownWhole is the kinds whose affirming decision lets something
+// through that somebody else wrote. The card shows all of it above the
+// button, or the button leads to the page that does (homeDecision.readFirst):
+// nothing is approved that the card cut or folded away.
+var homeShownWhole = map[string]bool{needs.Held: true, needs.Locks: true, needs.Plans: true, needs.Proposed: true}
+
+// homeHeldCard lays a held write out on the open card. In the open is
+// everything a release lets through: what it does, why it is held, and the
+// write itself, as its description, the rest of its header and its text; an
+// update's changes against the file stand in for those. Behind the fold is
+// the same file again, in its raw form, with the fields of the call that
+// wrote it. said is the header's values the card already says elsewhere.
+func homeHeldCard(p *homePane, said map[string]string) {
+	p.Fold = homeHeldFold
+	p.Rest = homeFolded{Facts: p.Facts, Words: p.Words}
+	p.Facts, p.Words = nil, nil
+	releasing := func() { p.Question, p.Does = &homeWords{Label: homeReleasing, Text: p.Does}, "" }
+	if len(p.Rest.Words) == 0 {
+		releasing() // a delete, or a proposal's apply
+		p.Fold = homeFoldMore
+		return
+	}
+	w := p.Rest.Words[0]
+	if w.Cut {
+		// Only part of it is here, and the button leads to the page.
+		p.Words, p.Rest.Words = p.Rest.Words, nil
+	}
+	changes := slices.ContainsFunc(p.Lists, func(l homeList) bool { return l.Diff })
+	says, header, body := homeHeldLead(w.Text, said)
+	switch {
+	case says == "" && len(body) <= homeAskMax:
+		says, body = body, ""
+	case len(says) > homeAskMax:
+		// Too long to be the ask: the file is in the open as it is.
+		says, header, body = "", "", ""
+		if !changes && !w.Cut {
+			p.Words, p.Rest.Words = p.Rest.Words, nil
+		}
+	}
+	if says == "" {
+		releasing()
+	} else {
+		p.Question = &homeWords{Label: "The write says", Text: says, Altered: w.Altered}
+	}
+	if changes || w.Cut {
+		return
+	}
+	if header != "" {
+		p.Words = append(p.Words, homeWords{Label: "Also in its header", Text: header, Block: true})
+	}
+	switch {
+	case len(body) > homeLeadMax:
+		p.Words = append(p.Words, homeWords{Label: homeScrolls("Its text", body), Text: body, Block: true})
+	case body != "":
+		p.Lead = &homeWords{Text: body}
+	}
+}
+
 // homeCutWords cuts text to at most limit bytes, between two words where it
 // can, and reports whether it cut. What is left ends in an ellipsis, so a
 // cut is never read as the end.
@@ -649,34 +698,24 @@ var homeDeckFirst = map[string][]string{
 }
 
 // homeDeckFold keeps the open card to what decides it. Under the ask it
-// shows one block, whole: a held write's own text and why it is held, else
-// the first few facts, else the first list, else the first text. Whatever
-// else the item has stands behind one fold (homePane.Rest), a press away and
-// never cut: the card stays a size the decision under it can be reached at,
-// and nothing on it is shown in part. A proposed task leads with its text,
-// which is what is approved.
+// shows one block, whole: the first few facts, else the first list, else the
+// first text. Whatever else the item has stands behind one fold
+// (homePane.Rest), a press away and never cut: the card stays a size the
+// decision under it can be reached at. What an approval lets through is never
+// behind it (homeShownWhole): a lock's declaration and a proposed task are in
+// the open whole, and a plan's fold is open from the start.
 func homeDeckFold(p *homePane, it needs.Item) {
-	if p.Fold != "" {
-		// A held write: its fields and the file as it would land are the fold's.
-		var out, rest []homeList
-		for _, l := range p.Lists {
-			if l.Out {
-				out = append(out, l)
-			} else {
-				rest = append(rest, l)
-			}
-		}
-		p.Rest = homeFolded{Facts: p.Facts, Reported: p.Reported, Lists: rest, Words: p.Words}
-		p.Facts, p.Reported, p.Lists, p.Words = nil, nil, out, nil
+	if it.Kind == needs.Held { // homeHeldCard
 		if !p.Rest.Any() {
 			p.Fold = ""
 		}
 		return
 	}
+	if it.Kind == needs.Locks || it.Kind == needs.Proposed {
+		return // short, and all of it is what an approval lets through
+	}
+	p.FoldOpen = homeShownWhole[it.Kind]
 	switch {
-	case it.Kind == needs.Proposed && len(p.Words) > 0:
-		p.Rest = homeFolded{Facts: p.Facts, Reported: p.Reported, Lists: p.Lists, Words: p.Words[1:]}
-		p.Facts, p.Reported, p.Lists, p.Words = nil, nil, nil, p.Words[:1]
 	case len(p.Facts) > 0:
 		first, rest := homeFactsFirst(p.Facts, homeDeckFirst[it.Kind])
 		p.Rest = homeFolded{Facts: rest, Reported: p.Reported, Lists: p.Lists, Words: p.Words}
@@ -722,36 +761,72 @@ func homeFactsFirst(facts []homeFact, lead []string) (first, rest []homeFact) {
 	return first, rest
 }
 
-// homeHeldLead cuts what a held write says out of the file as it would
-// land: the value of its description line, and the text under the
-// frontmatter. The frontmatter is the lines between a first line "---" and
-// the next such line (the Held screen's rule, heldLeadOf); a text without
-// one is body throughout. The raw file stays on the card, behind its fold.
-func homeHeldLead(text string) (says, body string) {
+// homeHeldLead parts the file a held write would land: the value of its
+// description line, the header lines the card says nowhere else, and the text
+// under the header. The header is the lines between a first line "---" and
+// the next such line (the Held screen's rule, heldLeadOf); a text without one
+// is body throughout. A line is left out of header only when the card loses
+// nothing by it: it is empty, a stamp the server writes, or a value the card
+// says already (said). Every other line, and any second line of one name, is
+// in header, so nothing in the file goes unshown.
+func homeHeldLead(text string, said map[string]string) (says, header, body string) {
 	lines := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
 	at := 0
-	if len(lines) > 0 && lines[0] == "---" {
-		for i := 1; i < len(lines); i++ {
-			if lines[i] == "---" {
-				at = i + 1
-				break
-			}
-		}
-		for _, l := range lines[1:max(at-1, 1)] {
-			if v, ok := strings.CutPrefix(l, "description: "); ok {
-				says = strings.TrimSpace(v)
-				// A quoted scalar reads without its quotes; the fold shows them.
-				for _, q := range []string{"'", `"`} {
-					if len(says) >= 2 && strings.HasPrefix(says, q) && strings.HasSuffix(says, q) {
-						says = says[1 : len(says)-1]
-						break
-					}
-				}
-				break
-			}
+	if lines[0] == "---" {
+		at = slices.Index(lines[1:], "---") + 2 // 1 when nothing closes it
+		if at == 1 {
+			at = 0
 		}
 	}
-	return says, strings.TrimSpace(strings.Join(lines[at:], "\n"))
+	var rest []string
+	seen := map[string]bool{}
+	for i := 1; i < at-1; i++ {
+		name, value, pair := strings.Cut(lines[i], ":")
+		// A line that opens a block, or goes on under one, is never dropped.
+		block := !pair || homeUnder(lines[i]) || i+1 < at-1 && homeUnder(lines[i+1])
+		again := seen[name]
+		seen[name] = true
+		value = homeUnquoted(strings.TrimSpace(value))
+		switch {
+		case again || block:
+		case name == "description" && value != "":
+			says = value
+			continue
+		case value == "", value == "null", value == "[]", said[name] == value:
+			continue
+		case homeHeldStamps[name] && !strings.Contains(value, " "):
+			continue
+		}
+		rest = append(rest, lines[i])
+	}
+	return says, strings.Join(rest, "\n"), strings.TrimSpace(strings.Join(lines[at:], "\n"))
+}
+
+// homeUnder says a header's line goes on under the one before it: it is
+// indented, or an item of a list.
+func homeUnder(line string) bool { return strings.TrimLeft(line, " \t-") != line }
+
+// homeScrolls is a text's label on the card, which says so when the text is
+// longer than its box: a scroll bar may not show before it is used.
+func homeScrolls(label, text string) string {
+	if len(text) > homeBoxHolds || strings.Count(text, "\n") >= homeBoxLines {
+		return label + ", longer than this box: scroll to its end"
+	}
+	return label
+}
+
+// homeHeldStamps is the header lines the server writes itself.
+var homeHeldStamps = map[string]bool{"id": true, "created": true, "updated": true, "valid_from": true, "source_session": true, "model": true}
+
+// homeUnquoted is a header's value without the quotes YAML wraps it in; the
+// fold shows them.
+func homeUnquoted(v string) string {
+	for _, q := range []string{"'", `"`} {
+		if len(v) >= 2 && strings.HasPrefix(v, q) && strings.HasSuffix(v, q) {
+			return v[1 : len(v)-1]
+		}
+	}
+	return v
 }
 
 // homeLooksID says a name is an id and nothing else: 26 characters of the
