@@ -535,8 +535,8 @@ not know, so the example file leaves it commented out.
 ### Phones {#phones}
 
 `features.phones` (`SEAMLESS_FEATURES_PHONES`) lets a phone with the Seamless
-app [pair with this server](https://thereisnospoon.org/docs/guides/network-install/#pair-a-phone) and open
-short sessions on its owner API (`/api/owner/v1`). It is off by default, and
+app [pair with this server](https://thereisnospoon.org/docs/guides/your-phone/) and open short sessions on its
+[owner API](https://thereisnospoon.org/docs/reference/owner-api/) (`/api/owner/v1`). It is off by default, and
 unlike the other `features:` keys it is no console switch: the file and the
 environment alone turn it on, no stored override covers it, and a restart
 applies it. It needs TLS on the daemon's own listener (`tls.cert_file` and
@@ -555,13 +555,14 @@ The keys of the `phones:` block are read from the file alone:
   certificate the daemon's own listener serves is always accepted beside
   them. The first entry is the one the pairing text names, so list the
   certificate phones see now first, and the next one after it before a
-  renewal. A proxy that ends TLS must dial the daemon over TLS too. Anything
-  that is not such a fingerprint stops the daemon at startup.
+  renewal. A proxy that ends TLS must dial the daemon over TLS too, and has
+  [two more duties](https://thereisnospoon.org/docs/guides/your-phone/#behind-a-proxy). Anything that is not
+  such a fingerprint stops the daemon at startup.
 - `keep_out_of_locked_projects` (default false) keeps every paired phone away
-  from locked projects: no phone approves anything that opens one, and none
-  unlocks one to read it. Those stay with a passkey, the Touch ID key and the
-  terminal. A phone still decides everything else it may, and still denies. It
-  means something only under `peer_auth`, where projects are locked.
+  from locked projects: none unlocks one to read it, and none decides anything
+  about one, a denial included. Those stay with a passkey, the Touch ID key and
+  the terminal. A phone still decides everything else it may. It means
+  something only under `peer_auth`, where projects are locked.
 - `push_hosts` lists push servers of your own that a phone may be woken
   through (UnifiedPush): a host name or an address, with `:port` when that is
   not 443, or a range of a private network or a tailnet. Any public https host
@@ -1631,9 +1632,10 @@ update:
 #   # approves anything that opens one (a lock's access request or its
 #   # refresh, and a read grant, a tab request or a move whose target is
 #   # locked) and no phone unlocks one to read it: those stay with a passkey,
-#   # the Touch ID key and the terminal. A phone still decides everything
-#   # else it may, and still denies. It means something only under peer_auth,
-#   # where projects are locked.
+#   # the Touch ID key and the terminal. A phone decides nothing about
+#   # an item of a locked project then, a denial included, and still decides
+#   # everything else. It means something only under peer_auth, where projects
+#   # are locked.
 #   keep_out_of_locked_projects: false
 #   # Push servers of your own that a phone may be woken through (UnifiedPush).
 #   # Any public https host on port 443 works without an entry, and Google's push

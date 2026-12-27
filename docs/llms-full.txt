@@ -4158,7 +4158,8 @@ plant for the sessions that come after it, and what it can open without you.
 
 The other risks are the usual ones for software that runs on your computer: a
 program elsewhere on your network, another account on the same computer, a
-release that is not what it claims to be, and lost data.
+release that is not what it claims to be, lost data, and, once you pair one, a
+[stolen phone](#phone).
 
 ## A fresh install {#fresh-install}
 
@@ -4224,10 +4225,11 @@ Everything else is something you set up or an agent asked for:
   Tailscale for the certificate.
 - **The Touch ID approver**, if you choose to install it: the app comes from
   GitHub, and so do its updates.
-- **A push service, once a phone registers for push**
-  ([below](#push)): one encrypted message when something begins to wait on you,
-  to Google's push service or to the UnifiedPush server you chose. With no phone
-  registered, nothing is sent.
+- **A push service, once a paired phone registers for one**
+  ([below](#push)): Google's, or the UnifiedPush server you chose. Your server
+  sends it a wake when something begins to wait on you: encrypted for that
+  phone, always of one length, with no project, title or agent in it. With no
+  phone registered, nothing is sent.
 
 The console adds nothing to this list. The daemon serves it whole: its pages,
 stylesheet, scripts and typefaces name no other host, and an image in text an
@@ -4390,6 +4392,44 @@ between ([networked Seamless](/concepts/networked/)):
 Your own network or tailnet is the boundary. The public internet is not a
 supported one.
 
+## Your phone {#phone}
+
+A phone you pair can decide what waits on you
+([decide from your phone](/guides/your-phone/)). It is off by default. The phone
+holds two keys made in its secure hardware: one opens short sessions that only
+read, and one signs, one decision for each fingerprint touch. The server builds
+the signed message again from its own state, so a signature holds for that item,
+that choice and that phone, once. Only a terminal on the server pairs a phone,
+and no phone ever signs in to the console, changes a lock, restores a backup,
+enrolls a key or signs a warrant.
+
+- **A stolen phone, locked.** Its thief cannot take the keys out of it, and a
+  wake that arrives says no more than that something of a kind waits.
+- **A stolen phone, unlocked and in the app.** It reads what you read there:
+  what waits, the work, and a locked project you had opened, for the rest of its
+  3 hours at most. It decides nothing and opens nothing more: each decision
+  takes your fingerprint or face, and the PIN does not stand in for it. A finger
+  the thief adds ends the signing key for good. Somebody who can make you touch
+  it can decide what you can.
+- **A hostile push service.** It learns that this phone was woken, when, how
+  often, from which address and under which server key. It can hold a wake back
+  or send an old one again. It cannot read one or make one up, and no wake
+  decides anything.
+- **A hostile network.** It can cut the phone off. It cannot read along: the
+  phone holds the server to the certificate it paired with, or to a renewed one
+  that a public authority issued for the same name. An impostor who got such a
+  certificate wrongly could show the phone false content and no more. The phone
+  signs the certificate it saw into every session, so your server opens none for
+  the impostor. Anyone who reaches the server can ask to pair, and can crowd out
+  a phone that waits to be paired, never one that is paired
+  ([what they can do](/guides/your-phone/#who-else-can-ask)).
+
+Revoking a phone works at once, also when the phone cannot be reached. It ends
+the phone's access and every lease and read grant its key approved, and leaves
+[the rest it decided](/guides/your-phone/#what-stays). To keep phones out of
+locked projects altogether, set
+[`phones.keep_out_of_locked_projects`](/guides/your-phone/#keep-phones-out).
+
 ## Releases and updates {#releases-and-updates}
 
 - The installers check every archive against the release's `checksums.txt`,
@@ -4435,6 +4475,10 @@ default.
   session can start without its briefing.
 - **Your embeddings provider.** Text sent to be embedded is in the hands of
   the provider you configure ([above](#outbound)).
+- **The app on your phone.** The server checks every signature and trusts
+  nothing the app says of itself. But what you see before you touch is drawn by
+  the app, so a tampered one could spend your touch on another item that waits.
+  Get it from [the two places it comes from](/guides/your-phone/#get-the-app).
 - **Windows** has no `peer_auth`, relay or Server role.
 
 ## Choosing a setup {#choosing}
@@ -4447,6 +4491,7 @@ default.
 | A project even your own agents open only with your approval | `peer_auth`, then lock the project | [peer_auth](/guides/peer-auth/) |
 | Unattended agents with a narrower reach | A restricted agent account | [Restricted accounts](/guides/peer-auth/#restricted-local-accounts) |
 | One memory across your computers | Networked mode | [Network install](/guides/network-install/) |
+| To decide what waits while you are away from your computer | `features.phones`, then pair the phone | [Your phone](/guides/your-phone/) |
 
 ## Report a security problem {#report}
 
@@ -7692,7 +7737,7 @@ out only once you sign the request, with a passkey or a hardware key.
 specification for that program: the warrant's canonical form, its passkey and
 SSH proofs, every check in order, and test vectors for any language.
 
-The last three are operational. [Import, back up & restore](/guides/data/) covers
+The last four are operational. [Import, back up & restore](/guides/data/) covers
 the daily backups a release install takes on its own and restoring one from the
 console, putting `~/.seamless` in git, what deleting `seam.db` actually costs
 (the record of sessions, tasks, trials and events, never a memory or note), and
@@ -7700,7 +7745,9 @@ moving to a new machine.
 [Share one daemon across your computers](/guides/network-install/) is the
 opt-in multi-computer shape: the Server's setup, each Client, pairing on the
 Devices page, approvals from any browser, and the daemon-side captures a
-remote device honestly does not get.
+remote device honestly does not get. [Decide from your phone](/guides/your-phone/)
+pairs a phone with that server: what it may decide, what each fingerprint touch
+signs, and how you revoke it.
 [Troubleshooting](/guides/troubleshooting/) is symptom-first, written for a
 system whose hooks deliberately fail open - where a broken install looks like
 silence, not an error message.
@@ -10787,86 +10834,27 @@ A relay paired with an earlier release recorded no expiry: its doctor says so
 A phone with the Seamless app is a third kind of device, beside relays and key
 devices. It is an optional feature, off by default. A paired phone opens short
 sessions on the Server's owner API (`/api/owner/v1`) and nowhere else: its
-session token is no key for MCP, the hooks, A2A or the console.
+session token is no key for MCP, the hooks, A2A or the console. It dials the
+Server itself, never through a Client's relay.
 
-**Turn it on.** Set `features.phones: true` in the daemon's config file (or
-`SEAMLESS_FEATURES_PHONES=true` in its environment) and restart the daemon.
-The console has no switch for it. It needs TLS on the daemon's own listener
-(`tls.cert_file` and `tls.key_file`): the Server serves nothing of a phone's
-over plain http, loopback included. Asked for where it cannot start, the
-feature stays off, and `seamlessd doctor` (its `phones` row) and one line in
-the daemon's log at startup say why.
+It needs https on the daemon's own listener, which setup gave the Server. Set
+`features.phones: true` in the daemon's config file, restart the daemon, and
+give the app the pairing text from the Devices page. The app then shows a code.
+In a terminal on the Server (as the daemon's account under peer_auth, like
+`devices code`):
 
-**Behind a proxy that ends TLS.** A phone checks the Server's certificate
-itself. It signs the SHA-256 fingerprint of the certificate it saw into its
-pairing and into every session it opens, and the Server refuses one that names
-a certificate it does not serve. The daemon knows its own listener's
-certificate. A proxy's it cannot know, so list it:
-
-```yaml
-phones:
-  certificates:
-    - "<SHA-256 fingerprint of the certificate phones see now>"
-    - "<the next one, before a renewal>"
+```bash
+seamlessd devices phone --code XXXX-XXXX
 ```
 
-The first entry is the one the pairing text names, so keep the certificate
-phones see now first, and add the next one after it before a renewal. The
-daemon's own certificate is accepted beside them. The proxy must dial the
-daemon over TLS too. The list holds at most 8 entries, each 64 hex digits or
-what `openssl x509 -noout -fingerprint -sha256` prints. It is read from the
-file alone.
+It asks whether the name and the two fingerprints are the ones on the phone's
+own screen. Only that command pairs a phone: the Devices page lists the phones
+that wait, each with **Deny**, and no button and no passkey pairs one.
 
-**Pair.**
-
-1. Give the app the pairing text. The Devices page shows it under **Phones**,
-   and `seamlessd devices phone` prints it. It is not a secret: it names the
-   Server's https address and its certificate's fingerprint, and pairs
-   nothing.
-2. The phone makes two keys that stay in its hardware - a transport key that
-   opens its sessions, and an approver key that signs your decisions - and
-   asks to pair. It then shows its name, a code (`XXXX-XXXX`) and both keys'
-   fingerprints, and waits 10 minutes.
-3. In a terminal on the Server (as the daemon's account under peer_auth, like
-   `devices code`), run:
-
-   ```bash
-   seamlessd devices phone --code XXXX-XXXX
-   ```
-
-   It shows the phone that code names: its name, both fingerprints, the
-   address it asked from, until when it waits, and what the app says of itself
-   (its own report, which nothing checks). Answer `y` only when the name and
-   both fingerprints are the ones on the phone's own screen. That pairs the
-   phone and enrolls its approver key, in one step.
-
-Only that command pairs a phone. It runs only at a terminal, and no flag skips
-its question: anyone who reaches the Server can ask to pair, so a code someone
-sent you names their phone. The Devices page lists the phones that wait, each
-with **Deny**, and has no button that pairs one. No passkey pairs one either.
-
-A phone's name has a host name's shape: lower-case letters, digits, `-`, `_`
-and `.`. A phone that waits holds no name. When another device has the name
-at the moment you pair it, the command names that device and changes nothing:
-revoke that one and run the command again, or pair the phone again under
-another name.
-
-At most 4 phones wait from one address, and 32 in all. A new one never waits
-for room: it pushes out the oldest from its own address, or, when 32 wait in
-all, the oldest from the address that holds the most. A phone nobody paired
-in its 10 minutes reads as expired, and the next pairing request deletes it.
-
-**Sessions.** A paired phone opens a session by signing a one-time ticket
-with its transport key. A session lasts 15 minutes and is never renewed (the
-phone opens another), a phone holds at most 4, and none survives a restart of
-the daemon.
-
-**Limits.** In one minute the Server takes at most 6 pairing requests and 60
-ticket requests from one address, and after 10 failed session opens from an
-address it refuses that address's next ones unread. The limits count by
-source address, never by phone: failures from elsewhere in a phone's name do
-not lock that phone out. A refusal is recorded as an `access.phone_refused`
-event with a fixed word for its reason, at most one event a reason a minute.
+[Decide from your phone](/guides/your-phone/) has every step, a server
+[behind a proxy that ends TLS](/guides/your-phone/#behind-a-proxy), what
+[each touch signs](/guides/your-phone/#what-a-touch-signs) and how the phone is
+[told that something waits](/guides/your-phone/#notifications).
 
 ### Revoke a phone {#revoke-a-phone}
 
@@ -10876,24 +10864,12 @@ event with a fixed word for its reason, at most one event a reason a minute.
 seamlessd devices revoke <id or name>
 ```
 
-The phone's sessions end and it is refused from its next request; a request
-it is making ends at once from the page, within 30 seconds from the terminal.
-In the same step its approver key is removed, and the leases and read grants
-that key approved end. A phone that waits is denied instead. The app can also
-unpair its own phone, which does the same. `seamlessd devices list` shows
-every phone beside the computers, with both key fingerprints.
-
-A lost phone is revoked this way. It pairs again from the pairing text, as a
-new phone.
-
-A phone's approver key is no passkey and no Touch ID key: `seamlessd
-approvers list` and the Approvers page show it apart from those, under the
-phone it belongs to, and `seamlessd approvers remove` refuses it and names the
-`devices revoke` that ends it. `seamlessd approvers reset --yes` revokes every
-phone with the credentials it removes.
-`seamlessd import` of an archive revokes every phone the archive held, as it
-does every computer. [`seamlessd restore`](/guides/data/#restore) and the
-console's restore keep the phones paired today.
+The phone's sessions end, its approver key is removed, and the leases and read
+grants that key approved end, in one step. A phone that waits is denied instead.
+A computer whose pairing the phone approved stays paired: revoke it by itself.
+The guide says [what else stays](/guides/your-phone/#what-stays), and why you
+revoke every phone
+[before you go back to an earlier release](/guides/your-phone/#before-a-downgrade).
 
 ## Sign in to the console from another computer {#console-sign-in}
 
@@ -11412,6 +11388,438 @@ Linux.
   shared one before switching it to a client.
 - [Hooks](/reference/hooks/) - the identity the hooks send, and what the
   daemon does with it.
+
+---
+
+# Decide from your phone
+
+URL: https://thereisnospoon.org/docs/guides/your-phone/
+
+
+Your agents stop when they need you: for access to a project, for the approval
+of a plan, for an answer only you have. With this feature on, a phone with the
+Seamless app shows what waits and lets you decide it with a fingerprint, one
+decision at a time.
+
+It is optional and off by default. A server that never turns it on has no
+address for phones, no row for them on a page, and nothing that sends to one.
+There is no Seamless account and no service in between: the phone talks to your
+server itself, over TLS. The one other party is the
+[push service](#notifications) that wakes it, once you choose one.
+
+## What the phone can and cannot do {#what-it-does}
+
+| | On the phone |
+|---|---|
+| **What waits on Home** | Reads all of it, and decides all of it but one thing: a warrant is signed in a browser, on the warrant's own page. The phone can decline one. |
+| **Work and the Diary** | Reads the Work board, plans, tasks and, where the Diary is on, its days. It changes nothing there. |
+| **A locked project** | Closed, until you [open it on that phone](#locked-projects) with a touch. |
+| **An agent's access** | Approves it, also to a locked project, unless you [keep phones out](#keep-phones-out). |
+| **A computer that wants to pair** | Approves or denies it. It never revokes one that is paired. |
+
+Some things stay at your computer, whatever is signed. A phone never:
+
+- signs in to the console;
+- locks a project, or takes a lock off;
+- restores a backup;
+- signs a warrant;
+- enrolls a passkey or a Touch ID key, or pairs another phone;
+- changes a setting.
+
+Two things take no touch, because they only take the phone's own access away:
+locking a project again that it had opened, and unpairing itself.
+
+A passkey your phone holds is something else. It works in a browser, for the
+[console](/reference/console/#sign-in-with-a-passkey), and the app never uses
+it.
+
+### The app opens with a touch {#app-lock}
+
+From the first minute of a pairing the app opens only with your fingerprint or
+face, never with the PIN. It locks when you leave it. Then nothing of what it
+read stays, and a locked project you had opened on it is closed. A page of the
+console that the app itself opened, a warrant to sign, keeps it open for two
+minutes. You can turn the lock off on **This phone**, with a touch. A decision
+takes its own touch either way.
+
+## Before you start {#before-you-start}
+
+- **The phone** runs Android 11 or later and has a fingerprint enrolled, or a
+  face unlock that Android counts as strong. It keeps its keys in the phone's
+  secure hardware. The app does not pair a phone that has none.
+- **The server** serves https itself (`tls.cert_file` and `tls.key_file`), and
+  `server_url` is the https address your phone reaches it at. A server that
+  [setup made for your other computers](/guides/network-install/#set-up-the-server)
+  has both.
+- **The network** is your own, or your tailnet. The phone dials the server
+  itself, never through a computer's relay. The public internet is
+  [not a supported boundary](/concepts/security/#networked).
+
+## Turn it on {#turn-it-on}
+
+In the config file of the server's daemon:
+
+```yaml
+features:
+  phones: true
+```
+
+`SEAMLESS_FEATURES_PHONES=true` in the daemon's environment does the same. The
+console has no switch for it. Restart the daemon
+([how](/reference/service/)), then ask doctor:
+
+```bash
+seamlessd doctor
+```
+
+Its `phones` rows say that the feature is on, or why it did not start, and
+whether a phone can find this server. The other settings are in the
+[`phones:` block](/reference/configuration/#phones).
+
+### Behind a proxy that ends TLS {#behind-a-proxy}
+
+A phone checks the server's certificate itself. It signs the SHA-256
+fingerprint of the certificate it saw into its pairing and into every session
+it opens, and the server refuses one that names a certificate it does not
+serve. The daemon knows its own certificate. A proxy's it cannot know, so list
+it:
+
+```yaml
+phones:
+  certificates:
+    - "<SHA-256 fingerprint of the certificate phones see now>"
+    - "<the next one, before a renewal>"
+```
+
+The first entry is the one the pairing text names, so keep the certificate
+phones see now first, and add the next one after it before a renewal. The
+daemon's own certificate is accepted beside them. The list holds at most 8
+entries, each 64 hex digits or what
+`openssl x509 -noout -fingerprint -sha256` prints. It is read from the file
+alone.
+
+The proxy has three duties:
+
+- It dials the daemon over TLS too. With TLS off on the daemon's own listener
+  the feature does not start.
+- It presents no client certificate to the daemon. The daemon refuses a phone's
+  request on a connection that has one.
+- It holds `POST /api/owner/v1/pair` to a few requests a minute for each
+  client. The daemon's own limits count by address, and behind a proxy every
+  caller has the proxy's ([why it matters](#who-else-can-ask)).
+
+## Get the app {#get-the-app}
+
+The app is for Android. It comes from two places, and a phone takes the two for
+different apps, so neither can update or replace the other:
+
+- **Google Play.** Google signs what a phone installs from there.
+- **A release's downloads on
+  [GitHub](https://github.com/arctop/seamless/releases)**:
+  `seamless-phone_<version>_android.apk`, signed with the project's own key. A
+  release without that file has no app.
+
+A release that has the app lists the APK in its `checksums.txt`. The same file
+lists the certificate that Google Play's build is checked against
+(`seamless-phone_<version>_play-transparency.pem`), and the maintainer's
+[hardware-key signature](/updating/#owner-signed-releases) covers all of it.
+Hold the APK to the list before you install it. In a folder with both files:
+
+```bash
+grep seamless-phone_<version>_android.apk checksums.txt | shasum -a 256 -c
+```
+
+[`android/RELEASE.md`](https://github.com/arctop/seamless/blob/main/android/RELEASE.md)
+says how anyone can build the same APK from the source and compare the two, and
+how to check Google's copy.
+
+## Pair the phone {#pair}
+
+1. **Give the app the pairing text.** The console's **Devices** page shows it
+   under **Phones**, as a QR code to scan and as text to copy. In a terminal on
+   the server, `seamlessd devices phone` prints the text. It starts with
+   `seamless-pair:` and is no secret: it names the server's address and its
+   certificate, and pairs nothing.
+2. **Name the phone** in the app: lower-case letters, digits, `-`, `_` and `.`,
+   as in `phone-one`. The app checks that the server shows the certificate the
+   text names. Then it makes two keys and asks for your fingerprint once.
+3. **Compare, on the server.** The app now shows its name, a code and the
+   fingerprints of its two keys, for 10 minutes. In a terminal on the server,
+   run the command with that code:
+
+   ```bash
+   seamlessd devices phone --code XXXX-XXXX
+   ```
+
+   Under [peer_auth](/guides/peer-auth/) it runs as the daemon's account. The
+   Devices page shows this command for your server:
+
+   ```bash
+   /usr/bin/sudo -k -u _seamless /usr/bin/env SEAMLESS_CONFIG=/opt/seamless/etc/seamless.yaml \
+     /opt/seamless/bin/seamlessd devices phone --code XXXX-XXXX
+   ```
+
+   It shows the phone that code names, and asks:
+
+   ```text
+   Phone "phone-one", transport key 5F8V-P324-N2BW-62KT, approver key P65R-DKGK-H7J6-VT3T; asked 14:02 from 192.0.2.10, waits until 14:12.
+   It says of itself: app com.example.phone, version 1.0.0, keys in strongbox. That is its own report: nothing checks it.
+   Are these the name and the two fingerprints your phone shows? Pair it [y/N]:
+   ```
+
+4. **Answer `y` only when the name and both fingerprints are the ones on your
+   phone's screen.** That pairs the phone and enrolls its approver key, in one
+   step.
+
+Only that command pairs a phone. It runs only at a terminal (over ssh,
+`ssh -t`), and no flag skips its question. No passkey, no button in the console
+and no other phone pairs one. Anyone who reaches your server can ask to pair, so
+a code that somebody or something hands you names their phone, not yours.
+
+A phone that waits holds no name. When another device has the name at the moment
+you pair it, the command names that device and changes nothing. Revoke that one
+and run the command again, or pair again from the app under another name.
+
+Without peer_auth the terminal step is your own account's, and so is every
+program you run there. That is the same boundary as for
+[everything else](/concepts/security/#limits) on such an install.
+
+### When somebody else asks {#who-else-can-ask}
+
+Anyone who reaches the address phones dial can keep a new pairing from
+finishing. At most 4 phones wait from one address, and 32 in all. A new one
+never waits for room: it takes the place of the oldest from its own address, or,
+when 32 wait, of the oldest from the address that holds the most. So requests
+from 32 addresses push your waiting phone out, or 4 requests where the callers
+share one address with it, as they do behind a proxy or a NAT.
+
+What you see is `no phone is waiting for code ...` in the terminal. Nothing was
+paired and nothing is lost: pair again from the app. **A phone that is paired is
+not affected.** Its sessions open whatever else arrives, from its own address
+too.
+
+An address may send 6 pairing requests a minute. After 10 session requests that
+fail in a minute, its next failing ones are told to wait. A request that carries
+a paired phone's valid signature is always served.
+
+### When the server's certificate changes {#certificate}
+
+- **A certificate that a public authority issued** (a tailnet's, or Let's
+  Encrypt's): nothing to do. The app accepts the renewed one for the same name.
+- **A certificate of your own**, or of a private authority: the app holds the
+  server to exactly the one it paired with. It stops at any other, and says
+  "The server's certificate changed. Scan its code again." Take the new pairing
+  text from the Devices page. The keys stay, and there is no terminal step.
+
+## How it learns that something waits {#notifications}
+
+When something begins to wait on you, the server can wake the phone. A wake
+**holds no content**. It says that something waits, of which kind, the number of
+an event and the time. It names no project, no title, no agent and no count. It
+is encrypted for that one phone, and every wake has the same length. Nothing is
+decided by one: a decision takes a session and your touch.
+
+The phone registers for one of two ways, and the server sends to nothing else:
+
+- **Google's push service.** It needs no setting.
+- **A [UnifiedPush](https://unifiedpush.org) server** that you chose. Any public
+  one on https works without a setting. One on your own network has to be
+  listed, because a phone could otherwise make your server dial into it:
+
+  ```yaml
+  phones:
+    push_hosts: ["push.example.lan:8443"]
+  ```
+
+The push service learns that this phone was woken, when and how often, from
+which address, and under which server key. It cannot read the wake. What it can
+do is hold one back, or send an old one again. A phone gets at most one wake in
+10 seconds, and one that could not be delivered in 15 minutes is given up.
+
+`phones.push_contact` is an address of yours (`mailto:` or `https:`) that every
+push names to the push service. It is empty by default. Set it only when your
+push service refuses a push without one.
+
+A phone that did not register is sent nothing. It learns what waits when it
+asks: whenever you open the app, and, with notifications turned on and no push
+service, about every 15 minutes in the background. Android stretches that, to
+hours for a phone that lies still, so a request can run out before you hear of
+it. You turn notifications on and off on **This phone** in the app. Doctor's
+`phones` rows say how many phones are registered, and why the newest push
+failed.
+
+## What each touch signs {#what-a-touch-signs}
+
+The phone holds two keys. Both are made in its secure hardware and never leave
+it.
+
+- The **transport key** opens short sessions with your server, with no prompt.
+  A session lasts 15 minutes, a phone holds at most 4, and none outlives a
+  restart of the daemon. With a session alone the phone reads.
+- The **approver key** signs. Android releases it for one signature at a time,
+  and only for a strong biometric: never for the PIN, and never for a while
+  after a touch.
+
+| You | Touches | What is signed |
+|---|---|---|
+| Pair | One | The phone's name, both keys and the certificate it saw |
+| Decide something | One each | The decision with what you chose (the access, the duration, your note), a hash of the item as the phone showed it, a ticket that works once, this phone and its key |
+| Open a locked project | One each | The project, a challenge that works once, this phone and its key |
+| Read, lock again, unpair | None | |
+
+The server builds the same message again from its own state and checks the
+signature against that. So a signature is worth nothing for another item,
+another choice or another phone, or a second time. When the item changed after
+the phone showed it, nothing is written, and you look again.
+
+One touch may cover a list that the message names in full: up to 200 proposed
+tasks to approve, or up to 50 of the gardener's proposals. Marking mishaps
+reviewed covers every report through the newest one shown, also those of a
+locked project that is not open on the phone.
+
+Five signatures that fail within ten minutes pause the phone's decisions and
+unlocks for 15 minutes. It reads on, and the console decides as always. Every
+decision is in the event log as `access.phone_decision`, with the phone's name,
+what was decided and the signature, and none of the content.
+
+## Locked projects {#locked-projects}
+
+Under [peer_auth](/guides/peer-auth/) you can lock a project. A phone starts
+with every one of them closed. It sees the project's name, and the requests
+that are yours to answer anyway: an agent that asks for access, a repository
+lock an agent declared, a computer that wants to pair. Of anything else that
+waits there it learns at most that something of a kind waits.
+
+**Open it on the phone** with a touch. That opens it for that phone alone, for 3
+hours, or for `peer_auth.max_lease` when that is shorter. It is no lease: no
+agent and no browser reads through it. It ends by itself, when you lock it again
+on the phone, with **Lock again** on the console's access page, when the lock
+comes off, and with the phone.
+
+**Approving an agent's access** is another decision, and it opens the project
+for the agent, not for the phone.
+
+### Keep phones out of locked projects {#keep-phones-out}
+
+```yaml
+phones:
+  keep_out_of_locked_projects: true
+```
+
+With this set, no phone opens a locked project, and no phone decides anything
+about one, a denial included. Those decisions stay with a passkey, the Touch ID
+key and the terminal. A phone still decides everything else. It is for you when
+you want the phone for everyday decisions and locked projects at the computer
+only. Like every key of the block it is read from the file alone, when the
+daemon starts.
+
+## A lost phone {#lost-phone}
+
+Revoke it. Use **Revoke** under **Phones** on the console's Devices page, or a
+terminal on the server:
+
+```bash
+seamlessd devices list
+seamlessd devices revoke phone-one
+```
+
+Under peer_auth, as the daemon's account:
+
+```bash
+/usr/bin/sudo -k -u _seamless /usr/bin/env SEAMLESS_CONFIG=/opt/seamless/etc/seamless.yaml \
+  /opt/seamless/bin/seamlessd devices revoke phone-one
+```
+
+It works at once, whether the phone can be reached or not:
+
+- its sessions end, and it is refused from its next request. A request it is
+  making ends at once from the page, and within 30 seconds from the terminal;
+- its approver key is removed;
+- the locked projects it had opened close;
+- the leases and read grants that its key approved end, so an agent it let into
+  a project is out again;
+- nothing wakes it any more.
+
+Until you revoke it, whoever holds the phone can read what it reads, if they get
+past its lock and into the app. They decide nothing without your fingerprint.
+[Security and privacy](/concepts/security/#phone) has the whole picture. A new
+phone pairs from the start.
+
+### What stays after a revocation {#what-stays}
+
+A revocation ends access. It does not take back what was decided:
+
+- **A computer whose pairing the phone approved stays paired.** A
+  [key device](/guides/network-install/#devices) reaches what you reach over the
+  network, so go through the list of paired computers on the same page and
+  revoke each one you do not recognize.
+- **An agent it moved into a project stays there.** A move is for good. Only the
+  lease that opened the project's lock ends.
+- **A conversation it opened between two agents** runs to its own end. Close it
+  on the console's [Board](/guides/message-board/).
+- **Every other decision stands**: a held write it released, tasks and plans it
+  approved, a gate it cleared, a repository lock it approved, a proposal it
+  applied.
+- **What was read was read**, by the phone or by an agent it let in.
+
+The event log says what a phone decided (`access.phone_decision`) and which
+projects it opened (`access.console_unlocked`, with the proof `phone`).
+
+### A new fingerprint on the phone {#new-fingerprint}
+
+When a fingerprint or a face is added on the phone, Android ends the approver
+key for good. The app sees it the next time you open it or come back to it. It
+shows nothing more of your server, unpairs itself there, and offers to pair
+again. So somebody who knows your PIN and adds their own finger still decides
+nothing. Adding a second finger of your own costs the same: one pairing, with
+the terminal step.
+
+### Unpair from the phone {#unpair}
+
+The app can unpair its own phone, which ends the same things as **Revoke**. It
+takes no touch. When the server cannot be reached at that moment, the approver
+key is gone from the phone all the same, and the server is told later.
+
+### Resets and restores {#resets}
+
+- `seamlessd approvers reset --yes` removes every approver credential, and
+  revokes every phone with them.
+- `seamlessd import` of an archive revokes every phone the archive held, as it
+  does every computer.
+- [`seamlessd restore`](/guides/data/#restore) and the console's restore keep
+  the phones that are paired today.
+
+A phone's approver key is no passkey and no Touch ID key. `seamlessd approvers
+list` and the Approvers page show it apart from those, and `seamlessd approvers
+remove` refuses it and names the `devices revoke` that ends it.
+
+## Turn it off {#turn-it-off}
+
+Set `features.phones: false`, or take the line out, and restart the daemon. No
+phone pairs, opens a session or is woken from then on, and no project stays open
+on one. The phones are kept, not deleted. They stay on the Devices page and in
+`seamlessd devices list`, where you can revoke them, and they work again when
+you turn the feature on. So revoke the ones you are done with.
+
+### Before you go back to an earlier release {#before-a-downgrade}
+
+**Revoke every phone first.** An earlier release does not know phones, and
+handles their rows wrongly. It revokes a phone without its approver key and
+without the leases that key approved. It resets the approver keys and leaves the
+phones. It lets a passkey approve a phone that waits.
+
+1. Turn the feature off, as above, so that no new phone can wait.
+2. Run `seamlessd devices list`, then `seamlessd devices revoke <id>` for every
+   phone that is paired or waits.
+3. Take `features.phones` and the whole `phones:` block out of the config file.
+   An earlier release refuses a config with keys it does not know.
+4. [Install the earlier release](/updating/#going-back).
+
+If you went back without this and are on a newer release again, nothing that was
+left works as a paired phone. A phone needs both the terminal step and its
+approver key. Without either, its next session is refused, and it pairs again.
+Doctor's `phones` row then warns. It names the phones and keys that were left,
+and the command that ends each.
 
 ---
 
@@ -22082,7 +22490,7 @@ Checks stop early if config or the database cannot be loaded at all.
 | `bind.addresses` | Dials the bind and each IPv6 address `serve` listens on beside it, and reads the instance id `/healthz` names at each. One daemon at all of them is OK; another process answering beside it is a **fail** (stop it, and the daemon listens there within 2 seconds), as is one answering there while the daemon is not; nothing answering beside a daemon that answers is a **warn** (it has not listened there yet, and another process can take it: an address that only just appeared is listened on within 2 seconds, one still tentative or dadfailed needs fixing, and a daemon of an earlier release needs a restart). The `server_url.addresses` and passkey rows read the same dial: an address another process answers at is not held, and on a passkey origin a **fail**. No row for a wildcard bind, a bind with nothing beside it, or while nothing answers. |
 | `server_url` | Fetches `/healthz` through the advertised URL. Not answering is **info** (the daemon is often stopped while doctor runs); a `421` is a **fail** naming the Host header it just refused, which means the allowlist and the advertised name disagree. A derived URL says so. A `server_url` that names a user (`https://user:password@host`) is a **warn** instead, and is not fetched: the fetch would send the user and password as Basic auth. Every other row, and serve's log, names the address without its user. |
 | `tls` | Off, or the certificate's expiry (a warning from 30 days out, nothing auto-renews) and whether its SANs cover the host of `server_url` - the one that fails at the client's handshake with a message that names no file on the server. From 14 days out, on a server with relays paired, `relay renewal` warns too, naming each relay: a renewal means re-pairing each. |
-| `phones` | Only while `features.phones` is set, in the file or the environment (a default doctor has no such row). On: how a phone pairs, how many are paired and how many wait for `seamlessd devices phone`, and, where `phones.certificates` lists any, how many it accepts beside the daemon's own. A **warn** when no phone can find the server (its address is not https, names a user, or is this computer's loopback), and when the feature was asked for and did not start, with why: no TLS on the daemon's own listener, or an install that runs no server of its own. A **fail** when the certificate file cannot be read. [Pair a phone](/guides/network-install/#pair-a-phone). |
+| `phones` | While `features.phones` is set, in the file or the environment (a default doctor has no such row). On: how a phone pairs, how many are paired and how many wait for `seamlessd devices phone`, how many registered for push (a **warn** when the newest push to one failed, with why), and, where `phones.certificates` lists any, how many it accepts beside the daemon's own. A **warn** when no phone can find the server (its address is not https, names a user, or is this computer's loopback), and when the feature was asked for and did not start, with why: no TLS on the daemon's own listener, or an install that runs no server of its own. A **fail** when the certificate file cannot be read. One more **warn** shows also with the feature off, on a server that pairs devices: a paired phone without an approver key, or a phone's approver key whose phone is not paired, which an earlier release leaves when it runs on this database. It names them and the command that ends each. [Decide from your phone](/guides/your-phone/). |
 | `tls.key_file` | Without peer_auth, on a server other computers reach: who can read the TLS key. Your account alone is **info** (the daemon runs as you, so every process of yours can read it and serve the daemon's name on any port; locked projects move it out of their reach); group- or world-readable is a **warn** with the `chmod 600`. Under peer_auth the `peer_auth` rows judge it, as `serve` does. |
 | `server_url.addresses` | Every address the configured `server_url` host resolves to, against what the daemon listens on (bind plus `serve`'s paired IPv6, each dialed: `bind.addresses`): all held is OK; one this machine holds and the daemon does not is a **warn** (another local process could answer for the name); one this machine does not hold is a **warn**. No row for a derived, loopback or proxied URL, or a host the passkey rows judge. |
 | `tailscale` | **info** when the tailnet issues certificates for the `server_url` host: an account allowed to run `tailscale cert` can serve the name with a valid certificate, so the daemon holding every address of the name is what keeps its pages off the origin. |
@@ -23193,7 +23601,7 @@ Touch ID key, which signs for it.
 - `reset --yes` deletes every credential and every unused code, revokes every
   live lease, signs out every signed-in browser and drops every waiting passkey,
   in one transaction: for when a credential may be in someone else's hands. It
-  revokes every [phone](/guides/network-install/#pair-a-phone) too, paired or
+  revokes every [phone](/guides/your-phone/) too, paired or
   waiting, and says how many: a phone's approver key is a credential too.
 
 With no credential enrolled, `seamlessd doctor` warns while a project is
@@ -23273,10 +23681,10 @@ seamlessd devices phone [--code XXXX-XXXX]
 The computers paired with this server: relays (macOS and Linux clients) and key devices (Windows, or a machine where you have no root). Only on a server that serves other computers (TLS, a bind beyond loopback, or a `server_url` naming another host); elsewhere every verb refuses. Each verb opens the database directly: run it on the server, as the daemon's own account under peer_auth.
 
 - `code` mints a one-time pairing code (10 minutes, one computer; only its hash is stored) and prints what the other computer needs: this server's address, its certificate's SHA-256 fingerprint (as `openssl x509 -noout -fingerprint -sha256` prints it), the code and the client one-liners, which carry the fingerprint (`SEAMLESS_SERVER_FINGERPRINT`) so the other computer's setup compares it before it sends the code. The code works once, so the line left in that computer's shell history is dead after use. Where `server_url` is plain http to another host it refuses (`pairing needs TLS here`) and mints nothing. Where `server_url` names a user it refuses too (`server_url names a user: remove it, Seamless uses none`), giving both reasons when both hold, and mints nothing; the address it prints never carries a user. Where the address is this computer's loopback (no `server_url` on a wildcard bind) it mints the code, for a client on this computer, and says another computer cannot use the one-liners and that `server_url` is the fix; `--json` adds `"loopback": true`. Without peer_auth the code is the approval; under it the pairing waits for your passkey on the console's Devices page.
-- `list` prints every device: id, name, kind, status, fingerprint or key prefix, last seen. Where the server holds [phones](/guides/network-install/#pair-a-phone), they follow in a table of their own, each with both key fingerprints; `--json` lists them after the computers, with `kind` `phone` and `approver_fingerprint`.
+- `list` prints every device: id, name, kind, status, fingerprint or key prefix, last seen. Where the server holds [phones](/guides/your-phone/), they follow in a table of their own, each with both key fingerprints; `--json` lists them after the computers, with `kind` `phone` and `approver_fingerprint`.
 - `revoke` revokes a paired device (refused from its next request; the daemon ends its running requests within 30 seconds, and a relay's leases, read grants and waiting access requests at once) or denies a pairing that waits, named by its id or by a live device's name. [The Devices page](/guides/network-install/#devices) does the same in the console.
-  A phone is revoked the same way: its sessions end, its approver key is removed, and the leases and read grants that key approved end, in one step. A name that more than one live device has (a phone that waits holds none of its own) is refused, with their ids.
-- `phone`, only with the [phones feature](/guides/network-install/#pair-a-phone) on (`features.phones`, and TLS on the daemon's own listener; elsewhere it refuses and says which is missing), is the one step that pairs a phone. Without `--code` it prints the pairing text the app takes to find this server (the server's https address and its certificate's fingerprint, no secret), and at a terminal asks for the code the phone then shows. With a code it shows the phone that code names (its name, both keys' fingerprints, the address it asked from, until when it waits, and what the app says of itself, which nothing checks), asks `[y/N]`, and on a yes pairs the phone and enrolls its approver key in one transaction; any other answer, or the end of input, changes nothing. Anyone who reaches the server can ask to pair, so a code someone sends you names their phone: say yes only when the name and both fingerprints are the ones your own phone shows. Because it asks, it runs only at a terminal (over ssh, `ssh -t`), with or without `--code`, and no flag skips the question. A phone waits 10 minutes. When another device has the phone's name, the command names it and changes nothing: revoke that device and run the command again, or pair the phone again under another name.
+  A phone is revoked the same way: its sessions end, its approver key is removed, and the leases and read grants that key approved end, in one step. [What stays](/guides/your-phone/#what-stays) is in the guide. A name that more than one live device has (a phone that waits holds none of its own) is refused, with their ids.
+- `phone`, only with the [phones feature](/guides/your-phone/#pair) on (`features.phones`, and TLS on the daemon's own listener; elsewhere it refuses and says which is missing), is the one step that pairs a phone. Without `--code` it prints the pairing text the app takes to find this server (the server's https address and its certificate's fingerprint, no secret), and at a terminal asks for the code the phone then shows. With a code it shows the phone that code names (its name, both keys' fingerprints, the address it asked from, until when it waits, and what the app says of itself, which nothing checks), asks `[y/N]`, and on a yes pairs the phone and enrolls its approver key in one transaction; any other answer, or the end of input, changes nothing. Anyone who reaches the server can ask to pair, so a code someone sends you names their phone: say yes only when the name and both fingerprints are the ones your own phone shows. Because it asks, it runs only at a terminal (over ssh, `ssh -t`), with or without `--code`, and no flag skips the question. A phone waits 10 minutes. When another device has the phone's name, the command names it and changes nothing: revoke that device and run the command again, or pair the phone again under another name.
 
 ## seamlessd relay {#seamlessd_relay}
 
@@ -24161,8 +24569,8 @@ not know, so the example file leaves it commented out.
 ### Phones {#phones}
 
 `features.phones` (`SEAMLESS_FEATURES_PHONES`) lets a phone with the Seamless
-app [pair with this server](/guides/network-install/#pair-a-phone) and open
-short sessions on its owner API (`/api/owner/v1`). It is off by default, and
+app [pair with this server](/guides/your-phone/) and open short sessions on its
+[owner API](/reference/owner-api/) (`/api/owner/v1`). It is off by default, and
 unlike the other `features:` keys it is no console switch: the file and the
 environment alone turn it on, no stored override covers it, and a restart
 applies it. It needs TLS on the daemon's own listener (`tls.cert_file` and
@@ -24181,13 +24589,14 @@ The keys of the `phones:` block are read from the file alone:
   certificate the daemon's own listener serves is always accepted beside
   them. The first entry is the one the pairing text names, so list the
   certificate phones see now first, and the next one after it before a
-  renewal. A proxy that ends TLS must dial the daemon over TLS too. Anything
-  that is not such a fingerprint stops the daemon at startup.
+  renewal. A proxy that ends TLS must dial the daemon over TLS too, and has
+  [two more duties](/guides/your-phone/#behind-a-proxy). Anything that is not
+  such a fingerprint stops the daemon at startup.
 - `keep_out_of_locked_projects` (default false) keeps every paired phone away
-  from locked projects: no phone approves anything that opens one, and none
-  unlocks one to read it. Those stay with a passkey, the Touch ID key and the
-  terminal. A phone still decides everything else it may, and still denies. It
-  means something only under `peer_auth`, where projects are locked.
+  from locked projects: none unlocks one to read it, and none decides anything
+  about one, a denial included. Those stay with a passkey, the Touch ID key and
+  the terminal. A phone still decides everything else it may. It means
+  something only under `peer_auth`, where projects are locked.
 - `push_hosts` lists push servers of your own that a phone may be woken
   through (UnifiedPush): a host name or an address, with `:port` when that is
   not 443, or a range of a private network or a tailnet. Any public https host
@@ -25257,9 +25666,10 @@ update:
 #   # approves anything that opens one (a lock's access request or its
 #   # refresh, and a read grant, a tab request or a move whose target is
 #   # locked) and no phone unlocks one to read it: those stay with a passkey,
-#   # the Touch ID key and the terminal. A phone still decides everything
-#   # else it may, and still denies. It means something only under peer_auth,
-#   # where projects are locked.
+#   # the Touch ID key and the terminal. A phone decides nothing about
+#   # an item of a locked project then, a denial included, and still decides
+#   # everything else. It means something only under peer_auth, where projects
+#   # are locked.
 #   keep_out_of_locked_projects: false
 #   # Push servers of your own that a phone may be woken through (UnifiedPush).
 #   # Any public https host on port 443 works without an entry, and Google's push
@@ -27142,7 +27552,7 @@ nothing, and their rows say so.
 | Get a pairing code | `POST /console/devices/code` | Only on a server that serves other computers (TLS, a bind beyond loopback, or a `server_url` naming another host). Mints a one-time pairing code, valid for 10 minutes and for one computer, and shows it once, in this answer, with the client one-liners, which carry the server certificate's fingerprint when it serves TLS; only its hash is stored. Without peer_auth the code is the approval; under peer_auth the pairing it starts waits for a passkey. At most 16 codes wait at once. Refused (409, `pairing needs TLS here`) where the server's address is plain http to another host. Refused (409, `server_url names a user`) where it names a user. Refused from an agent's process on the peer_auth socket, and from a paired device, peer_auth on or off. |
 | Begin a device approval | `POST /console/devices/{id}/approve/begin` | Only under peer_auth, from a signed-in browser, for a pairing that waits, or for a relay that waits for its approval in place: active, paired with its one-time code alone, and mapped in `peer_auth.relays`. Never for a phone: no passkey pairs one (409, and the answer names `seamlessd devices phone`). Returns the WebAuthn challenge, bound to that device's id, kind, name, fingerprint and key (and, in place, to its status and that purpose), and a ticket. Writes nothing. |
 | Approve a device | `POST /console/devices/{id}/approve/finish` | Verifies the passkey assertion for that ticket over the device as it stands, records the passkey's use, and pairs the device: a relay's certificate is accepted from its next request, and a key device collects its own key, once, on its next status. A relay waiting in place is approved where it stands, the same device id and certificate, in one compare-and-set that refuses a relay revoked meanwhile; its requests are judged from the next one on, and an `access.device_paired` event marked `in_place` records it. |
-| Revoke a device, or deny a pairing | `POST /console/devices/{id}/revoke` | Revokes a paired device: its credential is refused from its next request, and the requests it is making end. A pairing that waits is denied instead. A [phone](/guides/network-install/#pair-a-phone) is revoked or denied by the same route: its sessions end, its approver key is removed, and the leases and read grants that key approved end with it. Refused from an agent's process on the peer_auth socket, and from a paired device, peer_auth on or off. |
+| Revoke a device, or deny a pairing | `POST /console/devices/{id}/revoke` | Revokes a paired device: its credential is refused from its next request, and the requests it is making end. A pairing that waits is denied instead. A [phone](/guides/your-phone/#lost-phone) is revoked or denied by the same route: its sessions end, its approver key is removed, and the leases and read grants that key approved end with it. Refused from an agent's process on the peer_auth socket, and from a paired device, peer_auth on or off. |
 | File a scope warrant's renewal | `POST /console/warrants/{id}/renew` | **File the renewal** on a scope warrant's [Renew form](#warrant-renewals): files, as the owner, a renewal of the chain's newest signed or expired warrant with the scope the form gives (anything wider than the warrant it renews is filed and flagged), an optional `attach=` note this console shows, bound by the SHA-256 of its body, and optional words. Writes no signature: it goes on to the renewal's page. Refused (409) while a renewal of the chain already waits, for a revoked chain, and for a note this console does not show; a warrant of a project it does not show is a 404. Refused from an agent's process on the peer_auth socket, and from a paired device. Records `warrant.requested`. |
 | Ready a renewal for your signature | `POST /console/warrants/{id}/renewal/sign` | **Go to sign this renewal** on a [renewal's page](#warrant-renewals), carrying `note.<id>=` the SHA-256 of each digest note body the page showed. Writes no signature. A note whose body changed since the page was drawn sends you back to read it again (409 for a JSON caller). A renewal filed more than five minutes ago, or one whose note changed since it was filed, is made again - a new id, nonce and expiry running from now, binding the bodies you read - and supersedes the one you read (`warrant.superseded` with reason `renewal_refreshed`, then `warrant.requested`). Then on to the warrant's own page, whose ceremony signs it. Refused for a renewal no longer waiting, one with a note this console does not show, from an agent's process on the peer_auth socket, and from a paired device. |
 | Save briefing settings | `POST /console/settings/briefing` | Writes the briefing knobs as a runtime **override row** in the DB. It never writes the config file. |
@@ -31785,10 +32195,10 @@ exist. The computers paired with this server, and how to pair another
   carries them in each device's `builds` (`relay`, `seam`: `version`, `source`,
   `none`, `behind`, `seen_at`), and this server's release as `server_build`.
 - **Phones** - only while the server has the
-  [phones feature](/guides/network-install/#pair-a-phone) on, or still holds
-  a phone: the pairing text the app takes to find this server (its https
-  address and its certificate's fingerprint, no secret), and the terminal
-  command that pairs a phone, each with a copy button. **Waiting for the
+  [phones feature](/guides/your-phone/) on, or still holds a phone: the pairing
+  text the app takes to find this server (its https address and its
+  certificate's fingerprint, no secret), as text and as a QR code to scan, and
+  the terminal command that pairs a phone, with copy buttons. **Waiting for the
   terminal** lists each phone that asked: its name, both key fingerprints,
   the address it asked from, until when it waits and what the app says of
   itself (its own report, which nothing checks), with **Deny**. **Paired
@@ -34272,6 +34682,8 @@ restore/ Only around a restore: what it staged, and its result
 pending.json A restore staged or under way; while it exists, updates wait
 last.json The last restore's result, shown until dismissed
 {id}/ archive.tar.gz (the verified copy of the backup), new/ (the restored data, before the swap), previous/ (the data a replace set aside, until it is saved as a backup)
+push/ Only once a phone asked to be woken: 0700, in no backup
+vapid.pem The key this server names itself with to a push service, 0600
 update/ The update check's and the updater's record (release builds only)
 state.json Last check, cached release list, running daemon, automatic-update state
 update.lock The updater's lock; never delete it

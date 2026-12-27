@@ -848,3 +848,71 @@ func TestPhoneChecks(t *testing.T) {
 	require.Empty(t, rows(off, r.db))
 	require.Empty(t, rows(config.Defaults(), nil))
 }
+
+// The half of a pairing that stands alone is a warning with what ends it, also
+// on a server that turned the phones feature off; a server with none reads as
+// it did. Only an earlier release leaves one, so the statements are its own.
+func TestPhoneChecks_AHalfPairingIsSaid(t *testing.T) {
+	r := pairPhNewTerminalRig(t)
+	ctx := context.Background()
+	rows := func(cfg config.Config) []string {
+		var out []string
+		for _, c := range devicePairingChecks(ctx, cfg, r.db) {
+			if c.name == phoneCheckName && c.status == statusWarn {
+				out = append(out, c.detail)
+			}
+		}
+		return out
+	}
+	exec := func(q string, args ...any) {
+		_, err := r.db.ExecContext(ctx, q, args...)
+		require.NoError(t, err)
+	}
+	off, client, noTLS := r.cfg, config.Defaults(), r.cfg
+	off.Features.Phones = false
+	noTLS.TLS = config.TLS{}
+	now := time.Now()
+
+	one, _ := proofCmdPairPhone(t, r.db, "phone-one", now)
+	require.Empty(t, rows(r.cfg), "a whole pairing is no finding")
+	require.Empty(t, rows(off))
+
+	exec(`DELETE FROM approver_credentials WHERE device_id = ?`, one.ID)
+	const left = " An earlier release of Seamless left this, run on this database: revoke every phone before you go back to one"
+	keyless := "1 paired phone(s) without an approver key: phone-one (" + one.ID + "). Such a phone opens no session. " +
+		"End it with `seamlessd devices revoke " + one.ID + "`, then pair it again from its app."
+	require.Equal(t, []string{keyless + left}, rows(r.cfg))
+	require.Equal(t, []string{keyless + left}, rows(off), "the feature off: what is left is said all the same")
+	started := rows(noTLS)
+	require.Len(t, started, 2, "asked for and not started: why, and what is left")
+	require.Equal(t, keyless+left, started[1])
+	require.Empty(t, rows(client), "an install that serves no other computer has no `devices` verb to name")
+
+	two, key := proofCmdPairPhone(t, r.db, "phone-two", now)
+	exec(`UPDATE devices SET status = 'revoked' WHERE id = ?`, two.ID)
+	orphan := " 1 approver key(s) of a phone that is not paired: phone-two (" + key.ID + "). Such a key approves nothing here and " +
+		"can stay. Only `seamlessd approvers reset --yes` removes it, with every passkey, Touch ID key and phone."
+	require.Equal(t, []string{keyless + orphan + left}, rows(r.cfg))
+
+	// It names the first three, and how many more there are.
+	for _, name := range []string{"phone-a", "phone-b", "phone-c", "phone-d"} {
+		p, _ := proofCmdPairPhone(t, r.db, name, now)
+		exec(`DELETE FROM approver_credentials WHERE device_id = ?`, p.ID)
+	}
+	got := rows(r.cfg)
+	require.Len(t, got, 1)
+	require.Contains(t, got[0], "5 paired phone(s) without an approver key: phone-one (")
+	require.Contains(t, got[0], ", and 2 more. Such a phone")
+
+	// The commands it names end what it says they end.
+	halves, _, err := store.PhoneHalves(ctx, r.db)
+	require.NoError(t, err)
+	for _, p := range halves {
+		_, err := store.RevokeDevice(ctx, r.db, p.ID, store.DeviceByTerminal, now)
+		require.NoError(t, err)
+	}
+	require.Equal(t, []string{orphan[1:] + left}, rows(r.cfg))
+	require.NoError(t, approvers(ctx, r.db, r.cfg, io.Discard, []string{"reset", "--yes"}, now))
+	require.Empty(t, rows(r.cfg))
+	require.Empty(t, rows(off))
+}

@@ -168,6 +168,8 @@ var c=q.get("client")||localStorage.getItem("clients")||"";var cs=c.split(",").f
         
         <li><a href="../guides/network-install/">Share one daemon across your computers</a></li>
         
+        <li><a href="../guides/your-phone/">Decide from your phone</a></li>
+        
         <li><a href="../guides/peer-auth/">Lock projects behind your approval</a></li>
         
         <li><a href="../guides/family-fences/">Fence a family of projects</a></li>
@@ -313,7 +315,7 @@ out only once you sign the request, with a passkey or a hardware key.
 <a href="../guides/verify-a-warrant/">Verify a warrant (for executors)</a> is the
 specification for that program: the warrant's canonical form, its passkey and
 SSH proofs, every check in order, and test vectors for any language.</p>
-<p>The last three are operational. <a href="../guides/data/">Import, back up &amp; restore</a> covers
+<p>The last four are operational. <a href="../guides/data/">Import, back up &amp; restore</a> covers
 the daily backups a release install takes on its own and restoring one from the
 console, putting <code>~/.seamless</code> in git, what deleting <code>seam.db</code> actually costs
 (the record of sessions, tasks, trials and events, never a memory or note), and
@@ -321,7 +323,9 @@ moving to a new machine.
 <a href="../guides/network-install/">Share one daemon across your computers</a> is the
 opt-in multi-computer shape: the Server's setup, each Client, pairing on the
 Devices page, approvals from any browser, and the daemon-side captures a
-remote device honestly does not get.
+remote device honestly does not get. <a href="../guides/your-phone/">Decide from your phone</a>
+pairs a phone with that server: what it may decide, what each fingerprint touch
+signs, and how you revoke it.
 <a href="../guides/troubleshooting/">Troubleshooting</a> is symptom-first, written for a
 system whose hooks deliberately fail open - where a broken install looks like
 silence, not an error message.</p>
@@ -379,6 +383,11 @@ silence, not an error message.</p>
   <a class="doc-card" href="../guides/network-install/">
     <h2>Share one daemon across your computers</h2>
     <p>Networked Seamless step by step - set up the Server with seamlessd setup, connect each Client, pair computers on the Devices page, sign in and approve from any browser, and every step by hand.</p>
+  </a>
+  
+  <a class="doc-card" href="../guides/your-phone/">
+    <h2>Decide from your phone</h2>
+    <p>Pair a phone with your server step by step - what it may decide, what each fingerprint touch signs, how it is told that something waits, and how you revoke it.</p>
   </a>
   
   <a class="doc-card" href="../guides/peer-auth/">
