@@ -91,7 +91,8 @@ Everything else is something you set up or an agent asked for:
   ([below](#push)): Google's, or the UnifiedPush server you chose. Your server
   sends it a wake when something begins to wait on you: encrypted for that
   phone, always of one length, with no project, title or agent in it. With no
-  phone registered, nothing is sent.
+  phone registered, nothing is sent, and the first version of the phone app
+  registers for none.
 
 The console adds nothing to this list. The daemon serves it whole: its pages,
 stylesheet, scripts and typefaces name no other host, and an image in text an
@@ -117,6 +118,10 @@ a Content-Security-Policy report on a Seamless page, with no browser extension
 at work on it, that is a bug worth [reporting](#report).
 
 ### What a push gives away {#push}
+
+The first version of the phone app uses no push: it looks at your server
+[every 15 minutes](/guides/your-phone/#notifications) instead. This is what holds
+for a phone that registers for one.
 
 A push only wakes the phone. It says that something of one kind (an access
 request, a gate) began to wait, and when the push was sent; the phone then asks

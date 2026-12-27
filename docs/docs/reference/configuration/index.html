@@ -876,8 +876,11 @@ on port 443 works without an entry, and Google's push service needs none.</li>
 <li><code>push_contact</code> is what every push tells the push service of you, a <code>mailto:</code>
 or <code>https:</code> address. Empty, the default, tells it nothing.</li>
 </ul>
-<p>All of it is new after v0.13.1; releases before it refuse config keys they do
-not know, so the example file leaves them commented out.</p>
+<p>The first version of the phone app
+<a href="../../guides/your-phone/#notifications">registers for no push</a>, so these last two
+change nothing yet.</p>
+<p>All of it is new after v0.14.4; that release and the ones before it refuse
+config keys they do not know, so the example file leaves them commented out.</p>
 <h3 id="security-monitor">Feeding a security monitor</h3>
 <p><code>screening.feed_socket</code> and <code>screening.feed_spool</code> deliver a metadata feed of
 events to a Unix socket, and the <code>commits:</code> block records the commits agents
@@ -2429,6 +2432,9 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # everything else. It means something only under peer_auth, where projects</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # are locked.</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   keep_out_of_locked_projects: false</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # The first version of the phone app registers for no push, so the two keys</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # below change nothing yet.</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   #</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # Push servers of your own that a phone may be woken through (UnifiedPush).</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # Any public https host on port 443 works without an entry, and Google&#39;s push</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # service needs none. Listed, a server may be on your own network, which a</span><span class="w">

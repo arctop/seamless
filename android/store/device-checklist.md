@@ -97,10 +97,10 @@ gardener proposal.
 | Row | Do | What must be seen |
 |---|---|---|
 | N1 | Turn notifications on | Only now the phone asks for the permission |
-| N2 | Let something begin to wait, the phone locked and dark for an hour | One notification within a minute or so, with fixed words: no kind, no project, no title, no name |
+| N2 | Let something begin to wait, the phone locked and in use within the last hour. Note the time | One notification, within half an hour, with fixed words: no kind, no project, no title, no name. Then once more with a phone that lay dark for an hour: note how late it comes |
 | N3 | Look at it on the locked screen and in the list | No button that decides |
 | N4 | Tap it | The app's lock, then the list. Never straight to an approval |
-| N5 | Stop Google Play services, or use a phone without them | The app says how it is told instead, and that it can be late |
+| N5 | Read "Notifications" on "This phone" | It says that the phone looks every 15 minutes and can miss a request. It offers no push service |
 | N6 | Revoke the phone, and let something wait | No notification |
 
 ## Work and the Diary

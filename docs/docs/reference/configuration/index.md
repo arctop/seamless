@@ -570,8 +570,12 @@ The keys of the `phones:` block are read from the file alone:
 - `push_contact` is what every push tells the push service of you, a `mailto:`
   or `https:` address. Empty, the default, tells it nothing.
 
-All of it is new after v0.13.1; releases before it refuse config keys they do
-not know, so the example file leaves them commented out.
+The first version of the phone app
+[registers for no push](https://thereisnospoon.org/docs/guides/your-phone/#notifications), so these last two
+change nothing yet.
+
+All of it is new after v0.14.4; that release and the ones before it refuse
+config keys they do not know, so the example file leaves them commented out.
 
 ### Feeding a security monitor {#security-monitor}
 
@@ -1637,6 +1641,9 @@ update:
 #   # everything else. It means something only under peer_auth, where projects
 #   # are locked.
 #   keep_out_of_locked_projects: false
+#   # The first version of the phone app registers for no push, so the two keys
+#   # below change nothing yet.
+#   #
 #   # Push servers of your own that a phone may be woken through (UnifiedPush).
 #   # Any public https host on port 443 works without an entry, and Google's push
 #   # service needs none. Listed, a server may be on your own network, which a

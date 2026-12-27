@@ -250,6 +250,8 @@ class NotificationsTest {
         rule.waitForIdle()
         reach("notify").assertIsOn()
         says("notifications", "Demo: this switch changes nothing.")
+        // The demo offers what the app has: no push service, and so no choice of one.
+        rule.onNodeWithTag("notify-by look", useUnmergedTree = true).assertDoesNotExist()
         assertNull(shadowOf(app.activity()).lastRequestedPermission)
         assertFalse(wakes.told.value.on)
         assertTrue(pushes.calls.isEmpty() && waker.asked.isEmpty())
