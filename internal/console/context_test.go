@@ -193,7 +193,7 @@ func TestContext_FocusedScopeAndDisabledChannels(t *testing.T) {
 	require.Equal(t, "/console/projects/ios?tab=context", contextLocation(t, mux, "/console/context?scope=project&project=ios"))
 	body := getHTMLBody(t, mux, "/console/projects/ios?tab=context")
 	require.Contains(t, body, "What ios receives and shares")
-	require.Contains(t, body, "Parent-memory inheritance is disabled")
+	require.Contains(t, body, "Turned off in the briefing&#39;s settings.")
 	require.Contains(t, body, "both sibling briefing channels are off")
 
 	// Switched off by the briefing settings: the list says so, and the family
@@ -257,7 +257,7 @@ func TestContext_SplitLineageUsesMoveHistory(t *testing.T) {
 	// Focusing a destination keeps the historical edge that reaches it.
 	getJSON(t, mux, "/console/context?format=json&scope=project&project=ios", &data)
 	require.Len(t, data.Lineages, 1)
-	require.Contains(t, getHTMLBody(t, mux, "/console/projects/ios?tab=context"), "Split lineage")
+	require.Contains(t, getHTMLBody(t, mux, "/console/projects/ios?tab=context"), "Where its memories went")
 }
 
 func TestContext_SplitLineagePagesTheFullMoveHistory(t *testing.T) {

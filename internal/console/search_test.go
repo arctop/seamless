@@ -262,7 +262,11 @@ func TestSearch_PageSortsAcrossEntityGroups(t *testing.T) {
 		"newest sort must cross the old kind-group boundary")
 	require.Contains(t, body, "search-filterbar")
 	require.Contains(t, body, ">1y</a>")
-	require.Contains(t, body, ">Confidence</option>")
+	// The order is the kit's menu of links, the chosen one marked.
+	require.NotContains(t, body, "<select", "no native select on Search")
+	require.Contains(t, body, `<summary class="menu-btn" aria-label="Sort: Newest first">`)
+	require.Regexp(t, `<a class="on" href="/console/search\?[^"]*sort=newest[^"]*q=chronology" aria-current="true" data-search-sort="newest">Newest first</a>`, body)
+	require.Contains(t, body, `data-search-sort="confidence">Confidence</a>`)
 }
 
 // A query below the FTS floor must render the empty state, not run a query that
@@ -984,8 +988,9 @@ func TestSxSearch_ShowMoreSurvivesTheControls(t *testing.T) {
 	} {
 		require.Contains(t, page, `href="`+href+`"`)
 	}
-	sortForm := between(t, page, `<label for="search-sort">`, `<form class="search-sort"`, "</form>")
-	require.Contains(t, sortForm, `<input type="hidden" name="more" value="tasks,sessions">`)
+	sortMenu := between(t, page, `data-search-sort="newest"`, `<details class="menu sort-menu search-sort-menu">`, "</details>")
+	require.Contains(t, sortMenu, `href="/console/search?scope=all&amp;w=all&amp;sort=newest&amp;more=tasks%2Csessions&amp;q=kept"`, "an order keeps what Show more opened")
+	require.Equal(t, 5, strings.Count(sortMenu, "more=tasks%2Csessions"), "every order does")
 	queryForm := between(t, page, `<button class="search-submit"`, `<form class="search search-query"`, "</form>")
 	require.NotContains(t, queryForm, `name="more"`)
 
@@ -1057,4 +1062,42 @@ func TestSxSearchJS_MirrorsCutGroups(t *testing.T) {
 		require.Contains(t, js, want)
 	}
 	require.NotContains(t, js, "scopes.indexOf(g.kind) === -1", "every group check goes through its scope")
+}
+
+// A result is one row read across: its kind, its title over the words that
+// matched, its project, its age. The bar is the kit's: the type that finds
+// trials is named Trials, as its count is, and the words that matched wear
+// the brand's soft color, never the amber of what waits on the owner.
+func TestSearch_RowsReadAcrossAndOneWordForTrials(t *testing.T) {
+	db, mux := newConsole(t)
+	seedSearchTask(t, db, "01SXROWS01", "seam", "dedupe the importer", "")
+	page := getHTMLBody(t, mux, "/console/search?q=dedupe")
+
+	require.Equal(t, "Trials", searchScopeLabel("trials"))
+	pills := between(t, page, "Trials", `<div class="search-pills"`, "</div>")
+	require.NotContains(t, pills, ">Labs<", "the type and its count use one word")
+
+	require.Contains(t, page, `<div class="search-cols" aria-hidden="true"><span>Kind</span><span>Result</span><span>Project</span><span>Updated</span></div>`)
+	row := page[strings.Index(page, `<article class="search-result row-link"`):]
+	row = row[:strings.Index(row, "</article>")]
+	last := -1
+	for _, part := range []string{`<span class="search-kind">task</span>`, `<div class="search-result-body">`,
+		`<span class="search-project">seam</span>`, `<span class="search-age"`} {
+		at := strings.Index(row, part)
+		require.Greater(t, at, last, "%s, in the row's order", part)
+		last = at
+	}
+	require.NotContains(t, row, "search-result-meta", "no second line of facts under the title")
+
+	found := false
+	for _, r := range cssRules(t) {
+		if r.selector != "mark" {
+			continue
+		}
+		found = true // one rule: Search and the palette mark a match alike
+		require.Contains(t, r.body, "var(--mark-soft)")
+		require.NotContains(t, r.body, "--role-wait")
+		require.NotContains(t, r.body, "--match")
+	}
+	require.True(t, found, "a match is marked in the console's own color")
 }

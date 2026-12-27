@@ -125,8 +125,8 @@ func wordFor(f taskFacts) taskWord {
 	return taskWord{Key: f.Status, Text: f.Status}
 }
 
-// waitingWord names who a task waits on, verbatim ("waiting on owner and
-// hardware"); a gate that names nobody waits on people. A named list goes
+// waitingWord names who a task waits on ("waiting on you and hardware": the
+// owner reads it, as whoWaits says them); a gate that names nobody waits on people. A named list goes
 // into the hint too: the chip clamps a long one to a line (console.css), and
 // the hint is where the rest of it reads. It is amber when the owner is one of
 // the who (onOwner) and neutral when it waits on someone else.
@@ -137,7 +137,13 @@ func waitingWord(who []string) taskWord {
 		w.Tone = "warn"
 	}
 	if len(who) > 0 {
-		list := approval.JoinAnd(who)
+		said := make([]string, 0, len(who))
+		for _, name := range who {
+			if name = whoWaits(name); !slices.Contains(said, name) {
+				said = append(said, name)
+			}
+		}
+		list := approval.JoinAnd(said)
 		w.Text = "waiting on " + list
 		w.Hint = "Waiting on " + list + " (a person, or an event outside Seamless)."
 	}
@@ -147,6 +153,14 @@ func waitingWord(who []string) taskWord {
 // onOwner says whether a gate naming who waits on the owner: the rule the
 // owner's count takes a gate by (ownerGateOpen).
 func onOwner(who string) bool { return core.GateWhoMatches(who, gateClearedByOwner) }
+
+// whoWaits is a gate's who as a row says it to the owner: "you" for them.
+func whoWaits(who string) string {
+	if onOwner(who) {
+		return "you"
+	}
+	return who
+}
 
 // statusWord words a bare status, a row that carries nothing else.
 func statusWord(status string) taskWord {

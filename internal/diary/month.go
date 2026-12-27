@@ -107,9 +107,11 @@ func (a *agentTotals) add(s *span, d dayRows, t *tally) {
 		su := t.use[id]
 		if su.busy > 0 {
 			ss := s.sessions[id]
-			u := a.agent(ss, su.busyModel(ss.Model))
-			u.Busy += su.busy
-			a.sessions[u.Key][id] = true
+			for _, sh := range su.busyByModel(ss.Model, d.lo, 1) {
+				u := a.agent(ss, sh.model)
+				u.Busy += sh.total
+				a.sessions[u.Key][id] = true
+			}
 		}
 		if su.unreported || !su.approximate || !su.counted {
 			continue

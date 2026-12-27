@@ -111,7 +111,15 @@ type projectRowVM struct {
 	TokensTotal int // real model tokens burned across the project's sessions
 	// Stage is the momentum maturity glyph, pre-rendered ("" when the stages
 	// could not be judged -- no trace in the row markup).
-	Stage template.HTML
+	Stage    template.HTML
+	seedling bool // Stage is the first one, which the Activity view leaves out
+	// Card draws the row as a card (the Activity view's first band), Line as
+	// one line (its other bands): Pulse is the sessions it started a day over
+	// projectPulseDays, Mix a card's open tasks as one bar, by their words.
+	Card  bool          `json:"-"`
+	Line  bool          `json:"-"`
+	Pulse template.HTML `json:"-"`
+	Mix   template.HTML `json:"-"`
 }
 
 // projectBit is one phrase of a row's work line or of what it needs: Key names
@@ -152,10 +160,12 @@ type projectGroupVM struct {
 	Reachable        int
 	ReachOfReachable int
 	ShowReach        bool `json:"-"` // the band's head draws its reach (projectsShowReach)
+	Cards            bool `json:"-"` // its rows are cards (projectShapes)
+	Lines            bool `json:"-"` // its rows are one line each (projectShapes)
 	Unregistered     int
 }
 
-// projectGlobalVM is the shared-context line under the summary tiles: the
+// projectGlobalVM is the shared-context line under the projects: the
 // global ("") scope's knowledge, which every project's briefing draws on.
 type projectGlobalVM struct {
 	Memories  int
@@ -173,6 +183,7 @@ type projectsData struct {
 	Show        string // all, or attention: only the projects that need attention
 	Window      string
 	WindowLabel string           `json:"-"`
+	ShowReach   bool             `json:"-"` // the board draws knowledge reach (projectsShowReach)
 	Windows     []windowOption   `json:"-"`
 	Groups      []projectGroupVM // activity and family views
 	Flat        []projectRowVM   // flat view
@@ -231,8 +242,6 @@ type projectsData struct {
 }
 
 func (s *Service) projectsList(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-
 	group := r.URL.Query().Get("group")
 	if group == "" {
 		group = projectGroupKeys[0]
@@ -265,7 +274,19 @@ func (s *Service) projectsList(w http.ResponseWriter, r *http.Request) {
 	now := time.Now().UTC()
 	win := store.ResolveRetrievalWindow(r.URL.Query().Get("w"), now)
 
-	board, err := store.ProjectsWithCounts(ctx, s.db(ctx), win, now, s.cfg.SessionIdleTTL)
+	r = s.navAhead(r)
+	ctx := r.Context()
+	locked := lockedProjects(ctx)
+	showReach := projectsShowReach(s.consoleLevel(ctx).Level, sortKey)
+	reach := sortKey == "coverage" || wantsJSON(r) // the order reads it at every level
+	scopesRead := soonErr(func() (store.SessionScopes, error) {
+		if !reach {
+			return store.SessionScopes{}, nil
+		}
+		return s.sessionScopes(ctx, win)
+	})
+	workRead := soonErr(func() (map[string]projectWorkFacts, error) { return s.projectWork(ctx, locked, now) })
+	board, err := s.projectsBoard(ctx, win, now, reach)
 	if err != nil {
 		s.serverError(w, r, err)
 		return
@@ -277,13 +298,12 @@ func (s *Service) projectsList(w http.ResponseWriter, r *http.Request) {
 	}
 	// Reach is over the memories that could have reached an agent: those a
 	// session in the window could have received (ledger_reach.go).
-	scopes, err := s.sessionScopes(ctx, win)
+	scopes, err := scopesRead()
 	if err != nil {
 		s.serverError(w, r, err)
 		return
 	}
-	locked := lockedProjects(ctx)
-	work, err := s.projectWork(ctx, locked, now)
+	work, err := workRead()
 	if err != nil {
 		s.serverError(w, r, err)
 		return
@@ -311,7 +331,7 @@ func (s *Service) projectsList(w http.ResponseWriter, r *http.Request) {
 		Group: group, Sort: sortKey, Query: query, Show: show,
 		Window: win.Key, WindowLabel: win.Label, Windows: windowOptions(win.Key),
 	}
-	showReach := projectsShowReach(s.consoleLevel(ctx).Level)
+	data.ShowReach = showReach
 	vmBySlug := make(map[string]projectRowVM, len(board))
 	var rows []projectRowVM // every project row the filter keeps, locked ones included
 	count := func(vm projectRowVM) {
@@ -338,7 +358,7 @@ func (s *Service) projectsList(w http.ResponseWriter, r *http.Request) {
 		data.ReachableSurfaced += vm.couldSurfaced
 		data.Reachable += vm.could
 	}
-	stages := s.projectStages(ctx, board, now)
+	stages := s.projectStages(ctx, board, win, now, reach)
 	q := strings.ToLower(query)
 	for _, b := range board {
 		p := meta[b.Project]
@@ -349,7 +369,7 @@ func (s *Service) projectsList(w http.ResponseWriter, r *http.Request) {
 			vm.Inherited = memoriesBySlug[p.ParentSlug]
 		}
 		if info, ok := stages[b.Project]; ok {
-			vm.Stage = stageGlyph(info, now)
+			vm.Stage, vm.seedling = stageGlyph(info, now), info.Stage == store.StageSeedling
 		}
 		work[b.Project].apply(&vm)
 		if vm.Global {
@@ -438,6 +458,7 @@ func (s *Service) projectsList(w http.ResponseWriter, r *http.Request) {
 		data.Groups = familyGroups(rows, vmBySlug, childrenOf, isParent, memoriesBySlug, less, filtered)
 	default:
 		data.Groups = activityGroups(rows, now, less, filtered)
+		s.projectShapes(ctx, data.Groups, now)
 	}
 	for i := range data.Groups {
 		data.Groups[i].ShowReach = showReach
@@ -445,43 +466,53 @@ func (s *Service) projectsList(w http.ResponseWriter, r *http.Request) {
 	s.render(w, r, "projects", pageData{Title: "Projects", Active: "projects", Data: data})
 }
 
-// projectsShowReach reports whether the board draws knowledge reach at lvl:
-// the tile with its target, the Reach sort and window, each band's and each
-// row's figure. Reach is a judged number, and Basic draws it on no other
-// screen (Memories hides how often a memory surfaced, the Knowledge
-// sky its vitals), so the board draws it from Standard up. The page's template gates
-// its own parts with the same level (templates/projects.html, registered in
-// screens.go surfaces); this is the answer its rows and bands carry. The
-// level only removes: a JSON caller, the sort and the window by URL are the
-// same at every level.
-func projectsShowReach(lvl level) bool { return lvl >= levelStandard }
+// projectsShowReach reports whether the board draws knowledge reach: its
+// tile, its window, each band's and each row's figure. It is what the Reach
+// sort is for, so the board draws it there and nowhere else: in every other
+// order the page is about work, and one more number a row is one more to read
+// past. Reach is a judged number that Basic draws on no other screen
+// (Memories hides how often a memory surfaced, the Knowledge sky its vitals),
+// so the sort is offered from Standard up (templates/projects.html, registered
+// in screens.go surfaces). The level only removes: a JSON caller, the sort and
+// the window by URL are the same at every level.
+func projectsShowReach(lvl level, sortKey string) bool {
+	return lvl >= levelStandard && sortKey == "coverage"
+}
 
-// activityGroups is the default view: Active (a live agent, or a session or
-// task touched within projectQuietAfter), then Quiet, then Retired. Quiet and
-// Retired fold; a band folds open when the filter matched a project inside it,
-// and Quiet stands open when nothing is Active, since then nothing waits above
-// it. Locked rows sort among the others by their last activity.
+// activityGroups is the default view: what is going on now (an active project
+// with a live agent, or with something that needs attention), then the other
+// Active ones (a session or task touched within projectQuietAfter), then
+// Quiet, then Retired. Quiet and Retired fold; a band folds open when the
+// filter matched a project inside it, and Quiet stands open when nothing is
+// active, since then nothing waits above it. Locked rows sort among the others
+// by their last activity.
 func activityGroups(rows []projectRowVM, now time.Time, less func(a, b projectRowVM) bool, filtered bool) []projectGroupVM {
-	var active, quiet, retired []projectRowVM
+	var going, active, quiet, retired []projectRowVM
 	for _, vm := range rows {
 		switch {
 		case vm.Retired:
 			retired = append(retired, vm)
-		case projectIsActive(vm, now):
-			active = append(active, vm)
-		default:
+		case !projectIsActive(vm, now):
 			quiet = append(quiet, vm)
+		case vm.Working > 0 || vm.Attention:
+			going = append(going, vm)
+		default:
+			active = append(active, vm)
 		}
 	}
 	var groups []projectGroupVM
+	if len(going) > 0 {
+		sortRows(going, less)
+		groups = append(groups, newProjectGroupVM("now", "Going on now", "activity", "An agent is at work, or something needs you", going))
+	}
 	if len(active) > 0 {
 		sortRows(active, less)
-		groups = append(groups, newProjectGroupVM("active", "Active", "activity", "A live agent, or a session or task in the last 30 days", active))
+		groups = append(groups, newProjectGroupVM("active", "Active", "activity", "A session or a task in the last 30 days", active))
 	}
 	if len(quiet) > 0 {
 		sortRows(quiet, less)
-		g := newProjectGroupVM("quiet", "Quiet", "moon", "No live agent, and no session or task in the last 30 days", quiet)
-		g.Folded, g.Open = true, filtered || len(active) == 0
+		g := newProjectGroupVM("quiet", "Quiet", "moon", "No session and no task in the last 30 days", quiet)
+		g.Folded, g.Open = true, filtered || len(going)+len(active) == 0
 		groups = append(groups, g)
 	}
 	if len(retired) > 0 {
@@ -491,6 +522,113 @@ func activityGroups(rows []projectRowVM, now time.Time, less func(a, b projectRo
 		groups = append(groups, g)
 	}
 	return groups
+}
+
+// projectPulseDays is how many days a project's pulse goes back, today
+// included.
+const projectPulseDays = 14
+
+// projectShapes makes the first band's rows cards and every other band's one
+// line each: a project with something going on is worth a card, whose two small
+// pictures say what it is made of and how busy it has been before any word is
+// read, and a hundred others are a list to find a name in. A band that stands
+// open keeps the pulse. A pulse that could not be read leaves the row without
+// one, never the page.
+func (s *Service) projectShapes(ctx context.Context, groups []projectGroupVM, now time.Time) {
+	from := localMidnight(now).AddDate(0, 0, 1-projectPulseDays)
+	started, err := store.SessionStartsByProject(ctx, s.db(ctx), from, projectPulseDays)
+	if err != nil {
+		s.logger.Warn("console: projects: sessions a day", "error", err)
+	}
+	for i := range groups {
+		g := &groups[i]
+		g.Cards, g.Lines = g.Key == "now", g.Key != "now"
+		for j := range g.Rows {
+			row := &g.Rows[j]
+			row.Card, row.Line = g.Cards, g.Lines
+			if row.seedling {
+				row.Stage = "" // most of them are, so a card and a line say nothing of it
+			}
+			if err == nil && !g.Folded && !row.Locked {
+				row.Pulse = projectPulse(started[row.Slug])
+			}
+			if g.Cards {
+				row.Mix = projectMix(*row)
+			}
+		}
+	}
+}
+
+// projectPulse draws the sessions a project started on each day as bars, the
+// newest at the right: nil is a project that started none. Its scale is the
+// project's own busiest day, and at least four, so a day with one session
+// never fills the box.
+func projectPulse(days []int) template.HTML {
+	const width, height, pitch, bar = 76.0, 22.0, 5.5, 4.0 // bar is the stroke's width in screen-projects.css
+	counts := make([]int, projectPulseDays)
+	copy(counts, days)
+	top, total := 4, 0
+	for _, n := range counts {
+		top, total = max(top, n), total+n
+	}
+	says := fmt.Sprintf("%s started in %d days, %d today", plural(total, "session", "sessions"), projectPulseDays, counts[len(counts)-1])
+	var b strings.Builder
+	fmt.Fprintf(&b, `<svg class="project-pulse" viewBox="0 0 %g %g" role="img"><title>%s</title>`, width, height, says)
+	// One shape for the days with none, one for those with some, one for
+	// today: a board of a hundred cards is not a thousand and a half bars.
+	var none, some, today strings.Builder
+	for i, n := range counts {
+		h, shape := 2.0, &none
+		if n > 0 {
+			h, shape = 3+(height-3)*float64(n)/float64(top), &some
+			if i == len(counts)-1 {
+				shape = &today
+			}
+		}
+		fmt.Fprintf(shape, "M%g %gv-%.3g", float64(i)*pitch+bar/2, height, h)
+	}
+	for _, p := range []struct {
+		class string
+		shape *strings.Builder
+	}{{"is-none", &none}, {"is-some", &some}, {"is-today", &today}} {
+		if p.shape.Len() > 0 {
+			fmt.Fprintf(&b, `<path class="%s" d="%s"/>`, p.class, p.shape)
+		}
+	}
+	b.WriteString(`</svg>`)
+	return template.HTML(b.String())
+}
+
+// projectMix draws a project's open tasks as one bar in the order an owner
+// asks for them: under way, stuck, ready, waiting on the owner, waiting on
+// somebody else, blocked. The words under it say the numbers, so the bar is a
+// picture alone. A project with nothing open has an empty one.
+func projectMix(vm projectRowVM) template.HTML {
+	yours := min(vm.OwnerGates, vm.Waiting)
+	parts := []struct {
+		key string
+		n   int
+	}{
+		{"in-progress", vm.InProgress}, {"stuck", vm.Lapsed + vm.Unclaimed}, {"ready", vm.Ready},
+		{"yours", yours + vm.Proposed}, {"waiting", vm.Waiting - yours}, {"blocked", vm.Blocked},
+	}
+	total := 0
+	for _, p := range parts {
+		total += p.n
+	}
+	var b strings.Builder
+	b.WriteString(`<svg class="project-mix" viewBox="0 0 100 5" preserveAspectRatio="none" aria-hidden="true">`)
+	at := 0
+	for _, p := range parts {
+		if p.n == 0 {
+			continue
+		}
+		fmt.Fprintf(&b, `<rect data-mix="%s" x="%.2f" width="%.2f" height="5"/>`, p.key,
+			100*float64(at)/float64(total), 100*float64(p.n)/float64(total))
+		at += p.n
+	}
+	b.WriteString(`</svg>`)
+	return template.HTML(b.String())
 }
 
 // familyGroups is the Family view: each shared-briefing family (a parent row
@@ -700,6 +838,7 @@ type projectWorkFacts struct {
 	plansMoving   int
 	awaiting      int
 	ownerGates    int
+	ownerWaiting  int // the owner gates of tasks no live claim holds: the ones Waiting counts
 	lockedBlocked int
 }
 
@@ -746,6 +885,9 @@ func (s *Service) projectWork(ctx context.Context, locked []string, now time.Tim
 		if ownerGateOpen(t) {
 			f := out[t.ProjectSlug]
 			f.ownerGates++
+			if !t.ClaimLive(now) {
+				f.ownerWaiting++
+			}
 			out[t.ProjectSlug] = f
 		}
 	}
@@ -783,13 +925,15 @@ func (f projectWorkFacts) apply(vm *projectRowVM) {
 	if vm.Attention {
 		vm.Needs = projectNeeds(*vm)
 	}
-	vm.Work = projectWorkLine(*vm)
+	vm.Work = projectWorkLine(*vm, f.ownerWaiting)
 }
 
 // projectWorkLine is a row's work line, plans first: "2 plans moving, 1 in
 // progress, 3 ready". Each phrase is a word of the task vocabulary
-// (taskwords.go); a row with no open work has none.
-func projectWorkLine(vm projectRowVM) []projectBit {
+// (taskwords.go); a row with no open work has none. The gates that wait on the
+// owner (yours) are its need's to count, right beside the line, so the line
+// counts only the tasks that wait beside them.
+func projectWorkLine(vm projectRowVM, yours int) []projectBit {
 	var bits []projectBit
 	if vm.PlansMoving > 0 {
 		bits = append(bits, projectBit{Key: "plans", Text: plural(vm.PlansMoving, "plan moving", "plans moving"),
@@ -799,11 +943,16 @@ func projectWorkLine(vm projectRowVM) []projectBit {
 		bits = append(bits, projectBit{Key: "stalled", Text: plural(stalled, "plan stalled", "plans stalled"),
 			Hint: "A plan with a step still open and nothing moved in 7 days"})
 	}
-	return append(bits, taskBits(vm.InProgress, vm.Ready, vm.Blocked, vm.Waiting)...)
+	bits = append(bits, taskBits(vm.InProgress, vm.Ready, vm.Blocked, max(vm.Waiting-yours, 0))...)
+	if n := len(bits); yours > 0 && n > 0 && bits[n-1].Key == wordWaiting {
+		bits[n-1].Text = fmt.Sprintf("%d behind a gate", vm.Waiting-yours)
+		bits[n-1].Hint = "A step a waiting gate holds, or a gate on somebody else"
+	}
+	return bits
 }
 
 // taskBits words open-task counts: in progress, ready, blocked, waiting on
-// people, each only when there is one.
+// a gate, each only when there is one.
 func taskBits(inProgress, ready, blocked, waiting int) []projectBit {
 	var bits []projectBit
 	for _, b := range []struct {
@@ -813,7 +962,7 @@ func taskBits(inProgress, ready, blocked, waiting int) []projectBit {
 		{inProgress, wordInProgress, "in progress", "Claimed by an agent"},
 		{ready, wordReady, "ready", "Nothing unfinished before it: an agent can claim it now"},
 		{blocked, wordBlocked, "blocked", "Waits on unfinished work before it"},
-		{waiting, wordWaiting, "waiting on people", "A gate, or a step a waiting gate holds"},
+		{waiting, wordWaiting, "waiting on a gate", "A gate, or a step a waiting gate holds"},
 	} {
 		if b.n > 0 {
 			bits = append(bits, projectBit{Key: b.key, Text: fmt.Sprintf("%d %s", b.n, b.text), Hint: b.hint})
@@ -907,15 +1056,28 @@ func plural(n int, one, many string) string {
 	return fmt.Sprintf("%d %s", n, many)
 }
 
+// few is how many of n rows a short list draws when it aims for shown: all of
+// them when only one would be left out, since "1 more" costs the line the row
+// itself would have taken.
+func few(shown, n int) int {
+	if n <= shown+1 {
+		return n
+	}
+	return shown
+}
+
 // boardLess is the row comparator a view sorts with: projectLess, except that
-// the Activity view's default Recent puts starred projects first, then those
-// with a live agent, then the most recent.
+// the Activity view's default Recent puts what needs attention first, then
+// starred projects, then those with a live agent, then the most recent.
 func boardLess(group, sortKey string) func(a, b projectRowVM) bool {
 	less := projectLess(sortKey)
 	if group != "activity" || sortKey != "recent" {
 		return less
 	}
 	return func(a, b projectRowVM) bool {
+		if a.Attention != b.Attention {
+			return a.Attention
+		}
 		if a.Favorite != b.Favorite {
 			return a.Favorite
 		}

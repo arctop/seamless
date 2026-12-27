@@ -29,8 +29,11 @@ func hrLead(t *testing.T, page, id string) string {
 	card = card[:strings.Index(card, "</article>")]
 	start := strings.Index(card, `<div class="held-lead" data-held-lead>`)
 	require.NotEqual(t, -1, start, "the card has no lead")
-	end := strings.Index(card[start:], `<details class="held-preview-box`)
-	require.NotEqual(t, -1, end, "the raw file follows the lead")
+	// The lead ends where the card says why the write was held; the raw file
+	// follows that, folded.
+	end := strings.Index(card[start:], `<div class="held-why">`)
+	require.NotEqual(t, -1, end, "why it was held follows the lead")
+	require.NotEqual(t, -1, strings.Index(card[start+end:], `<details class="held-preview-box`), "the raw file follows, folded")
 	return card[start : start+end]
 }
 
@@ -62,7 +65,9 @@ func hrHoldPlanted(t *testing.T, f heldFixture, hidden, key string) store.HeldWr
 // text, the raw file folded below. A hidden character and a secret planted in
 // both read in the lead exactly as they do in the raw view: spelled out,
 // redacted, marked, and never raw. Release and Discard decide it from there
-// and land back on Review, Discard still asks, and lockdown is one press away.
+// and land back on Review, and Discard still asks. Lockdown is one press away
+// on a line of its own, apart from the decision: under the page while it is
+// off, over it while it is on.
 func TestHeldReview_LeadsWithWhatTheWriteSays(t *testing.T) {
 	f := newHeldConsole(t, config.Features{Screening: true}, "basic")
 	// The daemon's wiring: the service knows the feature is on.
@@ -87,7 +92,7 @@ func TestHeldReview_LeadsWithWhatTheWriteSays(t *testing.T) {
 		require.NotContains(t, page, key, "%s: never the secret", path)
 
 		lead := hrLead(t, page, h.ID)
-		require.Contains(t, lead, "What the write says")
+		require.Contains(t, lead, "The write says")
 		desc := lead[strings.Index(lead, `<p class="held-lead-desc">`):]
 		desc = desc[:strings.Index(desc, "</p>")]
 		require.Contains(t, desc, secretMark, "%s: the description's secret is redacted and marked", path)
@@ -115,25 +120,47 @@ func TestHeldReview_LeadsWithWhatTheWriteSays(t *testing.T) {
 
 	// On Review the section leads, and its decisions come back to it.
 	page := getPeek(t, f.mux, "/console/gardener").Body.String()
-	held := strings.Index(page, `<section class="kit-sec rv-held" id="rv-held"`)
-	require.NotEqual(t, -1, held)
+	held := strings.Index(page, `<section class="rv-held is-waiting" id="rv-held"`)
+	require.NotEqual(t, -1, held, "a write that waits is the page's amber part")
+	require.Less(t, held, strings.Index(page, `<section class="lg" id="ledger"`), "held writes come first, before the ledger")
 	if queue := strings.Index(page, `class="lib-layout"`); queue != -1 {
 		require.Less(t, held, queue, "held writes come before the queue")
 	}
 	section := page[held:]
 	section = section[:strings.Index(section, "</section>")]
-	require.Contains(t, section, `data-lockdown="off"`)
-	require.Contains(t, section, `action="/console/held/lockdown"`, "lockdown is one press away")
-	require.Contains(t, section, `data-confirm="Turn lockdown on? Agents receive only confirmed or reviewed memories, and their changes to binding rules wait for you."`)
+	require.Contains(t, section, `<h2 id="rv-held-title">`)
+	require.Contains(t, section, `1 held write waits on you</h2>`)
 	require.Contains(t, section, `<a href="/console/held">Everything on Held writes</a>`)
-	require.Equal(t, 3, strings.Count(section, `<input type="hidden" name="return" value="/console/gardener">`),
-		"lockdown, Release and Discard each name Review")
+	require.Equal(t, 2, strings.Count(section, `<input type="hidden" name="return" value="/console/gardener">`),
+		"Release and Discard each name Review")
+	require.NotContains(t, section, "lockdown", "the lockdown switch is no part of a write's decision")
+	// The switch has a line of its own, under the page while lockdown is off.
+	line := strings.Index(page, `<section class="rv-lockdown" id="rv-lockdown"`)
+	require.NotEqual(t, -1, line)
+	require.Greater(t, line, strings.Index(page, `<section class="lg" id="ledger"`), "lockdown off: its line is under the page")
+	lockdown := page[line:]
+	lockdown = lockdown[:strings.Index(lockdown, "</section>")]
+	require.Contains(t, lockdown, `data-lockdown="off"`)
+	require.Contains(t, lockdown, "Lockdown is off</h2>")
+	require.Contains(t, lockdown, `action="/console/held/lockdown"`, "lockdown is one press away")
+	require.Contains(t, lockdown, `data-confirm="Turn lockdown on? Agents receive only confirmed or reviewed memories, and their changes to binding rules wait for you."`)
+	require.Equal(t, 1, strings.Count(lockdown, `<input type="hidden" name="return" value="/console/gardener">`), "the switch names Review too")
+	require.NotContains(t, lockdown, "Nothing is held.", "a write waits")
+	require.Equal(t, 1, strings.Count(page, `<a href="/console/held">Everything on Held writes</a>`), "the way to Held writes is said once")
 	require.NotContains(t, getPeek(t, f.mux, "/console/held").Body.String(), `name="return"`, "on its own screen a card returns there")
 
 	rr := postForm(f.mux, "/console/held/lockdown", "on=1&return=/console/gardener")
 	require.Equal(t, http.StatusSeeOther, rr.Code)
 	require.True(t, strings.HasPrefix(rr.Header().Get("Location"), "/console/gardener?notice="), rr.Header().Get("Location"))
-	require.Contains(t, getPeek(t, f.mux, "/console/gardener").Body.String(), `<span class="badge warn">lockdown on</span>`)
+	// While it is on, the line is amber and leads the page, over the write.
+	on := getPeek(t, f.mux, "/console/gardener").Body.String()
+	line = strings.Index(on, `<section class="rv-lockdown is-on" id="rv-lockdown"`)
+	require.NotEqual(t, -1, line)
+	require.Less(t, line, strings.Index(on, `<section class="rv-held is-waiting" id="rv-held"`), "lockdown on: its line leads")
+	require.Contains(t, on[line:], `data-lockdown="on"`)
+	require.Contains(t, on[line:], "Lockdown is on</h2>")
+	require.Contains(t, on[line:], "Turn lockdown off</button>")
+	require.Equal(t, 1, strings.Count(on, `id="rv-lockdown"`), "the line is drawn once")
 
 	rr = postForm(f.mux, "/console/held/"+h.ID+"/discard", "return=/console/gardener")
 	require.Equal(t, http.StatusSeeOther, rr.Code)
@@ -141,6 +168,20 @@ func TestHeldReview_LeadsWithWhatTheWriteSays(t *testing.T) {
 	after := getPeek(t, f.mux, "/console/gardener").Body.String()
 	require.NotContains(t, after, `data-hold="`+h.ID+`"`)
 	require.Contains(t, after, "Nothing is held.")
+
+	// With nothing held and lockdown off there is only the line at the foot:
+	// the switch is still one press away, and nothing amber is left.
+	rr = postForm(f.mux, "/console/held/lockdown", "on=0&return=/console/gardener")
+	require.Equal(t, http.StatusSeeOther, rr.Code)
+	after = getPeek(t, f.mux, "/console/gardener").Body.String()
+	foot := strings.Index(after, `<section class="rv-lockdown" id="rv-lockdown"`)
+	require.NotEqual(t, -1, foot)
+	require.NotContains(t, after, `id="rv-held"`, "no write waits, so no card section")
+	require.Greater(t, foot, strings.Index(after, `<section class="lg" id="ledger"`), "nothing waits: the line is under the page")
+	require.Contains(t, after[foot:], "Nothing is held.")
+	require.Contains(t, after[foot:], `action="/console/held/lockdown"`)
+	require.NotContains(t, after, "is-waiting")
+	require.NotContains(t, after, `rv-lockdown is-on`)
 
 	// A return that names no console page lands on the Held screen.
 	for _, bad := range []string{"https://example.com/", "//example.com/console/", "/elsewhere"} {
@@ -154,7 +195,9 @@ func TestHeldReview_LeadsWithWhatTheWriteSays(t *testing.T) {
 // frontmatter is body throughout, and one with no text has no lead.
 func TestHeldReview_OffAndEdges(t *testing.T) {
 	off := newHeldConsole(t, config.Features{}, "basic")
-	require.NotContains(t, getPeek(t, off.mux, "/console/gardener").Body.String(), `id="rv-held"`)
+	offPage := getPeek(t, off.mux, "/console/gardener").Body.String()
+	require.NotContains(t, offPage, `id="rv-held"`)
+	require.NotContains(t, offPage, `id="rv-lockdown"`)
 
 	f := newHeldConsole(t, config.Features{Screening: true}, "basic")
 	require.Nil(t, f.cs.heldLeadOf("", nil))
@@ -169,4 +212,27 @@ func TestHeldReview_OffAndEdges(t *testing.T) {
 	lead = f.cs.heldLeadOf("---\ndescription: not a head\nbody\n", nil)
 	require.Empty(t, lead.Description)
 	require.Contains(t, string(lead.Body), "description: not a head")
+}
+
+// The lead shows a description without the YAML quotes around its value: the
+// pair around the whole value goes, and a doubled single quote inside reads as
+// one. A value quoted on one side only, a value that is only its quotes, and
+// a quote inside the value stay as written; marks inside are kept.
+func TestHeldUnquoted_TakesTheYAMLQuotesOffTheLead(t *testing.T) {
+	const q, dq = "&#39;", "&#34;"
+	for _, c := range []struct{ name, in, want string }{
+		{"plain", "Alert routes match top to bottom.", "Alert routes match top to bottom."},
+		{"single quoted", q + "Alert routes: top to bottom." + q, "Alert routes: top to bottom."},
+		{"double quoted", dq + "Alert routes: top to bottom." + dq, "Alert routes: top to bottom."},
+		{"a doubled quote is one", q + "the router" + q + q + "s first match" + q, "the router" + q + "s first match"},
+		{"a doubled quote in double quotes stays", dq + "it" + q + q + "s" + dq, "it" + q + q + "s"},
+		{"an opening quote alone", q + "tis the season", q + "tis the season"},
+		{"a closing quote alone", "the season" + q, "the season" + q},
+		{"only quotes", q + q, q + q},
+		{"a quote inside", "the router" + q + "s first match", "the router" + q + "s first match"},
+		{"a mark inside", q + `see <mark class="held-mark">[U+200B]</mark> here` + q, `see <mark class="held-mark">[U+200B]</mark> here`},
+		{"a mark first", `<mark class="held-mark">` + q + `x</mark>` + q, `<mark class="held-mark">` + q + `x</mark>` + q},
+	} {
+		require.Equal(t, c.want, heldUnquoted(c.in), c.name)
+	}
 }

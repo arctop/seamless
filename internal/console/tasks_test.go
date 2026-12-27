@@ -386,7 +386,7 @@ func TestRwTaskReader_WordsHolderLease(t *testing.T) {
 		require.Contains(t, body, `data-word="`+word+`"`, "task %s reads %s", id, word)
 	}
 	gated := getHTMLBody(t, mux, "/console/tasks/"+f.gated+"?peek=1")
-	require.Contains(t, gated, ">waiting on owner</span>")
+	require.Contains(t, gated, ">waiting on you</span>")
 	// The dependency list words each blocker and copies its id.
 	blocked := getHTMLBody(t, mux, "/console/tasks/"+f.blocked+"?peek=1")
 	deps := blocked[strings.Index(blocked, "Depends on"):]

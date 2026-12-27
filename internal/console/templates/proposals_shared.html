@@ -59,38 +59,43 @@
 {{end}}
 
 {{/* held-card is one held write as the owner decides it, drawn by the Held
-     screen and by Review's first section (held_review.go): what it is and
-     why it is held, what it says, what releasing changes, the raw file
-     folded, then Release (Promote for a restricted account's proposal) and
-     Discard. A card drawn on Review names it in return=, so the decision
-     lands back there. */}}
+     screen and by Review's first section (held_review.go), as one calm
+     card: what it is, who wrote it and where at the head's end; what the
+     write says, large; why it is held, in words (each reason's code is its
+     title); what releasing changes and the raw file, folded; then the
+     decision in the card's foot, Discard and then Release (Promote for a
+     restricted account's proposal) at its end. A card drawn on Review names
+     it in return=, so the decision lands back there. */}}
 {{define "held-card"}}
 <article class="held-card{{if .Stale}} is-stale{{end}}" id="held-{{.ID}}" data-hold="{{.ID}}"{{if .Accent}} data-accent="{{.Accent}}"{{end}}>
   <header class="held-card-head">
-    <span class="badge">{{.What}}</span>
+    <span class="held-what">{{icon "pause"}}{{.What}}</span>
     {{if .Link}}<a class="held-name" href="{{.Link}}">{{.Name}}</a>{{else}}<strong class="held-name">{{.Name}}</strong>{{end}}
-    <span class="held-meta">{{if .Project}}<a href="/console/projects/{{.Project}}">{{.Project}}</a>{{else}}global{{end}} &middot; {{.Tool}}{{if .SessionID}} &middot; <a class="mono" href="/console/sessions/{{.SessionID}}">{{.Session}}</a>{{end}} &middot; {{agoTime .CreatedAt}}</span>
+    <span class="held-meta">{{if .Project}}<a href="/console/projects/{{.Project}}">{{.Project}}</a>{{else}}global{{end}}{{if .SessionID}} &middot; <a class="mono" href="/console/sessions/{{.SessionID}}" title="{{.Session}}">{{agentHandle .Session}}</a>{{end}} &middot; <span title="Written with {{.Tool}}">{{agoTime .CreatedAt}}</span></span>
   </header>{{if .Proposal}}
   <p class="held-note held-proposer" data-proposer="{{.Account}}">Proposed by {{if .Account}}account <strong class="mono">{{.Account}}</strong>{{else}}a restricted account{{end}}</p>{{end}}
-  <ul class="held-reasons" aria-label="Why it is held">
-    {{range .Reasons}}<li class="held-reason" data-family="{{.Family}}"><code>{{.Code}}</code>{{if .Words}} {{.Words}}{{end}}</li>{{end}}
-  </ul>
-  {{/* The note says what Release would do; a stale hold offers no Release,
-       and its note would describe a target that has since moved on. */}}
-  {{if and .Note (not .Stale)}}<p class="held-note">{{.Note}}</p>{{end}}
   {{/* The card opens on what the write says: its description and its body
        as text (heldLeadOf), cut from the very preview the raw view below
        shows, so hidden characters are spelled out, secrets redacted and
-       each reason's match marked there exactly as here. A held update
-       then shows what releasing changes in the file it replaces. The raw
-       file, frontmatter included, follows folded. */}}
+       each reason's match marked there exactly as here. */}}
   {{with .Lead}}
   <div class="held-lead" data-held-lead>
-    <p class="held-lead-cap">What the write says <small>(hidden characters spelled out, secrets redacted{{if $.Marked}}; what each reason matched is marked in its color{{end}})</small></p>
+    <p class="held-lead-cap">The write says{{if $.Marked}} <small>what each reason matched is marked in its color</small>{{end}}</p>
     {{with .Description}}<p class="held-lead-desc">{{.}}</p>{{end}}
     {{with .Body}}<div class="held-lead-body">{{.}}</div>{{end}}
   </div>
   {{end}}
+  <div class="held-why">
+    <span class="held-why-k" id="held-why-{{.ID}}">Held because</span>
+    <ul class="held-reasons" aria-labelledby="held-why-{{.ID}}">
+      {{range .Reasons}}{{template "held-reason" .}}{{end}}
+    </ul>
+  </div>
+  {{/* The note says what Release would do; a stale hold offers no Release,
+       and its note would describe a target that has since moved on. */}}
+  {{if and .Note (not .Stale)}}<p class="held-note">{{.Note}}</p>{{end}}
+  {{/* A held update shows what releasing changes in the file it replaces.
+       The raw file, frontmatter included, follows folded. */}}
   {{if .Diff}}
   <details class="held-preview-box held-diff-box" open>
     <summary>{{if .Stale}}Against the current {{.ItemKind}}{{else}}What releasing changes{{end}} <small>(lines removed from the current {{.ItemKind}} marked &minus;, lines the write adds marked +{{if .DiffFolded}}, unchanged lines folded{{end}}; hidden characters spelled out, secrets redacted{{if .DiffMarked}}; what each reason matched is marked in its color{{end}})</small></summary>
@@ -105,22 +110,30 @@
     <pre class="held-preview">{{.Marks}}</pre>
   </details>
   {{end}}
-  <div class="held-actions">
+  <footer class="held-actions">
     {{if .Stale}}
     <p class="held-stale">{{icon "triangle-alert"}} The {{.ItemKind}} changed after this was held, so releasing it would undo that change. Discard it; the agent can write again.</p>
     {{else}}
-    <form method="post" action="/console/held/{{.ID}}/release">
-      {{with .Back}}<input type="hidden" name="return" value="{{.}}">{{end}}
-      <button class="btn primary small" type="submit">{{icon "check"}} {{if .Proposal}}Promote{{else}}Release{{end}}</button>
-    </form>
+    <p class="held-actions-note">It reaches no agent until you {{if .Proposal}}promote{{else}}release{{end}} it. A discard erases its text.</p>
     {{end}}
     <form method="post" action="/console/held/{{.ID}}/discard">
       {{with .Back}}<input type="hidden" name="return" value="{{.}}">{{end}}
-      <button class="btn small" type="submit" data-confirm="{{if .Proposal}}Discard this proposal? Nothing lands, and its text is erased.{{else}}Discard this held write? Nothing lands, and its text is erased.{{end}}" data-confirm-label="Discard it">{{icon "x"}} Discard</button>
+      <button class="btn held-discard" type="submit" data-confirm="{{if .Proposal}}Discard this proposal? Nothing lands, and its text is erased.{{else}}Discard this held write? Nothing lands, and its text is erased.{{end}}" data-confirm-label="Discard it">{{icon "x"}} Discard</button>
     </form>
-  </div>
+    {{if not .Stale}}
+    <form method="post" action="/console/held/{{.ID}}/release">
+      {{with .Back}}<input type="hidden" name="return" value="{{.}}">{{end}}
+      <button class="btn primary" type="submit">{{icon "check"}} {{if .Proposal}}Promote{{else}}Release{{end}}</button>
+    </form>
+    {{end}}
+  </footer>
 </article>
 {{end}}
+
+{{/* held-reason is one reason a write is held, or one finding of a screen,
+     in words: its code is the chip's title, and its only text when the code
+     has no words. Its family is its color (screening.Family). */}}
+{{define "held-reason"}}<li class="held-reason" data-family="{{.Family}}" data-code="{{.Code}}"{{if .Words}} title="{{.Code}}"{{end}}>{{if .Words}}{{.Words}}{{else}}<code>{{.Code}}</code>{{end}}</li>{{end}}
 
 {{/* suggest-on draws a waiting suggestion on its subject: a plan card, a
      task row, a memory's page (suggest.go). Its argument is the subject's

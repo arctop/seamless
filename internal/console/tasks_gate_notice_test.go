@@ -49,7 +49,7 @@ func TestTkMarkAsHandled_AHeldStepsGateTellsItsHolder(t *testing.T) {
 
 	_, param, msg := tkFlash(t, tkPost(t, mux, "/console/tasks/"+step+"/gate/clear", url.Values{"note": {"signed"}, "mark": {gmMark(t, db, step)}}, false))
 	require.Equal(t, "notice", param, msg)
-	require.Equal(t, "Marked as handled: the step's gate is cleared.", msg)
+	require.Equal(t, "Answered: the step's gate is cleared.", msg)
 	got := tkTaskByID(t, db, step)
 	require.False(t, got.Gate.Open())
 	require.Equal(t, "owner", got.Gate.ClearedBy)

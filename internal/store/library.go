@@ -24,10 +24,10 @@ func CountInjectedSessions(ctx context.Context, db *sql.DB, itemID string) (int,
 	}
 	var n int
 	err := db.QueryRowContext(ctx, `SELECT COUNT(DISTINCT e.session_id) FROM events e
-		WHERE e.kind = ? AND (e.item_id = ? OR EXISTS (
+		WHERE e.kind = ? AND (e.item_id = ? OR instr(e.payload, ?) > 0 AND EXISTS (
 			SELECT 1 FROM json_each(CASE WHEN json_valid(e.payload) THEN e.payload ELSE '{}' END, '$.item_ids') j
 			WHERE j.value = ?))`,
-		string(core.EventInjected), itemID, itemID).Scan(&n)
+		string(core.EventInjected), itemID, spelledInJSON(itemID), itemID).Scan(&n)
 	if err != nil {
 		return 0, fmt.Errorf("store.CountInjectedSessions: %w", err)
 	}

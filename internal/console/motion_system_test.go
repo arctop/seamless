@@ -1,6 +1,8 @@
 package console
 
 import (
+	"context"
+	"fmt"
 	"html"
 	"os"
 	"path/filepath"
@@ -11,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/arctop/seamless/internal/config"
+	"github.com/arctop/seamless/internal/core"
 )
 
 // System opens on its list (plan:console-next G10, decision D9): every part
@@ -33,7 +36,7 @@ func TestMotionSystem_TheListIsThePage(t *testing.T) {
 		require.NotEqual(t, -1, at, "%s has a row, keyed for the live morph", p.ID)
 		row := page[at : at+strings.Index(page[at:], "</details></li>")]
 		text := html.UnescapeString(row)
-		require.Contains(t, text, `<span class="sys-nm">`+p.Label+`</span><span class="sys-line">`+p.HeroLine()+`</span><span class="sys-st">`+p.StateWord()+`</span></summary>`)
+		require.Contains(t, text, `<span class="sys-nm">`+p.Label+`</span><span class="sys-line">`+p.HeroLine()+`</span><span class="sys-st" title="`+p.StateTitle()+`">`+p.StateWord()+`</span></summary>`)
 		require.Contains(t, text, p.What, "%s: what it does", p.ID)
 		for _, m := range p.Metrics {
 			require.Contains(t, text, `<dt>`+m.Label+`</dt><dd>`+m.Value, p.ID)
@@ -53,6 +56,52 @@ func TestMotionSystem_TheListIsThePage(t *testing.T) {
 		}
 	}
 	require.Contains(t, page, `id="sys-3d" aria-pressed="false" aria-controls="sys-stage" hidden>`, "a button that needs a script is not offered without one")
+}
+
+// What needs the owner leads the list: each part marked as needing attention
+// says why and offers the link that mends or explains it, above the rings.
+// The parts that are off fold under each ring's running ones, named on the
+// fold; each keeps its row and its id inside it, so a link to it still lands.
+func TestMotionSystem_WhatNeedsYouLeadsAndOffFolds(t *testing.T) {
+	mux, svc := sfService(t, Config{})
+	quiet := getPeek(t, mux, "/console/settings?s=system").Body.String()
+	require.NotContains(t, quiet, `id="sys-attention"`, "nothing needs the owner: no band")
+
+	id, err := svc.cfg.Events.Record(context.Background(), core.Event{Kind: core.EventHookError, Payload: map[string]any{"error": "x"}})
+	require.NoError(t, err)
+	page := getPeek(t, mux, "/console/settings?s=system").Body.String()
+	band := lvBetween(t, page, `<section class="sys-attn" id="sys-attention"`, `</section>`)
+	require.Contains(t, band, `>1 part needs you</h2>`)
+	require.Contains(t, band, `<li id="attn-hooks"><a class="sys-attn-nm" href="#part-hooks">Hooks</a>`+
+		`<span class="sys-attn-why">1 hook call failed in the last 24 hours, so a session may have missed its briefing.</span>`+
+		`<a class="sys-attn-fix" href="/console/events/`+id+`">Read the latest<svg`)
+	require.Less(t, strings.Index(page, `id="sys-attention"`), strings.Index(page, `class="sys-index"`), "before the list")
+	require.Contains(t, page, `<p class="sys-why">1 hook call failed in the last 24 hours`, "and the part's own row says it too, where its details are")
+
+	d := systemJSON(t, mux)
+	folded := 0
+	for _, ring := range d.Rings() {
+		at := strings.Index(page, `<section class="sys-ring" id="ring-`+ring+`">`)
+		require.NotEqual(t, -1, at, ring)
+		sec := page[at : at+strings.Index(page[at:], "</section>")]
+		fold := strings.Index(sec, `<details class="sys-offs">`)
+		off := d.RingOff(ring)
+		require.Equal(t, len(off) > 0, fold != -1, "%s: a fold only where a part is off", ring)
+		if fold != -1 {
+			require.Contains(t, html.UnescapeString(sec[fold:]), `</span>`+plural(len(off), "off", "off")+`: `+d.OffNames(ring)+`</summary>`, "%s: the fold names what it holds", ring)
+		}
+		for _, p := range d.RingParts(ring) {
+			row := strings.Index(sec, `<li id="row-`+p.ID+`" `)
+			require.NotEqual(t, -1, row, p.ID)
+			if p.State == partOff || p.State == partAbsent {
+				require.Greater(t, row, fold, "%s is off: inside the fold", p.ID)
+				folded++
+			} else {
+				require.True(t, fold == -1 || row < fold, "%s runs: above the fold", p.ID)
+			}
+		}
+	}
+	require.Positive(t, folded, "the fixture has parts that are off")
 }
 
 // The choice is this browser's (localStorage), and the scene's script and data
@@ -113,4 +162,41 @@ func TestMotionSystem_HeroLine(t *testing.T) {
 	}
 	require.Equal(t, partOff, systemPart{State: partAbsent}.Swatch())
 	require.Equal(t, partWarn, systemPart{State: partWarn}.Swatch())
+}
+
+// A part that is on and still says for how long, never a bare "Quiet" beside
+// a figure of the whole day: the minute of its newest event in the spark's
+// window, or the whole window and more. Its tooltip says what the word means.
+func TestSystem_AnIdlePartSaysForHowLong(t *testing.T) {
+	spark := func(agos ...int) *partActivity {
+		a := &partActivity{spark: make([]int, systemSparkMinutes)}
+		for _, ago := range agos {
+			a.spark[len(a.spark)-1-ago]++
+		}
+		return a
+	}
+	require.Equal(t, "3 min", spark(3, 17).idleFor(), "the newest event counts")
+	require.Equal(t, "1 min", spark(0).idleFor(), "never zero minutes")
+	require.Equal(t, fmt.Sprintf("%d min", systemSparkMinutes-1), spark(systemSparkMinutes-1).idleFor())
+	require.Equal(t, fmt.Sprintf("%d+ min", systemSparkMinutes), spark().idleFor(), "nothing in the window")
+	require.Equal(t, fmt.Sprintf("%d+ min", systemSparkMinutes), (*partActivity)(nil).idleFor())
+
+	idle := systemPart{State: partIdle, IdleFor: "3 min"}
+	require.Equal(t, "Idle 3 min", idle.StateWord())
+	require.Equal(t, "On. Nothing has come through it for 3 minutes; its figure counts the whole day", idle.StateTitle())
+	require.Contains(t, systemPart{State: partIdle, IdleFor: "1 min"}.StateTitle(), "for a minute;")
+	require.Equal(t, "Idle", systemPart{State: partIdle}.StateWord(), "a part no event times says only that it waits")
+	require.Equal(t, "On, and waiting to be used", systemPart{State: partIdle}.StateTitle())
+	require.Equal(t, "Running", systemPart{State: partOn, IdleFor: "3 min"}.StateWord())
+	require.Equal(t, "Needs you", systemPart{State: partWarn}.StateWord(), "the console's words for what waits on the owner")
+	for _, state := range []string{partOn, partIdle, partWarn, partOff, partAbsent} {
+		p := systemPart{State: state}
+		require.NotContains(t, p.StateWord()+p.StateTitle(), "Quiet", state)
+		require.NotEmpty(t, p.StateTitle(), state)
+	}
+
+	// A figure below ten thousand is grouped as every other count is.
+	require.Equal(t, "999", countWord(999))
+	require.Equal(t, "2,207", countWord(2207))
+	require.Equal(t, compactNum(43000), countWord(43000))
 }

@@ -277,8 +277,8 @@ func TestDcFocus_MovesWithTheWork(t *testing.T) {
 	rows := string(rowsJS)
 	require.Contains(t, lvBody(t, rows, "function rowAt(el) {"), "var row = el && el.closest ? el.closest(ROW) : null;")
 	require.Contains(t, lvBody(t, rows, "function step(d) {"), "var cur = here(), list = peers(cur), at = list.indexOf(cur);", "j and k count from the row an action sits in")
-	require.Contains(t, rows, "run: function (e) { return e && e.key === 'Enter' && !onRow() ? false : read(false); }",
-		"Enter on a row's action still presses the action")
+	require.Contains(t, rows, "run: function (e) { return e && e.key === 'Enter' && (!onRow() || here().id === 'home-card') ? false : read(false); }",
+		"Enter on a row's action still presses the action, and on Home's open card it is Home's own")
 
 	require.Contains(t, js, "key: 'Escape', typing: true,")
 	require.Contains(t, js, "when: function () { var at = document.activeElement; return !!(at && at.matches && at.matches(FILTER)); },")
@@ -314,7 +314,10 @@ func TestDcToast_OneToastCarriesTheUndo(t *testing.T) {
 	flash := lvBody(t, js, "function flash(message, tone, action, event) {")
 	lvInOrder(t, flash,
 		"if (!action && tone !== 'error') action = offered;",
-		"offered = null;",
+		"if (!action && tone !== 'error' && earlier) action = { label: 'Undo the one before',", // two decisions, two ways back
+		"offered = earlier = null;",
+		"undoing && !toast.hidden && toast.querySelector('.toast-action')) action.before = undoing;",
+		"earlier = action.before || null;",
 		"liftToast(toast);",
 		"holdToast(toast, button || (event && event.href) ? ACTION_MS : TOAST_MS);")
 	lift := lvBody(t, js, "function liftToast(toast) {")

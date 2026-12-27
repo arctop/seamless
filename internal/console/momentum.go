@@ -19,8 +19,32 @@ import (
 // advances are recorded as project.stage_reached events, once per crossing by
 // construction (the latch only moves forward, and a project it first sees is
 // seeded rather than crossed).
-func (s *Service) projectStages(ctx context.Context, rows []store.ProjectBoardRow, now time.Time) map[string]store.ProjectStageInfo {
-	stages, crossings, err := store.EvaluateProjectStagesWith(ctx, s.db(ctx), s.writeDB(), rows, now)
+//
+// The last stage asks how far a project's memories reach, so rows whose board
+// was read without the reach over win (reach false) get it here. While it is
+// still being read there are no marks, and nothing is judged: a stage judged
+// without it is one too low, and it would be kept as the project's own.
+func (s *Service) projectStages(ctx context.Context, rows []store.ProjectBoardRow, win store.RetrievalWindow, now time.Time, reach bool) map[string]store.ProjectStageInfo {
+	if !reach {
+		report, ok, err := s.retrievalReportSoon(ctx, win)
+		if err != nil {
+			s.logger.Warn("console: project stages: reach", "error", err)
+			return nil
+		}
+		if !ok {
+			return nil
+		}
+		rows = store.WithReach(rows, report)
+	}
+	events, ok, err := s.eventsByProject(ctx)
+	if err != nil {
+		s.logger.Warn("console: project stages", "error", err)
+		return nil
+	}
+	if !ok {
+		return nil
+	}
+	stages, crossings, err := store.EvaluateProjectStagesOver(ctx, s.db(ctx), s.writeDB(), rows, events, now)
 	if err != nil {
 		s.logger.Warn("console: project stages", "error", err)
 		return nil

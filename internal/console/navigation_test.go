@@ -145,8 +145,7 @@ func TestQueryControls_AreWiredAcrossConsole(t *testing.T) {
 		"projects":              4,
 		"sessions":              5,
 		"search":                5,
-		"library":               1,
-		"library_shared":        7,
+		"library_shared":        15, // the Library's every control: library.html draws none of its own
 		"plans":                 1,
 		"labs":                  2,
 		"settings_frame_shared": 1,

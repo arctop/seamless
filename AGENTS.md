@@ -2746,6 +2746,11 @@ status word takes its role there or `TestColorRoles_EveryStatusWordHasOneRole`
 fails. A rule that wants amber or coral reads `--role-wait` or `--role-count`,
 never `--warn` or `--pop`, and says in `crAmber` or `crCoral`
 (`color_roles_test.go`) what waits; anything else is neutral or `--brand`. A
+solid mark with no text in it (a square, a bar, a dot) takes
+`--role-wait-mark` or `--role-good-mark`: brighter than the text shade in the
+light theme, at 3:1 on the page. A page sets no width of its own: `.main` is
+`--content-max` wide on every screen, so every title stands at one left edge,
+and a page that is read caps its own block at `--content-read`. A
 memory's kind is `memKind`: a colored dot and the word, never a chip.
 
 The console's words are one table, `internal/console/words.go`: one name for
@@ -2894,32 +2899,62 @@ while no console tab is in sight; it stops when signed out, and must stay on
 that path, which the updater's activity count leaves out
 (`cmd/seamlessd/activity.go`).
 
-Home (`internal/console/inbox.go`, `homePath`, `/console/`) is that model drawn
-as a queue and decided in place, at every level, and the console's first
-screen; one item is at `/console/inbox/{id}` (`homeItemHref`), and
-`/console/inbox` alone leads to Home. What stands around the queue (the
-getting-started path, the health line) is `home_frame.go`'s, and nothing that
-only describes the system is drawn on it: work in motion, live agents and
-events are Now's, the vitals and the star chart the Knowledge sky's
-(`TestHomeFrame_IsTheSamePageAtEveryLevel`). `homePath` is also what `safeNext`
+Home (`homePath`, `/console/`) is that model drawn as a deck and decided in
+place, at every level, and the console's first screen: one open card, the
+first of everything that waits, with the next few under it
+(`internal/console/home_deck.go`), and beside it the day
+(`home_today.go`: what moved in the since view's span, who runs, what can
+start, read from the models that say the same elsewhere). The order is the
+page's point and lives in one place (`homeRanker.of`, `homeRankBefore`,
+`TestHomeDeck_TheOrder`): what an agent waits on now, what ends by itself,
+what was touched lately and frees the most, and what nobody touched last.
+The open card leads with what is asked or the one sentence that decides it
+(`homeDeckAsk`, `TestHomeDeck_EveryCardLeadsWithItsAsk`), never with a table
+of fields, and is drawn whole: the first of what the decision rests on, and
+the rest under one fold (`homeDeckFold`), with nothing cut by a height and
+nothing that scrolls inside it. Not now is a link and no write: the address
+carries what is set aside (`?later=`, `?card=`), so the browser's Back takes
+it back, and the browser's session storage restores it
+once the document is read whole (a page script that calls `SeamConsole.load`
+from its start, while the document is still loading, ends its own life: the
+in-place client does not yet name the page's scripts in what it asks).
+The whole queue, in its lanes and decided in the same way, is
+`/console/inbox` (`internal/console/inbox.go`, `homeQueuePage`); one item is
+at `/console/inbox/{id}` (`homeItemHref`). A long lane is grouped by project
+(`homeGroups`). What stands around Home (the getting-started path, the health
+line) is `home_frame.go`'s, and nothing that only describes the system is
+drawn on it: the events are Now's, the vitals and the star chart the
+Knowledge sky's (`TestHomeFrame_IsTheSamePageAtEveryLevel`). `homePath` is also what `safeNext`
 answers for an address it refuses, so a route with a page of its own to fall
 back on asks `nextAddress`, which tells the two apart
 (`TestHomeReturn_EveryRouteComesBackToHome`). Home decides nothing itself: it has no POST
 route, and never gets one. Each button posts to the item's own route
-(`needPost`), with `home_item`, `home_hash` and `home_next`; `fromHome`, inside
-`post()`, reads the item again and refuses a post whose hash is no longer the
-item's, then answers the handler's redirect as Home's (the next item after a
-notice, the item itself after an error). A kind whose route compares inside its
+(`needPost`), with `home_item`, `home_hash` and, from the queue, `home_next`,
+from the deck, `home_deck`; `fromHome`, inside `post()`, reads the item again
+and refuses a post whose hash is no longer the item's, then answers the
+handler's redirect as Home's (`homeLanding`: the queue's next item after a
+notice, the item itself after an error; `homeDeckLanding`: the deck again,
+with what the decision set free). A kind whose route compares inside its
 own write is named in `homeBoundInWrite`; a decision that takes a passkey or an
-approver's key stays a link to the item's page (`homeDecisions`). The head's
-number is the list's blocking rows and equals every other count
-(`TestHome_TheHeadIsTheOneCount`). Its keys are registered in
-`static/inbox.js`, which adds no key listener, and the rail is held
-(`data-live-skip`) while it is aimed at, so a catch-up after a hold is a whole
-redraw, never a live one: a live morph skips what the server already said, and
-it said the rail's rows while they were held. `scripts/console-review/home-walk.mjs`
-is the browser check: every blocking item by keyboard, the briefing's ways to
-a row and back, and the live refresh under a half-typed answer.
+approver's key stays a link to the item's page (`homeDecisions`). The number
+beside the card and in the queue's head is the queue's blocking rows and
+equals every other count (`TestHome_TheHeadIsTheOneCount`). Both pages' keys
+are registered in `static/inbox.js`, which adds no key listener; the deck and
+the rail are held (`data-live-skip`) while they are aimed at, so a catch-up
+after a hold is a whole redraw, never a live one: a live morph skips what the
+server already said, and it said the rows while they were held. An answer
+belongs to the item it was written on: its field carries that item
+(`data-home-for`), and a field found on another item is emptied (`ownAnswers`),
+because two gates that ask the same thing share a field name and a redraw
+keeps a field by its name. What was typed is a draft of its item, held by the
+page's life alone (`drafts`), never stored, and put back when the item is
+drawn again. A decision
+sent from the card leaves the focus on the card that took its place, never on
+one of its buttons, and a card a refresh put first rests the keys a moment. `scripts/console-review/home-walk.mjs`
+is the browser check: the deck's Not now, its way back and a card picked from
+under the open one; then, on the queue, every blocking item by keyboard, the
+briefing's ways to a row and back, and the live refresh under a half-typed
+answer.
 
 Above the queue, until the `welcomed` flag of the `console_level` row is set, is
 the getting-started path (`internal/console/firstrun.go`): five lines, each
@@ -2933,7 +2968,7 @@ tells the same five lines in the same words
 (`TestFirstRun_TheQuickstartTellsTheSameFiveLines`), and
 `scripts/console-review/firstrun-walk.mjs` is the browser check.
 
-With no item named Home's pane is the owner's briefing
+With no item named the queue's pane is the owner's briefing
 (`internal/console/inbox_brief.go`), and no row is selected. `diary.Briefing`
 composes the sentences from facts handed to it and reads nothing; the screen
 hands it the models that say the same things elsewhere: what moved from the
@@ -2941,7 +2976,12 @@ since view (`sinceView.told`, so a plan's sentence and its line on Plans are
 one read over one span), what waits from the rail's own items, who works and
 what can start from `nowWork`. Do not give it a read of its own for something
 one of these already says. Every plan's words come from `sinceText`, which
-`SinceLine` words too. The sentences carry no usage figure, so they are there
+`SinceLine` words too. The page draws those facts and keeps the sentences for
+the JSON answer (`Says`): the plans that moved are Home's own rows
+(`homeMovedRows`), what waits longest is the rail's items
+(`homeBriefWaitsOf`), a plan that stalled is the same row
+(`homeBriefStalledOf`), and only what no row says stays a sentence (`Lines`).
+The sentences carry no usage figure, so they are there
 with the Diary off (`TestHomeBrief_TellsWithTheDiaryOff`); yesterday's figures
 are `diaryTook`'s, behind the switch. The way back to the briefing is the
 rail's `a[data-lib-rest]`, which `library.js` swaps in as it does a row and
@@ -2969,7 +3009,8 @@ moves to now, or to the first thing recorded after `at`
 counts goes into `sinceCounted` too. A page reaches what moved as `$.Since` (`pageData.Since`,
 set for every page): the stamp is one settings read and what moved is read
 once per request, the first time a template asks, through the request's
-handle (`TestSince_OneReadAndNonePerRow`). A row or a card gets its mark by
+handle (`TestSince_OneReadAndNonePerRow`), without what the owner did last
+themselves (`diary.Changes.News`). A row or a card gets its mark by
 going through the view at its call site (`{{template "task-row" ($.Since.Task
 .)}}`, `$.Since.Card`, `$.Since.Project`): the wrapper answers `SinceNew` or
 `Since`, and the same row handed over as it is answers nothing, so a surface
@@ -3154,7 +3195,10 @@ deployments have it. `mergedScreens` (`screens.go`) keeps the name and level of
 a screen that is part of another now. `partsInTrouble` (`system_trouble.go`)
 is what the list and Home's health line say of the server; a part that
 System's page can mark as needing attention goes in both
-(`TestPartsInTrouble_AreWhatSystemMarks`).
+(`TestPartsInTrouble_AreWhatSystemMarks`), in one wording (`hookFailedWords`
+is the hooks' on both). Home says a thing once (`homeSaidOnce`): backups in
+trouble are the health line's, a backup that is only due is the upkeep
+line's.
 
 What a screen reader is told is markup, and `internal/console/a11y_test.go`
 holds it for Home, the Knowledge sky, Plans, Tasks, a project's page and the
@@ -3177,17 +3221,23 @@ standalone control joins that list.
 
 ### The health ledger (`internal/console/ledger.go`, `internal/store/ledger_causes.go`)
 
-The head of Review is a table of causes: why stored knowledge is not doing its
+The head of Review is the causes: why stored knowledge is not doing its
 job, each a count and one decision, each count opening the rows it counts. It
-replaced the Retrieval screen and reach as a headline.
+replaced the Retrieval screen and reach as a headline. The ledger itself
+decides nothing and draws no button.
 
 - **One source a cause.** A cause a gardener pass computes (finished, quiet,
   duplicates) is counted from that pass's pending proposals, by the reason
   Review groups them under (`reviewReasonOf`): never a second predicate beside
-  the queue. Its words say it is a suggestion, and at zero it is "nothing
-  suggested": the memories going stale are Home's line, which opens the
-  Library's going-stale list. Its decision submits the group's own form (`form="rd-<reason>"`),
-  so it names the rows shown and keeps the group's confirm and its one Undo.
+  the queue. Its words say it is a suggestion: the memories going stale are
+  Home's line, which opens the Library's going-stale list.
+- **A proposed cause is said once, as its group.** The group's head in the
+  queue is the cause's count and its one decision, in the group's own form
+  (`rd-<reason>`), which names the rows shown and keeps the group's confirm
+  and its one Undo. The ledger does not draw it a second time (`inQueue`); it
+  draws it only while a link has narrowed the rail so that the group is not on
+  the page, and then as a link to the group, never as a button outside the
+  form.
 - **A computed cause has one reader in `internal/store`**: one statement,
   windowed over an index (`idx_sessions_project`, `idx_events_kind`), whatever
   the number of memories, with its query plan pinned by
@@ -3196,7 +3246,10 @@ replaced the Retrieval screen and reach as a headline.
   (a cause's rows, Retrieval's charts) is read only when the address asks
   (`?cause=`, `?charts=1`), and `ledgerQS` carries that through the rail.
 - **Not checked is not zero.** A cause no pass looks for (duplicates without
-  embeddings) says so. A cause at zero is one line at the foot, not a row.
+  embeddings; all three while suggestions are off) says so, once, in the line
+  under the lead (`ledgerView.Unchecked`); the head's status line then drops
+  its own "dedup skipped" piece (`gardenerData.HeadLine`), which the JSON
+  keeps. A cause at zero is not drawn.
 - **The words of a search are data**: bounded and with secrets blanked
   (`ledgerQuery`) before they are shown or put in a prompt.
 - **Whose session could have received a memory is the briefing's rule**, and is
@@ -3273,7 +3326,7 @@ and only goes down.
 | --- | --- | --- |
 | Static weight | `TestBudgetStaticWeight` | The bytes every page loads (the stylesheets and scripts the layout links, its page scripts among them), and the bytes under `static/` by kind: stylesheets, scripts, fonts, the rest. Fonts have a ceiling of their own and count in no other. |
 | Page weight | `TestBudgetPages` | Each screen's first response, in bytes of HTML and in elements, over the review fixture (`demoseed -review`). The same rows hold the owner's scale (`demoseed -review -scale`), which takes too long to seed for the suite and is run by hand: `BUDGET_FIXTURE=scale go test -run TestBudgetPages -count=1 ./internal/console/`, when a step claims a win at scale and before every release (the first step of `scripts/release/README.md`). |
-| Type size | `TestBudgetTypeSizes`, `TestType_*` | Text is 12px or larger and takes its size from the type scale (`var(--text-xs)` and up), which has eight: 12, 13, 14, 16, 22, 32, 36 and 52. No size is written out and none is under the floor; no template or script sets a font size. Weights are 400, 600 and 700, with 500 for Plex Mono and 560 for Fraunces. A label (a column head, an eyebrow) is the one text in capitals; a state, a kind or a control is a word in sentence case. Plex Mono is for ids, slugs, paths, commands and counts. |
+| Type size | `TestBudgetTypeSizes`, `TestType_*` | Text is 12px or larger and takes its size from the type scale (`var(--text-xs)` and up), which has eight: 12, 13, 14, 16, 22, 32, 36 and 52. No size is written out and none is under the floor; no template or script sets a font size. Weights are 400, 600 and 700, with 500 for Plex Mono and 560 for Fraunces. Every label, heading, state, kind and control is a word in sentence case; only a zone's name on the Privacy map is in capitals. Plex Mono is for ids, slugs, paths, commands and counts. |
 | Color | `TestBudgetColorMix` | `color-mix()` outside the token definitions (the custom properties `:root` and the themes define), as distinct expressions and as uses. A rule takes a color token; a mix that is needed is defined once, on `:root`. |
 | Motion | `TestMotion_NothingLoopsUnlessItSaysWhy`, `TestBudgetMotionLoopsOnlyShrink` | Nothing animates without end. The allowlist is empty and takes no new entry: an idle console draws nothing. |
 | Entrance | `TestMotionEntrance_EverythingOnLoadEndsInTime` | What plays as a page loads ends within 250 ms, delays included, and no word fades in. Longer motion names the event it answers in `motionOnEvent`. |

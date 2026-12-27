@@ -232,6 +232,17 @@ func CountClosedSince(ctx context.Context, db *sql.DB, f TaskFilter, since time.
 	return n, nil
 }
 
+// CountDoneSince counts the tasks closed as done at or after since: what the
+// Diary and Now count as a day's closed tasks, a dropped one left out.
+func CountDoneSince(ctx context.Context, db *sql.DB, since time.Time) (int, error) {
+	var n int
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM tasks WHERE status = 'done' AND closed_at >= ?`,
+		core.FormatTime(since.UTC())).Scan(&n); err != nil {
+		return 0, fmt.Errorf("store.CountDoneSince: %w", err)
+	}
+	return n, nil
+}
+
 // LockedBlockedTasks is the open tasks with an unfinished blocker in one of
 // projects, by id. The console asks it on the main handle for the locked
 // projects a request does not read (OpenBlockerProjects' rule): the

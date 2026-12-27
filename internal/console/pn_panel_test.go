@@ -201,7 +201,7 @@ func TestPnClicksLeaveTheirOwnersAlone(t *testing.T) {
 		"if (e.defaultPrevented) return;",
 		"if (!row || row.closest('.list-detail-split')) return;",
 		"if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;",
-		"if (e.target.closest('a, button, form')) return;",
+		"if (e.target.closest('a, button, form, summary')) return;",
 		"if (window.SeamPanel && window.SeamPanel.open(href, row)) return;",
 		"window.SeamConsole.go(href);")
 	require.NotContains(t, layout, "if (document.querySelector('.list-detail-split')) return;\n  document.addEventListener('click'",
@@ -284,7 +284,7 @@ func TestPnTheItemPageNamesTheWayBack(t *testing.T) {
 	require.Contains(t, updated, "applyWayBack();", "and after every morph, which resets the link")
 	// RULES contract 8: the frame keeps the attribute the way back is found by.
 	frame := lvTemplate(t, "item_shared.html")
-	require.Contains(t, frame, "data-item-back>")
+	require.Contains(t, frame, "data-item-back title=")
 }
 
 // Actions inside the panel post their own form (navigation.js posts only the

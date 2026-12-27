@@ -55,7 +55,7 @@ func TestSessionsList_FlagFilterSpansAllTimeUnlessAWindowIsChosen(t *testing.T) 
 	require.Contains(t, page, `href="/console/sessions?status=&amp;sort=recent&amp;q=&amp;day=&amp;retained=&amp;verdict=flagged"`)
 	require.NotContains(t, page, `name="w"`, "the search does not pin the default window")
 	flagged := getPage(t, mux, "/console/sessions?verdict=flagged")
-	require.Contains(t, flagged, "all time view")
+	require.Contains(t, flagged, "matching sessions, all time")
 	require.Contains(t, flagged, `href="/console/sessions?status=completed&amp;sort=recent&amp;q=&amp;day=&amp;retained=&amp;verdict=flagged"`,
 		"another filter keeps the flag and leaves the window unchosen")
 	require.Contains(t, flagged, `href="/console/sessions?status=&amp;sort=recent&amp;q=&amp;day=&amp;retained="`,

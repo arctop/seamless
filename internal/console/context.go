@@ -357,17 +357,17 @@ func (s *Service) buildContextData(ctx context.Context, selected string) (contex
 			workspace, len(childrenOf[workspace.Slug]) > 0)
 
 		project.Incoming = append(project.Incoming, contextFlow{
-			Kind: "global", Icon: "database", Label: "Global memory", Enabled: true,
-			Detail: fmt.Sprintf("%s eligible in every project briefing before age and budget trims.",
+			Kind: "global", Icon: "database", Label: "Global memories", Enabled: true,
+			Detail: fmt.Sprintf("%s that every project's agents can receive.",
 				plural(globalMemories, "active memory", "active memories")),
 		})
 		if workspace.ParentSlug != "" {
 			parentLinks++
 			project.ParentMemories = memoryCounts[workspace.ParentSlug]
 			parent := bySlug[workspace.ParentSlug]
-			detail := "Parent-memory inheritance is disabled in briefing settings."
+			detail := "Turned off in the briefing's settings."
 			if briefing.IncludeParentMemories {
-				detail = fmt.Sprintf("%s from the shared parent are eligible at SessionStart.",
+				detail = fmt.Sprintf("%s its agents can receive too.",
 					plural(project.ParentMemories, "active memory", "active memories"))
 			}
 			project.Incoming = append(project.Incoming, contextFlow{
@@ -381,7 +381,7 @@ func (s *Service) buildContextData(ctx context.Context, selected string) (contex
 			}
 			if parent.Retired {
 				project.Warnings = append(project.Warnings,
-					fmt.Sprintf("Parent %s is retired; its active memories remain eligible while this edge is enabled.", workspace.ParentSlug))
+					fmt.Sprintf("Parent %s is retired; its active memories still reach agents here.", workspace.ParentSlug))
 			}
 			if workspace.ParentSlug == workspace.Slug {
 				project.Warnings = append(project.Warnings, "This project points to itself as its parent.")
@@ -404,9 +404,9 @@ func (s *Service) buildContextData(ctx context.Context, selected string) (contex
 
 		for _, childSlug := range childrenOf[workspace.Slug] {
 			child := bySlug[childSlug]
-			detail := "This parent edge is configured, but inheritance is disabled."
+			detail := "A child, but the briefing's settings pass nothing down."
 			if briefing.IncludeParentMemories {
-				detail = fmt.Sprintf("Makes %s eligible in %s at SessionStart.",
+				detail = fmt.Sprintf("%s that agents in %s can receive.",
 					plural(project.LocalMemories, "active memory", "active memories"), childSlug)
 			}
 			project.Outgoing = append(project.Outgoing, contextFlow{

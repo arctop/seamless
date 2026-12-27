@@ -1473,7 +1473,7 @@
   };
 
   function stateWords(s) {
-    return s === 'on' ? 'running' : s === 'idle' ? 'running, quiet' : s === 'warn' ? 'needs attention' : s === 'absent' ? 'not in this build' : 'off';
+    return s === 'on' ? 'running' : s === 'idle' ? 'on, idle' : s === 'warn' ? 'needs you' : s === 'absent' ? 'not in this build' : 'off';
   }
   function running(n) { return n.want === 'on' || n.want === 'idle' || n.want === 'warn'; }
 
@@ -1947,7 +1947,7 @@ window.SeamlessScene.mount = function (data) {
   /* ---- readout ------------------------------------------------------ */
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function stateWord(s) { return s === 'on' ? 'Running' : s === 'idle' ? 'Quiet' : s === 'warn' ? 'Needs attention' : s === 'absent' ? 'Not in this build' : 'Off'; }
+  function stateWord(s) { return s === 'on' ? 'Running' : s === 'idle' ? 'Idle' : s === 'warn' ? 'Needs you' : s === 'absent' ? 'Not in this build' : 'Off'; }
   function sw(s) { return s === 'absent' ? 'off' : s; }
   var HUE = { doors: 'var(--ink-2)', work: 'var(--brand)', core: 'var(--flow)', sky: 'var(--match)' };
 

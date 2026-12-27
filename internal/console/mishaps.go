@@ -161,8 +161,9 @@ type mishapsData struct {
 	Insights *mishapsInsights `json:"-"`
 }
 
-// ShownLabel counts what the filters select ("3 reports").
-func (d mishapsData) ShownLabel() string { return plural(d.Shown, "report", "reports") }
+// ShownLabel counts what the filters select ("3 reports"). Unfiltered, the
+// list is every report and the head has said how many.
+func (d mishapsData) ShownLabel() string { return pluralDigits(d.Shown, "report", "reports") }
 
 // Filtered reports whether any of the Reports tab's filters is set.
 func (d mishapsData) Filtered() bool {
@@ -581,7 +582,8 @@ func mishapTabs(q mishapsQuery, d mishapsData) []mishapTab {
 	tabs := []mishapTab{
 		{Key: mishapsTabOverview, Label: "Overview", Icon: "chart-column", Href: q.scope(mishapsTabOverview).href(),
 			Title: "What the reports cost, over time, where and of what kind"},
-		{Key: mishapsTabReports, Label: "Reports", Icon: "list", Href: reports.href(), Count: d.Total, HasCount: true,
+		// No count: the head says how many were reported, once.
+		{Key: mishapsTabReports, Label: "Reports", Icon: "list", Href: reports.href(),
 			Title: "Every report, filtered and a page at a time"},
 		{Key: mishapsTabInsights, Label: "Insights", Icon: "lightbulb", Href: q.scope(mishapsTabInsights).href(),
 			Title: "What agents found when they rated the reports: what to fix first"},

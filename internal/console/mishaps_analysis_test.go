@@ -239,7 +239,7 @@ func TestMishapsPage_RendersTheAnalysis(t *testing.T) {
 	require.Contains(t, impact, `<h2 id="ms-sev-h">By impact</h2>`)
 	require.Contains(t, impact, `<a class="ms-tile series-other" href="/console/mishaps?impact=unrated&amp;tab=reports"`)
 	require.Contains(t, impact, `<p class="ms-ask">`)
-	require.Contains(t, impact, `<strong>6</strong> of 6 reports are not rated yet.`)
+	require.Contains(t, impact, `<strong>6</strong> not rated yet.`)
 
 	// A scope with no report draws no chart.
 	empty := getHTMLBody(t, mux, "/console/mishaps?project=nowhere")

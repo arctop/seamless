@@ -156,7 +156,8 @@ func TestWkSession_TimelineSaysNewestFirst(t *testing.T) {
 	page := getHTMLBody(t, mux, "/console/sessions/"+sess.ID)
 	require.Contains(t, page, "<h2>Activity timeline</h2><span class=\"faint\">Every call, what reached the agent, plans and errors, newest first.</span>")
 	require.NotContains(t, page, "execution order")
-	feed := page[strings.Index(page, `id="ix-sfeed"`):]
+	feed := getHTMLBody(t, mux, "/console/sessions/"+sess.ID+"?part=timeline")
+	feed = feed[strings.Index(feed, `id="ix-sfeed"`):]
 	var drawn []string
 	for _, m := range regexp.MustCompile(`<details class="ix-row[^"]*" data-sev="[a-z]*" data-id="([0-9A-Z]{26})"`).FindAllStringSubmatch(feed, -1) {
 		drawn = append(drawn, m[1])

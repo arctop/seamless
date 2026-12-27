@@ -40,7 +40,7 @@
     <dt>Project</dt><dd>{{if .Row.Project}}<a href="/console/projects/{{.Row.Project}}" data-peek>{{.Row.Project}}</a>{{else}}global{{end}}</dd>
     <dt>Source</dt><dd>{{.SourceText}}{{if .Row.Basename}} &middot; <span class="mono">{{.Row.Basename}}.md</span>{{end}}</dd>
     {{if .Row.Iteration}}<dt>Iteration</dt><dd>{{.Row.Iteration}}</dd>{{end}}
-    {{if .Row.TasksTotal}}<dt>Steps</dt><dd>{{.Row.TasksDone}}/{{.Row.TasksTotal}} closed{{if .Row.TasksDropped}} ({{.Row.TasksDropped}} dropped){{end}}{{if .Row.TasksWIP}} &middot; {{.Row.TasksWIP}} in progress{{end}}</dd>{{end}}
+    {{if .Row.TasksTotal}}<dt>Steps</dt><dd>{{.Row.TasksDone}} of {{.Row.TasksTotal}} closed{{if .Row.TasksDropped}} ({{.Row.TasksDropped}} dropped){{end}}{{if .Row.TasksWIP}} &middot; {{.Row.TasksWIP}} in progress{{end}}</dd>{{end}}
     {{if .Row.Agents}}<dt>Agents</dt><dd>{{.Row.Agents}}</dd>{{end}}
     {{if .Row.TokenSessions}}<dt>Model tokens</dt><dd title="Cumulative model tokens harvested from the transcripts of the sessions attributed to this plan (moved a step, or captured the plan). Whole-session totals: a session's full burn counts toward every plan it touched, so plan totals must not be summed. Claude Code reports tokens at session end, so a live session stays unreported until it finishes.">{{if .Row.Tokens}}~{{compactNum .Row.Tokens}}{{else}}pending{{end}} &middot; {{.Row.TokenSessions}} session{{if ne .Row.TokenSessions 1}}s{{end}}{{if .Row.TokenUnreported}} ({{.Row.TokenUnreported}} unreported){{end}}{{if .Row.TokenShared}} &middot; {{.Row.TokenShared}} shared with other plans{{end}}</dd>{{end}}
     <dt>Updated</dt><dd>{{agoTime .Row.Updated}}</dd>

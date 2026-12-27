@@ -1,11 +1,12 @@
 package console
 
 // The Library's one list (plan:console-next S4): memories and notes, in one
-// list with a type switch, one text filter (libFilter: words in any order, in
-// the names, descriptions, tags and texts), the project switcher and chips
-// for the kinds and tags. It lives at /console/library; the two addresses it
-// took in answer JSON as they did and lead here with their type and every
-// parameter they take (libraryMoved).
+// list with one text filter (libFilter: words in any order, in the names,
+// descriptions, tags and texts) and a rail beside it that narrows it
+// (library_rail.go: the two halves, the kinds, the projects, the tags). It
+// lives at /console/library; the two addresses it took in answer JSON as they
+// did and lead here with their type and every parameter they take
+// (libraryMoved).
 //
 // memoriesPage and notesPage read and filter the two halves and say what each
 // control would show; this file puts them in the one shape
@@ -69,16 +70,24 @@ type libraryView struct {
 	Noun         string
 	// Inactive is the archived and superseded memories' list.
 	Inactive bool
+	// OneKind says the filter or each group's heading names the one kind of
+	// the rows under it: a row says it again to nobody.
+	OneKind bool
 	// Any says the request reads at least one item, whatever its status: a
 	// list with none draws the shared empty state.
 	Any   bool
 	Query string
 	Sort  string
-	// Flags are the toggles beside the switcher; Chips the kind or tag chips
-	// under the head; Fold the agent working copies' line.
+	// Flags are the toggles; Chips the kind or tag chips; Fold the agent
+	// working copies' line. A project's tab draws them over its list; the
+	// Library draws its rail instead (Rail, nil in a tab).
 	Flags []libFlag
 	Chips []libLink
 	Fold  noteFold
+	Rail  *libRail
+	// Shelf is the front page's: a few things to open, while nothing narrows
+	// the list (library_rail.go).
+	Shelf libShelf
 	List  libList
 	// Fixed is a project's tab: the scope is the project, so the page draws
 	// no head of its own, and no project on a row.
@@ -144,10 +153,8 @@ type libRow struct {
 	When  time.Time
 	// Injects is how often a memory reached agents.
 	Injects int
-	// Plans, Labels, MoreLabels, Cache and Words are a note's (noteRow).
-	Plans      []notePlan
-	Labels     []string
-	MoreLabels int
+	// Cache marks an agent working copy, Words is a note's length in words
+	// ("1,180 words", "" when its file cannot be read).
 	Cache      bool
 	Words      string
 	MayContain []core.Stamp
@@ -248,12 +255,13 @@ func (s *Service) libraryMoved(kind string, json http.HandlerFunc) http.HandlerF
 
 // libraryList answers GET /console/library.
 func (s *Service) libraryList(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
 	kind, ok := parseLibraryType(r.URL.Query())
 	if !ok {
 		s.badRequest(w, r, "invalid type "+strconv.Quote(r.URL.Query().Get("type"))+": valid values are memories, notes (or omit)")
 		return
 	}
+	r = s.navAhead(r)
+	ctx := r.Context()
 	data, err := s.libraryRead(r, kind, libFixed{}, time.Now())
 	var bad *libBadQuery
 	switch {
@@ -328,6 +336,8 @@ func (s *Service) libraryRead(r *http.Request, kind string, fx libFixed, now tim
 		mq.fix(fx)
 		nq.fix(fx)
 	}
+	page := !wantsJSON(r) || fx.Path != ""
+	mv.page = page
 	if kind != libTypeNotes {
 		m, err := s.memoriesPageAt(ctx, mq, mv, now)
 		if err != nil {
@@ -342,7 +352,7 @@ func (s *Service) libraryRead(r *http.Request, kind string, fx libFixed, now tim
 		}
 		data.Notes = &n
 	}
-	if wantsJSON(r) && fx.Path == "" {
+	if !page {
 		return data, nil
 	}
 	switch kind {
@@ -358,12 +368,37 @@ func (s *Service) libraryRead(r *http.Request, kind string, fx libFixed, now tim
 	v.Acts.Next, v.Base, v.Level = returnPath(r), libraryPath, s.consoleLevel(ctx).Level
 	if fx.Path != "" {
 		v.Base = fx.Path
-	} else {
-		lq := mq
-		if kind == libTypeNotes {
-			lq = nq
+		return data, nil
+	}
+	lq := mq
+	if kind == libTypeNotes {
+		lq = nq
+	}
+	v.Types = libTypeLinks(kind, lq, cmp.Or(mv.Tag, nv.Tag))
+
+	// The rail counts both halves: the one the list leaves out is read for
+	// that alone, and is no part of the answer.
+	md, nd := data.Memories, data.Notes
+	if md == nil {
+		hq, hv := railMemoryQuery(nq, nv)
+		m, err := s.memoriesPageAt(ctx, hq, hv, now)
+		if err != nil {
+			return nil, err
 		}
-		v.Types = libTypeLinks(kind, lq, cmp.Or(mv.Tag, nv.Tag))
+		md, mq, mv = &m, hq, hv
+	}
+	if nd == nil {
+		hq, hv := railNoteQuery(mq, mv)
+		n, err := s.notesPageAt(ctx, hq, hv, now)
+		if err != nil {
+			return nil, err
+		}
+		nd, nq, nv = &n, hq, hv
+	}
+	v.Rail = railOf(v, kind, md, nd, mq, mv, nq, nv)
+	v.Rail.foldTags(r.URL.Query())
+	if frontPage(kind, mq, mv, nv) {
+		v.Shelf = shelfOf(md.listed, nd.listed, now, s.staleDays(), v.Level >= levelStandard)
 	}
 	return data, nil
 }
@@ -477,7 +512,8 @@ func noteLibRow(n noteRow, qs string, scoped bool) libRow {
 // memoriesViewOf is the memories' half as the page draws it.
 func memoriesViewOf(d *memoriesData, lq libQuery, v memoryView) *libraryView {
 	out := &libraryView{libView: d.libView, Count: d.ActiveCount, Total: d.Total, Noun: "active", Inactive: v.Inactive,
-		Any: d.Total+d.RetiredTotal > 0, Chips: d.KindChips,
+		OneKind: lq.Kind != "" || d.List.ByKind,
+		Any:     d.Total+d.RetiredTotal > 0, Chips: d.KindChips,
 		Acts: libActs{On: d.CanArchive, Memories: true, Restore: v.Inactive}}
 	if v.Inactive {
 		out.Count, out.Total, out.Noun = d.InactiveCount, d.RetiredTotal, "archived & superseded"
@@ -488,27 +524,7 @@ func memoriesViewOf(d *memoriesData, lq libQuery, v memoryView) *libraryView {
 		out.Chips = append(slices.Clone(out.Chips), libLink{Label: v.Tag, Href: memoryListHref(lq, off), On: true,
 			Count: d.List.Total, Title: "Only the memories tagged " + v.Tag + ": choose it again to show every one"})
 	}
-	d.FavLink.Title = starredTitle(d.FavLink.On, "memory", "memories")
-	d.NeverLink.Title = "Show only memories that have never reached an agent's context"
-	if d.NeverLink.On {
-		d.NeverLink.Title = "Show every memory again"
-	}
-	out.Flags = []libFlag{{libLink: d.FavLink, Icon: "star"}, {libLink: d.NeverLink, Icon: "eye-off", Standard: true}}
-	if d.StaleLink.On || d.StaleLink.Count > 0 {
-		if d.StaleLink.On {
-			d.StaleLink.Title = "Show every memory again"
-		} else {
-			d.StaleLink.Title = "Show only memories going stale: " + d.StaleLink.Title
-		}
-		out.Flags = append(out.Flags, libFlag{libLink: d.StaleLink, Icon: "timer"})
-	}
-	if d.StatusLink.On || d.StatusLink.Count > 0 {
-		d.StatusLink.Title = "Show the memories that were archived or replaced: they no longer reach agents"
-		if d.StatusLink.On {
-			d.StatusLink.Title = "Show the active memories again"
-		}
-		out.Flags = append(out.Flags, libFlag{libLink: d.StatusLink, Icon: "archive", Lone: true})
-	}
+	out.Flags = memoryFlags(d)
 	l := d.List
 	out.List = libList{Shown: l.Shown, Total: l.Total, More: l.More, MoreN: l.MoreN, Order: l.Order, Noun: nounOf(l.Total, "memory", "memories")}
 	for _, g := range l.Groups {
@@ -521,6 +537,34 @@ func memoriesViewOf(d *memoriesData, lq libQuery, v memoryView) *libraryView {
 	return out
 }
 
+// memoryFlags are the toggles a list of memories has: Starred, Never reached,
+// and, while they hold anything, Going stale and the archived and superseded.
+func memoryFlags(d *memoriesData) []libFlag {
+	fav, never, stale, status := d.FavLink, d.NeverLink, d.StaleLink, d.StatusLink
+	fav.Title = starredTitle(fav.On, "memory", "memories")
+	never.Title = "Show only memories that have never reached an agent's context"
+	if never.On {
+		never.Title = "Show every memory again"
+	}
+	flags := []libFlag{{libLink: fav, Icon: "star"}, {libLink: never, Icon: "eye-off", Standard: true}}
+	if stale.On || stale.Count > 0 {
+		if stale.On {
+			stale.Title = "Show every memory again"
+		} else {
+			stale.Title = "Show only memories going stale: " + stale.Title
+		}
+		flags = append(flags, libFlag{libLink: stale, Icon: "timer"})
+	}
+	if status.On || status.Count > 0 {
+		status.Title = "Show the memories that were archived or replaced: they no longer reach agents"
+		if status.On {
+			status.Title = "Show the active memories again"
+		}
+		flags = append(flags, libFlag{libLink: status, Icon: "archive", Lone: true})
+	}
+	return flags
+}
+
 // starredTitle says what the Starred toggle would show.
 func starredTitle(on bool, one, many string) string {
 	if on {
@@ -531,10 +575,10 @@ func starredTitle(on bool, one, many string) string {
 
 // notesViewOf is the notes' half as the page draws it.
 func notesViewOf(d *notesData, _ libQuery, _ noteView) *libraryView {
-	out := &libraryView{libView: d.libView, Count: d.List.Total, Total: d.Total, Noun: nounOf(d.List.Total, "note", "notes"),
+	out := &libraryView{libView: d.libView, Count: d.List.Total, Total: d.Total - d.folded, Noun: nounOf(d.List.Total, "note", "notes"),
 		Any: d.Total > 0, Chips: d.TagChips, Fold: d.Fold, Acts: libActs{On: true}}
 	if out.Filtered {
-		out.Noun = nounOf(d.Total, "note", "notes")
+		out.Noun = nounOf(out.Total, "note", "notes")
 	}
 	d.FavLink.Title = starredTitle(d.FavLink.On, "note", "notes")
 	out.Flags = []libFlag{{libLink: d.FavLink, Icon: "star"}}
@@ -555,7 +599,7 @@ func notesViewOf(d *notesData, _ libQuery, _ noteView) *libraryView {
 // memories', which know every scope and count, with the notes' counts added.
 // A row names no list: its page places it among its own kind.
 func allViewOf(md *memoriesData, nd *notesData, lq libQuery, nv noteView, now time.Time) *libraryView {
-	out := &libraryView{libView: md.libView, Count: md.ActiveCount + nd.List.Total, Total: md.Total + nd.Total,
+	out := &libraryView{libView: md.libView, Count: md.ActiveCount + nd.List.Total, Total: md.Total + nd.Total - nd.folded,
 		Noun: "memories and notes", Any: md.Total+md.RetiredTotal+nd.Total > 0, Fold: nd.Fold,
 		Acts: libActs{On: md.CanArchive, Memories: true}}
 	out.FavLink.Count = md.FavLink.Count + nd.FavLink.Count
@@ -563,7 +607,6 @@ func allViewOf(md *memoriesData, nd *notesData, lq libQuery, nv noteView, now ti
 	out.Flags = []libFlag{{libLink: out.FavLink, Icon: "star"}}
 	out.Filtered, out.Narrowed = md.Filtered || nd.Filtered, md.Narrowed || nd.Narrowed
 	out.Projects, out.ProjectLabel = mergeProjectMenus(md.Projects, nd.Projects), md.ProjectLabel
-	out.Chips = allTagChips(lq, nv, md, nd)
 
 	rows := make([]libRow, 0, len(md.listed)+len(nd.listed))
 	scoped := lq.Project == ""
@@ -644,28 +687,6 @@ func mergeProjectMenus(a, b []libLink) []libLink {
 	return out
 }
 
-// allTagChips are the chips over both halves: Everything, then the tags most
-// items in view carry (noteChipLimit of them), the chosen one always. Tags
-// software stamps never become chips (machineTag).
-func allTagChips(lq libQuery, v noteView, md *memoriesData, nd *notesData) []libLink {
-	href := func(tag string) string {
-		q := lq.values(false)
-		carryNoteValues(q, noteView{Tag: tag, Caches: v.Caches})
-		return libraryPath + encodeQS(q)
-	}
-	counts := map[string]int{}
-	for _, from := range []map[string]int{md.tagCounts, nd.tagCounts} {
-		for t, n := range from {
-			counts[t] += n
-		}
-	}
-	chips := []libLink{{Label: "Everything", Href: href(""), Count: md.everything + nd.everything, On: v.Tag == ""}}
-	for _, t := range topTags(counts, v.Tag) {
-		chips = append(chips, libLink{Label: t, Href: href(t), Count: counts[t], On: v.Tag == t, Value: t})
-	}
-	return chips
-}
-
 // topTags are the noteChipLimit tags most items carry, most first, and chosen
 // after them when it is not among them.
 func topTags(counts map[string]int, chosen string) []string {
@@ -684,8 +705,8 @@ func topTags(counts map[string]int, chosen string) []string {
 }
 
 // finishLibrary completes what a page draws beyond the lists' own reads: the
-// switcher, each note row's plans, tags and length, each row's value in a
-// decision, and the decisions' own choices. JSON never asks for it.
+// switcher, each note row's length, each row's value in a decision, and the
+// decisions' own choices. JSON never asks for it.
 func (s *Service) finishLibrary(ctx context.Context, data *libraryData, fx libFixed) error {
 	v := data.View
 	if fx.Path == "" {
@@ -695,7 +716,7 @@ func (s *Service) finishLibrary(ctx context.Context, data *libraryData, fx libFi
 		}
 		v.Scope = scope
 	}
-	s.fillLibNotes(ctx, v, data.Notes)
+	s.fillLibNotes(v, data.Notes)
 	if s.cfg.Files == nil {
 		v.Acts = libActs{}
 	}
@@ -739,30 +760,21 @@ func (s *Service) finishLibrary(ctx context.Context, data *libraryData, fx libFi
 	return nil
 }
 
-// fillLibNotes completes the note rows the page draws (fillNoteRows), whatever
-// list they stand in.
-func (s *Service) fillLibNotes(ctx context.Context, v *libraryView, nd *notesData) {
+// fillLibNotes gives the note rows the page draws their length in words, read
+// from their files: the rows drawn, never the matches.
+func (s *Service) fillLibNotes(v *libraryView, nd *notesData) {
 	if nd == nil {
 		return
 	}
-	byID := make(map[string]*libRow)
-	want := noteList{Groups: []noteListGroup{{}}}
-	rows := map[string]noteRow{}
+	files := make(map[string]string, len(nd.listed))
 	for _, n := range nd.listed {
-		rows[n.ID] = n
+		files[n.ID] = n.file
 	}
 	for gi := range v.List.Groups {
 		for ri := range v.List.Groups[gi].Rows {
 			if r := &v.List.Groups[gi].Rows[ri]; r.Note() {
-				byID[r.ID] = r
-				want.Groups[0].Rows = append(want.Groups[0].Rows, rows[r.ID])
+				r.Words = noteRow{Words: s.noteWords(files[r.ID])}.WordsLabel()
 			}
-		}
-	}
-	s.fillNoteRows(ctx, &want)
-	for _, n := range want.Groups[0].Rows {
-		if r := byID[n.ID]; r != nil {
-			r.Plans, r.Labels, r.MoreLabels, r.Words = n.Plans, n.Labels, n.MoreLabels, n.WordsLabel()
 		}
 	}
 }

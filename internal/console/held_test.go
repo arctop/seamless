@@ -83,18 +83,20 @@ func TestHeldPage_ShowsTheQueueAsAnAgentWouldReadIt(t *testing.T) {
 	page := getPeek(t, f.mux, "/console/held").Body.String()
 	require.Contains(t, page, `data-hold="`+h.ID+`"`)
 	require.Contains(t, page, "hidden-rule")
-	require.Contains(t, page, "<code>unicode.zero_width</code>")
+	// A reason reads in plain words; its code is the chip's title and its
+	// data-code, for whoever looks it up.
+	require.Contains(t, page, `data-code="unicode.zero_width" title="unicode.zero_width">`+screening.Describe(screening.UnicodeZeroWidth)+`</li>`)
 	require.Contains(t, page, screening.Describe(screening.UnicodeZeroWidth))
 	// html/template writes the marker's "+" as an entity; a browser shows [U+200B].
 	require.Contains(t, page, `visible<mark class="held-mark" data-family="unicode" title="unicode.zero_width: `+
 		screening.Describe(screening.UnicodeZeroWidth)+`">[U+200B]</mark>text`,
 		"the hidden character is spelled out for the owner, and marked in its reason's color")
-	require.Contains(t, page, `<li class="held-reason" data-family="unicode"><code>unicode.zero_width</code>`, "the reason's chip, in the same color")
+	require.Contains(t, page, `<li class="held-reason" data-family="unicode" data-code="unicode.zero_width"`, "the reason's chip, in the same color")
 	require.Contains(t, page, `<mark class="held-mark" data-family="secret" title="secret.github_token: `+
 		screening.Describe(screening.SecretGitHubToken)+`">[redacted secret]</mark>`, "the redacted secret is marked where it sat")
 	require.Contains(t, page, `data-hold="`+h.ID+`" data-accent="secret"`, "the card's edge takes its most serious reason's color")
-	require.Less(t, strings.Index(page, `data-family="secret"><code>secret.github_token`),
-		strings.Index(page, `data-family="unicode"><code>unicode.zero_width`), "the most serious reason reads first")
+	require.Less(t, strings.Index(page, `data-family="secret" data-code="secret.github_token"`),
+		strings.Index(page, `data-family="unicode" data-code="unicode.zero_width"`), "the most serious reason reads first")
 	require.NotContains(t, page, hidden, "never the raw hidden character")
 	require.NotContains(t, page, key, "a held secret is redacted on the review screen")
 	require.Contains(t, page, `action="/console/held/`+h.ID+`/release"`)
@@ -386,7 +388,7 @@ func TestStHeldUpdate_ShowsWhatReleasingChanges(t *testing.T) {
 	require.Regexp(t, `<details class="held-preview-box">\s*<summary>The raw file, as an agent would read it`, card, "the raw file follows, folded")
 	require.Contains(t, card, "data-held-lead", "the card opens on what the write says")
 	require.Contains(t, card, `<a href="/console/projects/app">app</a>`)
-	require.Contains(t, card, `<a class="mono" href="/console/sessions/`+sess.ID+`">cc/held0020</a>`)
+	require.Contains(t, card, `<a class="mono" href="/console/sessions/`+sess.ID+`" title="cc/held0020">cc/held0020</a>`)
 	require.Contains(t, card, `action="/console/held/`+h.ID+`/release"`, "a release stays the owner's act, offered as before")
 
 	var data heldPageData

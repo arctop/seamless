@@ -981,3 +981,21 @@ func BriefingExposureSince(ctx context.Context, db *sql.DB, since time.Time) (ma
 	}
 	return out, nil
 }
+
+// LastMoveStamp is when something last moved between projects, or a project's
+// isolation or a fenced family last changed, "" when nothing ever did: what a
+// reader that keeps a figure compares before it shows the figure again. It is
+// one step down the kind index a kind, whatever the log's length, and it is
+// asked of the unfiltered database: a time, and nothing of what moved.
+func LastMoveStamp(ctx context.Context, db *sql.DB) (string, error) {
+	var stamp string
+	err := readHandle(db).QueryRowContext(ctx, `
+		SELECT COALESCE((SELECT MAX(ts) FROM events WHERE kind = ?), '') || '/' ||
+		       COALESCE((SELECT MAX(ts) FROM events WHERE kind = ?), '') || '/' ||
+		       COALESCE((SELECT MAX(ts) FROM events WHERE kind = ?), '')`,
+		string(core.EventMemoryMoved), string(core.EventProjectIsolationChanged), string(core.EventFamilyChanged)).Scan(&stamp)
+	if err != nil {
+		return "", fmt.Errorf("store.LastMoveStamp: %w", err)
+	}
+	return stamp, nil
+}

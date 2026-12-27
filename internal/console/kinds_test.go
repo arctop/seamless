@@ -29,8 +29,9 @@ func TestLibKindGlossaryCoversEveryCoreKind(t *testing.T) {
 }
 
 // A kind explains itself wherever it shows: under its group's heading in a
-// project's list, as a row's kind tooltip and a kind chip's in the list, and
-// in the reader and the peek.
+// project's list, on the kind's row of the Library's rail, and in the reader
+// and the peek. A row of the list names its kind without the line: a page
+// holds fifty rows, and the same few lines once a row were its weight.
 func TestLibKindChipsExplainThemselves(t *testing.T) {
 	_, mgr, mux := newConsoleWithFiles(t)
 	m := writeMemory(t, mgr, core.KindStage, "pay", "launch-stage", "where the launch stands")
@@ -38,9 +39,10 @@ func TestLibKindChipsExplainThemselves(t *testing.T) {
 	chip := `<span class="mem-kind" data-memory-kind="stage" title="` + gloss + `">stage</span>`
 
 	project := getHTMLBody(t, mux, "/console/memories?project=pay")
-	require.Contains(t, project, `<h2 id="ml-gh-stage">stages</h2><p class="ml-gloss">`+gloss+`</p>`, "a kind group's heading")
+	require.Contains(t, project, `<h2 id="ml-gh-stage">Stages</h2><p class="ml-gloss">`+gloss+`</p>`, "a kind group's heading")
 	flat := getHTMLBody(t, mux, "/console/memories")
-	require.Contains(t, flat, chip, "a row's kind")
+	require.Contains(t, flat, string(memKindRow(core.KindStage)), "a row's kind: the word, no line")
+	require.NotContains(t, flat, chip, "no row carries the line")
 	require.Contains(t, flat, `title="`+gloss+`"><i class="kdot" data-kind="stage"></i>stage<span class="n">1</span></a>`, "the kind chip")
 	reader := getPeek(t, mux, "/console/memories/"+m.ID+"?peek=1").Body.String()
 	require.Contains(t, reader, chip, "the reader's kind")
@@ -76,7 +78,7 @@ func TestConsoleCSS_KindColorsPaintOnlyTheDots(t *testing.T) {
 	require.Contains(t, rule(".mem-kind::before, .ml-group[data-memory-kind] .ml-group-hd h2::before"), "background: var(--kind, var(--muted));", "the dot wears the kind's color")
 	require.Regexp(t, `(?s)\.search-kind::before, [^{]*\{[^}]*background: var\(--search-accent\);`, css, "a search result's kind has its dot too")
 	require.NotContains(t, css, ".search-breakdown span, .search-kind { color:", "and its word reads in ink")
-	chip := rule(".ml-chip")
+	chip := rule(".lib-tab .ml-chip")
 	require.NotContains(t, chip, "--k-", "a kind chip's color is its dot's")
 	require.NotContains(t, css, ".ri-kind", "the rail's kind chip went with the rail")
 	require.NotContains(t, css, ".ml-kind {", "a row's kind is the kit's part")
@@ -95,13 +97,13 @@ func TestLibKindMarkupIsOnePart(t *testing.T) {
 	_, err := store.EnsureProject(t.Context(), db, "pay", "pay")
 	require.NoError(t, err)
 	m := writeMemory(t, mgr, core.KindRunbook, "pay", "rotate-keys", "how the keys rotate")
-	want := string(memKind(core.KindRunbook))
-	for path, peek := range map[string]string{
-		"/console/memories":                  "",
-		"/console/memories/" + m.ID:          "?peek=1",
-		"/console/projects/pay?tab=memories": "",
+	// The reader draws the part with its line, a list's rows the row part.
+	for path, want := range map[string]string{
+		"/console/memories":                     string(memKindRow(core.KindRunbook)),
+		"/console/memories/" + m.ID + "?peek=1": string(memKind(core.KindRunbook)),
+		"/console/projects/pay?tab=memories":    string(memKindRow(core.KindRunbook)),
 	} {
-		require.Contains(t, getPeek(t, mux, path+peek).Body.String(), want, "%s%s draws the kind its own way", path, peek)
+		require.Contains(t, getPeek(t, mux, path).Body.String(), want, "%s draws the kind its own way", path)
 	}
 	require.NoError(t, fs.WalkDir(templateFS, "templates", func(path string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {

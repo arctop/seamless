@@ -20,8 +20,7 @@ import (
 const motionEntranceMS = 250.0
 
 // motionOnEvent lists every rule whose motion outlasts the entrance's budget,
-// and the event it answers: none of these plays because a page loaded. The one
-// exception to that, the sky's stars, says so.
+// and the event it answers: none of these plays because a page loaded.
 var motionOnEvent = map[string]string{
 	"a.brand .dot.on.ping::after":                            "an event on the live stream",
 	".nav a.landed::before":                                  "a spark reached its section",
@@ -35,11 +34,11 @@ var motionOnEvent = map[string]string{
 	".rail-item.mom-settle.live-in":                          "a plan shipped while the page was open",
 	".now-moment.new":                                        "a moment arrived over the live stream",
 	".now-confetti i":                                        "a record fell while the page was open",
+	".trk-won":                                               "a step closed while its plan was on the page",
 	"#live-toast.show":                                       "something is said in the toast",
 	".live-dot.ping::after":                                  "an event on the live stream",
 	".mv2-bar .mv2-controls[data-open]":                      "the owner opened the filters on a phone",
 	".bd-msg:target .bd-bubble, .bd-act:target .bd-act-body": "the owner followed a link to a message",
-	".st.warm .dot":                                          "the sky: today's stars twinkle twice while in view, then rest; decoration over a chart that is already whole",
 }
 
 // motionVarMS is the largest value, in milliseconds, the markup gives a delay
@@ -49,7 +48,6 @@ var motionVarMS = map[string]map[string]float64{
 	"seam-fade":     {"--d": 53 * 12},              // charts.go: a calendar's 54 week columns, wave ms apart
 	"chart-ring-in": {"--d": 0, "--t": ringSweepT}, // charts_marks.go: --d and --t share one sweep, so their sum is it
 	"chart-rise":    {"--d": 23 * rhythmRise},      // charts_marks.go: a day's 24 columns
-	"sky-twinkle":   {"--d": 0},                    // constellation.go: negative, a head start
 }
 
 // motionMS reads one CSS time: "120ms", ".5s", a --dur token, a markup
@@ -254,8 +252,8 @@ func TestMotionTransition_IsShort(t *testing.T) {
 // screenshot, with reduced motion and at a glance.
 func TestMotionStill_MarksSayWhatTheLoopsSaid(t *testing.T) {
 	marks := map[string][]string{
-		// the step in progress: a heavier ring with a halo
-		".step.doing .dot": {"border-color: var(--brand)", "box-shadow: 0 0 0 3px var(--brand-soft), inset 0 0 0 2px var(--brand)"},
+		// the step in progress: a lit square with a halo
+		`.wk-dot[data-trk="l"]`: {"background: var(--role-active)", "box-shadow: 0 0 0 3px var(--role-active-soft)"},
 		// today: a ring that stands off the cell, so it shows on any fill
 		".mom-cal-cell.today": {"outline: 1px solid var(--brand)", "outline-offset: 1px"},
 		// a live agent, on every list: a lit dot in its ring

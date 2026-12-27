@@ -550,7 +550,7 @@ func TestGdStatusView_Words(t *testing.T) {
 }
 
 // The Gardener page says what off means, and offers no pass while it is off;
-// on, it names the checks a pass will skip and offers one.
+// on, it says which check a pass will skip, once, and offers one.
 func TestGdGardenerPage_StatusLine(t *testing.T) {
 	_, _, _, offMux := gdConsole(t, gardener.Config{}, nil, false)
 	off := getPeek(t, offMux, "/console/gardener").Body.String()
@@ -563,7 +563,8 @@ func TestGdGardenerPage_StatusLine(t *testing.T) {
 
 	_, _, _, onMux := gdConsole(t, gardener.Config{Propose: true, StalePlanDays: 14, StaleStageDays: 14}, nil, true)
 	on := getPeek(t, onMux, "/console/gardener").Body.String()
-	require.Contains(t, on, "dedup skipped: no embeddings")
+	require.Contains(t, on, `<span id="lg-unchecked">Not checked: duplicates (no embeddings).</span>`)
+	require.NotContains(t, on, "dedup skipped", "the ledger under the head says it: the head does not say it again")
 	require.Contains(t, on, `action="/console/gardener/run"`)
 	require.Contains(t, on, "Run a pass now")
 	require.NotContains(t, on, "The garden is tidy.", "no pass has run yet")

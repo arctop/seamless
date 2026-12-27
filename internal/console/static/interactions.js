@@ -303,9 +303,9 @@
   function sessionHref(id) { return '/console/sessions/' + encodeURIComponent(id); }
   function eventHref(id) { return '/console/events/' + encodeURIComponent(id); }
 
-  // Sparse lifecycle/marker events have no request or response to inspect. Keep
-  // their useful provenance visible in a compact second line and provide explicit
-  // navigation; presenting a disclosure control with an empty body is a false
+  // Sparse lifecycle/marker events have no request or response to inspect. Their
+  // session, project and own page are links at the end of the one line they
+  // are; presenting a disclosure control with an empty body is a false
   // affordance.
   function staticMeta(d) {
     var meta = el('div', 'ix-static-meta');
@@ -316,7 +316,7 @@
     if (d.project) facts.appendChild(chip('project', d.project));
     meta.appendChild(facts);
 
-    var event = el('a', 'ix-static-event', 'Event details \u2192');
+    var event = el('a', 'ix-static-event', 'Details \u2192');
     event.href = eventHref(d.id);
     event.setAttribute('data-peek', '');
     meta.appendChild(event);
@@ -356,11 +356,13 @@
     var chip = el('span', 'kind ' + (d.tone || ''), d.kindLabel || d.kind);
     chip.title = d.kind || '';
     sum.appendChild(chip);
-    if (d.label) sum.appendChild(el('span', 'ix-label mono', d.label));
-    sum.appendChild(el('span', 'ix-sum', d.summary || ''));
+    // A row with nothing to open names its session in a link of its own.
+    if (expandable || d.summary !== d.sessionName) {
+      if (d.label) sum.appendChild(el('span', 'ix-label mono', d.label));
+      sum.appendChild(el('span', 'ix-sum', d.summary));
+    }
     var pill = agentPill(d.harness, d.model);
     if (pill) sum.appendChild(pill);
-    if (d.ambient) sum.appendChild(el('span', 'badge', 'ambient'));
     if (d.isError) sum.appendChild(el('span', 'badge danger', 'error'));
     var meta = [];
     if (d.durationMs) meta.push(d.durationMs + 'ms');
@@ -369,7 +371,7 @@
     row.appendChild(sum);
 
     if (!expandable) {
-      row.appendChild(staticMeta(d));
+      sum.insertBefore(staticMeta(d), pill || null);
       return row;
     }
 

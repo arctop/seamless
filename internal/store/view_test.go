@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -321,6 +322,36 @@ func TestCanReadCanWrite_PeerAuth(t *testing.T) {
 			require.Equal(t, tc.write, w, "write")
 		})
 	}
+}
+
+// The console's plain read handle sees what the writer committed, hides
+// nothing, cannot write, and answers while the writer's connection is taken.
+func TestOpenReads_BesideTheWriter(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "seam.db")
+	db, err := Open(path)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	reads, err := OpenReads(path)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = reads.Close() })
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	require.NoError(t, SetSetting(ctx, db, "a-key", "1"))
+	raw, found, err := GetSetting(ctx, reads, "a-key")
+	require.NoError(t, err)
+	require.True(t, found)
+	require.Equal(t, "1", raw)
+	require.Error(t, SetSetting(ctx, reads, "a-key", "2"))
+
+	tx, err := db.BeginTx(ctx, nil)
+	require.NoError(t, err)
+	defer func() { _ = tx.Rollback() }()
+	raw, _, err = GetSetting(ctx, reads, "a-key")
+	require.NoError(t, err, "a read does not wait for a write under way")
+	require.Equal(t, "1", raw)
+
+	_, err = OpenReads(filepath.Join(t.TempDir(), "none.db"))
+	require.ErrorIs(t, err, os.ErrNotExist)
 }
 
 // The pool hands each request the handle that hides exactly what it may not

@@ -154,6 +154,8 @@ type taskGateView struct {
 	// clears it posts the mark back, and a script does the same, so an
 	// answer never clears a gate that asks something else by then.
 	Mark string `json:"mark"`
+	// Kind is the task's own kind, for the words on the button.
+	Kind core.TaskKind `json:"-"`
 }
 
 // gateView projects a task's gate, nil when it has none.
@@ -163,7 +165,8 @@ func gateView(t core.Task) *taskGateView {
 	}
 	g := t.Gate
 	return &taskGateView{
-		Who: g.Who, What: g.What, Decision: g.Decision, ReadyWhen: g.ReadyWhen, Open: g.Open(),
+		Kind: t.Kind,
+		Who:  g.Who, What: g.What, Decision: g.Decision, ReadyWhen: g.ReadyWhen, Open: g.Open(),
 		ClearedAt: g.ClearedAt, ClearedBy: g.ClearedBy, Note: g.Note, Mark: store.GateMark(g),
 	}
 }
@@ -264,9 +267,6 @@ type tasksData struct {
 	// needSteps are the plan steps that wait on the owner while the list
 	// keeps the plan steps out: the Needs you group holds them, no rail does.
 	needSteps []taskRow
-	// Work is the Work board's frame (plans_work.go): the lenses and what
-	// waits on the owner in the scope. HTML only.
-	Work *workFrame `json:"-"`
 }
 
 // listsAny reports a row in any rail.
@@ -309,6 +309,8 @@ type taskFilterJSON struct {
 	Sort    string `json:"sort"`
 	// Ready is "all" while the list draws every ready task (?ready=all).
 	Ready string `json:"ready,omitempty"`
+	// Show is the groups the page draws whole (?show=), as the URL names them.
+	Show string `json:"show,omitempty"`
 }
 
 const closedLimit = 25
@@ -316,8 +318,15 @@ const closedLimit = 25
 // recentlyClosed is how far back the list's Recently closed reaches.
 const recentlyClosed = 7 * 24 * time.Hour
 
-// readyShown is how many ready tasks the list draws before "N more ready".
-const readyShown = 10
+// readyShown is how many rows the list draws of each open group before it
+// says how many more there are ("218 more ready: show them"): a group is
+// read from its top, and the rest is one press away (?show=<group>).
+const readyShown = 8
+
+// closedFoldShown is how many rows the folded Recently closed draws: the
+// last three, so a task just closed is there to reopen. All N closed tasks,
+// at the list's foot, leads to the rest.
+const closedFoldShown = 3
 
 // untouchedAfter is how long a ready task sits with nothing changed on it
 // before its rail row says so.
@@ -335,6 +344,9 @@ type taskQuery struct {
 	// leaves them out, which is what tasks_ready means for agents.
 	Plan  string
 	Steps bool
+	// Loose keeps a search to the tasks outside a plan (?steps=0): a search
+	// finds a plan's steps too unless it is said.
+	Loose bool
 	// Q is the text filter, trimmed (?q=): title, body, or id, a pasted
 	// short id included.
 	Q string
@@ -346,8 +358,35 @@ type taskQuery struct {
 	// agents claim in; taskSortNewest the newest-created first.
 	Sort string
 	// ReadyAll draws every ready task (?ready=all); without it the list draws
-	// the first readyShown and says how many more there are.
+	// the first readyShown and says how many more there are. Show is the
+	// groups the list draws whole (?show=, group keys with commas between
+	// them, in the list's order): ready=all is show=ready by its older name.
 	ReadyAll bool
+	Show     []string
+}
+
+// shows reports that the list draws every row of the group key.
+func (q taskQuery) shows(key string) bool {
+	return slices.Contains(q.Show, key) || (key == taskGroupReady && q.ReadyAll)
+}
+
+// showing is q with the group key drawn whole (on), or capped again.
+func (q taskQuery) showing(key string, on bool) taskQuery {
+	o := q
+	o.Show = nil
+	for _, k := range taskShowKeys {
+		if k == key {
+			if on {
+				o.Show = append(o.Show, k)
+			}
+			continue
+		}
+		if q.shows(k) {
+			o.Show = append(o.Show, k)
+		}
+	}
+	o.ReadyAll = false
+	return o
 }
 
 // The Tasks page's sort keys.
@@ -384,8 +423,10 @@ func parseTaskQuery(v url.Values) (taskQuery, error) {
 	case "":
 	case "1":
 		q.Steps = true
+	case "0":
+		q.Loose = true
 	default:
-		return q, fmt.Errorf("invalid steps %q: valid values are 1 (or omit)", steps)
+		return q, fmt.Errorf("invalid steps %q: valid values are 1 and 0 (or omit)", steps)
 	}
 	switch closed := v.Get("closed"); closed {
 	case "":
@@ -417,6 +458,19 @@ func parseTaskQuery(v url.Values) (taskQuery, error) {
 	default:
 		return q, fmt.Errorf("invalid ready %q: valid values are all (or omit)", ready)
 	}
+	if raw := v.Get("show"); raw != "" {
+		named := strings.Split(raw, ",")
+		for _, key := range named {
+			if !slices.Contains(taskShowKeys, key) {
+				return q, fmt.Errorf("invalid show %q: name groups among %s, with commas between them", raw, strings.Join(taskShowKeys, ", "))
+			}
+		}
+		for _, key := range taskShowKeys { // the list's order, each once
+			if slices.Contains(named, key) {
+				q.Show = append(q.Show, key)
+			}
+		}
+	}
 	return q, nil
 }
 
@@ -429,8 +483,11 @@ func (q taskQuery) values() url.Values {
 	if q.Plan != "" {
 		v.Set("plan", q.Plan)
 	}
-	if q.Steps {
+	switch {
+	case q.Steps:
 		v.Set("steps", "1")
+	case q.Loose && q.Q != "": // without a search the list is the loose tasks already
+		v.Set("steps", "0")
 	}
 	if q.Q != "" {
 		v.Set("q", q.Q)
@@ -446,6 +503,9 @@ func (q taskQuery) values() url.Values {
 	}
 	if q.ReadyAll {
 		v.Set("ready", "all")
+	}
+	if len(q.Show) > 0 {
+		v.Set("show", strings.Join(q.Show, ","))
 	}
 	return v
 }
@@ -470,10 +530,11 @@ func (q taskQuery) narrowed() bool { return q.Project != "" || q.Plan != "" || q
 
 // withSteps reports whether the list holds plan steps beside the loose
 // tasks: a search does (a step it finds says which plan it is in and leads
-// there), and so does ?steps=1, which the links of other screens name. The
-// list itself offers no switch for it: a plan's steps are read in the Plans
-// lens.
-func (q taskQuery) withSteps() bool { return q.Steps || q.Q != "" }
+// there), and so does ?steps=1, which the list's own switch and the links of
+// other screens name.
+//
+// ?steps=0 keeps a search to the loose tasks: the switch's other side.
+func (q taskQuery) withSteps() bool { return q.Steps || (q.Q != "" && !q.Loose) }
 
 // filter is the state as the store's filter.
 func (q taskQuery) filter() store.TaskFilter {
@@ -497,6 +558,7 @@ func (q taskQuery) json() taskFilterJSON {
 	if q.ReadyAll {
 		out.Ready = "all"
 	}
+	out.Show = strings.Join(q.Show, ",")
 	return out
 }
 
@@ -774,6 +836,10 @@ const (
 // taskGroupID is a group's element id.
 func taskGroupID(key string) string { return "tl-g-" + key }
 
+// taskShowKeys are the groups ?show= draws whole, in the list's order: the
+// open ones. The closed tasks page with closed=all.
+var taskShowKeys = []string{taskGroupNeeds, taskGroupProposed, taskGroupInProgress, taskGroupReady, taskGroupBlocked, taskGroupWaiting}
+
 // Why a row of Needs you waits on the owner (taskNeed).
 const (
 	rowNeedGate      = "gate"      // a gate on the owner
@@ -852,6 +918,11 @@ func rowAction(r taskRow, need, group string) string {
 	return ""
 }
 
+// LooseField is the form field that says a row's Release claim was offered
+// for a claim shown as lapsed (taskRelease): the release then leaves alone a
+// claim an agent has taken again since the page showed it.
+func (r taskListRow) LooseField() string { return looseClaimField }
+
 // taskList is the Tasks page as one list: its groups in order, the empty
 // ones left out (Ready stays while the list holds anything). HTML only;
 // the JSON carries the Needs you group as needsYou.
@@ -893,13 +964,18 @@ type taskGroup struct {
 	// and its status class.
 	Pill, PillClass string
 	// Rows are the rows the page draws; Total is how many the group holds
-	// (Ready and the closed tasks draw fewer).
+	// (a long group and the closed tasks draw fewer).
 	Rows  []taskListRow
 	Total int
-	// More is how many ready tasks are past the ones drawn; MoreHref draws
-	// every one, landing on the first of them.
-	More     int
-	MoreHref string
+	// More is how many of the group's tasks are past the ones drawn, in
+	// MoreWord's words ("218 more ready"); MoreHref draws every one,
+	// landing on the first of them. LessHref caps a group drawn whole again.
+	More               int
+	MoreWord           string
+	MoreHref, LessHref string
+	// Stale is how many of a group's ready tasks nothing changed on for
+	// untouchedAfter: the ones to sweep.
+	Stale int
 	// Fold draws the group folded (the closed tasks); Open unfolds it, as
 	// closed=all does.
 	Fold, Open bool
@@ -914,8 +990,15 @@ type taskListRow struct {
 	// Mark is the state mark's key; Tone the line's tone, "" for quiet.
 	Mark, Tone string
 	Act        string
-	// Holds is how many unfinished tasks a gate holds.
-	Holds int
+	// Holds is how many unfinished tasks a gate holds. Unblocks is how many
+	// wait on a task that is no gate, through the whole chain, and
+	// UnblocksTitle names the first of them (unblocksTitle).
+	Holds         int
+	Unblocks      int
+	UnblocksTitle string
+	// Drop says the row offers Drop beside its action: an open task nothing
+	// holds, which a sweep closes without doing it.
+	Drop bool
 	// Href opens the task with the list's state, which its page places it
 	// in. Next is where the row's action returns: the list, at the row,
 	// wherever its new group puts it (a gate's answer returns to the list
@@ -1003,6 +1086,9 @@ type gateAsk struct {
 	// Aside says the row draws that one-click action itself, in its own
 	// action place (the Tasks list's), so the block under it draws no form.
 	Aside bool
+	// Fold says the row keeps the answer's field behind Answer, which opens
+	// it: a row of a list (a plan's step, a task of the Tasks list).
+	Fold bool
 }
 
 // Shown reports whether the gate has anything to draw under its row: Mark as
@@ -1069,8 +1155,10 @@ func (r taskListRow) Work() workRow {
 	if w.Ask != nil {
 		w.Ask.Lead = r.Need != rowNeedGate && r.Mark != taskGroupWaiting
 		// A gate that asks nothing keeps its one click where the row's
-		// action stands, unless the row needs another action there.
+		// action stands, unless the row needs another action there. One that
+		// asks a question keeps its field behind Answer.
 		w.Ask.Aside = w.Ask.Answer && w.Ask.Decision == "" && (r.Act == "" || r.Act == rowActHandle)
+		w.Ask.Fold = true
 	}
 	return w
 }
@@ -1165,32 +1253,64 @@ func (s *Service) buildTaskList(ctx context.Context, data *tasksData, q taskQuer
 	}
 	needs := slices.Concat(gates, lapsed, claimless)
 
-	var gateIDs []string
-	for _, r := range slices.Concat(gates, waitGates) {
-		if r.Kind == string(core.TaskKindGate) {
-			gateIDs = append(gateIDs, r.ID)
+	// The rows the page draws of each open group: the first readyShown,
+	// unless the address asks for the group whole (taskQuery.shows).
+	const list = "/console/tasks"
+	cut := func(key string, src []taskRow) (shown []taskRow, more int, moreHref, lessHref string) {
+		switch {
+		case few(readyShown, len(src)) == len(src):
+			return src, 0, "", ""
+		case q.shows(key):
+			return src, 0, "", q.showing(key, false).href(list) + "#" + taskGroupID(key)
+		}
+		return src[:readyShown], len(src) - readyShown, q.showing(key, true).href(list) + "#tl-" + src[readyShown].ID, ""
+	}
+	waiting := slices.Concat(waitGates, waitGated)
+	type part struct {
+		key  string
+		rows []taskRow
+	}
+	parts := []part{{taskGroupNeeds, needs}, {taskGroupProposed, data.Proposed}, {taskGroupInProgress, live},
+		{taskGroupReady, data.Ready}, {taskGroupBlocked, blocked}, {taskGroupWaiting, waiting}}
+	var drawn []string
+	for _, p := range parts {
+		shown, _, _, _ := cut(p.key, p.rows)
+		for _, r := range shown {
+			drawn = append(drawn, r.ID)
 		}
 	}
-	// What each gate holds through the whole chain, the gates behind it left
-	// out (plans.AnswerFor's count): one batched read.
-	behind, err := s.waitingBehind(ctx, gateIDs)
+	// What waits on each row the page draws, through the whole chain, the
+	// gates left out (plans.AnswerFor's count): what a gate holds, and what
+	// closing a task unblocks. One batched read, for the drawn rows alone.
+	behind, err := s.waitingBehind(ctx, drawn)
 	if err != nil {
 		return err
 	}
 	holds := make(map[string]int, len(behind))
+	unblocks := make(map[string]string, len(behind))
 	for id, held := range behind {
+		var chips []depChipVM
 		for _, t := range held {
 			if !t.IsGate() {
 				holds[id]++
+				chips = append(chips, depChip(t, false))
 			}
 		}
+		unblocks[id] = unblocksTitle(chips)
 	}
 
-	const list = "/console/tasks"
 	listHref := q.href(list)
 	row := func(r taskRow, need, group string) taskListRow {
-		out := taskListRow{taskRow: r, Need: need, Act: rowAction(r, need, group), Holds: holds[r.ID],
+		out := taskListRow{taskRow: r, Need: need, Act: rowAction(r, need, group),
 			Href: "/console/tasks/" + r.ID + q.QS(), Next: listHref + "#tl-" + r.ID}
+		if r.Kind == string(core.TaskKindGate) {
+			out.Holds = holds[r.ID]
+		} else {
+			out.Unblocks, out.UnblocksTitle = holds[r.ID], unblocks[r.ID]
+		}
+		// A sweep drops what nobody wants: an open task nothing holds, which
+		// offers no other decision that a stray key could take for it.
+		out.Drop = out.Act == rowActDone && group != taskGroupNeeds
 		switch need {
 		case rowNeedGate:
 			out.Mark, out.Tone = "gate", "warn"
@@ -1208,7 +1328,7 @@ func (s *Service) buildTaskList(ctx context.Context, data *tasksData, q taskQuer
 			out.Tone = "warn"
 		}
 		if r.Plan != "" {
-			// The step's plan, on the Plans lens at its line. A closed step's
+			// The step's plan, on Plans at its card. A closed step's
 			// may have shipped, and then has none: its own page is always there.
 			if out.PlanHref = planLineHref(r.Project, r.Plan); core.TaskStatus(r.Status).Closed() {
 				out.PlanHref = planHref(r.Project, r.Plan)
@@ -1234,33 +1354,41 @@ func (s *Service) buildTaskList(ctx context.Context, data *tasksData, q taskQuer
 			l.Groups = append(l.Groups, g)
 		}
 	}
-	needsPill := "need you"
+	// fill gives a group its rows: the ones the page draws, and how many
+	// more it holds, in the group's own words.
+	fill := func(g taskGroup, src []taskRow, moreWord string) taskGroup {
+		shown, more, moreHref, lessHref := cut(g.Key, src)
+		g.Rows, g.Total = rows(shown, g.Key), len(src)
+		g.More, g.MoreWord, g.MoreHref, g.LessHref = more, moreWord, moreHref, lessHref
+		return g
+	}
+	needsPill := "tasks need you"
 	if len(needs) == 1 {
-		needsPill = "needs you"
+		needsPill = "task needs you"
 	}
-	add(taskGroup{Key: taskGroupNeeds, Label: "Needs you", Gloss: "a gate waits on you, or a claim lapsed",
-		Pill: needsPill, PillClass: "status-blocked", Rows: rows(needs, taskGroupNeeds), Total: len(needs)})
-	add(proposedGroup(rows(data.Proposed, taskGroupProposed)))
-	add(taskGroup{Key: taskGroupInProgress, Label: "In progress", Gloss: "claimed by an agent",
-		Pill: "in progress", PillClass: "status-live", Rows: rows(live, taskGroupInProgress), Total: len(live)})
-	ready := taskGroup{Key: taskGroupReady, Label: "Ready", Gloss: "an agent can claim it now",
-		Pill: "ready", PillClass: "status-ready", Total: len(data.Ready)}
-	shown := data.Ready
-	if !q.ReadyAll && len(shown) > readyShown {
-		shown = shown[:readyShown]
-		o := q
-		o.ReadyAll = true
-		ready.More, ready.MoreHref = len(data.Ready)-readyShown, o.href(list)+"#tl-"+data.Ready[readyShown].ID
+	needsGloss := "a gate waits on you, or a claim lapsed"
+	if !q.Steps {
+		needsGloss += "; plan steps included"
 	}
-	ready.Rows = rows(shown, taskGroupReady)
+	add(fill(taskGroup{Key: taskGroupNeeds, Label: "Needs you", Gloss: needsGloss,
+		Pill: needsPill, PillClass: "status-blocked"}, needs, "more wait on you"))
+	add(fill(proposedGroup(nil), data.Proposed, "more wait for your approval"))
+	add(fill(taskGroup{Key: taskGroupInProgress, Label: "In progress", Gloss: "claimed by an agent",
+		Pill: "in progress", PillClass: "status-live"}, live, "more in progress"))
+	ready := fill(taskGroup{Key: taskGroupReady, Label: "Ready", Gloss: "an agent can claim it now",
+		Pill: "ready", PillClass: "status-ready"}, data.Ready, "more ready")
+	for _, r := range data.Ready {
+		if r.Untouched {
+			ready.Stale++
+		}
+	}
 	readyAt := len(l.Groups)
 	add(ready)
-	add(taskGroup{Key: taskGroupBlocked, Label: "Blocked", Gloss: "waits for unfinished work",
-		Pill: "blocked", PillClass: "status-blocked", Rows: rows(blocked, taskGroupBlocked), Total: len(blocked)})
-	waiting := slices.Concat(waitGates, waitGated)
-	add(taskGroup{Key: taskGroupWaiting, Label: "Waiting on others",
+	add(fill(taskGroup{Key: taskGroupBlocked, Label: "Blocked", Gloss: "waits for unfinished work",
+		Pill: "blocked", PillClass: "status-blocked"}, blocked, "more blocked"))
+	add(fill(taskGroup{Key: taskGroupWaiting, Label: "Waiting on others",
 		Gloss: "a person, or an event outside Seamless, must act first",
-		Pill:  "waiting on others", PillClass: "status-blocked", Rows: rows(waiting, taskGroupWaiting), Total: len(waiting)})
+		Pill:  "waiting on others", PillClass: "status-blocked"}, waiting, "more wait on others"))
 	closed := taskGroup{Key: taskGroupClosed, Fold: true, Pill: "closed this week"}
 	if q.ClosedAll {
 		closed.Label, closed.Gloss, closed.Open, closed.Pill = "Closed", "every closed task, newest closed first", true, "closed"
@@ -1278,6 +1406,10 @@ func (s *Service) buildTaskList(ctx context.Context, data *tasksData, q taskQuer
 			}
 		}
 		closed.Label, closed.Gloss = "Recently closed", "closed in the last 7 days"
+		// The fold draws the last few; the list's foot leads to all of them.
+		if len(recent) > closedFoldShown {
+			recent = recent[:closedFoldShown]
+		}
 		closed.Rows, closed.Total = rows(recent, taskGroupClosed), data.ClosedRecent
 		if len(recent) == 0 {
 			closed.Total = 0
@@ -1439,11 +1571,12 @@ func (s *Service) markLockedBlockers(ctx context.Context, data *tasksData) error
 }
 
 func (s *Service) tasks(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
 	q, ok := s.taskQueryOf(w, r)
 	if !ok {
 		return
 	}
+	r = s.navAhead(r)
+	ctx := r.Context()
 	data, ok := s.tasksPageFor(w, r, q)
 	if !ok {
 		return
@@ -1458,11 +1591,6 @@ func (s *Service) tasks(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		data.View = newTaskView(q, data, names)
-		project := q.Project
-		if project == validate.GlobalProject {
-			project = ""
-		}
-		data.Work = s.workFrameFor(r, workLensTasks, q.Project, project, q.href("/console/tasks"))
 		s.suggestOnTaskRows(ctx, data.List)
 		if data.View.Scope, err = s.projectSwitcher(ctx, data.View.Projects); err != nil {
 			s.serverError(w, r, err)
@@ -1538,6 +1666,9 @@ type taskView struct {
 	// StepsOnly says the default list is empty while plan steps exist, so
 	// the page offers them rather than saying there are no tasks.
 	StepsOnly bool
+	// Lenses is the list's two reaches: the tasks outside a plan, and those
+	// with every plan's steps beside them (?steps=1).
+	Lenses []libLink
 }
 
 // newTaskView draws the controls for state q over data; names are the
@@ -1606,6 +1737,12 @@ func newTaskView(q taskQuery, data tasksData, names map[string]string) *taskView
 	if q.Plan != "" {
 		v.PlanClear = fresh(func(o *taskQuery) { o.Plan = "" })
 	}
+	v.Lenses = []libLink{
+		{Label: "Loose tasks", Href: fresh(func(o *taskQuery) { o.Steps, o.Loose = false, true }), On: !q.withSteps(),
+			Title: "The tasks outside a plan: what tasks_ready hands an agent"},
+		{Label: "With plan steps", Href: fresh(func(o *taskQuery) { o.Steps, o.Loose = true, false }), On: q.withSteps(),
+			Title: "Every plan's steps beside them, each with its plan"},
+	}
 	for _, key := range taskSortKeys {
 		o := q
 		o.Sort = key
@@ -1651,7 +1788,7 @@ func newTaskView(q taskQuery, data tasksData, names map[string]string) *taskView
 // release: the owner is told so, a JSON caller gets a 409, never a 500.
 //
 // looseClaimField says the owner was shown a claim that had run out, or none
-// (Home's loose ends, the Work board): the release then leaves alone a claim
+// (Home's loose ends, a row of the Tasks list): the release then leaves alone a claim
 // that is live again when it is written.
 func (s *Service) taskRelease(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
@@ -1869,9 +2006,13 @@ func (s *Service) taskGateClear(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.recordTaskAction(ctx, res, map[string]any{"gate": "cleared"})
-	msg := "Marked as handled: the step's gate is cleared."
+	did := "Marked as handled"
+	if note != "" {
+		did = "Answered"
+	}
+	msg := did + ": the step's gate is cleared."
 	if res.Task.IsGate() {
-		msg = "Marked as handled: the gate is done."
+		msg = did + ": the gate is done."
 	}
 	s.taskActionDone(w, r, res.Task, next, msg)
 }

@@ -233,13 +233,13 @@ function jobs(out) {
     ] },
 
     // What was begun on a view that is gone reaches no other view.
-    { url: '/console/', name: 'edges-late', probe: true, wait: 500, steps: [
+    { url: '/console/inbox', name: 'edges-late', probe: true, wait: 500, steps: [
       mark,
       hold(`(u) => u.includes('reader=1')`),
-      say(`(document.querySelectorAll('#home-rail a.rail-item')[1].click(), 'an item of Home is pressed')`), until('__held.length === 1', 'its reader is asked for'),
+      say(`(document.querySelectorAll('#home-rail a.rail-item')[1].click(), 'an item of the queue is pressed')`), until('__held.length === 1', 'its reader is asked for'),
       ...go('"/console/gardener"'), letGo(), until('__answered === 1', 'and answered, on another screen'),
       check('edges: a reader answered after its view was left is not drawn there', `location.pathname.startsWith('/console/gardener') && !document.querySelector('[data-home-item]') && ${KEPT}`, 'location.pathname + " " + !!document.querySelector("[data-home-item]")'),
-      ...go('"/console/"'),
+      ...go('"/console/inbox"'),
       hold(`(u) => u.includes('reader=1')`, 2),
       say(`(() => { const all = [...document.querySelectorAll('#home-rail a.rail-item')]; window.__last = new URL(all[2].href).pathname; all[1].click(); all[2].click(); return 'two items are pressed, then ' + window.__last; })()`),
       until('__held.length === 2', 'both are asked for'), letGo(1), until('__answered === 1', 'the last is answered'), letGo(0), until('__answered === 2', 'then the first'),

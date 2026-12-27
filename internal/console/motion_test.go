@@ -133,7 +133,7 @@ func TestBudgetMotionLoopsOnlyShrink(t *testing.T) {
 // once and never again.
 func TestMotion_EventRingsStayOnTheCompositor(t *testing.T) {
 	prop := regexp.MustCompile(`([\w-]+)\s*:`)
-	for _, name := range []string{"orb-halo", "live-ping", "sky-twinkle", "nav-land", "nav-land-glow"} {
+	for _, name := range []string{"orb-halo", "live-ping", "nav-land", "nav-land-glow"} {
 		for _, m := range prop.FindAllStringSubmatch(keyframesBody(t, name), -1) {
 			require.Contains(t, []string{"transform", "opacity"}, m[1], "@keyframes %s animates %s: use transform or opacity", name, m[1])
 		}

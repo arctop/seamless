@@ -27,7 +27,6 @@ func TestSkyPage_VitalsDrillDownWithTheirWindow(t *testing.T) {
 	require.Contains(t, body, `class="ov2-titlebar topbar"`)
 	require.Contains(t, body, `class="live ov2-title-live"`)
 	require.Contains(t, body, `class="active" aria-current="page" href="?w=7d"`)
-	require.Contains(t, body, `class="ov2-observed"`)
 	require.Contains(t, body, `<link rel="stylesheet" href="`+staticLink(t, "screen-sky.css")+`">`)
 	for _, label := range []string{"Memory reach", "Knowledge kept", "Times reached", "Sessions reached"} {
 		require.Contains(t, body, label)

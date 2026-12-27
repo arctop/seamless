@@ -154,11 +154,11 @@ func CountMishapsNaming(ctx context.Context, db *sql.DB, memoryID string) (int, 
 	}
 	var n int
 	err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM events e
-		WHERE e.kind = ? AND EXISTS (SELECT 1 FROM json_each(
+		WHERE e.kind = ? AND instr(e.payload, ?) > 0 AND EXISTS (SELECT 1 FROM json_each(
 			CASE WHEN json_valid(e.payload) AND json_type(e.payload, '$.item_ids') = 'array'
 				THEN json_extract(e.payload, '$.item_ids') ELSE '[]' END) j
 			WHERE j.type = 'text' AND j.value = ?)`,
-		string(core.EventAgentMishap), memoryID).Scan(&n)
+		string(core.EventAgentMishap), spelledInJSON(memoryID), memoryID).Scan(&n)
 	if err != nil {
 		return 0, fmt.Errorf("store.CountMishapsNaming: %w", err)
 	}

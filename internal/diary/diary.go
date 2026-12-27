@@ -256,8 +256,9 @@ type AgentUsage struct {
 	// for the owner's (sessions.account).
 	Account string `json:"account,omitempty"`
 	Minutes int    `json:"minutes"`
-	// Busy is its sessions' busy time, in seconds: a session's counts toward
-	// the model its own conversation spent the most agent time with on the day.
+	// Busy is its part of its sessions' busy time, in seconds: each
+	// quarter-hour goes to the models that worked in it, subagents' among
+	// them, by their agent time (busyByModel).
 	Busy     int             `json:"busy"`
 	Tokens   core.TokenUsage `json:"tokens"`
 	Sessions int             `json:"sessions"`

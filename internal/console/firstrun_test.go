@@ -139,18 +139,19 @@ func frProjects(t *testing.T, lvl string) *http.ServeMux {
 	return mux
 }
 
-// Projects at Basic draws no knowledge reach and no way into the Context
-// screen, which Basic hides; Standard adds reach, and only Advanced, where
-// the Context screen is offered, links it. A level only removes: everything
+// Projects at Basic offers no order by knowledge reach, which is where the
+// board draws reach, and no way into the Context screen, which Basic hides;
+// Standard adds the Reach sort, and only Advanced, where the Context screen is
+// offered, links it. A level only removes: everything
 // else on the board is there at every level, a hidden sort and window still
 // answer by URL, and a JSON caller reads the same at every level.
 func TestFirstrunProjects_LevelsOnlyRemoveReachAndTheWayIntoContext(t *testing.T) {
 	reach := []string{
-		"Memory reach", "Reach window", "sort=coverage", " = active memories that reached an agent",
-		"% reach</span>", "reach &middot; 2 mem", "1 of 2 active memories reached an agent", ", reach ",
+		"Memory reach", "Reach window", " = active memories that reached an agent",
+		"% reach</span>", "reach &middot; 2 mem", "1 of 2 active memories reached an agent", "<strong>Global scope:</strong> 1 memory, 0 notes, reach 0%",
 	}
 	kept := []string{
-		`class="project-summary-grid"`, "Agents live", "Open tasks", "Plans moving", "Knowledge base",
+		`class="project-summary-grid"`, "agent at work", "open tasks", "plans moving",
 		"<strong>Global scope:</strong> 1 memory, 0 notes", `<article id="p-example-ops"`, "sort=name", "sort=favorites",
 		"what each project knows",
 	}
@@ -166,19 +167,24 @@ func TestFirstrunProjects_LevelsOnlyRemoveReachAndTheWayIntoContext(t *testing.T
 	} {
 		mux := frProjects(t, tc.level)
 		for _, view := range []string{"activity", "family", "flat"} {
-			body := pbBoardHTML(t, getHTMLBody(t, mux, "/console/projects?w=all&group="+view))
+			plain := pbBoardHTML(t, getHTMLBody(t, mux, "/console/projects?w=all&group="+view))
+			require.Equal(t, tc.reach, strings.Contains(plain, "sort=coverage"), "%s, %s view: the order that draws reach", tc.level, view)
+			for _, r := range reach {
+				require.NotContains(t, plain, r, "%s, %s view: reach is drawn in its own order alone", tc.level, view)
+			}
+			body := pbBoardHTML(t, getHTMLBody(t, mux, "/console/projects?w=all&sort=coverage&group="+view))
 			for _, want := range kept {
 				require.Contains(t, body, want, "%s, %s view", tc.level, view)
 			}
 			for _, r := range reach {
-				if view == "flat" && r == "% reach</span>" {
-					continue // the flat view draws no band, so no band's figure
+				if view != "family" && r == "% reach</span>" {
+					continue // only a band of rows has figures of its own
 				}
 				require.Equal(t, tc.reach, strings.Contains(body, r), "%s, %s view: %q", tc.level, view, r)
 			}
 			require.Equal(t, tc.context, strings.Count(body, contextLink), "%s, %s view: the Context button and the shared-context line", tc.level, view)
 			if !tc.reach {
-				require.Contains(t, body, `<div class="project-row-fig project-row-reach"><strong>2</strong><span>memories</span></div>`,
+				require.Contains(t, plain, `<div class="project-row-fig project-row-reach"><strong>2</strong><span>memories</span></div>`,
 					"%s, %s view: the row keeps its memory count", tc.level, view)
 				require.NotContains(t, body, "n/a", "%s, %s view", tc.level, view)
 			}
@@ -211,11 +217,12 @@ func TestFirstrunProjects_LevelsOnlyRemoveReachAndTheWayIntoContext(t *testing.T
 			advanced++
 		}
 	}
-	require.Equal(t, 1, standard, "one Standard surface on Projects: knowledge reach")
+	require.Equal(t, 1, standard, "one Standard surface on Projects: the Reach sort")
 	require.Equal(t, 1, advanced, "one Advanced surface on Projects: the links to how knowledge crosses projects")
-	require.False(t, projectsShowReach(levelBasic))
-	require.True(t, projectsShowReach(levelStandard))
-	require.True(t, projectsShowReach(levelAdvanced))
+	require.False(t, projectsShowReach(levelBasic, "coverage"))
+	require.True(t, projectsShowReach(levelStandard, "coverage"))
+	require.True(t, projectsShowReach(levelAdvanced, "coverage"))
+	require.False(t, projectsShowReach(levelAdvanced, "recent"))
 	contextScreen, ok := screenByID("context")
 	require.True(t, ok)
 	require.Equal(t, levelAdvanced, contextScreen.Min, "the links follow the level that offers a project's Context tab")

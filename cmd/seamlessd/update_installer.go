@@ -75,7 +75,7 @@ func runInstallerScript(run installerRun) error {
 		return err
 	case <-timer.C:
 		kerr := stopInstaller(cmd.Process, run.unattended)
-		<-done
+		<-done //nolint:errcheck // the timeout is the error, not how the stopped installer exited
 		return errors.Join(fmt.Errorf("%w: stopped after %s", errInstallerTimeout, run.timeout), kerr)
 	}
 }

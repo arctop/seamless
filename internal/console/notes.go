@@ -30,13 +30,8 @@ const notePageSize = 50
 // view carry. A tag past them is still found by typing it in the filter.
 const noteChipLimit = 12
 
-// noteRowLabels is how many of a note's tags written for people its row
-// shows; the rest are counted.
-const noteRowLabels = 2
-
 // noteRow is a display projection of a note for the browser. The JSON
-// answer carries the fields with a json name; the rest are the list row's,
-// filled for the rows a page draws (fillNoteRows).
+// answer carries the fields with a json name; the rest are the list row's.
 type noteRow struct {
 	ID          string    `json:"id"`
 	Title       string    `json:"title"`
@@ -47,16 +42,11 @@ type noteRow struct {
 	Account     string    `json:"account,omitempty"` // restricted account that wrote the content ("" = owner)
 	Favorite    bool      `json:"favorite,omitempty"`
 	Updated     time.Time `json:"updated"`
-	// Plans are the plans the note is part of, each with its status;
-	// Labels up to noteRowLabels of its tags written for people, and
-	// MoreLabels how many more it has; Cache marks an agent working copy;
-	// Words is its body's length (0 when its file cannot be read).
-	Plans      []notePlan `json:"-"`
-	Labels     []string   `json:"-"`
-	MoreLabels int        `json:"-"`
-	Cache      bool       `json:"-"`
-	Words      int        `json:"-"`
-	file, hash string     // its file, and the index's content hash (rowPick)
+	// Cache marks an agent working copy; Words is its body's length, filled
+	// for the rows a page draws (0 when its file cannot be read).
+	Cache      bool   `json:"-"`
+	Words      int    `json:"-"`
+	file, hash string // its file, and the index's content hash (rowPick)
 }
 
 // ScopeLabel names the row's scope as the list's project chip does.
@@ -109,10 +99,19 @@ type notesData struct {
 	Fold     noteFold  `json:"-"`
 	libView  `json:"-"`
 	// listed, everything and tagCounts are what the Library over both halves
-	// reads of this one, as memoriesData's are.
+	// reads of this one, as memoriesData's are. held is every note the text,
+	// the project, the star and the tag leave, the working copies folded:
+	// what the rail's Notes counts. heldDrawn counts the working copies too
+	// when the list shows them, which is what Notes leads to then. planLink
+	// is the plan narratives' choice. folded is how many of Total are working
+	// copies the list folds away: the header counts "of" the rest.
 	listed     []noteRow
 	everything int
+	held       int
+	heldDrawn  int
+	folded     int
 	tagCounts  map[string]int
+	planLink   libLink
 }
 
 // noteView is the Notes list's own state beyond the library's (libQuery),
@@ -389,9 +388,13 @@ func (s *Service) notesPageAt(ctx context.Context, lq libQuery, v noteView, now 
 	}
 	byProject := map[string][]noteRow{}
 	var listed []noteRow
-	count, favs, folded, everything, inPlans, chosen := 0, 0, 0, 0, 0, 0
+	count, favs, folded, everything, inPlans, chosen, held, heldDrawn, heldPlans := 0, 0, 0, 0, 0, 0, 0, 0, 0
 	projectCounts, tagCounts := map[string]int{}, map[string]int{}
+	copies := 0
 	for _, n := range notes {
+		if isAgentCache(n.Tags) {
+			copies++
+		}
 		if lq.leavesOut(n.Project, n.ID) {
 			continue
 		}
@@ -415,6 +418,17 @@ func (s *Service) notesPageAt(ctx context.Context, lq libQuery, v noteView, now 
 		}
 		if text && scope && fav && chip && row.Cache {
 			folded++
+		}
+		if text && scope && fav && (v.Tag == "" || slices.Contains(n.Tags, v.Tag)) {
+			if !row.Cache {
+				held++
+			}
+			if drawn {
+				heldDrawn++
+				if plan {
+					heldPlans++
+				}
+			}
 		}
 		if text && scope && fav && drawn {
 			everything++
@@ -442,7 +456,10 @@ func (s *Service) notesPageAt(ctx context.Context, lq libQuery, v noteView, now 
 		Query: lq.Q, Sort: lq.Sort, Group: lq.Group, Project: lq.Project, Fav: lq.Fav,
 		Tag: v.Tag, Plans: v.Plans,
 	}
-	data.listed, data.everything, data.tagCounts = listed, everything, tagCounts
+	data.listed, data.everything, data.held, data.heldDrawn, data.tagCounts = listed, everything, held, heldDrawn, tagCounts
+	if !v.Caches {
+		data.folded = copies
+	}
 	data.List = buildNoteList(listed, lq, v, now)
 
 	// The controls: the library's, each keeping the list's own filters, and
@@ -468,6 +485,11 @@ func (s *Service) notesPageAt(ctx context.Context, lq libQuery, v noteView, now 
 		data.Projects[i].Href = carryNoteView(data.Projects[i].Href, v)
 	}
 	data.TagChips = noteTagChips(lq, v, everything, inPlans, tagCounts, chosen)
+	// The rail's plan narratives stand under its Notes, so they keep the tag
+	// Notes keeps and count under it.
+	plan := noteView{Tag: v.Tag, Caches: v.Caches, Plans: !v.Plans}
+	data.planLink = libLink{Label: "Plan narratives", Href: noteListHref(lq, plan), Count: heldPlans, On: v.Plans,
+		Title: "Notes that belong to a plan: tagged plan:<slug>"}
 	fold := v
 	fold.Caches, fold.Show = !v.Caches, 0
 	data.Fold = noteFold{N: folded, On: v.Caches, Href: noteListHref(lq, fold)}
@@ -499,62 +521,6 @@ func noteTagChips(lq libQuery, v noteView, everything, inPlans int, counts map[s
 		chips = append(chips, libLink{Label: t, Href: noteListHref(lq, o), Count: counts[t], On: v.Tag == t, Value: t})
 	}
 	return chips
-}
-
-// fillNoteRows completes the rows the page draws: each plan a note is part
-// of, with the plan's status as its chip says it (one read of every plan,
-// shared by the rows, and only when a row names one); up to noteRowLabels of
-// its tags written for people; and its length in words, read from its file.
-func (s *Service) fillNoteRows(ctx context.Context, l *noteList) {
-	var statuses map[string]notePlan
-	loaded := false
-	for gi := range l.Groups {
-		for ri := range l.Groups[gi].Rows {
-			row := &l.Groups[gi].Rows[ri]
-			tagged := splitNoteTags(row.Project, row.Tags)
-			if len(tagged.Plans) > 0 && !loaded {
-				statuses, loaded = s.notePlanStatuses(ctx), true
-			}
-			for _, p := range tagged.Plans {
-				if st, ok := statuses[planKey(row.Project, p.Slug)]; ok {
-					p.Status, p.Tone, p.Title = st.Status, st.Tone, st.Title
-				}
-				row.Plans = append(row.Plans, p)
-			}
-			row.Labels = tagged.Tags[:min(noteRowLabels, len(tagged.Tags))]
-			row.MoreLabels = len(tagged.Tags) - len(row.Labels)
-			row.Words = s.noteWords(row.file)
-		}
-	}
-}
-
-// notePlanStatuses reads every plan the request's handle holds (the Plans
-// screen's planEntries) as a note's plan chip says it: its status words and
-// tone, a captured plan's own status else its phase from its steps, and a
-// title naming the steps done; keyed by planKey. A failed read leaves the
-// chips bare.
-func (s *Service) notePlanStatuses(ctx context.Context) map[string]notePlan {
-	entries, err := s.planEntries(ctx)
-	if err != nil {
-		s.logger.Warn("console: note list plan statuses", "error", err)
-		return nil
-	}
-	out := make(map[string]notePlan, len(entries))
-	for _, e := range entries {
-		row := planRow{Title: e.title(), Status: e.status()}
-		if pl := e.Rollup; pl != nil {
-			row.TasksTotal, row.TasksDone, row.TasksWIP = pl.Total, pl.Done, pl.InFlight
-			row.TasksOpen = pl.Total - pl.Done - pl.InFlight
-		}
-		row.Phase = planPhase(row)
-		p := notePlan{Title: row.Title}
-		if row.TasksTotal > 0 {
-			p.Title = fmt.Sprintf("%s: %d of %d steps done", row.Title, row.TasksDone, row.TasksTotal)
-		}
-		p.Status, p.Tone = planStatusWords(row)
-		out[e.key()] = p
-	}
-	return out
 }
 
 // noteWords is the length in words of the note at path (data-dir relative),

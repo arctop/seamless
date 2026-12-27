@@ -181,8 +181,8 @@ function jobs(out) {
       ],
     },
     {
-      // Home by its row keys, deciding nothing: home-walk.mjs decides.
-      url: '/console/', name: 'home', steps: [
+      // Home's queue by its row keys, deciding nothing: home-walk.mjs decides.
+      url: '/console/inbox', name: 'home', steps: [
         { eval: INIT },
         stash('head', 'document.querySelector(".mv2-count").textContent.trim()'),
         ...move('Home'),
@@ -450,15 +450,15 @@ function jobs(out) {
         // The palette's Actions are the registry's, for the focused row.
         { press: 'Meta+k', after: 600 },
         check('Palette: Cmd-K opens it', 'SeamKeys.top() === "palette"'),
-        { eval: `(() => { const t = [...document.querySelectorAll('#cmdk-list .cmdk-opt')].map(o => o.textContent.replace(/\\s+/g, ' ').trim()); const acts = SeamKeys.actions().map(a => a.title); return W.ok('Palette: its Actions name what the keys would do on the focused row', acts.some(a => /^Mark as handled: /.test(a)) && acts.some(a => /^Copy the id/.test(a)) && acts.every(a => t.some(x => x.indexOf(a) === 0)), acts.join(' | ')); })()` },
+        { eval: `(() => { const t = [...document.querySelectorAll('#cmdk-list .cmdk-opt')].map(o => o.textContent.replace(/\\s+/g, ' ').trim()); const acts = SeamKeys.actions().map(a => a.title); return W.ok('Palette: its Actions name what the keys would do on the focused row', acts.some(a => /^(Mark as handled|Send answer): /.test(a)) && acts.some(a => /^Copy the id/.test(a)) && acts.every(a => t.some(x => x.indexOf(a) === 0)), acts.join(' | ')); })()` },
         shot('palette'),
         { key: 'j' },
         check('Palette: a key typed in it is text', 'document.getElementById("cmdk-input").value === "j" && SeamKeys.top() === "palette"'),
         { key: 'Escape', after: 400 },
         check('Palette: Esc closes it and the row has the focus again', 'SeamKeys.top() === "page" && !!W.row()', 'W.rid()'),
-        // g then a letter still goes; Home opens on the briefing (j is its first row).
+        // g then a letter still goes; Home opens with the focus on its one open card.
         { keys: 'g o', after: 2000 },
-        { eval: '(location.pathname === "/console/" && document.activeElement.id === "home-brief-title" ? "ok   " : "FAIL ") + "g o goes to Home, with the focus on the briefing -- " + location.pathname + " " + document.activeElement.id' },
+        { eval: '(location.pathname === "/console/" && document.activeElement.id === "home-card" ? "ok   " : "FAIL ") + "g o goes to Home, with the focus on the open card -- " + location.pathname + " " + document.activeElement.id' },
       ],
     },
     {

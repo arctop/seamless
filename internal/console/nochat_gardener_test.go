@@ -68,7 +68,9 @@ func TestNochatGardener_ComposerStylesAndScriptAreGone(t *testing.T) {
 
 // The status line names every check a pass skips, each one the owner's to fix,
 // and none waits on a chat model: with everything on, tool-time rules included,
-// a run that skipped nothing left a tidy garden.
+// a run that skipped nothing left a tidy garden. The page says a skipped
+// duplicates check once, in the ledger under the head (not checked), and the
+// head keeps every other piece.
 func TestNochatGardener_StatusLineNamesOnlyWhatTheOwnerCanFix(t *testing.T) {
 	now := time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC)
 	texts := func(v *gardenerStatusView) string {
@@ -103,10 +105,24 @@ func TestNochatGardener_StatusLineNamesOnlyWhatTheOwnerCanFix(t *testing.T) {
 	_, _, garden, mux := gdConsole(t, cfg, nil, true)
 	require.Equal(t, []gardener.SkippedPass{{Pass: gardener.PassDedup, Reason: "no embeddings"}}, garden.Skips())
 	page := getPeek(t, mux, "/console/gardener").Body.String()
-	require.Contains(t, page, "dedup skipped: no embeddings")
-	for _, gone := range []string{"digest skipped", "mishap-trigger skipped", "chat model"} {
+	require.Contains(t, page, `<span id="lg-unchecked">Not checked: duplicates (no embeddings).</span>`)
+	for _, gone := range []string{"dedup skipped", "digest skipped", "mishap-trigger skipped", "chat model"} {
 		require.NotContains(t, page, gone)
 	}
+
+	head := func(d gardenerData) string {
+		var out []string
+		for _, p := range d.HeadLine() {
+			out = append(out, p.Text)
+		}
+		return strings.Join(out, " | ")
+	}
+	require.Equal(t, "Last pass 12m ago | stale-plan skipped: off in the config",
+		head(gardenerData{Status: ran, Ledger: &ledgerView{Unchecked: "Not checked: duplicates (no embeddings)."}}),
+		"the head leaves the duplicates check to the ledger, and nothing else")
+	require.Equal(t, texts(ran), head(gardenerData{Status: ran, Ledger: &ledgerView{}}), "a ledger that does not say it leaves the head whole")
+	require.Equal(t, texts(ran), head(gardenerData{Status: ran}), "and so does a page with no ledger")
+	require.Len(t, ran.Line, 3, "the line the JSON carries is whole")
 }
 
 // The routes that asked for proposals in words went with gardener_request and

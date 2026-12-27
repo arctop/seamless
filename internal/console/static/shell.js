@@ -467,7 +467,7 @@
   }
   if (root.classList.contains('reveal')) countUp();
 
-  var LIT = '.ov2-vital, .project-summary-card, .ov2-panel, .card, .now-zone, .context-scope-card, .retrieval-panel, .search-results';
+  var LIT = '.ov2-vital, .ov2-panel, .card, .now-zone, .context-scope-card, .retrieval-panel, .search-results';
   var litFrame = 0, litEvent = null;
   document.addEventListener('pointermove', function (e) {
     litEvent = e;
@@ -491,7 +491,9 @@
   // the orb and the live dots once. The same events feed --activity, a
   // decaying event rate the sky brightens with. Purely ambient: nothing here
   // changes data, and reduced motion or a hidden tab skips the sparks and the
-  // rings (the activity level still settles). Between events nothing moves.
+  // rings (the activity level still settles). Between events nothing moves. A
+  // tool call or a prompt moves nothing either, but on the pages that show
+  // them (SEAM_LIVE_ALL_KINDS): a busy server records one a second, all day.
   var seam = document.getElementById('seam');
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
   var ROUTES = [
@@ -600,7 +602,7 @@
   // page), so the level is quantised to twentieths and written only when
   // it changes: a few writes as each event settles, not one every 3 seconds.
   // The consumers' opacity transitions smooth the steps.
-  var rate = 0, rateAt = Date.now(), level = '0.00';
+  var rate = 0, rateAt = Date.now(), level = '0.00', moved = 0;
   function decay() {
     var now = Date.now();
     rate *= Math.pow(0.5, (now - rateAt) / 20000);
@@ -617,7 +619,10 @@
     decay();
     rate += 1;
     publish();
-    spark(e.detail && e.detail.kind);
+    var kind = (e.detail && e.detail.kind) || '', now = Date.now();
+    if (now - moved < 1000 || (/^(tool\.call|hook\.prompt)$/.test(kind) && !window.SEAM_LIVE_ALL_KINDS)) return;
+    moved = now;
+    spark(kind);
     ping();
   });
   setInterval(publish, 3000);
@@ -761,7 +766,8 @@
   // The submit is caught in the capture phase, so the in-place client
   // (navigation.js) and a form's own listeners never see an unconfirmed post.
   // Without script the form posts on the first press, so a route behind a
-  // confirm must still be safe to call.
+  // confirm must still be safe to call. data-confirm-unless names a field of
+  // the form: words typed in it are the owner's word, and post at once.
   // A refresh may put the button in another row, so what is armed is its form
   // with that address and those fields (aimOf): the second press posts that or
   // nothing, and a refresh that changed it disarms the button.
@@ -776,6 +782,7 @@
     if (!armedBtn) return;
     clearTimeout(armedTimer);
     if (armedBtn.hasAttribute('data-armed')) armedBtn.innerHTML = armedLabel;
+    armedBtn.style.minWidth = '';
     armedBtn.removeAttribute('data-armed');
     armedBtn.removeAttribute('aria-describedby');
     if (armedNote && armedNote.parentNode) armedNote.parentNode.removeChild(armedNote);
@@ -784,6 +791,8 @@
   function arm(btn) {
     disarm();
     armedLabel = btn.innerHTML;
+    // It keeps the width it was drawn with, under the pointer that armed it.
+    btn.style.minWidth = btn.offsetWidth + 'px';
     btn.textContent = btn.getAttribute('data-confirm-label') || 'Confirm';
     btn.setAttribute('data-armed', '');
     var note = document.createElement('span');
@@ -802,6 +811,8 @@
   document.addEventListener('submit', function (e) {
     var btn = e.submitter;
     if (!btn || !btn.hasAttribute || !btn.hasAttribute('data-confirm')) return;
+    var typed = btn.form && btn.form.elements[btn.getAttribute('data-confirm-unless')];
+    if (typed && typed.value.trim()) { disarm(); return; }
     var armed = btn === armedBtn;
     var same = armed && stillArmed();
     if (armed) disarm();

@@ -30,7 +30,6 @@
 .session-inspector { position: sticky; top: 18px; min-width: 0; }
 .session-timeline-controls { margin-bottom: 14px; }
 .session-timeline-controls .ix-filters { flex-wrap: wrap; }
-.session-timeline-card .ix-feed { gap: 7px; }
 .session-entity-list { display: flex; flex-direction: column; }
 .session-entity-list a:first-child { padding-top: 1px; }
 .session-entity-list a:last-child { padding-bottom: 0; border-bottom: 0; }
@@ -82,8 +81,7 @@
 .conversation-card { margin-bottom: 16px; padding: 19px; border-radius: var(--radius-lg); }
 .conv-block + .conv-block { margin-top: 16px; padding-top: 15px; border-top: 1px solid var(--border); }
 .conv-block h3 {
-  margin: 0 0 9px; color: var(--muted); font-size: var(--text-2xs); font-weight: 600;
-  letter-spacing: var(--tracking-wide); text-transform: uppercase;
+  margin: 0 0 9px; color: var(--muted); font-size: var(--text-xs); font-weight: 600;
 }
 .conv-project { display: inline-flex; align-items: center; gap: 5px; min-width: 0; color: var(--ink-2); font-family: var(--font-mono); font-size: var(--text-xs); font-weight: 500; }
 .conv-project .kind .ico { color: inherit; }

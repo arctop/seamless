@@ -410,7 +410,9 @@ func eventSummary(e core.Event) string {
 		}
 		return "cached subagent"
 	default:
-		return string(e.Kind)
+		// The name a reader sees, never the code's: a row that draws the
+		// label beside it then leaves the sentence out.
+		return strings.ToLower(evtLabel(string(e.Kind)))
 	}
 }
 

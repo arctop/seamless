@@ -187,7 +187,7 @@ type pgPlanJSON struct {
 
 // The review fixture's shape (ops-storage-migration): a gate holds the step
 // that names it, and that step holds another. The gate's row says "holds 2
-// steps" on the plan's page and on the board, names both in its title,
+// steps" on the plan's page and in the board's opened card, names both in its title,
 // nearest first, and the page's JSON carries the edges and what the pass
 // reads from them.
 func TestPgPlan_AGateHoldsTheWholeChainBehindIt(t *testing.T) {
@@ -209,7 +209,7 @@ func TestPgPlan_AGateHoldsTheWholeChainBehindIt(t *testing.T) {
 	})
 	verify := pvbStep(t, db, "example-ops", "storage", "verify a restore", at(4), func(k *core.Task) { k.DependsOn = []string{migrate} })
 
-	for _, path := range []string{"/console/plans/storage?project=example-ops", "/console/plans"} {
+	for _, path := range []string{"/console/plans/storage?project=example-ops", "/console/plans/storage?project=example-ops&steps=1"} {
 		page := getHTMLBody(t, mux, path)
 		row := opRow(t, page, gate)
 		require.Contains(t, row, "holds 2 steps</span>", "%s: the step that names the gate, and the step behind that one", path)

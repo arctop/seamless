@@ -14,11 +14,36 @@ import (
 // While the Held screen is offered (write screening on, or restricted
 // accounts configured: heldModeFor), the writes that wait lead Review, as the
 // same card the Held screen draws ("held-card", proposals_shared.html), with
-// lockdown one press away in the section's head. /console/held keeps
-// answering with the whole screen: the review, drift and the session marks
-// stay there.
+// lockdown one press away in the section's head. With nothing held and
+// lockdown off the section is one line at the page's foot, the switch still
+// in it. /console/held keeps answering with the whole screen: the review,
+// drift and the session marks stay there.
 
-// reviewHeld is Review's first section.
+// heldUnquoted takes the YAML quotes off a description's value as the lead
+// shows it: the pair around the whole value, and inside single quotes the
+// doubled quote that stands for one. escaped is the value already escaped
+// for HTML, marks included, so a quote is its entity; a value a mark opens
+// or closes is left whole, and so is one with nothing between its quotes.
+// The raw file below the lead keeps the quotes as they are on disk.
+func heldUnquoted(escaped string) string {
+	const single, double = "&#39;", "&#34;"
+	for _, q := range []string{single, double} {
+		inner, ok := strings.CutPrefix(escaped, q)
+		if !ok {
+			continue
+		}
+		if inner, ok = strings.CutSuffix(inner, q); !ok || inner == "" {
+			return escaped
+		}
+		if q == single {
+			inner = strings.ReplaceAll(inner, single+single, single)
+		}
+		return inner
+	}
+	return escaped
+}
+
+// reviewHeld is Review's held writes.
 type reviewHeld struct {
 	Pending []heldRow
 	// Lockdown is the switch's state, and Switch whether the section offers
@@ -27,10 +52,14 @@ type reviewHeld struct {
 	Switch   bool
 }
 
+// Leads reports whether the section is Review's first: a write waits on the
+// owner, or lockdown is on. With neither it is the line at the foot.
+func (h *reviewHeld) Leads() bool { return len(h.Pending) > 0 || h.Lockdown.On }
+
 // reviewHeldBack is where a decision on a held write made on Review lands.
 const reviewHeldBack = "/console/gardener"
 
-// reviewHeldFor reads Review's first section through the request's handle,
+// reviewHeldFor reads Review's held writes through the request's handle,
 // as the Held screen reads its queue: nil while the Held screen is not
 // offered at all. feats is the features as the request read them.
 func (s *Service) reviewHeldFor(r *http.Request, feats config.Features) (*reviewHeld, error) {
@@ -116,7 +145,7 @@ func (s *Service) heldLeadOf(preview string, codes []string) *heldLead {
 				// whole line shows, marks and all.
 				lead.Description = marked[i]
 				if rest, ok := strings.CutPrefix(string(marked[i]), key); ok {
-					lead.Description = template.HTML(rest)
+					lead.Description = template.HTML(heldUnquoted(rest))
 				}
 				break
 			}

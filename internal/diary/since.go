@@ -73,6 +73,9 @@ type TaskChange struct {
 	// for none. Answered says its gate was cleared in the span.
 	Waits    string `json:"waits,omitempty"`
 	Answered bool   `json:"answered,omitempty"`
+	// ByOwner says its last move in the span was the owner's own, from the
+	// console: an answer, a drop, a step marked done. News leaves it out.
+	ByOwner bool `json:"byOwner,omitempty"`
 }
 
 // WaitsOnOwner reports a gate set in the span that waits on the owner.
@@ -130,6 +133,42 @@ type PlanChange struct {
 	Line string `json:"line"`
 }
 
+// News is c without what the owner did: a task that stands where the owner
+// put it is no news to the owner. A plan keeps the steps they closed, which are part of
+// where it stands, and goes when nothing of it moved by anyone else's hand;
+// its approval is the owner's too.
+func (c Changes) News() Changes {
+	out := Changes{From: c.From, To: c.To, Plans: []PlanChange{}, Tasks: []TaskChange{}}
+	for _, t := range c.Tasks {
+		if !t.ByOwner {
+			out.Tasks = append(out.Tasks, t)
+		}
+	}
+	for _, p := range c.Plans {
+		steps := make([]TaskChange, 0, len(p.Steps))
+		news := p.Drafted == DraftedCaptured || p.Drafted == DraftedPresented
+		for _, st := range p.Steps {
+			if !st.ByOwner || st.Closed {
+				steps = append(steps, st)
+			}
+			news = news || !st.ByOwner
+		}
+		if !news {
+			continue
+		}
+		if len(steps) != len(p.Steps) {
+			p.Steps = steps
+			if len(steps) > 0 && p.Drafted == "" {
+				p.At = steps[len(steps)-1].At
+			}
+			p.Line = SinceLine(p)
+		}
+		out.Plans = append(out.Plans, p)
+	}
+	slices.SortStableFunc(out.Plans, func(a, b PlanChange) int { return b.At.Compare(a.At) })
+	return out
+}
+
 // The values of PlanChange.Drafted.
 const (
 	DraftedCaptured  = "captured"
@@ -175,19 +214,37 @@ func SinceIn(ctx context.Context, db *sql.DB, from, now time.Time, scope store.S
 	})
 	s := &span{lo: from, hi: now, loc: time.Local, tasks: make(map[string]store.DiaryTask, len(moved)),
 		history: make(map[string][]store.DiaryTransition, len(moved))}
-	ids := make([]string, 0, len(moved))
-	var gated []string
+	var before, gated []string
 	for _, t := range moved {
 		s.tasks[t.ID] = t.DiaryTask
-		ids = append(ids, t.ID)
+		if t.Created.Before(from) { // one created in the span had no status at its start
+			before = append(before, t.ID)
+		}
 		if t.Gate {
 			gated = append(gated, t.ID)
 		}
 	}
-	if err := s.decide(ctx, db, ids); err != nil {
+	if err := s.decide(ctx, db, before); err != nil {
 		return Changes{}, err
 	}
 	gates, err := store.GateMovesBetween(ctx, db, gated, from, now)
+	if err != nil {
+		return Changes{}, fmt.Errorf("diary: %w", err)
+	}
+
+	changes := make([]TaskChange, 0, len(moved))
+	var settled []string // what the owner can do from the console, and an agent too
+	for _, t := range moved {
+		c, did := s.taskChange(t.ID, t.Last, gates[t.ID])
+		if !did {
+			continue
+		}
+		changes = append(changes, c)
+		if !c.Created && !c.Claimed {
+			settled = append(settled, c.ID)
+		}
+	}
+	mine, err := store.LastMovedByOwner(ctx, db, settled, from, now)
 	if err != nil {
 		return Changes{}, fmt.Errorf("diary: %w", err)
 	}
@@ -201,11 +258,8 @@ func SinceIn(ctx context.Context, db *sql.DB, from, now time.Time, scope store.S
 		}
 		return pc
 	}
-	for _, t := range moved {
-		c, did := s.taskChange(t.ID, t.Last, gates[t.ID])
-		if !did {
-			continue
-		}
+	for _, c := range changes {
+		c.ByOwner = mine[c.ID]
 		out.Tasks = append(out.Tasks, c)
 		if c.Plan != "" && len(scope.Tasks) == 0 {
 			pc := plan(store.PlanRef{Project: c.Project, Slug: c.Plan})
@@ -273,24 +327,23 @@ func (s *span) decide(ctx context.Context, db *sql.DB, ids []string) error {
 	return nil
 }
 
-// readSteps reads every step of the plans and, for those not read yet, their
-// status at the span's start.
+// readSteps reads every step of the plans. One not read yet did not move: no
+// transition of it is in the span, so its row says its status at the span's
+// start too (statusBefore with no history), and no event is read for it.
 func (s *span) readSteps(ctx context.Context, db *sql.DB, plans []store.PlanRef) error {
 	steps, err := store.DiaryPlanSteps(ctx, db, plans)
 	if err != nil {
 		return fmt.Errorf("diary: %w", err)
 	}
 	s.steps = make(map[store.PlanRef][]string, len(plans))
-	var ids []string
 	for _, t := range steps {
 		if _, read := s.tasks[t.ID]; !read {
 			s.tasks[t.ID] = t
-			ids = append(ids, t.ID)
 		}
 		p := store.PlanRef{Project: t.Project, Slug: t.Plan}
 		s.steps[p] = append(s.steps[p], t.ID)
 	}
-	return s.decide(ctx, db, ids)
+	return nil
 }
 
 // shipped calls did for each of the plans, all of whose steps are closed now,

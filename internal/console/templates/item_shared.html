@@ -20,7 +20,14 @@
 {{define "item-frame"}}
 <div class="item-page" data-item="{{.Kind}}" data-item-id="{{.ID}}"{{with .Memory}} data-memory-kind="{{.Kind}}"{{end}}>
   <div class="item-top">
-    <a class="item-back" href="{{.Back.Href}}" data-item-back>{{icon "chevron-left"}}<span{{if .Back.Mono}} class="mono"{{end}}>{{.Back.Label}}</span></a>
+    <div class="item-where">
+    <a class="item-back{{if .Crumbs}} is-icon{{end}}" href="{{.Back.Href}}" data-item-back title="Back to {{.Back.Label}}">{{icon "chevron-left"}}<span{{if .Back.Mono}} class="mono"{{end}}>{{.Back.Label}}</span></a>
+    {{- if .Crumbs}}
+    <nav class="item-crumbs" aria-label="Where this lives">
+      {{- range $i, $c := .Crumbs}}{{if $i}}<span class="item-crumb-sep" aria-hidden="true">&rsaquo;</span>{{end}}<a href="{{.Href}}"{{if .Mono}} class="mono"{{else if .Accent}} class="item-crumb-kind"{{end}}>{{.Label}}</a>{{end -}}
+    </nav>
+    {{- end}}
+    </div>
     {{- with .Place}}
     <nav class="item-place" aria-label="Place in the list">
       <span class="item-pos" data-item-pos>{{.Text}}</span>
@@ -44,11 +51,6 @@
 {{define "item-sheet"}}
   {{- template "item-banner" .}}
   <header class="item-head">
-    {{- if .Crumbs}}
-    <nav class="item-crumbs" aria-label="Where this lives">
-      {{- range $i, $c := .Crumbs}}{{if $i}}<span class="item-crumb-sep" aria-hidden="true">&rsaquo;</span>{{end}}<a href="{{.Href}}"{{if .Mono}} class="mono"{{else if .Accent}} class="item-crumb-kind"{{end}}>{{.Label}}</a>{{end -}}
-    </nav>
-    {{- end}}
     <div class="item-titlerow">
       {{if .Panel}}<h2 class="item-title{{if .Mono}} mono{{end}}">{{else}}<h1 class="item-title{{if .Mono}} mono{{end}}">{{end}}{{shownTitle .Title}}{{copyBtn .Title}}
         {{- with .Star}}{{if .Action}}

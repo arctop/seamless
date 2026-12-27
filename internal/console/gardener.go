@@ -386,6 +386,8 @@ type statusPiece struct {
 	Text  string `json:"text"`
 	Title string `json:"title,omitempty"`
 	Tone  string `json:"tone,omitempty"` // "" or "warn"
+	// skipped names the pass a "skipped" piece is about.
+	skipped string
 }
 
 // gardenerStatusView is the status line under the Gardener's head: whether
@@ -702,6 +704,20 @@ type gardenerData struct {
 	// TotalPending is the size of the whole queue, unfiltered -- what separates
 	// "nothing matches this filter" from "the garden is tidy".
 	TotalPending int `json:"-"`
+}
+
+// HeadLine is the status line as the page's head draws it: Status.Line
+// without the duplicates check a pass skipped, where the ledger under the
+// head says it is not checked (ledgerView.Unchecked). A page says a thing
+// once; the JSON keeps the whole line.
+func (d gardenerData) HeadLine() []statusPiece {
+	if d.Status == nil {
+		return nil
+	}
+	if d.Ledger == nil || d.Ledger.Unchecked == "" {
+		return d.Status.Line
+	}
+	return slices.DeleteFunc(slices.Clone(d.Status.Line), func(p statusPiece) bool { return p.skipped == gardener.PassDedup })
 }
 
 // gardenerPageData assembles the review queue for the given request: every
@@ -1242,7 +1258,7 @@ func statusView(st gardener.Status, now time.Time) *gardenerStatusView {
 	}
 	var skipped []string
 	for _, sk := range skips {
-		v.Line = append(v.Line, statusPiece{Text: sk.Pass + " skipped: " + sk.Reason})
+		v.Line = append(v.Line, statusPiece{Text: sk.Pass + " skipped: " + sk.Reason, skipped: sk.Pass})
 		skipped = append(skipped, sk.Pass)
 	}
 	var failed []string
@@ -1398,18 +1414,18 @@ func rowSummary(kind string, c proposalCard) (title, detail string) {
 		return "Set up project split", ""
 	case store.ProposalAbandonPlan:
 		if c.AbandonPlan != nil {
-			return "Retire stale plan", c.AbandonPlan.Title
+			return "Retire stale plan", planTitleText(c.AbandonPlan.Slug, c.AbandonPlan.Title)
 		}
 		return "Retire stale plan", ""
 	case store.ProposalShipPlan:
 		if c.ShipPlan != nil {
-			return "Mark plan shipped", shownTitle(c.ShipPlan.Title) + " · " +
+			return "Mark plan shipped", planTitleText(c.ShipPlan.Slug, c.ShipPlan.Title) + " · " +
 				plural(c.ShipPlan.MatchedCount, "matching commit", "matching commits")
 		}
 		return "Mark plan shipped", ""
 	case store.ProposalMergePlans:
 		if c.MergePlans != nil {
-			return "Fold plan into another", shownTitle(c.MergePlans.Title) + " → " + c.MergePlans.IntoSlug
+			return "Fold plan into another", planTitleText(c.MergePlans.Slug, c.MergePlans.Title) + " → " + c.MergePlans.IntoSlug
 		}
 		return "Fold plan into another", ""
 	case store.ProposalMemoryWanted:
@@ -1436,9 +1452,9 @@ func rowSummary(kind string, c proposalCard) (title, detail string) {
 	case store.ProposalSettlePlan:
 		if v := c.SettlePlan; v != nil {
 			if v.Empty() {
-				return "Retire empty plan", shownTitle(v.Title) + " · " + projectLabel(v.Project)
+				return "Retire empty plan", planTitleText(v.Slug, v.Title) + " · " + projectLabel(v.Project)
 			}
-			return "Drop stalled plan's open steps", fmt.Sprintf("%s · %d of %d done · %s", shownTitle(v.Title),
+			return "Drop stalled plan's open steps", fmt.Sprintf("%s · %d of %d done · %s", planTitleText(v.Slug, v.Title),
 				v.Done, v.Total, plural(len(v.Steps), "open step", "open steps"))
 		}
 		return "Settle stalled plan", ""
@@ -3017,7 +3033,7 @@ func payloadFloat(p map[string]any, key string) float64 {
 // filter, and this is the check that stops it. With nothing filtered (peer_auth
 // off) there is nothing to check, and the action behaves exactly as it did.
 func (s *Service) proposalReachable(w http.ResponseWriter, r *http.Request, id string) bool {
-	if s.cfg.WriteDB == nil {
+	if !s.filtered() {
 		return true
 	}
 	_, ok, err := store.ProposalByID(r.Context(), s.db(r.Context()), id)

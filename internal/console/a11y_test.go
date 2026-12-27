@@ -242,7 +242,8 @@ func a11yDaily() []struct {
 		name, path, nav string
 		headed          []a11yHeaded
 	}{
-		{"Home", homePath, homePath, []a11yHeaded{{"rail-group", 2, 3}, {"home-sheet", 2, 1}}},
+		{"Home", homePath, homePath, []a11yHeaded{{"home-sec", 2, 3}, {"home-sheet", 2, 1}}},
+		{"Home's queue", homeItemsPath, homePath, []a11yHeaded{{"rail-group", 2, 3}, {"home-sheet", 2, 1}}},
 		{"the Knowledge sky", skyPath, skyPath, []a11yHeaded{{"ov2-panel", 2, 3}}},
 		{"Plans", "/console/plans", "/console/plans", []a11yHeaded{{"plan-group", 2, 1}, {"plan-card", 3, 1}}},
 		{"Tasks", "/console/tasks", "/console/tasks", []a11yHeaded{{"kit-group", 2, 1}}},
@@ -746,7 +747,7 @@ func TestA11yPageNote_SpansItsTitleBarOnAPhone(t *testing.T) {
 
 // a11yTitleBar says n is one of the title bars the stylesheet positions.
 func a11yTitleBar(n *html.Node) bool {
-	for _, class := range []string{"mv2-bar", "ov2-titlebar", "now-titlebar", "dy-head"} {
+	for _, class := range []string{"mv2-bar", "ov2-titlebar", "now-titlebar", "dy-head", "home-hello-line"} {
 		if a11yIs(n, "", class) {
 			return true
 		}

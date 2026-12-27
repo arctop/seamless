@@ -35,18 +35,18 @@ const (
 	// The stylesheets the layout links, so every page loads them before it
 	// can paint. One file today; a stylesheet per screen would leave the
 	// core's share here.
-	budgetShellStylesheetBytes = 578_511
+	budgetShellStylesheetBytes = 544_331
 	// The scripts the layout links on every page (nine of them today), page
 	// scripts such as the sky's and the orrery's left out.
-	budgetShellScriptBytes = 349_662
+	budgetShellScriptBytes = 360_466
 	// The scripts the layout carries inline: sent again with every document,
 	// and never cached.
 	budgetShellInlineScriptBytes = 493
 	// Every .css file under static/.
-	budgetStylesheetBytes = 801_471
+	budgetStylesheetBytes = 884_395
 	// Every .js file under static/, the service worker and the page scripts
 	// included.
-	budgetScriptBytes = 753_240
+	budgetScriptBytes = 804_143
 	// The font files under static/ (.woff2, .woff, .ttf, .otf). They have a
 	// ceiling of their own and count in no other: a face is fetched once,
 	// when text first uses it, and a third of a megabyte that never changes
@@ -100,25 +100,25 @@ var budgetPageDrift = map[string]int{
 // rows at any hour.
 var budgetPages = []budgetPage{
 	{"the bare shell", budgetBareShell, 22_658, 296, 22_660, 296},
-	{"home", "/console/", 47_406, 596, 48_257, 606},
-	{"the Knowledge sky", "/console/sky", 45_595, 613, 61_157, 799},
-	{"now", "/console/now", 80_533, 1_012, 83_885, 1_046},
-	{"plans", "/console/plans", 75_380, 920, 115_799, 1_413},
-	{"tasks", "/console/tasks", 74_637, 898, 99_883, 1_190},
+	{"home", "/console/", 49_694, 637, 49_902, 641},
+	{"the Knowledge sky", "/console/sky", 43_208, 564, 55_104, 678},
+	{"now", "/console/now", 77_558, 965, 81_528, 1_004},
+	{"plans", "/console/plans", 62_324, 817, 96_303, 1_241},
+	{"tasks", "/console/tasks", 73_404, 898, 79_087, 998},
 	{"a task", "/console/tasks/{task}", 27_135, 350, 27_137, 350},
-	{"projects", "/console/projects", 96_766, 1_513, 114_301, 1_757},
-	{"a project", "/console/projects/{project}", 99_638, 1_218, 127_482, 1_557},
-	{"sessions, all time", "/console/sessions?w=all", 303_332, 3_473, 308_464, 3_547},
-	{"memories", "/console/memories", 88_912, 1_105, 104_041, 1_282},
-	{"notes", "/console/notes", 78_395, 1_006, 95_156, 1_210},
-	{"search", "/console/search?q=deploy", 35_619, 475, 144_078, 2_044},
-	{"Review with Retrieval's charts", "/console/gardener?charts=1", 69_317, 1_063, 164_815, 2_513},
-	{"gardener", "/console/gardener", 34_262, 463, 34_277, 463},
-	{"mishaps", "/console/mishaps", 50_356, 777, 217_506, 3_373},
-	{"diary", "/console/diary?day={day}", 103_763, 1_487, 158_754, 2_333},
-	{"board", "/console/board", 90_040, 1_404, 129_119, 2_039},
-	{"locks", "/console/locks", 23_869, 309, 23_871, 309},
-	{"system", "/console/system", 62_683, 1_045, 62_695, 1_045},
+	{"projects", "/console/projects", 67_184, 980, 81_827, 1_187},
+	{"a project", "/console/projects/{project}", 96_414, 1_218, 124_891, 1_557},
+	{"sessions, all time", "/console/sessions?w=all", 140_318, 1_822, 146_521, 1_904},
+	{"memories", "/console/memories", 87_696, 1_160, 102_232, 1_317},
+	{"notes", "/console/notes", 75_525, 962, 94_874, 1_202},
+	{"search", "/console/search?q=deploy", 33_719, 441, 119_302, 1_625},
+	{"Review with Retrieval's charts", "/console/gardener?charts=1", 68_636, 1_049, 164_172, 2_499},
+	{"gardener", "/console/gardener", 33_695, 448, 33_713, 448},
+	{"mishaps", "/console/mishaps", 50_356, 777, 156_261, 2_481},
+	{"diary", "/console/diary?day={day}", 102_416, 1_405, 137_475, 1_941},
+	{"board", "/console/board", 82_408, 1_310, 129_119, 2_039},
+	{"locks", "/console/locks", 24_826, 324, 24_828, 324},
+	{"system", "/console/system", 65_704, 1_065, 65_687, 1_065},
 	{"settings", "/console/settings", 46_488, 572, 46_490, 572},
 }
 
@@ -149,9 +149,9 @@ var budgetSmallType = map[string]int{}
 // color token; a mix that is needed is defined once, as a token on :root.
 const (
 	// How many different color-mix() expressions the rules write.
-	budgetColorMixExpressions = 309
+	budgetColorMixExpressions = 296
 	// How many times the rules write one.
-	budgetColorMixUses = 515
+	budgetColorMixUses = 492
 )
 
 // budgetMotionLoops is the motion allowlist

@@ -231,7 +231,8 @@ func TestBdAttentionChipNarrowsTheBoard(t *testing.T) {
 	require.Contains(t, body, `<a href="/console/projects?group=family&amp;sort=name&amp;q=&amp;w=24h" data-seam-query>Show all</a>`)
 	require.Contains(t, body, `href="/console/projects?group=flat&amp;sort=name&amp;q=&amp;w=24h&amp;show=attention">Flat</a>`)
 	require.Contains(t, body, `href="/console/projects?group=family&amp;sort=recent&amp;q=&amp;w=24h&amp;show=attention">Recent</a>`)
-	require.Contains(t, body, `href="/console/projects?group=family&amp;sort=name&amp;q=&amp;w=7d&amp;show=attention">7d</a>`)
+	require.Contains(t, getHTMLBody(t, mux, "/console/projects?show=attention&group=family&sort=coverage"),
+		`href="/console/projects?group=family&amp;sort=coverage&amp;q=&amp;w=7d&amp;show=attention">7d</a>`)
 	require.Contains(t, body, `<input type="hidden" name="show" value="attention">`)
 	require.Contains(t, body, "Only the projects that need attention")
 	require.NotContains(t, body, `id="p-p-calm"`)
@@ -356,13 +357,13 @@ func TestBdRowsLeadWithWork(t *testing.T) {
 	tiles := body[strings.Index(body, `class="project-summary-grid"`):]
 	tiles = tiles[:strings.Index(tiles, "</section>")]
 	var order []int
-	for _, label := range []string{"<span>Agents live</span>", "<span>Open tasks</span>", "<span>Plans moving</span>", "<span>Knowledge base</span>", "<span>Memory reach</span>"} {
+	for _, label := range []string{"<span>agents at work</span>", "<span>open tasks</span>", "<span>plan moving</span>"} {
 		at := strings.Index(tiles, label)
 		require.NotEqual(t, -1, at, label)
 		order = append(order, at)
 	}
 	for i := 1; i < len(order); i++ {
-		require.Less(t, order[i-1], order[i], "the tiles lead with work")
+		require.Less(t, order[i-1], order[i], "agents, then their work")
 	}
 	require.Contains(t, tiles, "<small>of 2 with open steps · 1 stalled</small>")
 	require.Contains(t, tiles, "<small>1 in progress · 1 ready · 1 blocked</small>")
@@ -442,17 +443,16 @@ func TestBdLockedProjectKeepsToCounts(t *testing.T) {
 	require.Equal(t, data.OpenTasks, data.InProgress+data.Ready+data.Blocked+data.Waiting+data.LockedTasks,
 		"the breakdown, locked part included, is the total")
 	require.Contains(t, html, "4 in locked projects</small>")
-	require.Contains(t, html, "active memories (1 in locked projects)")
 
 	// The reach shown is over the memories a session in the window could have
 	// received. The locked project's session is not read, so it opens no
 	// reach for the others; one outside it does.
 	require.Zero(t, data.Reachable)
 	require.Equal(t, data.Memories-data.LockedMemories, data.Active, "the old field: every memory outside locked projects")
-	require.Contains(t, html, "no project had a session in ")
+	require.Contains(t, get("/console/projects?group=flat&sort=coverage"), "no project had a session in ")
 	require.NoError(t, store.CreateSession(context.Background(), lc.db, core.Session{ID: "01BDREACHSESSION0000000000", Name: "cc/bd-reach",
 		ProjectSlug: openSlug, Status: core.SessionCompleted, CreatedAt: now, UpdatedAt: now}))
 	require.NoError(t, json.Unmarshal([]byte(get("/console/projects?format=json&group=flat")), &data))
 	require.Equal(t, data.Memories-data.LockedMemories, data.Reachable, "the reach reads every memory outside locked projects")
-	require.Contains(t, get("/console/projects?group=flat"), "reached an agent outside locked projects")
+	require.Contains(t, get("/console/projects?group=flat&sort=coverage"), "reached an agent outside locked projects")
 }

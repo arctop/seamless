@@ -25,12 +25,6 @@
   font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 
-/* day tape (gamification) -- today's judged output vs the trailing week */
-.now-tape {
-  display: flex; align-items: stretch; gap: 8px; flex-wrap: wrap;
-  margin-bottom: 14px;
-}
-
 /* scope strip */
 .now-scopes { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
 .now-scope {
@@ -42,15 +36,6 @@
 .now-scope.active .n { background: var(--surface); }
 .now-zone-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
 .now-zone-note { font-size: var(--text-xs); color: var(--faint); }
-.now-rail-nav { margin-left: auto; display: inline-flex; gap: 4px; align-self: center; }
-.now-rail-nav + a { margin-left: 10px; }
-.now-rail-btn {
-  display: grid; place-items: center; width: 24px; height: 24px; padding: 0;
-  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm);
-  color: var(--text-muted); cursor: pointer;
-  transition: color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
-}
-.now-rail-btn:hover:not(:disabled) { color: var(--text-primary); border-color: var(--border-strong); }
 .now-empty {
   display: flex; align-items: center; gap: 10px; padding: 18px 16px;
   border: 1px dashed var(--border); border-radius: var(--radius-md);
@@ -80,42 +65,6 @@
 .now-loose .t:hover { text-decoration: underline; }
 .now-holder { display: inline-flex; align-items: center; gap: 4px; font-family: var(--font-sans); color: var(--text-muted); }
 .now-loose time { color: var(--faint); }
-
-/* plans rail */
-.now-plans {
-  display: flex; align-items: stretch; gap: 10px; overflow-x: auto;
-  scroll-snap-type: x proximity; scrollbar-width: none;
-  padding: 2px; margin: -2px;
-}
-.now-plans::-webkit-scrollbar { display: none; }
-.now-plan {
-  flex: 1 0 280px; max-width: 360px; scroll-snap-align: start;
-  display: flex; flex-direction: column; gap: 7px; padding: 11px 14px;
-  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md);
-  box-shadow: var(--shadow-xs); color: inherit; text-decoration: none;
-  transition: box-shadow var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
-}
-.now-plan.resting { opacity: .62; }
-.now-plan.resting:hover { opacity: 1; }
-.now-plan-top { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
-.now-plan-proj { margin-left: auto; flex: none; font-family: var(--font-mono); font-size: var(--text-2xs); color: var(--faint); }
-.now-plan-meta { font-size: var(--text-2xs); color: var(--text-muted); font-variant-numeric: tabular-nums; }
-.now-plan-meta b { color: var(--ink-2); }
-
-/* bottom grid: up next + rail */
-.now-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px; align-items: start; }
-.now-rail-col { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
-.now-ready-list { display: flex; flex-direction: column; gap: 6px; }
-.now-ready {
-  display: flex; align-items: center; gap: 8px; padding: 8px 12px; min-width: 0; flex-wrap: wrap;
-  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm);
-  font-size: var(--text-xs);
-}
-.now-ready .t:hover { text-decoration: underline; }
-.now-ready time { margin-left: auto; color: var(--faint); }
-/* The row's end: when it was created and its id chip, which wrap together. */
-.now-ready-end { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
-.now-ready-more { margin: 8px 0 0; font-size: var(--text-xs); color: var(--text-muted); }
 
 /* the wire */
 .now-wire { display: flex; flex-direction: column; }
@@ -156,7 +105,6 @@
 }
 
 @media (max-width: 1100px) {
-  .now-grid { grid-template-columns: minmax(0, 1fr); }
   .now-titlebar { flex-wrap: wrap; gap: 8px 16px; }
 }
 
@@ -166,10 +114,6 @@
    its session name, harness and account on the line under it; a claim it le
    lapse reads on the card as Loose ends reads it. The Interactions feed marks
    where the history the owner added meets what arrived live. */
-/* The rail stretches its plan cards to one height; the bar and its counts si
-   at each card's foot, so a two-line plan name no longer drops its bar below
-   its neighbours'. */
-.now-plan > .now-bar { margin-top: auto; }
 .now-state { display: inline-flex; align-items: baseline; gap: 5px; color: var(--text-muted); }
 .now-moved { color: var(--faint); }
 .now-loose > .work-gate { flex: 1 1 100%; margin-top: 2px; }
@@ -178,4 +122,27 @@
 @media (max-width: 720px) {
   .now-zone-note { order: 3; flex-basis: 100%; }
 }
+}
+@layer screen {
+  /* Today, in a line: a number above a day of the last week is green. */
+  .now-tape { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 22px; margin-bottom: 14px; }
+  /* Under who works: what can start beside the plans that moved, then the
+     wire beside the records. Every list is one frame of rows. */
+  .now-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 20px; align-items: start; }
+  .now-ready-list, .now-plans { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); overflow: hidden; }
+  .now-ready, .now-plan { display: grid; align-items: center; gap: 2px 12px; min-height: 52px; padding: 7px 14px; border-bottom: 1px solid color-mix(in oklab, var(--border) 70%, transparent); color: inherit; }
+  .now-ready:last-child, .now-plan:last-child { border-bottom: 0; }
+  .now-ready:hover, .now-plan:hover { background: color-mix(in oklab, var(--ink) 4%, var(--surface)); text-decoration: none; }
+  .now-ready { grid-template-columns: 8px minmax(0, 1fr) auto; }
+  .now-plan { grid-template-columns: minmax(0, 1fr) 120px 5.5em; }
+  .now-plan.resting { opacity: .62; }
+  .now-line, .now-plan-top { display: flex; flex-direction: column; min-width: 0; }
+  .now-ready .t, .now-plan-top .nm { display: block; overflow: hidden; font-size: var(--text-sm); text-overflow: ellipsis; white-space: nowrap; }
+  .now-sub { overflow: hidden; color: var(--muted); font-size: var(--text-xs); text-overflow: ellipsis; white-space: nowrap; }
+  .now-plan-n { color: var(--ink-2); font-size: var(--text-xs); font-variant-numeric: tabular-nums; text-align: right; }
+  .now-ready-more { margin: 8px 0 0; color: var(--muted); font-size: var(--text-xs); }
+  .now-moment[hidden] { display: none; }
+  .now-evt .scope { margin-left: auto; }
+  @media (max-width: 1100px) { .now-grid { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 720px) { .now-plan { grid-template-columns: minmax(0, 1fr) 5.5em; } .now-plan .now-bar { display: none; } }
 }

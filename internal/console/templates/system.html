@@ -1,25 +1,32 @@
 {{define "styles"}}{{template "settings-frame-styles"}}<link rel="stylesheet" href="{{static "screen-system.css"}}">{{end}}
 {{define "content"}}
 <div class="settings-page" data-section="system">
-  {{template "settings-bar"}}
-  <div class="settings-layout">
-    {{template "settings-nav" $}}
-    <div class="settings-body">
-{{with .Data}}
-<div class="sys-page">
+  {{- /* The page's title is the section's own here, System, as the sidebar's
+       place and the list beside it both name it; where it belongs is said
+       once beside it. Every other section keeps Settings' title
+       ("settings-bar"). The bar carries the section's counts and its 3D
+       switch, so the section has no second head. */}}
   <header class="mv2-bar sys-bar">
-    <h2>{{icon "orbit"}}System</h2>{{about "system"}}
+    <h1>{{icon "orbit"}}System</h1>{{about "system"}}
+    <span class="mv2-count sys-crumb">a section of <a href="/console/settings">Settings</a></span>
+    {{with .Data}}
     <div class="sys-tally" role="group" aria-label="Show parts by state">
-      <button type="button" data-tally="on" aria-pressed="false"><span class="sys-sw on"></span><strong>{{index .Tally "on"}}</strong> running</button>
-      <button type="button" data-tally="idle" aria-pressed="false"><span class="sys-sw idle"></span><strong>{{index .Tally "idle"}}</strong> quiet</button>
-      <button type="button" data-tally="warn" aria-pressed="false"><span class="sys-sw warn"></span><strong>{{index .Tally "warn"}}</strong> need attention</button>
-      <button type="button" data-tally="off" aria-pressed="false"><span class="sys-sw off"></span><strong>{{index .Tally "off"}}</strong> off</button>
+      {{if index .Tally "warn"}}<button type="button" data-tally="warn" aria-pressed="false" title="On, and they need you"><span class="sys-sw warn"></span><strong>{{index .Tally "warn"}}</strong> {{if eq (index .Tally "warn") 1}}needs{{else}}need{{end}} you</button>{{end}}
+      <button type="button" data-tally="on" aria-pressed="false" title="On, with something through them in the last 15 minutes"><span class="sys-sw on"></span><strong>{{index .Tally "on"}}</strong> running</button>
+      <button type="button" data-tally="idle" aria-pressed="false" title="On, with nothing through them in the last 15 minutes"><span class="sys-sw idle"></span><strong>{{index .Tally "idle"}}</strong> idle</button>
+      <button type="button" data-tally="off" aria-pressed="false" title="Switched off, not set up, or not in this build"><span class="sys-sw off"></span><strong>{{index .Tally "off"}}</strong> off</button>
     </div>
+    {{end}}
     {{/* The 3D view is a choice this browser remembers: the scripts block
          below shows the button, and asks for the scene's script and data only
          once it is on. */}}
     <button class="sys-tool" type="button" id="sys-3d" aria-pressed="false" aria-controls="sys-stage" hidden>{{icon "orbit"}}3D view</button>
   </header>
+  <div class="settings-layout">
+    {{template "settings-nav" $}}
+    <div class="settings-body">
+{{with .Data}}
+<div class="sys-page">
 
   {{/* The stage is the scene script's own: the canvas, the labels pinned to
        the parts, and the readout. data-live-skip keeps the live morph off it,
@@ -40,27 +47,42 @@
   </section>
   <script src="{{static "page-system-view.js"}}"></script>
 
+  {{/* What needs the owner leads: each part that needs attention, why, and
+       the link that mends or explains it. The part keeps its row below. */}}
+  {{with .Attention}}
+  <section class="sys-attn" id="sys-attention" aria-labelledby="sys-attn-title">
+    <h2 id="sys-attn-title">{{icon "triangle-alert"}}{{if eq (len .) 1}}1 part needs you{{else}}{{len .}} parts need you{{end}}</h2>
+    <ul>
+      {{range .}}
+      <li id="attn-{{.ID}}"><a class="sys-attn-nm" href="#part-{{.ID}}">{{.Label}}</a><span class="sys-attn-why">{{.Why}}</span>{{with .Fix}}<a class="sys-attn-fix" href="{{.Href}}">{{.Label}}{{icon "arrow-right"}}</a>{{end}}</li>
+      {{end}}
+    </ul>
+  </section>
+  {{end}}
+
   {{/* Every part, by ring, with its details inside: the page, script or not.
-       A link to #part-<id> opens the part it names (the browser opens the
-       details around a target). */}}
+       The parts that are on come first; those that are off fold under them,
+       named on the fold. A link to #part-<id> opens the part it names (the
+       browser opens the details around a target). */}}
   <div class="sys-index">
     {{range $ring := $.Data.Rings}}
     <section class="sys-ring" id="ring-{{$ring}}">
-      <h2><span>{{if eq $ring "doors"}}Doors{{else if eq $ring "work"}}Work{{else if eq $ring "core"}}Core{{else}}Outside{{end}}</span><span>{{$.Data.RingOn $ring}} of {{len ($.Data.RingParts $ring)}} on</span></h2>
-      <p>{{if eq $ring "doors"}}Where your agents and you come in.{{else if eq $ring "work"}}What Seamless does with what comes in.{{else if eq $ring "core"}}Where knowledge is kept on disk.{{else}}Services on the internet it calls.{{end}}</p>
-      <ul>
-        {{range $.Data.RingParts $ring}}
-        <li id="row-{{.ID}}" data-state="{{.Swatch}}"><details><summary data-pick="{{.ID}}"><span class="sys-sw {{.Swatch}}"></span><span class="sys-nm">{{.Label}}</span><span class="sys-line">{{.HeroLine}}</span><span class="sys-st">{{.StateWord}}</span></summary>
-          <div class="sys-more" id="part-{{.ID}}">
-            <p class="sys-body">{{.What}}</p>
-            {{with .Metrics}}<dl class="sys-metrics">{{range .}}<div class="sys-metric"><dt>{{.Label}}</dt><dd>{{.Value}}{{with .Unit}}<small> {{.}}</small>{{end}}</dd></div>{{end}}</dl>{{end}}
-            {{with .TurnOn}}<div class="sys-turnon"><h3>Turn it on</h3><p>{{.Text}}</p>{{with .Code}}<pre class="sys-code">{{.}}</pre>{{end}}</div>{{end}}
-            {{with .Facts}}<dl class="sys-facts">{{range .}}<dt>{{.Label}}</dt><dd>{{.Value}}</dd>{{end}}</dl>{{end}}
-            {{with $.Data.WorksWith .}}<p class="sys-chips"><span>Works with</span>{{range .}}<a class="sys-chip" href="#part-{{.ID}}"><span class="sys-sw {{.Swatch}}"></span>{{.Label}}</a>{{end}}</p>{{end}}
-            {{if .Href}}<a class="sys-go" href="{{.Href}}">{{or .HrefLabel "Open"}} &rarr;</a>{{end}}
-          </div></details></li>
-        {{end}}
-      </ul>
+      <header class="sys-ring-hd">
+        <h2>{{if eq $ring "doors"}}Doors{{else if eq $ring "work"}}Work{{else if eq $ring "core"}}Core{{else}}Outside{{end}}</h2>
+        <p>{{if eq $ring "doors"}}Where your agents and you come in.{{else if eq $ring "work"}}What Seamless does with what comes in.{{else if eq $ring "core"}}Where knowledge is kept on disk.{{else}}Services on the internet it calls.{{end}}</p>
+        <span class="sys-ring-n">{{$.Data.RingOn $ring}} of {{len ($.Data.RingParts $ring)}} on</span>
+      </header>
+      {{with $.Data.RingRuns $ring}}<ul>
+        {{range .}}{{template "sys-row" .}}{{end}}
+      </ul>{{end}}
+      {{with $.Data.RingOff $ring}}
+      <details class="sys-offs">
+        <summary><span class="sys-sw off"></span>{{len .}} off: {{$.Data.OffNames $ring}}</summary>
+        <ul>
+          {{range .}}{{template "sys-row" .}}{{end}}
+        </ul>
+      </details>
+      {{end}}
     </section>
     {{end}}
   </div>
@@ -69,6 +91,20 @@
     </div>
   </div>
 </div>
+{{end}}
+{{/* sys-row is one part's row of the list (systemRow): its state, its name
+     and its main figure, with its details inside. */}}
+{{define "sys-row"}}
+        <li id="row-{{.ID}}" data-state="{{.Swatch}}"><details><summary data-pick="{{.ID}}"><span class="sys-sw {{.Swatch}}"></span><span class="sys-nm">{{.Label}}</span><span class="sys-line">{{.HeroLine}}</span><span class="sys-st" title="{{.StateTitle}}">{{.StateWord}}</span></summary>
+          <div class="sys-more" id="part-{{.ID}}">
+            {{with .Why}}<p class="sys-why">{{.}}{{with $.Fix}} <a href="{{.Href}}">{{.Label}}</a>{{end}}</p>{{end}}
+            <p class="sys-body">{{.What}}</p>
+            {{with .Metrics}}<dl class="sys-metrics">{{range .}}<div class="sys-metric"><dt>{{.Label}}</dt><dd>{{.Value}}{{with .Unit}}<small> {{.}}</small>{{end}}</dd></div>{{end}}</dl>{{end}}
+            {{with .TurnOn}}<div class="sys-turnon"><h3>Turn it on</h3><p>{{.Text}}</p>{{with .Code}}<pre class="sys-code">{{.}}</pre>{{end}}</div>{{end}}
+            {{with .Facts}}<dl class="sys-facts">{{range .}}<dt>{{.Label}}</dt><dd>{{.Value}}</dd>{{end}}</dl>{{end}}
+            {{with .With}}<p class="sys-chips"><span>Works with</span>{{range .}}<a class="sys-chip" href="#part-{{.ID}}"><span class="sys-sw {{.Swatch}}"></span>{{.Label}}</a>{{end}}</p>{{end}}
+            {{if .Href}}<a class="sys-go" href="{{.Href}}">{{or .HrefLabel "Open"}} &rarr;</a>{{end}}
+          </div></details></li>
 {{end}}
 {{define "scripts"}}
 {{template "settings-frame-scripts"}}

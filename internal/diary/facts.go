@@ -247,12 +247,12 @@ func (u *sessionUse) busyHours(lo time.Time, n int) []int {
 	return out
 }
 
-// busyModel is the model a session-day's busy time is drawn under: the one
-// its own conversation spent the most agent time with on the day (a session's
-// subagents may run another), else its subagents', else fallback, the model
-// the session recorded. Ties go to the lesser name, so it never flips between
-// reads.
-func (u *sessionUse) busyModel(fallback string) string {
+// mainModel is the model a session-day's busy time goes to where its ledger
+// says nothing of a quarter-hour that ran (one long command, say): the one its
+// own conversation spent the most agent time with on the day, else its
+// subagents', else fallback, the model the session recorded. Ties go to the
+// lesser name, so it never flips between reads.
+func (u *sessionUse) mainModel(fallback string) string {
 	main, all := map[string]int{}, map[string]int{}
 	for _, r := range u.rows {
 		if r.Model == "" {
@@ -264,17 +264,95 @@ func (u *sessionUse) busyModel(fallback string) string {
 		}
 	}
 	for _, by := range []map[string]int{main, all} {
-		best, most := "", -1
-		for _, m := range slices.Sorted(maps.Keys(by)) {
-			if by[m] > most {
-				best, most = m, by[m]
-			}
-		}
-		if best != "" {
+		if best := heaviest(by); best != "" {
 			return best
 		}
 	}
 	return fallback
+}
+
+// heaviest is the model with the most weight, the lesser name on a tie; ""
+// for none.
+func heaviest(by map[string]int) string {
+	best, most := "", -1
+	for _, m := range slices.Sorted(maps.Keys(by)) {
+		if by[m] > most {
+			best, most = m, by[m]
+		}
+	}
+	return best
+}
+
+// busyShare is the part of a session-day's busy time one model worked: by
+// local hour, in seconds, and in all.
+type busyShare struct {
+	model string
+	hours []int
+	total int
+}
+
+// busyByModel splits a session-day's busy time among the models that worked
+// it, by model name ascending. Each quarter-hour goes to the models whose
+// messages landed in it, by their share of its agent time, a session's
+// subagents counted with its own conversation: one that hands its work to
+// subagents on another model is busy on that model too, and is drawn so. A
+// quarter-hour that ran without a message is mainModel's. The shares add up to
+// busyHours exactly, hour by hour, so nothing here makes a day longer.
+func (u *sessionUse) busyByModel(fallback string, lo time.Time, n int) []busyShare {
+	main := u.mainModel(fallback)
+	by := map[string]*busyShare{}
+	add := func(model string, hour, sec int) {
+		if sec == 0 {
+			return
+		}
+		sh, ok := by[model]
+		if !ok {
+			sh = &busyShare{model: model, hours: make([]int, n)}
+			by[model] = sh
+		}
+		sh.hours[hour] += sec
+		sh.total += sec
+	}
+	worked := map[int64]map[string]int{} // a quarter-hour's agent time by model
+	for _, r := range u.rows {
+		model := cmp.Or(r.Model, main)
+		if u.busyFromAgent {
+			add(model, hourOf(r.Bucket, lo, n), minutesOf(r)*60)
+			continue
+		}
+		at := r.Bucket.Unix()
+		if worked[at] == nil {
+			worked[at] = map[string]int{}
+		}
+		worked[at][model] += minutesOf(r)
+	}
+	if !u.busyFromAgent {
+		for _, r := range u.runRows {
+			hour, left := hourOf(r.Bucket, lo, n), r.Turns()
+			weights, sum := worked[r.Bucket.Unix()], 0
+			for _, w := range weights {
+				sum += w
+			}
+			lead := main
+			if sum > 0 {
+				lead = heaviest(weights)
+				for _, model := range slices.Sorted(maps.Keys(weights)) {
+					if model == lead {
+						continue
+					}
+					sec := r.Turns() * weights[model] / sum
+					add(model, hour, sec)
+					left -= sec
+				}
+			}
+			add(lead, hour, left) // and the seconds the division left over
+		}
+	}
+	out := make([]busyShare, 0, len(by))
+	for _, model := range slices.Sorted(maps.Keys(by)) {
+		out = append(out, *by[model])
+	}
+	return out
 }
 
 // countWork tallies the day's tasks, items and plans.

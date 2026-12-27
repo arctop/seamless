@@ -81,6 +81,6 @@ func TestFuProjectBar_WaitingOnPeopleApartFromBlocked(t *testing.T) {
 	bdTask(t, db, "demo", "", "Owner signs off", core.TaskKindGate, "owner", "sign the renewal")
 
 	body := getHTMLBody(t, mux, "/console/projects/demo?tab=overview")
-	require.Contains(t, body, "1 waiting on people")
+	require.Contains(t, body, "1 gate waits on you")
 	require.NotContains(t, body, " blocked</small>")
 }

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"html/template"
+	"net/url"
 	"regexp"
 	"sort"
 	"strings"
@@ -110,8 +111,9 @@ func kindColorVar(kind string) string {
 // ---------------------------------------------------------------------------
 
 // kindLegend renders the memories-by-kind breakdown as labeled bars, largest
-// kind first, widths normalized to the largest.
-func kindLegend(items []kindCount) template.HTML {
+// kind first, widths normalized to the largest. Each row opens the memories of
+// its kind: base is the list's address, up to the kind's name.
+func kindLegend(base string, items []kindCount) template.HTML {
 	if len(items) == 0 {
 		return ""
 	}
@@ -128,8 +130,8 @@ func kindLegend(items []kindCount) template.HTML {
 	b.WriteString(`<div class="legend">`)
 	for _, it := range sorted {
 		c := kindColorVar(it.Kind)
-		fmt.Fprintf(&b, `<div class="legend-row"><span class="kdot" style="background:%s"></span><span class="legend-label">%s</span><span class="legend-bar"><span style="width:%d%%;background:%s"></span></span><span class="legend-val">%d</span></div>`,
-			c, template.HTMLEscapeString(it.Kind), percent(it.N, maxV), c, it.N)
+		fmt.Fprintf(&b, `<a class="legend-row" href="%s"><span class="kdot" style="background:%s"></span><span class="legend-label">%s</span><span class="legend-bar"><span style="width:%d%%;background:%s"></span></span><span class="legend-val">%d</span></a>`,
+			template.HTMLEscapeString(base+url.QueryEscape(it.Kind)), c, template.HTMLEscapeString(it.Kind), percent(it.N, maxV), c, it.N)
 	}
 	b.WriteString(`</div>`)
 	return template.HTML(b.String())
@@ -259,11 +261,11 @@ func areaChart(points []store.TrendBucket) template.HTML {
 
 	alt := fmt.Sprintf("Memories reaching agents across %d periods; peak %d at %s", n, points[peak].Count, points[peak].Label)
 	var b strings.Builder
-	fmt.Fprintf(&b, `<div class="area"%s>`, hoverAttr(w, h, padT, padT+ph, hov))
+	fmt.Fprintf(&b, `<div class="area"%s><span class="area-max" aria-hidden="true">%d</span>`, hoverAttr(w, h, padT, padT+ph, hov), maxV)
 	fmt.Fprintf(&b, `<svg viewBox="0 0 %g %g" class="area-svg" style="color:var(--brand)" role="img" aria-label="%s" tabindex="0">`, w, h, template.HTMLEscapeString(alt))
 	b.WriteString(`<defs><linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="currentColor" stop-opacity="0.34"/><stop offset="100%" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>`)
 	// baseline gridlines
-	for _, g := range []float64{0.25, 0.5, 0.75, 1} {
+	for _, g := range []float64{0, 0.5, 1} {
 		yy := padT + ph*g
 		fmt.Fprintf(&b, `<line x1="%g" x2="%g" y1="%.1f" y2="%.1f" stroke="var(--border)" stroke-width="1" stroke-dasharray="2 5" vector-effect="non-scaling-stroke"/>`, padL, padL+pw, yy, yy)
 	}
@@ -588,7 +590,11 @@ func calendarGrid(days []store.CoverageBucket, start time.Time, selected string)
 		// Month labels ride the first cell of each new month's week column.
 		if row == 0 || i == 0 {
 			if m := day.Month(); m != lastMonth {
-				fmt.Fprintf(&months, `<text x="%.0f" y="11">%s</text>`, x, m.String()[:3])
+				// A first month that ends within two weeks has no room for its
+				// name: the next month's would be written over it.
+				if i > 0 || day.AddDate(0, 0, 14).Month() == m {
+					fmt.Fprintf(&months, `<text x="%.0f" y="11">%s</text>`, x, m.String()[:3])
+				}
 				lastMonth = m
 			}
 		}

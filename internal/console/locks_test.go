@@ -70,6 +70,26 @@ func lkGet(t *testing.T, mux *http.ServeMux, path string) string {
 	return rr.Body.String()
 }
 
+// With no declaration waiting the headline counts the locks; with one
+// waiting and none declared it says so, never "0 locks" over a row that asks.
+func TestLocksPage_HeadlineSaysWhatThePageHolds(t *testing.T) {
+	db, mux := lkConsole(t)
+	page := lkGet(t, mux, "/console/locks")
+	require.Contains(t, page, `<strong>0</strong>locks</span>`)
+	require.NotContains(t, page, "on you")
+
+	lkSeedLock(t, db, "release", "/work/app", core.RepoLockRequested)
+	page = lkGet(t, mux, "/console/locks")
+	require.Contains(t, page, `<strong>1</strong>waits on you</span>`, "and no \"0 declared\" over a section that says so")
+	require.NotContains(t, page, `</strong>locks</span>`)
+
+	lkSeedLock(t, db, "main", "/work/app", core.RepoLockActive, "example-ops")
+	lkSeedLock(t, db, "next", "/work/app", core.RepoLockRequested)
+	page = lkGet(t, mux, "/console/locks")
+	require.Contains(t, page, `<strong>2</strong>wait on you<small>1 declared</small></span>`)
+	require.Contains(t, page, `Wait on you</h2>`)
+}
+
 func TestLocksPage_ListsLocksAndWaitingDeclarations(t *testing.T) {
 	db, mux := lkConsole(t)
 	ctx := context.Background()
@@ -83,9 +103,18 @@ func TestLocksPage_ListsLocksAndWaitingDeclarations(t *testing.T) {
 	require.Contains(t, page, "LOCK app main")
 	require.Contains(t, page, `href="/console/sessions/`+sess+`">cc/lk-holder</a>`)
 	require.Contains(t, page, `action="/console/locks/`+held.ID+`/release"`)
-	require.Contains(t, page, "Waiting for your approval")
-	require.Contains(t, page, `action="/console/locks/`+waiting.ID+`/approve"`)
-	require.Contains(t, page, `action="/console/locks/`+waiting.ID+`/discard"`)
+	// The headline counts what waits on the owner first, then what is declared,
+	// and the declaration is a decision row: Discard, then Approve at its end.
+	require.Contains(t, page, `<strong>1</strong>waits on you<small>1 declared</small></span>`)
+	require.Contains(t, page, `<h2 id="locks-requested-title">`)
+	require.Contains(t, page, `Waits on you</h2>`)
+	row := page[strings.Index(page, `<li class="kit-row lk-row" id="lock-`+waiting.ID+`"`):]
+	row = row[:strings.Index(row, "</li>")]
+	require.Contains(t, row, `action="/console/locks/`+waiting.ID+`/approve"`)
+	require.Contains(t, row, `action="/console/locks/`+waiting.ID+`/discard"`)
+	require.Less(t, strings.Index(row, "/discard"), strings.Index(row, "/approve"), "the primary button is the row's last")
+	require.Contains(t, row, `<button class="kit-btn is-32 is-primary" type="submit">`)
+	require.Equal(t, 1, strings.Count(row, "is-primary"), "one primary button a decision")
 	require.Contains(t, page, "<code>github.com/example/app</code>")
 	require.NotContains(t, page, `method="get"`, "the page's forms are POSTs the shared no-reload path takes")
 

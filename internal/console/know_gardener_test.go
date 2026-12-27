@@ -11,7 +11,7 @@ import (
 )
 
 // knHeadRe reads the Gardener head's count: pending, filed by agents, background.
-var knHeadRe = regexp.MustCompile(`<strong>(\d+)</strong>waiting</span>`)
+var knHeadRe = regexp.MustCompile(`<strong>(\d+)</strong>waits? on you</span>`)
 
 // Under a Source filter the head counted what the filter showed: "0 pending"
 // while every proposal waited. It counts the queue under every filter (the

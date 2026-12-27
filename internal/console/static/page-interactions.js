@@ -9,8 +9,10 @@ window.SEAM_NO_LIVE_REFRESH = true; // this screen is the live feed -- it owns i
   var olderWrap = document.querySelector('.ix-more');
   var olderBtn = document.getElementById('ix-older');
   var liveEl = document.getElementById('ix-live');
-  var historySel = document.getElementById('ix-history-window');
-  var historyBtn = document.getElementById('ix-history-load');
+  var historyMenu = document.getElementById('ix-history-menu');
+  var historyBtns = historyMenu ? historyMenu.querySelectorAll('[data-ix-window]') : [];
+  var tabsMenu = document.getElementById('ix-tabs-menu');
+  var tabsLabel = document.getElementById('ix-tabs-label');
   var historyFeedback = document.getElementById('ix-history-feedback');
   var historyStatus = document.getElementById('ix-history-status');
   var countEl = document.getElementById('ix-count');
@@ -241,7 +243,7 @@ window.SEAM_NO_LIVE_REFRESH = true; // this screen is the live feed -- it owns i
     if (emptyHelp) {
       emptyHelp.textContent = order.length
         ? 'Adjust the event type or the session to bring loaded events back into view.'
-        : 'New events will appear here at the top. Add a recent window when you need earlier context.';
+        : 'New events will appear here at the top. Load an earlier window when you need context.';
     }
     if (emptyLoadBtn) emptyLoadBtn.hidden = order.length > 0;
     var quick = document.getElementById('ix-quick');
@@ -266,20 +268,33 @@ window.SEAM_NO_LIVE_REFRESH = true; // this screen is the live feed -- it owns i
     sids.forEach(function (sid) { tabs.push({ key: sid, label: names[sid], n: counts[sid] }); });
     if (none) tabs.push({ key: '__none__', label: 'unattributed', n: none });
 
-    // Drawn again only when it changed, and never under a hand on it.
-    var drawn = tabs.map(function (t) { return t.key + t.label + t.n; }).join('|');
-    if (drawn === tabsEl.seamDrawn || (tabsEl.seamDrawn && document.activeElement === tabsEl)) return;
+    // The session the feed is narrowed to left it: back to every session.
+    if (!tabs.some(function (t) { return t.key === filter; })) filter = 'all';
+    // Drawn again only when it changed, and never under a hand on it: the
+    // menu's choices are buttons, one a session, the chosen one marked.
+    var drawn = filter + '|' + tabs.map(function (t) { return t.key + t.label + t.n; }).join('|');
+    if (drawn === tabsEl.seamDrawn || (tabsEl.seamDrawn && tabsMenu && tabsMenu.open)) return;
     tabsEl.seamDrawn = drawn;
     tabsEl.textContent = '';
     tabs.forEach(function (t) {
-      var o = el('option', '', t.label + ' (' + t.n + ')');
-      o.value = t.key;
-      o.selected = filter === t.key;
-      tabsEl.appendChild(o);
+      var b = el('button', filter === t.key ? 'on' : '', t.label);
+      b.type = 'button';
+      b.setAttribute('data-ix-session', t.key);
+      if (filter === t.key) b.setAttribute('aria-current', 'true');
+      b.appendChild(el('small', '', String(t.n)));
+      tabsEl.appendChild(b);
+      if (filter === t.key && tabsLabel) tabsLabel.textContent = t.label;
     });
   }
-  tabsEl.onchange = function () { filter = tabsEl.value; updateEmpty(); };
-  tabsEl.onblur = refreshTabs;
+  tabsEl.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('[data-ix-session]') : null;
+    if (!b) return;
+    filter = b.getAttribute('data-ix-session');
+    if (tabsMenu) tabsMenu.open = false;
+    refreshTabs();
+    updateEmpty();
+  });
+  if (tabsMenu) tabsMenu.addEventListener('toggle', function () { if (!tabsMenu.open) refreshTabs(); });
 
   // --- Kind (category) filter segments ---
   if (kindsEl) {
@@ -294,17 +309,27 @@ window.SEAM_NO_LIVE_REFRESH = true; // this screen is the live feed -- it owns i
   }
 
   // --- Explicit history import ---------------------------------------------
+  // historyLabel is the chosen window in words, as its menu button says it
+  // ("the last hour").
   function historyLabel() {
-    if (!historySel || historySel.selectedIndex < 0) return 'selected window';
-    var label = historySel.options[historySel.selectedIndex].textContent || 'selected window';
-    return label.charAt(0).toLowerCase() + label.slice(1);
+    for (var i = 0; i < historyBtns.length; i++) {
+      if (parseInt(historyBtns[i].getAttribute('data-ix-window'), 10) !== historySecs) continue;
+      var label = historyBtns[i].textContent || '';
+      return label.charAt(0).toLowerCase() + label.slice(1);
+    }
+    return 'the chosen window';
   }
 
   function syncHistoryChoice() {
-    if (!historySel) return;
-    historySel.value = String(historySecs);
+    // The window loaded last is marked in the menu.
+    for (var i = 0; i < historyBtns.length; i++) {
+      var on = remembered === parseInt(historyBtns[i].getAttribute('data-ix-window'), 10);
+      historyBtns[i].classList.toggle('on', on);
+      if (on) historyBtns[i].setAttribute('aria-current', 'true');
+      else historyBtns[i].removeAttribute('aria-current');
+    }
     if (emptyLoadBtn) {
-      emptyLoadBtn.textContent = 'Add ' + historyLabel();
+      emptyLoadBtn.textContent = 'Load ' + historyLabel();
       if (remembered && remembered === historySecs) emptyLoadBtn.title = 'The window you loaded last time, in this browser';
       else emptyLoadBtn.removeAttribute('title');
     }
@@ -315,7 +340,7 @@ window.SEAM_NO_LIVE_REFRESH = true; // this screen is the live feed -- it owns i
   }
 
   function setHistoryBusy(busy) {
-    if (historyBtn) historyBtn.disabled = busy;
+    for (var i = 0; i < historyBtns.length; i++) historyBtns[i].disabled = busy;
     if (emptyLoadBtn) emptyLoadBtn.disabled = busy;
     if (olderBtn) olderBtn.disabled = busy;
   }
@@ -336,12 +361,11 @@ window.SEAM_NO_LIVE_REFRESH = true; // this screen is the live feed -- it owns i
       url = '/console/interactions?format=json&afterTs=' + encodeURIComponent(cursor.afterTs) +
         '&before=' + encodeURIComponent(cursor.id) + '&beforeTs=' + encodeURIComponent(cursor.ts);
     } else {
-      var secs = historySel ? parseInt(historySel.value, 10) : NaN;
-      if (!isFinite(secs) || secs <= 0) {
-        showHistoryStatus('Choose a valid history window', 'danger');
+      var secs = historySecs;
+      if (WINDOWS.indexOf(secs) === -1) {
+        showHistoryStatus('Choose a window to load', 'danger');
         return;
       }
-      historySecs = secs;
       remembered = secs;
       window.IX.rememberWindow(secs);
       syncHistoryChoice();
@@ -349,7 +373,7 @@ window.SEAM_NO_LIVE_REFRESH = true; // this screen is the live feed -- it owns i
     }
 
     setHistoryBusy(true);
-    showHistoryStatus(continueWindow ? 'Loading more history…' : 'Adding ' + label + '…', 'neutral');
+    showHistoryStatus(continueWindow ? 'Loading older events…' : 'Loading ' + label + '…', 'neutral');
     fetch(url, { headers: { Accept: 'application/json' } })
       .then(function (r) {
         if (!r.ok) throw new Error('history request failed');
@@ -365,19 +389,19 @@ window.SEAM_NO_LIVE_REFRESH = true; // this screen is the live feed -- it owns i
           : null;
         if (unique.length) {
           showHistoryStatus(continueWindow
-            ? 'Added ' + unique.length + ' older event' + (unique.length === 1 ? '' : 's')
-            : 'Added ' + unique.length + ' event' + (unique.length === 1 ? '' : 's') + ' from ' + label, 'ok');
+            ? 'Loaded ' + unique.length + ' older event' + (unique.length === 1 ? '' : 's')
+            : 'Loaded ' + unique.length + ' event' + (unique.length === 1 ? '' : 's') + ' from ' + label, 'ok');
         } else if (cursor) {
           showHistoryStatus('No visible events in this batch; more remain', 'neutral');
         } else {
-          showHistoryStatus(continueWindow ? 'That window is fully loaded' : 'No additional events in ' + label, 'neutral');
+          showHistoryStatus(continueWindow ? 'That window is fully loaded' : 'Nothing more happened in ' + label, 'neutral');
         }
         refreshTabs();
         updateEmpty();
         setHistoryBusy(false);
       })
       .catch(function () {
-        showHistoryStatus('Could not add history; live streaming is unchanged', 'danger');
+        showHistoryStatus('Could not load earlier events; live streaming is unchanged', 'danger');
         setHistoryBusy(false);
       });
   }
@@ -466,24 +490,22 @@ window.SEAM_NO_LIVE_REFRESH = true; // this screen is the live feed -- it owns i
     if (!paused) flushBuffer();
     reflectBuffer();
   };
-  if (historySel) {
-    historySel.onchange = function () {
-      var v = parseInt(historySel.value, 10);
-      if (isFinite(v) && v > 0) historySecs = v;
-      syncHistoryChoice();
-    };
+  // loadWindow loads one window of earlier events: a choice of the Load
+  // earlier menu, or one of the empty state's buttons.
+  function loadWindow(secs) {
+    if (WINDOWS.indexOf(secs) === -1) return;
+    historySecs = secs;
+    if (historyMenu) historyMenu.open = false;
+    loadHistory(false);
   }
-  if (historyBtn) historyBtn.onclick = function () { loadHistory(false); };
-  if (emptyLoadBtn) emptyLoadBtn.onclick = function () { loadHistory(false); };
-  // One-click alternatives in the empty state: pick the window and add it, so
-  // "is anything happening?" never needs the History picker first.
+  for (var hb = 0; hb < historyBtns.length; hb++) {
+    historyBtns[hb].onclick = function () { loadWindow(parseInt(this.getAttribute('data-ix-window'), 10)); };
+  }
+  if (emptyLoadBtn) emptyLoadBtn.onclick = function () { loadWindow(historySecs); };
+  // One-click alternatives in the empty state: "is anything happening?"
+  // never needs the menu first.
   document.querySelectorAll('[data-ix-quick]').forEach(function (b) {
-    b.onclick = function () {
-      if (!historySel) return;
-      historySel.value = b.getAttribute('data-ix-quick');
-      if (historySel.onchange) historySel.onchange();
-      loadHistory(false);
-    };
+    b.onclick = function () { loadWindow(parseInt(b.getAttribute('data-ix-quick'), 10)); };
   });
   // Keep the session ordering fresh as live events age and arrive.
   setInterval(function () { if (order.length) refreshTabs(); }, 15000);

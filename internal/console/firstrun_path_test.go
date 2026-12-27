@@ -167,8 +167,8 @@ func TestFirstRun_EachLineTicksFromItsFact(t *testing.T) {
 	require.Contains(t, c.line(page, "given"), "Nothing yet: Seamless knew nothing here. The next two lines change that.")
 	require.NotContains(t, c.line(page, "given"), "<a ")
 	require.Contains(t, c.line(page, "teach"), `data-copy="`+firstRunPrompt+`"`)
-	require.NotContains(t, page, `class="home-quiet"`, "a session is something to say: the queue and its briefing are back")
-	require.Contains(t, page, `class="lib-layout"`)
+	require.NotContains(t, page, `class="home-quiet"`, "a session is something to say: the day is back, beside the place of the card")
+	require.Contains(t, page, `class="home-grid"`)
 
 	mem := c.memory("run-tests-before-commit", first, 15*time.Minute)
 	page = c.home()
@@ -384,13 +384,13 @@ func TestFirstRunVersion(t *testing.T) {
 	}
 }
 
-// Home's briefing has one label, its title: the chip that said "briefing" over
-// it is gone.
+// The queue's briefing has one label, its title: the chip that said
+// "briefing" over it is gone.
 func TestFirstRun_TheBriefingHasNoChipOfItsOwn(t *testing.T) {
 	c := newFRP(t, nil)
 	require.NoError(t, store.MarkConsoleWelcomed(context.Background(), c.db))
 	c.session("cc/first", "claude-code", time.Minute)
-	page := c.home()
+	page := sbPage(c.t, c.mux, homeItemsPath)
 	at := strings.Index(page, `data-home-brief=`)
 	require.Positive(t, at)
 	head := page[at:]

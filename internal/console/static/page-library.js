@@ -1,5 +1,19 @@
-/* Selecting rows of the Library (templates/library_shared.html's library-list)
-   and deciding them together (library_decide.go).
+/* The Library's list (templates/library_shared.html): its filter as you
+   type (Plans and Tasks load this file for that part of it), a tag of the rail found by typing, and selecting rows to decide them
+   together (library_decide.go).
+
+   The filter: the list answers each pause in the typing with the form's own
+   address, asked for in place (navigation.js's load, which drops an answer a
+   later one overtook), so the match is the server's, the same one Enter
+   gives. The first letter adds a history entry and the rest replace it: Back
+   leaves the filter in one step. Without this file Enter asks.
+
+   The rail: More under the projects opens the switcher over them. More
+   under the tags is a link: the page draws the rest of them in place, with
+   a field that keeps the ones holding what is typed, where Enter opens the
+   first. With none found, and without this file, the field filters the list.
+
+   Selecting rows.
 
    A row's box is the selection: it posts with the form as it is, and the bar
    of decisions shows while one is ticked, so both work without this file. Here
@@ -73,6 +87,89 @@ SeamConsole.page('page-library.js', function (main, life) {
     draw();
     if (left.length) window.SeamConsole.tell({ text: (left.length === 1 ? left[0] : left.length + ' rows') + ' changed and left the selection' });
   }
+
+  /* ---- The filter, as you type ---------------------------------------------- */
+
+  var QUERY = '.lib-query input[name="q"]';
+  var pause = 0;      // the wait after the last letter
+  var typed = false;  // this visit to the field already added its history entry
+  function ask(form) {
+    var url = new URL(form.action, location.href);
+    url.search = '';
+    new FormData(form).forEach(function (value, key) {
+      if (typeof value === 'string' && !(key === 'q' && !value.trim())) url.searchParams.append(key, value);
+    });
+    var here = new URL(location.href);
+    here.searchParams.sort();
+    url.searchParams.sort();
+    if (url.pathname + url.search === here.pathname + here.search) return;
+    window.SeamConsole.load(url.href, { history: typed ? 'replace' : 'push', source: 'query' });
+    typed = true;
+  }
+  life.on(main, 'input', function (e) {
+    var input = e.target;
+    if (!input.matches || !input.matches(QUERY) || e.isComposing) return;
+    // What is being typed is the owner's: an answer that lands late draws
+    // the list and leaves the field as it is.
+    input.setAttribute('data-live-skip', '');
+    life.clear(pause);
+    pause = life.after(130, function () { ask(input.form); });
+  });
+  life.on(main, 'focusout', function (e) {
+    if (!e.target.matches || !e.target.matches(QUERY)) return;
+    e.target.removeAttribute('data-live-skip');
+    typed = false;
+  });
+  // Enter asks at once, and asks nothing the typing already did.
+  life.on(document, 'submit', function (e) {
+    var form = e.target;
+    if (e.defaultPrevented || !form.matches || !form.matches('form.lib-query') || !main.contains(form)) return;
+    e.preventDefault();
+    life.clear(pause);
+    ask(form);
+  }, true);
+
+  /* ---- The rail's tags ------------------------------------------------------ */
+
+  // More draws the rest of the tags through the page's own in-place load,
+  // with a field over them; typing in it keeps the tags that hold the text.
+  var opened = false;
+  function drawTags() {
+    var box = main.querySelector('[data-lf-tags]'), find = box && box.querySelector('[data-lf-find]');
+    if (!find) return;
+    var q = find.value.trim().toLowerCase(), hits = 0;
+    box.querySelectorAll('.lf-list .ml-chip').forEach(function (chip) {
+      var label = chip.firstChild ? chip.firstChild.nodeValue || '' : '';
+      chip.hidden = !!q && label.toLowerCase().indexOf(q) < 0;
+      if (!chip.hidden) hits++;
+    });
+    box.querySelector('[data-lf-none]').hidden = hits > 0;
+  }
+  life.on(main, 'input', function (e) { if (e.target.matches && e.target.matches('[data-lf-find]')) drawTags(); });
+  // Enter in the field opens the first tag it found: the field is a form,
+  // so this is its submit and no key is read here. With no tag found the
+  // form goes on as it is, and filters the list by the text.
+  life.on(main, 'submit', function (e) {
+    if (!e.target.matches || !e.target.matches('[data-lf-form]')) return;
+    var first = main.querySelector('[data-lf-tags] .lf-list .ml-chip:not([hidden])');
+    if (!e.target.querySelector('[data-lf-find]').value.trim()) e.preventDefault();
+    else if (first) { e.preventDefault(); first.click(); }
+  });
+  life.on(main, 'click', function (e) {
+    if (e.target.closest('[data-lf-projects]')) {
+      var pick = main.querySelector('.lib-rail3 details[data-scope] > summary');
+      if (pick) pick.click();
+    }
+    opened = !!e.target.closest('[data-lf-all]');
+  });
+  life.on(document, 'seam:content-updated', function () {
+    drawTags();
+    var find = opened && main.querySelector('[data-lf-find]');
+    opened = false;
+    if (find) find.focus({ preventScroll: true });
+  });
+
+  /* ---- Selecting rows --------------------------------------------------------- */
 
   life.on(main, 'change', function (e) {
     if (!e.target.matches('.ml-pick')) return;

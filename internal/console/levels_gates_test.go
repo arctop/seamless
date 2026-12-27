@@ -111,7 +111,7 @@ func TestLevelGates_Memories(t *testing.T) {
 	list := getPeek(t, mux, "/console/memories").Body.String()
 	absent(t, list, "sort=reach", "sort=utility", "surfaced=never")
 	present(t, list, "sort=recent", "sort=name", "sort=favorites")
-	present(t, list, `<span class="ml-reach">never reached</span>`)
+	present(t, list, `<span class="ml-reach ml-never" title="Never reached an agent">never</span>`)
 	reader := getPeek(t, mux, "/console/memories/"+mem.ID+"?peek=1").Body.String()
 	absent(t, reader, "<span>asked-for score</span>")
 	present(t, reader, "never<span>reached</span>")
@@ -192,12 +192,12 @@ func TestLevelGates_GardenerRetarget(t *testing.T) {
 func TestLevelGates_Search(t *testing.T) {
 	db, mux := newConsoleLevel(t, config.Features{}, "basic")
 	page := getPeek(t, mux, "/console/search?q=anything").Body.String()
-	absent(t, page, "search-time-pills", `class="search-sort"`)
+	absent(t, page, "search-time-pills", "search-sort-menu")
 	present(t, page, "Starred only")
 	require.Equal(t, http.StatusOK, getPeek(t, mux, "/console/search?q=anything&w=7d&sort=newest").Code)
 
 	setLevel(t, db, "standard")
-	present(t, getPeek(t, mux, "/console/search?q=anything").Body.String(), "search-time-pills", `class="search-sort"`)
+	present(t, getPeek(t, mux, "/console/search?q=anything").Body.String(), "search-time-pills", "search-sort-menu")
 }
 
 // Event pages below Advanced keep the evidence and provenance; the decoded

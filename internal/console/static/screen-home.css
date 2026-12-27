@@ -1,14 +1,234 @@
 @layer tokens, legacy, kit, screen;
 @layer screen {
-/* Home (templates/inbox.html): the queue, decided in place, and the owner's
-   briefing while no item is open. The frame is the
-   library's (.lib-layout, .lib-rail, .rail-item, .reader-sheet) and the rows
-   are the Gardener's (.gardener-row, .gr-*), from console.css. This file
-   holds only what is new to this screen: the briefing and the rail's link to
-   it, the question, the evidence, the answer and the decision bar of the open
-   item, the line that says what arrived while the rail was held, and the
-   getting-started path above them all (home_shared.html). Colors and sizes
-   are the tokens'. */
+/* Home (templates/home_shared.html, templates/inbox.html), two pages of one
+   screen. Home itself: a greeting, the deck (one decision at a time, as a
+   card with the next few under it), and beside it what moved, who works and
+   what can start. The queue: every item, on the library's frame (.lib-layout,
+   .lib-rail, .rail-item, .reader-sheet) with the Gardener's rows
+   (.gardener-row, .gr-*), from console.css. This file holds only what is new
+   to this screen. Colors and sizes are the tokens'; amber is what waits on
+   the owner, green what an answer frees and what closed. */
+
+/* ---- Home ----------------------------------------------------------------- */
+
+.home { display: grid; gap: 26px; min-width: 0; }
+.home > .first-run, .home > .home-quiet, .home > .blank { margin: 0; }
+
+/* The greeting: the page's one large line, and one sentence under it. */
+.home-hello { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 18px 48px; padding: 10px 0 2px; }
+.home-hello-copy { flex: 1 1 520px; min-width: 0; }
+.home-hello-line { position: relative; display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+.home-hello h1 { margin: 0; font-size: var(--text-4xl); line-height: 1.04; letter-spacing: -0.03em; }
+.home-hello-says { max-width: 46em; margin: 0; color: var(--ink-2); font-size: var(--text-xl); line-height: 1.35; text-wrap: balance; }
+.home-hello-says strong { color: var(--ink); font-weight: 600; }
+.home-hello-says a { color: inherit; text-decoration: underline; text-decoration-color: var(--border-strong); text-decoration-thickness: 1px; text-underline-offset: 5px; }
+.home-hello-says a:hover { text-decoration-color: var(--brand); }
+
+/* Today against a usual day: the figure, and one track with the usual day's
+   mark on it. */
+.home-pace { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 1px 12px; flex: 0 1 300px; min-width: 220px; padding-bottom: 6px; }
+.home-pace-n { color: var(--ink); font-family: var(--font-serif); font-size: var(--text-3xl); font-weight: 560; font-variation-settings: "SOFT" 30, "opsz" 36; font-variant-numeric: lining-nums tabular-nums; line-height: 1; letter-spacing: -0.02em; grid-row: 1 / span 2; }
+.home-pace-what { align-self: end; color: var(--ink-2); font-size: var(--text-sm); font-weight: 600; }
+.home-pace-words { align-self: start; color: var(--muted); font-size: var(--text-xs); }
+.home-pace-track { position: relative; grid-column: 1 / -1; margin-top: 7px; height: 6px; border-radius: var(--radius-pill); background: var(--surface-3); }
+.home-pace-fill { display: block; min-width: 6px; height: 100%; border-radius: inherit; background: var(--role-good-mark); transition: width var(--dur-slow) var(--ease-out); }
+.home-pace-mark { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--ink-2); }
+
+/* The deck on the left, the day on the right. */
+.home-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); align-items: start; gap: 30px 44px; }
+.home-side { display: grid; gap: 30px; min-width: 0; }
+.home-deck, .home-sec { min-width: 0; }
+.home-sec-head { display: flex; align-items: center; gap: 6px 10px; min-height: 30px; margin-bottom: 10px; }
+.home-sec-head h2, .home-eyebrow { margin: 0; color: var(--ink); font-family: var(--font-sans); font-size: var(--text-base); font-weight: 600; letter-spacing: 0; }
+.home-sec-head form { margin: 0 0 0 auto; }
+.home-sec-n { color: var(--muted); font-family: var(--font-mono); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
+.home-sec-go, .home-all { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; color: var(--muted); font-size: var(--text-sm); white-space: nowrap; }
+.home-sec-go:hover, .home-all:hover { color: var(--brand); text-decoration: none; }
+.home-sec-go .ico, .home-all .ico { width: 13px; height: 13px; }
+.home-sec + .home-sec { padding-top: 26px; border-top: 1px solid var(--border); }
+.home-none { margin: 0; color: var(--muted); font-size: var(--text-sm); }
+.home-side .home-more { margin: 10px 0 0; }
+
+/* The one number for what waits, and the way to all of it. */
+.home-count { color: var(--muted); font-size: var(--text-sm); white-space: nowrap; }
+.home-count strong { display: inline-block; margin-right: 2px; color: var(--ink); font-family: var(--font-serif); font-size: var(--text-xl); font-weight: 560; font-variation-settings: "SOFT" 30, "opsz" 36; font-variant-numeric: lining-nums tabular-nums; vertical-align: -2px; }
+.home-count[data-ticked] strong { animation: count-tick 240ms var(--ease-spring); }
+.home-all-go { display: inline-flex; align-items: center; gap: 5px; padding-left: 12px; border-left: 1px solid var(--border-strong); color: var(--brand); font-weight: 600; }
+.mv2-count .home-count strong { vertical-align: baseline; }
+
+/* This sitting: a mark for each thing decided here, and what they freed. The
+   tally is the browser's own (inbox.js) and ends with the sitting. */
+.home-sitting { display: inline-flex; align-items: center; gap: 9px; margin-left: 6px; color: var(--role-good); font-size: var(--text-xs); white-space: nowrap; }
+.home-sitting[hidden] { display: none; }
+.home-pips { display: inline-flex; gap: 3px; }
+.home-pips i { width: 14px; height: 5px; border-radius: var(--radius-pill); background: var(--role-good-mark); }
+.home-pips i.is-new { animation: home-pip 240ms var(--ease-spring); }
+@keyframes home-pip { from { opacity: 0; transform: scaleX(0.2); } }
+
+/* The open card. It stands on the edges of the cards under it. */
+.home-stack { position: relative; isolation: isolate; display: grid; gap: 0; min-width: 0; }
+.home-card { position: relative; min-width: 0; border-radius: var(--radius-xl); outline: none; }
+.home-card:focus-visible > .home-sheet { box-shadow: var(--shadow-focus); }
+.home-stack[data-more] .home-card::before, .home-stack[data-more] .home-card::after {
+  content: ""; position: absolute; z-index: -1; height: 28px; border: 1px solid var(--border-strong); border-radius: var(--radius-xl); background: var(--surface-2);
+}
+.home-stack[data-more] .home-card::before { left: 14px; right: 14px; bottom: -9px; opacity: 0.8; }
+.home-stack[data-more] .home-card::after { left: 30px; right: 30px; bottom: -17px; opacity: 0.45; }
+/* The card is whole: its head, one block of what it rests on, and the
+   decision. Nothing on it scrolls and nothing is cut; what does not decide it
+   stands behind its one fold (home_deck.go, homeDeckFold). Its least height
+   is a short card's own, so no card holds an empty band; the button of the
+   next one is near where the last one's was. */
+.home-top { display: grid; grid-template-rows: auto 1fr auto; min-height: 392px; padding: 30px 36px 22px; box-shadow: var(--shadow-md); animation: none; }
+.home-top[hidden] { display: none; }
+.home-top .home-evidence { min-width: 0; padding-bottom: 6px; }
+.home-coming { align-content: start; }
+.home-coming .home-where { margin-bottom: 12px; }
+.home-card .home-sheet[hidden], .home-peek[hidden] { display: none; }
+.home-card[data-landing] > .home-sheet { animation: home-land 180ms var(--ease-in-out) forwards; }
+.home-card[data-arriving] > .home-sheet { animation: home-arrive 220ms var(--ease-out); }
+.home-deck[data-turning] .home-card > .home-sheet { visibility: hidden; }
+@keyframes home-land { to { opacity: 0; transform: translate3d(0, -12px, 0) scale(0.985); } }
+@keyframes home-arrive { from { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.985); } }
+
+/* Where it is, then what is asked, in the page's second largest type. */
+.home-sheet .home-head { margin-bottom: 18px; }
+.home-top .home-head { margin-bottom: 20px; padding-bottom: 0; border-bottom: 0; }
+.home-where { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-bottom: 12px; color: var(--muted); font-size: var(--text-sm); }
+.home-where .kind { display: inline-flex; align-items: center; gap: 7px; color: var(--ink-2); font-weight: 600; }
+.home-where .kind .ico { width: 14px; height: 14px; color: var(--muted); }
+.home-where a { color: var(--muted); }
+.home-where a:hover { color: var(--brand); }
+.home-asked { color: var(--faint); }
+.home-top .reader-title { font-size: var(--text-2xl); line-height: 1.14; }
+.home-top .is-long .reader-title, .home-top .is-longer .reader-title { font-size: var(--text-xl); line-height: 1.25; }
+.home-head.has-ask .reader-title { color: var(--ink-2); font-family: var(--font-sans); font-size: var(--text-md); font-weight: 600; font-variation-settings: normal; letter-spacing: 0; line-height: 1.4; }
+.home-whys { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 0; padding: 0; list-style: none; }
+.home-whys li { display: inline-flex; align-items: center; gap: 7px; min-height: 28px; padding: 3px 11px; border: 1px solid var(--border); border-radius: var(--radius-pill); color: var(--ink-2); background: var(--surface-2); font-size: var(--text-sm); }
+.home-whys li[data-tone="wait"] { border-color: var(--role-wait-line); color: var(--role-wait); background: var(--role-wait-soft); font-weight: 600; }
+.home-whys li[data-why="live"]::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.home-whys li[data-tone="good"] { border-color: var(--role-good-line); color: var(--role-good); background: var(--role-good-soft); font-weight: 600; }
+.home-whys .time-left, .home-peek-why .time-left { padding: 0; border: 0; color: inherit; background: none; font-size: inherit; font-weight: inherit; }
+
+/* What a held write says, under its ask; its file and fields behind a fold. */
+.home-lead { max-width: 72ch; margin: 0 0 18px; color: var(--ink-2); font-size: var(--text-md); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.home-land { margin: 0 0 12px; }
+.home-land > summary { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 0 -4px; padding: 3px 8px 3px 4px; border-radius: var(--radius-xs); color: var(--muted); font-size: var(--text-sm); cursor: pointer; list-style: none; }
+.home-land > summary::-webkit-details-marker { display: none; }
+.home-land > summary:hover { color: var(--ink); }
+.home-land > summary:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+.home-land > summary .ico { width: 13px; height: 13px; }
+.home-land[open] > summary { margin-bottom: 12px; color: var(--ink-2); }
+.home-land[open] > summary .ico { transform: rotate(90deg); }
+
+/* The open card's evidence is short: a few facts, a long list folded after
+   three, a long text in a box of its own that scrolls. */
+.home-top .home-facts { margin-bottom: 14px; }
+.home-top .home-list .home-facts { margin: 0; }
+.home-top .home-words pre, .home-top .home-diff pre { max-height: 190px; }
+.home-top .home-land > summary { margin-bottom: 0; }
+.home-top .home-land[open] > summary { margin-bottom: 12px; }
+.home-top .home-land { margin: 0 0 8px; }
+.home-fold { margin-top: 2px; color: var(--muted); font-size: var(--text-sm); }
+.home-fold summary { width: fit-content; padding-left: 18px; border-radius: var(--radius-xs); color: var(--brand); cursor: pointer; list-style: none; }
+.home-fold summary::-webkit-details-marker { display: none; }
+.home-fold summary:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+.home-fold[open] summary { display: none; }
+
+/* The open card's decision: the answer first and wide, then the button, and
+   Not now apart from both. */
+.home-top .home-actions { display: grid; gap: 10px; margin-top: 0; padding: 16px 0 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; background: none; }
+.home-top .home-buttons { align-items: center; justify-content: flex-end; gap: 10px; }
+.home-top .home-answer { gap: 8px 10px; }
+.home-top .home-answer label { color: var(--muted); font-weight: 400; }
+.home-top .home-answer input[type="text"] { min-height: 46px; padding: 0 44px 0 14px; font-size: var(--text-md); }
+.home-top .home-buttons .btn { min-height: 46px; padding: 0 18px; font-size: var(--text-base); }
+.home-top .home-actions-foot { min-height: 40px; }
+.home-top .home-actions-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-actions-foot { display: flex; align-items: center; gap: 8px 18px; min-width: 0; }
+.home-later { flex: none; margin-left: -12px; border-color: transparent; color: var(--ink-2); background: none; box-shadow: none; }
+.home-later:hover { border-color: var(--border-strong); color: var(--ink); background: var(--surface-2); }
+.home-top .home-actions-note { flex: 1 1 0; min-width: 0; color: var(--faint); text-align: right; }
+/* A key on its control, as its cap is printed: a capital, so that l is not
+   read as the 1 of the numbered cards under it. A key that is a word stays
+   a word. */
+.home-key { margin-left: 9px; padding: 0 5px; border-color: currentColor; color: inherit; background: none; box-shadow: none; font-size: var(--text-xs); line-height: 16px; opacity: 0.6; }
+.home-key-word { text-transform: none; }
+@media (hover: none) { .home-key { display: none; } }
+/* A gate's answer wears the key that puts the caret in it, while it is empty
+   and the caret is elsewhere; its button wears the key that sends it. */
+.home-field { position: relative; display: block; min-width: 0; }
+.home-field input[type="text"] { padding-right: 40px; }
+.home-field .home-key { position: absolute; top: 50%; right: 12px; margin: 0; color: var(--muted); transform: translateY(-50%); pointer-events: none; }
+.home-field:focus-within .home-key, .home-field input:not(:placeholder-shown) + .home-key { display: none; }
+
+/* The next few, under the card: a number, what it is, and why it is next. */
+.home-peeks { display: grid; gap: 2px; margin-top: 28px; }
+.home-peek { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 2px 14px; padding: 9px 14px 9px 12px; border-radius: var(--radius-md); color: var(--ink); transition: background var(--dur-fast) var(--ease-out); }
+.home-peek:hover { background: var(--surface-2); text-decoration: none; }
+.home-peek:focus { outline: none; }
+.home-peek:focus-visible { box-shadow: var(--shadow-focus); }
+.home-peek-n { display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid var(--border-strong); border-radius: 50%; color: var(--muted); font-family: var(--font-mono); font-size: var(--text-xs); }
+.home-peek:hover .home-peek-n { border-color: var(--brand); color: var(--brand); }
+.home-peek-copy { display: grid; min-width: 0; }
+.home-peek-title { overflow: hidden; font-size: var(--text-base); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.home-peek-where { overflow: hidden; color: var(--muted); font-size: var(--text-xs); text-overflow: ellipsis; white-space: nowrap; }
+.home-peek-why { color: var(--muted); font-size: var(--text-xs); white-space: nowrap; }
+.home-peek-why[data-tone="wait"] { color: var(--role-wait); font-weight: 600; }
+.home-peek-why[data-tone="good"] { color: var(--role-good); font-weight: 600; }
+.home-deck-foot { margin: 12px 0 0 12px; color: var(--faint); font-size: var(--text-xs); }
+.home-deck-foot:empty { display: none; }
+
+/* Nothing waits: a calm card, not an empty list. */
+.home-calm { position: relative; display: grid; justify-items: start; align-content: center; gap: 10px; min-height: 300px; padding: 40px 44px; overflow: hidden; border: 1px solid var(--role-good-line); border-radius: var(--radius-xl); background: radial-gradient(120% 140% at 0% 0%, var(--role-good-soft), transparent 58%), var(--surface); box-shadow: inset 0 1px 0 var(--sheen), var(--shadow-md); }
+.home-calm-mark { display: grid; place-items: center; width: 60px; height: 60px; margin-bottom: 10px; border: 1px solid var(--role-good-line); border-radius: 50%; color: var(--role-good); background: var(--role-good-soft); box-shadow: 0 0 0 9px var(--role-good-soft); }
+.home-calm-mark .ico { width: 28px; height: 28px; }
+.home-calm-word { color: var(--role-good); font-size: var(--text-sm); font-weight: 600; }
+.home-calm[data-arriving] .home-calm-mark { animation: home-cleared 240ms var(--ease-spring); }
+@keyframes home-cleared { from { opacity: 0; transform: scale(0.6); } }
+.home-calm h2 { margin: 0; font-family: var(--font-serif); font-size: var(--text-2xl); font-weight: 560; font-variation-settings: "SOFT" 60, "opsz" 72; letter-spacing: -0.02em; line-height: 1.14; }
+.home-calm p { max-width: 46ch; margin: 0; color: var(--muted); font-size: var(--text-md); line-height: 1.5; }
+
+/* What moved: a plan, its bar with the part the span added, one line. */
+.home-plans, .home-agents { display: grid; margin: 0; padding: 0; list-style: none; }
+.home-plans { gap: 4px; margin: 0 -10px; }
+.home-plan { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 7px 12px; padding: 9px 10px; border-radius: var(--radius-md); outline: none; }
+.home-plan:focus-visible, .home-agent:focus-visible, .home-ready-row:focus-visible { box-shadow: var(--shadow-focus); }
+.home-plan-name { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.home-plan-t { overflow: hidden; color: var(--ink); font-size: var(--text-sm); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+a.home-plan-t:hover { color: var(--brand); }
+.home-plan-proj { flex: none; color: var(--faint); font-size: var(--text-xs); }
+.home-plan-n { display: inline-flex; align-items: baseline; gap: 8px; color: var(--muted); font-size: var(--text-xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.home-plan-n strong { color: var(--role-good); font-size: var(--text-sm); font-weight: 600; }
+.home-bar { display: flex; grid-column: 1 / -1; height: 6px; overflow: hidden; border-radius: var(--radius-pill); background: var(--surface-3); }
+.home-bar i { display: block; height: 100%; background: var(--role-good-mark); transition: width var(--dur-slow) var(--ease-out); }
+.home-bar-was { opacity: 0.38; }
+.home-plan-line { grid-column: 1 / -1; overflow: hidden; color: var(--muted); font-size: var(--text-xs); text-overflow: ellipsis; white-space: nowrap; }
+
+/* Who works now: one line an agent. */
+.home-agents { gap: 0; margin: 0 -10px; }
+.home-agent { display: grid; grid-template-columns: 7px minmax(0, 1fr) auto auto; align-items: baseline; gap: 12px; padding: 7px 10px; border-radius: var(--radius-sm); outline: none; }
+.home-agent::before { content: ""; align-self: center; width: 7px; height: 7px; border-radius: 50%; background: var(--live); }
+.home-agent[data-quiet]::before { background: var(--faint); }
+.home-agent-title { overflow: hidden; color: var(--ink); font-size: var(--text-sm); text-overflow: ellipsis; white-space: nowrap; }
+.home-agent-meta { max-width: 32ch; overflow: hidden; color: var(--muted); font-size: var(--text-xs); text-overflow: ellipsis; white-space: nowrap; }
+.home-agent-dur { min-width: 3.5ch; color: var(--faint); font-size: var(--text-xs); font-variant-numeric: tabular-nums; text-align: right; }
+.home-plan:hover, .home-agent:hover { background: var(--surface-2); }
+
+/* The foot: upkeep, then whether the system works. Two quiet lines of one
+   shape, a label and what it has to say, in the same two columns. Nothing
+   under For when there is time is urgent, so nothing there wears a color. */
+.home-tend, .home > .home-health { display: grid; grid-template-columns: 168px minmax(0, 1fr); align-items: baseline; gap: 4px 20px; margin: 0; padding: 0; color: var(--muted); font-size: var(--text-xs); }
+.home-tend { padding-top: 18px; border-top: 1px solid var(--border); }
+.home-tend + .home-health { margin-top: -14px; }
+.home > :not(.home-tend) + .home-health { padding-top: 18px; border-top: 1px solid var(--border); }
+.home-foot-label { color: var(--faint); }
+.home-foot-items { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; min-width: 0; }
+.home-tend-line { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+.home-tend-line:hover { color: var(--brand); text-decoration: none; }
+.home-tend-line .ico { width: 13px; height: 13px; color: var(--faint); }
+
+/* ---- The getting-started path ----------------------------------------------- */
 
 /* The getting-started path: the kit's steps (.steps-rich) in a card, one line
    each and one of them open. The command to paste scrolls in its own box. */
@@ -58,6 +278,28 @@ label.first-run-feature { cursor: pointer; }
 .first-run-more { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: var(--text-xs); }
 .home-quiet { margin: 0 0 16px; color: var(--muted); font-size: var(--text-sm); }
 
+/* ---- The queue --------------------------------------------------------------- */
+
+/* The way back to Home, at the end of the title bar. */
+.home-back .ico { width: 13px; height: 13px; }
+
+/* What sticks is opaque: a row or a line of the pane scrolled under the
+   reader's bar, a lane's head or a project's never shows through it. */
+.home-page .reader-nav { background: var(--surface-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.home-page .reader-index { display: none; }
+.home-page .rail-scroll { padding-right: 4px; }
+.home-page .rail-group-hd { z-index: 2; align-items: center; min-height: 30px; }
+/* A long lane is drawn by project: each project's head sticks under its
+   lane's. */
+.rail-sub + .rail-sub { margin-top: 10px; }
+.rail-sub-hd {
+  position: sticky; top: 30px; z-index: 1; display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+  margin: 0; padding: 5px 10px; border-bottom: 1px solid var(--border); color: var(--ink); background: var(--surface-solid);
+  font-family: var(--font-sans); font-size: var(--text-sm); font-weight: 600; letter-spacing: 0;
+}
+.rail-sub-hd .hd-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rail-sub-hd .n { color: var(--faint); font-size: var(--text-xs); font-weight: 400; font-variant-numeric: tabular-nums; }
+
 /* The rail's link to the briefing: a line above the queue that reads as one
    of its rows, and is current while no row is. */
 .home-rest { display: flex; align-items: center; gap: 9px; flex: none; padding: 8px 10px; border-radius: var(--radius-sm); color: var(--text-primary); font-size: var(--text-sm); }
@@ -77,24 +319,47 @@ label.first-run-feature { cursor: pointer; }
 .home-brief .reader-title:focus { outline: none; }
 .home-brief-note { max-width: 62ch; margin: 8px 0 0; color: var(--muted); font-size: var(--text-sm); }
 .home-caught { flex: none; margin: 0; }
-.home-says { display: grid; gap: 14px; max-width: 74ch; margin: 0; padding: 0; list-style: none; }
+/* The briefing's parts: what moved (Home's own rows), what has waited
+   longest, what stalled. Each is a short list under a plain heading. */
+.home-brief-sec { margin: 0 0 26px; }
+.home-brief-sec h3 { margin: 0 0 8px; color: var(--ink); font-family: var(--font-sans); font-size: var(--text-base); font-weight: 600; letter-spacing: 0; }
+.home-brief-sec .home-more { margin: 8px 0 0; }
+.home-waits { display: grid; margin: 0 -10px; padding: 0; list-style: none; }
+.home-wait { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: center; gap: 1px 12px; padding: 8px 10px; border-radius: var(--radius-md); outline: none; }
+.home-wait:hover { background: var(--surface-2); }
+.home-wait:focus-visible { box-shadow: var(--shadow-focus); }
+.home-wait-ico { display: inline-flex; grid-row: 1 / span 2; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: var(--radius-sm); color: var(--role-wait); background: var(--role-wait-soft); }
+.home-wait-ico .ico { width: 14px; height: 14px; }
+.home-wait-title { overflow: hidden; color: var(--ink); font-size: var(--text-base); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.home-wait-title:hover { color: var(--brand); text-decoration: none; }
+.home-wait-where { grid-column: 2; overflow: hidden; color: var(--muted); font-size: var(--text-xs); text-overflow: ellipsis; white-space: nowrap; }
+.home-wait-age { grid-column: 3; grid-row: 1 / span 2; color: var(--role-wait); font-size: var(--text-sm); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.home-plan[data-stalled] .home-bar-was { background: var(--muted); }
+.home-says { display: grid; gap: 10px; max-width: 74ch; margin: 0; padding: 0; list-style: none; }
 .home-say { display: grid; grid-template-columns: 26px minmax(0, 1fr); align-items: start; gap: 11px; }
 .home-say-ico { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: var(--radius-sm); color: var(--role-plain); background: var(--role-plain-soft); }
-.home-say[data-says="waits"] .home-say-ico { color: var(--role-wait); background: var(--role-wait-soft); }
-.home-say p { margin: 0; padding-top: 2px; color: var(--text-primary); font-size: var(--text-md); line-height: 1.5; overflow-wrap: anywhere; }
+.home-say p { margin: 0; padding-top: 3px; color: var(--ink-2); font-size: var(--text-base); line-height: 1.5; overflow-wrap: anywhere; }
 .home-more { margin: 12px 0 0; color: var(--muted); font-size: var(--text-xs); }
-.home-says + .home-more { margin-left: 37px; }
 
-/* What can start, and yesterday's line. */
-.home-ready { margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--border); }
-.home-ready h3 { margin: 0 0 8px; color: var(--ink-2); font-family: var(--font-sans); font-size: var(--text-sm); font-weight: 600; }
-.home-ready h3 .n { color: var(--faint); font-weight: 400; font-variant-numeric: tabular-nums; }
+/* What can start (the briefing's, and Home's Hand out next), and yesterday's
+   line. */
+.home-ready { margin-top: 26px; }
+.home-ready h3 { margin: 0 0 8px; color: var(--ink); font-family: var(--font-sans); font-size: var(--text-base); font-weight: 600; letter-spacing: 0; }
+.home-ready h3 .n { margin-left: 4px; color: var(--muted); font-family: var(--font-mono); font-size: var(--text-xs); font-weight: 400; font-variant-numeric: tabular-nums; }
 .home-ready-list { margin: 0 -10px; padding: 0; list-style: none; }
-.home-ready-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; padding: 7px 10px; }
-.home-ready-row + .home-ready-row { border-top: 1px solid var(--border); }
-.home-ready-title { color: var(--text-primary); font-size: var(--text-sm); overflow-wrap: anywhere; }
-.home-ready-meta { grid-row: 2; color: var(--muted); font-size: var(--text-xs); overflow-wrap: anywhere; }
-.home-ready-row .work-id { grid-row: 1 / 3; grid-column: 2; justify-content: flex-end; max-width: 14rem; }
+.home-ready-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 2px 12px; padding: 7px 10px; border-radius: var(--radius-sm); outline: none; }
+.home-ready-row + .home-ready-row { border-top: 1px solid var(--border); border-radius: 0; }
+.home-ready-row[data-handed] { animation: home-handed 240ms var(--ease-out); }
+@keyframes home-handed { from { background: var(--brand-soft); } }
+.home-hand-key { margin-left: 0; color: var(--muted); }
+.home-ready-title { grid-column: 1 / 3; color: var(--text-primary); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.home-ready-meta { grid-row: 2; grid-column: 1; color: var(--muted); font-size: var(--text-xs); overflow-wrap: anywhere; }
+/* A copied id's trail stands under its chip and takes its width from the
+   quiet line, never from the title. */
+.home-ready-row .work-id { display: contents; }
+.home-ready-row .id-chip { grid-row: 1 / 3; grid-column: 3; }
+.home-ready-row:has(.id-trail:not([hidden])) .id-chip { grid-row: 1; }
+.home-ready-row .id-trail { grid-row: 2; grid-column: 2 / 4; justify-self: end; }
 .home-yesterday { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--border); color: var(--muted); font-size: var(--text-sm); }
 .home-yesterday a { display: inline-flex; align-items: center; gap: 7px; }
 .home-yesterday a .ico { width: 13px; height: 13px; }
@@ -107,24 +372,38 @@ label.first-run-feature { cursor: pointer; }
 .home-new button { margin-left: 6px; padding: 0; border: 0; color: inherit; background: none; font: inherit; text-decoration: underline; cursor: pointer; }
 .home-row.is-gone .gr-title { color: var(--faint); text-decoration: line-through; }
 
-/* The title beside its icon, as the Gardener's sheet draws it. */
-.home-sheet .reader-title { display: flex; align-items: center; gap: 11px; }
+/* A pane that is no item (decided, a housekeeping line) heads with its icon,
+   as the Gardener's sheet does. */
+.home-sheet .reader-title:has(.gardener-sheet-icon) { display: flex; align-items: center; gap: 11px; }
 
-/* The question, in the asker's words. */
-.home-ask { margin: 0 0 18px; padding: 12px 14px; border: 0; border-left: 2px solid var(--role-wait); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; background: var(--role-wait-soft); }
-.home-ask-label, .home-words h3, .home-list h3, .home-facts dt {
-  color: var(--muted); font-family: var(--font-sans); font-size: var(--text-2xs); font-weight: 600;
-  letter-spacing: var(--tracking-wide); text-transform: uppercase;
+/* The question, in the asker's words: what the pane is read for, so it is
+   the largest thing in it. */
+.home-ask { margin: 14px 0 0; padding: 2px 0 2px 18px; border: 0; border-left: 2px solid var(--role-wait-mark); }
+.home-ask-label, .home-words h3, .home-list h3 {
+  color: var(--muted); font-family: var(--font-sans); font-size: var(--text-xs); font-weight: 600;
 }
 .home-ask-label { display: block; margin-bottom: 4px; }
-.home-ask p { margin: 0; color: var(--text-primary); font-size: var(--text-md); overflow-wrap: anywhere; }
+.home-ask p { margin: 0; color: var(--ink); font-family: var(--font-serif); font-size: var(--text-xl); font-weight: 560; font-variation-settings: "SOFT" 60, "opsz" 72; letter-spacing: -0.015em; line-height: 1.25; overflow-wrap: anywhere; text-wrap: pretty; }
+.home-top .home-ask p { font-size: var(--text-2xl); line-height: 1.16; }
+.home-top .is-long .home-ask p { font-size: var(--text-xl); line-height: 1.25; }
+/* Where the card is narrow (two columns on a laptop), an ask past a line or
+   two steps down a size sooner, so the decision under it stays in reach. */
+@media (max-width: 1640px) {
+  .home-top .is-mid .home-ask p, .home-top .is-mid:not(.has-ask) .reader-title { font-size: var(--text-xl); line-height: 1.25; }
+}
+/* An ask of many lines is read, not looked at: plain text at reading size. */
+.home-top .is-longer .home-ask p { font-family: var(--font-sans); font-size: var(--text-md); font-weight: 400; font-variation-settings: normal; letter-spacing: 0; line-height: 1.5; }
+.home-ask .home-cut { font-family: var(--font-sans); font-weight: 400; letter-spacing: 0; }
 
 /* The evidence. */
 .home-note { margin: 0 0 16px; color: var(--ink-2); font-size: var(--text-base); overflow-wrap: anywhere; }
-.home-facts { display: grid; grid-template-columns: minmax(120px, max-content) minmax(0, 1fr); gap: 6px 14px; margin: 0 0 16px; }
+/* A fact is a line of two columns: what it is, quietly, and its value. The
+   labels are worded to read on into the value ("The lease ran out", "3h
+   ago"), so they are set as words, not as a form's captions. */
+.home-facts { display: grid; grid-template-columns: minmax(120px, max-content) minmax(0, 1fr); gap: 7px 20px; margin: 0 0 16px; }
 .home-facts > div { display: contents; }
-.home-facts dt { align-self: baseline; }
-.home-facts dd { margin: 0; color: var(--ink-2); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.home-facts dt { align-self: baseline; color: var(--muted); font-size: var(--text-sm); }
+.home-facts dd { margin: 0; color: var(--ink); font-size: var(--text-sm); overflow-wrap: anywhere; }
 .home-list, .home-words, .home-sheet > .kit-notice { margin: 0 0 16px; }
 .home-list .home-facts { margin: 0; }
 .home-list h3, .home-words h3 { margin: 0 0 6px; }
@@ -137,37 +416,90 @@ label.first-run-feature { cursor: pointer; }
 }
 .home-cut { display: block; margin-top: 4px; color: var(--faint); font-size: var(--text-2xs); }
 .home-ask .home-cut { display: inline; }
-.home-live { padding: 0 5px; border: 1px solid var(--border); border-radius: var(--radius-pill); color: var(--faint); font-size: var(--text-2xs); font-weight: 400; letter-spacing: 0; text-transform: none; }
 
 /* The decision, under the evidence. */
-.home-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 14px; margin-top: 20px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-2); }
-.home-actions-note { flex: 1 1 220px; color: var(--muted); font-size: var(--text-xs); }
+.home-actions { display: grid; gap: 10px; margin-top: 20px; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-2); }
+.home-actions-note { color: var(--muted); font-size: var(--text-xs); }
 .home-buttons { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: flex-end; gap: 8px; flex: 1 1 auto; min-width: 0; }
 .home-buttons form { margin: 0; }
 .home-buttons .btn .ico { width: 13px; height: 13px; }
 /* A gate's answer takes the bar's whole width: the field, then its button. */
 .home-answer { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 8px; flex: 1 1 100%; min-width: 0; }
+.home-answer > .btn { grid-row: 2; grid-column: 2; }
+/* Words the question offers as its answer: a press puts one in the field. */
+.home-picks { display: none; grid-row: 3; grid-column: 1 / -1; gap: 6px; }
+.js .home-picks { display: flex; flex-wrap: wrap; }
+.home-pick { min-height: 28px; padding: 3px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-pill); background: none; color: var(--ink-2); font: 600 var(--text-xs) var(--font-sans); cursor: pointer; }
+.home-pick:hover { border-color: var(--brand); color: var(--ink); }
+.home-pick:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
 .home-answer label { grid-column: 1 / -1; color: var(--ink-2); font-size: var(--text-xs); font-weight: 600; }
 .home-answer input[type="text"] { min-width: 0; width: 100%; }
 
-@media (pointer: coarse) { .home-rest, .first-run summary, .first-run .btn, label.first-run-feature { min-height: 44px; } }
+@media (pointer: coarse) { .home-rest, .first-run summary, .first-run .btn, label.first-run-feature, .home-peek, .home-all, .home-sec-go, .home-fold summary, .home-tend-line, .home-back { min-height: 44px; } }
 
 /* Phone width: the rail and the pane are stacked by the frame; here the
    decision's parts stack too, so nothing needs a sideways scroll. */
+/* One column where two would crowd the card. */
+@media (max-width: 1240px) {
+  .home-grid { grid-template-columns: minmax(0, 1fr); }
+}
+/* A line for an agent is its work first: the plan is a press away where the
+   column is narrow. */
+@media (max-width: 1800px) { .home-agent-plan { display: none; } .home-agent-meta { max-width: 18ch; } }
+/* Two columns: the greeting stands over the deck and today's count over the
+   day, in the columns of the grid under them, so the count heads the column
+   that tells what moved. The sentence runs under both. */
+@media (min-width: 1241px) {
+  .home-hello { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); align-items: end; gap: 0 44px; }
+  .home-hello-copy { display: contents; }
+  .home-hello h1 { grid-column: 1; }
+  .home-hello-line { grid-column: 1 / -1; grid-row: 2; }
+  .home-pace { grid-column: 2; grid-row: 1; min-width: 0; padding-bottom: 4px; }
+  .home:has(.home-calm) .home-hello { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+/* Nothing waits: the day takes the room the card leaves, two by two. */
+@media (min-width: 1241px) {
+  .home-grid:has(.home-calm) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .home-grid:has(.home-calm) .home-side { display: contents; }
+  .home-grid:has(.home-calm) .home-moved { grid-column: 2; grid-row: 1; }
+  .home-grid:has(.home-calm) .home-crew { grid-column: 1; grid-row: 2; }
+  .home-grid:has(.home-calm) .home-hand { grid-column: 2; grid-row: 2; }
+}
 @media (max-width: 720px) {
+  .home { gap: 20px; }
+  .home-hello h1 { font-size: var(--text-2xl); }
+  .home-hello-line { margin-top: 10px; }
+  .home-hello-says { font-size: var(--text-md); }
+  .home-pace { flex-basis: 100%; }
+  .home-top { min-height: 0; padding: 20px 18px 18px; }
+  .home-top .reader-title, .home-top .home-ask p { font-size: var(--text-xl); line-height: 1.25; }
+  .home-head.has-ask .reader-title { font-size: var(--text-base); }
+  .home-stack[data-more] .home-card::before { left: 10px; right: 10px; }
+  .home-stack[data-more] .home-card::after { left: 22px; right: 22px; }
+  .home-peek { grid-template-columns: 24px minmax(0, 1fr); }
+  .home-peek-why { grid-column: 2; }
+  .home-calm { padding: 26px 22px; }
+  .home-tend, .home > .home-health { grid-template-columns: minmax(0, 1fr); }
+  .home-agent { grid-template-columns: 7px minmax(0, 1fr) auto; }
+  .home-agent-meta { grid-column: 2; grid-row: 2; max-width: none; }
+  .home-all-go { padding-left: 8px; }
   .first-run { padding: 14px 14px 10px; }
   .first-run-levels { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .first-run-line .first-run-choice > summary { display: grid; grid-template-columns: 14px minmax(0, 1fr); padding: 5px 0; }
   .first-run-more { grid-column: 2; }
   .home-brief-head { flex-wrap: wrap; }
   .home-brief-copy { flex-basis: 100%; }
-  .home-ready-row { grid-template-columns: minmax(0, 1fr); }
-  .home-ready-row .work-id { grid-row: 3; grid-column: 1; justify-content: flex-start; max-width: 100%; }
   .home-facts { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .home-facts dd { margin-bottom: 8px; }
   .home-answer { grid-template-columns: minmax(0, 1fr); }
+  .home-answer > .btn, .home-picks { grid-row: auto; grid-column: auto; }
+  .home-pick { min-height: 44px; padding-inline: 18px; }
   .home-buttons { justify-content: stretch; }
   .home-buttons form, .home-buttons .btn { flex: 1 1 100%; }
   .home-buttons form .btn { width: 100%; }
+  .home-top .confirm-note { left: 0; width: auto; max-width: none; text-align: center; }
+  .home-actions-foot { flex-wrap: wrap; }
+  .home-later { flex: 1 1 100%; justify-content: center; margin-left: 0; border-color: var(--border-strong); }
+  .home-top .home-actions-note { flex-basis: 100%; text-align: left; white-space: normal; }
 }
 }

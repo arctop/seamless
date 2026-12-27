@@ -107,9 +107,9 @@ type projectWorkspaceData struct {
 	// CameFrom is the came-from filter (camefrom.go): nil -- no filter, no
 	// stamps on the rows -- for a project none of whose items carries a stamp.
 	CameFrom *cameFromView
-	// Work is the Work board's frame on the Plans & tasks tab
-	// (plans_work.go), its scope this project.
-	Work *workFrame `json:"-"`
+	// Waits is what waits on the owner in the project, above the plans of
+	// the Plans & tasks tab (project_tabs.go's projectWaits).
+	Waits projectWaitsVM `json:"-"`
 	// Summary is the head's one line: what the project's row on Projects
 	// says of its work and of what needs the owner (projectRowVM's Work and
 	// Needs).
@@ -284,7 +284,11 @@ func (s *Service) projectWorkspace(w http.ResponseWriter, r *http.Request, p cor
 	// Header, metric bar and tab pills: strict per-slug health from the same
 	// batched query the board uses, so a single row equals the board row
 	// exactly, and no tab's own rows are read to count them.
-	board, err := store.ProjectsWithCounts(ctx, s.db(ctx), win, now, s.cfg.SessionIdleTTL)
+	r = s.navAhead(r)
+	ctx = r.Context()
+	workRead := soonErr(func() (map[string]projectWorkFacts, error) { return s.projectWork(ctx, lockedProjects(ctx), now) })
+	reach := tab == "overview" // the one tab that says its reach
+	board, err := s.projectsBoard(ctx, win, now, reach)
 	if err != nil {
 		s.serverError(w, r, err)
 		return
@@ -296,13 +300,13 @@ func (s *Service) projectWorkspace(w http.ResponseWriter, r *http.Request, p cor
 			break
 		}
 	}
-	if info, ok := s.projectStages(ctx, board, now)[slug]; ok {
+	if info, ok := s.projectStages(ctx, board, win, now, reach)[slug]; ok {
 		data.Stage = stageGlyph(info, now)
 	}
 	data.Live = row.LiveSessions
 	// The head's one-line summary is the project's row on Projects: the
 	// same facts through the same words (projectWorkFacts.apply).
-	work, err := s.projectWork(ctx, lockedProjects(ctx), now)
+	work, err := workRead()
 	if err != nil {
 		s.serverError(w, r, err)
 		return
@@ -385,11 +389,7 @@ func (s *Service) fillProjectTab(r *http.Request, data *projectWorkspaceData, ta
 			// from blocked. The plans are not shown, so not read.
 			return s.readRowBlockers(ctx, data.CameFrom.Tasks)
 		}
-		// The Work board's frame, its scope fixed to this project: the
-		// lenses lead to the board with the project chosen, and what waits
-		// on the owner here comes first (plans_work.go).
-		data.Work = s.workFrameFor(r, "", planProjectParam(slug), slug, "/console/projects/"+slug+"?tab=tasks")
-		data.Work.Tab = true
+		data.Waits = s.projectWaits(r, slug)
 		return s.fillTasksTab(ctx, data, slug, now)
 	case "overview":
 		return s.fillOverviewTab(r, data, win, now, pending)

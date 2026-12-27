@@ -142,7 +142,14 @@ func TestBoardPage_ListsAndFilters(t *testing.T) {
 	require.Contains(t, html, `<form class="board-filters bd-filters" method="get" action="/console/board" data-seam-query data-seam-auto-submit>`)
 	require.Contains(t, html, `<input type="radio" name="type" value="control" checked><span>Controls</span>`)
 	require.Contains(t, html, `<input type="radio" name="type" value=""><span>Everything</span>`)
-	require.Contains(t, html, `<option value="_example_agent">account _example_agent (2)</option>`)
+	// Sender and account are the kit's menus of links: each keeps the type
+	// the page is under, and the form carries the chosen ones as hidden fields.
+	require.Contains(t, html, `<a class="" href="/console/board?account=_example_agent&amp;type=control">account _example_agent<small>2</small></a>`)
+	require.NotContains(t, html, `<select`, "no native select on the Board")
+	picked := lkGet(t, mux, "/console/board?type=control&account=_example_agent")
+	require.Contains(t, picked, `<input type="hidden" name="account" value="_example_agent">`)
+	require.Contains(t, picked, `<a class="on" href="/console/board?account=_example_agent&amp;type=control" aria-current="true">account _example_agent<small>2</small></a>`)
+	require.Contains(t, picked, `<a class="" href="/console/board?type=control">Any account</a>`)
 	require.Contains(t, html, `id="board-`+f.control.ID+`"`, "id-keyed rows for the morph")
 	require.NotContains(t, html, `id="board-`+f.direct.ID+`"`)
 	require.Regexp(t, `href="/console/board" data-seam-query>(<svg[^>]*>.*?</svg>)?Clear</a>`, html)

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"regexp"
+	"strings"
 	"testing"
 	"time"
 
@@ -238,8 +239,16 @@ func TestInteractions_HTMLShellRenders(t *testing.T) {
 	body := cspInlined(t, rr.Body.String())
 	require.Contains(t, body, `id="ix-feed"`)
 	require.Contains(t, body, "Interactions")
-	require.Contains(t, body, `id="ix-history-window"`)
-	require.Contains(t, body, `id="ix-history-load"`)
+	// Earlier events are one menu that says what it does, a window an entry:
+	// nothing on the page names a window before the owner loads one.
+	require.Contains(t, body, `<details class="menu ix-menu" id="ix-history-menu">`)
+	require.Regexp(t, `<summary class="menu-btn" title="Adds the events of a window of time under the ones shown\. Nothing shown is removed\.">.*Load earlier`, body)
+	require.Contains(t, body, `<button type="button" data-ix-window="300">The last 5 minutes</button>`)
+	require.Contains(t, body, `<button type="button" data-ix-window="86400">The last 24 hours</button>`)
+	require.Contains(t, body, `<details class="menu ix-menu ix-session-filter" id="ix-tabs-menu">`)
+	require.NotContains(t, body, "<select", "the kit's menus, and no native select")
+	require.NotContains(t, body, ">Add<", "a button says what it adds")
+	require.NotRegexp(t, `History:?\s*<`, body, "no window is named over rows it does not describe")
 	require.Contains(t, body, `id="ix-history-feedback" hidden`)
 	require.Contains(t, body, `id="ix-empty-load"`)
 	require.Contains(t, body, `class="ix-more" hidden`)
@@ -262,8 +271,8 @@ func TestInteractionsClient_SparseRowsHaveNoFalseDisclosure(t *testing.T) {
 
 	require.Contains(t, js, "var expandable = !!(d.request || d.response)")
 	require.Contains(t, js, "expandable ? 'details' : 'article'")
-	require.Contains(t, js, "row.appendChild(staticMeta(d))")
-	require.Contains(t, js, "Event details \\u2192")
+	require.Contains(t, js, "sum.insertBefore(staticMeta(d), pill || null)")
+	require.Contains(t, js, "'Details \\u2192'")
 	require.Contains(t, js, "function setAgentPill(row, harness, model)")
 	require.Contains(t, css, ".ix-static-meta")
 	require.Contains(t, css, ".ix-row > summary::after", "expandable rows expose a disclosure cue that static cards omit")
@@ -351,4 +360,15 @@ func TestInteractions_PageOpensWithTheNewestFive(t *testing.T) {
 	require.Contains(t, body, "var preload = document.getElementById('ix-preload');")
 	require.Contains(t, body, "seed.forEach(insert);", "inserted like history, so the divider places them")
 	require.NotContains(t, getPeek(t, mux, "/console/interactions?format=json").Body.String(), "ix-preload")
+}
+
+// A tool call's row names the tool in its label, so its summary says what the
+// call was about, and nothing where no argument says it.
+func TestToolSubject(t *testing.T) {
+	require.Equal(t, "replay-window-lease", toolSubject(map[string]any{"name": "replay-window-lease", "project": "homelab"}))
+	require.Equal(t, "the first line then the second", toolSubject(map[string]any{"query": "the first line\nthen  the second"}))
+	require.Equal(t, "homelab", toolSubject(map[string]any{"project": "homelab", "limit": 5.0, "title": " "}))
+	require.Empty(t, toolSubject(map[string]any{"limit": 5.0}))
+	require.Empty(t, toolSubject(nil))
+	require.LessOrEqual(t, len([]rune(toolSubject(map[string]any{"title": strings.Repeat("word ", 90)}))), toolSubjectRunes)
 }

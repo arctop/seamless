@@ -3,7 +3,6 @@ package console
 import (
 	"context"
 	"net/http"
-	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -15,10 +14,9 @@ import (
 )
 
 // TestSessionDetail_InteractionsSurface verifies the session timeline renders as
-// the shared IX feed: server-rendered .ix-row rows with copyable request/response
-// sections (pre.ix-raw[data-ix-title], upgraded client-side by IX.enhance), the
-// kind-filter segments, and an embedded session-scoped volume histogram -- so it
-// matches the live Interactions feed and the project-detail interactions tab.
+// the shared IX feed: server-rendered .ix-row rows, the kind-filter segments and
+// the wall-clock strip, fetched by the page when the fold opens; a row's request
+// and answer are its event's, fetched when the row opens.
 func TestSessionDetail_InteractionsSurface(t *testing.T) {
 	db, mux := newConsole(t)
 	ctx := context.Background()
@@ -58,18 +56,27 @@ func TestSessionDetail_InteractionsSurface(t *testing.T) {
 	require.Len(t, d.Timeline, 3, "the full timeline still carries every event kind")
 	require.Equal(t, 1, d.Reads, "the excluded memory.read is still counted")
 
-	// HTML detail renders the shared IX surface.
-	req := httptest.NewRequest(http.MethodGet, "/console/sessions/"+id, nil)
-	req.Header.Set("Authorization", "Bearer "+testKey)
-	rr := do(mux, req)
+	// The page folds the timeline and carries none of it: a long session has
+	// hundreds of rows. ?part=timeline is what the fold fetches when it opens.
+	page := getPeek(t, mux, "/console/sessions/"+id)
+	require.Equal(t, http.StatusOK, page.Code)
+	require.Contains(t, page.Body.String(), `data-timeline="/console/sessions/`+id+`?part=timeline"`)
+	require.NotContains(t, page.Body.String(), "ix-row")
+	bad := getPeek(t, mux, "/console/sessions/"+id+"?part=rows")
+	require.Equal(t, http.StatusBadRequest, bad.Code)
+
+	rr := getPeek(t, mux, "/console/sessions/"+id+"?part=timeline")
 	require.Equal(t, http.StatusOK, rr.Code)
 	body := rr.Body.String()
+	require.NotContains(t, body, "<html", "a fragment, not a page")
 	require.Contains(t, body, `id="ix-sfeed"`, "renders the shared IX feed container")
 	require.Contains(t, body, `id="ix-skinds"`, "renders the kind-filter segments")
 	require.Contains(t, body, `class="ptl-track"`, "renders the proportional wall-clock strip")
 	require.NotContains(t, body, `class="ix-volume`, "the uniform-slice histogram is gone")
-	require.Contains(t, body, `data-ix-title="Request"`, "tool args/prompt become a copyable IX section")
 	require.Contains(t, body, "memory_write", "the tool label shows on its row")
+	require.Contains(t, body, `<span class="ix-sum">watcher-race</span>`, "the row says what the call was about")
+	require.NotContains(t, body, "why does the watcher race", "a row's own words come from its event when it opens")
+	require.Contains(t, body, `data-event="/console/events/`+d.Interactions[0].ID+`?peek=1"`)
 	require.Contains(t, body, `data-id="`, "rendered rows expose their event id to bucket navigation")
 	require.Contains(t, body, `data-ts="`, "rendered rows expose precise timestamps for bucket matching")
 	require.Contains(t, body, `data-ptl-anchor="`, "a block carries the trace row it jumps to")

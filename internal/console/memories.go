@@ -64,6 +64,10 @@ type memoryRow struct {
 	AbsPath      string       `json:"absPath"`
 	EditURL      template.URL `json:"-"` // vscode://file link; template.URL so it survives sanitization
 	hash         string       // the index's content hash (rowPick)
+	// What the Library's shelves read (library_rail.go): whether it is going
+	// stale (skyCuts.stale), and when it was last updated, read or reached.
+	quiet bool
+	seen  time.Time
 }
 
 // ScopeLabel names the row's scope as the list's project chip does.
@@ -125,11 +129,14 @@ type memoriesData struct {
 	libView    `json:"-"`
 	// listed are the rows of the list's own status, before any page is cut;
 	// everything and tagCounts are what the Library's tag chips over both
-	// halves count (allTagChips). inherited are the global memories a
-	// project's tab lists after its own.
+	// halves count (allTagChips): the list's matches with the tag left open.
+	// held is every active memory the text, the project, the star and the
+	// tag leave, whatever its kind: what the rail's Memories counts.
+	// inherited are the global memories a project's tab lists after its own.
 	listed     []memoryRow
 	inherited  []memoryRow
 	everything int
+	held       int
 	tagCounts  map[string]int
 }
 
@@ -146,6 +153,9 @@ type memoryView struct {
 	Stale bool
 	// Tag keeps only the memories with that tag (?tag=).
 	Tag string
+	// page says the read is for a page, which names no producing client: the
+	// source sessions are left unread. Never in a URL.
+	page bool
 }
 
 // size is how many rows the list across every project draws.
@@ -398,7 +408,7 @@ func buildMemoryList(rows []memoryRow, lq libQuery, v memoryView, now time.Time)
 				continue
 			}
 			sortMemoryRows(group, lq.Sort)
-			l.Groups = append(l.Groups, memoryListGroup{Key: kind, Label: memoryNoun(kind, 2), Kind: kind,
+			l.Groups = append(l.Groups, memoryListGroup{Key: kind, Label: whySentence(memoryNoun(kind, 2)), Kind: kind,
 				Gloss: kindGloss(kind), Note: strconv.Itoa(len(group)), Rows: group})
 			l.Shown += len(group)
 		}
@@ -500,10 +510,13 @@ func (s *Service) memoriesPageAt(ctx context.Context, lq libQuery, v memoryView,
 	// inactive rows collected separately. Every filter applies to both sets.
 	// The controls count the list's own status: what choosing them would
 	// show here.
-	resolve := s.memorySources(ctx, mems)
+	var resolve func(string) core.Session
+	if !v.page {
+		resolve = s.memorySources(ctx, mems)
+	}
 	active := map[string]map[string][]memoryRow{}
 	var flat, inactive, inherited []memoryRow
-	total, retired, favs, nevers, everything := 0, 0, 0, 0, 0
+	total, retired, favs, nevers, everything, held := 0, 0, 0, 0, 0, 0
 	kindCounts, projectCounts, tagCounts := map[string]int{}, map[string]int{}, map[string]int{}
 	// The going-stale filter is the sky's predicate, on the stats this loop
 	// already holds. It narrows every count as the text filter does, so it
@@ -518,19 +531,24 @@ func (s *Service) memoriesPageAt(ctx context.Context, lq libQuery, v memoryView,
 			continue
 		}
 		worded := memoryMatches(m, filter, names[m.Project])
-		if tagged := worded && lq.inScope(m.Project) && (!lq.Fav || m.Favorite); tagged && m.Active() != v.Inactive {
+		quiet := cuts.stale(m.Updated, st.LastInjectedAt, st.LastReadAt)
+		kind := lq.Kind == "" || string(m.Kind) == lq.Kind
+		scope := lq.inScope(m.Project)
+		fav := !lq.Fav || m.Favorite
+		never := lq.Surfaced == "" || st.InjectCount == 0
+		// The tags count what choosing one would show: every other filter
+		// applied, the tag left open.
+		if worded && scope && fav && kind && never && (!v.Stale || quiet) && m.Active() != v.Inactive {
 			everything++
 			for _, t := range slices.Compact(slices.Sorted(slices.Values(splitNoteTags(m.Project, m.Tags).Tags))) {
 				tagCounts[t]++
 			}
 		}
 		worded = worded && (v.Tag == "" || slices.Contains(m.Tags, v.Tag))
-		quiet := cuts.stale(m.Updated, st.LastInjectedAt, st.LastReadAt)
+		if worded && scope && fav && m.Active() {
+			held++
+		}
 		text := worded && (!v.Stale || quiet)
-		kind := lq.Kind == "" || string(m.Kind) == lq.Kind
-		scope := lq.inScope(m.Project)
-		fav := !lq.Fav || m.Favorite
-		never := lq.Surfaced == "" || st.InjectCount == 0
 		if m.Active() {
 			total++
 		} else {
@@ -559,7 +577,10 @@ func (s *Service) memoriesPageAt(ctx context.Context, lq libQuery, v memoryView,
 			continue
 		}
 		row := toMemoryRow(m, st, nameByID, s.cfg.DataDir)
-		row.Harness = harnessOfSource(resolve, m.SourceSession)
+		if resolve != nil {
+			row.Harness = harnessOfSource(resolve, m.SourceSession)
+		}
+		row.quiet, row.seen = quiet, lastOf(m.Updated, st.LastInjectedAt, st.LastReadAt)
 		if !m.Active() {
 			inactive = append(inactive, row)
 			continue
@@ -590,7 +611,7 @@ func (s *Service) memoriesPageAt(ctx context.Context, lq libQuery, v memoryView,
 	if v.Inactive {
 		listed = slices.Clone(inactive)
 	}
-	data.listed, data.inherited, data.everything, data.tagCounts = listed, inherited, everything, tagCounts
+	data.listed, data.inherited, data.everything, data.held, data.tagCounts = listed, inherited, everything, held, tagCounts
 	data.List = buildMemoryList(listed, lq, v, now)
 
 	// The controls: the library's, each keeping the list's status, and the
@@ -660,7 +681,7 @@ func memoryKindChips(lq libQuery, v memoryView, counts map[string]int) []libLink
 		o := lq
 		o.Kind = kind
 		chips = append(chips, libLink{Label: kind, Href: memoryListHref(o, keep), Title: kindGloss(kind),
-			Count: counts[kind], On: kind == lq.Kind, Value: kind})
+			Count: counts[kind], On: kind == lq.Kind, Value: kind, Dot: kind})
 	}
 	return chips
 }
@@ -712,6 +733,17 @@ func toMemoryRow(m core.Memory, stat store.RetrievalStat, nameByID map[string]st
 		LastInjected: stat.LastInjectedAt,
 		AbsPath:      abs, EditURL: edit, hash: m.ContentHash,
 	}
+}
+
+// lastOf is the latest of when a memory was updated, reached and read.
+func lastOf(updated time.Time, reached, read *time.Time) time.Time {
+	out := updated
+	for _, at := range []*time.Time{reached, read} {
+		if at != nil && at.After(out) {
+			out = *at
+		}
+	}
+	return out
 }
 
 // absAndEditURL resolves a data-dir-relative file path to its absolute path and a
@@ -794,29 +826,38 @@ func sortMemoryRows(rows []memoryRow, sortKey string) {
 }
 
 // memoryReader is one memory as its page and the reading panel draw it: its
-// detail, the sessions it surfaced to, and the page state its star, its
-// archive and its supersession links carry back.
+// detail, and the page state its star, its archive and its supersession links
+// carry back.
 type memoryReader struct {
 	memoryDetail
-	SurfacedTo *surfacedTo
 	// QS is the library state (?q=&sort=&...) its links carry.
 	QS string
 }
 
-// A memory's page names the latest sessions a memory surfaced to, and lists more
-// on request, up to surfacedToListed; past that it says how many are older.
-const (
-	surfacedToLatest = 5
-	surfacedToListed = 50
-)
+// surfacedToListed is how many sessions a memory's page lists of those it
+// surfaced to; past that it says how many are older.
+const surfacedToListed = 50
 
-// surfacedTo is the sessions a memory surfaced to, most recent first:
-// Latest inline, More behind "all N", Earlier the ones past the list.
+// surfacedTo is the sessions a memory surfaced to, most recent first, with
+// how many are past the list. Reading them goes through every injection on
+// record, so the page carries a fold and asks for them when it opens
+// (memorySessionsPart).
 type surfacedTo struct {
-	Latest  []surfacedSession
-	More    []surfacedSession
-	Total   int
+	Listed  []surfacedSession
 	Earlier int
+}
+
+// memorySessionsPart is the part of a memory's page (?part=sessions) that its
+// fold fetches: the sessions the memory surfaced to.
+const memorySessionsPart = "sessions"
+
+// SessionsHref is where the memory's fold fetches its sessions, "" while it
+// has reached none.
+func (m *memoryReader) SessionsHref() string {
+	if m.Injects == 0 && m.LastInjected == nil {
+		return ""
+	}
+	return memoriesListPath + "/" + m.ID + "?part=" + memorySessionsPart
 }
 
 // surfacedSession is one session a memory surfaced to. ID "" is an injection
@@ -840,26 +881,21 @@ func (s *Service) surfacedToOf(ctx context.Context, id string) *surfacedTo {
 	if len(rows) == 0 {
 		return nil
 	}
-	out := &surfacedTo{Total: len(rows)}
+	out := &surfacedTo{}
 	if len(rows) == surfacedToListed {
 		if n, err := store.CountInjectedSessions(ctx, s.db(ctx), id); err != nil {
 			s.logger.Warn("console: memory surfaced count", "id", id, "error", err)
 		} else {
-			out.Total = n
+			out.Earlier = n - len(rows)
 		}
 	}
-	for i, x := range rows {
+	for _, x := range rows {
 		ss := surfacedSession{ID: x.SessionID, Name: x.Name, Times: x.Times, Last: x.Last}
 		if ss.Name == "" && ss.ID != "" {
 			ss.Name = shortID(ss.ID)
 		}
-		if i < surfacedToLatest {
-			out.Latest = append(out.Latest, ss)
-		} else {
-			out.More = append(out.More, ss)
-		}
+		out.Listed = append(out.Listed, ss)
 	}
-	out.Earlier = out.Total - len(rows)
 	return out
 }
 

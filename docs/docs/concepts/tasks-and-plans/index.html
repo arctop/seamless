@@ -315,8 +315,8 @@ the agent's lease to lapse. The call may carry <code>gate_note</code> and nothin
 the claim, the lease and the status stay as they were, and the holder is told
 once, at its next tool call, prompt or session start, that the gate was
 cleared and to read the task (never the note itself). Clearing its own gate
-tells it nothing. The console's <strong>Mark as handled</strong> passes the claim the same
-way. So an agent whose held step needs a person gates the step and keeps its
+tells it nothing. The console's <strong>Send answer</strong> and <strong>Mark as handled</strong> pass the
+claim the same way. So an agent whose held step needs a person gates the step and keeps its
 claim, rather than releasing it and leaving the question in the body; the
 <code>tasks_update</code> that opens the gate answers with the wait to run
 (<code>next</code>):

@@ -393,7 +393,7 @@ func TestWords_TermDrawsTheKitsHint(t *testing.T) {
 	require.Contains(t, page, template.HTMLEscapeString(means))
 	peek := getPeek(t, mux, "/console/memories/"+m.ID+"?peek=1").Body.String()
 	require.Contains(t, peek, `>reached agents</button>`)
-	projects := getHTMLBody(t, mux, "/console/projects")
+	projects := getHTMLBody(t, mux, "/console/projects?sort=coverage")
 	require.Contains(t, projects, `>Reach</button>`)
 	require.Contains(t, projects, "</span> = active memories that reached an agent")
 }

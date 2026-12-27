@@ -406,9 +406,11 @@ func TestHelpLevels_NoUnlabeledLinkIntoAHiddenScreen(t *testing.T) {
 			for _, m := range link.FindAllStringSubmatch(body, -1) {
 				href := html.UnescapeString(m[2])
 				walked++
-				if it := item.FindStringSubmatch(href); it != nil && kinds[it[1]] < 6 && !slices.Contains(pages, href) {
+				// A fragment is the browser's: the page is fetched without it.
+				target, _, _ := strings.Cut(href, "#")
+				if it := item.FindStringSubmatch(target); it != nil && kinds[it[1]] < 6 && !slices.Contains(pages, target) {
 					kinds[it[1]]++
-					pages = append(pages, href)
+					pages = append(pages, target)
 				}
 				above := aboveLevel(href, lvl)
 				if words := m[4] + m[1] + m[3]; above != "" && !strings.Contains(words, above) {

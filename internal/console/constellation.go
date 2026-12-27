@@ -54,7 +54,8 @@ const (
 	skyAreaStep = 0.02               // ring boundaries snap to this share of the field's area
 	skyShares   = 150                // wedges share the circle in about this many units of memories
 	skyLoad     = 0.78               // target occupancy of a cell's slot lattice
-	skyHaloAt   = 0.75               // utility from which a star wears a halo
+	skyHaloAt   = 0.75               // utility from which a star may wear a halo
+	skyHaloMost = 48                 // how many stars wear one at most: the most pulled
 	skyGlyph    = 7.0                // advance of one rim-label glyph (10-unit mono, tracked), in viewBox units
 	skyDigit    = 5.6                // advance of one count digit
 	skyLabelIn  = skyRim + 10        // rim-label baseline on the top half
@@ -163,8 +164,6 @@ type skyStar struct {
 type skyScope struct {
 	slug   string
 	n      int
-	bands  [skyBands]int
-	stale  int
 	a0, a1 float64 // wedge span, radians clockwise from 12 o'clock
 	stars  []*skyStar
 }
@@ -215,20 +214,14 @@ type skyBandRow struct {
 	W     string
 }
 
-// skyScopeRow is one scope in the readout: its size, how much of it is going
-// stale, and its ring mix as a stacked bar (Segs are percent widths by band).
+// skyScopeRow is one scope in the readout: its name and its size. The row is
+// a filter: what the scope holds in each ring is the chart's to show, once
+// the row is pressed.
 type skyScopeRow struct {
-	Slug  string
-	Name  string
-	N     int
-	Stale int
-	Segs  []skySeg
-	Href  string
-}
-
-type skySeg struct {
-	Band int
-	W    string
+	Slug string
+	Name string
+	N    int
+	Href string
 }
 
 // Waiting reports the frame: the head, the search and the readout, with the
@@ -309,12 +302,10 @@ func skyFrame(mems []core.Memory, stats map[string]store.RetrievalStat, now time
 		}
 		sc.stars = append(sc.stars, s)
 		sc.n++
-		sc.bands[s.Band]++
 		bandN[s.Band]++
 		kinds[s.Kind]++
 		total++
 		if s.Stale {
-			sc.stale++
 			stale++
 		}
 	}
@@ -350,14 +341,9 @@ func skyFrame(mems []core.Memory, stats map[string]store.RetrievalStat, now time
 		})
 	}
 	for _, sc := range scopes {
-		row := skyScopeRow{Slug: sc.slug, Name: sc.name(), N: sc.n, Stale: sc.stale}
+		row := skyScopeRow{Slug: sc.slug, Name: sc.name(), N: sc.n}
 		if sc.slug != "" {
 			row.Href = "/console/projects/" + sc.slug + "?tab=memories"
-		}
-		for b, n := range sc.bands {
-			if n > 0 {
-				row.Segs = append(row.Segs, skySeg{Band: b, W: pct(float64(n) / float64(sc.n))})
-			}
 		}
 		d.Scopes = append(d.Scopes, row)
 	}
@@ -562,8 +548,8 @@ func renderSky(scopes []*skyScope, radii [skyBands + 1]float64, bandN [skyBands]
 
 	// The core: what reached an agent in the last day.
 	coreG := fmt.Sprintf(`<g class="sky-core" id="sky-core" data-sky-core><circle class="sky-core-glow" cx="%g" cy="%g" r="%g"/><circle class="sky-core-ring" cx="%g" cy="%g" r="%g"/>`+
-		`<text class="sky-core-n" x="%g" y="%g">%d</text><text class="sky-core-l" x="%g" y="%g">last 24h</text></g>`,
-		skyC, skyC, skyCore*1.9, skyC, skyC, skyCore-6, skyC, skyC+3, bandN[bandDay], skyC, skyC+16)
+		`<text class="sky-core-n" x="%g" y="%g">%s</text><text class="sky-core-l" x="%g" y="%g">last 24h</text></g>`,
+		skyC, skyC, skyCore*1.9, skyC, skyC, skyCore-6, skyC, skyC+3, groupDigits(bandN[bandDay]), skyC, skyC+16)
 
 	c.frame = []skyPiece{
 		newSkyPiece("defs", "sky-defs", defs.String()),
@@ -579,29 +565,51 @@ func renderSky(scopes []*skyScope, radii [skyBands + 1]float64, bandN [skyBands]
 	for _, sc := range scopes {
 		stars = append(stars, sc.stars...)
 	}
+	haloed := skyHaloed(stars)
 	slices.SortFunc(stars, func(a, c *skyStar) int { return cmp.Compare(a.ID, c.ID) })
 	c.stars = make([]skyPiece, 0, len(stars))
 	var star strings.Builder
 	for _, s := range stars {
 		star.Reset()
-		writeStar(&star, s)
+		writeStar(&star, s, haloed[s.ID])
 		c.stars = append(c.stars, newSkyPiece("g", "s-"+s.ID, star.String()))
 	}
 	return c
 }
 
+// skyHaloed names the stars that wear a halo: the most pulled, from
+// skyHaloAt up and skyHaloMost at most. A halo on every star of a busy sky
+// said nothing and hid the dots under it; on a few it points at them. Stars
+// equally pulled are taken in the lattice's own order (skyHash), which is
+// stable and spreads them over the sky, not by age.
+func skyHaloed(stars []*skyStar) map[string]bool {
+	var pulled []*skyStar
+	for _, s := range stars {
+		if s.Utility >= skyHaloAt {
+			pulled = append(pulled, s)
+		}
+	}
+	slices.SortFunc(pulled, func(a, c *skyStar) int {
+		return cmp.Or(cmp.Compare(c.Utility, a.Utility), cmp.Compare(skyHash(a.ID), skyHash(c.ID)), cmp.Compare(a.ID, c.ID))
+	})
+	out := make(map[string]bool, min(len(pulled), skyHaloMost))
+	for _, s := range pulled[:min(len(pulled), skyHaloMost)] {
+		out[s.ID] = true
+	}
+	return out
+}
+
 // writeStar emits one star: a group carrying the position and the facts the
 // page script reads (tooltip, search, filters), around the dot and its marks.
-// Position rides a CSS transform so a moved star glides.
-func writeStar(b *strings.Builder, s *skyStar) {
+// Position rides a CSS transform so a moved star glides, and the script reads
+// it from there. A fact that is zero or empty is left out: the chart is most
+// of the page's bytes, and a thousand stars repeat every attribute.
+func writeStar(b *strings.Builder, s *skyStar, halo bool) {
 	u := math.Max(0, math.Min(s.Utility, 1))
 	r := 1.5 + 2.9*math.Sqrt(u)
 	cls := "st"
-	if u >= skyHaloAt {
+	if halo {
 		cls += " hi"
-	}
-	if s.Band == bandDay {
-		cls += " warm"
 	}
 	if s.Fav {
 		cls += " fav"
@@ -609,13 +617,9 @@ func writeStar(b *strings.Builder, s *skyStar) {
 	if s.New {
 		cls += " new"
 	}
-	x, y := f1(s.x), f1(s.y)
-	fmt.Fprintf(b, `<g id="s-%s" class="%s" style="transform:translate(%spx,%spx)`, template.HTMLEscapeString(s.ID), cls, x, y)
-	if s.Band == bandDay {
-		fmt.Fprintf(b, `;--d:-%.1fs`, float64(skyHash(s.ID+"t")%40)/10)
-	}
-	fmt.Fprintf(b, `" data-x="%s" data-y="%s" data-k="%s" data-b="%d" data-p="%s" data-n="%s"`,
-		x, y, template.HTMLEscapeString(s.Kind), s.Band, template.HTMLEscapeString(s.Project), template.HTMLEscapeString(s.Name))
+	fmt.Fprintf(b, `<g id="s-%s" class="%s" style="transform:translate(%spx,%spx)" data-k="%s" data-b="%d" data-p="%s" data-n="%s"`,
+		template.HTMLEscapeString(s.ID), cls, f1(s.x), f1(s.y),
+		template.HTMLEscapeString(s.Kind), s.Band, template.HTMLEscapeString(s.Project), template.HTMLEscapeString(s.Name))
 	if s.Desc != "" {
 		fmt.Fprintf(b, ` data-d="%s"`, template.HTMLEscapeString(s.Desc))
 	}
@@ -638,8 +642,9 @@ func writeStar(b *strings.Builder, s *skyStar) {
 		b.WriteString(` data-s="1"`)
 	}
 	b.WriteString(`>`)
-	if u >= skyHaloAt {
-		fmt.Fprintf(b, `<circle class="halo" r="%s" style="fill:url(#sky-h-%s)"/>`, f1(r*3.6), template.HTMLEscapeString(skyKindKey(s.Kind)))
+	if halo {
+		// Its gradient is its kind's, which the stylesheet names.
+		fmt.Fprintf(b, `<circle class="halo" r="%s"/>`, f1(r*3.6))
 	}
 	fmt.Fprintf(b, `<circle class="dot" r="%.2f"/>`, r)
 	if s.Fav {
@@ -748,16 +753,7 @@ func skyKinds(counts map[string]int) []kindCount {
 	return out
 }
 
-// skyKindKey names a kind's halo gradient; an unknown kind borrows the
-// refuted grey rather than referencing a gradient that does not exist.
-func skyKindKey(kind string) string {
-	if slices.Contains(core.MemoryKinds, core.MemoryKind(kind)) {
-		return kind
-	}
-	return string(core.KindRefuted)
-}
-
-// skyHash is a stable 32-bit hash for slot and twinkle placement.
+// skyHash is a stable 32-bit hash for slot placement.
 func skyHash(key string) uint32 {
 	h := fnv.New32a()
 	h.Write([]byte(key)) //nolint:errcheck // hash.Hash.Write never returns an error (documented contract)

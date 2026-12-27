@@ -260,7 +260,7 @@ func TestMishapsPage_RendersChipsRowsAndMemories(t *testing.T) {
 	list := msSection(t, body, `<ol class="ms-list">`, "</ol>")
 	require.Equal(t, 6, strings.Count(list, `<li class="ms-row`))
 	trap := msSection(t, list, `<li class="ms-row" id="`+f.trap+`">`, "</li>")
-	require.Contains(t, trap, `<span class="ms-impact is-none" title="Not rated yet">not rated</span>`)
+	require.Contains(t, trap, `<span class="ms-impact is-none" title="Not rated yet"><span class="sr-only">not rated</span></span>`, "a report nobody rated leaves its cell blank, and still says so to a screen reader")
 	require.Contains(t, trap, `<span class="ms-type" title="Low hazard. `+template.HTMLEscapeString(core.MishapShellTrap.Meaning())+
 		`"><i class="chart-swatch sev-1" aria-hidden="true"></i>shell-trap</span>`)
 	require.Contains(t, trap, `<span class="ms-text">a bare == in zsh died</span>`)
@@ -269,7 +269,7 @@ func TestMishapsPage_RendersChipsRowsAndMemories(t *testing.T) {
 	require.Contains(t, trap, `<a href="/console/events/`+f.trap+`" data-peek>`)
 	require.Contains(t, trap, `<a href="/console/mishaps?project=demo&amp;tab=reports" data-seam-query title="Only this scope's reports">`)
 	plain := msSection(t, list, `<li class="ms-row" id="`+f.plain+`">`, "</li>")
-	require.Contains(t, plain, `<span class="ms-type" title="`+mishapUntypedMeaning+`">untyped</span>`)
+	require.Contains(t, plain, `<span class="ms-type" title="`+mishapUntypedMeaning+`"><span class="sr-only">untyped</span></span>`)
 	require.Contains(t, plain, `<span class="ms-text">pkill matched the live daemon</span>`)
 	linked := msSection(t, list, `<li class="ms-row" id="`+f.linked+`">`, "</li>")
 	require.Contains(t, linked, `<a href="/console/memories/`+f.memID+`" data-peek title="A memory this report named">zsh-equals-expansion</a>`)
@@ -305,6 +305,43 @@ func TestMishapsPage_RendersChipsRowsAndMemories(t *testing.T) {
 // Home's mishap line counts every report not yet reviewed, at its true
 // count, names the latest report's type, and opens the Mishaps screen, where
 // Mark reviewed clears it.
+// The head says how many were reported, once: the Reports tab wears no count
+// of its own, the review line does not repeat the total while nothing was
+// marked, the measure's note counts the rated alone, and the list's heading
+// counts only what a filter selects. A memory behind the toggle is one line,
+// without the icon and the tooltips the first rows carry.
+func TestMishapsPage_TheTotalIsSaidOnce(t *testing.T) {
+	db, mux := newConsole(t)
+	seedMishapFleet(t, db)
+
+	body := getHTMLBody(t, mux, "/console/mishaps?measure=impact")
+	require.Contains(t, body, `<span class="mv2-count" aria-label="6 mishaps reported, `)
+	tabs := msSection(t, body, `<nav class="tabs ms-tabs"`, `</nav>`)
+	require.NotContains(t, msSection(t, tabs, `data-tab="reports"`, `</a>`), `class="pill`, "the Reports tab does not count them again")
+	require.Contains(t, body, `data-review-new="6"`)
+	require.Contains(t, body, "<p>You have not marked any of them reviewed yet.</p>")
+	require.NotContains(t, msSection(t, body, `<section class="ms-card ms-sev"`, `</section>`), " of 6 ")
+
+	// A view that shows fewer than are new says how many are new.
+	narrowed := getHTMLBody(t, mux, "/console/mishaps?type=shell-trap&tab=reports")
+	require.Contains(t, narrowed, `<h2 id="ms-list-h">2 reports match</h2>`)
+	require.Contains(t, getHTMLBody(t, mux, "/console/mishaps?tab=reports"), `<h2 id="ms-list-h">Every report</h2>`)
+	scoped := getHTMLBody(t, mux, "/console/mishaps?project=nowhere&tab=reports")
+	require.Contains(t, scoped, "<p><strong>6</strong> new reports not reviewed yet.</p>")
+
+	svc, err := New(Config{DB: db, APIKey: testKey})
+	require.NoError(t, err)
+	var line strings.Builder
+	require.NoError(t, svc.pages["mishaps"].ExecuteTemplate(&line, "ms-mem-line", mishapMemoryCount{
+		mishapMemoryRef: mishapMemoryRef{ID: "01M9CCCCCCCCCCCCCCCCCCCCCC", Name: "never-force-push"},
+		Count:           1234, Surfaced: 5678, Verdict: mishapMemoryNotHeeded, VerdictLabel: "Seen, not heeded",
+		ReportsHref: "/console/mishaps?q=never-force-push&tab=reports",
+	}))
+	require.Equal(t, `<li class="ms-mem is-not-heeded"><a class="ms-mem-name" href="/console/memories/01M9CCCCCCCCCCCCCCCCCCCCCC" data-peek>never-force-push</a>`+
+		`<span class="ms-verdict">Seen, not heeded</span><span class="ms-mem-figs"><a href="/console/mishaps?q=never-force-push&amp;tab=reports" data-seam-query>1234 reports</a>`+
+		`<span>reached agents <strong>5,678</strong>&times;</span></span></li>`, strings.TrimSpace(line.String()))
+}
+
 func TestHome_MishapLineOpensTheMishapsScreen(t *testing.T) {
 	db, mux := newConsole(t)
 	seedMishapFleet(t, db)

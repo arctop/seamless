@@ -52,9 +52,24 @@ type AnswerInput struct {
 
 // Answer is what a plan says of itself. Lead is its first sentence, the one a
 // card draws strong; Rest is the sentences after it, "" for none.
+//
+// Ahead is the same answer's sentences about the steps nobody can act on
+// yet, "" for none: those waiting on other people, on work in a locked
+// project, on work outside the plan or on a dependency cycle, what follows,
+// and the longest chain left. A surface that lists the steps in hand, the
+// ones that can start and what waits on the owner beside the answer draws
+// Ahead alone, so it says no fact twice.
+//
+// Beside is Rest for a surface that lists only what waits on the owner beside
+// it: Rest without those sentences. In both, a step that waits behind a gate
+// of the owner's and is not itself what the owner is asked about counts among
+// those that follow, since the list beside them names the gates alone: so
+// what can start, what waits on the owner and what follows add up.
 type Answer struct {
-	Lead string
-	Rest string
+	Lead   string
+	Rest   string
+	Ahead  string
+	Beside string
 }
 
 // String is the whole answer as one text.
@@ -90,11 +105,20 @@ func AnswerFor(in AnswerInput) Answer {
 
 	c := in.count(byID)
 	start := len(in.Graph.Start)
-	var said []string
-	say := func(s string) {
+	var said, ahead, beside []string
+	add := func(to *[]string, s string) {
 		if s != "" {
-			said = append(said, s)
+			*to = append(*to, s)
 		}
+	}
+	say := func(s string) {
+		add(&said, s)
+		add(&beside, s)
+	}
+	// later says a sentence about steps nobody can act on yet (Ahead).
+	later := func(s string) {
+		say(s)
+		add(&ahead, s)
 	}
 	loose := counted(c.loose, "step in progress has no live claim: any agent can claim it.",
 		"steps in progress have no live claim: any agent can claim them.")
@@ -111,20 +135,26 @@ func AnswerFor(in AnswerInput) Answer {
 	default:
 		say("Nothing can start.")
 	}
-	say(c.owner.onOwner())
-	say(c.others.onOthers())
+	add(&said, c.owner.onOwner())
+	later(c.others.onOthers())
 	if start > 0 {
 		say(loose)
 	}
-	say(counted(c.approval, "step waits for your approval.", "steps wait for your approval."))
-	say(counted(c.locked, "step waits on work in a locked project.", "steps wait on work in a locked project."))
-	say(counted(c.outside, "step waits on work outside the plan.", "steps wait on work outside the plan."))
-	say(counted(c.cycle, "step waits on a dependency cycle.", "steps wait on a dependency cycle."))
-	say(counted(c.follow, "more follows.", "more follow."))
-	if chain := len(in.Graph.LongestChain); c.follow > 0 && chain > 1 {
-		say("Longest chain left: " + strconv.Itoa(chain) + ".")
+	add(&said, counted(c.approval, "step waits for your approval.", "steps wait for your approval."))
+	later(counted(c.locked, "step waits on work in a locked project.", "steps wait on work in a locked project."))
+	later(counted(c.outside, "step waits on work outside the plan.", "steps wait on work outside the plan."))
+	later(counted(c.cycle, "step waits on a dependency cycle.", "steps wait on a dependency cycle."))
+	follow := func(n int) string {
+		out := counted(n, "more follows.", "more follow.")
+		if chain := len(in.Graph.LongestChain); n > 0 && chain > 1 {
+			out += " Longest chain left: " + strconv.Itoa(chain) + "."
+		}
+		return out
 	}
-	return Answer{Lead: said[0], Rest: strings.Join(said[1:], " ")}
+	add(&said, follow(c.follow))
+	add(&beside, follow(c.follow+c.behind))
+	add(&ahead, follow(c.follow+c.behind))
+	return Answer{Lead: said[0], Rest: strings.Join(said[1:], " "), Ahead: strings.Join(ahead, " "), Beside: strings.Join(beside[1:], " ")}
 }
 
 // own reports a step of the plan.
@@ -162,7 +192,10 @@ func finished(done, dropped int) Answer {
 // answerCounts is the plan's unfinished steps, each in one count.
 type answerCounts struct {
 	held, loose, approval, locked, outside, cycle, follow int
-	owner, others                                         heldByPeople
+	// behind is the steps only the owner's gates hold that carry no open gate
+	// of their own: what follows the owner's answer.
+	behind        int
+	owner, others heldByPeople
 }
 
 // count puts each unfinished step of the plan that cannot start in the first
@@ -184,6 +217,11 @@ func (in AnswerInput) count(byID map[string]core.Task) answerCounts {
 		case t.ClaimLive(in.Now):
 			c.held++
 		case len(f.HeldBy) > 0:
+			if !t.Gate.Open() && !slices.ContainsFunc(f.HeldBy, func(id string) bool {
+				return !core.GateWhoMatches(byID[id].Gate.Who, gateOnOwner)
+			}) {
+				c.behind++
+			}
 		case t.Status == core.TaskInProgress:
 			c.loose++
 		case t.Approval.Proposed():

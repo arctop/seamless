@@ -2,42 +2,24 @@
 {{define "content"}}
 {{with .Data}}
 {{/* The Board screen (board.go, board_chat.go): the board read as
-     conversations. At the top, the glance: what is going on and what the
-     live agents last said they were doing, each in the row every screen
-     draws an agent by (agent_shared.html). Then the conversations beside the chat
-     of the one you picked (or of every message). A text message is a bubble
-     in its sender's identity (a color and a pattern, the same everywhere on
-     the page); a control or status message is an action bubble that says
-     what happened. The board is the agents' channel, so the page asks
-     nothing of you: a status that needed you says, where it is drawn, what
-     became of it and where you act on it (agent-ask). Read-only. */}}
+     conversations. The head says what is going on in one line (the glance's
+     story); who is live and what each is doing is Now's, a link away. Then
+     the conversations beside the chat of the one you picked (or of every
+     message). A text message is a bubble in its sender's identity (a color
+     and a pattern, the same everywhere on the page); a control or status
+     message is an action bubble that says what happened. The board is the
+     agents' channel, so the page asks nothing of you: a status that needed
+     you says, where it is drawn, what became of it and where you act on it
+     (agent-ask). Read-only. */}}
 <div class="kit-page bd-page" data-board data-board-newest="{{.Glance.Newest}}">
-<header class="mv2-bar">
+<header class="mv2-bar bd-bar">
   <h1>{{icon "message-square"}}Board</h1>{{about "board"}}
-  <span class="mv2-count" aria-label="{{.Total}} messages"><strong>{{.Total}}</strong>{{if eq .Total 1}}message{{else}}messages{{end}}</span>
+  <span class="mv2-count" aria-label="{{.Total}} messages"><strong>{{digits .Total}}</strong>{{if eq .Total 1}}message{{else}}messages{{end}}</span>
+  <p class="bd-story">{{range .Glance.Story}}{{with .Strong}}<strong>{{.}}</strong>{{end}}{{.Text}}{{end}}</p>
+  <span class="mv2-spacer"></span>
+  <span class="bd-new" data-bd-new hidden><strong data-bd-new-count>0</strong> new since you last looked</span>
+  <a class="bd-now" href="/console/now">Live agents on Now{{icon "arrow-right"}}</a>
 </header>
-
-{{with .Glance}}
-<section class="bd-glance" aria-labelledby="bd-glance-title">
-  <div class="bd-glance-top">
-    <h2 id="bd-glance-title" class="bd-eyebrow">{{icon "activity"}}What's going on</h2>
-    <p class="bd-story">{{range .Story}}{{with .Strong}}<strong>{{.}}</strong>{{end}}{{.Text}}{{end}}</p>
-  </div>
-  <ul class="bd-tiles" aria-label="The board at a glance">
-    <li class="bd-tile tone-flow{{if .Working}} is-lit{{end}}"><span class="bd-tile-ico">{{icon "loader"}}</span><strong>{{.Working}}</strong><span>working</span></li>
-    <li class="bd-tile tone-warn{{if .Waiting}} is-lit{{end}}"><span class="bd-tile-ico">{{icon "hourglass"}}</span><strong>{{.Waiting}}</strong><span>waiting</span></li>
-    <li class="bd-tile tone-danger{{if .Blocked}} is-lit{{end}}"><span class="bd-tile-ico">{{icon "ban"}}</span><strong>{{.Blocked}}</strong><span>blocked or failed</span></li>
-    <li class="bd-tile tone-ok{{if .DoneDay}} is-lit{{end}}"><span class="bd-tile-ico">{{icon "circle-check"}}</span><strong>{{.DoneDay}}</strong><span>finished today</span></li>
-    <li class="bd-tile tone-brand is-lit" data-bd-new hidden><span class="bd-tile-ico">{{icon "sparkles"}}</span><strong data-bd-new-count>0</strong><span>new since you last looked</span></li>
-  </ul>
-  {{if .Agents}}
-  <section class="kit-sec is-list bd-roster" aria-labelledby="bd-roster-title"><div class="kit-group" data-rows>
-    <header class="kit-head is-group"><h2 id="bd-roster-title">Who's doing what</h2><p class="kit-gloss">The live agents that post here, by their newest status{{with .AgentsMore}}, and {{.}} more{{end}}. <a href="/console/now">Every live agent is on Now</a>.</p><span class="kit-count">{{len .Agents}}</span></header>
-    {{range .Agents}}{{template "agent-row" .Row}}{{end}}
-  </div></section>
-  {{end}}
-</section>
-{{end}}
 
 {{if .Fences}}
 <section class="bd-fences" aria-labelledby="bd-fences-title" data-board-fences="{{len .Fences}}">
@@ -108,18 +90,24 @@
       <label><input type="radio" name="type" value=""{{if not .Filter.Type}} checked{{end}}><span>Everything</span></label>
       {{range .Types}}<label><input type="radio" name="type" value="{{.Value}}"{{if .Selected}} checked{{end}}><span>{{if eq .Value "text"}}Words{{else if eq .Value "status"}}Statuses{{else}}Controls{{end}}</span></label>{{end}}
     </fieldset>
-    <label class="kit-filter"><span>Sender</span>
-      <select class="kit-select" name="sender">
-        <option value="">Anyone</option>
-        {{range .Senders}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}} ({{.Count}})</option>{{end}}
-      </select>
-    </label>
-    <label class="kit-filter"><span>Account</span>
-      <select class="kit-select" name="account">
-        <option value="">Any account</option>
-        {{range .Accounts}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}} ({{.Count}})</option>{{end}}
-      </select>
-    </label>
+    {{with .Filter.Sender}}<input type="hidden" name="sender" value="{{.}}">{{end}}
+    {{with .Filter.Account}}<input type="hidden" name="account" value="{{.}}">{{end}}
+    <details class="menu bd-menu">
+      <summary class="menu-btn" aria-label="Sender: {{if .SenderLabel}}{{.SenderLabel}}{{else}}anyone{{end}}"><span class="menu-k">Sender</span><strong>{{if .SenderLabel}}{{.SenderLabel}}{{else}}Anyone{{end}}</strong>{{icon "chevron-down"}}</summary>
+      <div class="menu-list" data-seam-query>
+        <a class="{{if not .Filter.Sender}}on{{end}}" href="{{.AnySender}}"{{if not .Filter.Sender}} aria-current="true"{{end}}>Anyone</a>
+        {{range .Senders}}<a class="mono{{if .Selected}} on{{end}}" href="{{.Href}}"{{if .Selected}} aria-current="true"{{end}} title="{{.Label}}">{{agentHandle .Label}}<small>{{.Count}}</small></a>{{end}}
+      </div>
+    </details>
+    {{if gt (len .Accounts) 1}}
+    <details class="menu bd-menu">
+      <summary class="menu-btn" aria-label="Account: {{if .AccountLabel}}{{.AccountLabel}}{{else}}any account{{end}}"><span class="menu-k">Account</span><strong>{{if .AccountLabel}}{{.AccountLabel}}{{else}}Any{{end}}</strong>{{icon "chevron-down"}}</summary>
+      <div class="menu-list" data-seam-query>
+        <a class="{{if not .Filter.Account}}on{{end}}" href="{{.AnyAccount}}"{{if not .Filter.Account}} aria-current="true"{{end}}>Any account</a>
+        {{range .Accounts}}<a class="{{if .Selected}}on{{end}}" href="{{.Href}}"{{if .Selected}} aria-current="true"{{end}}>{{.Label}}<small>{{.Count}}</small></a>{{end}}
+      </div>
+    </details>
+    {{end}}
     <noscript><button class="btn small" type="submit">Filter</button></noscript>
     {{if .Narrowed}}<a class="btn small board-clear" href="{{.Clear}}" data-seam-query>{{icon "x"}}Clear</a>{{end}}
   </form>
@@ -157,7 +145,7 @@
 {{/* One message in the chat: a day divider when the day turns, then a
      bubble (a text message; the first of a sender's run carries the avatar
      and the name) or an action bubble (a typed message, with its fields one
-     click away). */}}
+     click away, on a mark that shows when the row is reached for). */}}
 {{define "bd-item"}}
 {{with .Day}}<li class="bd-day"><span>{{.}}</span></li>{{end}}
 {{if .Say}}
@@ -175,7 +163,7 @@
   <span class="bd-act-ico" aria-hidden="true">{{icon .Act.Icon}}</span>
   <div class="bd-act-body">
     <div class="bd-act-line">{{template "bd-avatar-sm" .Face}}<a class="bd-name bd-ink {{.Face.Ident}}" href="/console/sessions/{{.Face.ID}}">{{.Face.Handle}}</a> {{template "bd-act" .Act}}{{with .Where}} <a class="bd-where" href="{{$.WhereHref}}" data-seam-query>{{if $.WhereDirect}}{{.}}{{else}}<span class="bd-hash">#</span>{{.}}{{end}}</a>{{end}}<span class="bd-time">{{clock .Row.SentAt}}</span>
-      <details class="bd-raw"><summary title="The message's {{if .Row.Schema}}{{.Row.Schema}}{{else}}{{.Row.Type}}{{end}} fields">fields</summary><dl class="board-fields">{{range .Row.Fields}}<div><dt>{{.Key}}</dt><dd>{{.Value}}</dd></div>{{end}}</dl></details></div>
+      <details class="bd-raw"><summary aria-label="The message's {{if .Row.Schema}}{{.Row.Schema}}{{else}}{{.Row.Type}}{{end}} fields" title="The message's {{if .Row.Schema}}{{.Row.Schema}}{{else}}{{.Row.Type}}{{end}} fields">{{icon "ellipsis-vertical"}}</summary><dl class="board-fields">{{range .Row.Fields}}<div><dt>{{.Key}}</dt><dd>{{.Value}}</dd></div>{{end}}</dl></details></div>
     {{with .Act.Ask}}<p class="bd-askline">{{icon "corner-down-right"}}{{template "agent-ask" .}}</p>{{end}}
     {{with .Reply}}<a class="bd-quote is-small" href="#board-{{.ID}}">{{icon "reply"}}{{if .Who}}<b class="bd-ink {{.Ident}}">{{.Who}}</b>{{end}}<span>{{if .Text}}{{.Text}}{{else}}an earlier message{{end}}</span></a>{{end}}
     {{template "bd-refs" .}}

@@ -110,6 +110,9 @@ const searchQueryMin = 2
 const (
 	searchPageLimit = 20
 	searchFastLimit = 5
+	// searchFastTasks is how many of a query's best tasks the palette picks
+	// its five from.
+	searchFastTasks = 60
 	searchMoreLimit = 200
 )
 
@@ -274,6 +277,7 @@ type searchData struct {
 	Windows   []searchWindowOption `json:"-"`
 	Sorts     []searchSortOption   `json:"-"`
 	// The page's toggles: each href is this page with the toggle flipped.
+	SortLabel       string `json:"-"` // the chosen order, as the sort menu names it
 	StarredHref     string `json:"-"`
 	ArchivedHref    string `json:"-"`
 	ArchivedOffered bool   `json:"-"` // memories are in scope, so the toggle changes something
@@ -1072,6 +1076,14 @@ func (d *searchData) decorate() {
 		l.window = d.Windows[i].Key
 		d.Windows[i].Href = l.href()
 	}
+	for i := range d.Sorts {
+		l := d.link()
+		l.sort = d.Sorts[i].Key
+		d.Sorts[i].Href = l.href()
+		if d.Sorts[i].Selected {
+			d.SortLabel = d.Sorts[i].Label
+		}
+	}
 	l := d.link()
 	l.fav = !d.Fav
 	d.StarredHref = l.href()
@@ -1281,9 +1293,29 @@ func (s *Service) searchGroups(ctx context.Context, data searchData, rd searchRe
 
 	if data.wants("tasks") && rd.searches() {
 		taskLimit := data.limitFor("tasks", limit)
-		tasks, err := store.SearchTasksFiltered(ctx, s.db(ctx), rd.Text, filter, taskLimit+1)
+		read := taskLimit + 1
+		if data.Fast {
+			read = max(read, searchFastTasks)
+		}
+		tasks, err := store.SearchTasksFiltered(ctx, s.db(ctx), rd.Text, filter, read)
 		if err != nil {
 			return nil, err
+		}
+		// The palette's five are for going somewhere now: of the best matches,
+		// the ones still open come before the closed. Search keeps the store's
+		// order.
+		if data.Fast {
+			place := func(t core.Task) int {
+				switch {
+				case t.Favorite: // starred first, as in every group
+					return 0
+				case !t.Status.Closed():
+					return 1
+				}
+				return 2
+			}
+			slices.SortStableFunc(tasks, func(a, b core.Task) int { return place(a) - place(b) })
+			tasks = tasks[:min(len(tasks), taskLimit+1)]
 		}
 		rows := make([]searchRow, 0, len(tasks))
 		ids := make([]string, len(tasks))
@@ -1766,6 +1798,7 @@ type searchSortOption struct {
 	Key      string
 	Label    string
 	Selected bool
+	Href     string // this page in that order (searchData.decorate)
 }
 
 func searchSortOptions(active string) []searchSortOption {
@@ -1808,8 +1841,13 @@ func searchScopeOptions(active string, scopes []string) []searchScope {
 	return out
 }
 
-// searchScopeLabel names a scope the way its screen is named.
+// searchScopeLabel names a scope the way its screen is named, except where
+// the screen is not what the scope finds: the trials scope finds trials,
+// which is what its rows and its count say, and Labs is where they are kept.
 func searchScopeLabel(scope string) string {
+	if scope == "trials" {
+		return "Trials"
+	}
 	if sc, ok := scopeScreen(scope); ok {
 		return sc.Label
 	}

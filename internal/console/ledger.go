@@ -2,6 +2,7 @@ package console
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -18,16 +19,20 @@ import (
 )
 
 // The health ledger (plan:console-next S6) is the head of Review: why the
-// knowledge is not doing its job, as causes. Each cause is a count and one
-// decision, and its count opens the rows it counts. It replaces the Retrieval
-// screen and reach as a headline: a cause can be decided, a percentage judged
-// against a fixed target could not.
+// knowledge is not doing its job, as causes. Each is a count and one
+// decision, said once. It replaces the Retrieval screen and reach as a
+// headline: a cause can be decided, a percentage judged against a fixed
+// target could not.
 //
 // One source a cause. Finished, quiet and duplicates are what the gardener's
 // passes propose, counted from the pending proposals by the reason Review
-// groups them under (reviewReasonOf), so a count is its group's length.
-// Passed over, asked for and missing, named in mishaps and waiting are read
-// by internal/store/ledger_causes.go, one windowed statement each.
+// groups them under (reviewReasonOf), so a count is its group's length. The
+// queue draws such a cause: its group's head is the count and the decision,
+// in the group's own form, and the ledger does not say it a second time. It
+// lists one only while the queue does not show its group whole (a filter),
+// as a link to the group. Passed over, asked for and missing, named in
+// mishaps and waiting are read by internal/store/ledger_causes.go, one
+// windowed statement each, and are the ledger's own.
 //
 // The whole head is four statements (ledgerFor) beside the queue's own read,
 // whatever the number of memories. What is dearer is read when it is asked
@@ -52,40 +57,35 @@ const (
 	causeWaiting  = "waiting"
 )
 
-// ledgerCause is one row of the ledger.
+// ledgerCause is one cause of the ledger.
 type ledgerCause struct {
 	Key, Label string
 	Count      int
 	// Words is what the count counts, after it.
 	Words string
-	// NotChecked is why nothing computes this cause ("no embeddings"), set
-	// only while its count is zero: the row then says so in place of a
-	// count, because not checked is not zero.
-	NotChecked string
 	// Promised: constraints or stages are among them, which briefings
-	// promise, so the row leads and is marked.
+	// promise, so the cause leads and is marked.
 	Promised bool
-	// Href opens the rows the count counts.
-	Href string
-	// Decision is the one decision, in its words. Form is the id of the
-	// group's own form in the rail when the decision posts it (the button
-	// submits that form, so the ids it names are the rows shown); otherwise
-	// the decision is a link to Href. Confirm is what the button asks first.
-	Decision, Form, Confirm string
+	// Href opens the rows the count counts, and Decision is the link's words.
+	// Both are empty for a cause with nothing to do (waiting).
+	Href, Decision string
 }
 
 // ledgerView is the head of Review.
 type ledgerView struct {
 	// Lead is the first line, in words.
-	Lead   string
+	Lead string
+	// Causes are the causes the ledger draws: its own, and a proposed one
+	// whose group the queue does not show whole.
 	Causes []ledgerCause
-	// Zero names the causes at zero, for the one quiet line at the foot, and
-	// apart from them those the gardener suggests nothing for, which is not
-	// that there are none.
-	Zero string
-	// Reach is the one small figure under the ledger: of the memories a
+	// Unchecked says which causes no pass looks for, and why ("no
+	// embeddings"): not checked is not zero. Empty when every cause is
+	// checked. A cause at zero is not listed at all.
+	Unchecked string
+	// Reach is the one small figure beside the lead: of the memories a
 	// session started in the last Days days could have received, how many ever
-	// reached an agent. HasReach is false when no session started.
+	// reached an agent. HasReach is false when no session started; the lead
+	// then says how many ever reached one, and otherwise leaves that to this.
 	HasReach                  bool
 	ReachRate, Reached, Could int
 	Days                      int
@@ -183,7 +183,7 @@ func ledgerCounts(all []proposalCard) (byReason map[string]int, canGo int) {
 // (the tally, the searches, the prompts, the mishap names) after the three
 // that say which sessions get whose memories (memoryFlows), and one more for
 // the rows of passed over when the address opens them. all is the queue,
-// unfiltered; groups is the rail as drawn, whose forms the decisions post.
+// unfiltered; groups is the rail as drawn, which says the causes its groups hold.
 // A failed read costs its cause, with a warning, never the page.
 func (s *Service) ledgerFor(r *http.Request, all []proposalCard, groups []reviewGroup) *ledgerView {
 	ctx := r.Context()
@@ -200,11 +200,13 @@ func (s *Service) ledgerFor(r *http.Request, all []proposalCard, groups []review
 	if err != nil {
 		s.logger.Warn("console: ledger tally", "error", err)
 	}
-	asked, askedTotal, askedCalls, err := store.AskedAndMissing(ctx, s.db(ctx), now.Add(-store.AskedWindow), ledgerRowsShown)
+	asked, askedTotal, askedCalls, err := s.askedAndMissing(ctx, now)
 	if err != nil {
 		s.logger.Warn("console: ledger searches that found nothing", "error", err)
 	}
-	prompts, err := store.PromptMissesSince(ctx, s.db(ctx), now.Add(-store.AskedWindow))
+	prompts, err := remember(ctx, s, "prompt misses", func(ctx context.Context, db *sql.DB) (int, error) {
+		return store.PromptMissesSince(ctx, db, now.Add(-store.AskedWindow))
+	})
 	if err != nil {
 		s.logger.Warn("console: ledger prompts that matched nothing", "error", err)
 	}
@@ -214,62 +216,51 @@ func (s *Service) ledgerFor(r *http.Request, all []proposalCard, groups []review
 	}
 	byReason, canGo := ledgerCounts(all)
 
-	v.Lead = fmt.Sprintf("%s. %d %s reached an agent. %d can go.",
-		plural(tally.Active, "memory", "memories"),
-		tally.Reached, pluralVerb(tally.Reached, "has", "have"), canGo)
+	// How many reached an agent is said once. Where a session started in the
+	// window it is the reach figure, which has its denominator (the memories
+	// such a session could have received); the lead then leaves it out.
+	// Without one there is no reach, and the lead says how many ever did.
+	if tally.Could > 0 {
+		v.HasReach, v.Could, v.Reached, v.ReachRate = true, tally.Could, tally.CouldReached, percent(tally.CouldReached, tally.Could)
+		v.Lead = fmt.Sprintf("%s. %s can go.", pluralDigits(tally.Active, "memory", "memories"), groupDigits(canGo))
+	} else {
+		v.Lead = fmt.Sprintf("%s. %s %s reached an agent. %s can go.",
+			pluralDigits(tally.Active, "memory", "memories"),
+			groupDigits(tally.Reached), pluralVerb(tally.Reached, "has", "have"), groupDigits(canGo))
+	}
 	if tally.Active == 0 {
 		v.Lead = "No memories yet."
 	}
-	if tally.Could > 0 {
-		v.HasReach, v.Could, v.Reached, v.ReachRate = true, tally.Could, tally.CouldReached, percent(tally.CouldReached, tally.Could)
-	}
 
-	// group is the rail's group for a reason, when the rail shows it whole.
-	group := func(key string) *reviewGroup {
-		for i := range groups {
-			if groups[i].Key == key && len(groups[i].Rows) == byReason[key] {
-				return &groups[i]
-			}
-		}
-		return nil
+	// inQueue: the rail shows this reason's group whole, so its head is the
+	// cause's count and decision.
+	inQueue := func(reason string) bool {
+		return slices.ContainsFunc(groups, func(g reviewGroup) bool {
+			return g.Key == reason && len(g.Rows) == byReason[reason]
+		})
 	}
-	proposed := func(key, label, reason, one, many, review string) ledgerCause {
+	// proposed adds a cause the passes propose, unless the queue draws it. A
+	// group the queue does not show whole (a filter hides it) is a link to it.
+	proposed := func(key, label, reason, one, many, review string) {
 		n := byReason[reason]
+		if n == 0 || inQueue(reason) {
+			return
+		}
 		c := ledgerCause{Key: key, Label: label, Count: n, Words: many, Href: "/console/gardener#rg-" + reason, Decision: review}
 		if n == 1 {
 			c.Words = one
 		}
-		if g := group(reason); g != nil && g.ApplyAll {
-			c.Decision, c.Form = g.Decision, "rd-"+g.Key
-			if n > 1 {
-				c.Confirm = "Applies all " + g.Label + ". One Undo takes them back, and each can be undone from the decision history."
-			}
-		}
-		return c
+		v.Causes = append(v.Causes, c)
 	}
-	finished := proposed(causeFinished, "Finished", "finished-stage",
-		"stage the Gardener suggests archiving: done, or with no status",
-		"stages the Gardener suggests archiving: done, or with no status", "Review")
-	quiet := proposed(causeQuiet, "Quiet", "quiet",
-		"memory the Gardener suggests archiving: not updated, not read, and it reached no agent",
-		"memories the Gardener suggests archiving: not updated, not read, and they reached no agent", "Review")
-	dup := proposed(causeDup, "Duplicates", "duplicate",
-		"pair the Gardener suggests merging: they say the same thing",
-		"pairs the Gardener suggests merging: they say the same thing", "Compare")
 	// Nothing proposed is "not checked", never zero, while no pass looks:
 	// duplicates without embeddings, and all three with suggestions off. What
-	// an earlier pass proposed still counts, and is still decided.
-	why := s.dedupNotChecked()
-	if dup.Count == 0 {
-		dup.NotChecked = why
-	}
-	if s.cfg.Gardener == nil || !s.cfg.Gardener.Status().Proposing {
-		if finished.Count == 0 {
-			finished.NotChecked = why
+	// an earlier pass proposed still waits in the queue, and is still decided.
+	if why := s.dedupNotChecked(); why != "" {
+		unchecked := []string{"duplicates"}
+		if s.cfg.Gardener == nil || !s.cfg.Gardener.Status().Proposing {
+			unchecked = []string{"finished", "quiet", "duplicates"}
 		}
-		if quiet.Count == 0 {
-			quiet.NotChecked = why
-		}
+		v.Unchecked = "Not checked: " + approval.JoinAnd(unchecked) + " (" + why + ")."
 	}
 
 	passed := ledgerCause{Key: causePassed, Label: "Passed over", Count: tally.PassedOver,
@@ -288,7 +279,7 @@ func (s *Service) ledgerFor(r *http.Request, all []proposalCard, groups []review
 	askedCause := ledgerCause{Key: causeAsked, Label: "Asked for and missing", Count: askedTotal,
 		Href: ledgerCauseHref(causeAsked), Decision: "List them",
 		Words: pluralVerb(askedTotal, "search", "searches") + " by agents found nothing in the last " +
-			plural(int(store.AskedWindow.Hours()/24), "day", "days") + " (" + plural(askedCalls, "call", "calls") + ")"}
+			plural(int(store.AskedWindow.Hours()/24), "day", "days") + " (" + pluralDigits(askedCalls, "call", "calls") + ")"}
 	if askedTotal == 1 {
 		askedCause.Decision = "Show it"
 	}
@@ -300,7 +291,7 @@ func (s *Service) ledgerFor(r *http.Request, all []proposalCard, groups []review
 		askedCause.Words = pluralVerb(prompts, "prompt", "prompts") + " matched no memory in the last " +
 			plural(int(store.AskedWindow.Hours()/24), "day", "days") + ". They are not listed here: Interactions shows each one. No search by an agent found nothing"
 	case prompts > 0:
-		askedCause.Words += "; " + plural(prompts, "prompt", "prompts") + " matched no memory"
+		askedCause.Words += "; " + pluralDigits(prompts, "prompt", "prompts") + " matched no memory"
 	}
 
 	mishaps := ledgerCause{Key: causeMishaps, Label: "Named in mishaps", Count: namedTotal,
@@ -308,46 +299,34 @@ func (s *Service) ledgerFor(r *http.Request, all []proposalCard, groups []review
 		Words: pluralVerb(namedTotal, "memory", "memories") + " named by mishap reports in the last " +
 			plural(int(store.MishapNamedWindow.Hours()/24), "day", "days") + ": it was there, and the mishap happened anyway"}
 
-	var zero, unsuggested []string
+	// A cause at zero is not drawn: what is absent is at zero, since what is
+	// not checked says so. A promised memory passed over leads: it is the one
+	// fault among them.
 	add := func(c ledgerCause) {
-		if c.Count > 0 || c.NotChecked != "" {
+		if c.Count > 0 {
 			v.Causes = append(v.Causes, c)
-			return
-		}
-		switch c.Key {
-		case causeFinished, causeQuiet, causeDup:
-			// Counted from proposals: none waits, which is not that there is
-			// no quiet memory (Home counts those itself).
-			unsuggested = append(unsuggested, strings.ToLower(c.Label))
-		default:
-			zero = append(zero, strings.ToLower(c.Label))
 		}
 	}
-	// A promised memory passed over leads: it is the one fault among them.
 	if passed.Promised {
 		add(passed)
 	}
-	add(finished)
-	add(quiet)
+	proposed(causeFinished, "Finished", "finished-stage",
+		"stage the Gardener suggests archiving: done, or with no status",
+		"stages the Gardener suggests archiving: done, or with no status", "Review")
+	proposed(causeQuiet, "Quiet", "quiet",
+		"memory the Gardener suggests archiving: not updated, not read, and it reached no agent",
+		"memories the Gardener suggests archiving: not updated, not read, and they reached no agent", "Review")
 	if !passed.Promised {
 		add(passed)
 	}
-	add(dup)
+	proposed(causeDup, "Duplicates", "duplicate",
+		"pair the Gardener suggests merging: they say the same thing",
+		"pairs the Gardener suggests merging: they say the same thing", "Compare")
 	add(askedCause)
 	add(mishaps)
-	if tally.Waiting > 0 {
-		v.Causes = append(v.Causes, ledgerCause{Key: causeWaiting, Label: "Waiting", Count: tally.Waiting,
-			Words: pluralVerb(tally.Waiting, "memory", "memories") + " never reached an agent, and no session that could have had " +
-				pluralVerb(tally.Waiting, "it", "them") + " has started since " + pluralVerb(tally.Waiting, "it was", "they were") + " written. Nothing to do"})
-	} else {
-		zero = append(zero, "waiting")
-	}
-	if len(zero) > 0 {
-		v.Zero = "At zero: " + approval.JoinAnd(zero) + "."
-	}
-	if len(unsuggested) > 0 {
-		v.Zero = strings.TrimSpace(v.Zero + " Nothing suggested: " + approval.JoinAnd(unsuggested) + ".")
-	}
+	add(ledgerCause{Key: causeWaiting, Label: "Waiting", Count: tally.Waiting,
+		Words: pluralVerb(tally.Waiting, "memory", "memories") + " never reached an agent, and no session that could have had " +
+			pluralVerb(tally.Waiting, "it", "them") + " has started since " + pluralVerb(tally.Waiting, "it was", "they were") + " written. Nothing to do"})
 
 	switch r.URL.Query().Get("cause") {
 	case causePassed:
@@ -406,6 +385,14 @@ func ledgerCauseHref(cause string) string {
 	return "/console/gardener?" + url.Values{"cause": {cause}}.Encode() + "#lg-rows"
 }
 
+// pluralDigits is plural with the number's thousands grouped ("3,429 calls").
+func pluralDigits(n int, one, many string) string {
+	if n == 1 {
+		return "1 " + one
+	}
+	return groupDigits(n) + " " + many
+}
+
 // pluralBe is "1 is a constraint or stage", "3 are constraints or stages".
 func pluralBe(n int, one, many string) string {
 	if n == 1 {
@@ -455,4 +442,18 @@ func mishapRows(named []store.MishapNamedMemory, total int) *ledgerRows {
 	}
 	rows.More = max(total-len(rows.Memories), 0)
 	return rows
+}
+
+// askedAndMissing is the searches that found nothing lately: the first of
+// them, how many there are, and how often they were asked.
+func (s *Service) askedAndMissing(ctx context.Context, now time.Time) ([]store.AskedMissing, int, int, error) {
+	type answer struct {
+		list         []store.AskedMissing
+		total, calls int
+	}
+	a, err := remember(ctx, s, "asked and missing", func(ctx context.Context, db *sql.DB) (a answer, err error) {
+		a.list, a.total, a.calls, err = store.AskedAndMissing(ctx, db, now.Add(-store.AskedWindow), ledgerRowsShown)
+		return a, err
+	})
+	return a.list, a.total, a.calls, err
 }

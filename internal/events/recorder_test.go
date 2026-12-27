@@ -452,6 +452,13 @@ func TestKindTimeline_KindProjectAndSinceWindow(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, since, 2)
 
+	calls, err := r.CountSince(ctx, core.EventToolCall, core.FormatTime(base.Add(time.Hour)))
+	require.NoError(t, err)
+	require.Equal(t, 1, calls, "one kind, from the moment on")
+	calls, err = r.CountSince(ctx, core.EventToolCall, core.FormatTime(base))
+	require.NoError(t, err)
+	require.Equal(t, 2, calls, "an event on the moment itself counts")
+
 	// The limit cuts from the newest end.
 	capped, err := r.KindTimeline(ctx, testInteractionKinds, "", "", 1)
 	require.NoError(t, err)

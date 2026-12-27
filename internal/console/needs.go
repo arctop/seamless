@@ -95,6 +95,60 @@ type needAnswer struct {
 	Label       string
 	Placeholder string
 	Max         int
+	// Picks are words the question itself offers as its answer (gatePicks).
+	Picks []string
+}
+
+// gateYesNo are the words a question that takes yes or no begins with.
+var gateYesNo = map[string]bool{
+	"am": true, "are": true, "can": true, "could": true, "did": true, "do": true, "does": true, "had": true, "has": true,
+	"have": true, "is": true, "may": true, "must": true, "ok": true, "okay": true, "shall": true, "should": true,
+	"was": true, "were": true, "will": true, "would": true,
+	"allow": true, "approve": true, "delete": true, "drop": true, "keep": true, "merge": true, "publish": true,
+	"release": true, "remove": true, "ship": true,
+}
+
+// gateAsks are the words a question that wants something named begins with.
+var gateAsks = map[string]bool{
+	"how": true, "what": true, "when": true, "where": true, "which": true, "who": true, "whom": true, "whose": true, "why": true,
+}
+
+// gatePickWords is the longest side of a "this or that" question offered as a
+// word to pick.
+const gatePickWords = 4
+
+// gatePicks is what a gate's question offers as its answer, read from its form
+// alone: Yes and No for one that begins as such a question does, the two sides
+// of a short "Saturday or Sunday?". Any other question, and one that asks
+// twice, offers none, and the owner writes the answer. A pick only fills the
+// field: the owner sends it, or changes it first.
+func gatePicks(question string) []string {
+	head, _, asked := strings.Cut(question, "?")
+	if !asked || strings.Count(question, "?") != 1 {
+		return nil
+	}
+	if i := strings.LastIndexAny(head, ".!;:\n"); i >= 0 {
+		head = head[i+1:]
+	}
+	words := strings.Fields(head)
+	if len(words) == 0 {
+		return nil
+	}
+	first := strings.ToLower(strings.Trim(words[0], `"'(,`))
+	either := slices.Index(words, "or")
+	switch {
+	case gateAsks[first]:
+		return nil
+	case either < 0 && gateYesNo[first]:
+		return []string{"Yes", "No"}
+	case either <= 0 || gateYesNo[first] || strings.Contains(head, ","):
+		return nil
+	}
+	left, right := words[:either], words[either+1:]
+	if len(left) > gatePickWords || len(right) == 0 || len(right) > gatePickWords || slices.Contains(right, "or") {
+		return nil
+	}
+	return []string{whySentence(strings.Join(left, " ")), whySentence(strings.Join(right, " "))}
 }
 
 // gateAnswerMax is the longest gate note the task forms take.

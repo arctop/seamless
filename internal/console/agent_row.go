@@ -3,8 +3,8 @@ package console
 // One agent, one row (plan:console-next S3).
 //
 // An agent session is drawn by one kit part, the block "agent-row" of
-// templates/agent_shared.html, on every screen that shows one: Now's On duty,
-// the Sessions list and the Board's "Who's doing what". The row says what the
+// templates/agent_shared.html, on every screen that shows one: Now's On duty
+// and the Sessions list. The row says what the
 // agent is doing, its project, its claims with the time left, and how long it
 // has run; its name is a chip that copies. agentRow is its model, and a
 // screen makes one with agentRows (from sessions it read) or
@@ -71,7 +71,7 @@ type agentRow struct {
 	Verdict, Reason, Tone string
 	Kept                  bool
 	// Back is the page an answer given on the row returns to; "" draws the
-	// row to read alone, with no star and no answer to a gate (the Board).
+	// row to read alone, with no star and no answer to a gate.
 	Back string
 }
 
@@ -99,6 +99,10 @@ func (r agentRow) Idling() bool { return r.Live() && len(r.Claims)+len(r.Lapsed)
 // need not say it again.
 func (r agentRow) Doing() bool { return r.From == headlineTask && len(r.Claims) == 1 }
 
+// One says the title is all the agent holds, so its claim needs no line of its
+// own.
+func (r agentRow) One() bool { return r.Doing() && len(r.Lapsed) == 0 }
+
 // Says is Said as the row draws it, knowing the row's title.
 func (r agentRow) Says() *agentSaid {
 	if r.Said == nil {
@@ -124,8 +128,11 @@ func (r agentRow) Mark() string {
 }
 
 // Handle is the name as the chip shows it: a generated name by its harness
-// and first eight digits, which tell it apart; the chip copies the whole one.
-func (r agentRow) Handle() string { return agentHandle(cmp.Or(r.Name, shortID(r.ID))) }
+// and first eight digits, which tell it apart, without the account the row
+// names beside it; the chip copies the whole one.
+func (r agentRow) Handle() string {
+	return agentHandle(strings.TrimPrefix(cmp.Or(r.Name, shortID(r.ID)), r.Account+":"))
+}
 
 // Copies is what the chip copies: the name, else the id.
 func (r agentRow) Copies() string { return cmp.Or(r.Name, r.ID) }
@@ -138,7 +145,9 @@ func (r agentRow) ProjectHref() string {
 	return "/console/projects/" + url.PathEscape(r.Project)
 }
 
-// agentHandle is a session's name cut to what tells it apart.
+// agentHandle is a session's name cut to what tells it apart. A template that
+// names a session outside a row uses it too, with the whole name one step away
+// on the session's page.
 func agentHandle(name string) string {
 	account, rest, ok := strings.Cut(name, ":")
 	if !ok {
@@ -158,14 +167,6 @@ func agentHandle(name string) string {
 // all through the request's handle. back is the page's own address, for an
 // answer given on a row.
 func (s *Service) agentRows(ctx context.Context, sessions []core.Session, now time.Time, back string) []agentRow {
-	rows := s.agentRowsUnsaid(ctx, sessions, now, back)
-	s.agentsSaid(ctx, rows, now)
-	return rows
-}
-
-// agentRowsUnsaid is agentRows without the board's statuses, for the page
-// that has read them already.
-func (s *Service) agentRowsUnsaid(ctx context.Context, sessions []core.Session, now time.Time, back string) []agentRow {
 	heads := s.sessionHeadlines(ctx, sessions, now)
 	var lapsed []core.Task
 	for _, h := range heads {
@@ -202,6 +203,7 @@ func (s *Service) agentRowsUnsaid(ctx context.Context, sessions []core.Session, 
 		}
 		out = append(out, r)
 	}
+	s.agentsSaid(ctx, out, now)
 	return out
 }
 
@@ -271,8 +273,8 @@ func (c nowContribVM) Text() string {
 }
 
 // agentsSaid gives each live row its agent's newest status on the message
-// board, while that feature is on: what the Board's own "Who's doing what"
-// said apart. A read that fails costs the lines, never the page.
+// board, while that feature is on, with one that needs the owner said apart. A
+// read that fails costs the lines, never the page.
 func (s *Service) agentsSaid(ctx context.Context, rows []agentRow, now time.Time) {
 	var ids []string
 	for _, r := range rows {

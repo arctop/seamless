@@ -181,7 +181,8 @@ func TestBoardChat_ActionsInWords(t *testing.T) {
 	require.Contains(t, item, `asked <strong class="bd-to">cc/bd-reader</strong> to pause`)
 	require.Contains(t, item, `<a class="bd-target" href="/console/tasks/`+task.ID+`">Rotate the backup key</a>`)
 	require.Contains(t, item, `<span class="bd-reason">maintenance</span>`)
-	require.Contains(t, item, `control/1 fields">fields</summary>`)
+	require.Contains(t, item, `<summary aria-label="The message's control/1 fields" title="The message's control/1 fields"><svg`, "the fields open from a mark that says what it holds")
+	require.NotContains(t, item, `>fields</summary>`)
 
 	item = bdItemHTML(t, html, working.ID)
 	require.Contains(t, item, `<li class="bd-act tone-flow `)
@@ -308,10 +309,11 @@ func TestBoardChat_ClearKeepsTheConversation(t *testing.T) {
 	require.Contains(t, html, `<a href="/console/board?channel=`+f.channel.ID+`" data-seam-query>Clear the filters</a>`)
 }
 
-// The glance says what is going on in words and figures: how busy the board
-// is and what the agents last said; the roster shows each agent's newest
-// status, and what became of one that asked for the owner. It asks nothing of
-// the owner itself.
+// The head says what is going on in one line: how busy the board is and what
+// the agents last said. Who is live and what each is doing is Now's, a link
+// away, and is not drawn here a second time; the JSON still names them. A
+// status that asked for the owner says, in the conversation, what became of
+// it. The board asks nothing of the owner itself.
 func TestBoardGlance_SaysWhatIsGoingOn(t *testing.T) {
 	db, mux := newConsoleFeatures(t, bdOn)
 	bdSeed(t, db)
@@ -327,10 +329,18 @@ func TestBoardGlance_SaysWhatIsGoingOn(t *testing.T) {
 	require.Equal(t, d.Messages[0].Seq, g.Newest)
 
 	html := lkGet(t, mux, "/console/board")
+	// The figure says of how many: the sidebar counts every live agent, and
+	// not each of them posts a status here.
+	require.GreaterOrEqual(t, g.Live, 1, "the agent that posted is live")
 	require.Contains(t, html, `<p class="bd-story"><strong>4 messages</strong> in the last hour, across 3 conversations`+
-		`. <strong>1</strong> blocked or failed, by their last statuses.</p>`)
+		`. <strong>1 of `+plural(g.Live, "live agent", "live agents")+`</strong> blocked or failed, by their last statuses.</p>`)
 	require.Contains(t, html, `data-board-newest="`+fmt.Sprint(g.Newest)+`"`, "the page names its newest message for board.js")
-	require.Contains(t, html, `<p class="agent-said" data-said="danger">`, "the agent's row says its newest status")
+	require.Contains(t, html, `<header class="mv2-bar bd-bar">`)
+	require.Contains(t, html, `<a class="bd-now" href="/console/now">Live agents on Now`)
+	for _, gone := range []string{"bd-glance", "bd-tile", "bd-roster", "agent-said", "agent-row"} {
+		require.NotContains(t, html, gone, "the agents are Now's: the Board draws no second roster and no tiles")
+	}
+	require.Equal(t, 1, strings.Count(html, "blocked or failed"), "said once")
 	require.Equal(t, "loose", g.Agents[0].Act.Ask.State, "its newest status, on no task")
 	require.Contains(t, html, `Needed you &middot; no gate on a task holds it <a href="/console/sessions/`)
 	require.NotContains(t, html, "waiting on you")
@@ -376,4 +386,26 @@ func bdHandles(faces []bdFace) []string {
 		out = append(out, f.Handle)
 	}
 	return out
+}
+
+// The head's first figure about agents says of how many: "4 of 16 live agents
+// working" beside a sidebar that counts 16, and the figures after it are bare.
+// A count the live sessions do not cover says only itself.
+func TestBoardStory_SaysOfHowManyLiveAgents(t *testing.T) {
+	now := time.Now()
+	words := func(g bdGlance) string {
+		g.LastAt, g.LastHour, g.LiveConvos = now, 2, 1
+		var b strings.Builder
+		for _, bit := range bdStory(g, now) {
+			b.WriteString(bit.Strong + bit.Text)
+		}
+		return b.String()
+	}
+	require.Contains(t, words(bdGlance{Live: 16, Working: 4}), "4 of 16 live agents working, by their last statuses.")
+	require.Contains(t, words(bdGlance{Live: 16, Working: 4, Waiting: 1, Blocked: 2}),
+		"4 of 16 live agents working, 1 waiting and 2 blocked or failed, by their last statuses.")
+	require.Contains(t, words(bdGlance{Live: 1, Working: 1}), "1 of 1 live agent working")
+	require.Contains(t, words(bdGlance{Live: 0, Waiting: 2}), "2 live agents waiting")
+	require.NotContains(t, words(bdGlance{Live: 0, Waiting: 2}), " of ")
+	require.Contains(t, words(bdGlance{Live: 5}), "No live agent has said what it is doing in the last day.")
 }

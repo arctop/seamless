@@ -3,12 +3,15 @@ SeamConsole.page('page-plan-steps.js', function (main, life) {
      board and a plan's page, each a [data-plan-scope]). Step rows are
      <details>; opening one fetches the task's peek fragment into its dossier
      once and the client owns it from then on (the container is
-     data-live-skip, so a live morph leaves it alone). A plan is one line
-     that opens (.plan-line > details.plan-fold): the board fetches its steps
-     the same way the first time it is open. Every listener is delegated from the document and every lookup is
-     re-queried, so a morph that replaces panel nodes cannot leave a stale
-     handle behind. Nothing here navigates: a failed fetch writes an error line
-     into the box and the visible data stays exactly as it was. */
+     data-live-skip, so a live morph leaves it alone). A plan is one card
+     whose fold opens its steps (.plan-card > details.plan-fold): a card
+     that leaves them out of the page fetches them the same way the first
+     time its fold is open, and so does a long run of closed steps
+     (details.step-run). Every listener is delegated from the document and
+     every lookup is re-queried, so a morph that replaces panel nodes cannot
+     leave a stale handle behind. Nothing here navigates: a failed fetch
+     writes an error line into the box and the visible data stays exactly as
+     it was. */
   var PANEL = '.tabpanel[data-panel="tasks"], [data-plan-scope]';
   function scopeOf(el) { return el && el.closest ? el.closest(PANEL) : null; }
   function inPanel(el) { return !!scopeOf(el); }
@@ -53,11 +56,19 @@ SeamConsole.page('page-plan-steps.js', function (main, life) {
     if (box && !box.getAttribute('data-loaded')) fill(box);
   }, true);
 
-  // A plan's line (.plan-line > details.plan-fold): the board loads what
-  // the opened plan shows the first time the fold is open, into a box the
-  // client owns from then on.
+  // A fold whose rows are not in the page (a card's steps, a long run of
+  // closed ones): they are fetched the first time the fold is open, into a
+  // box the client owns from then on. The box is the fold's own, never one
+  // of a fold inside it.
+  function boxOf(fold) {
+    var boxes = fold.querySelectorAll('[data-plan-steps]');
+    for (var i = 0; i < boxes.length; i++) {
+      if (boxes[i].closest('details') === fold) return boxes[i];
+    }
+    return null;
+  }
   function loadSteps(fold) {
-    var box = fold.querySelector('[data-plan-steps]');
+    var box = boxOf(fold);
     if (!box || box.getAttribute('data-loaded')) return;
     box.setAttribute('data-loaded', 'loading');
     // What the opened plan's own actions return to: the page that shows it.
@@ -77,10 +88,23 @@ SeamConsole.page('page-plan-steps.js', function (main, life) {
         box.removeAttribute('data-loaded'); // a later open retries
       });
   }
+  // An opened card takes a row of its own and a closed one goes back to its
+  // place: either way its fold stays under the pointer that pressed it, and
+  // the other cards move around it.
+  var pressed = null;
+  life.on(document, 'click', function (e) {
+    var sum = e.target.closest ? e.target.closest('.wk-grid .plan-fold > summary') : null;
+    pressed = sum && { fold: sum.parentNode, top: sum.getBoundingClientRect().top };
+  }, true);
   life.on(document, 'toggle', function (e) {
     var fold = e.target;
-    if (!fold.matches || !fold.matches('details.plan-fold') || !fold.open || !inPanel(fold)) return;
-    loadSteps(fold);
+    if (!fold.matches || !fold.matches('details.plan-fold, details.step-run') || !inPanel(fold)) return;
+    if (pressed && pressed.fold === fold) {
+      var moved = fold.firstElementChild.getBoundingClientRect().top - pressed.top;
+      if (Math.abs(moved) > 1) window.scrollBy(0, moved);
+    }
+    pressed = null;
+    if (fold.open) loadSteps(fold);
   }, true);
   // The plan the address names starts open: its line, or the line a row the
   // address names is in. A fold the server drew open loads its steps too.
@@ -88,10 +112,10 @@ SeamConsole.page('page-plan-steps.js', function (main, life) {
     var id = '';
     try { id = decodeURIComponent((location.hash || '').replace(/^#/, '')); } catch (e) { id = ''; }
     var at = id ? document.getElementById(id) : null;
-    var line = at && at.closest ? at.closest('.plan-line') : null;
-    var fold = line && inPanel(line) ? line.querySelector('details.plan-fold') : null;
+    var card = at && at.closest ? at.closest('.plan-card') : null;
+    var fold = card && inPanel(card) ? card.querySelector('details.plan-fold') : null;
     if (fold && !fold.open) fold.open = true;
-    document.querySelectorAll('details.plan-fold[open]').forEach(function (f) { if (inPanel(f)) loadSteps(f); });
+    document.querySelectorAll('details.plan-fold[open], details.step-run[open]').forEach(function (f) { if (inPanel(f)) loadSteps(f); });
   }
   // A star, an approval or a suggestion decided inside an opened plan morphs
   // the page around its box, which the morph skips: fetch that box again
@@ -122,6 +146,20 @@ SeamConsole.page('page-plan-steps.js', function (main, life) {
     target.classList.remove('flash');
     void target.offsetWidth;
     target.classList.add('flash');
+    // A step that asks the owner something is reached to be answered: its
+    // Answer opens with it.
+    var ask = answerOf(target);
+    if (ask) ask.open = true;
+  }
+  // The folded answer of a row: a step's stands in the block after it, a
+  // list row's inside it.
+  function answerOf(row) {
+    if (!row || !row.matches) return null;
+    if (row.matches('details.step')) {
+      var gate = row.nextElementSibling;
+      return gate && gate.matches('.work-gate') ? gate.querySelector('details.work-answer') : null;
+    }
+    return row.querySelector('details.work-answer');
   }
   life.on(document, 'click', function (e) {
     var chip = e.target.closest ? e.target.closest('[data-jump]') : null;
@@ -195,17 +233,72 @@ SeamConsole.page('page-plan-steps.js', function (main, life) {
     fill(box);
   });
 
-  // An empty answer to a gate asks once more, as on Home (inbox.js): the
-  // button's data-confirm stands exactly while its field is empty.
-  function syncAnswers() {
-    main.querySelectorAll('button[data-empty-confirm]').forEach(function (btn) {
-      var field = btn.form && btn.form.elements.note;
-      if (!field || btn.hasAttribute('data-armed')) return;
-      if (field.value.trim()) btn.removeAttribute('data-confirm');
-      else btn.setAttribute('data-confirm', btn.getAttribute('data-empty-confirm'));
+  // a on a row whose question waits behind Answer opens the fold and puts
+  // the caret in its field: the row's own decision key (rows.js) finds no
+  // button while the fold hides it, so the key comes here. Enter answers.
+  function foldedAnswer() {
+    var el = window.SeamKeys.at();
+    var row = el && el.closest ? el.closest('[data-row]') : null;
+    if (!row || !inPanel(row) && !row.closest('[data-ml-list]')) return null;
+    var ask = answerOf(row);
+    return ask && !ask.open ? ask : null;
+  }
+  life.key({
+    key: 'a', group: 'Rows', label: 'Answer the row\u2019s question: opens its field',
+    page: function () { return !!document.querySelector('.main details.work-answer'); },
+    when: function () { return !!foldedAnswer(); },
+    run: function () {
+      var ask = foldedAnswer();
+      ask.open = true;
+      var field = ask.querySelector('input[name="note"]');
+      if (field) field.focus();
+    }
+  });
+  // Opened by hand, the fold gives its field the caret too.
+  life.on(document, 'toggle', function (e) {
+    var ask = e.target;
+    if (!ask.matches || !ask.matches('details.work-answer') || !ask.open) return;
+    var field = ask.querySelector('input[name="note"]');
+    if (field && document.activeElement && ask.contains(document.activeElement)) field.focus();
+  }, true);
+
+  // The chain a step stands in: while the pointer or the focus is on a row,
+  // the rows it waits on and the rows that wait on it are lit (data-deps, on
+  // the row's mark, names its unfinished blockers). Only rows drawn in the
+  // same card.
+  var lit = [];
+  function depsOf(row) {
+    var dot = row.querySelector('summary > .wk-dot[data-deps]');
+    return dot ? dot.getAttribute('data-deps').split(' ') : [];
+  }
+  function unlight() {
+    lit.forEach(function (el) { el.classList.remove('is-before', 'is-after'); });
+    lit = [];
+  }
+  function light(row) {
+    unlight();
+    var card = row.closest('.plan-card');
+    if (!card) return;
+    var deps = depsOf(row);
+    card.querySelectorAll('details.step').forEach(function (other) {
+      if (other === row || !other.id) return;
+      var mark = '';
+      if (deps.indexOf(other.id) >= 0) mark = 'is-before';
+      else if (depsOf(other).indexOf(row.id) >= 0) mark = 'is-after';
+      if (!mark) return;
+      other.classList.add(mark);
+      lit.push(other);
     });
   }
-  life.on(document, 'input', syncAnswers);
-  life.on(document, 'seam:content-updated', syncAnswers);
-  syncAnswers();
+  var litFor = null;
+  function chainAt(e) {
+    var row = e.target.closest ? e.target.closest('details.step') : null;
+    if (row && !inPanel(row)) row = null;
+    if (row === litFor) return;
+    litFor = row;
+    if (row) light(row); else unlight();
+  }
+  life.on(document, 'mouseover', chainAt);
+  life.on(document, 'focusin', chainAt);
+  life.on(document, 'seam:content-updated', function () { litFor = null; unlight(); });
 });

@@ -1,28 +1,22 @@
+{{define "styles"}}<link rel="stylesheet" href="{{static "screen-review.css"}}">{{end}}
 {{define "content"}}
 {{with .Data}}
+{{- /* Held writes: what waits on the owner first, each write one card
+     ("held-card", proposals_shared.html) that says what the write says, why
+     it is held and where it came from, with its decision in its foot. Under
+     the cards, lockdown is one line with its switch, and what the screens
+     watch besides (files changed outside Seamless, the review of what was
+     already there, the sessions that read outside text) is one row each,
+     its explanation one press away. */}}
 <div class="held-page" data-held>
 <header class="mv2-bar">
   <h1>{{icon "pause"}}Held writes</h1>{{if .ProposalsOnly}}{{about "held" "Proposals from restricted accounts, kept out of briefings, recall and the gardener until you decide. Promote one to let it land exactly as the account wrote it; discard it to erase it."}}{{else}}{{about "held"}}{{end}}
-  <span class="mv2-count" aria-label="{{len .Pending}} writes waiting"><strong>{{len .Pending}}</strong>waiting</span>
+  <span class="mv2-count" aria-label="{{plural (len .Pending) "write waits" "writes wait"}} on you"><strong>{{len .Pending}}</strong>{{if eq (len .Pending) 1}}waits{{else}}wait{{end}} on you</span>
 </header>
 
-{{if not .ProposalsOnly}}<section class="held-lockdown{{if .Lockdown.On}} is-on{{end}}" aria-labelledby="held-lockdown-title" data-lockdown="{{if .Lockdown.On}}on{{else}}off{{end}}">
-  <h2 id="held-lockdown-title">{{icon "shield"}}Lockdown {{if .Lockdown.On}}<span class="badge warn">on</span>{{else}}<span class="badge">off</span>{{end}}</h2>
-  <p class="held-sub">During an incident: changes to constraints, conventions, protocols and stages wait here for you, and briefings and prompt recall carry only memories you confirmed or the review marked safe.</p>
-  {{if .Lockdown.File}}<p class="held-sub">{{icon "triangle-alert"}} Held on by the lockdown file{{if .Lockdown.FilePath}} <code>{{.Lockdown.FilePath}}</code>{{end}}. It lifts when that file goes; your switch cannot lift it.</p>{{end}}
-  <form method="post" action="/console/held/lockdown">
-    {{if .Lockdown.Console}}
-    <input type="hidden" name="on" value="0">
-    <button class="btn small" type="submit">Turn lockdown off</button>
-    {{else}}
-    <input type="hidden" name="on" value="1">
-    <button class="btn small" type="submit" data-confirm="Turn lockdown on? Agents receive only confirmed or reviewed memories, and their changes to binding rules wait for you." data-confirm-label="Turn it on">Turn lockdown on</button>
-    {{end}}
-  </form>
-</section>{{end}}
-
+<div class="held-main">
 {{if .Pending}}
-<section class="held-list" aria-label="Writes waiting for your review">
+<section class="held-list held-queue" aria-label="Writes that wait on you">
   {{range .Pending}}
   {{template "held-card" .}}
   {{end}}
@@ -32,109 +26,130 @@
   <div class="empty dotgrid"><span class="empty-ico">{{icon "pause"}}</span><div>{{if .ProposalsOnly}}Nothing is waiting. A restricted account's change to a constraint, convention, protocol or stage lands here as a proposal, and stays out of every briefing until you promote or discard it.{{else}}Nothing is waiting. A write lands here when it fails a screen (a secret, an injection marker, hidden characters, an encoded blob, an unlisted link), when a session that read outside text changes a constraint, convention, protocol or stage, and when any agent supersedes or deletes a constraint.{{if .Restricted}} A restricted account's change to a constraint, convention, protocol or stage waits here too, as a proposal for you to promote or discard.{{end}}{{end}}</div></div>
 </section>
 {{end}}
+</div>
 
-{{if not .ProposalsOnly}}<section class="held-corpus" aria-labelledby="held-drift-title">
-  <h2 id="held-drift-title">Changed outside Seamless</h2>
-  <p class="held-sub">A memory or note file that changed on disk without going through Seamless (an editor, a script, another program), or appeared there. It stays exactly as it is on disk, but it reaches no agent until you accept it. Accept records it as it stands; if it should not stand, edit or delete the file and it leaves this list by itself.</p>
+{{if or (not .ProposalsOnly) .Recent}}<aside class="held-side" aria-label="Lockdown, what the screens watch, and what was decided lately">
+{{if not .ProposalsOnly}}<section class="held-lockdown{{if .Lockdown.On}} is-on{{end}}" aria-labelledby="held-lockdown-title" data-lockdown="{{if .Lockdown.On}}on{{else}}off{{end}}">
+  <h2 id="held-lockdown-title">{{icon "shield"}}Lockdown is {{if .Lockdown.On}}on{{else}}off{{end}}</h2>
+  <p class="held-lockdown-gloss">{{if .Lockdown.On}}Changes to binding rules wait here, and agents receive only memories you confirmed or the review marked safe.{{else}}For an incident: it holds every change to a binding rule and briefs agents only on confirmed memories.{{end}}{{hintFor "lockdown" "While lockdown is on, changes to constraints, conventions, protocols and stages wait here for you, and briefings and prompt recall carry only memories you confirmed or the review marked safe."}}</p>
+  {{if .Lockdown.File}}<p class="held-lockdown-file">{{icon "triangle-alert"}} Held on by the lockdown file{{if .Lockdown.FilePath}} <code>{{.Lockdown.FilePath}}</code>{{end}}. It lifts when that file goes; your switch cannot lift it.</p>{{end}}
+  <form method="post" action="/console/held/lockdown">
+    {{if .Lockdown.Console}}
+    <input type="hidden" name="on" value="0">
+    <button class="btn small" type="submit">Turn lockdown off</button>
+    {{else}}
+    <input type="hidden" name="on" value="1">
+    <button class="btn small" type="submit" data-confirm="Turn lockdown on? Agents receive only confirmed or reviewed memories, and their changes to binding rules wait for you." data-confirm-label="Turn it on">Turn lockdown on</button>
+    {{end}}
+  </form>
+</section>
+
+<div class="held-watches">
+<section class="held-watch" aria-labelledby="held-drift-title">
+  <header class="held-watch-head">
+    <h2 id="held-drift-title">Changed outside Seamless</h2>{{hintFor "files changed outside Seamless" "A memory or note file that changed on disk without going through Seamless (an editor, a script, another program), or appeared there. It stays exactly as it is on disk, but it reaches no agent until you accept it. Accept records it as it stands; if it should not stand, edit or delete the file and it leaves this list by itself."}}
+    <p class="held-watch-state">{{if .Drifted}}{{plural (len .Drifted) "file reaches" "files reach"}} no agent until you accept {{if eq (len .Drifted) 1}}it{{else}}them{{end}}.{{else if .Review.Armed}}No file changed outside Seamless.{{else}}The drift watch starts when write screening is on.{{end}}</p>
+  </header>
   {{if .Drifted}}
   <div class="held-list">
     {{range .Drifted}}
     <article class="held-card" id="drift-{{.Path}}" data-drift="{{.Path}}"{{if .Accent}} data-accent="{{.Accent}}"{{end}}>
       <header class="held-card-head">
-        <span class="badge">{{.ItemKind}} {{if eq .Change "unknown"}}appeared{{else}}changed{{end}}</span>
+        <span class="held-what">{{.ItemKind}} {{if eq .Change "unknown"}}appeared{{else}}changed{{end}}</span>
         {{if .Link}}<a class="held-name mono" href="{{.Link}}">{{.Path}}</a>{{else}}<strong class="held-name mono">{{.Path}}</strong>{{end}}
         <span class="held-meta">{{if .Project}}{{.Project}}{{else}}global{{end}}{{with .At}} &middot; {{agoTime .}}{{end}}</span>
       </header>
-      {{if .Codes}}<ul class="held-reasons" aria-label="What the screens found">{{range .Codes}}<li class="held-reason" data-family="{{.Family}}"><code>{{.Code}}</code>{{if .Words}} {{.Words}}{{end}}</li>{{end}}</ul>{{else}}<p class="held-note">The screens found nothing in the changed text.</p>{{end}}
-      {{if .InjectedTotal}}<p class="held-note">Before it changed it reached {{.InjectedTotal}} session{{if ne .InjectedTotal 1}}s{{end}}:{{range .Injected}} <a class="mono" href="/console/sessions/{{.SessionID}}">{{.Name}}</a>{{end}}</p>{{end}}
+      {{if .Codes}}<div class="held-why"><span class="held-why-k">The screens found</span><ul class="held-reasons" aria-label="What the screens found">{{range .Codes}}{{template "held-reason" .}}{{end}}</ul></div>{{else}}<p class="held-note">The screens found nothing in the changed text.</p>{{end}}
+      {{if .InjectedTotal}}<p class="held-note">Before it changed it reached {{.InjectedTotal}} session{{if ne .InjectedTotal 1}}s{{end}}:{{range .Injected}} <a class="mono" href="/console/sessions/{{.SessionID}}">{{agentHandle .Name}}</a>{{end}}</p>{{end}}
       {{if .Preview}}
       <details class="held-preview-box" open>
         <summary>The file, as an agent would read it <small>(hidden characters spelled out, secrets redacted{{if .Marked}}; what each finding matched is marked in its color{{end}})</small></summary>
         <pre class="held-preview">{{.Marks}}</pre>
       </details>
       {{end}}
-      <div class="held-actions">
+      <footer class="held-actions">
+        <p class="held-actions-note">Accept records it as it stands. To refuse it, edit or delete the file.</p>
         <form method="post" action="/console/held/corpus/accept">
           <input type="hidden" name="path" value="{{.Path}}">
-          <button class="btn primary small" type="submit">{{icon "check"}} Accept</button>
+          <button class="btn primary" type="submit">{{icon "check"}} Accept</button>
         </form>
-      </div>
+      </footer>
     </article>
     {{end}}
   </div>
-  {{else}}
-  <p class="held-none">{{if .Review.Armed}}No file changed outside Seamless.{{else}}The drift watch starts when write screening is on.{{end}}</p>
   {{end}}
 </section>
 
-<section class="held-corpus" aria-labelledby="held-review-title">
-  <h2 id="held-review-title">Review</h2>
-  <p class="held-sub">When write screening was first turned on, every existing memory and note went through the same screens agent writes do (on this machine; nothing leaves it). Clean ones were marked safe; the rest are below for you. A safe mark holds while the item says exactly what it said when reviewed: an agent's later change lapses it, so under lockdown that item waits for you or the next review.</p>
-  <p class="held-meta">{{.Review.Items}} items &middot; {{.Review.Safe}} safe &middot; {{.Review.Flagged}} flagged &middot; {{.Review.Unreviewed}} not reviewed{{with .Review.Baseline}} &middot; first review {{agoTime .}}{{end}}{{with .Review.Reviewed}} &middot; last {{agoTime .}}{{end}}</p>
-  <form method="post" action="/console/held/review">
-    <button class="btn small" type="submit" data-confirm="Re-run the review? Every memory and note is screened again, and clean ones are marked safe as they read now." data-confirm-label="Re-run it">Re-run review</button>
-  </form>
+<section class="held-watch" aria-labelledby="held-review-title">
+  <header class="held-watch-head">
+    <h2 id="held-review-title">Review of what was already here</h2>{{hintFor "the review" "When write screening was first turned on, every existing memory and note went through the same screens agent writes do (on this machine; nothing leaves it). Clean ones were marked safe; the rest are listed here for you. A safe mark holds while the item says exactly what it said when reviewed: an agent's later change lapses it, so under lockdown that item waits for you or the next review."}}
+    <p class="held-watch-state">{{digits .Review.Items}} items: {{digits .Review.Safe}} safe, {{digits .Review.Flagged}} flagged, {{digits .Review.Unreviewed}} not reviewed{{with .Review.Reviewed}} &middot; last review {{agoTime .}}{{else}}{{with .Review.Baseline}} &middot; first review {{agoTime .}}{{end}}{{end}}</p>
+    <form method="post" action="/console/held/review">
+      <button class="btn small" type="submit" data-confirm="Re-run the review? Every memory and note is screened again, and clean ones are marked safe as they read now." data-confirm-label="Re-run it">Re-run review</button>
+    </form>
+  </header>
   {{if .Flagged}}
   <div class="held-list">
     {{range .Flagged}}
     <article class="held-card" id="flagged-{{.Path}}" data-flagged="{{.Path}}"{{if .Accent}} data-accent="{{.Accent}}"{{end}}>
       <header class="held-card-head">
-        <span class="badge">{{.ItemKind}}</span>
+        <span class="held-what">{{.ItemKind}}</span>
         {{if .Link}}<a class="held-name mono" href="{{.Link}}">{{.Path}}</a>{{else}}<strong class="held-name mono">{{.Path}}</strong>{{end}}
         <span class="held-meta">{{if .Project}}{{.Project}}{{else}}global{{end}}{{with .At}} &middot; reviewed {{agoTime .}}{{end}}</span>
       </header>
-      <ul class="held-reasons" aria-label="What the screens found">{{range .Codes}}<li class="held-reason" data-family="{{.Family}}"><code>{{.Code}}</code>{{if .Words}} {{.Words}}{{end}}</li>{{end}}</ul>
-      {{if .InjectedTotal}}<p class="held-note">Reached {{.InjectedTotal}} session{{if ne .InjectedTotal 1}}s{{end}}:{{range .Injected}} <a class="mono" href="/console/sessions/{{.SessionID}}">{{.Name}}</a>{{end}}</p>{{end}}
+      <div class="held-why"><span class="held-why-k">The screens found</span><ul class="held-reasons" aria-label="What the screens found">{{range .Codes}}{{template "held-reason" .}}{{end}}</ul></div>
+      {{if .InjectedTotal}}<p class="held-note">Reached {{.InjectedTotal}} session{{if ne .InjectedTotal 1}}s{{end}}:{{range .Injected}} <a class="mono" href="/console/sessions/{{.SessionID}}">{{agentHandle .Name}}</a>{{end}}</p>{{end}}
       {{if .Preview}}
       <details class="held-preview-box">
         <summary>The item, as an agent would read it <small>(hidden characters spelled out, secrets redacted{{if .Marked}}; what each finding matched is marked in its color{{end}})</small></summary>
         <pre class="held-preview">{{.Marks}}</pre>
       </details>
       {{end}}
-      <div class="held-actions">
+      <footer class="held-actions">
+        <p class="held-actions-note">A safe mark holds while the item says exactly what it says now.</p>
         <form method="post" action="/console/held/corpus/safe">
           <input type="hidden" name="path" value="{{.Path}}">
-          <button class="btn small" type="submit">{{icon "check"}} Mark safe</button>
+          <button class="btn" type="submit">{{icon "check"}} Mark safe</button>
         </form>
-      </div>
+      </footer>
     </article>
     {{end}}
   </div>
-  {{else if .Review.Armed}}
-  <p class="held-none">Nothing is flagged.</p>
   {{end}}
 </section>
 
-<section class="held-sessions" aria-labelledby="held-sessions-title">
-  <h2 id="held-sessions-title">Sessions that read outside text</h2>
-  <p class="held-sub">An agent guard marks a session after a tool brings outside text into it (a web page, a mail, a fetched file). Its changes to binding rules are held until you clear the mark. Only you can clear it; a new session starts unmarked.</p>
+<section class="held-watch held-sessions" aria-labelledby="held-sessions-title">
+  <header class="held-watch-head">
+    <h2 id="held-sessions-title">Sessions that read outside text</h2>{{hintFor "sessions that read outside text" "An agent guard marks a session after a tool brings outside text into it (a web page, a mail, a fetched file). Its changes to binding rules are held until you clear the mark. Only you can clear it; a new session starts unmarked."}}
+    <p class="held-watch-state">{{if .Tainted}}{{plural (len .Tainted) "session carries" "sessions carry"}} the mark: {{if eq (len .Tainted) 1}}its{{else}}their{{end}} changes to binding rules are held.{{else}}No session carries the mark.{{end}}</p>
+  </header>
   {{if .Tainted}}
   <ul class="held-taints">
     {{range .Tainted}}
     <li class="held-taint" id="taint-{{.SessionID}}" data-taint="{{.SessionID}}">
-      <a class="mono" href="/console/sessions/{{.SessionID}}">{{.Name}}</a>
-      <span class="held-meta">{{if .Project}}{{.Project}}{{else}}global{{end}} &middot; {{.Status}} &middot; <code>{{.Reason}}</code> &middot; since {{agoTime .Since}}</span>
+      <a class="mono" href="/console/sessions/{{.SessionID}}" title="{{.Name}}">{{agentHandle .Name}}</a>
+      <span class="held-meta">{{if .Project}}{{.Project}}{{else}}global{{end}} &middot; {{.Status}} &middot; marked {{timeAs .Since (agoPhrase .Since)}} by <code>{{.Reason}}</code></span>
       <form method="post" action="/console/held/sessions/{{.SessionID}}/clear">
         <button class="btn small" type="submit" data-confirm="Clear the outside-text mark on this session? Its changes to binding rules will land without a hold." data-confirm-label="Clear it">Clear mark</button>
       </form>
     </li>
     {{end}}
   </ul>
-  {{else}}
-  <p class="held-none">No session carries the mark.</p>
   {{end}}
-</section>{{end}}
+</section>
+</div>{{end}}
 
 {{if .Recent}}
 <section class="held-recent" aria-labelledby="held-recent-title">
   <h2 id="held-recent-title">Recently decided</h2>
   <ul class="held-history">
     {{range .Recent}}
-    <li><span class="badge{{if eq .Status "released"}} ok{{end}}">{{if and .Proposal (eq .Status "released")}}promoted{{else}}{{.Status}}{{end}}</span> {{.What}} <strong>{{.Name}}</strong> <span class="held-meta">{{if .Project}}{{.Project}}{{else}}global{{end}}{{if .Proposal}} &middot; proposed by {{if .Account}}account {{.Account}}{{else}}a restricted account{{end}}{{end}}{{range .Reasons}} &middot; <code>{{.Code}}</code>{{end}}{{with .ResolvedAt}} &middot; {{agoTime .}}{{end}}</span></li>
+    <li><span class="badge{{if eq .Status "released"}} ok{{end}}">{{if and .Proposal (eq .Status "released")}}promoted{{else}}{{.Status}}{{end}}</span> {{.What}} <strong>{{.Name}}</strong> <span class="held-meta">{{if .Project}}{{.Project}}{{else}}global{{end}}{{if .Proposal}} &middot; proposed by {{if .Account}}account {{.Account}}{{else}}a restricted account{{end}}{{end}}{{range .Reasons}} &middot; <span title="{{.Code}}">{{if .Words}}{{.Words}}{{else}}{{.Code}}{{end}}</span>{{end}}{{with .ResolvedAt}} &middot; {{agoTime .}}{{end}}</span></li>
     {{end}}
   </ul>
 </section>
 {{end}}
+</aside>{{end}}
 </div>
 {{end}}
 {{end}}

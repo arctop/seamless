@@ -88,7 +88,10 @@ func TestLibrary_OneListOfBoth(t *testing.T) {
 	require.Equal(t, []string{m2.ID, n.ID, m.ID}, mlRows(all))
 	require.Contains(t, all, `aria-label="3 memories and notes"`)
 	require.Contains(t, all, `<h1>`)
-	require.Regexp(t, `href="/console/library" class="on" aria-current="true">All<`, all)
+	require.Contains(t, all, `<a class="ml-chip on" href="/console/library" aria-current="true">Everything<span class="n">3</span></a>`,
+		"the rail's first row is the whole Library, with what it holds")
+	require.Contains(t, all, `<a class="ml-chip" href="/console/library?type=memories">Memories<span class="n">2</span></a>`)
+	require.Contains(t, all, `<a class="ml-chip" href="/console/library?type=notes">Notes<span class="n">1</span></a>`)
 	require.NotContains(t, libMain(t, all), "reach rate", "no measure of the store on the first view")
 	require.NotContains(t, libMain(t, all), "surfaced of")
 
@@ -109,7 +112,9 @@ func TestLibrary_OneListOfBoth(t *testing.T) {
 		require.ElementsMatch(t, tc.want, mlRows(getHTMLBody(t, mux, libraryPath+tc.query)), tc.query)
 	}
 	tagged := getHTMLBody(t, mux, libraryPath+"?tag=research&q=one")
-	require.Contains(t, tagged, `href="/console/library?q=one&amp;tag=research&amp;type=memories"`, "the switch keeps what both have")
+	require.Contains(t, tagged, `<a class="ml-chip" href="/console/library?q=one&amp;tag=research&amp;type=memories">Memories<span class="n">0</span></a>`,
+		"the rail's halves keep what both have, and count under it")
+	require.Contains(t, tagged, `<a class="ml-chip" href="/console/library?q=one&amp;tag=research&amp;type=notes">Notes<span class="n">1</span></a>`)
 	require.Contains(t, all, `>research<span class="n">2</span></a>`, "a tag chip counts both")
 
 	for _, bad := range []string{"?type=tasks", "?sort=nope", "?type=notes&sort=reach", "?status=nope"} {

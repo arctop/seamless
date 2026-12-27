@@ -2,7 +2,6 @@ package console
 
 import (
 	"context"
-	"fmt"
 	"time"
 
 	"github.com/arctop/seamless/internal/core"
@@ -11,7 +10,7 @@ import (
 )
 
 // The parts of Seamless that need the owner's attention, read cheaply: the
-// ones the System section draws as "Needs attention" (partWarn), without the
+// ones the System section draws as "Needs you" (partWarn), without the
 // rest of its page. The Settings list says how System stands with it, and
 // Home's health line names the part (partFacts). A test holds the two to one
 // answer (TestPartsInTrouble_AreWhatSystemMarks).
@@ -29,9 +28,12 @@ type partTrouble struct {
 	Title, Href string
 }
 
-// hookErrorsShown caps the count of the last day's hook errors: past it the
-// number says nothing more.
-const hookErrorsShown = 50
+// hookFailedWords says how many hook calls failed in the last 24 hours: one
+// figure in one wording, on Home's health line and on the System section's
+// Hooks part.
+func hookFailedWords(n int) string {
+	return plural(n, "hook call", "hook calls") + " failed in the last 24 hours"
+}
 
 // partHref is a part's row on the System section.
 func partHref(id string) string {
@@ -47,11 +49,7 @@ func (s *Service) partsInTrouble(ctx context.Context, now time.Time) []partTroub
 		out = append(out, partTrouble{ID: "mcp", Label: "MCP", Text: "MCP refuses every call", Title: "No bearer key is set", Href: partHref("mcp")})
 	}
 	if n := s.hookErrorsToday(ctx, now); n > 0 {
-		words := plural(n, "hook error", "hook errors")
-		if n >= hookErrorsShown {
-			words = fmt.Sprintf("%d+ hook errors", hookErrorsShown)
-		}
-		out = append(out, partTrouble{ID: "hooks", Label: "Hooks", Text: words + " in the last day",
+		out = append(out, partTrouble{ID: "hooks", Label: "Hooks", Text: hookFailedWords(n),
 			Title: "An agent's hook call failed, so a session may have missed its briefing", Href: partHref("hooks")})
 	}
 	if s.cfg.Approvals != nil || s.grantsOn(ctx) {
@@ -128,17 +126,33 @@ func (s *Service) embeddingsTrouble(ctx context.Context) []partTrouble {
 	return []partTrouble{p}
 }
 
-// hookErrorsToday counts the hook errors of the last 24 hours, at most
-// hookErrorsShown.
+// hookErrorsToday counts the hook errors of the last 24 hours, through the
+// request's handle, by that kind's index.
 func (s *Service) hookErrorsToday(ctx context.Context, now time.Time) int {
 	if s.cfg.Events == nil {
 		return 0
 	}
-	page, err := s.eventLog(ctx).ByKindsAfter(ctx, []core.EventKind{core.EventHookError}, core.FormatTime(now.Add(-24*time.Hour)), "", "", hookErrorsShown)
+	n, err := s.eventLog(ctx).CountSince(ctx, core.EventHookError, core.FormatTime(now.Add(-24*time.Hour)))
 	if err != nil {
 		s.logger.Warn("console: hook errors", "error", err)
 	}
-	return len(page)
+	return n
+}
+
+// lastHookError is the id of the newest hook error of the last 24 hours, ""
+// when there is none or the read fails: one indexed row.
+func (s *Service) lastHookError(ctx context.Context, now time.Time) string {
+	if s.cfg.Events == nil {
+		return ""
+	}
+	page, err := s.eventLog(ctx).ByKindsAfter(ctx, []core.EventKind{core.EventHookError}, core.FormatTime(now.Add(-24*time.Hour)), "", "", 1)
+	if err != nil {
+		s.logger.Warn("console: last hook error", "error", err)
+	}
+	if len(page) == 0 {
+		return ""
+	}
+	return page[0].ID
 }
 
 // partFacts are Home's health line's words for the parts in trouble that the
@@ -151,7 +165,7 @@ func (s *Service) partFacts(ctx context.Context, now time.Time) []healthFact {
 		if p.Text == "" {
 			continue
 		}
-		f := healthFact{Icon: "triangle-alert", Text: p.Text, Title: p.Title, Href: p.Href, Tone: "warn"}
+		f := healthFact{Icon: "triangle-alert", Text: p.Text, Title: p.Title, Href: p.Href, Tone: "warn", Part: p.ID, Trouble: true}
 		if above := aboveLevel(p.Href, lvl); above != "" {
 			f.Text += " (" + above + ")"
 		}

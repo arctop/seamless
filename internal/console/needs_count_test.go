@@ -28,12 +28,14 @@ import (
 	"github.com/arctop/seamless/internal/store"
 )
 
-// ncHead is the number Home's head draws, 0 while nothing waits.
+// ncHead is the number Home draws beside its card, and the queue in its
+// head, 0 while nothing waits: then neither draws a number.
 func ncHead(t *testing.T, page string) int {
 	t.Helper()
 	m := hmHeadRe.FindStringSubmatch(page)
 	if m == nil {
-		require.Contains(t, page, `<span class="mv2-count">Nothing waits on you</span>`)
+		require.NotContains(t, page, `class="home-count"`)
+		require.Contains(t, page, "Nothing waits on you")
 		return 0
 	}
 	n, err := strconv.Atoi(m[2])
@@ -120,13 +122,13 @@ func ncHeadIsTheLanesAndTheBadge(t *testing.T, lvl level) {
 	}
 	require.Equal(t, sbBadge{Drawn: true, Kind: "queue", Count: d.Count}, badges[homePath], "Home's row says the head's number")
 	lanes := map[string]int{}
-	for _, m := range ncLaneRe.FindAllStringSubmatch(page, -1) {
+	for _, m := range ncLaneRe.FindAllStringSubmatch(sbPage(t, c.mux, homeItemsPath), -1) {
 		n, err := strconv.Atoi(m[2])
 		require.NoError(t, err)
 		lanes[m[1]] = n
 	}
 	require.Equal(t, map[string]int{"Waiting on you": 9, "Loose ends": 2}, lanes)
-	require.Contains(t, page, `aria-label="11 need you"><strong>11</strong>need you</span>`,
+	require.Contains(t, page, `aria-label="11 need you"><strong>11</strong> need you</span>`,
 		"the head says both lanes, in words that are neither's")
 	frame, _ := atCounts(t, func(r *http.Request) *httptest.ResponseRecorder { return do(c.mux, r) }, atKeyed("/console/events?feed=counts"))
 	require.Equal(t, d.Count, atSum(frame.Needs), "and what the tab's title counts")
@@ -209,7 +211,8 @@ func TestNcHome_DrawsTheLanes(t *testing.T) {
 			ClaimedBy: gone, LeaseExpiresAt: &expired})
 	}
 
-	page := getHTMLBody(t, c.mux, homePath)
+	require.Equal(t, 9, ncHead(t, getHTMLBody(t, c.mux, homePath)), "Home says the number beside its card")
+	page := getHTMLBody(t, c.mux, homeItemsPath)
 	lvInOrder(t, page,
 		`data-home-lane="waiting"`, `Waiting on you</span> <span class="n">4</span>`,
 		`data-home-lane="loose"`, `Loose ends</span> <span class="n">5</span>`,
@@ -305,7 +308,7 @@ func TestNcGate_AnswerReachesTheTask(t *testing.T) {
 
 	path, _, errMsg = hmLanded(t, ndAct(t, c.mux, gates[1], "/console/tasks/"+plain+"/gate/clear", nil))
 	require.Empty(t, errMsg)
-	require.Equal(t, homePath, path, "the last one lands on Home")
+	require.Equal(t, homeItemsPath, path, "the last one lands on the queue it was decided in")
 	got, err = store.TaskByID(context.Background(), c.db, plain)
 	require.NoError(t, err)
 	require.Equal(t, core.TaskDone, got.Status)
@@ -631,7 +634,8 @@ func TestNcAccess_AGrantNamesBothItsAccesses(t *testing.T) {
 }
 
 // A loose end's Release takes the claim that was shown: one an agent has
-// taken again since stays with that agent, from Home and from the Work board.
+// taken again since stays with that agent, from Home and from the Tasks list,
+// whose row offered the release for a claim it showed as lapsed.
 func TestNcRelease_LeavesAClaimThatIsLiveAgain(t *testing.T) {
 	for _, kind := range []string{needs.Lapsed, needs.Unclaimed} {
 		t.Run(kind, func(t *testing.T) {
@@ -644,8 +648,15 @@ func TestNcRelease_LeavesAClaimThatIsLiveAgain(t *testing.T) {
 			for _, page := range []string{"/console/plans", "/console/tasks"} {
 				board.WriteString(sbPage(t, c.mux, page))
 			}
-			onBoard := between(t, board.String(), `action="`+action+`"`, "<form", "</form>")
-			require.Contains(t, onBoard, `name="`+looseClaimField+`" value="1"`)
+			if kind == needs.Lapsed {
+				// The list's row showed the claim as lapsed, and its Release says so.
+				onBoard := between(t, board.String(), `action="`+action+`"`, "<form", "</form>")
+				require.Contains(t, onBoard, `name="`+looseClaimField+`" value="1"`)
+			} else {
+				// A start nobody claimed has Mark done on its row: no list
+				// offers a release that does not say what it showed.
+				require.NotContains(t, board.String(), `action="`+action+`"`)
+			}
 
 			_, err := store.ClaimTask(context.Background(), c.db, id, s.liveID, 15*time.Minute, time.Now().UTC())
 			require.NoError(t, err)
@@ -677,4 +688,31 @@ func TestNcRelease_AChangedItemOfOddBytesIsRefused(t *testing.T) {
 	_, _, errMsg := hmLanded(t, dcFollow(c.mux, f.Action, f.Fields.Encode()))
 	require.Contains(t, errMsg, "Nothing was decided")
 	require.Equal(t, core.TaskInProgress, tkTaskByID(t, c.db, id).Status)
+}
+
+// A question offers its own answer only where its form says it: yes or no, or
+// one of two short sides. Everything else is the owner's to write.
+func TestGatePicks_OnlyWhatTheQuestionOffers(t *testing.T) {
+	yesNo := []string{"Yes", "No"}
+	for question, want := range map[string][]string{
+		"Keep the old backups?":                                  yesNo,
+		"May the agent account read this folder?":                yesNo,
+		"The vendor asked for a year. Do we accept?":             yesNo,
+		"Delete the table? It cannot be brought back.":           yesNo,
+		"Saturday night or Sunday morning?":                      {"Saturday night", "Sunday morning"},
+		"rename it or keep the old name?":                        {"Rename it", "Keep the old name"},
+		"Do we renew for one year or two?":                       nil,
+		"Which night can the change run?":                        nil,
+		"What should the release be called?":                     nil,
+		"Ship it to everyone, or to the pilot group first?":      nil,
+		"Keep the backups? And for how long?":                    nil,
+		"The long name of the new project or the old short one?": nil,
+		"Name for the release?":                                  nil,
+		"pick a vendor":                                          nil,
+		"":                                                       nil,
+		"?":                                                      nil,
+		"or?":                                                    nil,
+	} {
+		require.Equal(t, want, gatePicks(question), question)
+	}
 }

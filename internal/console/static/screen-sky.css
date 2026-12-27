@@ -14,6 +14,27 @@
 .sky-wait > a { grid-area: 1 / 1; z-index: 1; }
 .js .sky-wait:not(.is-failed) > a { visibility: hidden; }
 
+/* A halo's gradient is its kind's (constellation.go draws one per kind): named
+   here once, not on each star. A kind the console does not know borrows the
+   grey of refuted. */
+.st .halo { fill: url(#sky-h-refuted); }
+.st[data-k="gotcha"] .halo { fill: url(#sky-h-gotcha); }
+.st[data-k="constraint"] .halo { fill: url(#sky-h-constraint); }
+.st[data-k="convention"] .halo { fill: url(#sky-h-convention); }
+.st[data-k="reference"] .halo { fill: url(#sky-h-reference); }
+.st[data-k="decision"] .halo { fill: url(#sky-h-decision); }
+.st[data-k="runbook"] .halo { fill: url(#sky-h-runbook); }
+.st[data-k="protocol"] .halo { fill: url(#sky-h-protocol); }
+.st[data-k="stage"] .halo { fill: url(#sky-h-stage); }
+
+/* A project in the readout is its name and its count, on one line. */
+.sky-scope { padding: 6px 8px; }
+
+/* Beside the chart the readout is cut to the chart's height. Clipped, not
+   hidden: a hidden box scrolls, and the lists' outdent let a focus on the
+   search move the whole readout four pixels to the left. */
+@container sky (min-width: 941px) { .sky-side { overflow: clip; } }
+
 /* Which memories reached agents, under the chart. */
 .sky-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 18px; align-items: start; margin-bottom: 18px; }
 .sky-cards > .ov2-panel { margin: 0; }

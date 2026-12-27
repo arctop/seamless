@@ -75,67 +75,90 @@ func TestAnswerFor_Cases(t *testing.T) {
 		status  string
 		lead    string
 		rest    string
+		// ahead is the part of the answer about steps nobody can act on yet
+		// (Answer.Ahead): sentences of rest, in its order, but that a step
+		// behind the owner's gate counts among those that follow.
+		ahead string
 	}{
 		// Something can start.
 		{name: "one step, nothing after it", tasks: "a", lead: "1 step can start now."},
 		{name: "one step, a chain after it", tasks: "a b>a c>b",
-			lead: "1 step can start now.", rest: "2 more follow. Longest chain left: 3."},
+			lead: "1 step can start now.", rest: "2 more follow. Longest chain left: 3.",
+			ahead: "2 more follow. Longest chain left: 3."},
 		{name: "two steps with no dependency between them", tasks: "a b c>a d>b",
-			lead: "2 steps can start now.", rest: "No dependency between them. 2 more follow. Longest chain left: 2."},
+			lead: "2 steps can start now.", rest: "No dependency between them. 2 more follow. Longest chain left: 2.",
+			ahead: "2 more follow. Longest chain left: 2."},
 		{name: "two steps, one behind the other through a finished step", tasks: "a x:done>a b>x",
 			lead: "2 steps can start now.", rest: "They are linked through finished steps."},
 		{name: "three steps, two of them linked", tasks: "a x:done>a b>x c",
 			lead: "3 steps can start now.", rest: "No dependency between 2 of them."},
 		{name: "one can start beside one in hand", tasks: "a b:claimed c>a,b",
-			lead: "1 step can start now.", rest: "1 more is in hand. 1 more follows. Longest chain left: 2."},
+			lead: "1 step can start now.", rest: "1 more is in hand. 1 more follows. Longest chain left: 2.",
+			ahead: "1 more follows. Longest chain left: 2."},
 		{name: "one can start while an answer holds the rest", tasks: "a g:gate=owner+asks b>g c>b",
-			lead: "1 step can start now.", rest: "Your answer holds 2 steps."},
+			lead: "1 step can start now.", rest: "Your answer holds 2 steps.",
+			ahead: "2 more follow. Longest chain left: 3."},
 		{name: "one can start beside a claim that lapsed", tasks: "a b:lapsed",
 			lead: "1 step can start now.", rest: "1 step in progress has no live claim: any agent can claim it."},
 
 		// Nothing can start because a person has to act.
 		{name: "a gate asks the owner", tasks: "a:done g:gate=owner+asks>a b>g c>b",
-			lead: "Nothing can start.", rest: "Your answer holds 2 steps."},
+			lead: "Nothing can start.", rest: "Your answer holds 2 steps.",
+			ahead: "2 more follow. Longest chain left: 3."},
 		{name: "a gate the owner only marks as handled", tasks: "g:gate=owner b>g c>b",
-			lead: "Nothing can start.", rest: "2 steps wait on you."},
+			lead: "Nothing can start.", rest: "2 steps wait on you.",
+			ahead: "2 more follow. Longest chain left: 3."},
 		{name: "a step's own question holds the step too", tasks: "a:own=owner+asks b>a",
-			lead: "Nothing can start.", rest: "Your answer holds 2 steps."},
+			lead: "Nothing can start.", rest: "Your answer holds 2 steps.",
+			ahead: "1 more follows. Longest chain left: 2."},
 		{name: "two gates that ask, a step behind both counted once", tasks: "g:gate=owner+asks h:gate=Owner+asks b>g,h c>h",
-			lead: "Nothing can start.", rest: "Your 2 answers hold 2 steps."},
+			lead: "Nothing can start.", rest: "Your 2 answers hold 2 steps.",
+			ahead: "2 more follow. Longest chain left: 2."},
 		{name: "a gate nothing waits for", tasks: "g:gate=owner+asks",
 			lead: "Nothing can start.", rest: "1 gate waits on you."},
 		{name: "a gate that holds work of another plan too", tasks: "g:gate=owner+asks b>g x:outside>g",
-			lead: "Nothing can start.", rest: "Your answer holds 1 step here and 1 outside the plan."},
+			lead: "Nothing can start.", rest: "Your answer holds 1 step here and 1 outside the plan.",
+			ahead: "1 more follows. Longest chain left: 2."},
 		{name: "a gate that holds only another plan's work", tasks: "g:gate=owner x:outside>g",
 			lead: "Nothing can start.", rest: "1 task outside the plan waits on you."},
 		{name: "another plan's gate: only this plan's steps count", tasks: "g:gate=owner+asks+outside b>g x:outside>g",
-			lead: "Nothing can start.", rest: "Your answer holds 1 step."},
+			lead: "Nothing can start.", rest: "Your answer holds 1 step.",
+			ahead: "1 more follows. Longest chain left: 2."},
 		{name: "a gate on hardware", tasks: "g:gate=hardware b>g",
-			lead: "Nothing can start.", rest: "1 step waits on hardware."},
+			lead: "Nothing can start.", rest: "1 step waits on hardware.",
+			ahead: "1 step waits on hardware."},
 		{name: "gates on the owner and on two others", tasks: "g:gate=owner+asks h:gate=hardware r:gate=reviewer:sam b>g c>h,r d>c",
-			lead: "Nothing can start.", rest: "Your answer holds 1 step. 2 steps wait on hardware and reviewer:sam."},
+			lead: "Nothing can start.", rest: "Your answer holds 1 step. 2 steps wait on hardware and reviewer:sam.",
+			ahead: "2 steps wait on hardware and reviewer:sam. 1 more follows. Longest chain left: 3."},
 		{name: "a step held for approval", tasks: "a:proposed b>a",
-			lead: "Nothing can start.", rest: "1 step waits for your approval. 1 more follows. Longest chain left: 2."},
+			lead: "Nothing can start.", rest: "1 step waits for your approval. 1 more follows. Longest chain left: 2.",
+			ahead: "1 more follows. Longest chain left: 2."},
 
 		// Nothing else can start because all of it is in hand.
 		{name: "all in hand", tasks: "a:claimed b:claimed",
 			lead: "Nothing else can start: 2 steps are in hand."},
 		{name: "in hand, a chain after it", tasks: "a:claimed b>a c>b",
-			lead: "Nothing else can start: 1 step is in hand.", rest: "2 more follow. Longest chain left: 3."},
+			lead: "Nothing else can start: 1 step is in hand.", rest: "2 more follow. Longest chain left: 3.",
+			ahead: "2 more follow. Longest chain left: 3."},
 		{name: "in hand, and the owner's answer holds the rest", tasks: "a:claimed g:gate=owner+asks b>a,g c>b",
-			lead: "Nothing else can start: 1 step is in hand.", rest: "Your answer holds 2 steps."},
+			lead: "Nothing else can start: 1 step is in hand.", rest: "Your answer holds 2 steps.",
+			ahead: "2 more follow. Longest chain left: 3."},
 		{name: "a claim lapsed: an agent can take it, so something can start", tasks: "a:lapsed b>a",
-			lead: "1 step in progress has no live claim: any agent can claim it.", rest: "1 more follows. Longest chain left: 2."},
+			lead: "1 step in progress has no live claim: any agent can claim it.", rest: "1 more follows. Longest chain left: 2.",
+			ahead: "1 more follows. Longest chain left: 2."},
 		{name: "one lapsed, one never claimed, one in hand", tasks: "a:lapsed b:unclaimed c:claimed",
 			lead: "2 steps in progress have no live claim: any agent can claim them.", rest: "1 step is in hand."},
 
 		// Nothing can start because of work the plan does not hold.
 		{name: "a blocker in a locked project, never named and never counted", tasks: "a b>a", hidden: map[string]int{"a": 3},
-			lead: "Nothing can start.", rest: "1 step waits on work in a locked project. 1 more follows. Longest chain left: 2."},
+			lead: "Nothing can start.", rest: "1 step waits on work in a locked project. 1 more follows. Longest chain left: 2.",
+			ahead: "1 step waits on work in a locked project. 1 more follows. Longest chain left: 2."},
 		{name: "a blocker outside the plan", tasks: "x:outside a>x b>a",
-			lead: "Nothing can start.", rest: "2 steps wait on work outside the plan."},
+			lead: "Nothing can start.", rest: "2 steps wait on work outside the plan.",
+			ahead: "2 steps wait on work outside the plan."},
 		{name: "a cycle the store would have refused", tasks: "a>b b>a",
-			lead: "Nothing can start.", rest: "2 steps wait on a dependency cycle."},
+			lead: "Nothing can start.", rest: "2 steps wait on a dependency cycle.",
+			ahead: "2 steps wait on a dependency cycle."},
 
 		// No step left, and no step yet.
 		{name: "finished", tasks: "a:done b:done>a", lead: "All 2 steps are done."},
@@ -154,7 +177,13 @@ func TestAnswerFor_Cases(t *testing.T) {
 			tasks := ansTasks(t, tc.tasks)
 			got := AnswerFor(AnswerInput{Project: "ops", Slug: "p", Graph: GraphForPlan("ops", "p", tasks, tc.hidden),
 				Tasks: tasks, Hidden: tc.hidden, Now: ansNow, Capture: tc.capture, Status: tc.status})
-			require.Equal(t, Answer{Lead: tc.lead, Rest: tc.rest}, got)
+			require.Equal(t, []string{tc.lead, tc.rest, tc.ahead}, []string{got.Lead, got.Rest, got.Ahead})
+			// Beside what waits on the owner: the same answer without it.
+			require.True(t, strings.HasSuffix(got.Beside, got.Ahead), got.Beside)
+			require.NotRegexp(t, `on you|Your|your approval`, got.Beside)
+			for _, said := range strings.SplitAfter(strings.TrimSuffix(got.Beside, got.Ahead), ". ") {
+				require.Contains(t, tc.rest, strings.TrimSpace(said), "in the answer's own words")
+			}
 			require.Equal(t, strings.TrimSpace(tc.lead+" "+tc.rest), got.String())
 		})
 	}

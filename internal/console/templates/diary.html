@@ -20,10 +20,10 @@
         </div>
         <h1 class="dy-date">{{.Date}} <span class="dy-year">{{.Year}}</span></h1>
         {{- /* A first run has no day to characterize yet: no stamp. */}}
-        {{if not .FirstRun}}{{with .Character.Word}}<p class="dy-tag-row"><span class="dy-tag" title="{{$v.Character.Rule}}">{{.}}</span></p>{{end}}{{end}}
+        {{if not .FirstRun}}{{with .Character.Word}}<p class="dy-tag-row"><span class="dy-tag">{{.}}</span><span class="dy-tag-why">{{$v.Character.Rule}}</span></p>{{end}}{{end}}
         <p class="dy-headline">{{.Headline}}</p>
         {{if or .StartedHref .Locked}}<p class="dy-meta">
-          {{- with .StartedHref}}<a class="dy-started" href="{{.}}">{{icon "terminal"}}Sessions started this day ({{$v.Started}})</a>{{end}}
+          {{- with .StartedHref}}<a class="dy-started" href="{{.}}">{{icon "terminal"}}{{plural $v.Started "session" "sessions"}} started this day</a>{{end}}
           {{- with .Locked}}<span class="dy-locked">{{icon "lock"}}Work in locked projects is not shown: {{joinAnd .}}</span>{{end}}
         </p>{{end}}
       </header>
@@ -70,7 +70,7 @@
             <h3 id="dy-also-h">Also that day</h3>
             <ul class="dy-also-list">{{range .Also.Head}}{{template "dy-also-row" .}}{{end}}</ul>
             {{- with .Also.Fold}}
-            <details class="dy-fold" id="{{.ID}}">{{template "dy-fold-line" .}}<ul class="dy-also-list">{{range $v.Also.Rest}}{{template "dy-also-row" .}}{{end}}</ul></details>
+            {{if .Href}}{{template "dy-fold-fetched" .}}{{else}}<details class="dy-fold" id="{{.ID}}">{{template "dy-fold-line" .}}{{template "dy-part-also" $v}}</details>{{end}}
             {{- end}}
           </section>{{end}}
 
@@ -103,30 +103,30 @@
           </section>{{end}}
           <section class="dy-panel">
             <header class="kit-head is-inset"><h2>Projects</h2><p class="kit-gloss">by {{.RankedBy}}</p></header>
-            {{if .Ranked}}{{.Ranked}}{{else}}<p class="kit-empty is-inset">No busy time or tokens recorded yet.</p>{{end}}
+            {{if .Ranked}}{{.Ranked}}{{with .RankedMore}}<p class="dy-panel-foot">{{.}}</p>{{end}}{{else}}<p class="kit-empty is-inset">No busy time or tokens recorded yet.</p>{{end}}
           </section>
           <section class="dy-panel" id="diary-closed" aria-labelledby="dy-closed-h">
             <header class="kit-head is-inset"><h2 id="dy-closed-h">Tasks closed</h2></header>
             {{if .Closed.Head}}<ul class="dy-items">{{range .Closed.Head}}{{template "dy-item" .}}{{end}}</ul>
             {{- with .Closed.Fold}}
-            <details class="dy-fold" id="{{.ID}}">{{template "dy-fold-line" .}}<ul class="dy-items">{{range $v.Closed.Rest}}{{template "dy-item" .}}{{end}}</ul></details>
+            {{if .Href}}{{template "dy-fold-fetched" .}}{{else}}<details class="dy-fold" id="{{.ID}}">{{template "dy-fold-line" .}}{{template "dy-part-closed" $v}}</details>{{end}}
             {{- end}}{{else}}<p class="kit-empty is-inset">No task was closed as done.</p>{{end}}
           </section>
           <section class="dy-panel" id="diary-kept" aria-labelledby="dy-kept-h">
             <header class="kit-head is-inset"><h2 id="dy-kept-h">Kept</h2>{{with .KeptSummary}}<p class="kit-gloss">{{.}}</p>{{end}}</header>
             {{if .Kept.Head}}<ul class="dy-items">{{range .Kept.Head}}{{template "dy-item" .}}{{end}}</ul>
             {{- with .Kept.Fold}}
-            <details class="dy-fold" id="{{.ID}}">{{template "dy-fold-line" .}}<ul class="dy-items">{{range $v.Kept.Rest}}{{template "dy-item" .}}{{end}}</ul></details>
+            {{if .Href}}{{template "dy-fold-fetched" .}}{{else}}<details class="dy-fold" id="{{.ID}}">{{template "dy-fold-line" .}}{{template "dy-part-kept" $v}}</details>{{end}}
             {{- end}}{{else}}<p class="kit-empty is-inset">Nothing was written down.</p>{{end}}
           </section>
           {{if .Moments.Head}}<section class="dy-panel dy-moments" aria-labelledby="dy-moments-h">
             <header class="kit-head is-inset"><h2 id="dy-moments-h">Moments</h2></header>
             <ul class="dy-items">{{range .Moments.Head}}{{template "dy-moment" .}}{{end}}</ul>
             {{- with .Moments.Fold}}
-            <details class="dy-fold" id="{{.ID}}">{{template "dy-fold-line" .}}<ul class="dy-items">{{range $v.Moments.Rest}}{{template "dy-moment" .}}{{end}}</ul></details>
+            {{if .Href}}{{template "dy-fold-fetched" .}}{{else}}<details class="dy-fold" id="{{.ID}}">{{template "dy-fold-line" .}}{{template "dy-part-moments" $v}}</details>{{end}}
             {{- end}}
           </section>{{end}}
-          {{with .Tables}}<details class="chart-tables dy-tables"><summary>{{icon "table-2"}}Show as table</summary>{{.}}</details>{{end}}
+          {{if .Tables}}<details class="chart-tables dy-tables" id="dy-tables-{{.Day}}"{{with .TablesHref}} data-fetched="{{.}}"{{end}}><summary>{{icon "table-2"}}Show as table</summary>{{if .TablesHref}}{{template "dy-fetched-box" .TablesHref}}{{else}}{{.Tables}}{{end}}</details>{{end}}
         </aside>
       </div>
       {{end}}
@@ -161,7 +161,7 @@
         <a href="{{.Href}}"{{if .Selected}} aria-current="date"{{end}}{{with .Title}} title="{{.}}"{{end}}>
           <span class="dy-day-date">{{.Label}}</span>
           {{- if .Quiet}}<span class="dy-day-quiet">quiet</span>
-          {{- else}}<span class="dy-day-bar" aria-hidden="true"><i style="width:{{.Bar}}%"></i></span><span class="dy-day-min">{{.Busy}}</span><span class="dy-day-dots">{{range .Dots}}<i title="{{.}}" aria-hidden="true"></i>{{end}}</span>{{end}}
+          {{- else}}<span class="dy-day-bar" aria-hidden="true"><i style="width:{{.Bar}}%"></i></span><span class="dy-day-min">{{.Busy}}</span>{{end}}
         </a>
       </li>
       {{- end}}
@@ -218,6 +218,19 @@
 
 {{/* The line that opens the rest of a long list (a dyFold). */}}
 {{define "dy-fold-line"}}<summary>{{icon "chevron-down"}}<span class="dy-fold-closed">{{.All}}</span><span class="dy-fold-open">Show fewer</span><span class="dy-fold-note">{{.Note}}</span></summary>{{end}}
+
+{{/* The rest of a list too long for the page: read when the fold is opened
+     (static/library.js), and read again while it stands open and the day
+     changes under it. Without script it is a link to the list alone. */}}
+{{define "dy-fold-fetched"}}<details class="dy-fold" id="{{.ID}}" data-fetched="{{.Href}}">{{template "dy-fold-line" .}}{{template "dy-fetched-box" .Href}}</details>{{end}}
+{{define "dy-fetched-box"}}<div data-live-skip><noscript><a href="{{.}}">Open the list</a></noscript></div>{{end}}
+
+{{/* Each part of the day a fold holds, in the page or fetched (diary.go's dyParts). */}}
+{{define "dy-part-also"}}<ul class="dy-also-list">{{range .Also.Rest}}{{template "dy-also-row" .}}{{end}}</ul>{{end}}
+{{define "dy-part-closed"}}<ul class="dy-items">{{range .Closed.Rest}}{{template "dy-item" .}}{{end}}</ul>{{end}}
+{{define "dy-part-kept"}}<ul class="dy-items">{{range .Kept.Rest}}{{template "dy-item" .}}{{end}}</ul>{{end}}
+{{define "dy-part-moments"}}<ul class="dy-items">{{range .Moments.Rest}}{{template "dy-moment" .}}{{end}}</ul>{{end}}
+{{define "dy-part-tables"}}{{.Tables}}{{end}}
 
 {{/* One line of a usage panel list: a task closed, an item kept. */}}
 {{define "dy-item"}}<li data-row tabindex="-1" id="{{.ID}}">{{icon .Icon}}<span class="dy-item-main">{{.Link}}{{with .Mark}}<span class="kit-chip is-{{kitTone $.Tone}} is-fill">{{.}}</span>{{end}}</span>{{with .Sub}}<span class="dy-item-sub">{{.}}</span>{{end}}</li>{{end}}

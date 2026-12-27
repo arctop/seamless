@@ -332,9 +332,9 @@ as they were, and the holder is told once, as a lost claim is (below): its
 next tool result, prompt or session start carries <code>Gate cleared: the gate on task &lt;id&gt; in project &lt;p&gt; was cleared at &lt;clock&gt;. Read it with tasks_list id=&lt;id&gt;.</code> - never the note, which <code>tasks_list</code> shows it. The holder's own
 clear tells no one. A <code>gate_clear</code> that also changes anything else - the
 status, the text, the blockers, the gate's own lines - is held to the claim
-like any other update. The console's <strong>Mark as handled</strong> follows the same
-rule: it is offered on a held step whose gate is open, and nowhere else a
-live claim holds the task.</li>
+like any other update. The console's <strong>Send answer</strong> and <strong>Mark as handled</strong>
+follow the same rule: they are offered on a held step whose gate is open, and
+nowhere else a live claim holds the task.</li>
 <li>Every task answer carries the gate as <code>gate</code> - <code>who</code>, <code>what</code>, <code>open</code>, the
 optional lines, and once cleared <code>cleared_at</code>, <code>cleared_by</code> and <code>note</code> - and
 a gate task says <code>&quot;kind&quot;: &quot;gate&quot;</code>. A task without a gate carries neither key.</li>

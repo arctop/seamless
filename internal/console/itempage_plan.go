@@ -12,12 +12,11 @@ package console
 //   - the title row: the narrative's title (the slug without a note) with
 //     copy and the star, then plan:<slug> with copy, the status in words, and
 //     Approve while a capture awaits it;
-//   - the facts: where it came from, steps done of all, model tokens as the
-//     plan card shows them, updated;
-//   - the body column: the card's steps first, in dependency order, then the
-//     narrative;
-//   - the context column: the narrative note, the attached notes, and the
-//     project.
+//   - the facts: where it came from, its pace, model tokens as the plan card
+//     shows them, updated;
+//   - the body column: where the plan stands, its steps in dependency order,
+//     then the narrative;
+//   - the context column: the narrative note and the attached notes.
 //
 // A plan has no place in a list (the board groups by state, which only the
 // whole board knows), so the frame draws no previous or next. Every read is
@@ -27,6 +26,7 @@ package console
 import (
 	"net/http"
 	"net/url"
+	"strings"
 
 	"github.com/arctop/seamless/internal/store"
 )
@@ -42,9 +42,6 @@ type planItemPage struct {
 	// so with its stalled mark instead, and one under Ready of which no step
 	// can start reads waiting: its head says on whom.
 	StateText, StateTone string
-	// Plans is the board scoped to the plan's project, the context column's
-	// way to the project's other plans.
-	Plans frameLink
 	// Proposals are the plan's proposed steps with their approval
 	// (proposals.go), nil when none waits.
 	Proposals *proposalsPanel
@@ -67,10 +64,28 @@ func planStateWords(state string) (text, tone string) {
 	return "", ""
 }
 
-// planTitleText is a plan title as the frame's title shows it (shownTitle),
-// as planTitleHTML draws it on the board, in plain text (the frame escapes
-// its title). The stored title is untouched.
-func planTitleText(title string) string { return shownTitle(title) }
+// planTitleText is a plan's title as the console shows it (shownTitle), in
+// plain text: a title that opens by saying it is a plan, or with the plan's
+// own slug ("PLAN: storage-move: move the volumes"), starts at what the plan
+// is for. The place says plan, and the slug stands beside the title. The
+// stored title is untouched.
+func planTitleText(slug, title string) string {
+	shown := shownTitle(title)
+	out := shown
+	for _, lead := range []string{"plan", slug} {
+		if lead == "" || len(out) <= len(lead) || !strings.EqualFold(out[:len(lead)], lead) {
+			continue
+		}
+		rest, led := strings.CutPrefix(out[len(lead):], ":")
+		if rest = strings.TrimSpace(rest); led && rest != "" {
+			out = rest
+		}
+	}
+	if out == shown || out == slug {
+		return out
+	}
+	return whySentence(out)
+}
 
 // planBackLabel is the way back to a plan's project's plans.
 func planBackLabel(project string) string {
@@ -88,15 +103,11 @@ func (s *Service) planPage(w http.ResponseWriter, r *http.Request, d planDetailD
 	board := "/console/plans?project=" + url.QueryEscape(planProjectParam(project))
 	page := &planItemPage{
 		itemPage: itemPage{
-			Kind: "plan", ID: d.Row.Slug, Title: planTitleText(d.Row.Title), Mono: !d.Card.HasNote, Lead: d.Lead,
+			Kind: "plan", ID: d.Row.Slug, Title: planTitleText(d.Row.Slug, d.Row.Title), Lead: d.Lead,
 			Back:   frameLink{Label: planBackLabel(project), Href: board},
 			Crumbs: []frameLink{s.projectCrumb(ctx, project, board, "global"), {Label: "Plans", Href: board}},
 		},
-		Plan:  &d,
-		Plans: frameLink{Label: "Every plan in " + planProjectLabel(project), Href: board},
-	}
-	if project == "" {
-		page.Plans.Label = "Every plan in the global scope"
+		Plan: &d,
 	}
 	// A plan stars through its narrative note: without one there is nothing
 	// to star, and the frame draws no star (an itemStar with no Action).

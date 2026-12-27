@@ -29,12 +29,12 @@ var (
 	gmNoteRe  = regexp.MustCompile(`<input class="[^"]+" id="([^"]+)" type="text" name="note"`)
 )
 
-// gmForm is the page's Mark as handled form for a task: what it posts beside
+// gmForm is the page's gate form for a task: what it posts beside
 // the note, and the id of the field the note is typed in.
 func gmForm(t *testing.T, page, id string) (form url.Values, field string) {
 	t.Helper()
 	at := strings.Index(page, `action="/console/tasks/`+id+`/gate/clear"`)
-	require.Positive(t, at, "the page has no Mark as handled form for the gate")
+	require.Positive(t, at, "the page has no form for the gate")
 	markup := page[at:]
 	markup = markup[:strings.Index(markup, "</form>")]
 	form = url.Values{}
@@ -66,6 +66,33 @@ func gmAsk(t *testing.T, db *sql.DB) string {
 		Gate: core.TaskGate{Who: "owner", What: "decide", Decision: gmFirst}})
 }
 
+// The board draws a question's form in the card the owner opens, not in the
+// page: the opened card carries the question's mark as every other place
+// does, an answer typed under a question that changed is refused, and the
+// shut card then quotes the question that waits.
+func TestTaskGateClear_TheBoardsOpenedCardCarriesTheMark(t *testing.T) {
+	c := ndNew(t, "advanced", ndAllOn)
+	pvProject(t, c.db, "example-ops", "Ops")
+	id := gmAsk(t, c.db)
+	require.NotContains(t, getHTMLBody(t, c.mux, "/console/plans"), `action="/console/tasks/`+id+`/gate/clear"`, "the board itself takes no answer")
+	opened := "/console/plans/storage?project=example-ops&steps=1&next=" + url.QueryEscape("/console/plans")
+	form, field := gmForm(t, getHTMLBody(t, c.mux, opened), id)
+	require.Equal(t, gmMark(t, c.db, id), form.Get("mark"))
+	require.True(t, strings.HasSuffix(field, "-"+form.Get("mark")), "the field is the question's own: %s", field)
+	second := gmSecond
+	gmChange(t, c.db, id, store.TaskGatePatch{Decision: &second})
+	before := tkTaskByID(t, c.db, id)
+	form.Set("note", "yes")
+	rr := tkPost(t, c.mux, "/console/tasks/"+id+"/gate/clear", form, true)
+	require.Equal(t, http.StatusConflict, rr.Code, rr.Body.String())
+	require.Equal(t, before, tkTaskByID(t, c.db, id), "nothing is stored")
+	again, newField := gmForm(t, getHTMLBody(t, c.mux, opened), id)
+	require.NotEqual(t, form.Get("mark"), again.Get("mark"), "the opened card shows the question that waits")
+	require.NotEqual(t, field, newField)
+	require.Contains(t, pvbCard(t, getHTMLBody(t, c.mux, "/console/plans"), "example-ops", "storage"),
+		`<span class="wk-waits-lead"><q>`+html.EscapeString(gmSecond)+`</q></span>`, "and the shut card quotes it")
+}
+
 // An answer reaches only the question it was typed under. Wherever a page
 // draws the question, its form says which one it shows; the agent asks
 // something else before the answer arrives, and the answer is stored nowhere:
@@ -77,7 +104,6 @@ func TestTaskGateClear_AnAnswerReachesOnlyTheQuestionItWasTypedUnder(t *testing.
 	for name, path := range map[string]func(id string) string{
 		"the Tasks list":          func(string) string { return "/console/tasks?steps=1" },
 		"the plan's page":         func(string) string { return "/console/plans/storage?project=example-ops" },
-		"the board":               func(string) string { return "/console/plans" },
 		"the project's tab":       func(string) string { return "/console/projects/example-ops?tab=tasks" },
 		"the task's own page":     func(id string) string { return "/console/tasks/" + id },
 		"the task's page, a peek": func(id string) string { return "/console/tasks/" + id + "?peek=1" },
@@ -202,7 +228,7 @@ func TestTaskGateClear_TwiceAndAfterSomebodyElse(t *testing.T) {
 	db, mux := newConsole(t)
 	id := gmAsk(t, db)
 	form := url.Values{"mark": {gmMark(t, db, id)}, "note": {"yes"}}
-	for i, want := range []string{"Marked as handled: the step's gate is cleared.", "The gate is already handled."} {
+	for i, want := range []string{"Answered: the step's gate is cleared.", "The gate is already handled."} {
 		_, param, msg := tkFlash(t, tkPost(t, mux, "/console/tasks/"+id+"/gate/clear", form, false))
 		require.Equal(t, "notice", param, msg)
 		require.Equal(t, want, msg)

@@ -75,8 +75,8 @@ func mlMemoryAt(t *testing.T, mgr *files.Manager, kind core.MemoryKind, project,
 	return libMemory(t, mgr, kind, project, name, at)
 }
 
-// mlChip finds a kind chip by its label: its link, its count, whether it is
-// the current choice.
+// mlChip finds a choice of kind by its label: its link, its count, whether it
+// is the current choice.
 var mlChipRe = regexp.MustCompile(`<a class="ml-chip( on)?" href="([^"]+)"(?: title="[^"]*")?(?: aria-current="true")?>(?:<i class="kdot" data-kind="[a-z]+"></i>)?([A-Za-z ]+)<span class="n">(\d+)</span></a>`)
 
 type mlChipRow struct {
@@ -85,9 +85,20 @@ type mlChipRow struct {
 	On    bool
 }
 
+// mlChips are the choices of kind a page offers, by label. On the Library
+// they are the rail's rows: Memories, which is every kind, and each kind
+// under it (the rail's other rows are the whole Library and the notes'). In a
+// project's tab they are the chips over the list, All kinds first.
 func mlChips(body string) map[string]mlChipRow {
 	out := map[string]mlChipRow{}
+	if i := strings.Index(body, `<nav class="ml-kinds lf" aria-label="What to show"`); i >= 0 {
+		body = body[i:]
+		body = body[:strings.Index(body, "</nav>")]
+	}
 	for _, m := range mlChipRe.FindAllStringSubmatch(body, -1) {
+		if m[3] == "Everything" || m[3] == "Notes" || m[3] == "Plan narratives" {
+			continue
+		}
 		out[m[3]] = mlChipRow{Href: html.UnescapeString(m[2]), Count: m[4], On: m[1] != ""}
 	}
 	return out
@@ -238,11 +249,11 @@ func TestMlPagingKeepsEveryFilter(t *testing.T) {
 	require.Contains(t, whole, `62 memories &middot; By kind, then newest first`)
 }
 
-// Each kind chip counts what choosing it would show, the other filters
-// applied: the text, the project, Starred and Never surfaced, never its own
-// kind. All kinds counts them all; a kind with nothing is left out unless it
-// is the one chosen; the chosen chip is marked. Each keeps every other
-// filter and the list's status.
+// Each kind's row in the rail counts what choosing it would show, the other
+// filters applied: the text, the project, Starred and Never surfaced, never
+// its own kind. Memories counts every kind; a kind with nothing is left out
+// unless it is the one chosen; the chosen row is marked. Each keeps every
+// other filter and the list's status.
 func TestMlKindChipsCountWhatTheyWouldShow(t *testing.T) {
 	db, mgr, mux := newConsoleWithFiles(t)
 	base := time.Now().UTC().Add(-time.Hour)
@@ -258,7 +269,7 @@ func TestMlKindChipsCountWhatTheyWouldShow(t *testing.T) {
 
 	chips := mlChips(getHTMLBody(t, mux, "/console/library?type=memories"))
 	require.Equal(t, map[string]mlChipRow{
-		"All kinds":  {Href: "/console/library?type=memories", Count: "5", On: true},
+		"Memories":   {Href: "/console/library?type=memories", Count: "5", On: true},
 		"constraint": {Href: "/console/library?kind=constraint&type=memories", Count: "1"},
 		"gotcha":     {Href: "/console/library?kind=gotcha&type=memories", Count: "3"},
 		"decision":   {Href: "/console/library?kind=decision&type=memories", Count: "1"},
@@ -266,7 +277,7 @@ func TestMlKindChipsCountWhatTheyWouldShow(t *testing.T) {
 
 	chips = mlChips(getHTMLBody(t, mux, "/console/library?kind=gotcha&project=pay&surfaced=never&type=memories"))
 	require.Equal(t, map[string]mlChipRow{
-		"All kinds":  {Href: "/console/library?project=pay&surfaced=never&type=memories", Count: "2"},
+		"Memories":   {Href: "/console/library?project=pay&surfaced=never&type=memories", Count: "2"},
 		"constraint": {Href: "/console/library?kind=constraint&project=pay&surfaced=never&type=memories", Count: "1"},
 		"gotcha":     {Href: "/console/library?kind=gotcha&project=pay&surfaced=never&type=memories", Count: "1", On: true},
 	}, chips, "in pay, never surfaced: the surfaced gotcha is not counted, and web is not here")
@@ -279,13 +290,20 @@ func TestMlKindChipsCountWhatTheyWouldShow(t *testing.T) {
 
 	chips = mlChips(getHTMLBody(t, mux, "/console/library?status=inactive&type=memories"))
 	require.Equal(t, map[string]mlChipRow{
-		"All kinds": {Href: "/console/library?status=inactive&type=memories", Count: "1", On: true},
-		"runbook":   {Href: "/console/library?kind=runbook&status=inactive&type=memories", Count: "1"},
-	}, chips, "the archived list's chips count the archived memories, and keep the status")
+		"Memories": {Href: "/console/library?status=inactive&type=memories", Count: "1", On: true},
+		"runbook":  {Href: "/console/library?kind=runbook&status=inactive&type=memories", Count: "1"},
+	}, chips, "the archived list's rows count the archived memories, and keep the status")
+
+	// A project's tab keeps the chips over its list, All kinds first.
+	_, err := store.EnsureProject(context.Background(), db, "pay", "pay")
+	require.NoError(t, err)
+	chips = mlChips(getHTMLBody(t, mux, "/console/projects/pay?tab=memories"))
+	require.Equal(t, mlChipRow{Href: "/console/projects/pay?tab=memories", Count: "3", On: true}, chips["All kinds"])
+	require.Equal(t, mlChipRow{Href: "/console/projects/pay?kind=gotcha&tab=memories", Count: "2"}, chips["gotcha"])
 }
 
-// "N archived and superseded" switches the list to the memories that were
-// archived or replaced (?status=inactive): each row says which, and names
+// Archived and superseded, with how many there are, switches the list to the
+// memories that were archived or replaced (?status=inactive): each row says which, and names
 // what replaced it when this request reads it. Every filter, the switcher
 // and the sort keep the status; the rows' links carry it, so the memory's
 // page places it among them. The archived list is laid out as the active one.
@@ -303,7 +321,7 @@ func TestMlStatusListsArchivedAndSupersededWithSuccessors(t *testing.T) {
 	active := getHTMLBody(t, mux, "/console/library?type=memories")
 	require.ElementsMatch(t, []string{head.ID, mlMemoryID(t, db, "css-cache")}, mlRows(active), "the active list holds no retired memory")
 	require.Contains(t, active, `<a class="lib-flag" href="/console/library?status=inactive&amp;type=memories" title="Show the memories that were archived or replaced: they no longer reach agents">`)
-	require.Contains(t, active, `2 archived and superseded</a>`)
+	require.Contains(t, active, `Archived and superseded<span class="n">2</span></a>`)
 
 	page := getHTMLBody(t, mux, "/console/library?status=inactive&type=memories")
 	require.ElementsMatch(t, []string{old.ID, dropped.ID}, mlRows(page))
@@ -377,9 +395,9 @@ func TestMlProjectListGroupsByKindAndTheSwitcherKeepsFilters(t *testing.T) {
 	page := getHTMLBody(t, mux, "/console/library?project=example-pay&type=memories")
 	require.Equal(t, []string{c.ID, g2.ID, g1.ID, r.ID}, mlRows(page), "constraints first, then gotchas newest first, refuted last")
 	require.Equal(t, []mlGroup{
-		{Key: "constraint", Label: "constraints", Gloss: kindGloss("constraint"), Note: "1"},
-		{Key: "gotcha", Label: "gotchas", Gloss: kindGloss("gotcha"), Note: "2"},
-		{Key: "refuted", Label: "refuted memories", Gloss: kindGloss("refuted"), Note: "1"},
+		{Key: "constraint", Label: "Constraints", Gloss: kindGloss("constraint"), Note: "1"},
+		{Key: "gotcha", Label: "Gotchas", Gloss: kindGloss("gotcha"), Note: "2"},
+		{Key: "refuted", Label: "Refuted memories", Gloss: kindGloss("refuted"), Note: "1"},
 	}, mlGroups(page))
 	require.Contains(t, page, `<section class="ml-group" id="ml-g-gotcha" aria-labelledby="ml-gh-gotcha" data-memory-kind="gotcha">`)
 	require.NotContains(t, page, `class="ml-proj"`, "one project: no project chip")
@@ -446,8 +464,8 @@ func TestMlRowsOpenTheirPageInThisList(t *testing.T) {
 	require.Equal(t, "/console/memories/"+older.ID, next)
 }
 
-// The list opens nothing by itself: no reader, no rail, no auto-opened
-// memory pinned into the URL, no Group control and no Kind menu.
+// The list opens nothing by itself: no reader with its rail of items, no
+// auto-opened memory pinned into the URL, no Group control and no Kind menu.
 func TestMlListOpensNothingByItself(t *testing.T) {
 	_, mgr, mux := newConsoleWithFiles(t)
 	writeMemory(t, mgr, core.KindConstraint, "", "solo-mem", "only memory")
@@ -628,14 +646,14 @@ func TestMlLockedProjectIsAbsent(t *testing.T) {
 		}
 	}
 	page := getHTMLBody(t, locked, "/console/library?type=memories")
-	require.Equal(t, "1", mlChips(page)["All kinds"].Count)
-	require.NotContains(t, page, "archived and superseded</a>", "nothing archived this request reads: no toggle")
+	require.Equal(t, "1", mlChips(page)["Memories"].Count)
+	require.NotContains(t, page, "rchived and superseded", "nothing archived this request reads: no toggle")
 	require.Equal(t, 1, scParse(t, page).All.Count)
 
 	openPage := getHTMLBody(t, open, "/console/library?type=memories")
 	require.Contains(t, openPage, "secret-trap", "without the lock the list names it: the absence is the view's")
-	require.Equal(t, "3", mlChips(openPage)["All kinds"].Count)
-	require.Contains(t, openPage, "1 archived and superseded</a>")
+	require.Equal(t, "3", mlChips(openPage)["Memories"].Count)
+	require.Contains(t, openPage, `Archived and superseded<span class="n">1</span></a>`)
 	require.Contains(t, getHTMLBody(t, open, "/console/library?status=inactive&type=memories"), "secret-gone")
 }
 
@@ -685,7 +703,7 @@ func TestMlListKeys(t *testing.T) {
 	src, err := templateFS.ReadFile("templates/library_shared.html")
 	require.NoError(t, err)
 	page := string(src)
-	require.Contains(t, page, `{{template "project-switcher" .Scope}}`, "p opens the switcher (scope.js)")
+	require.Contains(t, page, `{{template "project-switcher" $.Scope}}`, "p opens the switcher (scope.js)")
 	require.Contains(t, page, `data-ml-list`)
 	require.Contains(t, string(searchJS), `.main .lib-query input[name="q"]`, "/ focuses the list's filter")
 }

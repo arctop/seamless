@@ -307,7 +307,7 @@ func TestOpOffPlan_GatesSayWhatTheyHold(t *testing.T) {
 	page := getHTMLBody(t, mux, "/console/projects/demo?tab=tasks")
 	require.Equal(t, "gates", opGroups(t, page)[gate])
 	row := opRow(t, page, gate)
-	require.Contains(t, row, `<span class="edge" data-gate-who="owner" title="waits on owner: sign the release">`)
+	require.Contains(t, row, `<span class="edge" data-gate-who="owner" title="waits on you: sign the release">`)
 	require.Contains(t, row, `<span class="edge ok" data-unblocks title="holds op cut the release · op announce · op mirror the release">`,
 		"what the gate holds, by title, the other project's included and the dropped one not")
 	require.Contains(t, row, "holds 3 tasks</span>", "counted, in the backlog's word")
@@ -315,7 +315,7 @@ func TestOpOffPlan_GatesSayWhatTheyHold(t *testing.T) {
 
 	require.Equal(t, "waiting", opGroups(t, page)[waiting])
 	row = opRow(t, page, waiting)
-	require.Contains(t, row, "waits on owner: sign the release</span>", "who and what")
+	require.Contains(t, row, "waits on you: sign the release</span>", "who and what")
 	require.Contains(t, row, `href="#`+gate+`" data-jump`, "the gate it waits on, a jump on this page")
 	require.Contains(t, row, `data-word="waiting"`)
 }

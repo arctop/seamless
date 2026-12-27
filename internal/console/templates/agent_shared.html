@@ -12,14 +12,13 @@
      go by agent and Right goes in to the claims. A live row also carries the
      star; a page that only reads gives the row no address to come back to
      (Back), and it draws neither the star nor the gate's answer. c copies the name, Enter reads the session in place. */}}
-{{define "agent-row"}}<div class="kit-row is-list agent-row row-link" id="ag-{{.ID}}" data-href="/console/sessions/{{.ID}}" data-row data-mark="{{.Mark}}" data-state="{{.State}}">
+{{define "agent-row"}}<div class="kit-row is-list agent-row row-link{{if .One}} is-one{{end}}" id="ag-{{.ID}}" data-href="/console/sessions/{{.ID}}" data-row data-mark="{{.Mark}}" data-state="{{.State}}">
 <span class="kit-mark" aria-hidden="true"></span>
 <span class="kit-main"><a class="kit-title" href="/console/sessions/{{.ID}}" data-peek data-list-row{{with .From}} data-from="{{.}}"{{end}}>{{shownTitle .Title}}</a>
-{{- if or .Line .Today .Idling}}<span class="kit-sub">{{if .Idling}}holds no claim{{if or .Line .Today}} &middot; {{end}}{{end}}{{with .Line}}{{.}}{{end}}{{if not .At.IsZero}} {{timeAs .At (agoPhrase .At)}}{{end}}{{with .Today}}{{if $.Line}} &middot; {{end}}today {{.Text}}{{end}}</span>{{end}}</span>
+{{- if or .Line .Today .Idling .Host}}<span class="kit-sub">{{with .Host}}<span title="Ran on another machine">on {{.}}</span>{{if or $.Idling $.Line $.Today}} &middot; {{end}}{{end}}{{if .Idling}}holds no claim{{if or .Line .Today}} &middot; {{end}}{{end}}{{with .Line}}{{.}}{{end}}{{if not .At.IsZero}} {{timeAs .At (agoPhrase .At)}}{{end}}{{with .Today}}{{if $.Line}} &middot; {{end}}today {{.Text}}{{end}}</span>{{end}}</span>
 {{- if .Verdict}}<span class="kit-chip is-{{kitTone .Tone}} is-fill flag-badge" data-verdict="{{.Verdict}}" title="Flagged {{.Verdict}}{{with .Reason}}: {{.}}{{end}}{{if .Kept}} &middot; transcript copy kept{{end}}">{{icon "flag"}}{{.Verdict}}</span>{{end}}
 {{- if eq .State "idle"}}<span class="kit-chip is-quiet">idle</span>{{end}}
 {{- with .Account}}<span class="kind faint" data-account="{{.}}" title="Written by a restricted local account (peer_auth.restricted)">written by account {{.}}</span>{{end}}
-{{- with .Host}}<span class="kind faint" title="Ran on another machine">{{.}}</span>{{end}}
 {{if .Project}}<a class="kit-tag is-plain" href="{{.ProjectHref}}" data-peek>{{.Project}}</a>{{else}}<span class="kit-tag is-plain">global</span>{{end}}
 {{template "agent-name" .}}
 {{agentPill .Harness .Model}}

@@ -191,8 +191,15 @@ func TestLvLayout_ShownAgainItReconnectsAndCatchesUpOnce(t *testing.T) {
 		"trigger();")
 	require.NotContains(t, catchUp, "apply(", "the catch-up waits for a safe moment like any live refresh")
 
-	require.Contains(t, js, "function trigger() { if (safe()) apply(); else { pending = true; showPill(); } }")
-	require.Contains(t, js, "debounce = setTimeout(trigger, 700);")
+	// A refresh waits for a still hand, then for a safe moment; the stream's
+	// own rests in proportion to what the last one cost, and a stream that
+	// never pauses puts it off for LIVE_WAIT at most.
+	lvInOrder(t, lvBody(t, js, "function trigger() {"),
+		"if (!still()) { debounce = setTimeout(trigger, LIVE_HAND); return; }",
+		"if (safe()) apply(); else { pending = true; showPill(); }")
+	require.Contains(t, js, "rested = Date.now() + Math.max(LIVE_REST, LIVE_SHARE * (Date.now() - began));")
+	require.Contains(t, lvBody(t, js, "function schedule() {"),
+		"debounce = setTimeout(trigger, Math.max(0, rested - now, Math.min(700, first + LIVE_WAIT - now)));")
 	// Only the pill's own refresh says "Updated": an event's, the catch-up's
 	// and a deferred one's (the interval) say nothing.
 	lvInOrder(t, lvBody(t, js, "function apply(manual) {"),
@@ -251,10 +258,10 @@ func TestLvLayout_ALiveRefreshCanNeverHang(t *testing.T) {
 		".catch(function (error) {",
 		"if (window.SeamConsole && window.SeamConsole.stale(error)) { again = true; return; }",
 		"pending = true; showPill();",
-		".finally(function () { if (limit) clearTimeout(limit); busy = false; if (again) { again = false; schedule(); } });")
+		".finally(function () { if (limit) clearTimeout(limit); busy = false; rested = Date.now() + Math.max(LIVE_REST, LIVE_SHARE * (Date.now() - began)); if (again) { again = false; schedule(); } });")
 	require.Equal(t, 1, strings.Count(apply, "fetch("), "one fetch, and it is the bounded one")
 
-	require.Contains(t, js, "setInterval(function () { if (pending && !busy && safe()) apply(); }, 1500);", "a refresh given up is tried again at the next safe moment")
+	require.Contains(t, js, "setInterval(function () { if (pending && !busy && still() && safe()) apply(); }, 1500);", "a refresh given up is tried again at the next safe moment")
 	for _, reload := range []string{"location.reload", "location.href =", "location.replace"} {
 		require.NotContains(t, js, reload)
 	}

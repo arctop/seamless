@@ -81,9 +81,9 @@ A task that waits on a person, or on an event outside Seamless, carries a gate
   id=<id>.` - never the note, which `tasks_list` shows it. The holder's own
   clear tells no one. A `gate_clear` that also changes anything else - the
   status, the text, the blockers, the gate's own lines - is held to the claim
-  like any other update. The console's **Mark as handled** follows the same
-  rule: it is offered on a held step whose gate is open, and nowhere else a
-  live claim holds the task.
+  like any other update. The console's **Send answer** and **Mark as handled**
+  follow the same rule: they are offered on a held step whose gate is open, and
+  nowhere else a live claim holds the task.
 - Every task answer carries the gate as `gate` - `who`, `what`, `open`, the
   optional lines, and once cleared `cleared_at`, `cleared_by` and `note` - and
   a gate task says `"kind": "gate"`. A task without a gate carries neither key.

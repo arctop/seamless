@@ -117,7 +117,7 @@ var screens = []screen{
 	// the owner, decided in place. The same screen at every level. Its number
 	// is its place's badge (places.go).
 	{ID: homeScreenID, Label: "Home", Icon: "inbox", Href: homePath, Items: homeItemsPath, Key: "o",
-		Purpose: "Everything that waits on you, one item a row: read what it asks, then decide it here. Loose ends and housekeeping follow, and what you decided last.",
+		Purpose: "One card is open: the decision that matters most right now, with why it is first and the keys that decide it. Around it, the next four, what moved since you caught up, who runs now and what to hand out next.",
 		Doc:     "reference/console#home", Words: []string{"waits on you", "Gate", "Held write", "Claim", "claim lapsed"},
 		Min: levelBasic, NavRow: true},
 	{ID: "now", Label: "Now", Icon: "radar", Href: "/console/now", Key: "n",

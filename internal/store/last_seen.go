@@ -102,9 +102,15 @@ func NewestCounted(ctx context.Context, db *sql.DB) (at time.Time, found bool, e
 	for i, k := range sinceCounted {
 		args[i] = string(k)
 	}
-	return oneMoment(ctx, db, "store.NewestCounted", `SELECT MAX(at) FROM (`+
-		strings.Repeat(`SELECT MAX(ts) AS at FROM events WHERE kind = ? UNION ALL `, len(sinceCounted))+`
-		SELECT MAX(created_at) FROM sessions UNION ALL SELECT MAX(created_at) FROM gardener_proposals)`, args...)
+	// One subquery for every kind, not one a kind: on a filtered handle each
+	// mention of a table reads the hidden rows' ids again. The proposals are
+	// read from the newest id, which is the newest or beside it: the handle
+	// decodes the payload of every one it looks at.
+	return oneMoment(ctx, db, "store.NewestCounted", `SELECT MAX(at) FROM (
+		SELECT (SELECT e.ts FROM events e WHERE e.kind = k.column1 ORDER BY e.ts DESC LIMIT 1) AS at
+			FROM (VALUES `+strings.TrimSuffix(strings.Repeat(`(?),`, len(sinceCounted)), ",")+`) k
+		UNION ALL SELECT MAX(created_at) FROM sessions
+		UNION ALL SELECT MAX(created_at) FROM (SELECT created_at FROM gardener_proposals ORDER BY id DESC LIMIT 20))`, args...)
 }
 
 // FirstCountedAfter returns when the first thing "since you caught up" counts
@@ -365,6 +371,31 @@ func PlanMovesBetween(ctx context.Context, db *sql.DB, scope SinceScope, from, t
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("store.PlanMovesBetween: %w", err)
+	}
+	return out, nil
+}
+
+// LastMovedByOwner reports which of the tasks the owner moved last in
+// [from, to), from the console. It reads one payload a task, however many
+// transitions the span holds.
+func LastMovedByOwner(ctx context.Context, db *sql.DB, taskIDs []string, from, to time.Time) (map[string]bool, error) {
+	out := map[string]bool{}
+	if !from.Before(to) {
+		return out, nil
+	}
+	for chunk := range slices.Chunk(diaryDistinct(taskIDs), diaryChunk) {
+		args := append(anySlice(chunk), string(core.EventTaskTransition), core.FormatTime(from), core.FormatTime(to))
+		// +kind keeps the planner on the item index, as in DiaryTransitions.
+		rows, err := db.QueryContext(ctx, `SELECT t.id FROM tasks t WHERE t.id IN (`+placeholders(len(chunk))+`)
+			AND json_extract((SELECT e.payload FROM events e
+				WHERE e.item_id = t.id AND +e.kind = ? AND e.ts >= ? AND e.ts < ?
+				ORDER BY e.ts DESC, e.id DESC LIMIT 1), '$.by') IS 'console'`, args...)
+		if err != nil {
+			return nil, fmt.Errorf("store.LastMovedByOwner: %w", err)
+		}
+		if err := scanIDs(rows, out); err != nil {
+			return nil, fmt.Errorf("store.LastMovedByOwner: %w", err)
+		}
 	}
 	return out, nil
 }

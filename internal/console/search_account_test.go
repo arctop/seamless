@@ -143,7 +143,9 @@ func TestAccountChips_ProjectWorkspaceTabs(t *testing.T) {
 	for _, tc := range []struct {
 		tab, open, closer, labeled, owner string
 	}{
-		{"tasks", `<details class="step`, "</summary>", "account step", "owner step"},
+		{"tasks", `<details class="step`, "</summary>", `<span class="t">account step</span>`, `<span class="t">owner step</span>`},
+		// The same steps as lines of their plan's card, where they can start.
+		{"tasks", `<li class="wk-now-row"`, "</li>", "account step", "owner step"},
 		{"tasks", `<details class="step`, "</summary>", "account task", "owner task"},
 		{"sessions", `id="ag-`, `<span class="kit-when">`, exampleAccount + ":cc/account01", "cc/owner001"},
 		{"memories", `<a class="ml-row`, "</a>", "account-gotcha", "owner-gotcha"},

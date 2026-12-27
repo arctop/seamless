@@ -64,15 +64,22 @@ const (
 // Config wires the console's dependencies. Files/Gardener/Events are used by the
 // write actions (archive, apply/dismiss) and the live feed; DB backs every read.
 type Config struct {
+	// Remember keeps the figures that describe the past for a moment, so a
+	// page answers with them at once and reads them again behind it
+	// (remember.go). serve sets it; without it every page reads anew.
+	Remember bool
 	// DB serves every console read. Under peer_auth, while projects are locked,
 	// it is a filtered read-only handle on which those projects do not exist
 	// (store.OpenView), and the writes go to WriteDB.
 	DB *sql.DB
 	// WriteDB is where console writes go when DB is a read-only filtered
-	// handle; nil means DB itself (peer_auth off, or nothing locked). A write
+	// handle, or a plain read-only one (ReadsAll); nil means DB itself. A write
 	// names its target by id or slug, and the handler reads that target through
 	// DB first, so a project hidden from DB cannot be written either.
-	WriteDB  *sql.DB
+	WriteDB *sql.DB
+	// ReadsAll says DB, though read-only and apart from WriteDB, hides
+	// nothing: no project is locked (store.OpenReads).
+	ReadsAll bool
 	Files    *files.Manager
 	Gardener *gardener.Service
 	Events   *events.Recorder
@@ -244,6 +251,8 @@ type Service struct {
 	// sky remembers the last few knowledge-sky charts drawn, so a live
 	// refresh sends a page only what changed in the chart it holds.
 	sky skyLedger
+	// memory is what the figures' reads last answered (remember.go).
+	memory memory
 	// stats gates the retrieval-stats rebuild the analytics screens ask for
 	// on every render (freshRetrievalStats).
 	stats statsGate
@@ -314,7 +323,7 @@ func New(cfg Config) (*Service, error) {
 func (s *Service) Register(mux *http.ServeMux) {
 	handle := func(pattern string, h http.HandlerFunc) { mux.HandleFunc(pattern, secured(serverTimed(h))) }
 	post := func(pattern string, maxBytes int64, h http.HandlerFunc) {
-		handle(pattern, s.auth(s.parseForm(maxBytes, s.relayDecisions(followable(s.fromHome(h))))))
+		handle(pattern, s.auth(s.parseForm(maxBytes, s.relayDecisions(followable(s.fromHome(s.aging(h)))))))
 	}
 	// gated composes into the same helpers, so an optional feature's routes
 	// inherit security headers and auth exactly like every other route and can
@@ -330,6 +339,7 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("GET /console/static/screen-mishaps.css", staticFiles.serve)
 	handle("GET /console/static/screen-now.css", staticFiles.serve)
 	handle("GET /console/static/screen-privacy.css", staticFiles.serve)
+	handle("GET /console/static/screen-projects.css", staticFiles.serve)
 	handle("GET /console/static/screen-retrieval.css", staticFiles.serve)
 	handle("GET /console/static/screen-review.css", staticFiles.serve)
 	handle("GET /console/static/screen-session.css", staticFiles.serve)
@@ -361,6 +371,9 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("GET /console/static/screen-home.css", staticFiles.serve)
 	handle("GET /console/static/screen-work.css", staticFiles.serve)
 	handle("GET /console/static/screen-sky.css", staticFiles.serve)
+	handle("GET /console/static/screen-search.css", staticFiles.serve)
+	handle("GET /console/static/screen-agents.css", staticFiles.serve)
+	handle("GET /console/static/screen-locks.css", staticFiles.serve)
 	// The page scripts: what was a template's inline block (csp_pages.go).
 	handle("GET /console/static/page-access-one.js", staticFiles.serve)
 	handle("GET /console/static/page-approvers.js", staticFiles.serve)
@@ -381,6 +394,7 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("GET /console/static/page-now-arcade.js", staticFiles.serve)
 	handle("GET /console/static/page-now.js", staticFiles.serve)
 	handle("GET /console/static/page-plan-steps.js", staticFiles.serve)
+	handle("GET /console/static/page-track.js", staticFiles.serve)
 	handle("GET /console/static/page-projectdetail.js", staticFiles.serve)
 	handle("GET /console/static/page-projects.js", staticFiles.serve)
 	handle("GET /console/static/page-proposals.js", staticFiles.serve)
@@ -424,11 +438,11 @@ func (s *Service) Register(mux *http.ServeMux) {
 	// How the console signs a browser in, for the owner's setup (signin_terminal.go).
 	handle("GET /console/signin/state", s.auth(s.signInStateJSON))
 
-	// Home (inbox.go), the console's first screen: the queue of what waits on
-	// the owner, decided in place. An item keeps an address of its own under
-	// homeItemsPath; the bare one leads here.
+	// Home (inbox.go), the console's first screen: what waits on the owner as
+	// a deck, decided in place. The queue of all of it is at homeItemsPath,
+	// and an item keeps an address of its own under that.
 	handle("GET "+homePath+"{$}", s.auth(s.homePage))
-	handle("GET "+homeItemsPath, s.auth(s.homeAlias))
+	handle("GET "+homeItemsPath, s.auth(s.homeQueuePage))
 	handle("GET "+homeItemsPath+"/{id}", s.auth(s.homeItemPage))
 	// What waits on the owner, as items (needs_items.go): the list and one
 	// item, in JSON, read like every console page.
@@ -695,6 +709,9 @@ func (s *Service) Register(mux *http.ServeMux) {
 	// unknown path cannot render the sidebar's counts to a stranger.
 	handle("GET /console/", s.auth(s.unknownPage))
 }
+
+// filtered reports whether DB hides some projects from this console.
+func (s *Service) filtered() bool { return s.cfg.WriteDB != nil && !s.cfg.ReadsAll }
 
 // writeDB is the handle console writes go to (Config.WriteDB).
 func (s *Service) writeDB() *sql.DB {
@@ -1106,7 +1123,9 @@ func (s *Service) navCounts(ctx context.Context, feats config.Features) navCount
 	read := func(what string, dest *int, count func() (int, error)) {
 		n, err := count()
 		if err != nil {
-			s.logger.Warn("console: nav "+what, "error", err)
+			if ctx.Err() == nil { // a request that ended reads no counts (navAhead)
+				s.logger.Warn("console: nav "+what, "error", err)
+			}
 			return
 		}
 		*dest = n

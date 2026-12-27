@@ -9,15 +9,24 @@
 {{- end}}
 {{end}}
 
-{{/* The Plans lens of the Work board, and its Shipped lens (?lens=shipped):
-     under the frame the three lenses share (work-frame, task_shared.html:
-     the lenses, then what waits on the owner in the scope), every plan as
-     one line that opens in place (plan-line, plan_shared.html), grouped by
-     state top to bottom. A plan that waits on the owner starts open with its
-     steps; every other line loads its steps when it opens. Only Shipped is
-     windowed (?w=) and folded; its lens draws it alone, open. The project is
-     chosen with the switcher the other lists draw (scope_shared.html), every
-     other filter kept in its links. */}}
+{{/* The Plans board, and its Shipped lens (?lens=shipped). Top to bottom:
+
+       - the bar: the title, the text filter, the project switcher (the one
+         the other lists draw, scope_shared.html) and the two lenses;
+       - where the open plans stand, all of them together (plan-sum): the
+         steps still to go, one bar of every step by state with its figures
+         as the legend, what closed in the last seven days and what shipped
+         lately;
+       - the state pills, each a filter (?state=): a pill narrows the board
+         to its group, and the one that is on leads back to every group;
+       - the plans, grouped by state, what waits on the owner first and then
+         the most alive: a plan is one card (plan-line, plan_shared.html)
+         with its track and what can be done with it now. The rest of a
+         plan's steps load when its card is opened.
+
+     What waits on the owner is answered on Home; a card says how many
+     things wait and names them. Only Shipped is windowed (?w=) and folded;
+     its lens draws it alone, open. */}}
 {{define "plan-board"}}
 {{$v := .View}}
 <header class="mv2-bar">
@@ -27,16 +36,9 @@
   </span>{{else}}<span class="mv2-count" aria-label="{{.Active}} active plans">
     <strong>{{.Active}}</strong>active<small>{{.ShippedAll}} shipped{{if .Total}} &middot; {{.Total}} in all{{end}}</small>
   </span>{{end}}
-  <div class="lib-summary-pills">
-    {{if ne .Lens "shipped"}}{{if .NeedsYou}}<a data-pill="needs" href="#pg-needs" data-state="needs_you">{{.NeedsYou}} need{{if eq .NeedsYou 1}}s{{end}} you</a>{{end}}
-    {{if .InProgress}}<a data-pill="inprogress" href="#pg-inprogress"><span class="live-dot"></span>{{.InProgress}} in progress</a>{{end}}
-    {{if .Stalled}}<a data-pill="stalled" href="#pg-stalled">{{.Stalled}} stalled</a>{{end}}
-    {{if .Ready}}<a data-pill="ready" href="#pg-ready">{{.Ready}} ready</a>{{end}}{{end}}
-    {{if .Done}}<a data-pill="shipped" href="#pg-shipped">{{.Done}} shipped in {{.WindowLabel}}</a>{{end}}
+  <div class="seg wk-lens" data-seam-query aria-label="Lens">
+    {{range $v.Lenses}}<a class="{{if .On}}on{{end}}" href="{{.Href}}"{{if .On}} aria-current="true"{{end}} title="{{.Title}}">{{.Label}}</a>{{end}}
   </div>
-  {{with .ShippedMonth}}<span class="mom-shipped" title="Counted from plan.shipped settlements in the current local month">Plans shipped this month: <strong>{{.Count}}</strong></span>{{end}}
-  {{- if $v.Filtered}}
-  <a class="lib-clear" href="{{$v.ClearHref}}" data-seam-query title="Every project's plans again, with no text filter">{{icon "x"}}Clear</a>{{end}}
   <form class="search lib-query" method="get" action="/console/plans" data-seam-query>
     {{icon "search"}}
     <input name="q" aria-label="Filter plans by title or slug" placeholder="Filter plan titles and slugs&hellip;" value="{{$v.Query.Q}}">
@@ -46,14 +48,34 @@
   <span class="mv2-spacer"></span>
   <div class="mv2-controls" id="mv2-controls">
   {{template "project-switcher" $v.Scope}}
+  {{- if eq .Lens "shipped"}}
   <div class="mv2-sort">
-    <span class="mv2-sort-label" title="The window applies to shipped plans only: an active plan is always on the board">Shipped</span>
+    <span class="mv2-sort-label">Shipped</span>
     <div class="seg" data-seam-query>
       {{range $v.Windows}}<a class="{{if .On}}on{{end}}" href="{{.Href}}">{{.Label}}</a>{{end}}
     </div>
   </div>
+  {{- end}}
   </div>
 </header>
+
+{{if ne .Lens "shipped"}}{{template "plan-sum" .}}{{end}}
+
+{{if ne .Lens "shipped"}}{{if or .Active $v.Filtered}}
+<div class="wk-statebar" data-seam-query>
+  <nav class="lib-summary-pills wk-states" aria-label="Filter the plans by state">
+    {{- range $v.States}}{{if .Count}}
+    <a data-pill="{{.Pill}}" href="{{.Href}}" data-state="{{.Key}}"{{if .On}} class="on" aria-current="true"{{end}} title="{{.Title}}{{if .On}} Press again for every state.{{end}}">{{if eq .Pill "inprogress"}}<span class="live-dot"></span>{{end}}{{.Text}}</a>
+    {{- end}}{{end}}
+    {{- if .Done}}
+    <a data-pill="shipped" href="#pg-shipped">{{.Done}} shipped in {{.WindowLabel}}</a>
+    {{- end}}
+    <span class="ml-keys" aria-hidden="true"><span><kbd>j</kbd> <kbd>k</kbd> move</span><span><kbd>&rarr;</kbd> into a plan</span><span><kbd>Enter</kbd> opens it</span><span><kbd>c</kbd> copies an id</span></span>
+  </nav>
+  {{- if $v.Filtered}}
+  <a class="lib-clear" href="{{$v.ClearHref}}" title="Every project's plans again, in every state, with no text filter">{{icon "x"}}Clear</a>{{end}}
+</div>
+{{end}}{{end}}
 
 {{/* What moved since the owner last pressed Caught up, and the press itself:
      drawn only while a card below carries a "new" mark. The stamp is the
@@ -67,7 +89,6 @@
   <button class="link-act" type="submit" title="Marks what this page shows as seen, in every browser: the new marks clear until something moves again">Caught up</button>
 </form>
 {{end}}{{end -}}
-{{template "work-frame" .Work}}
 <div class="plan-board" data-rows data-plan-scope data-return="{{.Return}}" data-lens="{{.Lens}}">
 {{if not .Total}}
   {{if $v.Filtered}}
@@ -78,24 +99,37 @@
 {{else}}
   {{if ne .Lens "shipped"}}{{range .Groups}}
   <section class="plan-group" id="{{.ID}}" data-group="{{.Key}}">
-    <h2 class="plan-group-hd" title="{{.Hint}}">{{.Label}} <span class="n">{{len .Cards}}</span><span class="plan-group-hint">{{.Hint}}</span></h2>
+    <h2 class="plan-group-hd" title="{{.Hint}}">{{.Label}} <span class="n">{{.Total}}</span> <span class="plan-group-hint">{{.Hint}}</span></h2>
+    <div class="wk-grid">
     {{range .Cards}}{{template "plan-line" ($.Since.Card .)}}{{end}}
+    </div>
+    {{- if .More}}
+    <div class="wk-idx" data-plan-index>
+      <p class="wk-idx-hd">{{len .More}} more, by what moved last <a href="{{.AllHref}}" data-seam-query data-group-all>show them as cards</a></p>
+      <ul>
+        {{- range .More}}{{template "plan-index-row" ($.Since.Card .)}}{{end}}
+      </ul>
+    </div>
+    {{- end}}
   </section>
   {{else}}
-  <div class="empty" data-no-active>No active plans{{if $v.Query.Project}} in {{$v.ProjectLabel}}{{end}}: every plan here shipped.</div>
+  <div class="empty" data-no-active>{{if $v.Query.State}}No plan{{if $v.Query.Project}} in {{$v.ProjectLabel}}{{end}} is in that state now. <a href="{{$v.ClearHref}}" data-seam-query>Show every plan</a>.{{else}}No active plans{{if $v.Query.Project}} in {{$v.ProjectLabel}}{{end}}: every plan here shipped.{{end}}</div>
   {{end}}{{end}}
-  {{if .ShippedAll}}
+  {{if and .ShippedAll (not $v.Query.State)}}
   <details class="plan-done-group plan-shipped" id="pg-shipped" data-group="shipped"{{if or .Done (eq .Lens "shipped")}} open{{end}}>
     <summary>{{icon "check"}}{{if .Done}}{{.Done}} shipped in {{if eq .Window "all"}}all time{{else}}the last {{.WindowLabel}}{{end}}{{else}}Nothing shipped in the last {{.WindowLabel}}{{end}}{{if lt .Done .ShippedAll}} <span class="muted">&middot; {{sub .ShippedAll .Done}} before</span>{{end}}</summary>
-    {{range .Shipped}}
+    {{range .ShippedShown}}
     {{/* mom-settle: a plan shipped this local month wears the settle hook;
          the one-time wash plays only on live arrival (.live-in). */}}
     <div class="done-plan{{if .MomSettle}} mom-settle{{end}}" id="{{.CardID}}" data-plan-state="shipped">
-      <a href="{{.Href}}">{{.TitleHTML}}</a><span class="kit-tag is-bare">plan:{{.Slug}}{{copyBtn (printf "plan:%s" .Slug)}}</span>{{if .ProjectHref}}<a class="kit-tag is-plain" href="{{.ProjectHref}}" data-plan-project="{{.ProjectLabel}}">{{icon "folder-tree"}}{{.ProjectLabel}}</a>{{else}}<span class="kit-tag is-plain" data-plan-project="{{.ProjectLabel}}">{{icon "folder-tree"}}{{.ProjectLabel}}</span>{{end}}
+      <a href="{{.Href}}">{{.TitleHTML}}</a><button type="button" class="copy-btn id-chip" data-copy="plan:{{.Slug}}" title="Copies the plan's tag, the form an agent takes"><span class="mono">plan:{{.Slug}}</span></button>{{if .ProjectHref}}<a class="done-plan-proj" href="{{.ProjectHref}}" data-plan-project="{{.ProjectLabel}}">{{.ProjectLabel}}</a>{{else}}<span class="done-plan-proj" data-plan-project="{{.ProjectLabel}}">{{.ProjectLabel}}</span>{{end}}
       {{- with ($.Since.Card .).Since}}<span class="kit-chip is-brand is-fill" data-since-line title="{{.Line}}">new</span>{{end}}
-      <span class="muted" data-plan-summary>{{if .NoteOnly}}{{.StatusText}}{{else}}{{.Total}}/{{.Total}} closed{{if .Dropped}}: {{.DoneOnly}} done, {{.Dropped}} dropped{{end}}{{end}} &middot; last moved {{agoTime .LastActivity}}</span>
+      <span class="muted" data-plan-summary>{{if .NoteOnly}}{{.StatusText}}{{else}}{{.Total}} step{{if ne .Total 1}}s{{end}} closed{{if .Dropped}}: {{.DoneOnly}} done, {{.Dropped}} dropped{{end}}{{end}} &middot; last moved {{agoTime .LastActivity}}</span>
     </div>
     {{end}}
+    {{- with .ShippedMore}}
+    <p class="kit-foot" data-shipped-more><span>{{.}} more shipped in this window &middot; <a href="{{(index $v.Lenses 1).Href}}" data-seam-query>all of them on the Shipped lens</a></span></p>
+    {{- end}}
     {{if lt .Done .ShippedAll}}
     <div class="widen" role="note">
       {{icon "history"}}
@@ -110,6 +144,48 @@
 {{end}}
 </div>
 {{end}}
+
+{{/* plan-index-row is a plan as one line of a group's index, after its
+     cards: its title, linked to its page, the mark of what waits on the
+     owner, its share closed as a small bar and as the honest figure, its
+     project and when it last moved. A row of the board as a card is
+     (rows.js): Enter opens the plan's page. */}}
+{{define "plan-index-row"}}
+        <li class="wk-idx-row" id="{{.CardID}}" data-row tabindex="-1" data-plan-state="{{.State}}"{{if .Stalled}} data-stalled="{{.StalledDays}}"{{end}}><a class="wk-idx-t" href="{{.Href}}" data-no-panel>{{.TitleHTML}}</a>{{if .Since}}<span class="kit-chip is-brand is-fill" data-since-mark title="Changed since you caught up">new</span>{{end}}{{if .Waits}}<span class="wk-wait-n" title="{{.WaitsText}}">{{len .Waits}}</span>{{end}}<span class="wk-idx-bar" style="--d:{{.DonePct}}%;--l:{{.DoingPct}}%"></span><span class="wk-idx-n" data-plan-summary><b>{{.Done}}</b> of {{.Total}}</span><span class="wk-idx-p" data-plan-project="{{.ProjectLabel}}">{{.ProjectLabel}}</span><span class="wk-idx-at">{{agoTime .LastActivity}}</span></li>
+{{- end}}
+
+{{/* plan-sum is where the open plans stand, all of them together (the
+     board's planSum, under its filters): the steps still to go, as the
+     page's one large figure; one bar of every step by state, whose legend is
+     the figures; what closed in the last seven days; and what shipped
+     lately, by name. Every figure is counted from the rows the cards draw.
+     With no plan open it says only what shipped (is-shipped). */}}
+{{define "plan-sum"}}{{if or .Sum.Mix.Total .Lately (and .ShippedMonth .ShippedMonth.Count)}}
+<section class="wk-sum{{if not .Sum.Mix.Total}} is-shipped{{end}}" aria-label="Where the {{if .Sum.Mix.Total}}open {{end}}plans stand" data-plan-sum>
+  {{- if .Sum.Mix.Total}}
+  <p class="wk-sum-fig"><strong data-sum-left>{{digits .Sum.Mix.Left}}</strong><span>step{{if ne .Sum.Mix.Left 1}}s{{end}} to go<small>in {{.Sum.Plans}} open plan{{if ne .Sum.Plans 1}}s{{end}} &middot; {{digits .Sum.Mix.Closed}} of {{digits .Sum.Mix.Total}} closed</small></span></p>
+  <div class="wk-sum-mix">
+    {{workMixBar .Sum.Mix}}
+    <ul class="wk-legend">
+      {{- range .Sum.Mix.Shown}}
+      <li data-mix="{{.Key}}"><span class="wk-dot" data-trk="{{.Key}}"></span><b>{{digits .N}}</b> {{.Label}}</li>
+      {{- end}}
+    </ul>
+  </div>
+  {{- end}}
+  <ul class="wk-sum-side">
+    {{- if .Sum.Mix.Total}}
+    <li data-sum-week><b>{{digits .Sum.Week}}</b> step{{if ne .Sum.Week 1}}s{{end}} closed in the last 7 days</li>
+    {{- end}}
+    {{- with .ShippedMonth}}{{if .Count}}
+    <li class="mom-shipped" title="Counted from plan.shipped settlements in the current local month"><b>{{.Count}}</b> plan{{if ne .Count 1}}s{{end}} shipped this month</li>
+    {{- end}}{{end}}
+    {{- range .Lately}}
+    <li class="wk-sum-ship" data-shipped-lately>{{icon "check"}}<a href="{{.Href}}">{{.TitleHTML}}</a><span>shipped {{agoTime .LastActivity}}</span></li>
+    {{- end}}
+  </ul>
+</section>
+{{end}}{{end}}
 
 {{/* The plan's body as one sheet: the ?reader=1 fragment. */}}
 {{define "plan-reader"}}
@@ -161,9 +237,11 @@
      (itempage_plan.go's planItemPage, its Plan a planDetailData). The title
      row says what the plan card's head says: plan:<slug> to copy, the status
      in words, the stalled and pending-settlement marks, and Approve while a
-     capture awaits it, which returns to this page. The body column is the
-     plan's head (plan-head-lines), the card's steps in their columns, then
-     the narrative; the context
+     capture awaits it, which returns to this page. The body column is where
+     the plan stands (its large track, a cell a step, with its figures as the
+     legend), the plan's head (plan-head-lines), its steps in their columns
+     (Now, Next, Then, Done, side by side where they fit, the closed ones
+     fetched when their fold opens), then the narrative; the context
      column the narrative note, the attached notes and the project. Without
      a narrative note there is nothing to star, approve or link. */}}
 {{define "item-banner"}}{{end}}
@@ -195,7 +273,8 @@
       <span class="item-fact">iteration {{.Row.Iteration}}</span>{{end}}
       {{- if .Row.Agents}}
       <span class="item-fact">{{.Row.Agents}} agent run{{if ne .Row.Agents 1}}s{{end}}</span>{{end}}
-      <span class="item-fact" data-plan-progress>{{if .Card.NoteOnly}}no steps yet{{else}}{{.Card.Done}}/{{.Card.Total}} steps done{{if .Card.Dropped}} ({{.Card.Dropped}} dropped){{end}}{{range .Card.Counts}} &middot; <span data-count="{{.Key}}">{{.Text}}</span>{{end}}{{end}}</span>
+      {{- if .Card.NoteOnly}}
+      <span class="item-fact">no steps yet</span>{{end}}
       {{- with .Pace}}
       <span class="item-fact" data-plan-pace title="From the plan's first step to {{if $.Plan.Settled}}its last close{{else}}now{{end}}">{{.}}</span>{{end}}
       {{- if .Row.TokenSessions}}
@@ -207,6 +286,19 @@
 {{define "item-main"}}{{with .Plan}}
       <div class="plan-page" data-plan-scope data-return="{{.Return}}">
         {{- with $.Proposals}}{{template "proposals-panel" .}}{{end}}
+        {{- if not .Card.NoteOnly}}
+        {{- with .Card}}
+        <section class="wk-cock" aria-label="Where the plan stands" data-plan-cockpit>
+          <p class="wk-cock-fig"><strong>{{.Done}}</strong><span>of {{.Total}} steps closed<small>{{if .Left}}{{.Left}} to go{{else}}nothing left{{end}}{{if .Week}} &middot; {{.Week}} closed in the last 7 days{{end}}</small></span></p>
+          {{stepTrack .PageTrack}}
+          <ul class="wk-legend">
+            {{- range .Mix.Shown}}
+            <li data-mix="{{.Key}}"><span class="wk-dot" data-trk="{{.Key}}"></span><b>{{.N}}</b> {{.Label}}</li>
+            {{- end}}
+          </ul>
+        </section>
+        {{- end}}
+        {{- end}}
         {{- if not .Settled}}
         {{template "plan-head-lines" .}}
         {{- end}}
@@ -221,7 +313,6 @@
             {{- template "plan-since" $.Plan.Since}}
             {{- end}}
             {{- if not .NoteOnly}}
-            {{template "kit-progress" (kitProgress .DonePct .DoingPct "")}}
             {{template "plan-card-steps" .}}
             {{- end}}
           </div>
@@ -234,29 +325,41 @@
       </div>
 {{end}}{{end}}
 
-{{/* The head of an active plan's page, four lines: what the plan answers
+{{/* The head of an active plan's page, a panel for each thing there is to say:
+     what the plan answers
      (its card's own text, with the ids to copy), what it waits on the owner
      for (a gate by its question, an approval, a claim nobody live carries:
      the list that puts the plan under Needs you on the board), what is in
      hand and by whom, and what moved since the owner last pressed Caught up.
-     Each line under Waits on you leads to the place where it is acted on: the
-     head draws no second form. */}}
+     Each line under Waits on you leads to the place where it is acted on (a
+     gate's row, whose Answer opens there): the head draws no second form.
+     The first two stand in the panel, the rest behind one line: their rows,
+     with their decisions, lead the steps below. */}}
+{{define "plan-wait"}}
+            <p><a href="{{.Href}}"{{if .Jump}} data-jump{{end}}>{{if .Asks}}<q>{{.Text}}</q>{{else}}{{.Text}}{{end}}</a>{{if or .Title .Note}} <span class="muted">{{.Title}}{{if and .Title .Note}} &middot; {{end}}{{.Note}}</span>{{end}}</p>
+{{- end}}
+
 {{define "plan-head-lines"}}
         <dl class="plan-lines" data-plan-head>
-          <div><dt>Next up</dt><dd>{{template "plan-answer" .Card}}</dd></div>
-          <div data-plan-line="waits"><dt>Waits on you</dt><dd>
-            {{- range .Waits}}
-            <p><a href="{{.Href}}"{{if .Jump}} data-jump{{end}}>{{if .Asks}}<q>{{.Text}}</q>{{else}}{{.Text}}{{end}}</a>{{with .Note}} <span class="muted">{{.}}</span>{{end}}</p>
-            {{- else}}Nothing.{{end}}</dd></div>
+          <div><dt>Next up</dt><dd>{{if .Waits}}{{template "plan-answer-beside" .Card}}{{else}}{{template "plan-answer" .Card}}{{end}}</dd></div>
+          {{- if .Waits}}
+          <div id="plan-waits" class="wk-wait-box is-wait" data-plan-line="waits"><dt>Waits on you <span class="n">{{len .Waits}}</span></dt><dd>
+            {{- range $i, $w := .Waits}}{{if lt $i 2}}{{template "plan-wait" $w}}{{end}}{{end}}
+            {{- if gt (len .Waits) 2}}
+            <details class="wk-wait-more" id="plan-waits-more"><summary>{{len (slice .Waits 2)}} more</summary>
+              {{- range (slice .Waits 2)}}{{template "plan-wait" .}}{{end}}
+            </details>
+            {{- end}}</dd></div>
+          {{- end}}
+          {{- if .Hand}}
           <div data-plan-line="hand"><dt>In hand</dt><dd>
             {{- range .Hand}}
             <p><a href="#{{.ID}}" data-jump>{{shownTitle .Title}}</a> <span class="muted">claimed by {{if .ClaimedByID}}<a href="/console/sessions/{{.ClaimedByID}}">{{.ClaimedBy}}</a>{{else}}{{.ClaimedBy}}{{end}}{{with .LeaseLeft}}, {{.}}{{end}}</span></p>
-            {{- else}}No step.{{end}}</dd></div>
-          <div data-plan-line="since"><dt>Since you caught up</dt><dd>
-            {{- if .Since}}{{template "plan-since" .Since}}
-            {{- else if .SinceAt.IsZero}}Not counted yet: press Caught up on Home, and this line says what moves after it.
-            {{- else if not .SinceFresh}}You last caught up {{timeAs .SinceAt (agoPhrase .SinceAt)}}, too long ago to count from: press Caught up on Home, and this line says what moves after it.
-            {{- else}}Nothing moved. You caught up {{timeAs .SinceAt (agoPhrase .SinceAt)}}.{{end}}</dd></div>
+            {{- end}}</dd></div>
+          {{- end}}
+          {{- with .Since}}
+          <div data-plan-line="since"><dt>Since you caught up</dt><dd>{{template "plan-since" .}}</dd></div>
+          {{- end}}
         </dl>
 {{- end}}
 
@@ -277,18 +380,10 @@
         </ul>
       </section>
       {{- end}}
-      <section class="item-card" data-item-card="project">
-        <h2 class="item-card-hd">Project</h2>
-        {{- if .Card.ProjectHref}}
-        <a class="item-card-title mono" href="{{.Card.ProjectHref}}" data-plan-project="{{.Card.ProjectLabel}}" title="Open {{.Card.ProjectLabel}}'s Plans &amp; tasks at this plan">{{.Card.ProjectLabel}}</a>
-        {{- else}}
-        <span class="item-card-title mono" data-plan-project="{{.Card.ProjectLabel}}">{{.Card.ProjectLabel}}</span>
-        {{- end}}
-        <a class="item-all" href="{{$.Plans.Href}}">{{$.Plans.Label}}{{icon "arrow-right"}}</a>
-      </section>
 {{end}}{{end}}
 
 {{define "scripts"}}
+{{- if not .Data.Item}}<script src="{{static "page-library.js"}}"></script>{{end}}
 {{template "plan-steps-js"}}
 {{- with .Data.Item}}{{if .Proposals}}{{template "proposals-js"}}{{end}}{{end}}
 {{end}}

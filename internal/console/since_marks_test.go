@@ -90,9 +90,10 @@ func TestSince_APlanThatMovedShowsItsLine(t *testing.T) {
 	card := pvbCard(t, board, "example-ops", "rollout")
 	require.Contains(t, card, `<div class="plan-since" id="since-plan-example-ops:rollout" data-since-line>`+
 		`<span class="kit-chip is-brand is-fill" title="Changed since you caught up">new</span><span>`+snRolloutLine+`</span></div>`)
-	require.Less(t, strings.Index(card, `class="plan-answer"`), strings.Index(card, `data-since-line`), "the line sits in the opened plan, under what it answers")
-	require.Contains(t, ppBlock(t, card, `<summary class="plan-line-sum">`, "</summary>"), `data-since-mark`, "and the plan's shut line carries the mark")
-	require.Contains(t, card, `data-plan-summary>1/3 done`, "the line's \"1 of 3 now\" is the card's own count")
+	require.Less(t, strings.Index(card, `class="wk-plan-meta"`), strings.Index(card, `data-since-line`), "the line sits on the card, under its track")
+	require.Less(t, strings.Index(card, `data-since-line`), strings.Index(card, `data-plan-now`), "and over what can be done with the plan now")
+	require.Contains(t, ppBlock(t, card, `<header class="wk-plan-hd">`, "</header>"), `data-since-mark`, "and the card's head carries the mark")
+	require.Contains(t, card, `<b>1</b> of 3<span class="sr-only"> steps closed</span>`, "the line's \"1 of 3 now\" is the card's own count")
 	require.NotContains(t, pvbCard(t, board, "example-ops", "parked"), "data-since-line", "a plan that did not move has no line")
 	require.Contains(t, board, `<form class="plan-since plan-since-all" id="plans-since" method="post" action="/console/since">`)
 	require.Regexp(t, `<span>1 plan moved since you caught up <time [^>]*>2h ago</time></span>`, board)
@@ -124,6 +125,36 @@ func TestSince_APlanThatMovedShowsItsLine(t *testing.T) {
 	for _, usage := range []string{"token", "minutes", "busy"} {
 		require.NotContains(t, strings.ToLower(raw), usage, "no usage figure with the Diary off")
 	}
+}
+
+// What the owner did from the console is no news to the owner: a step that
+// stands where they put it carries no mark and its plan no line, until an
+// agent moves it. A step they closed still counts in the line of a plan others moved, and
+// GET /console/since says all of it.
+func TestSince_WhatTheOwnerDidIsNoNews(t *testing.T) {
+	db, mux := newConsoleFeatures(t, config.Features{})
+	f := snSeed(t, db)
+	mine := func(id string, after time.Duration, payload map[string]any, status core.TaskStatus) {
+		payload["by"] = "console"
+		snMove(t, db, id, "example-ops", f.stamp.Add(after), payload, status)
+	}
+	mine(f.quiet, 60*time.Minute, map[string]any{"to": "dropped", "from": "open"}, core.TaskDropped)
+	mine(f.looseStill, 61*time.Minute, map[string]any{"to": "dropped", "from": "open"}, core.TaskDropped)
+	mine(f.still, 62*time.Minute, map[string]any{"to": "done", "from": "open"}, core.TaskDone)
+
+	require.NotContains(t, snTaskRow(t, getHTMLBody(t, mux, "/console/tasks?closed=all"), f.looseStill), "since you caught up")
+	require.NotContains(t, getHTMLBody(t, mux, "/console/plans/parked?project=example-ops"), "data-since-line", "a plan only the owner moved")
+	board := getHTMLBody(t, mux, "/console/plans")
+	require.Contains(t, pvbCard(t, board, "example-ops", "rollout"), "2 steps closed, 2 of 3 now; Benchmark the replay was claimed")
+	var digest struct {
+		Plans []diary.PlanChange `json:"plans"`
+	}
+	getJSON(t, mux, "/console/since", &digest)
+	require.Len(t, digest.Plans, 2, "the JSON says all of it, and whose it was")
+
+	snMove(t, db, f.looseStill, "example-ops", f.stamp.Add(70*time.Minute), map[string]any{"to": "open", "from": "dropped"}, core.TaskOpen)
+	snMove(t, db, f.looseStill, "example-ops", f.stamp.Add(71*time.Minute), map[string]any{"to": "in_progress", "claimed_by": "S1"}, core.TaskInProgress)
+	require.Contains(t, snTaskRow(t, getHTMLBody(t, mux, "/console/tasks"), f.looseStill), "Claimed since you caught up")
 }
 
 // A plan shipped since the stamp carries the mark in the Shipped fold, with
@@ -237,7 +268,8 @@ func TestSince_TwoRendersAreTheSameBytes(t *testing.T) {
 		return body[at : at+strings.Index(body[at:], end)]
 	}
 	for _, c := range []struct{ path, open, end string }{
-		{homePath, `<article class="reader-sheet home-sheet home-brief"`, `</article>`},
+		{homePath, `<section class="home-sec home-moved"`, `</section>`},
+		{homeItemsPath, `<article class="reader-sheet home-sheet home-brief"`, `</article>`},
 		{"/console/plans", `<form class="plan-since plan-since-all"`, `</form>`},
 		{"/console/plans", `<div class="plan-since" id="since-plan-example-ops:rollout"`, `</div>`},
 	} {
@@ -276,8 +308,9 @@ func TestSince_OneReadAndNonePerRow(t *testing.T) {
 		many := pgStatements(t, mux, log, p)
 		require.Len(t, many, few[p], "%s: twelve more moved steps and tasks cost no statement", p)
 	}
-	require.Equal(t, 30, strings.Count(getHTMLBody(t, mux, "/console/tasks?steps=1"), "data-since-new"),
-		"and every one of the fifteen steps and fifteen tasks is marked")
+	require.Equal(t, readyShown, strings.Count(getHTMLBody(t, mux, "/console/tasks?steps=1"), "data-since-new"), "each row the list draws is marked")
+	require.Equal(t, 30, strings.Count(getHTMLBody(t, mux, "/console/tasks?steps=1&show=needs,inprogress"), "data-since-new"),
+		"and every one of the fifteen steps and fifteen tasks, with their group shown whole")
 }
 
 // Through the request's handle a locked project's plan is absent from what

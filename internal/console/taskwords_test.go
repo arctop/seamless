@@ -39,15 +39,17 @@ func TestRwTaskWords_EveryStatusAndGate(t *testing.T) {
 		{"open, nothing before it", taskFacts{Status: "open"}, ready},
 		{"open, unfinished blockers", taskFacts{Status: "open", Blocked: 2}, blocked},
 		{"open, blocked only from a locked project", taskFacts{Status: "open", Blocked: 1}, blocked},
-		{"open, own gate open", taskFacts{Status: "open", WaitsOn: []string{"owner"}}, waits("waiting on owner")},
-		{"open, own gate and blockers", taskFacts{Status: "open", WaitsOn: []string{"owner"}, Blocked: 1}, waits("waiting on owner")},
+		{"open, own gate open", taskFacts{Status: "open", WaitsOn: []string{"owner"}}, waits("waiting on you")},
+		{"open, own gate and blockers", taskFacts{Status: "open", WaitsOn: []string{"owner"}, Blocked: 1}, waits("waiting on you")},
 		{"open, behind two gates", taskFacts{Status: "open", WaitsOn: []string{"owner", "hardware"}, Blocked: 2},
-			waits("waiting on owner and hardware")},
+			waits("waiting on you and hardware")},
 		{"open gate", taskFacts{Status: "open", Gate: true, WaitsOn: []string{"reviewer:dana"}}, others("waiting on reviewer:dana")},
 		{"open gate naming nobody", taskFacts{Status: "open", Gate: true}, others("waiting on people")},
-		{"open gate on an owner's class", taskFacts{Status: "open", Gate: true, WaitsOn: []string{"owner:finance"}}, waits("waiting on owner:finance")},
+		{"open gate on an owner's class", taskFacts{Status: "open", Gate: true, WaitsOn: []string{"owner:finance"}}, waits("waiting on you")},
 		{"open, behind two gates, the owner's last", taskFacts{Status: "open", WaitsOn: []string{"hardware", "owner"}, Blocked: 2},
-			waits("waiting on hardware and owner")},
+			waits("waiting on hardware and you")},
+		{"open, behind two of the owner's gates", taskFacts{Status: "open", WaitsOn: []string{"owner", "owner:finance"}, Blocked: 2},
+			waits("waiting on you")},
 		{"open, a stale claim on an open row", taskFacts{Status: "open", Holder: true}, ready},
 		{"in progress, live claim", taskFacts{Status: "in_progress", Holder: true, Live: true}, held},
 		{"in progress, live claim, blockers", taskFacts{Status: "in_progress", Holder: true, Live: true, Blocked: 1}, held},
@@ -55,8 +57,8 @@ func TestRwTaskWords_EveryStatusAndGate(t *testing.T) {
 		{"in progress, lapsed claim", taskFacts{Status: "in_progress", Holder: true}, lapsed},
 		{"in progress, lapsed claim, blockers", taskFacts{Status: "in_progress", Holder: true, Blocked: 1}, lapsed},
 		{"in progress, no claim", taskFacts{Status: "in_progress"}, unclaimed},
-		{"in progress, no claim, own gate open", taskFacts{Status: "in_progress", WaitsOn: []string{"owner"}}, waits("waiting on owner")},
-		{"in progress gate", taskFacts{Status: "in_progress", Gate: true, WaitsOn: []string{"owner"}}, waits("waiting on owner")},
+		{"in progress, no claim, own gate open", taskFacts{Status: "in_progress", WaitsOn: []string{"owner"}}, waits("waiting on you")},
+		{"in progress gate", taskFacts{Status: "in_progress", Gate: true, WaitsOn: []string{"owner"}}, waits("waiting on you")},
 		{"done", taskFacts{Status: "done"}, done},
 		{"done, a stale claim and an open gate", taskFacts{Status: "done", Holder: true, WaitsOn: []string{"owner"}, Blocked: 1}, done},
 		{"done gate", taskFacts{Status: "done", Gate: true}, done},
@@ -78,7 +80,7 @@ func TestRwTaskWords_EveryStatusAndGate(t *testing.T) {
 		// is two: on the owner, and on somebody else.
 		got := wordFor(tc.f)
 		key := got.Key
-		if key == wordWaiting && slices.Contains(strings.Fields(strings.ReplaceAll(got.Text, ":", " ")), "owner") {
+		if key == wordWaiting && slices.Contains(strings.Fields(got.Text), "you") {
 			key += " on the owner"
 		}
 		if prev, ok := tones[key]; ok {
@@ -131,7 +133,7 @@ func TestRwTaskWords_FactsOfATask(t *testing.T) {
 	require.Equal(t, wordBlocked, word(open, 0).Key)
 	open.DependsOn = []string{"OPEN", "GATE", "GATE2"}
 	require.Equal(t, []string{"owner"}, factsOf(open, lookup, 0, now).WaitsOn, "who once, however many gates")
-	require.Equal(t, "waiting on owner", word(open, 0).Text)
+	require.Equal(t, "waiting on you", word(open, 0).Text)
 
 	own := core.Task{Status: core.TaskOpen, Gate: core.TaskGate{Who: "hardware", What: "the rig"}, DependsOn: []string{"GATE"}}
 	require.Equal(t, []string{"hardware", "owner"}, factsOf(own, lookup, 0, now).WaitsOn, "its own gate first")

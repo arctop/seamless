@@ -73,7 +73,7 @@ func TestSkyLedger_AnswersWholeKeepOrDelta(t *testing.T) {
 	require.NotEqual(t, first.Version, next.Version)
 	svg := string(next.SVG)
 	require.Equal(t, 1, strings.Count(svg, `<g id="s-`), "only the star that changed travels")
-	require.Contains(t, svg, `<g id="s-`+again+`" class="st warm"`)
+	require.Contains(t, svg, `<g id="s-`+again+`" class="st"`)
 	require.Contains(t, svg, `<g class="sky-stars" id="sky-stars" data-live-patch>`)
 	require.Contains(t, svg, `<defs id="sky-defs" data-live-keep></defs>`)
 	for _, layer := range []string{"sky-grid", "sky-wedges", "sky-ticks", "sky-labels", "sky-core"} {
@@ -229,7 +229,7 @@ func TestSkyPage_LiveRefreshSendsOnlyWhatChanged(t *testing.T) {
 	require.Contains(t, changed, `data-live-base="`+held+`"`)
 	require.Contains(t, changed, `<g class="sky-stars" id="sky-stars" data-live-patch>`)
 	require.Equal(t, 1, strings.Count(changed, `<g id="s-`))
-	require.Regexp(t, `<g id="s-`+ids[3]+`" class="st warm new"[^>]*data-i="2"`, changed)
+	require.Regexp(t, `<g id="s-`+ids[3]+`" class="st new"[^>]*data-i="2"`, changed)
 	require.Contains(t, changed, `<div class="sky-summary" id="sky-summary" data-live-keep></div>`)
 	require.NotEqual(t, held, skyVersion(t, changed))
 

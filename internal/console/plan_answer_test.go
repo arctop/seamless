@@ -62,10 +62,10 @@ func paRows(part string) []string {
 	return ids
 }
 
-// The plan with two steps that can start says so in one text, and says it in
-// its opened line on the board, on its project's tab, on its own page, in the reading panel and
-// in its JSON, in the same words (plans.AnswerFor's). One press copies both
-// ids and nothing else.
+// The plan with two steps that can start says so in one text (plans.AnswerFor's),
+// whole on its own page, in the reading panel and in its JSON. Its card, on
+// the board, on its project's tab and alone, lists those steps and says only
+// the rest of that text. One press copies both ids and nothing else.
 func TestPaAnswer_OneTextOnEverySurface(t *testing.T) {
 	db, mux := newConsole(t)
 	pvProject(t, db, "example-web", "example-web")
@@ -75,15 +75,26 @@ func TestPaAnswer_OneTextOnEverySurface(t *testing.T) {
 	copyBoth := `<button type="button" class="copy-btn id-chip" data-copy="` + s.draw + ` ` + s.move + `" data-copy-ids aria-label="Copy both ids"`
 
 	page := "/console/plans/pages?project=example-web"
+	// Its page says the whole text, with the one press that copies both ids.
+	whole := getHTMLBody(t, mux, page)
+	require.Equal(t, 1, strings.Count(whole, shown), "its page")
+	require.Equal(t, 1, strings.Count(whole, copyBoth), "its page")
+	// A card lists the two steps that can start as rows, so its foot says
+	// only the rest of the same text (plans.Answer's Ahead), and the press
+	// stands under the two rows: on the board, on the project's tab and as
+	// the card alone.
+	const ahead = "2 more follow. Longest chain left: 2."
+	require.Contains(t, rest, ahead, "the foot's words are the answer's own")
+	copyRows := `<li class="wk-now-more" data-now="next-more"><button type="button" class="copy-btn id-chip" data-copy="` + s.draw + ` ` + s.move + `" data-copy-ids `
 	for name, path := range map[string]string{
-		// The board says it in the plan's opened line, loaded when it opens.
-		"the board's opened line": page + "&steps=1", "the project's tab": "/console/projects/example-web?tab=tasks", "its page": page,
-		"the card alone": page + "&reader=1",
+		"the board": "/console/plans", "the project's tab": "/console/projects/example-web?tab=tasks", "the card alone": page + "&reader=1",
 	} {
 		body := getHTMLBody(t, mux, path)
-		require.Equal(t, 1, strings.Count(body, shown), name)
-		require.Equal(t, 1, strings.Count(body, copyBoth), name)
+		require.Equal(t, 1, strings.Count(body, `data-plan-answer="ahead">`+ahead+`</span>`), name)
+		require.Equal(t, 1, strings.Count(body, copyRows), name)
+		require.NotContains(t, body, lead, "%s: the rows say what can start, so the card does not say it again", name)
 	}
+	require.NotContains(t, getHTMLBody(t, mux, page+"&steps=1"), "data-plan-answer", "an opened card adds its steps: the card above them has said the rest")
 	panel := getHTMLBody(t, mux, page+"&peek=1")
 	require.Contains(t, panel, shown, "the reading panel")
 	require.NotContains(t, panel, "data-copy-ids", "the panel's rows carry each id")
@@ -119,8 +130,10 @@ func TestPaCopyStart(t *testing.T) {
 	require.Contains(t, js, `btn.getAttribute('data-copy').split(' ')`)
 }
 
-// The columns: Now, Next, Then and Done, each step once, in the plan's order,
-// on the board, the tab and the page; a column with no step is not drawn.
+// The columns: Now, Next, Then and Done, each step once, on the board, the
+// tab and the page; a column with no step is not drawn. Now reads as the
+// track does: what is in hand, then what waits on the owner, then what can
+// start; the other columns keep the plan's order.
 func TestPaColumns_ByLayer(t *testing.T) {
 	db, mux := newConsole(t)
 	pvProject(t, db, "example-ops", "example-ops")
@@ -140,15 +153,23 @@ func TestPaColumns_ByLayer(t *testing.T) {
 	pvbStep(t, db, "example-ops", "flat", "one step", now, nil)
 
 	board := planAnchor("example-ops", "storage")
+	const page = "/console/plans/storage?project=example-ops"
+	require.Contains(t, getHTMLBody(t, mux, page), `data-plan-answer="beside"><b>1 step can start now.</b> 3 more follow. Longest chain left: 4.`)
+	require.Contains(t, pvbCard(t, getHTMLBody(t, mux, "/console/plans"), "example-ops", "storage"), `data-plan-answer="ahead">3 more follow. Longest chain left: 4.</span>`,
+		"the card's rows say what can start and what waits: its foot adds what follows")
+	// The board's card fetches its steps when it is opened (anchor ""); the
+	// page and the project's tab have them in the page.
 	for path, anchor := range map[string]string{
-		"/console/plans": board, "/console/plans/storage?project=example-ops": board, "/console/projects/example-ops?tab=tasks": "plan-storage",
+		page + "&steps=1": "", page: board, "/console/projects/example-ops?tab=tasks": "plan-storage",
 	} {
 		body := getHTMLBody(t, mux, path)
-		require.Contains(t, body, `data-plan-answer><b>1 step can start now.</b> Your answer holds 3 steps.`, path)
 		at := strings.Index(body, `id="`+anchor+`"`)
+		if anchor == "" {
+			at = 0
+		}
 		require.GreaterOrEqual(t, at, 0, "%s has the card", path)
 		body = body[at:]
-		require.Equal(t, []string{bench, gate}, paRows(paColumn(t, body, "now")), path)
+		require.Equal(t, []string{gate, bench}, paRows(paColumn(t, body, "now")), path)
 		require.Equal(t, []string{migrate}, paRows(paColumn(t, body, "next")), path)
 		require.Equal(t, []string{verify, retire}, paRows(paColumn(t, body, "then")), path)
 		require.Equal(t, []string{done}, paRows(paColumn(t, body, "done")), path)
@@ -200,7 +221,8 @@ func TestPaColumns_FortyStepsStayScannable(t *testing.T) {
 		}
 		step(fmt.Sprintf("ship %d", i), nil, c)
 	}
-	body := getHTMLBody(t, mux, "/console/plans")
+	// The board's card fetches its steps when it is opened.
+	body := getHTMLBody(t, mux, "/console/plans/rebuild?project=example-web&steps=1")
 	require.Len(t, paRows(body), 40, "every step is a row")
 	split := func(key string) (shown, folded []string) {
 		col := paColumn(t, body, key)
@@ -218,8 +240,15 @@ func TestPaColumns_FortyStepsStayScannable(t *testing.T) {
 	require.Len(t, shown, colFoldShown+1)
 	require.Equal(t, asks, shown[colFoldShown], "the step whose question waits on the owner stays in sight")
 	require.Len(t, folded, 20-colFoldShown-1)
-	require.Contains(t, body, `<b>10 steps can start now.</b> No dependency between them. Your answer holds 2 steps. 28 more follow. Longest chain left: 4.`)
-	require.Contains(t, body, `aria-label="Copy all 10 ids"`)
+	whole := getHTMLBody(t, mux, "/console/plans/rebuild?project=example-web")
+	require.Contains(t, whole, `<b>10 steps can start now.</b> No dependency between them. 29 more follow. Longest chain left: 4.`)
+	require.Contains(t, whole, `aria-label="Copy all 10 ids"`)
+	// The card offers the first three of the ten, says how many more can
+	// start, and copies all ten ids in one press.
+	card := pvbCard(t, getHTMLBody(t, mux, "/console/plans"), "example-web", "rebuild")
+	require.Equal(t, planNextShown, strings.Count(card, `data-now="next"`))
+	require.Regexp(t, `<li class="wk-now-more" data-now="next-more"><span>7 more ready</span><button type="button" class="copy-btn id-chip" data-copy="[0-9A-Z ]{269}" data-copy-ids [^>]*>Copy all 10 ids</button></li>`, card)
+	require.Contains(t, card, `data-plan-answer="ahead">29 more follow. Longest chain left: 4.</span>`)
 }
 
 // Two blockers named, the rest counted, and only the ones the step names.
@@ -239,9 +268,9 @@ func TestPaNameBlockers(t *testing.T) {
 	require.Zero(t, away.ChainMore)
 }
 
-// A plan is one line on the board: its counts by their words, a fold that is
-// shut, and its steps left to load. It names no step until it is opened; what
-// can start is said by the plan's own answer, under the line.
+// A plan is one card on the board: its honest figure, its track, the steps
+// that can start as rows with their ids, and a fold that is shut, its other
+// steps left to load. A plan nothing can be done with says its whole answer.
 func TestPaPlanLine_IsFoldedAndLoadsItsSteps(t *testing.T) {
 	db, mux := newConsole(t)
 	quiet := time.Now().UTC().AddDate(0, 0, -9)
@@ -255,30 +284,36 @@ func TestPaPlanLine_IsFoldedAndLoadsItsSteps(t *testing.T) {
 	pvbStep(t, db, "example-ops", "stuck", "after the work elsewhere", at(0), func(k *core.Task) { k.DependsOn = []string{outside} })
 
 	board := getHTMLBody(t, mux, "/console/plans")
-	line := func(slug string) (card, summary string) {
+	line := func(slug string) (card, foot string) {
 		card = pvbCard(t, board, "example-ops", slug)
 		require.Contains(t, card, `<details class="plan-fold" id="fold-`+planAnchor("example-ops", slug)+`">`, "%s is folded", slug)
-		return card, ppBlock(t, card, `<summary class="plan-line-sum">`, "</summary>")
+		return card, ppBlock(t, card, `<summary class="wk-plan-ft">`, "</summary>")
 	}
-	quietCard, quietLine := line("quiet")
-	require.Contains(t, quietLine, `data-plan-summary>0/4 done &middot; <b data-count="ready">2 ready</b>`)
-	require.Contains(t, quietLine, `class="kit-progress"`, "its progress is on the line")
-	require.NotContains(t, quietLine, "<form", "a form in a summary would toggle the fold")
-	require.NotContains(t, quietCard, "the first of three", "no step is in the page until the line is opened")
-	require.NotContains(t, quietCard, "plan-answer", "nor is anything else the opened plan shows")
-	require.Contains(t, quietCard, `data-copy="plan:quiet"`, "the plan's tag is copied from the shut line")
+	quietCard, quietFoot := line("quiet")
+	require.Contains(t, quietCard, `data-plan-summary><b>0</b> of 4<span class="sr-only"> steps closed</span></span>`)
+	require.Contains(t, quietCard, `<div class="trk" data-track data-cells="rrbb" data-cols="4" data-src="/console/plans/quiet?project=example-ops&amp;track=1" tabindex="0" data-own-keys role="img" aria-label="0 of 4 steps closed: 2 ready, 2 blocked">`,
+		"its track: a cell a step, in the order the work runs")
+	require.NotContains(t, quietFoot, "<form", "a form in a summary would toggle the fold")
+	require.Contains(t, quietFoot, `<span class="wk-fold-lbl">4 open steps</span>`)
+	require.Contains(t, quietCard, `data-now="next"><span class="wk-dot" data-trk="r"></span><a class="wk-now-t" href="/console/tasks/`+head+`">the first of three</a><span class="wk-now-sub"><span data-unblocks>unblocks 2</span></span>`,
+		"a step that can start is a row of the card, with what it unblocks")
+	require.NotContains(t, quietCard, "the second", "no other step is in the page until the card is opened")
+	require.NotContains(t, quietCard, `<details class="step`)
+	require.Contains(t, quietCard, `data-copy="plan:quiet"`, "the plan's tag is copied from the shut card")
 	require.Contains(t, quietCard, `data-plan-steps="/console/plans/quiet?project=example-ops&amp;steps=1"`)
-	opened := getPeek(t, mux, "/console/plans/quiet?project=example-ops&steps=1&next="+url.QueryEscape("/console/plans?project=example-ops")).Body.String()
-	require.Contains(t, opened, "the first of three")
-	ids := regexp.MustCompile(`data-copy="([^"]+)" data-copy-ids`).FindStringSubmatch(opened)
-	require.NotNil(t, ids, "the ids of what can start are copied from the opened line")
+	ids := regexp.MustCompile(`data-copy="([^"]+)" data-copy-ids`).FindStringSubmatch(quietCard)
+	require.NotNil(t, ids, "the ids of what can start are copied from the card")
 	require.Contains(t, ids[1], head)
 	require.Len(t, strings.Fields(ids[1]), 2, "both of them, and nothing else")
+	opened := getPeek(t, mux, "/console/plans/quiet?project=example-ops&steps=1&next="+url.QueryEscape("/console/plans?project=example-ops")).Body.String()
+	require.Contains(t, opened, "the second")
+	require.Contains(t, opened, "the third")
 
-	_, stuckLine := line("stuck")
-	require.Contains(t, stuckLine, `data-count="blocked"`)
-	require.Contains(t, getPeek(t, mux, "/console/plans/stuck?project=example-ops&steps=1").Body.String(),
-		`<b>Nothing can start.</b> 1 step waits on work outside the plan.</p>`)
+	stuckCard, stuckFoot := line("stuck")
+	require.Contains(t, stuckCard, ` data-cells="b" `)
+	require.Contains(t, stuckCard, `<li class="wk-now-note" data-now="stalled">Nothing can start.</li>`, "a stalled plan says why it stands")
+	require.NotContains(t, stuckCard, "wk-now-row", "and nothing can be done with it now")
+	require.Contains(t, stuckFoot, `<span class="plan-answer" data-plan-answer="ahead">1 step waits on work outside the plan.</span>`, "its foot does not say that twice")
 }
 
 // An active plan's page opens with four lines: what the plan answers, what
@@ -310,12 +345,12 @@ func TestPaPlanPage_TheHeadIsFourLines(t *testing.T) {
 	const path = "/console/plans/storage?project=example-ops"
 	head := func() string { return ppBlock(t, getHTMLBody(t, mux, path), "data-plan-head>", "</dl>") }
 	got := head()
-	require.Equal(t, 4, strings.Count(got, "<dt>"))
-	require.Contains(t, got, `<b>Nothing else can start: 1 step is in hand.</b> Your answer holds 1 step.</p>`)
-	require.Contains(t, got, `<a href="#`+gate+`" data-jump><q>Saturday or Sunday?</q></a> <span class="muted">holds 1 step</span>`)
+	require.Equal(t, 3, strings.Count(got, "<dt>"), "what comes next, what waits on you, what is in hand: no panel with nothing in it")
+	require.Contains(t, got, `<b>Nothing else can start: 1 step is in hand.</b> 1 more follows. Longest chain left: 2.</p>`)
+	require.Contains(t, got, `<a href="#`+gate+`" data-jump><q>Saturday or Sunday?</q></a> <span class="muted">approve &middot; holds 1 step</span>`, "the question, and whose it is")
 	require.NotContains(t, got, "<form", "the answer is given on the gate's row")
 	require.Contains(t, got, `<a href="#`+held+`" data-jump>benchmark</a> <span class="muted">claimed by <a href="/console/sessions/`+sess+`">cc/pa-holder</a>`)
-	require.Contains(t, got, "Not counted yet: press Caught up on Home")
+	require.NotContains(t, got, `data-plan-line="since"`)
 
 	body := getHTMLBody(t, mux, path)
 	require.Contains(t, body, `data-plan-pace title="From the plan's first step to now">3 steps closed in 9 days</span>`)
@@ -323,7 +358,7 @@ func TestPaPlanPage_TheHeadIsFourLines(t *testing.T) {
 
 	// The stamp is set, and nothing of the plan moved since; then something does.
 	snSetStamp(t, db, now)
-	require.Contains(t, head(), "Nothing moved. You caught up ")
+	require.NotContains(t, head(), `data-plan-line="since"`, "nothing moved: nothing to say")
 	snSetStamp(t, db, now.Add(-2*time.Hour))
 	snMove(t, db, held, "example-ops", now.Add(-time.Minute), map[string]any{"to": "in_progress", "claimed_by": sess}, core.TaskInProgress)
 	require.Contains(t, ppBlock(t, head(), `data-plan-line="since"`, "</dd>"), `id="since-plan-example-ops:storage" data-since-line>`)
@@ -331,7 +366,7 @@ func TestPaPlanPage_TheHeadIsFourLines(t *testing.T) {
 	// Answered on the row, the gate leaves the line.
 	rr := ndPost(mux, "/console/tasks/"+gate+"/gate/clear", url.Values{"note": {"Sunday"}, "mark": {gmMark(t, db, gate)}}, false)
 	require.Equal(t, http.StatusSeeOther, rr.Code, rr.Body.String())
-	require.Contains(t, ppBlock(t, head(), `data-plan-line="waits"`, "</dd>"), "<dd>Nothing.")
+	require.NotContains(t, head(), `data-plan-line="waits"`)
 }
 
 // A finished plan, and one with only its narrative, say so and draw no head.
@@ -371,7 +406,7 @@ func TestPaAnswer_ALockedBlockerIsNeverCounted(t *testing.T) {
 	for _, path := range []string{"/console/plans/rollout?project=" + openSlug, "/console/projects/" + openSlug + "?tab=tasks"} {
 		code, body := lc.get(t, path, "")
 		require.Equal(t, http.StatusOK, code)
-		require.Contains(t, body, `<b>Nothing can start.</b> 1 step waits on work in a locked project.</p>`, path)
+		require.Regexp(t, `<b>Nothing can start.</b> 1 step waits on work in a locked project.</(p|span)>`, body, path)
 		require.Equal(t, []string{held}, paRows(paColumn(t, body, "next")), path)
 		require.NotContains(t, body, `data-col="now"`, path)
 		require.NotContains(t, body, "hidden 0", path)

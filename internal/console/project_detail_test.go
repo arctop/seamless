@@ -105,7 +105,7 @@ func TestProjectWorkspace_DeepLinkTabAndFamilyChild(t *testing.T) {
 	body := getHTMLBody(t, mux, "/console/projects/acme-ios?tab=context")
 	require.Contains(t, body, `class="tabpanel on" data-panel="context"`)
 	require.Contains(t, body, "What acme-ios receives and shares")
-	require.Contains(t, body, "Parent memory")
+	require.Contains(t, body, "A parent&rsquo;s memories")
 }
 
 func TestProjectWorkspace_LegacyRelationsTabRedirectsToContext(t *testing.T) {

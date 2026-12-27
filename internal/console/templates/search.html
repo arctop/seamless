@@ -1,14 +1,12 @@
+{{define "styles"}}<link rel="stylesheet" href="{{static "screen-search.css"}}">{{end}}
 {{define "content"}}
 {{with .Data}}
+<div class="search-page">
 <header class="mv2-bar">
   <h1>{{icon "search"}}Search</h1>{{about "search"}}
   {{if and .Query (not .TooShort)}}<span class="mv2-count" aria-label="{{.Total}}{{if .Partial}} or more{{end}} results">
     <strong>{{.Total}}{{if .Partial}}+{{end}}</strong>match{{if or .Partial (ne .Total 1)}}es{{end}}<small>for &ldquo;{{.Query}}&rdquo; &middot; {{.WindowLabel}}</small>
   </span>{{end}}
-  <button type="button" class="mv2-filter-toggle" data-filters-toggle aria-expanded="false" aria-controls="mv2-controls">{{icon "sliders"}}<span>Filters</span></button>
-  <span class="mv2-spacer"></span>
-  <div class="mv2-controls" id="mv2-controls">
-  </div>
 </header>
 
 <form class="search search-query" method="get" action="/console/search" data-seam-query>
@@ -30,53 +28,35 @@
 </div>
 {{end}}
 
+{{- /* One bar: what to find (the type, each wearing its kind's color, which
+     the counts and the rows below wear too), when it changed, the two
+     switches, and the order, in the kit's menu. */}}
 <section class="search-filterbar" aria-label="Search filters and sorting">
-  <div class="search-control search-control-types">
-    <span class="search-control-label">Type</span>
-    <div class="search-pills" role="list" aria-label="Result type" data-seam-query>
-      {{range .Scopes}}
-      <a class="{{if .Active}}active{{end}}" href="{{.Href}}"{{if .Active}} aria-current="page"{{end}}{{with .Accent}} data-search-kind="{{.}}"{{end}}>{{.Label}}</a>
-      {{end}}
-    </div>
+  <div class="search-pills" role="list" aria-label="Result type" data-seam-query>
+    {{range .Scopes}}
+    <a class="{{if .Active}}active{{end}}" href="{{.Href}}"{{if .Active}} aria-current="page"{{end}}{{with .Accent}} data-search-kind="{{.}}"{{end}}>{{.Label}}</a>
+    {{end}}
   </div>
+  <span class="mv2-spacer"></span>
   {{if $.Level.AtLeast "standard"}}
-  <div class="search-control">
-    <span class="search-control-label">Updated</span>
-    <div class="search-pills search-time-pills" role="list" aria-label="Time window" data-seam-query>
-      {{range .Windows}}
-      <a class="{{if .Active}}active{{end}}" href="{{.Href}}"{{if .Active}} aria-current="page"{{end}}>{{.Label}}</a>
-      {{end}}
+  <div class="mv2-sort">
+    <span class="mv2-sort-label">Updated</span>
+    <div class="seg search-time-pills" aria-label="Time window" data-seam-query>
+      {{range .Windows}}<a class="{{if .Active}}on{{end}}" href="{{.Href}}"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}
     </div>
   </div>
   {{end}}
-  <div class="search-control">
-    <span class="search-control-label">Starred</span>
-    <div class="search-pills" role="list" aria-label="Starred only" data-seam-query>
-      <a class="{{if .Fav}}active{{end}}" href="{{.StarredHref}}"{{if .Fav}} aria-current="page"{{end}}>{{icon "star"}} Starred only</a>
-    </div>
+  <div class="lib-flags" data-seam-query>
+    <a class="lib-flag{{if .Fav}} on{{end}}" href="{{.StarredHref}}"{{if .Fav}} aria-current="true"{{end}} title="Only what you starred">{{icon "star"}}Starred only</a>
+    {{if .ArchivedOffered}}<a class="lib-flag{{if .Archived}} on{{end}}" href="{{.ArchivedHref}}"{{if .Archived}} aria-current="true"{{end}} title="Superseded and archived memories, found by text as well as by exact name">{{icon "archive"}}Include archived</a>{{end}}
   </div>
-  {{if .ArchivedOffered}}
-  <div class="search-control">
-    <span class="search-control-label">Archived</span>
-    <div class="search-pills" role="list" aria-label="Include archived" data-seam-query>
-      <a class="{{if .Archived}}active{{end}}" href="{{.ArchivedHref}}"{{if .Archived}} aria-current="page"{{end}} title="Superseded and archived memories, found by text as well as by exact name">{{icon "archive"}} Include archived</a>
-    </div>
-  </div>
-  {{end}}
   {{if $.Level.AtLeast "standard"}}
-  <form class="search-sort" method="get" action="/console/search" data-seam-query data-seam-auto-submit>
-    <input type="hidden" name="q" value="{{.Query}}">
-    <input type="hidden" name="scope" value="{{.Scope}}">
-    <input type="hidden" name="w" value="{{.Window}}">
-    {{if .Fav}}<input type="hidden" name="fav" value="1">{{end}}
-    {{if .Archived}}<input type="hidden" name="archived" value="1">{{end}}
-    {{with .MoreParam}}<input type="hidden" name="more" value="{{.}}">{{end}}
-    <label for="search-sort">Sort</label>
-    <select id="search-sort" name="sort">
-      {{range .Sorts}}<option value="{{.Key}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
-    </select>
-    <button class="btn small search-sort-apply" type="submit">Apply</button>
-  </form>
+  <details class="menu sort-menu search-sort-menu">
+    <summary class="menu-btn" aria-label="Sort: {{.SortLabel}}">{{icon "arrow-up-down"}}<span class="menu-k">Sort</span><strong>{{.SortLabel}}</strong>{{icon "chevron-down"}}</summary>
+    <div class="menu-list" data-seam-query>
+      {{range .Sorts}}<a class="{{if .Selected}}on{{end}}" href="{{.Href}}"{{if .Selected}} aria-current="true"{{end}} data-search-sort="{{.Key}}">{{.Label}}</a>{{end}}
+    </div>
+  </details>
   {{end}}
 </section>
 
@@ -86,26 +66,27 @@
       <div class="search-breakdown" aria-label="Result counts by type" data-seam-query>
         {{range .Groups}}<span data-search-kind="{{.Accent}}"{{if .Retired}} data-retired{{end}}><b>{{.Count}}{{if .More}}+{{end}}</b> {{.Noun}}{{with .MoreHref}} <a class="search-more" href="{{.}}">Show more</a>{{end}}</span>{{end}}
       </div>
-      <span class="search-order-note">{{if eq .Sort "relevance"}}Best matches first{{else}}Sorted by {{.Sort}}{{end}}</span>
     </div>
+    {{- /* A result is one row read across: its kind, its title with the
+         words that matched under it, where it lives, when it changed, and
+         how it matched when that says something. */}}
     <section class="search-results" aria-label="Search results">
+      <div class="search-cols" aria-hidden="true"><span>Kind</span><span>Result</span><span>Project</span><span>Updated</span></div>
       {{range .Rows}}
       <article class="search-result row-link" data-search-kind="{{.Kind}}" data-href="{{.Href}}"{{if .Peek}} data-peek{{end}}{{with .Retired}} data-retired="{{.}}"{{end}}>
+        <span class="search-kind">{{.Kind}}</span>
         <div class="search-result-body">
           <div class="search-result-titleline">
-            {{if .Favorite}}<span class="ri-star" title="Starred">{{icon "star"}}</span>{{end}}<strong><a href="{{.Href}}"{{if .Peek}} data-peek{{end}}>{{shownTitle .Title}}</a></strong>{{copyBtn .Title}}
-          </div>
-          {{if .SnippetHTML}}<div class="search-result-desc">{{.SnippetHTML}}</div>{{else if .Description}}<div class="search-result-desc">{{.Description}}</div>{{end}}
-          <div class="search-result-meta">
-            <span class="search-kind">{{.Kind}}</span>{{if and .SnippetHTML .Description (eq .Kind "session")}}
+            {{if .Favorite}}<span class="ri-star" title="Starred">{{icon "star"}}</span>{{end}}<strong><a href="{{.Href}}"{{if .Peek}} data-peek{{end}}>{{if eq .Kind "plan"}}{{planTitle .ID .Title}}{{else}}{{shownTitle .Title}}{{end}}</a></strong>{{if and .SnippetHTML .Description (eq .Kind "session")}}
             <span class="search-state">{{.Description}}</span>{{end}}{{with .Retired}}
             <span class="badge search-retired">{{.}}</span>{{end}}{{with .SupersededBy}}<span class="search-successor">by <a href="{{.Href}}" data-peek>{{.Name}}</a></span>{{end}}
             {{if and .Identifier (ne .Identifier .Title)}}<span class="search-identifier">{{.Identifier}}</span>{{end}}
-            {{if .MatchedID}}<span class="search-identifier search-matched-id">{{.MatchedID}}</span>{{end}}
-            <span class="search-project">{{icon "folder-tree"}}{{if .Project}}{{.Project}}{{else}}global{{end}}</span>
-            <span class="search-age">{{icon "timer"}}updated {{.Age}}</span>{{with .Account}} <span class="kind faint" data-account="{{.}}" title="Written by a restricted local account (peer_auth.restricted)">written by account {{.}}</span>{{end}}{{with .MayContain}} <span class="kind faint" data-may-contain title="Provenance stamp: the agent that wrote this held content from these confidential or sealed projects. It names projects and approvals, never content.">{{mayContain .}}</span>{{end}}
+            {{if .MatchedID}}<span class="search-identifier search-matched-id">{{.MatchedID}}</span>{{end}}{{with .Account}} <span class="kind faint" data-account="{{.}}" title="Written by a restricted local account (peer_auth.restricted)">written by account {{.}}</span>{{end}}{{with .MayContain}} <span class="kind faint" data-may-contain title="Provenance stamp: the agent that wrote this held content from these confidential or sealed projects. It names projects and approvals, never content.">{{mayContain .}}</span>{{end}}{{copyBtn .Title}}
           </div>
+          {{if .SnippetHTML}}<div class="search-result-desc">{{.SnippetHTML}}</div>{{else if .Description}}<div class="search-result-desc">{{.Description}}</div>{{end}}
         </div>
+        <span class="search-project">{{if .Project}}{{.Project}}{{else}}global{{end}}</span>
+        <span class="search-age" title="Updated {{.Age}}">{{.Age}}</span>
         {{if .Badge}}<div class="search-match">
           {{if eq .Badge "identifier"}}
           <div class="search-identifier-match" title="The query names this result itself">
@@ -145,5 +126,6 @@
     <div class="empty dotgrid search-empty"><span class="empty-ico">{{icon "search"}}</span><div>Search {{.ScopeNoun}}, or press <kbd>Ctrl</kbd>+<kbd>K</kbd> or <kbd>Cmd</kbd>+<kbd>K</kbd> anywhere in the console.</div></div>
 {{end}}
 </div><!-- .ops-list -->
+</div><!-- .search-page -->
 {{end}}
 {{end}}

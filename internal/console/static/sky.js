@@ -37,7 +37,6 @@
   var hover = null;     // id of the star under the pointer (or the keyboard cursor)
   var hoverWedge = -1;  // wedge under the pointer when no star is
   var cursor = -1;      // keyboard cursor in the result list
-  var offscreen = false;
 
   var stars = [], byId = {}, wedges = [], known = null, listed = [];
   var geo = { c: 300, core: 38, rim: 262 };
@@ -140,6 +139,10 @@
   /* ---- Reading the chart ---------------------------------------------- */
 
   function num(el, name) { var v = el.getAttribute(name); return v ? +v : 0; }
+  // A star's place is its transform, which the server writes once
+  // (constellation.go): "transform:translate(157.1px,413.1px)".
+  var PLACE = /translate\(\s*(-?[\d.]+)px[\s,]+(-?[\d.]+)px/;
+  function place(el) { var m = PLACE.exec(el.getAttribute('style') || ''); return m ? [+m[1], +m[2]] : [0, 0]; }
 
   function collect() {
     stars = []; byId = {}; wedges = [];
@@ -151,9 +154,10 @@
     for (var i = 0; i < nodes.length; i++) {
       var el = nodes[i];
       var dot = el.querySelector('.dot');
+      var at = place(el);
       var s = {
         el: el, id: el.id.slice(2),
-        x: num(el, 'data-x'), y: num(el, 'data-y'),
+        x: at[0], y: at[1],
         k: el.getAttribute('data-k') || '', b: num(el, 'data-b'),
         p: el.getAttribute('data-p') || '',
         n: el.getAttribute('data-n') || '', d: el.getAttribute('data-d') || '', g: el.getAttribute('data-g') || '',
@@ -221,10 +225,8 @@
       pool = select(f);
       css.push('#sky .sky-stars>.st{opacity:.07}');
       if (pool.length) css.push(pool.map(idSel).join(',') + '{opacity:1}');
-      css.push('#sky .sky-stars>.st.warm .dot{animation:none}');
     }
     if (filtering(state)) css.push('#sky .sky-summary{display:none}');
-    if (offscreen) css.push('#sky .st .dot{animation-play-state:paused}');
     setSheet(filterSheet, css.join('\n'));
   }
 
@@ -900,19 +902,6 @@
     if (hit.length > 8) pulse(hit.length * 45);
   });
 
-  var watched = null, observer = null;
-  function watch() {
-    var root = sky();
-    if (!root || root === watched || !window.IntersectionObserver) return;
-    if (observer) observer.disconnect();
-    watched = root;
-    observer = new IntersectionObserver(function (entries) {
-      var off = !entries[entries.length - 1].isIntersecting;
-      if (off !== offscreen) { offscreen = off; paintFilter(); }
-    });
-    observer.observe(root);
-  }
-
   // The project list scrolls inside its panel, and macOS draws no scrollbar
   // until it moves, so a list cut between two rows looked complete. Under
   // it, "N more below" counts the rows that start in or past its faded
@@ -944,7 +933,6 @@
     }
     known = {};
     stars.forEach(function (s) { known[s.id] = true; });
-    watch();
     render(true);
     syncScopesMore();
   }

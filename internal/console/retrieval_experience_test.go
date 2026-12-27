@@ -50,7 +50,6 @@ func TestRetrievalCirculationReport_StylesStayScopedAndResponsive(t *testing.T) 
 
 	for _, selector := range []string{
 		".retrieval-instrument {",
-		".retrieval-stale-jump {",
 		".retrieval-flow {",
 		".retrieval-analysis-grid {",
 		".retrieval-scope-row {",

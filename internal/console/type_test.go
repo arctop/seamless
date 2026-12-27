@@ -123,7 +123,7 @@ func TestType_BareTagsTakeTheScale(t *testing.T) {
 // typeMonoHeavy names the rules that set the mono face's one heavier weight
 // on text another rule makes mono.
 var typeMonoHeavy = []string{
-	".workspace-project-title > .mono", ".mom-spot-name", ".now-scope.active", ".now-plan-top .nm", ".sky-kind b",
+	".workspace-project-title > .mono", ".mom-spot-name", ".now-scope.active", ".sky-kind b",
 	".held-reason code", `.nav .count[data-badge="queue"]`, ".up-version", ".eng-model",
 }
 
@@ -193,37 +193,24 @@ func TestType_AnItalicHasItsFile(t *testing.T) {
 	require.Empty(t, slanted, "set these upright: their face has no italic file")
 }
 
-// One label: Instrument Sans at the smallest size, 600, upper case, one
-// tracking. A rule that sets upper case sets nothing else than that.
-func TestType_OneLabel(t *testing.T) {
-	labels := 0
+// Nothing is set in capitals or tracked wide: a column head, an eyebrow, a
+// group's heading, a state and a control are words in sentence case. The one
+// exception is a zone's name on the Privacy map, as a map names its places.
+func TestType_NoCapitals(t *testing.T) {
+	zones := []string{".pv-plan .pv-rname", ".pv-zone"}
+	seen := 0
 	for _, r := range cssRules(t) {
 		d := typeDecls(r)
-		if d["text-transform"] != "uppercase" {
+		if slices.Contains(zones, r.selector) && d["text-transform"] == "uppercase" {
+			seen++
 			continue
 		}
-		labels++
-		size, weight, family := typeOf(t, r)
-		require.Contains(t, []string{"", "var(--text-xs)", "var(--text-2xs)"}, size, "%s", r.selector)
-		require.Contains(t, []string{"", "600"}, weight, "%s", r.selector)
-		require.Contains(t, []string{"", "var(--font-sans)"}, family, "%s", r.selector)
-		require.Contains(t, []string{"", "var(--tracking-wide)"}, d["letter-spacing"], "%s", r.selector)
-	}
-	require.NotZero(t, labels)
-
-	// A state, a kind or a control is a word, not a label: no capitals.
-	for _, selector := range []string{
-		".project-role, .project-state", ".registry-status", ".context-role", ".dy-tag", ".dy-kind", ".sys-pill", ".pv-mode", ".pv-here", ".ms-kind, .ms-again, .ms-state", ".ix-chip-k",
-	} {
-		seen := false
-		for _, r := range cssRules(t) {
-			if r.selector == selector {
-				seen = true
-				require.NotEqual(t, "uppercase", typeDecls(r)["text-transform"], "%s", selector)
-			}
+		require.NotEqual(t, "uppercase", d["text-transform"], "%s", r.selector)
+		if r.selector != ".errpage .err-code" {
+			require.NotEqual(t, "var(--tracking-wide)", d["letter-spacing"], "%s: wide tracking is for capitals", r.selector)
 		}
-		require.True(t, seen, "%s", selector)
 	}
+	require.Equal(t, len(zones), seen)
 }
 
 // One number: every headline figure takes its face, weight and figures from
@@ -243,8 +230,8 @@ func TestType_OneNumeral(t *testing.T) {
 
 	figures := strings.Split(numerals.selector, ", ")
 	for _, want := range []string{
-		".mv2-count strong", ".metricbar .v", ".funnel .step .v", ".retrieval-flow strong", ".retrieval-loop-value strong",
-		".chart-ring-core strong", ".ms-tile-fig strong", ".bd-tile strong", ".item-stat strong", ".sys-hero-num",
+		".mv2-count strong", ".pj-figs strong", ".retrieval-flow strong", ".retrieval-loop-value strong",
+		".chart-ring-core strong", ".ms-tile-fig strong", ".item-stat strong", ".sys-hero-num",
 	} {
 		require.Contains(t, figures, want)
 	}
@@ -340,7 +327,7 @@ func TestType_SaidOnceIsStillRead(t *testing.T) {
 	review := getPage(t, mux, "/console/gardener")
 	require.Contains(t, review, `id="rg-before"`, "a digest waits under From before")
 	require.NotContains(t, review, "gardener-src-chip")
-	plans := getPage(t, mux, "/console/plans")
+	plans := getPage(t, mux, planHref("example-ops", "type-plan")+"&steps=1") // the board's card, opened
 	at := strings.Index(plans, `id="`+gate.ID+`"`)
 	require.NotEqual(t, -1, at)
 	row := plans[at:]
