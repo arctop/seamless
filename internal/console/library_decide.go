@@ -147,6 +147,12 @@ func parseLibDecision(r *http.Request, undo bool) (libDecision, error) {
 		}
 	}
 	switch d.Do {
+	case libMoveBack, libKindBack:
+		for _, c := range d.Items {
+			if c.Was == "" {
+				return d, fmt.Errorf("item %s names nothing to put back: expected <id>.<hash>.<what it was>", c.ID)
+			}
+		}
 	case libMove:
 		to := strings.TrimSpace(r.PostFormValue("project"))
 		if to == "" {
@@ -342,12 +348,21 @@ func (s *Service) decideLibrary(ctx context.Context, d *libDecision) error {
 	case n > maxLibDecide:
 		return refuseLib("%d rows are more than one decision takes (%d).", n, maxLibDecide)
 	}
-	if d.Do == libMove && d.Project != "" {
-		if _, found, err := store.ProjectBySlug(ctx, s.db(ctx), d.Project); err != nil {
+	// Where a decision sends an item is a project this request reads, for an
+	// Undo as for a move: the form names it, and a locked project's name says
+	// nothing here but that there is none.
+	known := map[string]bool{"": true}
+	for _, c := range d.Items {
+		to, _ := d.target(c) // "" for a decision that moves nothing
+		if known[to] {
+			continue
+		}
+		if _, found, err := store.ProjectBySlug(ctx, s.db(ctx), to); err != nil {
 			return err
 		} else if !found {
-			return refuseLib("there is no project %s.", d.Project)
+			return refuseLib("there is no project %s.", to)
 		}
+		known[to] = true
 	}
 	var paths []string
 	for _, c := range d.Items {
@@ -447,6 +462,9 @@ func (s *Service) libAllows(ctx context.Context, d *libDecision, c *libChosen) e
 	case libRestore:
 		if c.mem.SupersededBy != "" {
 			return refuseLib("%s was replaced, not archived: its own page restores it.", name)
+		}
+		if c.mem.Active() {
+			return refuseLib("%s is not archived.", name)
 		}
 	case libUnmerge:
 		if c.mem.SupersededBy != d.Keep {

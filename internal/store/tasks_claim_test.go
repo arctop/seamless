@@ -530,6 +530,29 @@ func TestForceReleaseTask(t *testing.T) {
 	require.ErrorIs(t, err, ErrTaskNotFound)
 }
 
+// ReleaseLooseClaim is the override for a claim shown as run out: a live one
+// is left with its holder, and a lapsed one or none is released.
+func TestReleaseLooseClaim(t *testing.T) {
+	db := newTaskDB(t)
+	id := addTask(t, db, "demo", "A", 1)
+	now := time.Date(2026, 7, 11, 9, 0, 0, 0, time.UTC)
+	_, err := ClaimTask(context.Background(), db, id, "sessA", time.Minute, now)
+	require.NoError(t, err)
+
+	_, err = ReleaseLooseClaim(context.Background(), db, id, now.Add(time.Second))
+	require.ErrorIs(t, err, ErrTaskClaimLive)
+	held, err := TaskByID(context.Background(), db, id)
+	require.NoError(t, err)
+	require.Equal(t, "sessA", held.ClaimedBy)
+
+	released, err := ReleaseLooseClaim(context.Background(), db, id, now.Add(2*time.Minute))
+	require.NoError(t, err)
+	require.Equal(t, core.TaskOpen, released.Status)
+	require.Empty(t, released.ClaimedBy)
+	_, err = ReleaseLooseClaim(context.Background(), db, id, now.Add(2*time.Minute))
+	require.ErrorIs(t, err, ErrTaskClaimConflict)
+}
+
 func TestReleaseClaimsForSession(t *testing.T) {
 	db := newTaskDB(t)
 	a := addTask(t, db, "demo", "A", 1)

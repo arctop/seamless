@@ -404,8 +404,10 @@ const hashVersion = 1
 // written "sha256:<hex>". Every member is present, an absent one as "" or an
 // empty list, and a time is RFC 3339 in UTC to the second. The tree is built
 // member by member, never from encoding/json's output, which would repair
-// invalid UTF-8 and let two different items reach one hash: jcs refuses such
-// a string, and Seal then returns the error and leaves Hash empty.
+// invalid UTF-8 and let two different items reach one hash: such a string is
+// sealed as its repaired text and the digest of its bytes (sealed). Should the
+// form fail all the same, Seal returns the error and leaves Hash empty, and a
+// decision on an item with no hash is refused.
 //
 // The hash moves when any shown fact moves, and when what a decision acts on
 // moves though the item shows less of it: a fact that shows less than the
@@ -446,20 +448,31 @@ func (it Item) canonical() map[string]any {
 		question = it.Question.canonical()
 	}
 	return map[string]any{
-		"v": hashVersion, "id": it.ID, "kind": it.Kind, "thing": it.Thing, "project": it.Project,
+		"v": hashVersion, "id": sealed(it.ID), "kind": it.Kind, "thing": sealed(it.Thing), "project": sealed(it.Project),
 		"blocks": it.Blocks, "since": stamp(&it.Since),
-		"asker": map[string]any{"session": it.Asker.Session, "name": it.Asker.Name, "account": it.Asker.Account,
-			"program": it.Asker.Program},
-		"title": it.Title, "question": question, "evidence": evidence, "decisions": decisions, "mark": it.Mark,
+		"asker": map[string]any{"session": sealed(it.Asker.Session), "name": sealed(it.Asker.Name),
+			"account": sealed(it.Asker.Account), "program": sealed(it.Asker.Program)},
+		"title": sealed(it.Title), "question": question, "evidence": evidence, "decisions": decisions, "mark": sealed(it.Mark),
 	}
 }
 
-func (f Fact) canonical() map[string]any {
-	values := f.Values
-	if values == nil {
-		values = []string{}
+// sealed is s as the hashed form carries it: itself, or, for bytes that are
+// no UTF-8 (a file an agent wrote may hold some), its repaired text with the
+// digest of the bytes, so that two such strings never reach one hash.
+func sealed(s string) string {
+	if utf8.ValidString(s) {
+		return s
 	}
-	return map[string]any{"name": f.Name, "value": f.Value, "values": values, "at": stamp(f.At), "words": f.Words,
+	sum := sha256.Sum256([]byte(s))
+	return strings.ToValidUTF8(s, "\uFFFD") + " (bytes sha256:" + hex.EncodeToString(sum[:]) + ")"
+}
+
+func (f Fact) canonical() map[string]any {
+	values := make([]string, len(f.Values))
+	for i, v := range f.Values {
+		values[i] = sealed(v)
+	}
+	return map[string]any{"name": f.Name, "value": sealed(f.Value), "values": values, "at": stamp(f.At), "words": f.Words,
 		"cut": f.Cut, "altered": f.Altered, "sum": f.Sum}
 }
 

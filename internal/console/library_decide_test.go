@@ -489,7 +489,60 @@ func TestLibDecide_ALockedProjectIsAbsent(t *testing.T) {
 		}
 		require.Equal(t, before, ldFiles(t, mgr), "%v", form)
 	}
+	// An Undo's form names where an item goes back to. A locked project there
+	// reads as one that does not exist, whatever it holds: a memory of its own
+	// of the same name says nothing.
+	clash := libMemory(t, mgr, core.KindGotcha, "example-ops", "locked-trap", at)
+	before = ldFiles(t, mgr)
+	for _, m := range []core.Memory{shared, clash} {
+		form := url.Values{"do": {"moveback"}, "item": {libPick(m.ID, ldMemory(t, db, m.ID).ContentHash) + ".example-locked"}}
+		rr := lrPost(locked, libraryUndoPath, form, true)
+		require.Equal(t, http.StatusConflict, rr.Code, rr.Body.String())
+		require.Contains(t, rr.Body.String(), "there is no project example-locked.")
+		require.Equal(t, before, ldFiles(t, mgr))
+	}
 	// Without the lock the same form lands: the refusal is the view's.
 	rr := lrPost(open, libraryDecidePath, url.Values{"do": {"archive"}, "item": {all[hidden.ID]}}, true)
 	require.Equal(t, http.StatusOK, rr.Code, rr.Body.String())
+}
+
+// An Undo writes only what a decision could have left: it goes back to a
+// project that exists, and it says what it puts back.
+func TestLibDecide_AnUndoGoesBackToAProjectThatExists(t *testing.T) {
+	db, mgr, _, mux := itFixture(t, "basic")
+	seedIsolationProject(t, db, "example-ops")
+	m := libMemory(t, mgr, core.KindGotcha, "example-ops", "a-rule", time.Now().UTC().Add(-time.Hour))
+	pick := libPick(m.ID, ldMemory(t, db, m.ID).ContentHash)
+	before := ldFiles(t, mgr)
+	for _, was := range []string{"no-such-project", "Bad Slug", "_global", "../notes/x", "a/b", ".."} {
+		rr := lrPost(mux, libraryUndoPath, url.Values{"do": {"moveback"}, "item": {pick + "." + was}}, true)
+		require.Equal(t, http.StatusConflict, rr.Code, "%s: %s", was, rr.Body.String())
+		require.Contains(t, rr.Body.String(), "there is no project "+was)
+		require.Equal(t, before, ldFiles(t, mgr), was)
+	}
+	for _, do := range []string{"moveback", "kindback"} {
+		for _, item := range []string{pick, pick + "."} {
+			rr := lrPost(mux, libraryUndoPath, url.Values{"do": {do}, "item": {item}}, true)
+			require.Equal(t, http.StatusBadRequest, rr.Code, "%s %s: %s", do, item, rr.Body.String())
+		}
+	}
+	require.Equal(t, before, ldFiles(t, mgr))
+}
+
+// Restore is for what is archived: an active memory among the rows refuses it
+// for all, as any other row a decision cannot take does.
+func TestLibDecide_RestoreRefusesAnActiveMemory(t *testing.T) {
+	db, mgr, _, mux := itFixture(t, "basic")
+	seedIsolationProject(t, db, "example-ops")
+	at := time.Now().UTC().Add(-time.Hour)
+	a := libMemory(t, mgr, core.KindGotcha, "example-ops", "a-rule", at)
+	b := libMemory(t, mgr, core.KindGotcha, "example-ops", "b-rule", at)
+	pick := func(m core.Memory) string { return libPick(m.ID, ldMemory(t, db, m.ID).ContentHash) }
+	rr := lrPost(mux, libraryDecidePath, url.Values{"do": {"archive"}, "item": {pick(a)}}, true)
+	require.Equal(t, http.StatusOK, rr.Code, rr.Body.String())
+	before := ldFiles(t, mgr)
+	rr = lrPost(mux, libraryDecidePath, url.Values{"do": {"restore"}, "item": {pick(a), pick(b)}}, true)
+	require.Equal(t, http.StatusConflict, rr.Code, rr.Body.String())
+	require.Contains(t, rr.Body.String(), "b-rule is not archived.")
+	require.Equal(t, before, ldFiles(t, mgr))
 }
