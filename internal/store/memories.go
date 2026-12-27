@@ -105,7 +105,7 @@ func ActiveMemoriesForScope(ctx context.Context, db *sql.DB, project string, ext
 	for i, s := range scopes {
 		args[i] = s
 	}
-	rows, err := db.QueryContext(ctx, `SELECT `+memoryCols+`
+	rows, err := readHandle(db).QueryContext(ctx, `SELECT `+memoryCols+`
 		FROM memories_index
 		WHERE invalid_at IS NULL AND project IN (`+placeholders(len(scopes))+`)
 		ORDER BY updated_at DESC, id DESC`, args...)

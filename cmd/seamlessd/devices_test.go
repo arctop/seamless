@@ -88,7 +88,7 @@ func deviceNewDaemon(t *testing.T, peerAuth bool) *deviceDaemon {
 	a2aSrv, err := a2a.New(a2a.Config{Retrieve: ret, Events: rec, APIKey: deviceSharedKey, Version: "test",
 		Endpoint: "https://127.0.0.1/api/a2a", Logger: logger})
 	require.NoError(t, err)
-	hooksH := hooks.NewHandler(hooks.Config{DB: db, Retrieve: ret, Events: rec, Files: mgr, APIKey: deviceSharedKey,
+	hooksH := hooks.NewHandler(hooks.Config{RecordsFirst: true, DB: db, Retrieve: ret, Events: rec, Files: mgr, APIKey: deviceSharedKey,
 		PlansDir: filepath.Join(dir, "plans"), LocalHost: host, Logger: logger})
 	consoleSrv, err := console.New(console.Config{DB: db, Files: mgr, Gardener: garden, Events: rec, Retrieve: ret,
 		APIKey: deviceSharedKey, DataDir: dir, Devices: pairing, Logger: logger})

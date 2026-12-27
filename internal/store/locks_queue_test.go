@@ -77,11 +77,12 @@ func TestRepoLockQueue_GrantsInArrivalOrder(t *testing.T) {
 	require.Equal(t, 2, gotC.Position)
 	require.Equal(t, []string{b, c}, lqWaiters(t, db, l.ID), "arrival order, the head first")
 
-	// Asking again keeps the place, and refreshes it.
+	// Asking again keeps the place as it is while most of its lease is left.
 	again, err := AcquireRepoLockWaiting(ctx, db, l.ID, b, time.Minute, now.Add(2*time.Second), true)
 	require.NoError(t, err)
+	require.True(t, again.Queued)
 	require.Equal(t, 1, again.Position)
-	require.Equal(t, now.Add(2*time.Second+core.RepoLockWaitLease), *again.PlaceUntil)
+	require.Equal(t, now.Add(core.RepoLockWaitLease), *again.PlaceUntil)
 
 	// The holder's own heartbeat is no barge.
 	beat, err := AcquireRepoLock(ctx, db, l.ID, a, time.Minute, now.Add(3*time.Second))

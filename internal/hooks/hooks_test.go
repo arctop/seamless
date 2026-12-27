@@ -42,7 +42,7 @@ func newHandlerServer(t *testing.T) (*httptest.Server, *sql.DB) {
 	ret := retrieve.New(db, nil, config.Budgets{MaxBriefingTokens: 1500, RecallBudgetTokens: 1000}, nil)
 	h := NewHandler(Config{DB: db, Retrieve: ret, Events: events.NewRecorder(db), APIKey: testKey})
 	mux := http.NewServeMux()
-	h.Register(mux)
+	registerSettled(h, mux)
 	ts := httptest.NewServer(mux)
 	t.Cleanup(ts.Close)
 	return ts, db
@@ -191,8 +191,10 @@ func TestCodexSubagentStart_ConstraintsOnlyAndParentIdentityIsReadOnly(t *testin
 	_, _ = post(t, ts.URL+"/api/hooks/session-start?client=codex", testKey, map[string]any{
 		"session_id": parentB, "cwd": "/work/other", "source": "startup", "model": "gpt-parent-b",
 	})
-	require.NoError(t, store.TouchAmbientSession(ctx, db, ClientCodex.externalIdentity(), parentA,
-		time.Now().UTC().Add(-time.Hour)))
+	for _, parent := range []string{parentA, parentB} { // a heartbeat is due: one that came would be written
+		require.NoError(t, store.TouchAmbientSession(ctx, db, ClientCodex.externalIdentity(), parent,
+			time.Now().UTC().Add(-time.Hour)))
+	}
 	beforeA := requireAmbientSession(t, db, ClientCodex, parentA)
 	beforeB := requireAmbientSession(t, db, ClientCodex, parentB)
 

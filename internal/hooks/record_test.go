@@ -154,10 +154,12 @@ func TestEventWriteDeadline(t *testing.T) {
 		t.Cleanup(cancel)
 		return ctx
 	}
-	require.Equal(t, now.Add(2*time.Second), h.eventWriteDeadline(context.Background(), now), "no deadline")
-	require.Equal(t, now.Add(2*time.Second), h.eventWriteDeadline(at(now.Add(-time.Second)), now), "past")
-	require.Equal(t, now.Add(2*time.Second), h.eventWriteDeadline(at(now.Add(time.Second)), now), "sooner")
-	require.Equal(t, now.Add(8*time.Second), h.eventWriteDeadline(at(now.Add(8*time.Second)), now), "later: the hook's own")
+	require.Equal(t, now.Add(eventWriteBound), h.eventWriteDeadline(context.Background(), now), "no deadline")
+	require.Equal(t, now.Add(eventWriteBound), h.eventWriteDeadline(at(now.Add(-time.Second)), now), "past")
+	require.Equal(t, now.Add(eventWriteBound), h.eventWriteDeadline(at(now.Add(time.Second)), now), "sooner")
+	require.Equal(t, now.Add(20*time.Second), h.eventWriteDeadline(at(now.Add(20*time.Second)), now), "later: the hook's own")
+	slow := NewHandler(Config{Timeout: time.Minute})
+	require.Equal(t, now.Add(time.Minute), slow.eventWriteDeadline(context.Background(), now), "a longer hook bound")
 }
 
 // heBash posts a PreToolUse Bash call as toolRulesEnv.bash does, for a
@@ -267,6 +269,7 @@ func TestPreToolUse_AHeldWriterDoesNotHoldTheMatch(t *testing.T) {
 			e.confirm(refuse)
 			e.hook("session-start", "", map[string]any{"session_id": "ops-1", "cwd": "/work/ops", "source": "startup"})
 			e.h.Wait()
+			e.h.recordsFirst = false // the daemon's: what the answer waits for is what this measures
 
 			release := heHoldStore(t, e.db)
 			ask := func(command string) hookSpecificOutput {
@@ -335,6 +338,7 @@ func TestPreToolUse_AMatchPastItsBudgetIsStillRecorded(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			e := newToolRulesEnv(t, true)
+			e.h.recordsFirst = false // the daemon's: what the answer waits for is what this measures
 			m := e.remember(lkOps, core.KindGotcha, "ops-push-force", warnPushForce)
 			e.hook("session-start", "", map[string]any{"session_id": "ops-1", "cwd": "/work/ops", "source": "startup"})
 			ctx := access.WithView(context.Background(), e.heFixView())

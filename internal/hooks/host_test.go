@@ -64,7 +64,7 @@ func newHostEnv(t *testing.T, pc config.PlanCapture) *hostEnv {
 		APIKey: testKey, PlanCapture: pc, PlansDir: plansDir, LocalHost: localHostName,
 	})
 	mux := http.NewServeMux()
-	h.Register(mux)
+	registerSettled(h, mux)
 	ts := httptest.NewServer(mux)
 	t.Cleanup(ts.Close)
 	return &hostEnv{ts: ts, db: db, mgr: mgr, plansDir: plansDir}

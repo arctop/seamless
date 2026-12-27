@@ -319,7 +319,7 @@ type lkQuerier interface {
 // ListRepoLocks returns every lock, waiting declarations included, oldest
 // first, each with its aliases (origins first) and its listed projects.
 func ListRepoLocks(ctx context.Context, db *sql.DB) ([]core.RepoLock, error) {
-	locks, err := lkLocks(ctx, db, time.Now().UTC(), `SELECT `+lkLockCols+` FROM repo_locks ORDER BY created_at, id`)
+	locks, err := lkLocks(ctx, readHandle(db), time.Now().UTC(), `SELECT `+lkLockCols+` FROM repo_locks ORDER BY created_at, id`)
 	if err != nil {
 		return nil, fmt.Errorf("store.ListRepoLocks: %w", err)
 	}
@@ -329,7 +329,7 @@ func ListRepoLocks(ctx context.Context, db *sql.DB) ([]core.RepoLock, error) {
 // RepoLockByID returns one lock with its aliases and projects; found is false
 // when the id names none.
 func RepoLockByID(ctx context.Context, db *sql.DB, id string) (core.RepoLock, bool, error) {
-	l, ok, err := lkLockByID(ctx, db, id, time.Now().UTC())
+	l, ok, err := lkLockByID(ctx, readHandle(db), id, time.Now().UTC())
 	if err != nil {
 		return core.RepoLock{}, false, fmt.Errorf("store.RepoLockByID: %w", err)
 	}
@@ -479,7 +479,7 @@ func RepoLocksFor(ctx context.Context, db *sql.DB, aliases []core.RepoLockAlias)
 		args = append(args, a.Alias)
 	}
 	in := "(" + strings.TrimSuffix(strings.Repeat("?,", len(args)), ",") + ")"
-	locks, err := lkLocks(ctx, db, time.Now().UTC(), `SELECT `+lkLockCols+` FROM repo_locks
+	locks, err := lkLocks(ctx, readHandle(db), time.Now().UTC(), `SELECT `+lkLockCols+` FROM repo_locks
 		WHERE id IN (SELECT lock_id FROM repo_lock_aliases WHERE alias IN `+in+`) ORDER BY created_at, id`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("store.RepoLocksFor: %w", err)
@@ -490,7 +490,7 @@ func RepoLocksFor(ctx context.Context, db *sql.DB, aliases []core.RepoLockAlias)
 // CountRepoLocks reports how many locks exist, waiting declarations included,
 // and how many of them wait for the owner.
 func CountRepoLocks(ctx context.Context, db *sql.DB) (total, requested int, err error) {
-	err = db.QueryRowContext(ctx, `SELECT COUNT(*), COALESCE(SUM(state = 'requested'), 0) FROM repo_locks`).Scan(&total, &requested)
+	err = readHandle(db).QueryRowContext(ctx, `SELECT COUNT(*), COALESCE(SUM(state = 'requested'), 0) FROM repo_locks`).Scan(&total, &requested)
 	if err != nil {
 		return 0, 0, fmt.Errorf("store.CountRepoLocks: %w", err)
 	}
@@ -816,6 +816,11 @@ func AcquireRepoLockAs(ctx context.Context, db *sql.DB, id string, who core.Repo
 	if lease <= 0 || lease > core.MaxClaimLease {
 		return RepoLockAcquired{}, fmt.Errorf("store.AcquireRepoLock: %w: %s, and a lease is at least a second and at most %s",
 			ErrRepoLockLease, lease, core.MaxClaimLease)
+	}
+	if wait {
+		if out, ok := lqStillWaits(ctx, db, id, who, now); ok {
+			return out, nil
+		}
 	}
 	// One transaction, as ClaimTask's: the prior holder's read, the queue, the
 	// compare-and-set and the lost-hold notice land together, so a reclaim

@@ -59,7 +59,7 @@ func newTranscriptEnv(t *testing.T, view *access.View, maxBytes int64) *transcri
 		// (TestTranscript_RemoteAgentIsRecordedNotCopied lost "remote" that way).
 		Timeout: time.Minute})
 	mux := http.NewServeMux()
-	h.Register(mux)
+	registerSettled(h, mux)
 	var handler http.Handler = mux
 	if view != nil {
 		v := *view
@@ -331,7 +331,7 @@ func TestTranscript_UploadRefusesAnotherPrincipalsSession(t *testing.T) {
 	ret := retrieve.New(ownerEnv.db, nil, config.Budgets{MaxBriefingTokens: 1500, RecallBudgetTokens: 1000}, nil)
 	h := NewHandler(Config{DB: ownerEnv.db, Retrieve: ret, Events: rec, APIKey: testKey, LocalHost: localHostName, Transcripts: ownerEnv.svc})
 	mux := http.NewServeMux()
-	h.Register(mux)
+	registerSettled(h, mux)
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mux.ServeHTTP(w, r.WithContext(access.WithView(r.Context(), agent)))
 	}))

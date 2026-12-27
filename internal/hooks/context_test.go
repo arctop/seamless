@@ -141,6 +141,7 @@ func TestWriteContextResponse_CodexEventsShareCapAndExactTelemetry(t *testing.T)
 
 			h.writeContextResponse(context.Background(), rr, tt.event, tt.hook,
 				ClientCodex, "codex-session", "prompt", tt.content, true, []string{"01A"})
+			h.Wait()
 
 			require.Equal(t, http.StatusOK, rr.Code)
 			var response hookResponse
@@ -203,7 +204,7 @@ func TestSessionStart_CodexCapsPinnedContextAfterAmbientLine(t *testing.T) {
 		DB: db, Retrieve: ret, Events: events.NewRecorder(db), APIKey: testKey,
 	})
 	mux := http.NewServeMux()
-	h.Register(mux)
+	registerSettled(h, mux)
 	body, err := json.Marshal(map[string]any{
 		"session_id": "019f7291-40f1-7311-8997-0d497579d27b",
 		"cwd":        "/work/demo",
@@ -388,7 +389,7 @@ func TestSessionStart_ClaudeEmitsOversizedBriefingUncapped(t *testing.T) {
 		DB: db, Retrieve: ret, Events: events.NewRecorder(db), APIKey: testKey,
 	})
 	mux := http.NewServeMux()
-	h.Register(mux)
+	registerSettled(h, mux)
 	body, err := json.Marshal(map[string]any{
 		"session_id": "019f7291-40f1-7311-8997-0d497579d27b",
 		"cwd":        "/work/demo",

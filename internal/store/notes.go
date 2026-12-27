@@ -145,7 +145,7 @@ func NotesByTag(ctx context.Context, db *sql.DB, project, tag string) ([]core.No
 		args = append(args, project)
 	}
 	q += ` ORDER BY updated_at DESC, id DESC`
-	rows, err := db.QueryContext(ctx, q, args...)
+	rows, err := readHandle(db).QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, fmt.Errorf("store.NotesByTag: %w", err)
 	}

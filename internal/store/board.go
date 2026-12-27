@@ -758,7 +758,7 @@ func PendingBoardCount(ctx context.Context, db *sql.DB, sessionID string) (int, 
 		return 0, nil
 	}
 	var n int
-	err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM (`+boardWaitingSQL+`)`, boardWaitingArgs(sessionID)...).Scan(&n)
+	err := readHandle(db).QueryRowContext(ctx, `SELECT COUNT(*) FROM (`+boardWaitingSQL+`)`, boardWaitingArgs(sessionID)...).Scan(&n)
 	if err != nil {
 		return 0, fmt.Errorf("store.PendingBoardCount: %w", err)
 	}

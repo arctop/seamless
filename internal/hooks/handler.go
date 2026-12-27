@@ -158,7 +158,12 @@ type Config struct {
 	// (ToolRulesHookTimeout when zero): a Bash call waits on it, so it has
 	// the shorter bound. Such a test raises it beside Timeout.
 	ToolRulesTimeout time.Duration
-	Logger           *slog.Logger
+	// RecordsFirst makes a call wait for what it records behind its answer
+	// (recordBehind). Only tests set it, to read the store right after a call:
+	// that a thing is not on record proves nothing while it may still be on
+	// its way.
+	RecordsFirst bool
+	Logger       *slog.Logger
 }
 
 // Approvals is what the hooks need of the daemon's approval service
@@ -210,7 +215,11 @@ type Handler struct {
 	now              func() time.Time
 	timeout          time.Duration
 	toolRulesTimeout time.Duration
-	logger           *slog.Logger
+	// eventWrite is the least time an event write gets (eventWriteBound), and
+	// recordsFirst is Config.RecordsFirst (record.go).
+	eventWrite   time.Duration
+	recordsFirst bool
+	logger       *slog.Logger
 }
 
 // NewHandler builds a hook Handler from cfg.
@@ -240,6 +249,7 @@ func NewHandler(cfg Config) *Handler {
 		planCapture: cfg.PlanCapture, plansDir: cfg.PlansDir,
 		localHost: strings.ToLower(strings.TrimSpace(cfg.LocalHost)),
 		features:  cfg.Features, screening: cfg.Screening, revokeLeases: cfg.RevokeSessionLeases, approvals: cfg.Approvals, readGrants: cfg.ReadGrants, transcripts: cfg.Transcripts, now: cfg.Now, timeout: cfg.Timeout, toolRulesTimeout: cfg.ToolRulesTimeout, logger: cfg.Logger,
+		eventWrite: eventWriteBound, recordsFirst: cfg.RecordsFirst,
 		boardDeliver: cfg.BoardMessages,
 		marks:        approval.Marks{DB: cfg.DB, Programs: cfg.Programs, Ended: cfg.Ended, Now: cfg.Now, Jobs: cmp.Or(cfg.Jobs, &approval.Jobs{})},
 		live:         newLiveUsage(),
@@ -248,16 +258,16 @@ func NewHandler(cfg Config) *Handler {
 
 // Register mounts the hook routes on mux at their full /api/hooks/* paths.
 func (h *Handler) Register(mux *http.ServeMux) {
-	mux.HandleFunc("POST /api/hooks/session-start", h.sessionStart)
-	mux.HandleFunc("POST /api/hooks/user-prompt-submit", h.userPromptSubmit)
-	mux.HandleFunc("POST /api/hooks/session-end", h.sessionEnd)
-	mux.HandleFunc("POST /api/hooks/stop", h.stop)
-	mux.HandleFunc("POST /api/hooks/subagent-start", h.subagentStart)
-	mux.HandleFunc("POST /api/hooks/post-tool-use", h.postToolUse)
-	mux.HandleFunc("POST /api/hooks/subagent-stop", h.subagentStop)
-	mux.HandleFunc("POST /api/hooks/permission-request", h.permissionRequest)
-	mux.HandleFunc("POST /api/hooks/session-taint", h.sessionTaint)
-	mux.HandleFunc("POST /api/hooks/pre-tool-use", h.preToolUse)
+	mux.HandleFunc("POST /api/hooks/session-start", asCall("session-start", h.sessionStart))
+	mux.HandleFunc("POST /api/hooks/user-prompt-submit", asCall("user-prompt-submit", h.userPromptSubmit))
+	mux.HandleFunc("POST /api/hooks/session-end", asCall("session-end", h.sessionEnd))
+	mux.HandleFunc("POST /api/hooks/stop", asCall("stop", h.stop))
+	mux.HandleFunc("POST /api/hooks/subagent-start", asCall("subagent-start", h.subagentStart))
+	mux.HandleFunc("POST /api/hooks/post-tool-use", asCall("post-tool-use", h.postToolUse))
+	mux.HandleFunc("POST /api/hooks/subagent-stop", asCall("subagent-stop", h.subagentStop))
+	mux.HandleFunc("POST /api/hooks/permission-request", asCall("permission-request", h.permissionRequest))
+	mux.HandleFunc("POST /api/hooks/session-taint", asCall("session-taint", h.sessionTaint))
+	mux.HandleFunc("POST /api/hooks/pre-tool-use", asCall("pre-tool-use", h.preToolUse))
 	mux.HandleFunc("POST "+harvest.TranscriptEndpoint, h.transcriptUpload)
 	mux.HandleFunc("POST "+transcriptKeepPattern, h.transcriptKeep)
 	mux.HandleFunc("GET "+harvest.UsageBackfillEndpoint, h.usageBackfillList)
@@ -1754,12 +1764,12 @@ func (h *Handler) userPromptSubmit(w http.ResponseWriter, r *http.Request) {
 // was injected and none of the text: no prompt, an empty content, and
 // text_withheld.
 //
-// The lookup and the write outlive the hook's deadline (record).
+// The lookup and the write run behind the answer (recordBehind).
 func (h *Handler) recordInjection(ctx context.Context, hook string, client Client, claudeSessionID, prompt string, prepared preparedHookContext, itemIDs []string) {
 	if h.events == nil {
 		return
 	}
-	h.record(ctx, func(ctx context.Context) {
+	h.recordBehind(ctx, func(ctx context.Context) {
 		sessionID, project, bare := h.eventRef(ctx, client, claudeSessionID)
 		h.recordInjectionAt(ctx, hook, client, claudeSessionID, prompt, prepared, itemIDs, sessionID, project, bare)
 	})
@@ -1826,12 +1836,12 @@ func (h *Handler) recordInjectionAt(ctx context.Context, hook string, client Cli
 // rows) is unaffected. Session stamping mirrors recordInjection; a prompt
 // whose conversation's record goes nowhere (isolation.requests, eventRef) is
 // not recorded at all, as the event would be the prompt and nothing else.
-// The lookup and the write outlive the hook's deadline (record).
+// The lookup and the write run behind the answer (recordBehind).
 func (h *Handler) recordHookPrompt(ctx context.Context, client Client, claudeSessionID, prompt string) {
 	if h.events == nil || prompt == "" {
 		return
 	}
-	h.record(ctx, func(ctx context.Context) {
+	h.recordBehind(ctx, func(ctx context.Context) {
 		sessionID, project, bare := h.eventRef(ctx, client, claudeSessionID)
 		if bare {
 			return
@@ -1856,16 +1866,18 @@ func (h *Handler) recordHookPrompt(ctx context.Context, client Client, claudeSes
 // a session id is proof the agent is alive, so prompt/tool hooks bump updated_at
 // between the MCP tool calls that heartbeat it via the connection binding --
 // covering a long, quiet turn that makes no seamless MCP calls. Best-effort: a
-// no-op when the DB or id is absent, or the session is not active.
+// no-op when the DB or id is absent, or the session is not active. No answer
+// waits for it (recordBehind).
 func (h *Handler) touchAmbient(ctx context.Context, client Client, claudeSessionID string) {
 	if h.db == nil || claudeSessionID == "" {
 		return
 	}
-	if err := store.TouchAmbientSession(
-		ctx, h.db, client.externalIdentity(), claudeSessionID, time.Now().UTC(),
-	); err != nil {
-		h.recordHookError(ctx, "ambient-heartbeat", client, err)
-	}
+	now := time.Now().UTC()
+	h.recordBehind(ctx, func(ctx context.Context) {
+		if err := store.TouchAmbientSession(ctx, h.db, client.externalIdentity(), claudeSessionID, now); err != nil {
+			h.recordHookError(ctx, "ambient-heartbeat", client, err)
+		}
+	})
 }
 
 // setAmbientModel records which LLM powers the ambient session's agent, stored
@@ -1876,8 +1888,8 @@ func (h *Handler) touchAmbient(ctx context.Context, client Client, claudeSession
 // performs one final transcript sniff before freezing the row. A mid-session
 // model switch therefore updates the row (SetAmbientSessionModel no-ops when the
 // value is unchanged). Best-effort by the package's never-block contract:
-// nothing sniffable leaves the previous attribution in place, and a store error
-// only logs.
+// nothing sniffable leaves the previous attribution in place, a store error only
+// logs, and no answer waits for the write (recordBehind).
 func (h *Handler) setAmbientModel(ctx context.Context, client Client, host, claudeSessionID, model, transcriptPath string) {
 	if h.db == nil || claudeSessionID == "" {
 		return
@@ -1891,11 +1903,11 @@ func (h *Handler) setAmbientModel(ctx context.Context, client Client, host, clau
 	if model == "" {
 		return
 	}
-	if err := store.SetAmbientSessionModel(
-		ctx, h.db, client.externalIdentity(), claudeSessionID, model,
-	); err != nil {
-		h.recordHookError(ctx, "ambient-model", client, err)
-	}
+	h.recordBehind(ctx, func(ctx context.Context) {
+		if err := store.SetAmbientSessionModel(ctx, h.db, client.externalIdentity(), claudeSessionID, model); err != nil {
+			h.recordHookError(ctx, "ambient-model", client, err)
+		}
+	})
 }
 
 // ambientRef resolves the ambient session for a client's full external identity
@@ -2146,7 +2158,9 @@ func (h *Handler) recordRepoMoved(ctx context.Context, client Client, moved *sto
 // per-request values; those ride in attrs (log only) and the payload's error
 // text. Emission never affects fail-open: with no recorder, or a recorder
 // failure, the log line is all that happens. client may be zero (an internal
-// caller with no request client in scope); the payload then omits it.
+// caller with no request client in scope); the payload then omits it. hook and
+// call name the hook call (asCall): one that ran out of time fails at every
+// step it still makes, and a reader counts it once.
 //
 // The event outlives ctx (record): the most common failure is ctx itself
 // ending, the hook's deadline spent or its client gone, and a write on ctx
@@ -2159,6 +2173,9 @@ func (h *Handler) recordHookError(ctx context.Context, stage string, client Clie
 	payload := map[string]any{"stage": stage, "error": firstLine(err.Error())}
 	if client != "" {
 		payload["client"] = client.externalIdentity()
+	}
+	if c, ok := ctx.Value(hookCallKey{}).(hookCall); ok {
+		payload["hook"], payload["call"] = c.hook, c.id
 	}
 	h.record(ctx, func(ctx context.Context) {
 		if _, rerr := h.events.Record(ctx, core.Event{

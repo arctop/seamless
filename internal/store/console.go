@@ -93,7 +93,7 @@ func CountPendingProposals(ctx context.Context, db *sql.DB) (int, error) {
 // the badge and Home count alike without the badge reading them
 // whole on every page.
 func OwnerQueueTasks(ctx context.Context, db *sql.DB) ([]core.Task, error) {
-	rows, err := db.QueryContext(ctx, `SELECT t.id, t.project_slug, t.kind, t.status, t.claimed_by, t.lease_expires_at,
+	rows, err := readHandle(db).QueryContext(ctx, `SELECT t.id, t.project_slug, t.kind, t.status, t.claimed_by, t.lease_expires_at,
 		       t.gate_who, t.gate_cleared_at
 		  FROM tasks t
 		 WHERE (`+sqlGates("t")+`) OR (`+sqlGated("t")+`) OR t.status = 'in_progress'

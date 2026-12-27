@@ -255,15 +255,53 @@ func scanIDs(rows *sql.Rows, dst map[string]bool) error {
 	return rows.Err()
 }
 
+// touchEvery is how old a session's heartbeat gets before the next one is
+// written. Every hook and tool call is a heartbeat, a session waiting for a
+// lock makes one every few seconds, and each write waits its turn on the
+// store's one writer connection. What reads updated_at counts in minutes: the
+// idle threshold (gardener.session_idle_minutes) is never under one.
+const touchEvery = 15 * time.Second
+
+// heartbeatDue reports whether an active session that where matches has a heartbeat
+// due at now: one older than touchEvery, or stamped later than now. It reads
+// beside the writer (readHandle), so a heartbeat that has nothing to write
+// waits for no one.
+func heartbeatDue(ctx context.Context, db *sql.DB, now time.Time, where string, args ...any) (bool, error) {
+	args = append(args, core.FormatTime(now.Add(-touchEvery).UTC()), core.FormatTime(now.UTC()))
+	return sessionMatches(ctx, db, where+` AND (updated_at <= ? OR updated_at > ?)`, args...)
+}
+
+// sessionMatches reports whether an active session matches where, read beside
+// the writer: the look a write makes first when it mostly has nothing to do.
+func sessionMatches(ctx context.Context, db *sql.DB, where string, args ...any) (bool, error) {
+	var found bool
+	err := readHandle(db).QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM sessions WHERE status = 'active' AND `+where+`)`,
+		args...).Scan(&found)
+	return found, err
+}
+
+// touchErr names op on err, and is nil for none.
+func touchErr(op string, err error) error {
+	if err == nil {
+		return nil
+	}
+	return fmt.Errorf("%s: %w", op, err)
+}
+
 // TouchSession heartbeats an active session by bumping its updated_at, marking it
 // still-alive for the idle reaper. It only touches active sessions (the WHERE
 // guard), so it never resurrects a completed or expired one, and is a no-op on an
 // empty id. Callers fire it on activity (a bound MCP tool call), best-effort.
+// A heartbeat younger than touchEvery is left as it is.
 func TouchSession(ctx context.Context, db *sql.DB, id string, now time.Time) error {
 	if id == "" {
 		return nil
 	}
-	_, err := db.ExecContext(ctx,
+	due, err := heartbeatDue(ctx, db, now, `id = ?`, id)
+	if err != nil || !due {
+		return touchErr("store.TouchSession", err)
+	}
+	_, err = db.ExecContext(ctx,
 		`UPDATE sessions SET updated_at = ? WHERE id = ? AND status = 'active'`,
 		core.FormatTime(now.UTC()), id)
 	if err != nil {
@@ -279,7 +317,11 @@ func TouchAmbientSession(ctx context.Context, db *sql.DB, externalClient, extern
 	if externalClient == "" || externalSessionID == "" {
 		return nil
 	}
-	_, err := db.ExecContext(ctx,
+	due, err := heartbeatDue(ctx, db, now, `ambient = 1 AND external_client = ? AND claude_session_id = ?`, externalClient, externalSessionID)
+	if err != nil || !due {
+		return touchErr("store.TouchAmbientSession", err)
+	}
+	_, err = db.ExecContext(ctx,
 		`UPDATE sessions SET updated_at = ?
 		  WHERE ambient = 1 AND external_client = ? AND claude_session_id = ?
 		    AND status = 'active'`,
@@ -303,7 +345,11 @@ func SetSessionModel(ctx context.Context, db *sql.DB, id, model string) error {
 	if id == "" || model == "" {
 		return nil
 	}
-	_, err := db.ExecContext(ctx,
+	due, err := sessionMatches(ctx, db, `id = ? AND model <> ?`, id, model)
+	if err != nil || !due {
+		return touchErr("store.SetSessionModel", err)
+	}
+	_, err = db.ExecContext(ctx,
 		`UPDATE sessions SET model = ? WHERE id = ? AND status = 'active' AND model <> ?`,
 		model, id, model)
 	if err != nil {
@@ -317,7 +363,12 @@ func SetAmbientSessionModel(ctx context.Context, db *sql.DB, externalClient, ext
 	if externalClient == "" || externalSessionID == "" || model == "" {
 		return nil
 	}
-	_, err := db.ExecContext(ctx,
+	due, err := sessionMatches(ctx, db, `ambient = 1 AND external_client = ? AND claude_session_id = ? AND model <> ?`,
+		externalClient, externalSessionID, model)
+	if err != nil || !due {
+		return touchErr("store.SetAmbientSessionModel", err)
+	}
+	_, err = db.ExecContext(ctx,
 		`UPDATE sessions SET model = ?
 		  WHERE ambient = 1 AND external_client = ? AND claude_session_id = ?
 		    AND status = 'active' AND model <> ?`,
@@ -810,7 +861,7 @@ func RecentFindings(ctx context.Context, db *sql.DB, project string, limit int) 
 	args = append(args, core.FindingNoSummary)
 	args = append(args, recordLineShapes...)
 	args = append(args, project, limit)
-	rows, err := db.QueryContext(ctx, `SELECT `+sessionCols+`
+	rows, err := readHandle(db).QueryContext(ctx, `SELECT `+sessionCols+`
 		FROM sessions
 		WHERE (status = 'completed' OR (status = 'expired' AND ambient = 1))
 		  AND findings <> '' AND findings <> ?`+recordLineFilter+`

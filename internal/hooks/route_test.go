@@ -93,7 +93,7 @@ func newRouteEnvWith(t *testing.T, change func(*Config)) *routeEnv {
 	}
 	h := NewHandler(cfg)
 	mux := http.NewServeMux()
-	h.Register(mux)
+	registerSettled(h, mux)
 	ts := httptest.NewServer(mux)
 	t.Cleanup(ts.Close)
 	return &routeEnv{t: t, ts: ts, db: db, mgr: mgr, rec: rec, plansDir: plansDir,

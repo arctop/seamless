@@ -585,7 +585,8 @@ func TestRestricted_ImplicitBindingsNeverCross(t *testing.T) {
 
 	t.Run("restricted is not bound or inferred into the owner's session", func(t *testing.T) {
 		r := newWkRig(t)
-		ownerAmb := r.ambient("cc/owner-amb", wkOpen, "", wkOwnerProc, core.SessionActive, now)
+		// A heartbeat is due: one that came would be written.
+		ownerAmb := r.ambient("cc/owner-amb", wkOpen, "", wkOwnerProc, core.SessionActive, now.Add(-time.Minute))
 		touched := r.session(ownerAmb.Name).UpdatedAt
 		// A forged agent-process header naming the owner's agent binds nothing,
 		// and the owner's live ambient is no candidate for inference: the
@@ -628,7 +629,8 @@ func TestRestricted_ImplicitBindingsNeverCross(t *testing.T) {
 
 	t.Run("owner is not bound or inferred into the account's session", func(t *testing.T) {
 		r := newWkRig(t)
-		acctAmb := r.ambient("cc/acct-amb", wkOther, wkAcct, wkAcctProc, core.SessionActive, now)
+		// A heartbeat is due: one that came would be written.
+		acctAmb := r.ambient("cc/acct-amb", wkOther, wkAcct, wkAcctProc, core.SessionActive, now.Add(-time.Minute))
 		touched := r.session(acctAmb.Name).UpdatedAt
 		clients := map[string]*mcpclient.Client{
 			"tcp":           r.owner(""),

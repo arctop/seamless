@@ -55,7 +55,7 @@ func newSocketDaemon(t *testing.T, f captureFixture, view access.View) *socketDa
 	rec := events.NewRecorder(db)
 	svc, err := transcripts.New(transcripts.Config{DataDir: dir, DB: db, Events: rec, LocalHost: config.Hostname(), PeerAuth: true})
 	require.NoError(t, err)
-	h := hooks.NewHandler(hooks.Config{
+	h := hooks.NewHandler(hooks.Config{RecordsFirst: true,
 		DB: db, Retrieve: retrieve.New(db, nil, config.Budgets{MaxBriefingTokens: 1500, RecallBudgetTokens: 1000}, nil),
 		Events: rec, APIKey: "k", LocalHost: config.Hostname(), Transcripts: svc,
 		// A bound no hook here reaches, in place of the daemon's 2 seconds:
@@ -551,7 +551,7 @@ func TestKeepTranscript_BothModes(t *testing.T) {
 		rec := events.NewRecorder(db)
 		svc, err := transcripts.New(transcripts.Config{DataDir: dir, DB: db, Events: rec, LocalHost: config.Hostname()})
 		require.NoError(t, err)
-		h := hooks.NewHandler(hooks.Config{
+		h := hooks.NewHandler(hooks.Config{RecordsFirst: true,
 			DB: db, Retrieve: retrieve.New(db, nil, config.Budgets{MaxBriefingTokens: 1500, RecallBudgetTokens: 1000}, nil),
 			Events: rec, APIKey: "k", LocalHost: config.Hostname(), Transcripts: svc, Timeout: time.Minute,
 		})

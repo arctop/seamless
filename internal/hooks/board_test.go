@@ -65,7 +65,7 @@ func bhServer(t *testing.T, db *sql.DB, feats config.Features, deliver func(cont
 	h := NewHandler(Config{DB: db, Retrieve: ret, Events: events.NewRecorder(db), APIKey: testKey, Features: feats,
 		BoardMessages: deliver, Timeout: time.Minute})
 	mux := http.NewServeMux()
-	h.Register(mux)
+	registerSettled(h, mux)
 	ts := httptest.NewServer(mux)
 	t.Cleanup(ts.Close)
 	return ts, db

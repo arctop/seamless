@@ -123,7 +123,7 @@ func OwedUsagesFor(ctx context.Context, db *sql.DB, externalClient, account stri
 	if externalClient == "" {
 		return nil, nil
 	}
-	return queryOwedUsage(ctx, db, "store.OwedUsagesFor",
+	return queryOwedUsage(ctx, readHandle(db), "store.OwedUsagesFor",
 		`WHERE sessions.external_client = ? AND sessions.account = ?`, externalClient, account)
 }
 

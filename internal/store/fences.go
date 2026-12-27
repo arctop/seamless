@@ -114,7 +114,7 @@ func deriveFence(slug string, own core.Isolation, family string, level core.Isol
 // unregistered slug are standalone and open; a member of a fenced family
 // reads its family's level.
 func FenceOf(ctx context.Context, db *sql.DB, slug string) (Fence, error) {
-	f, err := fenceOfTx(ctx, db, slug)
+	f, err := fenceOfTx(ctx, readHandle(db), slug)
 	if err != nil {
 		return Fence{}, fmt.Errorf("store.FenceOf: %w", err)
 	}

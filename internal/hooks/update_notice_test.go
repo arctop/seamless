@@ -78,7 +78,7 @@ func TestSessionStart_CodexCapKeepsUpdateNoticeAndAmbientLine(t *testing.T) {
 		LocalHost: localHostName,
 	})
 	mux := http.NewServeMux()
-	h.Register(mux)
+	registerSettled(h, mux)
 	body, err := json.Marshal(map[string]any{
 		"session_id": "019f7291-40f1-7311-8997-0d497579d27b",
 		"cwd":        "/work/demo",

@@ -299,7 +299,7 @@ func newLMDaemon(t *testing.T) *lmDaemon {
 	a2aSrv, err := a2a.New(a2a.Config{Retrieve: ret, Events: rec, APIKey: lmKey, Version: "test",
 		Endpoint: "http://127.0.0.1:8081/api/a2a", Logger: logger})
 	require.NoError(t, err)
-	hooksH := hooks.NewHandler(hooks.Config{
+	hooksH := hooks.NewHandler(hooks.Config{RecordsFirst: true,
 		DB: db, Retrieve: ret, Events: rec, Files: mgr, APIKey: lmKey, LocalHost: lmHost, Logger: logger,
 		PlanCapture: config.PlanCapture{Enabled: true, AutoTask: true, InjectRelated: true},
 		Features:    feats, Screening: screen, RevokeSessionLeases: svc.RevokeSession, Approvals: svc, Now: clock.now,

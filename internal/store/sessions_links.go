@@ -27,7 +27,7 @@ func LinkedSessionsByExternalIdentity(ctx context.Context, db *sql.DB, externalC
 	if externalClient == "" || externalSessionID == "" {
 		return nil, nil
 	}
-	rows, err := db.QueryContext(ctx, `SELECT `+sessionCols+`
+	rows, err := readHandle(db).QueryContext(ctx, `SELECT `+sessionCols+`
 		FROM sessions
 		WHERE ambient = 0 AND external_client = ? AND claude_session_id = ?
 		ORDER BY created_at DESC, id DESC`, externalClient, externalSessionID)

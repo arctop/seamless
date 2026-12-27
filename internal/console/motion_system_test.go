@@ -67,13 +67,13 @@ func TestMotionSystem_WhatNeedsYouLeadsAndOffFolds(t *testing.T) {
 	quiet := getPeek(t, mux, "/console/settings?s=system").Body.String()
 	require.NotContains(t, quiet, `id="sys-attention"`, "nothing needs the owner: no band")
 
-	id, err := svc.cfg.Events.Record(context.Background(), core.Event{Kind: core.EventHookError, Payload: map[string]any{"error": "x"}})
+	id, err := svc.cfg.Events.Record(context.Background(), core.Event{Kind: core.EventHookError, Payload: map[string]any{"error": "x", "hook": "session-start", "call": "c1"}})
 	require.NoError(t, err)
 	page := getPeek(t, mux, "/console/settings?s=system").Body.String()
 	band := lvBetween(t, page, `<section class="sys-attn" id="sys-attention"`, `</section>`)
 	require.Contains(t, band, `>1 part needs you</h2>`)
 	require.Contains(t, band, `<li id="attn-hooks"><a class="sys-attn-nm" href="#part-hooks">Hooks</a>`+
-		`<span class="sys-attn-why">1 hook call failed in the last 24 hours, so a session may have missed its briefing.</span>`+
+		`<span class="sys-attn-why">1 hook call failed in the last 24 hours, the latest just now. 1 agent may have started without its briefing.</span>`+
 		`<a class="sys-attn-fix" href="/console/events/`+id+`">Read the latest<svg`)
 	require.Less(t, strings.Index(page, `id="sys-attention"`), strings.Index(page, `class="sys-index"`), "before the list")
 	require.Contains(t, page, `<p class="sys-why">1 hook call failed in the last 24 hours`, "and the part's own row says it too, where its details are")

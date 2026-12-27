@@ -46,7 +46,8 @@ func prepareHookContext(client Client, content string) preparedHookContext {
 
 // writeContextResponse is the common model-visible hook path. The cap runs
 // before both recordInjection and JSON serialization, and both consume the same
-// prepared value.
+// prepared value. The record is written behind the answer (recordBehind), so a
+// briefing or a recall never waits for the store's writer.
 func (h *Handler) writeContextResponse(
 	ctx context.Context,
 	w http.ResponseWriter,

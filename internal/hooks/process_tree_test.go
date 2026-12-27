@@ -785,11 +785,11 @@ func TestProcessTree_AnEventNotWrittenComesWithTheNextHook(t *testing.T) {
 	require.NoError(t, err)
 
 	// The write's own deadline (eventWriteDeadline) passes first.
-	was := e.h.timeout
-	e.h.timeout = 0
+	timeout, eventWrite := e.h.timeout, e.h.eventWrite
+	e.h.timeout, e.h.eventWrite = 0, 0
 	ask()
 	require.Empty(t, e.events(core.EventAccessUnanchored))
-	e.h.timeout = was
+	e.h.timeout, e.h.eventWrite = timeout, eventWrite
 
 	ask()
 	require.Equal(t, []map[string]any{{"surface": "hooks", "tool": "user-prompt-submit", "process": ptOrphan.AgentID(),

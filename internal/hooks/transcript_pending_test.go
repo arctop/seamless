@@ -32,7 +32,7 @@ func (e *transcriptEnv) as(t *testing.T, view *access.View) *transcriptEnv {
 	ret := retrieve.New(e.db, nil, config.Budgets{MaxBriefingTokens: 1500, RecallBudgetTokens: 1000}, nil)
 	h := NewHandler(Config{DB: e.db, Retrieve: ret, Events: rec, APIKey: testKey, LocalHost: localHostName, Transcripts: e.svc})
 	mux := http.NewServeMux()
-	h.Register(mux)
+	registerSettled(h, mux)
 	var handler http.Handler = mux
 	if view != nil {
 		v := *view

@@ -76,6 +76,7 @@ func SiblingProjects(ctx context.Context, db *sql.DB, project string) ([]string,
 	if project == "" {
 		return nil, nil
 	}
+	db = readHandle(db)
 	f, err := fenceOfTx(ctx, db, project)
 	if err != nil {
 		return nil, fmt.Errorf("store.SiblingProjects: %w", err)
@@ -738,7 +739,7 @@ func SetConsoleBylineHidden(ctx context.Context, db *sql.DB, hidden bool) error 
 
 // GetSetting returns the value for a settings key. found is false when unset.
 func GetSetting(ctx context.Context, db *sql.DB, key string) (string, bool, error) {
-	return getSettingTx(ctx, db, key)
+	return getSettingTx(ctx, readHandle(db), key)
 }
 
 // getSettingTx reads a settings key via any executor. found is false when unset.

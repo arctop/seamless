@@ -193,12 +193,23 @@ a `seam` binary that moved - none of these produce an error an agent or the user
 will see. Work simply proceeds without a briefing, and nothing announces it.
 
 Most failures the daemon swallows are still recorded, each as a `hook.error`
-event (the stage that failed, the first line of its error, and the client):
-the console's Settings > System counts them as hook errors today, and the gardener's
-tool-error pass reads them. That holds when the failure is the hook's own
-deadline or a client that gave up: a hook's event writes outlive its deadline,
-with a bound of their own, so they land once the store answers, and the hook
-answers no later for them.
+event (the hook, an id for the call, the stage that failed, the first line of
+its error, and the client). One call that runs out of time fails at every step
+it still makes, so it can leave several events; the console's Settings > System
+counts the calls, not the events, and says what they may have cost: a briefing,
+a prompt's memories, a command's tool-time rules check, or only record-keeping.
+The gardener's tool-error pass reads the events. That holds when the failure is
+the hook's own deadline or a client that gave up: a hook's event writes outlive
+its deadline, with a bound of their own (9 seconds), so they land once the store
+answers, and the hook answers no later for them.
+
+**An answer never waits for a record.** The database takes one write at a time,
+and a disk that another program floods can stop taking writes for a second or
+more. So a hook reads what it needs beside the writer, answers, and only then
+writes what it did: the session's heartbeat, its model, the injection, the
+prompt. A heartbeat is written when the last one is 15 seconds old or more.
+What must be written before the answer still is: a new conversation's session,
+a message or claim notice marked as delivered, and a session's end.
 
 So troubleshooting starts with the doctor checks, not with looking for an error:
 

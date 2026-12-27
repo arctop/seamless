@@ -93,7 +93,7 @@ func newCaptureEnvWith(t *testing.T, pc config.PlanCapture, change func(*Config)
 	}
 	h := NewHandler(cfg)
 	mux := http.NewServeMux()
-	h.Register(mux)
+	registerSettled(h, mux)
 	ts := httptest.NewServer(mux)
 	t.Cleanup(ts.Close)
 	return &captureEnv{ts: ts, db: db, mgr: mgr, rec: rec, plansDir: plansDir, logs: logs}

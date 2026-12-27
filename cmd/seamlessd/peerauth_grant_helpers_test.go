@@ -277,7 +277,7 @@ func newGMRig(t *testing.T, peer, requests bool) *gmRig {
 	})
 	a2aSrv, err := a2a.New(a2a.Config{Retrieve: ret, Events: r.rec, APIKey: gmKey, Version: "test", Endpoint: "http://127.0.0.1:8081/api/a2a"})
 	require.NoError(t, err)
-	hooksH := hooks.NewHandler(hooks.Config{
+	hooksH := hooks.NewHandler(hooks.Config{RecordsFirst: true,
 		DB: db, Retrieve: ret, Events: r.rec, Files: mgr, APIKey: gmKey, LocalHost: gmHost,
 		PlanCapture: cfg.PlanCapture, PlansDir: r.plansDir(),
 		Features: feats, Screening: screen, RevokeSessionLeases: revoke, Approvals: hookApprovals, ReadGrants: requests, Now: r.clock.Now,

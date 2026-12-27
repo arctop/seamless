@@ -19,6 +19,7 @@ import (
 // claimed) but still block their dependents. Ordered oldest-created first, ties
 // broken by id (ULID-monotonic), so the queue is stable and agent-predictable.
 func ReadyTasks(ctx context.Context, db *sql.DB, project string) ([]core.Task, error) {
+	db = readHandle(db)
 	rows, err := queueTasks(ctx, db, sqlReady("t"), oldestFirst, queueScope{project: project})
 	if err != nil {
 		return nil, fmt.Errorf("store.ReadyTasks: %w", err)

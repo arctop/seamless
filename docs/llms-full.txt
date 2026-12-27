@@ -20129,8 +20129,9 @@ greater than zero; `--id` names the lock instead of the checkout.
 `--wait` joins the lock's queue instead, and asks again every few seconds until
 the lock is yours: it prints `queued for LOCK <repo> <name>: number N of M` on
 stderr whenever its place changes, and once it holds the lock it prints the
-acquire line and exits 0. It is made for an agent's background mode, so the
-agent is re-invoked when the lock is its own. `--timeout D` (a duration such as
+acquire line and exits 0. An ask that changes nothing writes nothing, except
+to renew the place's own lease every 30 seconds. It is made for an agent's
+background mode, so the agent is re-invoked when the lock is its own. `--timeout D` (a duration such as
 `90s` or `10m`; default no limit) gives up after D: it leaves the queue and exits
 1, and an interrupt leaves the queue too. A refusal that is no place in the
 queue (no such lock, a declaration the owner has not approved) ends the wait at
@@ -25137,12 +25138,23 @@ a `seam` binary that moved - none of these produce an error an agent or the user
 will see. Work simply proceeds without a briefing, and nothing announces it.
 
 Most failures the daemon swallows are still recorded, each as a `hook.error`
-event (the stage that failed, the first line of its error, and the client):
-the console's Settings > System counts them as hook errors today, and the gardener's
-tool-error pass reads them. That holds when the failure is the hook's own
-deadline or a client that gave up: a hook's event writes outlive its deadline,
-with a bound of their own, so they land once the store answers, and the hook
-answers no later for them.
+event (the hook, an id for the call, the stage that failed, the first line of
+its error, and the client). One call that runs out of time fails at every step
+it still makes, so it can leave several events; the console's Settings > System
+counts the calls, not the events, and says what they may have cost: a briefing,
+a prompt's memories, a command's tool-time rules check, or only record-keeping.
+The gardener's tool-error pass reads the events. That holds when the failure is
+the hook's own deadline or a client that gave up: a hook's event writes outlive
+its deadline, with a bound of their own (9 seconds), so they land once the store
+answers, and the hook answers no later for them.
+
+**An answer never waits for a record.** The database takes one write at a time,
+and a disk that another program floods can stop taking writes for a second or
+more. So a hook reads what it needs beside the writer, answers, and only then
+writes what it did: the session's heartbeat, its model, the injection, the
+prompt. A heartbeat is written when the last one is 15 seconds old or more.
+What must be written before the answer still is: a new conversation's session,
+a message or claim notice marked as delivered, and a session's end.
 
 So troubleshooting starts with the doctor checks, not with looking for an error:
 
@@ -31421,7 +31433,9 @@ GitHub releases).
 - **What needs you comes first.** A part that needs you is listed above
   everything else, in amber, with the reason in a sentence and the link that
   mends or explains it: **Hooks**, how many hook calls failed in the last 24
-  hours, and **Read the latest**; **Write screening**, how many writes are
+  hours, when the latest did, what they may have cost the agents (a briefing, a
+  prompt's memories, a command's rules check, or only record-keeping), and
+  **Read the latest**; **Write screening**, how many writes are
   held, and **Open Held writes**; an update that waits, a failed update check,
   failing or overdue backups, embeddings that are misconfigured or hold
   vectors from an older model, agents waiting for your approval, MCP with no
@@ -33093,8 +33107,14 @@ Always go through them.
   read-only pool beside the writer, opened on first use and closed with the
   handle (`internal/store/hookread.go`). They are the event-log walks, every
   lookup Bash's pre-tool-use hook makes within its 500ms, from the peer_auth
-  edge on, and the TCP edge's reads of a paired device's row. Only a store function that takes the `*sql.DB` and runs outside any
+  edge on, the TCP edge's reads of a paired device's row, and the reads a
+  prompt's and a turn end's hook make before they answer.
+  Only a store function that takes the `*sql.DB` and runs outside any
   transaction may use it: it sees the last commit, never an open transaction.
+- **Nothing holds the writer long, and no answer waits for a record.** Every
+  write stands in one line, and a flooded disk can freeze it for a second or
+  more. A bulk delete goes in batches, a write that would change nothing is not
+  made, and a hook writes its records behind its answer.
 - **Migrations are numbered SQL files** under `internal/store/migrations/`,
   embedded with `go:embed` and registered in the `Migrations()` list. Each runs
   once, inside a transaction, tracked in `schema_migrations`.

@@ -23,6 +23,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/arctop/seamless/internal/core"
@@ -133,6 +134,51 @@ func lqJoin(ctx context.Context, q lkQuerier, lockID string, who core.RepoLockAc
 		return time.Time{}, fmt.Errorf("join lock queue: %w", err)
 	}
 	return until, nil
+}
+
+// lqKeepEvery is how much of a place's lease a waiter spends before asking again
+// refreshes it. A wait asks every few seconds (seam lock acquire --wait, seam
+// lock run), and a refresh for each ask put a write on the store's one writer
+// connection every time, for a place that had minutes left.
+const lqKeepEvery = 30 * time.Second
+
+// lqStillWaits answers a waiter's ask that changes nothing, with no write: who
+// has a place with most of its lease left, and a grant could not reach it now.
+// It reads beside the writer (readHandle). ok is false when the acquire has
+// something to do -- take the lock, join the queue, refresh the place or a hold
+// -- or when a read fails, and the transaction then judges it all again. A
+// change it just missed is seen by the next ask.
+func lqStillWaits(ctx context.Context, db *sql.DB, id string, who core.RepoLockActor, now time.Time) (RepoLockAcquired, bool) {
+	r := readHandle(db)
+	var end string
+	if err := r.QueryRowContext(ctx, `SELECT place_until FROM repo_lock_waiters WHERE lock_id = ? AND session_id = ? AND run_id = ?`,
+		id, who.Session, who.Run).Scan(&end); err != nil {
+		return RepoLockAcquired{}, false
+	}
+	until, err := core.ParseTime(end)
+	if err != nil || until.Before(now.Add(core.RepoLockWaitLease-lqKeepEvery)) {
+		return RepoLockAcquired{}, false
+	}
+	l, ok, err := lkLockByID(ctx, r, id, now)
+	if err != nil || !ok || l.State != core.RepoLockActive {
+		return RepoLockAcquired{}, false
+	}
+	position := l.PlaceOf(who)
+	if position == 0 || l.Holder == who.Session ||
+		slices.ContainsFunc(l.Holds, func(h core.RepoLockHold) bool { return h.Session == who.Session }) {
+		return RepoLockAcquired{}, false
+	}
+	free := 0
+	switch {
+	case l.IsHost():
+		free = max(l.Slots, 1) - len(l.LiveHolds(now))
+	case !l.HoldLive(now):
+		free = 1
+	}
+	if position <= free {
+		return RepoLockAcquired{}, false
+	}
+	return RepoLockAcquired{Lock: l, Queued: true, Position: position, PlaceUntil: &until}, true
 }
 
 // lqRefuseOrQueue answers an acquire that may not take the lock now: someone
