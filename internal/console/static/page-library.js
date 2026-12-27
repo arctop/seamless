@@ -4,16 +4,17 @@
    A row's box is the selection: it posts with the form as it is, and the bar
    of decisions shows while one is ticked, so both work without this file. Here
    are the ways to tick it from the row (x, shift-click for a range), the count,
-   Merge with the memory that stays, and what a live refresh would undo: the
-   refresh draws the boxes anew, so the selection is put back by id. A row that
-   changed since it was ticked leaves it, and that is said: a decision is only
-   ever over what the owner saw. */
+   Merge with the memory that stays, and the selection after a live refresh,
+   which draws the boxes anew: it is put back by id. A row that changed since
+   it was ticked leaves it, and that is said: a decision is only ever over
+   what the owner saw. */
 SeamConsole.page('page-library.js', function (main, life) {
   'use strict';
 
   var picked = new Map(); // id -> the value the box had when it was ticked
   var anchor = '';        // where a shift-click's range begins
   var at = 0;             // the place of the first decided row, for the focus after
+  var deciding = false;   // a decision is on its way: its landing says the rest
 
   function form() { return document.getElementById('lib-decide'); }
   function all(css) { return Array.prototype.slice.call(document.querySelectorAll('.lib-decide ' + css)); }
@@ -57,8 +58,10 @@ SeamConsole.page('page-library.js', function (main, life) {
   }
   function clear() { boxes().forEach(function (b) { tick(b, false); }); picked.clear(); anchor = ''; draw(); }
 
-  // restore puts the selection back on the boxes a refresh drew.
+  // restore puts the selection back on the boxes a refresh drew. What left it
+  // is told, not flashed: a decision's Undo goes first.
   function restore() {
+    if (deciding) return;
     var left = [], seen = new Map();
     boxes().forEach(function (b) {
       var was = picked.get(idOf(b));
@@ -68,7 +71,7 @@ SeamConsole.page('page-library.js', function (main, life) {
     });
     picked = seen;
     draw();
-    if (left.length) window.SeamConsole.flash((left.length === 1 ? left[0] : left.length + ' rows') + ' changed and left the selection', 'ok');
+    if (left.length) window.SeamConsole.tell({ text: (left.length === 1 ? left[0] : left.length + ' rows') + ' changed and left the selection' });
   }
 
   life.on(main, 'change', function (e) {
@@ -124,13 +127,14 @@ SeamConsole.page('page-library.js', function (main, life) {
   });
 
   life.on(document, 'submit', function (e) {
-    if (e.target !== form()) return;
+    if (e.defaultPrevented || e.target !== form()) return;
+    deciding = true;
     at = Math.max(0, boxes().findIndex(function (b) { return b.checked; }));
   }, true);
   life.on(document, 'seam:submitted', function (e) {
-    if (!e.detail || e.detail.form && e.detail.form.id !== 'lib-decide') return;
+    if (!e.detail || !e.detail.form || e.detail.form.id !== 'lib-decide') return;
+    deciding = false;
     if (e.detail.ok) clear(); else restore();
-    if (!e.detail.form) return;
     var list = rows(), row = list[Math.min(at, list.length - 1)];
     if (row) row.focus({ preventScroll: true });
   });

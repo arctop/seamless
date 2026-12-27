@@ -383,15 +383,13 @@
 
   // Four notes can be set aside (layout.html): the level banner, on a screen
   // above the console level; the update banner, for a day after the daemon
-  // upgraded; and the update and backup alerts, while either is in trouble,
-  // in one row when both are. "Got it" hides one in this browser, in every
-  // tab and on the next visit (localStorage, as the theme), keyed by what it
-  // is about: the screen, or "update:" plus the version or the episode, so a
-  // newer update or a new streak shows again. The row of both alerts names
-  // both keys and hides once both are set aside; each of its lines hides by
-  // its own key (data-update-part). Without storage a banner hides for this
-  // page only. Re-applied after every morph, which restores what the server
-  // rendered.
+  // upgraded; and the update and backup alerts, in one row while both are in
+  // trouble. "Got it" hides one in this browser, on every tab and visit
+  // (localStorage), keyed by what it is about: the screen, or "update:" plus
+  // the version or the episode, so a newer one shows again. The row of both
+  // alerts names both keys; each of its lines hides by its own
+  // (data-update-part). Applied again after every morph, which restores what
+  // the server rendered.
   var BANNERS = 'seamless-level-banners';
   var BANNER = '[data-level-banner], [data-update-banner]';
   var BANNERS_KEPT = 50; // the newest keys: an older version's note never comes back anyway
@@ -497,26 +495,24 @@
   var seam = document.getElementById('seam');
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
   var ROUTES = [
-    [/^retrieval\./, '/console/retrieval', 'flow'],
-    [/^(memory\.written|note\.written|trial\.recorded)$/, null, 'ok'],
+    [/^retrieval\./, '/console/gardener', 'flow'],
+    [/^(memory|note)\.written$/, '/console/library', 'ok'],
     [/^agent\.mishap$/, '/console/mishaps', 'danger'],
     [/^hook\.error$/, '/console/now', 'danger'],
-    [/^memory\./, '/console/memories', 'brand'],
-    [/^note\./, '/console/notes', 'brand'],
+    [/^(memory|note)\./, '/console/library', 'brand'],
     [/^session\./, '/console/sessions', 'brand'],
     [/^task\./, '/console/tasks', 'brand'],
     [/^(plan\.|subagent\.)/, '/console/plans', 'violet'],
     [/^gardener\./, '/console/gardener', 'brand'],
-    [/^recall\./, '/console/retrieval', 'danger'],
+    [/^recall\./, '/console/gardener', 'danger'],
     [/^trial\./, '/console/labs', 'ok'],
     [/^(tool\.call|hook\.prompt)$/, '/console/interactions', 'brand'],
     [/^project\./, '/console/projects', 'violet'],
     [/^update\./, '/console/settings', 'warn']
   ];
-  var WRITE_HOME = { 'memory.written': '/console/memories', 'note.written': '/console/notes', 'trial.recorded': '/console/labs' };
   function routeOf(kind) {
     for (var i = 0; i < ROUTES.length; i++) {
-      if (ROUTES[i][0].test(kind)) return { href: ROUTES[i][1] || WRITE_HOME[kind], tone: ROUTES[i][2] };
+      if (ROUTES[i][0].test(kind)) return { href: ROUTES[i][1], tone: ROUTES[i][2] };
     }
     return { href: '/console/now', tone: 'brand' };
   }

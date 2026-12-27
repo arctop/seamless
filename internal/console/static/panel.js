@@ -8,9 +8,8 @@
    opens the item's own page. A project link is not read here: it goes to the
    project.
 
-   The panel (#read-panel, with its scrim) sits outside .main in layout.html,
-   so a live morph of the page behind leaves it as it is, and the page's own
-   live refresh goes on while it is open.
+   The panel (#read-panel, with its scrim) sits outside .main in layout.html:
+   the page behind keeps its own live refresh while it is open.
 
    window.SeamPanel = { isOpen, open, close, leave }:
      isOpen()             whether the panel shows.
@@ -23,15 +22,13 @@
                           then opens href as a full page.
 
    Clicks: one bubble-phase listener on the document. It leaves alone a
-   click already handled (defaultPrevented: navigation.js's data-seam-query
-   links, library.js's rail and reader, scope.js, the copy buttons and every
-   other in-place handler loaded before this script), one with a modifier key
-   or not the main button (the browser's new tab), one inside a form or on a
-   button, and these in-place parts: data-jump anchors, the plan card's
-   data-open-step links, the Diary's and Interactions' detail split (which
-   owns every click in its region). A link marked data-no-panel (or inside
-   one), the panel's own Open full page and the step dossier's "open full"
-   navigate as a full page, and record the way back first.
+   click already handled (defaultPrevented: the in-place handlers loaded
+   before this script), one with a modifier key or not the main button, one
+   inside a form or on a button, and these in-place parts: data-jump anchors,
+   the plan card's data-open-step links, the Diary's and Interactions' detail
+   split (which owns every click in its region). A link marked data-no-panel
+   (or inside one), the panel's own Open full page and the step dossier's
+   "open full" navigate as a full page, and record the way back first.
 
    Keys: a capture-phase listener on the document. While the panel is open it
    takes Esc, j and k only, and skips an event already handled (the palette,
@@ -656,11 +653,17 @@
   document.addEventListener('seam:stream-resumed', function () {
     if (isOpen() && current) load(current, true, true);
   });
-  // Another screen's view was swapped in under the panel (Open full page, a
-  // link in its header): the entry shown is that view's, and the panel goes,
-  // as it did with the document. Its own entries stay behind it for Back.
+  // Another screen's view was swapped in under the panel. Open full page, a
+  // link in its header: the entry shown is that view's, and the panel goes,
+  // its own entries behind it for Back. Back to an entry of the panel's: the
+  // list it steps through is the new view's, and the focus is the panel's.
   document.addEventListener('seam:view', function () {
-    if (isOpen() && !(history.state && history.state.seamPanel)) teardown();
+    if (!isOpen()) return;
+    if (!(history.state && history.state.seamPanel)) { teardown(); return; }
+    found(current);
+    steps();
+    markRow();
+    panel().focus({ preventScroll: true });
   });
 
   // A reload with #peek= opens the panel again, adding no entry: the entry

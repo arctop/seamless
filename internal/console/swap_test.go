@@ -346,6 +346,32 @@ func TestSwap_TheListsFollowTheFiles(t *testing.T) {
 	require.Equal(t, "now", pageData{Page: "now"}.Swap())
 }
 
+// What is asked for on a view ends with it: one signal, which every request
+// of a page that draws, or posts, after a wait takes.
+func TestSwap_AnAnswerForAViewThatIsGoneIsDropped(t *testing.T) {
+	js := string(navigationJS)
+	require.Contains(t, js, "function view() { return shownView.signal; }")
+	lvInOrder(t, lvBody(t, js, "function newView() {"), "shownView.abort();", "shownView = new AbortController();", "if (offered) offered.view = view();")
+	require.Contains(t, lvBody(t, js, "function endView() {"), "newView();")
+	require.Contains(t, js, "      view: view\n", "a page script asks its life for it")
+	require.Contains(t, js, "    view: view,\n", "and the shell's scripts ask SeamConsole")
+	require.Contains(t, string(libraryJS), "fetch(url, { credentials: 'same-origin', signal: view })")
+	require.Contains(t, string(diaryJS), "headers: { 'X-Seam-Live': '1' }, signal: life.view() })")
+
+	lvInOrder(t, string(staticFiles["page-layout.js"].body),
+		"return fetch(peekURL(href), { signal: view })", "if (!b || !p || !s || mine !== asked) return;", "if (view.aborted || mine !== asked) return;")
+
+	// A passkey is asked for on the page's signal, and its finish is not
+	// posted once the page is gone.
+	lvInOrder(t, string(staticFiles["page-proposals.js"].body),
+		"var view = life.view();",
+		"pk.post(form.getAttribute('data-passkey-begin'), params(), view)",
+		"return pk.assert(begun, view);",
+		"view.throwIfAborted();",
+		"return pk.post(form.getAttribute('data-passkey-finish'),")
+	require.Contains(t, string(staticFiles["passkey.js"].body), "navigator.credentials.get({ publicKey: requestOptions(begun.options.publicKey), signal: signal })")
+}
+
 // The loader's own rules, pinned in its text: a swap starts from a view that
 // is in, lands only on an answer that is, and anything else is a plain
 // navigation, once.
@@ -390,6 +416,20 @@ func TestSwap_TheLoaderFallsBackToAPlainNavigation(t *testing.T) {
 	require.Contains(t, lvBody(t, js, "function canSwap() {"), "shownPage === viewPage")
 	// A swapped view is drawn from new nodes.
 	require.Contains(t, lvBody(t, js, "function patchPage(doc, source, build) {"), "if (source === 'swap') replaceView(currentMain, freshMain);")
+	// A press on the link of the screen already shown adds no entry.
+	require.Contains(t, swap, "history[again ? 'replaceState' : 'pushState']({ seamView: 'swap', seamKey: newKey() }, '', finalURL.href);")
+	// A file on its way is waited for by every press that needs it.
+	lvInOrder(t, lvBody(t, js, "function adoptScripts(doc) {"),
+		"if (adopting[name]) { waits.push(adopting[name]); return; }", "if (held[name]) return;", "waits.push(adopting[name] = new Promise(")
+	// A decision that lands on another page ends this page's lives and begins
+	// that page's, on new nodes.
+	lvInOrder(t, lvBody(t, js, "function load(rawURL, options) {"),
+		"if (sound) headers['"+swapHeader+"'] = '1';",
+		"next = names;",
+		"return Promise.all([adoptStyles(doc), next && adoptScripts(doc)])",
+		"if (next) { endView(); document.querySelector('.main').replaceChildren(); }",
+		"if (!patchPage(doc, options.source || 'query', build)) throw",
+		"if (next) beginView(next);")
 	// The click is read after every other listener: on the window.
 	require.Contains(t, js, "window.addEventListener('click', function (event) {\n    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;")
 	// One stream: the loader opens none.

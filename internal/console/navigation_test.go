@@ -279,8 +279,8 @@ func TestNavigationJS_KeepsTheAnchor(t *testing.T) {
 	scroll := strings.Index(js, "anchor.scrollIntoView({ block: 'start' })")
 	require.True(t, patch >= 0 && keep > patch && push > keep && scroll > push,
 		"the fragment goes into history and the view lands on it after the morph")
-	require.Contains(t, js, "if (currentViewURL.hash && (mutation || currentViewURL.href !== shown))",
-		"a mutation always lands on its anchor; drawing the shown view again keeps the scroll")
+	require.Contains(t, js, "if (currentViewURL.hash && !options.away && (mutation || currentViewURL.href !== shown))",
+		"a mutation always lands on its anchor; drawing the shown view again keeps the scroll, and so does an Undo pressed on another screen")
 }
 
 func TestMutationForms_UseInPlaceNavigation(t *testing.T) {
@@ -340,7 +340,7 @@ func TestDataRefreshClients_NeverReloadDocument(t *testing.T) {
 		"a reader swap must preserve the document position instead of looking like a reload")
 	require.Contains(t, string(libraryJS), "reader=1",
 		"a reader selection must request only the server-rendered reader fragment")
-	require.Contains(t, string(libraryJS), "el.innerHTML = html",
+	require.Contains(t, string(libraryJS), "if (!el || mine !== asked) return;\n        el.innerHTML = html",
 		"a reader selection must render the fetched fragment into the existing reader")
 	require.Contains(t, string(navigationJS), "morphNode(currentMain, freshMain)")
 	require.Contains(t, string(navigationJS), "The current data is unchanged")

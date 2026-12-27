@@ -65,3 +65,20 @@ func TestChEntrancePlaysOncePerTab(t *testing.T) {
 	require.Contains(t, page, "sessionStorage.setItem('seamless-arrived','1');d.classList.add('reveal');")
 	require.NotContains(t, page, `class="reveal`)
 }
+
+// An event's spark lands on the row of the screen that shows it. A route to an
+// address that is no screen (one that became a part of another) has no row,
+// and its sparks would all land on Now.
+func TestChSparks_LandOnAScreen(t *testing.T) {
+	js := string(shellJS)
+	routes := regexp.MustCompile(`\[/\^.*/, (\S+), '[a-z]+'\]`).FindAllStringSubmatch(lvBetween(t, js, "  var ROUTES = [\n", "\n  ];"), -1)
+	require.NotEmpty(t, routes)
+	require.Equal(t, strings.Count(js, "    [/^"), len(routes), "each route is read")
+	hrefs := map[string]bool{}
+	for _, sc := range knownScreens() {
+		hrefs["'"+sc.Href+"'"] = true
+	}
+	for _, m := range routes {
+		require.True(t, hrefs[m[1]], "%s: the sidebar has no row at %s", m[0], m[1])
+	}
+}

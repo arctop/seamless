@@ -9,15 +9,13 @@
    delegated handlers stay inert without #lib-reader, but can enhance one
    inserted by an in-place mutation response later.
 
-   The Memories list (library_shared.html, [data-ml-list]: one full-width list, no
-   rail and no reader) takes j and k to move a focus ring through its rows,
-   and Enter to open the focused row's own page. The Notes list draws the
-   same rows. The Tasks list's rows (tasks.html) are no link themselves, so
-   each can hold its action's form: j, k and Enter take the row's title link
-   (a[data-list-row]) the same way. An action that lands on a row inside a
-   folded group (the Tasks list's Recently closed) opens the fold, so the
-   row it moved to shows, unless the focus went to the row that took its
-   place. Esc in the page's filter gives the focus back.
+   The Memories list (library_shared.html, [data-ml-list]: one full-width
+   list, no rail and no reader) takes j and k to move a focus ring through
+   its rows, and Enter to open the focused row's own page; the Notes list
+   draws the same rows, and the Tasks list's (tasks.html) take the row's
+   title link (a[data-list-row]). An action that lands on a row inside a
+   folded group opens the fold, unless the focus went to the row that took
+   its place. Esc in the page's filter gives the focus back.
 
    On an item's own page (item_shared.html: a memory, a note or a task alone,
    no rail), k and j open the previous and next item of the list it is in by
@@ -210,13 +208,16 @@
     var el = readerEl();
     if (el) el.querySelectorAll('input[data-lib-next]').forEach(function (input) { input.value = here.pathname + here.search; });
   }
+  // Only the newest read is drawn, and none after its view was left.
+  var asked = 0;
   function load(href, push, focus) {
     var url = href + (href.indexOf('?') >= 0 ? '&' : '?') + 'reader=1';
-    fetch(url, { credentials: 'same-origin' })
+    var mine = ++asked, view = window.SeamConsole.view();
+    fetch(url, { credentials: 'same-origin', signal: view })
       .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.text(); })
       .then(function (html) {
         var el = readerEl();
-        if (!el) return;
+        if (!el || mine !== asked) return;
         el.innerHTML = html;
         if (window.IX && window.IX.enhance) { try { window.IX.enhance(el); } catch (e) {} }
         if (push) { try { history.pushState({ lib: 1 }, '', href); } catch (e) {} }
@@ -233,6 +234,7 @@
         ensureReaderNav();
       })
       .catch(function () {
+        if (view.aborted || mine !== asked) return;
         // Keep the current reader intact. A fetch failure is not permission to
         // turn a data update into a document navigation.
         if (window.SeamConsole) window.SeamConsole.flash('Could not update the reader. The current data is unchanged.', 'error');
@@ -395,10 +397,8 @@
   }
 
   // The library's keys (keys.js; a list's row keys are rows.js's). j / k
-  // step the selection through the rail (list order, across groups),
-  // Gmail-style. ("/" -> the page-local filter is search.js's; "p" -> the
-  // project switcher is scope.js's.) While the read-in-place panel is open
-  // the page's keys wait, and j and k are the panel's.
+  // step the selection through the rail (list order, across groups). While
+  // the read-in-place panel is open, j and k are the panel's.
   //
   // On the Gardener, a applies the proposal in focus and x dismisses it,
   // only while its row or the reader has the focus (rowHasFocus). Each

@@ -260,7 +260,7 @@ SeamConsole.page('inbox.js', function (main, life) {
     if (fetching || !page() || !window.SeamConsole) return;
     fetching = true;
     var view = location.pathname + location.search;
-    fetch(location.href, { credentials: 'same-origin', headers: { 'X-Seam-Live': '1' } })
+    fetch(location.href, { credentials: 'same-origin', headers: { 'X-Seam-Live': '1' }, signal: life.view() })
       .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.text(); })
       .then(function (html) {
         if (location.pathname + location.search !== view) return;

@@ -307,7 +307,9 @@ func TestDcToast_OneToastCarriesTheUndo(t *testing.T) {
 		"offered = null;",
 		"if (undo.origin !== location.origin || undo.pathname.indexOf('/console/') !== 0) return;",
 		"label: 'Undo',",
-		"load(undo.pathname, { method: 'POST', body: new URLSearchParams(undo.search), history: 'replace', source: 'mutation', undoing: true, outcome: outcome })",
+		"view: view(),",
+		"away = offer.view.aborted;", // pressed on another screen, it moves nobody
+		"load(undo.pathname, { method: 'POST', body: new URLSearchParams(undo.search), history: away ? 'none' : 'replace', source: away ? 'live' : 'mutation', undoing: true, away: away, outcome: outcome })",
 		"new CustomEvent('seam:submitted', {")
 	flash := lvBody(t, js, "function flash(message, tone, action, event) {")
 	lvInOrder(t, flash,

@@ -36,13 +36,17 @@ function args(argv) {
 
 // --reach swap: every screen is reached by a swap from another one, not by a
 // load (the instant shell, navigation.js): the document was kept, and the
-// same steps must hold on the view that was swapped in.
+// same steps must hold on the view that was swapped in. A screen the server
+// does not list (Settings) loads whole, and Review's address goes on to the
+// item it shows.
 function reached(job) {
   const from = job.url.startsWith('/console/sessions') ? '/console/now' : '/console/sessions';
   return { ...job, url: from, steps: [
     { eval: `(window.__kept = 1, SeamConsole.go(${JSON.stringify(job.url)}), 'reach ' + ${JSON.stringify(job.url)} + ' by a swap')` },
     { wait: 1500 },
-    { eval: `(window.__kept === 1 && location.pathname + location.search === ${JSON.stringify(job.url)} ? 'ok   ' : 'FAIL ') + ${JSON.stringify(job.name)} + ': reached by a swap, in the same document -- ' + location.pathname` },
+    { eval: `(() => { const url = ${JSON.stringify(job.url)}, path = url.split('?')[0], here = location.pathname + location.search;
+      const listed = document.querySelector('meta[name="seamless-swap"]').content.split(' ').some((p) => (p.endsWith('/*') ? path.startsWith(p.slice(0, -1)) : p === path));
+      return ((here === url || here.startsWith(url + '/')) && (window.__kept === 1) === listed ? 'ok   ' : 'FAIL ') + ${JSON.stringify(job.name)} + (listed ? ': reached by a swap, in the same document -- ' : ': not listed for a swap, loaded whole -- ') + here; })()` },
     ...job.steps,
   ] };
 }
