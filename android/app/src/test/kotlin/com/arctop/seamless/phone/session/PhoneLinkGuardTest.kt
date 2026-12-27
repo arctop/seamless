@@ -62,12 +62,15 @@ class PhoneLinkGuardTest {
     private inner class Odd : Vault by keys {
         @Volatile var noHealth = false
         @Volatile var noIds = false
+        @Volatile var noKeys = false
         @Volatile var hold: CompletableDeferred<Unit>? = null
         val up = AtomicInteger()
         val most = AtomicInteger()
         val handed = CopyOnWriteArrayList<ByteArray>()
 
         override fun health(id: String): Health = if (noHealth) throw ProviderException("the keystore gave no answer") else keys.health(id)
+
+        override fun keys(id: String) = if (noKeys) throw ProviderException("the keystore gave no answer") else keys.keys(id)
 
         override fun ids(): Set<String> = if (noIds) throw ProviderException("the keystore gave no answer") else keys.ids()
 
@@ -187,5 +190,13 @@ class PhoneLinkGuardTest {
             val signed = signing.await() as Signed.Signature
             assertTrue("what was handed over is what was signed", verifies(device, shown, signed.bytes))
         }
+    }
+
+    @Test
+    fun theFingerprintAScreenAsksForIsNeverAnException() {
+        val (link, _) = paired()
+        assertTrue(link.fingerprint != null)
+        odd.noKeys = true
+        assertNull(link.fingerprint)
     }
 }

@@ -85,8 +85,13 @@ class PhoneLink internal constructor(
 
     override val certificateRenewed: StateFlow<Boolean> get() = renewals
 
+    /** Read as a screen is drawn, so a keystore that gives no answer is no fingerprint, never an exception. */
     override val fingerprint: String?
-        get() = record.pairing?.let { vault.keys(it.keys) }?.second?.approverFingerprint?.text
+        get() = try {
+            record.pairing?.let { vault.keys(it.keys) }?.second?.approverFingerprint?.text
+        } catch (_: Exception) {
+            null
+        }
 
     // -----------------------------------------------------------------------------------------------------------------
     // The start, and every return to the foreground.
