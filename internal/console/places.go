@@ -130,8 +130,9 @@ func levelRegistry() []screen {
 	})
 }
 
-// lastWithoutPlaces is the last release whose sidebar listed every screen.
-var lastWithoutPlaces = update.Version{Major: 0, Minor: 13, Patch: 1}
+// lastWithoutPlaces is the last version whose sidebar listed every screen:
+// builds that call themselves 0.14.0 ran before the places were merged.
+var lastWithoutPlaces = update.Version{Major: 0, Minor: 14, Patch: 0}
 
 // upgradePlaces is what the day-after-an-upgrade banner says once about the
 // places: which one has the screens the owner used. It is empty for an
