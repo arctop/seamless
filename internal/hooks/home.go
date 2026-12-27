@@ -174,6 +174,20 @@ func (h *Handler) eventRef(ctx context.Context, client Client, externalSessionID
 	return sessionID, project, false
 }
 
+// eventRefFor looks eventRef up now, before the hook answers, and returns it
+// for the write behind the answer: a conversation that moves in between has its
+// prompt filed where it was typed. When the hook's time is spent, the look-up is
+// the write's own, on its context.
+func (h *Handler) eventRefFor(ctx context.Context, client Client, externalSessionID string) func(context.Context) (sessionID, project string, bare bool) {
+	if ctx.Err() == nil {
+		sessionID, project, bare := h.eventRef(ctx, client, externalSessionID)
+		if ctx.Err() == nil {
+			return func(context.Context) (string, string, bool) { return sessionID, project, bare }
+		}
+	}
+	return func(ctx context.Context) (string, string, bool) { return h.eventRef(ctx, client, externalSessionID) }
+}
+
 // cleared reports whether the conversation's clearance clears a write into
 // dest; one that cannot be read clears nothing.
 func (h *Handler) cleared(ctx context.Context, client Client, externalSessionID, dest string) bool {

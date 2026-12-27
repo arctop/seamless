@@ -520,7 +520,7 @@ type MemoryVector struct {
 // every vector (kilobytes each): beside the writer (readHandle), never holding
 // it.
 func ActiveMemoryVectors(ctx context.Context, db *sql.DB, model string) ([]MemoryVector, error) {
-	rows, err := readHandle(db).QueryContext(ctx, `
+	rows, err := walkHandle(db).QueryContext(ctx, `
 		SELECT m.id, m.project, m.name, m.description, m.kind, m.updated_at, e.vec
 		FROM memories_index m
 		JOIN embeddings e ON e.item_id = m.id

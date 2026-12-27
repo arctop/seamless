@@ -107,3 +107,27 @@ func TestHookErrors_NameTheirCall(t *testing.T) {
 	require.Equal(t, 2, f.Calls)
 	require.Equal(t, map[string]int{"user-prompt-submit": 1, "stop": 1}, f.ByHook)
 }
+
+// A prompt is filed where it was typed: its session and project are looked up
+// before the answer, so a conversation that moves while the write waits for the
+// store does not take the prompt along.
+func TestPrompt_IsFiledWhereItWasTyped(t *testing.T) {
+	h, _, call := wlRig(t)
+	call("session-start", map[string]any{"session_id": "wl-move", "cwd": "/work/demo", "source": "startup"})
+	h.Wait()
+	sess := requireAmbientSession(t, h.db, ClientClaudeCode, "wl-move")
+	require.Equal(t, "demo", sess.ProjectSlug)
+
+	tx, err := h.db.BeginTx(context.Background(), nil)
+	require.NoError(t, err)
+	defer func() { _ = tx.Rollback() }()
+	call("user-prompt-submit", map[string]any{"session_id": "wl-move", "cwd": "/work/demo", "prompt": "xylophone quartz zeppelin"})
+	_, err = tx.Exec(`UPDATE sessions SET project_slug = 'elsewhere' WHERE id = ?`, sess.ID)
+	require.NoError(t, err)
+	require.NoError(t, tx.Commit())
+	h.Wait()
+
+	var project string
+	require.NoError(t, h.db.QueryRow(`SELECT project_slug FROM events WHERE kind = 'hook.prompt' AND session_id = ?`, sess.ID).Scan(&project))
+	require.Equal(t, "demo", project)
+}

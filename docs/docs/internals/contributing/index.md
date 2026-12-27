@@ -236,10 +236,12 @@ Always go through them.
   SQL. One `seam.db` at `{data_dir}/seam.db`, with `SetMaxOpenConns(1)`. Reads
   that must not wait for that connection go through `readHandle(db)`: a
   read-only pool beside the writer, opened on first use and closed with the
-  handle (`internal/store/hookread.go`). They are the event-log walks, every
-  lookup Bash's pre-tool-use hook makes within its 500ms, from the peer_auth
+  handle (`internal/store/hookread.go`). They are every lookup Bash's pre-tool-use hook makes within its 500ms, from the peer_auth
   edge on, the TCP edge's reads of a paired device's row, and the reads a
-  prompt's and a turn end's hook make before they answer.
+  prompt's and a turn end's hook make before they answer. A read that is long at
+  an owner's size (the event-log walks, usage totals, a backup's fingerprint)
+  goes through `walkHandle(db)`, a second pool of two, so a hook's lookup always
+  finds a connection.
   Only a store function that takes the `*sql.DB` and runs outside any
   transaction may use it: it sees the last commit, never an open transaction.
 - **Nothing holds the writer long, and no answer waits for a record.** Every

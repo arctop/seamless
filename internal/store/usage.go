@@ -50,7 +50,7 @@ type UsageSummary struct {
 func GetUsageSummary(ctx context.Context, db *sql.DB) (UsageSummary, error) {
 	// Beside the writer: the funnel walks the event log, which takes seconds on
 	// a long-running install.
-	db = readHandle(db)
+	db = walkHandle(db)
 	u, err := GetUsageCounts(ctx, db)
 	if err != nil {
 		return u, err

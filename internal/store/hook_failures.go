@@ -34,7 +34,7 @@ const hookFailedSQL = `kind = ? AND ts >= ?
 // HookFailuresSince counts the hook calls that failed at or after since.
 func HookFailuresSince(ctx context.Context, db *sql.DB, since time.Time) (HookFailures, error) {
 	const op = "store.HookFailuresSince"
-	db = readHandle(db)
+	db = walkHandle(db)
 	out := HookFailures{ByHook: map[string]int{}}
 	args := []any{string(core.EventHookError), core.FormatTime(since.UTC())}
 	err := eachRow(ctx, db, `SELECT hook, COUNT(DISTINCT call) FROM (
