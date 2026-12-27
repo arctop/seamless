@@ -532,17 +532,22 @@ type ConversationDecision struct {
 	// Proof is ProofDaemon (the owner's terminal, through sudo to the
 	// daemon's account), or ProofPasskey with Ceremony, the hash-bound
 	// ceremony's id begun for Hash (BeginHashApproval with
-	// HashConversationOpen), and Assertion, the passkey's response over it.
+	// HashConversationOpen), and Assertion, the passkey's response over it,
+	// or ProofPhone with Phone, a paired phone's signed decision that binds
+	// Hash (VerifyPhoneHash).
 	Proof     string
 	Ceremony  string
 	Assertion []byte
+	Phone     *PhoneProof
 }
 
 // ApproveConversation opens a conversation as the owner decided (d): it
-// verifies the proof -- the daemon's own account, or a passkey's assertion
-// over d.Hash through the hash-bound ceremony -- and opens it
+// verifies the proof -- the daemon's own account, a passkey's assertion
+// over d.Hash through the hash-bound ceremony, or a paired phone's signed
+// decision that binds d.Hash -- and opens it
 // (store.OpenBoardConversation, which judges the hash against the row and
-// the choices in its own transaction), recording board.conversation_opened.
+// the choices in its own transaction), recording board.conversation_opened,
+// which names the credential of a phone that opened it.
 // A restricted account, the in-session dialog and Touch ID never open one.
 func (s *Service) ApproveConversation(ctx context.Context, d ConversationDecision) (store.BoardConversation, error) {
 	const op = "approval.ApproveConversation"
@@ -574,6 +579,12 @@ func (s *Service) ApproveConversation(ctx context.Context, d ConversationDecisio
 			return store.BoardConversation{}, fmt.Errorf("%s: %w", op, err)
 		}
 		by = cred.ID
+	case ProofPhone:
+		cred, err := VerifyPhoneHash(ctx, s.cfg.DB, HashConversationOpen, d.Hash, []string{d.ID}, d.Phone, s.cfg.Now())
+		if err != nil {
+			return store.BoardConversation{}, fmt.Errorf("%s: %w", op, err)
+		}
+		by = cred.ID
 	default:
 		return store.BoardConversation{}, fmt.Errorf("%s: %w", op, ErrConversationProof)
 	}
@@ -584,7 +595,11 @@ func (s *Service) ApproveConversation(ctx context.Context, d ConversationDecisio
 	if err != nil {
 		return store.BoardConversation{}, fmt.Errorf("%s: %w", op, err)
 	}
-	s.record(ctx, store.BoardConversationEvent(core.EventBoardConversationOpened, c))
+	opened := store.BoardConversationEvent(core.EventBoardConversationOpened, c)
+	if d.Proof == ProofPhone {
+		opened.Payload["credential"] = by
+	}
+	s.record(ctx, opened)
 	return c, nil
 }
 

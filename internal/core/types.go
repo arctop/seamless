@@ -940,6 +940,7 @@ const (
 	EventDevicePaired  EventKind = "access.device_paired"  // a device was paired (item_id: the device; payload: kind, name, proof -- code or passkey -- and credential, the passkey)
 	EventDeviceRevoked EventKind = "access.device_revoked" // a device was revoked, or a waiting pairing denied (item_id: the device; payload: kind, name, action -- revoke or deny -- by, requests)
 	EventRelayDecision EventKind = "access.relay_decision" // an owner's decision made through a relay by the owner's own hands there (item_id: the relay's device; payload: name, uid, route, programs)
+	EventPhoneDecision EventKind = "access.phone_decision" // an owner's decision signed on a paired phone (item_id: the phone's device; payload: name, credential, kind, decision, items -- each an id and its hash --, message -- the SHA-256 of the signed bytes -- and signature; ids, hashes and fixed words, never content)
 
 	// Background update check (internal/update). Payload values are parsed
 	// X.Y.Z versions and fixed install-kind words, never release-API text.

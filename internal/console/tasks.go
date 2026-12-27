@@ -1801,11 +1801,7 @@ func (s *Service) taskRelease(w http.ResponseWriter, r *http.Request) {
 		s.taskNothingToRelease(w, r, t.ID, next)
 		return
 	}
-	release := store.ForceReleaseTask
-	if r.PostFormValue(looseClaimField) != "" {
-		release = store.ReleaseLooseClaim
-	}
-	released, err := release(ctx, s.writeDB(), t.ID, time.Now().UTC())
+	released, err := s.releaseClaim(ctx, t.ID, r.PostFormValue(looseClaimField) != "")
 	if err != nil {
 		switch {
 		case errors.Is(err, store.ErrTaskNotFound):
@@ -1821,19 +1817,37 @@ func (s *Service) taskRelease(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	if s.cfg.Events != nil {
-		if _, err := s.eventLog(ctx).Record(ctx, core.Event{
-			Kind: core.EventTaskTransition, ProjectSlug: released.ProjectSlug, ItemID: released.ID,
-			Payload: map[string]any{"to": string(released.Status), "released": true, "by": "console"},
-		}); err != nil {
-			s.logger.Warn("console: record task release event", "error", err)
-		}
-	}
 	if wantsJSON(r) {
 		writeJSON(w, http.StatusOK, taskDetailJSON(released))
 		return
 	}
 	http.Redirect(w, r, releaseNext(next, released.ID), http.StatusSeeOther)
+}
+
+// releaseClaim is the release itself: the store's force-release of the task
+// id, which refuses one that is not in progress in its own transaction
+// (store.ErrTaskClaimConflict), and its event. loose says the owner was shown
+// a claim that had run out, or none: one that is live again by then stays with
+// its holder (store.ErrTaskClaimLive). The route and a paired phone's signed
+// decision (phone_apply.go) both end here.
+func (s *Service) releaseClaim(ctx context.Context, id string, loose bool) (core.Task, error) {
+	release := store.ForceReleaseTask
+	if loose {
+		release = store.ReleaseLooseClaim
+	}
+	released, err := release(ctx, s.writeDB(), id, time.Now().UTC())
+	if err != nil {
+		return core.Task{}, err
+	}
+	if s.cfg.Events != nil {
+		if _, err := s.eventLog(ctx).Record(ctx, core.Event{
+			Kind: core.EventTaskTransition, ProjectSlug: released.ProjectSlug, ItemID: released.ID,
+			Payload: decidedBy(ctx, map[string]any{"to": string(released.Status), "released": true, "by": "console"}),
+		}); err != nil {
+			s.logger.Warn("console: record task release event", "error", err)
+		}
+	}
+	return released, nil
 }
 
 // taskNothingToRelease answers a release of a task that is not in progress:
@@ -1998,14 +2012,11 @@ func (s *Service) taskGateClear(w http.ResponseWriter, r *http.Request) {
 	if t.IsGate() && s.refusedHeld(w, r, t, next) {
 		return
 	}
-	res, err := store.UpdateTaskDetailed(ctx, s.writeDB(), t.ID, store.TaskPatch{
-		ClearGate: &store.TaskGateClear{By: gateClearedByOwner, Note: note, Mark: mark},
-	}, "", time.Now().UTC())
+	res, err := s.clearGate(ctx, t.ID, note, mark)
 	if err != nil {
 		s.gateNotCleared(w, r, t, next, note, err)
 		return
 	}
-	s.recordTaskAction(ctx, res, map[string]any{"gate": "cleared"})
 	did := "Marked as handled"
 	if note != "" {
 		did = "Answered"
@@ -2015,6 +2026,21 @@ func (s *Service) taskGateClear(w http.ResponseWriter, r *http.Request) {
 		msg = did + ": the gate is done."
 	}
 	s.taskActionDone(w, r, res.Task, next, msg)
+}
+
+// clearGate is the clearing itself: the store's, which compares mark with the
+// gate it would clear inside its own transaction (store.ErrTaskGateChanged),
+// and its event. The route and a paired phone's signed decision
+// (phone_apply.go) both end here.
+func (s *Service) clearGate(ctx context.Context, id, note, mark string) (store.TaskUpdateResult, error) {
+	res, err := store.UpdateTaskDetailed(ctx, s.writeDB(), id, store.TaskPatch{
+		ClearGate: &store.TaskGateClear{By: gateClearedByOwner, Note: note, Mark: mark},
+	}, "", time.Now().UTC())
+	if err != nil {
+		return store.TaskUpdateResult{}, err
+	}
+	s.recordTaskAction(ctx, res, map[string]any{"gate": "cleared"})
+	return res, nil
 }
 
 // gateNotCleared answers a clearing the store refused: the gate asks
@@ -2288,6 +2314,7 @@ func (s *Service) recordTaskAction(ctx context.Context, res store.TaskUpdateResu
 	for k, v := range extra {
 		payload[k] = v
 	}
+	payload = decidedBy(ctx, payload)
 	if _, err := s.eventLog(ctx).Record(ctx, core.Event{
 		Kind: core.EventTaskTransition, ProjectSlug: res.Task.ProjectSlug, ItemID: res.Task.ID, Payload: payload,
 	}); err != nil {

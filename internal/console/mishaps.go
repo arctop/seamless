@@ -841,6 +841,36 @@ func (s *Service) mishapsReviewOf(ctx context.Context, r *http.Request) (*mishap
 	return rv, nil
 }
 
+// markMishapsReviewed is the mark itself: the stamp moved to through (never
+// back: the store keeps a later one), how many reports the mark covered and
+// how many are still after it, and whether the stamp moved; a mark that moved
+// it records mishaps.reviewed. The route and a paired phone's signed decision
+// (phone_apply.go) both end here.
+func (s *Service) markMishapsReviewed(ctx context.Context, through time.Time) (stamp time.Time, covered, after int, moved bool, err error) {
+	db := s.db(ctx)
+	before, prev, _, err := s.unreviewedMishaps(ctx, db)
+	if err != nil {
+		return time.Time{}, 0, 0, false, err
+	}
+	if stamp, err = store.MarkMishapsReviewed(ctx, s.writeDB(), through); err != nil {
+		return time.Time{}, 0, 0, false, err
+	}
+	if after, err = store.CountMishapsAfter(ctx, db, stamp); err != nil {
+		return time.Time{}, 0, 0, false, err
+	}
+	covered = max(before-after, 0)
+	moved = !stamp.Equal(prev)
+	if moved && s.cfg.Events != nil {
+		if _, err := s.eventLog(ctx).Record(ctx, core.Event{
+			Kind:    store.EventMishapsReviewed,
+			Payload: decidedBy(ctx, map[string]any{"through": core.FormatTime(stamp), "reports": covered, "by": "console"}),
+		}); err != nil {
+			s.logger.Warn("console: record mishaps reviewed", "error", err)
+		}
+	}
+	return stamp, covered, after, moved, nil
+}
+
 // mishapsReviewed is POST /console/mishaps/reviewed: the owner marks the
 // reports reviewed through the newest one the page showed (through, its time
 // as the page sent it; now when absent, and never later than now), and
@@ -864,31 +894,10 @@ func (s *Service) mishapsReviewed(w http.ResponseWriter, r *http.Request) {
 			through = t
 		}
 	}
-	db := s.db(ctx)
-	before, prev, _, err := s.unreviewedMishaps(ctx, db)
+	stamp, covered, after, moved, err := s.markMishapsReviewed(ctx, through)
 	if err != nil {
 		s.serverError(w, r, err)
 		return
-	}
-	stamp, err := store.MarkMishapsReviewed(ctx, s.writeDB(), through)
-	if err != nil {
-		s.serverError(w, r, err)
-		return
-	}
-	after, err := store.CountMishapsAfter(ctx, db, stamp)
-	if err != nil {
-		s.serverError(w, r, err)
-		return
-	}
-	covered := max(before-after, 0)
-	moved := !stamp.Equal(prev)
-	if moved && s.cfg.Events != nil {
-		if _, err := s.eventLog(ctx).Record(ctx, core.Event{
-			Kind:    store.EventMishapsReviewed,
-			Payload: map[string]any{"through": core.FormatTime(stamp), "reports": covered, "by": "console"},
-		}); err != nil {
-			s.logger.Warn("console: record mishaps reviewed", "error", err)
-		}
 	}
 	if wantsJSON(r) {
 		writeJSON(w, http.StatusOK, map[string]any{"reviewedAt": stamp, "reviewed": covered, "new": after})

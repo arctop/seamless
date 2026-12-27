@@ -343,9 +343,7 @@ type approveAnswer struct {
 // proof (and the passkey that signed, for a passkey's), records task.approved
 // for each task, and answers.
 func (s *Service) approveBatch(w http.ResponseWriter, r *http.Request, b approvalBatch, proof, credential string) {
-	ctx := store.AsOwnerConsole(r.Context())
-	approved, err := store.ApproveTasks(ctx, s.writeDB(), b.IDs, store.TaskApprovalDecision{Hashes: b.Hashes,
-		By: store.TaskApprovedByOwner}, time.Now().UTC())
+	approved, batch, err := s.approveTasks(r.Context(), b, proof, credential)
 	if errors.Is(err, store.ErrTaskApproval) || errors.Is(err, store.ErrTaskNotFound) {
 		fresh, ferr := store.PreviewTaskApprovals(r.Context(), s.db(r.Context()), b.IDs)
 		if ferr != nil {
@@ -358,17 +356,10 @@ func (s *Service) approveBatch(w http.ResponseWriter, r *http.Request, b approva
 		s.serverError(w, r, err)
 		return
 	}
-	batch, err := core.NewID()
-	if err != nil {
-		s.serverError(w, r, err)
-		return
-	}
 	out := approveAnswer{Approved: make([]approvedTask, 0, len(approved)), Batch: batch, BatchHash: b.BatchHash,
 		Proof: proof, Next: b.Next}
 	for _, t := range approved {
-		hash := t.Approval.ApprovedHash()
-		out.Approved = append(out.Approved, approvedTask{ID: t.ID, Project: t.ProjectSlug, Hash: hash})
-		s.recordTaskApproved(r.Context(), t, hash, batch, b.BatchHash, proof, credential)
+		out.Approved = append(out.Approved, approvedTask{ID: t.ID, Project: t.ProjectSlug, Hash: t.Approval.ApprovedHash()})
 	}
 	out.Message = "Approved " + plural(len(approved), "proposed step", "proposed steps") + ": ready once nothing else holds them."
 	if wantsJSON(r) {
@@ -376,6 +367,27 @@ func (s *Service) approveBatch(w http.ResponseWriter, r *http.Request, b approva
 		return
 	}
 	http.Redirect(w, r, withQueryParam(b.Next, "notice", out.Message), http.StatusSeeOther)
+}
+
+// approveTasks is the approval itself: the store's, on the console's owner
+// path, which judges every task's content hash again inside its transaction
+// and approves all of the batch or none (store.ErrTaskApproval), and
+// task.approved for each task under one batch id, which it answers. The
+// routes and a paired phone's signed decision (phone_apply.go) both end here.
+func (s *Service) approveTasks(ctx context.Context, b approvalBatch, proof, credential string) ([]core.Task, string, error) {
+	approved, err := store.ApproveTasks(store.AsOwnerConsole(ctx), s.writeDB(), b.IDs, store.TaskApprovalDecision{Hashes: b.Hashes,
+		By: store.TaskApprovedByOwner}, time.Now().UTC())
+	if err != nil {
+		return nil, "", err
+	}
+	batch, err := core.NewID()
+	if err != nil {
+		return nil, "", err
+	}
+	for _, t := range approved {
+		s.recordTaskApproved(ctx, t, t.Approval.ApprovedHash(), batch, b.BatchHash, proof, credential)
+	}
+	return approved, batch, nil
 }
 
 // recordTaskApproved records task.approved for one approved task: its id,
@@ -390,7 +402,7 @@ func (s *Service) recordTaskApproved(ctx context.Context, t core.Task, hash, bat
 		payload["credential"] = credential
 	}
 	if _, err := log.Record(ctx, core.Event{Kind: core.EventTaskApproved, ItemID: t.ID, ProjectSlug: t.ProjectSlug,
-		Payload: payload}); err != nil {
+		Payload: decidedBy(ctx, payload)}); err != nil {
 		s.logger.Warn("console: record task approval", "task", t.ID, "error", err)
 	}
 }

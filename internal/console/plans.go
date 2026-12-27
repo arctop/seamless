@@ -1671,42 +1671,10 @@ func (s *Service) planApprove(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "files layer unavailable", http.StatusServiceUnavailable)
 		return
 	}
-	// Read the note and retag it under the file's lock. The capture hook rewrites
-	// this same file on every plan-file save, and the retag renders the whole file
-	// from what the read returned -- unserialized, an approval racing a save
-	// dropped one of the two writes silently (the index upsert is by id, so
-	// nothing complained). The status check is the read that decides the write, so
-	// it belongs inside; an already-approved plan reports ErrNoChange, which is
-	// also what keeps the event below from firing on a second approval.
-	approved := false
-	note, err := s.cfg.Files.MutateNote(ctx, planNote.FilePath, func(_ context.Context, note core.Note) (core.Note, error) {
-		if plans.StatusFromTags(note.Tags) == plans.StatusApproved {
-			return note, files.ErrNoChange
-		}
-		note.Tags = plans.SetStatusTag(note.Tags, plans.StatusApproved)
-		note.Description = plans.NoteDescription(plans.Basename(note.Slug), plans.NoteIteration(note), plans.StatusApproved)
-		note.Updated = time.Now().UTC()
-		approved = true
-		return note, nil
-	})
+	approved, task, created, err := s.approvePlanNote(ctx, planNote, slug)
 	if err != nil {
 		s.serverError(w, r, err)
 		return
-	}
-	if approved {
-		s.recordPlanAction(ctx, core.EventPlanApproved, note.Project, note.ID, map[string]any{
-			"basename": plans.Basename(note.Slug), "plan_slug": slug, "by": "console",
-		})
-	}
-	task, created, err := plans.EnsureTask(ctx, s.writeDB(), note, slug, "console")
-	if err != nil {
-		s.serverError(w, r, err)
-		return
-	}
-	if created {
-		s.recordPlanAction(ctx, core.EventTaskTransition, note.Project, task.ID, map[string]any{
-			"to": string(core.TaskOpen), "created": true, "plan_slug": slug, "by": "console",
-		})
 	}
 	if wantsJSON(r) {
 		out := map[string]any{"slug": slug, "status": plans.StatusApproved, "taskCreated": created}
@@ -1728,6 +1696,50 @@ func (s *Service) planApprove(w http.ResponseWriter, r *http.Request) {
 		fallback = planHref(project, slug)
 	}
 	http.Redirect(w, r, ownerNext(r.PostFormValue("next"), fallback, "notice", msg), http.StatusSeeOther)
+}
+
+// approvePlanNote is the approval itself, of the capture planNote of the
+// plan slug: the retag, its event, and the tracking task. It says whether
+// this call approved the plan (false for one approved already, which writes
+// nothing and records nothing), and the task with whether it was created.
+// The route and a paired phone's signed decision (phone_apply.go) both end
+// here; the files layer must be there.
+func (s *Service) approvePlanNote(ctx context.Context, planNote core.Note, slug string) (approved bool, task core.Task, created bool, err error) {
+	// Read the note and retag it under the file's lock. The capture hook rewrites
+	// this same file on every plan-file save, and the retag renders the whole file
+	// from what the read returned -- unserialized, an approval racing a save
+	// dropped one of the two writes silently (the index upsert is by id, so
+	// nothing complained). The status check is the read that decides the write, so
+	// it belongs inside; an already-approved plan reports ErrNoChange, which is
+	// also what keeps the event below from firing on a second approval.
+	note, err := s.cfg.Files.MutateNote(ctx, planNote.FilePath, func(_ context.Context, note core.Note) (core.Note, error) {
+		if plans.StatusFromTags(note.Tags) == plans.StatusApproved {
+			return note, files.ErrNoChange
+		}
+		note.Tags = plans.SetStatusTag(note.Tags, plans.StatusApproved)
+		note.Description = plans.NoteDescription(plans.Basename(note.Slug), plans.NoteIteration(note), plans.StatusApproved)
+		note.Updated = time.Now().UTC()
+		approved = true
+		return note, nil
+	})
+	if err != nil {
+		return false, core.Task{}, false, err
+	}
+	if approved {
+		s.recordPlanAction(ctx, core.EventPlanApproved, note.Project, note.ID, map[string]any{
+			"basename": plans.Basename(note.Slug), "plan_slug": slug, "by": "console",
+		})
+	}
+	task, created, err = plans.EnsureTask(ctx, s.writeDB(), note, slug, "console")
+	if err != nil {
+		return approved, core.Task{}, false, err
+	}
+	if created {
+		s.recordPlanAction(ctx, core.EventTaskTransition, note.Project, task.ID, map[string]any{
+			"to": string(core.TaskOpen), "created": true, "plan_slug": slug, "by": "console",
+		})
+	}
+	return approved, task, created, nil
 }
 
 // errPlanAnswered marks a lookup that already wrote its answer.
@@ -1969,7 +1981,7 @@ func (s *Service) recordPlanAction(ctx context.Context, kind core.EventKind, pro
 		return
 	}
 	if _, err := s.eventLog(ctx).Record(ctx, core.Event{
-		Kind: kind, ProjectSlug: project, ItemID: itemID, Payload: payload,
+		Kind: kind, ProjectSlug: project, ItemID: itemID, Payload: decidedBy(ctx, payload),
 	}); err != nil {
 		s.logger.Warn("console: record plan action", "kind", kind, "error", err)
 	}

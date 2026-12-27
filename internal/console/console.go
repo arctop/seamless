@@ -231,6 +231,9 @@ type Config struct {
 type Service struct {
 	cfg    Config
 	logger *slog.Logger
+	// phoneTickets issues and checks the tickets of the decisions paired
+	// phones sign (phone_decide.go). Its secret is this process's.
+	phoneTickets *approval.PhoneTickets
 	// phonePause counts the bad signatures of paired phones, their decisions
 	// (phone_decide.go) and their unlocks (phone_reach.go) together.
 	phonePause *approval.PhonePause
@@ -309,10 +312,14 @@ func New(cfg Config) (*Service, error) {
 		host = strings.TrimSpace(name)
 		hostName = normHost(name)
 	}
+	phoneTickets, err := approval.NewPhoneTickets(nil)
+	if err != nil {
+		return nil, fmt.Errorf("console.New: %w", err)
+	}
 	return &Service{
 		phonePause: approval.NewPhonePause(nil),
 		cfg:        cfg, logger: logger, pages: pages, fragments: fragments,
-		host: host, hostName: hostName, baseLevel: baseLevel, signinPages: signinPages,
+		host: host, hostName: hostName, baseLevel: baseLevel, signinPages: signinPages, phoneTickets: phoneTickets,
 	}, nil
 }
 

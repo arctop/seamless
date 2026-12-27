@@ -341,7 +341,7 @@ func (s *Service) lkRecord(ctx context.Context, l core.RepoLock, action, session
 	}
 	if _, err := s.eventLog(ctx).Record(ctx, core.Event{
 		Kind: core.EventRepoLockChanged, SessionID: session, ItemID: l.ID,
-		Payload: map[string]any{"action": action, "name": l.Name, "by": "console"},
+		Payload: decidedBy(ctx, map[string]any{"action": action, "name": l.Name, "by": "console"}),
 	}); err != nil {
 		s.logger.Warn("console: record lock decision", "action", action, "error", err)
 	}
