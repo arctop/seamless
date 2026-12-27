@@ -170,6 +170,10 @@ type homeFact struct {
 	// does not cover.
 	Live bool
 	Mono bool
+	// Ends marks At as an end still to come, drawn as the time left.
+	Ends bool
+	// Reported marks what an agent said of itself (homePane.Reported).
+	Reported bool
 }
 
 // homeWords is text an agent wrote, shown as the agent's: plain text, which
@@ -234,7 +238,12 @@ type homePane struct {
 	PlanHref         string
 	// Question is what the agent asks the owner, in the agent's words.
 	Question *homeWords
+	// Warnings are what the owner should weigh first, one sentence each.
+	Warnings []string
 	Facts    []homeFact
+	// Reported are the facts of an access request that are the agent's own
+	// word (approval.SelfReportedNote): the daemon cannot check them.
+	Reported []homeFact
 	Words    []homeWords
 	Lists    []homeList
 	// Screen is the item's own page, Linked whether this level offers it.
@@ -603,7 +612,7 @@ func homeNextOf(rows []homeRow, id string) string {
 // nothing the hash covers is left unsaid; the digests, and the facts the
 // pane draws apart, are in homeFactsApart.
 var homeFactLabels = map[string][][2]string{
-	needs.Access: {{"request", "Asks for"}, {"from_project", "From project"}, {"access", "Access"}, {"lease", "For"},
+	needs.Access: {{"request", "Asks for"}, {"from_project", "From project"}, {"access", "Access asked for"}, {"lease", "For"},
 		{"repo", "Repository"}, {"model", "Model"}, {"expires", "Request ends"}},
 	needs.Held: {{"op", "Operation"}, {"tool", "Written with"}, {"item_kind", "Lands on a"}, {"name", "Name"},
 		{"memory_kind", "Memory kind"}, {"reasons", "Held because"}, {"proposal", "A restricted account's proposal"}},
@@ -636,10 +645,41 @@ var homeFactsApart = map[string]bool{
 }
 
 // homeAccessLabels names the daemon's own account of an access request
-// (needAccessFacts), which the pane draws live.
-var homeAccessLabels = [][2]string{{"isolation", "The project is"}, {"cwd", "Working directory"}, {"from", "Asked from"},
-	{"read_write", "Would allow"}, {"locked", "Locked"}, {"access_choices", "Access offered"}, {"warnings", "Warnings"},
+// (needAccessFacts), which the pane draws live. Its warnings are drawn ahead
+// of every fact (homePane.Warnings).
+var homeAccessLabels = [][2]string{{"access", "Approving opens"}, {"access_choices", "Access offered"}, {"read_write", "Read and write lets it"},
+	{"isolation", "The project is"}, {"locked", "Locked"}, {"from", "Asked from"}, {"cwd", "Working directory"},
 	{"carry_home", "Carries from"}, {"carry_holds", "Holds content of"}, {"carry_write_to", "May write to"}}
+
+// homeAccessReported is the facts of a request that are the agent's own word.
+var homeAccessReported = map[string]bool{"repo": true, "model": true, "cwd": true}
+
+// homeAccessAsks says what an access request asks for, by the kind its item
+// names (needs/reader.go: a lock's request, a grant or a move).
+var homeAccessAsks = map[string]string{
+	"lock":                "the lock opened for this agent and the programs it started",
+	store.AccessKindGrant: "a grant into the project",
+	store.AccessKindMove:  "to move its conversation into the project, for good",
+}
+
+// homeAccessWords is one value of an access request in the words its own page
+// uses (access_one.html). A value it does not know is shown as it is.
+func homeAccessWords(name, value string) string {
+	switch name {
+	case "request":
+		return cmp.Or(homeAccessAsks[value], value)
+	case "access", "access_choices":
+		switch value {
+		case accessReadWrite, store.GrantAccessWrite:
+			return "read and write"
+		case store.GrantAccessRead, "read-only":
+			return "read-only"
+		}
+	case "lease":
+		return leaseWords(value)
+	}
+	return value
+}
 
 // homePaneOf builds the pane of the open item.
 func homePaneOf(q homeRead) *homePane {
@@ -668,18 +708,27 @@ func homePaneOf(q homeRead) *homePane {
 	}
 	// The evidence by its labels, in the kind's order, then whatever has no
 	// label under its own name.
-	labels := homeFactLabels[it.Kind]
-	if it.Kind == needs.Access {
-		labels = slices.Concat(labels, homeAccessLabels)
-	}
 	named := map[string]bool{}
-	for _, l := range labels {
-		named[l[0]] = true
-		for _, f := range every {
-			if f.Name == l[0] {
-				p.addFact(l[1], f)
+	draw := func(labels [][2]string, facts []needs.Fact) {
+		for _, l := range labels {
+			named[l[0]] = true
+			for _, f := range facts {
+				if f.Name == l[0] {
+					p.addFact(l[1], f)
+				}
 			}
 		}
+	}
+	if it.Kind == needs.Access {
+		// Two reads name an access: what was asked, and what the daemon says
+		// approving opens. Each is drawn under its own label.
+		named["warnings"] = true
+		draw(homeFactLabels[it.Kind], homeAccessSaid(it.Evidence))
+		draw(homeAccessLabels, homeAccessSaid(it.Detail))
+		p.Warnings = homeWarnings(it.Detail)
+		p.Facts, p.Reported = homeReported(p.Facts)
+	} else {
+		draw(homeFactLabels[it.Kind], every)
 	}
 	for _, f := range every {
 		if !named[f.Name] && !homeFactsApart[f.Name] {
@@ -718,7 +767,61 @@ func (p *homePane) addFact(label string, f needs.Fact) {
 	if f.Value == "" && f.At == nil {
 		return
 	}
-	p.Facts = append(p.Facts, homeFact{Label: label, Value: f.Value, At: f.At, Live: f.Live})
+	value := f.Value
+	if f.Name == "duration" {
+		value = leaseWords(value)
+	}
+	p.Facts = append(p.Facts, homeFact{Label: label, Value: value, At: f.At, Live: f.Live, Ends: f.Name == "expires",
+		Reported: homeAccessReported[f.Name] && p.Row.Kind == needs.Access})
+}
+
+// homeAccessSaid is an access request's facts with their values in words.
+func homeAccessSaid(facts []needs.Fact) []needs.Fact {
+	out := slices.Clone(facts)
+	for i, f := range out {
+		if f.Value != "" {
+			out[i].Value = homeAccessWords(f.Name, f.Value)
+		}
+		if f.Name == "access_choices" {
+			out[i].Values = slices.Clone(f.Values)
+			for j, v := range f.Values {
+				out[i].Values[j] = homeAccessWords(f.Name, v)
+			}
+		}
+	}
+	return out
+}
+
+// homeWarnings is a request's warnings as its page says them: the text, a
+// sentence each, without the code a client reads.
+func homeWarnings(detail []needs.Fact) []string {
+	var out []string
+	for _, f := range detail {
+		if f.Name != "warnings" {
+			continue
+		}
+		for _, v := range f.Values {
+			_, text, ok := strings.Cut(v, ": ")
+			if !ok {
+				text = v
+			}
+			out = append(out, axSentence(text))
+		}
+	}
+	return out
+}
+
+// homeReported parts what the daemon knows of a request from what the agent
+// said of itself.
+func homeReported(facts []homeFact) (known, reported []homeFact) {
+	for _, f := range facts {
+		if f.Reported {
+			reported = append(reported, f)
+		} else {
+			known = append(known, f)
+		}
+	}
+	return known, reported
 }
 
 // homeAsker says who asks, and links the asking session when one is named.

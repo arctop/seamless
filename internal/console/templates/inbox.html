@@ -156,6 +156,10 @@
 
 {{define "home-pieces"}}{{range .}}{{if .At}}{{timeAs .At .Text}}{{else if .Href}}<a{{if .Mono}} class="mono"{{end}} href="{{.Href}}">{{.Text}}</a>{{else}}{{.Text}}{{end}}{{end}}{{end}}
 
+{{/* home-fact is one fact: its label, its value, and a time as the time
+     left where it is an end to come. */}}
+{{define "home-fact"}}<div{{if .Live}} data-live-fact{{end}}><dt>{{.Label}}</dt><dd>{{if .Value}}{{if .Href}}<a href="{{.Href}}"{{if .Peek}} data-peek{{end}}>{{.Value}}</a>{{else}}{{.Value}}{{end}}{{end}}{{if and .Value .At}} {{end}}{{with .At}}{{if $.Ends}}{{timeLeft .}}{{else}}{{timeAs . (agoPhrase .)}}{{end}}{{end}}{{if .Live}} <span class="home-live" title="Read when this was drawn: it may move without the item changing">now</span>{{end}}</dd></div>{{end}}
+
 {{/* home-reader is the open item: who asks and since when, the question in
      the asker's words, the evidence, and under it the decision. It also
      renders alone as the ?reader=1 fragment. Everything an agent wrote is
@@ -208,12 +212,14 @@
   </blockquote>
   {{end}}
 
-  {{if .Facts}}
-  <dl class="home-facts">
-    {{range .Facts}}
-    <div{{if .Live}} data-live-fact{{end}}><dt>{{.Label}}</dt><dd>{{if .Value}}{{if .Href}}<a href="{{.Href}}"{{if .Peek}} data-peek{{end}}>{{.Value}}</a>{{else}}{{.Value}}{{end}}{{end}}{{if and .Value .At}} {{end}}{{with .At}}{{timeAs . (agoPhrase .)}}{{end}}{{if .Live}} <span class="home-live" title="Read when this was drawn: it may move without the item changing">now</span>{{end}}</dd></div>
-    {{end}}
-  </dl>
+  {{range .Warnings}}{{template "kit-notice" (kitNotice "attention" .)}}{{end}}
+
+  {{if .Facts}}<dl class="home-facts">{{range .Facts}}{{template "home-fact" .}}{{end}}</dl>{{end}}
+  {{if .Reported}}
+  <section class="home-list" data-facts="reported">
+    <h3>The agent reported{{hintFor "what the agent reported" "The working directory, repository and model are what the agent reported. The daemon cannot check them."}}</h3>
+    <dl class="home-facts">{{range .Reported}}{{template "home-fact" .}}{{end}}</dl>
+  </section>
   {{end}}
 
   {{range .Lists}}

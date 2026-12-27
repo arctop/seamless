@@ -574,3 +574,58 @@ func TestNcAccess_EachRequestIsItsOwnRow(t *testing.T) {
 		}
 	}
 }
+
+// An access request on Home reads as it does on its own page: its warnings
+// first and without their codes, an end still to come as the time left, a
+// length and an access in words, and what the agent said of itself apart from
+// what the daemon knows.
+func TestNcAccess_ReadsAsItsOwnPageDoes(t *testing.T) {
+	lc := newLockedConsole(t)
+	now := time.Now().UTC()
+	a, err := store.CreateAccessApproval(context.Background(), lc.db, store.AccessRequest{Project: lockedSlug, Kind: store.AccessKindRequest,
+		Lease: time.Hour, TTL: 15 * time.Minute, PeerUID: 501, PeerPID: 4242, ProcessKey: "nc-words", Program: "/usr/local/bin/claude",
+		CWD: "/work/elsewhere", Repo: "example/app", Model: "example-model", Reason: "To reconcile the ledger."}, now)
+	require.NoError(t, err)
+	one := homeItemHref(needs.ItemID(needs.Access, a.ID))
+
+	page := lc.do(lc.browser(http.MethodGet, one, "", nil)).Body.String()
+	at := strings.Index(page, `data-home-item="`+needs.ItemID(needs.Access, a.ID))
+	require.GreaterOrEqual(t, at, 0, "the item is open")
+	pane := page[at:]
+	pane = pane[:strings.Index(pane, "</article>")]
+
+	require.Contains(t, pane, "min left", "a request ends in the future: the time left, never \"now\"")
+	require.Contains(t, pane, "the lock opened for this agent and the programs it started")
+	require.Contains(t, pane, "<dt>For</dt><dd>1h</dd>")
+	require.NotContains(t, pane, "1h0m0s")
+	require.NotRegexp(t, `\b[a-z]+_[a-z_]+: `, pane, "no warning shows its code")
+	require.Contains(t, pane, `class="kit-notice is-attention"`)
+	require.Less(t, strings.Index(pane, "kit-notice"), strings.Index(pane, "home-facts"), "what to weigh comes before the facts")
+	require.LessOrEqual(t, strings.Count(pane, "<dt>Access asked for</dt>")+strings.Count(pane, "<dt>Access</dt>"), 1)
+
+	said := strings.Index(pane, `data-facts="reported"`)
+	require.GreaterOrEqual(t, said, 0)
+	for _, v := range []string{"/work/elsewhere", "example/app", "example-model"} {
+		require.Greater(t, strings.Index(pane, v), said, "%s is the agent's own report", v)
+	}
+	require.Contains(t, pane[said:], "The daemon cannot check them.")
+}
+
+// A grant's two accesses, asked for and opened, are two facts under two names.
+func TestNcAccess_AGrantNamesBothItsAccesses(t *testing.T) {
+	it := needs.Item{Kind: needs.Access, ID: "access:01GRANT", Thing: "01GRANT",
+		Evidence: []needs.Fact{{Name: "request", Value: "grant"}, {Name: "access", Value: store.GrantAccessWrite}},
+		Detail: []needs.Fact{{Name: "access", Value: "read-only", Live: true},
+			{Name: "access_choices", Values: []string{"read-only", "read-write"}, Live: true},
+			{Name: "warnings", Values: []string{"copy_into: it may copy into example-ops"}, Live: true}}}
+	p := homePaneOf(homeRead{one: it})
+	require.Equal(t, []string{"It may copy into example-ops."}, p.Warnings)
+	got := map[string]string{}
+	for _, f := range p.Facts {
+		require.NotContains(t, got, f.Label, "one row a label")
+		got[f.Label] = f.Value
+	}
+	require.Equal(t, map[string]string{"Asks for": "a grant into the project", "Access asked for": "read and write",
+		"Approving opens": "read-only"}, got)
+	require.Equal(t, []homeList{{Label: "Access offered", Items: []string{"read-only", "read and write"}, Live: true}}, p.Lists)
+}

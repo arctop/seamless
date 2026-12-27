@@ -125,7 +125,8 @@ label.first-run-feature { cursor: pointer; }
 .home-facts > div { display: contents; }
 .home-facts dt { align-self: baseline; }
 .home-facts dd { margin: 0; color: var(--ink-2); font-size: var(--text-sm); overflow-wrap: anywhere; }
-.home-list, .home-words { margin: 0 0 16px; }
+.home-list, .home-words, .home-sheet > .kit-notice { margin: 0 0 16px; }
+.home-list .home-facts { margin: 0; }
 .home-list h3, .home-words h3 { margin: 0 0 6px; }
 .home-list ul { margin: 0; padding-left: 18px; color: var(--ink-2); font-size: var(--text-sm); overflow-wrap: anywhere; }
 .home-words p { margin: 0; padding: 10px 12px; border-radius: var(--radius-sm); color: var(--ink-2); background: var(--surface-2); font-size: var(--text-sm); overflow-wrap: anywhere; }
