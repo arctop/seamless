@@ -262,7 +262,9 @@ makes no prompt and no tool call, so the wait is how a message reaches it:
 
 Neither takes the message: the agent's next tool call shows it. A `seam`
 command never takes a message; the daemon counts the waiting ones in its answer
-instead, which is what the waits read.
+instead, which is what the waits read. It counts them for the session's own
+agent alone, so a wait that names another agent's session ends at once and says
+why.
 
 ## Conversations across a fence {#conversations-across-a-fence}
 

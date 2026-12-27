@@ -144,3 +144,37 @@ func TestBoardWait_OffAndTimeout(t *testing.T) {
 	require.Equal(t, "124", r[0], r[2])
 	require.True(t, strings.HasPrefix(r[1], "seam board wait: timeout; "), r[1])
 }
+
+// A session the daemon does not know for the caller's own: it says that it
+// leaves the count out, and the wait ends at once with the reason instead of
+// polling for a count that never comes. A daemon that does not say so, an
+// older one, is waited on as before.
+func TestBoardWait_WithheldEndsAtOnce(t *testing.T) {
+	twFastPolls(t)
+	for name, tc := range map[string]struct {
+		meta   map[string]any
+		code   int
+		stderr string
+	}{
+		"withheld": {map[string]any{seamCLIMetaKey: true, noticesWithheldMetaKey: true}, 1,
+			"seam board wait would never wake for what waits for session cc/other"},
+		"an older daemon": {map[string]any{seamCLIMetaKey: true}, 124, "timed out"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			fx := newDaemonFixture(t, map[string]toolFunc{"board_read": func(map[string]any) toolReply {
+				return toolReply{text: `{"messages":[]}`, meta: tc.meta}
+			}}, nil, "")
+			stdout, stderr, code := fx.run(t, "board", "wait", "--session", "cc/other", "--interval", "1ms", "--timeout", "200ms")
+			require.Equal(t, tc.code, code, stderr)
+			require.Contains(t, stderr, tc.stderr)
+			if tc.code == 1 {
+				require.Empty(t, stdout)
+				require.Equal(t, 1, fx.callCount(), "one ask is enough")
+				require.Contains(t, stderr, "session_start")
+				require.Contains(t, stderr, "board_read")
+			} else {
+				require.Greater(t, fx.callCount(), 1)
+			}
+		})
+	}
+}

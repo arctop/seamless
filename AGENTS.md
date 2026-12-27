@@ -323,10 +323,12 @@ the pointer is where to look, not a substitute for reading it.
 - What waits for a session (claim notices, board messages, the once-only
   lease, grant and move notices) is handed only to a call of that session's
   own (`ownCall`, `own_session.go`): one this connection bound with
-  `session_start`, the session of the agent's own process, or one with the
+  `session_start` or another connection of the same agent process did
+  (`agentBound`), the session of the agent's own process, or one with the
   conversation's identity, in every project. `addNotices` is the one place a
   layer adds to a result and asks it, and `markPendingNotices` asks the same
-  for the `seam` CLI's counts; never read `attribution` to decide who is
+  for the `seam` CLI's counts, and marks a result that leaves them out
+  (`NoticesWithheldMetaKey`), since an absent count reads as zero; never read `attribution` to decide who is
   handed something. A call that names no session is never handed what waits
   for the session it was inferred into, and a family-shaped account's is
   inferred only into its own process tree's session (`inferable`), in open

@@ -15286,7 +15286,9 @@ makes no prompt and no tool call, so the wait is how a message reaches it:
 
 Neither takes the message: the agent's next tool call shows it. A `seam`
 command never takes a message; the daemon counts the waiting ones in its answer
-instead, which is what the waits read.
+instead, which is what the waits read. It counts them for the session's own
+agent alone, so a wait that names another agent's session ends at once and says
+why.
 
 ## Conversations across a fence {#conversations-across-a-fence}
 
@@ -20042,7 +20044,15 @@ words, and never for a wait bound to no session - and the wait takes none of
 them: it wakes, says on stderr that a notice waits, and the agent's next
 Seamless tool call carries it. A wait run from a shell no hook binds to the
 agent's session (a client without hooks, or a session the agent started with
-`session_start`) passes `--session`, or no notice can wake it. A holder that
+`session_start`) passes `--session`, or no notice can wake it. What waits for a
+session is counted only for that session's own agent: the one whose
+conversation or process it is, or one that is bound to it with `session_start`
+at the time, whose shell may name it too. For any other session the daemon
+answers that it withholds the count, and the wait says so instead of running
+out its time: with `notice` named in `--until` it ends at once, exit 1, with
+the reason and what to do; with the default states it says it once on stderr
+and waits for the task's own. A state already true still wakes either one, and
+a daemon older than that answer says nothing, so the wait runs on. A holder that
 gated its own step waits with `--until gate-cleared,notice --session <its
 session>`, which is what `tasks_update` suggests when it opens the gate (its
 `next`). The first read is the baseline: a state already true then returns at
@@ -20405,7 +20415,9 @@ every `--interval` (default `30s`, at least `2s`), which marks nothing read; the
 daemon answers each ask with how many messages wait (a count in the result's
 `_meta`), and the wait takes none of them, so the agent's next Seamless tool
 call or prompt shows them. As with `seam task wait`, a wait run from a shell no
-hook binds to the agent's session passes `--session`. It prints one line:
+hook binds to the agent's session passes `--session`, and a session that is not
+the agent's own is not counted for it: the wait then ends at once, exit 1, with
+the reason and what to do. It prints one line:
 `seam board wait: <n> messages waiting; <seconds>s`. Exit 0 when a message
 waits, 124 when `--timeout` (default `4h`) ends the wait (the line says
 `timeout`), 1 on a refusal or an error, the board switched off on the server
@@ -33607,12 +33619,17 @@ Claim notices, board messages and the once-only lease, grant and move notices
 ride on a tool result, and taking one is what marks it delivered. A result
 carries them only when the session the call identified is the caller's own
 (`ownCall`, `internal/mcp/own_session.go`): one this connection bound with
-`session_start`, the session of the agent's own process, or one with the
-conversation's identity. A call that names a peer's session still acts as it
+`session_start`, or another connection of the same agent process did
+(`agentBound`: a `seam` command from the agent's shell is a connection of its
+own); the session of the agent's own process; or one with the conversation's
+identity. A call that names a peer's session still acts as it
 where that is allowed, and is answered with its own result and nothing that
 waited; so is a call that names no session at all, which is never handed what
 waits for a session it was only inferred into. `addNotices` is the one place
-that asks, and the `seam` CLI's counts ask the same. A caller nothing
+that asks, and the `seam` CLI's counts ask the same: a result that leaves them
+out for this reason says so in its `_meta` (`seamless/notices_withheld`, there
+only when true), so that a wait ends with the reason instead of polling for a
+count that never comes. A caller nothing
 identifies, a client that names no agent process outside a family-shaped
 account, cannot be told from the session it names and is answered as before.
 

@@ -66,7 +66,10 @@ wake that wait, and asked for alone they are refused.
 The wait never takes a notice: your next Seamless tool call, as that session,
 shows it. Run the wait in your shell's background mode, so you are woken when
 it exits. Where hooks bind your shell's seam calls to your session the wait
-acts as it; elsewhere pass --session, or no notice can wake the wait.
+acts as it; elsewhere pass --session, or no notice can wake the wait. The
+server tells what waits for a session only to its own agent: for another
+agent's, a wait that names notice in --until ends at once with exit 1, and any
+other says so once and waits for the task's own states.
 
 The first read is the baseline: a state already true then returns at once.
 --start-within wakes not-started when the task is still open and no claim was
@@ -140,6 +143,7 @@ const (
 
 type taskWaitOpts struct {
 	until       *[]string
+	untilNamed  *bool // --until was given, not its default
 	timeout     *time.Duration
 	startWithin *time.Duration
 	interval    *time.Duration
@@ -149,12 +153,12 @@ type taskWaitOpts struct {
 
 func bindTaskWait(fs *flag.FlagSet) *taskWaitOpts {
 	o := &taskWaitOpts{
-		until: new([]string), timeout: new(time.Duration),
+		until: new([]string), untilNamed: new(bool), timeout: new(time.Duration),
 		startWithin: new(time.Duration), interval: new(time.Duration),
 	}
 	*o.until = slices.Clone(twDefaultUntil)
 	*o.timeout, *o.startWithin, *o.interval = twDefaultTimeout, twDefaultStartWithin, twDefaultInterval
-	fs.Var(&twUntilValue{val: o.until}, "until",
+	fs.Var(&twUntilValue{val: o.until, named: o.untilNamed}, "until",
 		"wake on any of these comma-separated `STATES`: "+strings.Join(twStates, ", "))
 	fs.Var(&twDurationValue{val: o.timeout, want: "a positive duration, such as 30m or 4h"}, "timeout",
 		"give up after `DURATION`, exiting 124")
@@ -169,7 +173,11 @@ func bindTaskWait(fs *flag.FlagSet) *taskWaitOpts {
 
 // twUntilValue is --until: a comma list of known states. An unknown one is
 // refused at parse time, so a typo never waits for a state that cannot come.
-type twUntilValue struct{ val *[]string }
+// named is set once the flag is given.
+type twUntilValue struct {
+	val   *[]string
+	named *bool
+}
 
 func (u *twUntilValue) String() string {
 	if u.val == nil {
@@ -194,6 +202,7 @@ func (u *twUntilValue) Set(s string) error {
 		return fmt.Errorf("name at least one state: %s", strings.Join(twStates, ", "))
 	}
 	*u.val = states
+	*u.named = true
 	return nil
 }
 
@@ -260,6 +269,7 @@ type twRow struct {
 	blockers          bool // it names blockers, or withholds some
 	ready             bool // judged only when --until asks for ready
 	notices           int  // notices waiting for the wait's session, as the daemon counted them
+	withheld          bool // the daemon does not say how many: the session is another agent's
 }
 
 // held reports a claim, live or lapsed: in progress with a holder.
@@ -324,7 +334,7 @@ func (w *twWaiter) wait(ctx context.Context) error {
 	}
 
 	var row twRow
-	read, seen, late := false, false, false
+	read, seen, late, saidWithheld := false, false, false, false
 	for ctx.Err() == nil {
 		r, err := w.read(ctx)
 		switch {
@@ -340,6 +350,15 @@ func (w *twWaiter) wait(ctx context.Context) error {
 			now := w.e.clock()
 			if wake := w.judge(row, seen, late, now); wake != "" {
 				return w.report(row, wake, now.Sub(start), now)
+			}
+			if row.withheld && !saidWithheld && slices.Contains(*w.o.until, twNotice) {
+				err := w.withheld(*w.o.session)
+				if *w.o.untilNamed {
+					return err
+				}
+				// The default's other states can still wake it.
+				saidWithheld = true
+				fmt.Fprintf(w.e.stderr, "%v; waiting for the task's own states\n", err)
 			}
 			seen = seen || row.held()
 		}
@@ -398,7 +417,7 @@ func (w *twWaiter) read(ctx context.Context) (twRow, error) {
 	if row.meta && row.project == "" {
 		row.project = str(out["project"]) // the row carries none: the answer names it
 	}
-	row.notices = counts.notices
+	row.notices, row.withheld = counts.notices, counts.withheld
 	if !slices.Contains(*w.o.until, twReady) || !row.mayBeReady() {
 		return row, nil
 	}

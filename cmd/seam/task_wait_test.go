@@ -71,6 +71,8 @@ type twScript struct {
 	// noticeFrom is the call from which the daemon says a notice waits for
 	// the wait's session (1: the first); 0, never.
 	noticeFrom int
+	// withheld is whether it says that it does not tell.
+	withheld bool
 }
 
 func newTWScript(rows ...string) *twScript { return &twScript{rows: rows, clock: twT0} }
@@ -89,6 +91,9 @@ func (s *twScript) list(map[string]any) toolReply {
 	reply := toolReply{text: twAnswer(row)}
 	if s.noticeFrom > 0 && s.calls >= s.noticeFrom {
 		reply.meta = map[string]any{pendingNoticesMetaKey: 2}
+	}
+	if s.withheld {
+		reply.meta = map[string]any{seamCLIMetaKey: true, noticesWithheldMetaKey: true}
 	}
 	return reply
 }
@@ -195,6 +200,47 @@ func TestTaskWait_ANoticeWakesTheWait(t *testing.T) {
 		require.Contains(t, stdout, ": gate-cleared; status open; 20s")
 		require.Empty(t, stderr)
 	})
+}
+
+// A wait the daemon does not tell what waits for its session: asked for by
+// name, notice ends it at once with the reason and what to do; as one of the
+// defaults, it is said once and the task's own states still wake the wait. A
+// state true already is the answer either way.
+func TestTaskWait_WithheldNoticesAreSaid(t *testing.T) {
+	twFastPolls(t)
+	run := func(t *testing.T, rows []string, args ...string) (*twScript, string, string, int) {
+		s := newTWScript(rows...)
+		s.withheld = true
+		fx := newDaemonFixture(t, map[string]toolFunc{"tasks_list": s.list}, nil, "")
+		stdout, stderr, code := twRun(fx, s, append([]string{"--session", "cc/other", "--timeout", "5s"}, args...)...)
+		return s, stdout, stderr, code
+	}
+	for _, until := range []string{"notice", "gate-cleared,notice"} {
+		s, stdout, stderr, code := run(t, []string{twRowGateUp}, "--until", until)
+		require.Equal(t, 1, code, until)
+		require.Empty(t, stdout)
+		require.Equal(t, 1, s.polls(), "it ends at once")
+		require.Contains(t, stderr, "seam task wait would never wake for what waits for session cc/other")
+		require.Contains(t, stderr, "leave --session off")
+		require.Contains(t, stderr, "board_read")
+	}
+
+	s, stdout, stderr, code := run(t, []string{twRowLive, twRowLive, twRowDone})
+	require.Equal(t, 0, code, stderr)
+	require.Contains(t, stdout, ": done; status done; 20s")
+	require.Equal(t, 3, s.polls())
+	require.Equal(t, 1, strings.Count(stderr, "would never wake for what waits for session cc/other"), "said once: %s", stderr)
+	require.Contains(t, stderr, "; waiting for the task's own states\n")
+
+	_, stdout, stderr, code = run(t, []string{twRowGateDown}, "--until", "gate-cleared,notice")
+	require.Equal(t, 0, code, stderr)
+	require.Contains(t, stdout, ": gate-cleared; ")
+	require.Empty(t, stderr)
+
+	_, stdout, stderr, code = run(t, []string{twRowGateUp, twRowGateDown}, "--until", "gate-cleared")
+	require.Equal(t, 0, code, stderr)
+	require.Contains(t, stdout, ": gate-cleared; ")
+	require.Empty(t, stderr, "a wait that does not ask for notices is not told of them")
 }
 
 // A count the daemon did not send as a whole positive number is no notice.

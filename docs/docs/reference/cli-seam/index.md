@@ -476,7 +476,15 @@ words, and never for a wait bound to no session - and the wait takes none of
 them: it wakes, says on stderr that a notice waits, and the agent's next
 Seamless tool call carries it. A wait run from a shell no hook binds to the
 agent's session (a client without hooks, or a session the agent started with
-`session_start`) passes `--session`, or no notice can wake it. A holder that
+`session_start`) passes `--session`, or no notice can wake it. What waits for a
+session is counted only for that session's own agent: the one whose
+conversation or process it is, or one that is bound to it with `session_start`
+at the time, whose shell may name it too. For any other session the daemon
+answers that it withholds the count, and the wait says so instead of running
+out its time: with `notice` named in `--until` it ends at once, exit 1, with
+the reason and what to do; with the default states it says it once on stderr
+and waits for the task's own. A state already true still wakes either one, and
+a daemon older than that answer says nothing, so the wait runs on. A holder that
 gated its own step waits with `--until gate-cleared,notice --session <its
 session>`, which is what `tasks_update` suggests when it opens the gate (its
 `next`). The first read is the baseline: a state already true then returns at
@@ -839,7 +847,9 @@ every `--interval` (default `30s`, at least `2s`), which marks nothing read; the
 daemon answers each ask with how many messages wait (a count in the result's
 `_meta`), and the wait takes none of them, so the agent's next Seamless tool
 call or prompt shows them. As with `seam task wait`, a wait run from a shell no
-hook binds to the agent's session passes `--session`. It prints one line:
+hook binds to the agent's session passes `--session`, and a session that is not
+the agent's own is not counted for it: the wait then ends at once, exit 1, with
+the reason and what to do. It prints one line:
 `seam board wait: <n> messages waiting; <seconds>s`. Exit 0 when a message
 waits, 124 when `--timeout` (default `4h`) ends the wait (the line says
 `timeout`), 1 on a refusal or an error, the board switched off on the server

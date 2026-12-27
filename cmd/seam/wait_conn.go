@@ -88,6 +88,20 @@ func (w *waitConn) ask(ctx context.Context, tool string, args map[string]any) (m
 	return callToolNotices(ctx, w.cli, tool, args, map[string]any{taskRowsMetaKey: true})
 }
 
+// withheld is the error that ends a wait whose session the daemon does not
+// know for its caller's own: it says that it does not tell what waits there
+// (pendingCounts.withheld), so the wait would only run out its time. session is
+// the --session the wait was given, "" for none.
+func (w *waitConn) withheld(session string) error {
+	whose := "the session it acts as"
+	if session != "" {
+		whose = "session " + printable(session)
+	}
+	return fmt.Errorf("%s would never wake for what waits for %s: Seamless tells that only to the session's own agent, and "+
+		"does not know this shell for its. Wait as your own session (leave --session off), or bind to that one with "+
+		"session_start and wait again, or read its messages with board_read", w.name, whose)
+}
+
 // hangUp drops the wait's connection, if it has one.
 func (w *waitConn) hangUp() {
 	if w.cli != nil {

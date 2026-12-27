@@ -7,7 +7,9 @@ package mcp
 // while one handed to another caller is lost. A session is the caller's own
 // when it is
 //
-//   - one this connection bound with session_start;
+//   - one this connection bound with session_start, or another connection of
+//     the same agent process did (agentBound): the agent works in it, and a
+//     seam command from its shell is a connection of its own;
 //   - the session of the agent's own process: the one its conversation's row
 //     is stamped with, or, for a session no conversation holds, the process
 //     tree it was recorded against;
@@ -96,6 +98,9 @@ func (s *Server) ownSession(ctx context.Context, sess core.Session) bool {
 		return true
 	}
 	if !callerProcessKnown(ctx) {
+		return true
+	}
+	if s.agentBound(ctx, sess.ID) {
 		return true
 	}
 	if c, ok := identifiedConversation(ctx); ok && !access.FamilyShaped(ctx) {

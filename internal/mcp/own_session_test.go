@@ -158,8 +158,54 @@ func TestOwnSession_SeamCLICountsOnlyItsOwn(t *testing.T) {
 	}
 	peer := cli([]access.ProcessToken{sjProc(51), sjProc(40)})
 	require.NotContains(t, peer.Meta.AdditionalFields, mcpserver.PendingNoticesMetaKey, "another tree's shell is told no count")
+	require.Equal(t, true, peer.Meta.AdditionalFields[mcpserver.NoticesWithheldMetaKey], "and is told that it is not")
 	shell := cli([]access.ProcessToken{sjProc(52), sjProc(20)})
 	require.EqualValues(t, 2, shell.Meta.AdditionalFields[mcpserver.PendingNoticesMetaKey], "the session's own shell is")
+	require.NotContains(t, shell.Meta.AdditionalFields, mcpserver.NoticesWithheldMetaKey)
+	osSame(t, before, r.unspent(), "nothing used up")
+	osOwnStillGets(t, r)
+}
+
+// An agent that moved to another conversation's session with session_start
+// works in it, and each seam command its shell runs is a connection of its
+// own: naming that session, it is told how many wait there, as the connection
+// that moved is. Before the move, and once the agent went back, it is told
+// that it is not told; so is every other agent, and nobody uses anything up.
+func TestOwnSession_TheShellOfAnAgentThatMovedThere(t *testing.T) {
+	r, g := newSJOwnerRig(t, gOps, gOps)
+	r.wait()
+	moved := r.callers[soOther]
+	seam := func(proc string, args map[string]any) map[string]any {
+		cli := cnDial(t, r.ctx, g.url, mcpserver.SeamCLIClient, map[string]string{mcpserver.ClientHeader: mcpserver.SeamCLIClient,
+			mcpserver.AgentProcessHeader: proc})
+		res := clNoticeCall(t, r.ctx, cli, "board_read", args)
+		require.False(t, res.IsError, resultText(t, res))
+		require.Empty(t, clNoticeTexts(res), "the CLI is handed no notice")
+		return res.Meta.AdditionalFields
+	}
+	ask := map[string]any{"sent": true, "limit": 1, "session": r.recipient.Name}
+	notTold := func(proc, why string) {
+		t.Helper()
+		require.Equal(t, map[string]any{mcpserver.SeamCLIMetaKey: true, mcpserver.NoticesWithheldMetaKey: true}, seam(proc, ask), why)
+	}
+	notTold(soCallerProc, "an agent at home elsewhere")
+
+	bound := clNoticeCall(t, r.ctx, moved, "session_start", map[string]any{"name": r.recipient.Name})
+	require.False(t, bound.IsError, resultText(t, bound))
+	rnClaimLost(t, r, r.recipient) // the call that moved there was handed what waited
+	bddPost(t, r.ctx, r.sender, r.recipient.ID, "after the move")
+	before := r.unspent()
+	meta := seam(soCallerProc, ask)
+	require.EqualValues(t, 2, meta[mcpserver.PendingNoticesMetaKey])
+	require.EqualValues(t, 1, meta[mcpserver.PendingMessagesMetaKey])
+	require.NotContains(t, meta, mcpserver.NoticesWithheldMetaKey)
+	notTold(soSenderProc, "another agent")
+	require.EqualValues(t, 2, seam(soRecipientProc, ask)[mcpserver.PendingNoticesMetaKey], "the session's first agent, as ever")
+	require.NotContains(t, seam(soCallerProc, map[string]any{"sent": true, "limit": 1}), mcpserver.NoticesWithheldMetaKey,
+		"its own session is its own")
+
+	require.Equal(t, r.otherID, callJSON(t, r.ctx, moved, "session_start", nil)["session_id"])
+	notTold(soCallerProc, "once it went back")
 	osSame(t, before, r.unspent(), "nothing used up")
 	osOwnStillGets(t, r)
 }

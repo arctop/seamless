@@ -112,6 +112,13 @@ const SeamCLIMetaKey = "seamless/seam_cli"
 // or tool call carries, once.
 const PendingNoticesMetaKey = "seamless/pending_notices"
 
+// NoticesWithheldMetaKey marks a seam CLI call's result whose counts are left
+// out because the session the call identified is not the caller's own
+// (ownCall): what waits there is not said, and an absent count is not zero. It
+// is there, and true, only then. A wait ends on it instead of polling for a
+// count that never comes (cmd/seam's waitConn).
+const NoticesWithheldMetaKey = "seamless/notices_withheld"
+
 // markPendingNotices puts the count of the notices waiting for the session a
 // seam CLI call identified into the result's _meta, when there are any. The
 // session must be one the call named or is bound to (a session= handle, a
@@ -123,11 +130,16 @@ const PendingNoticesMetaKey = "seamless/pending_notices"
 // it is given is marked as the CLI's (SeamCLIMetaKey), counts or none: an
 // error carries none, nor does a call whose binding was refused, nor one
 // that names a session that is not the caller's own (ownCall): a wait is
-// woken for its own session's notices, and told nothing of another's.
+// woken for its own session's notices, and told nothing of another's but that
+// it is not told (NoticesWithheldMetaKey).
 func (s *Server) markPendingNotices(ctx context.Context, res *mcp.CallToolResult) {
 	setMeta(res, SeamCLIMetaKey, true)
 	sessionID := s.identifiedSession(ctx)
-	if sessionID == "" || res.IsError || bindingRefused(ctx) || !s.ownCall(ctx) {
+	if sessionID == "" || res.IsError || bindingRefused(ctx) {
+		return
+	}
+	if !s.ownCall(ctx) {
+		setMeta(res, NoticesWithheldMetaKey, true)
 		return
 	}
 	n, err := store.PendingClaimNoticeCount(ctx, s.cfg.DB, sessionID)
