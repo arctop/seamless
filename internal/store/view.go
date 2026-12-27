@@ -213,7 +213,7 @@ var viewExempt = map[string]string{
 	"family_changes":        "changes applied to fenced families: names, kinds, slugs, the effects' slugs and counts, hashes, a credential id and times; no corpus content",
 	// The owner's approver credentials and enrollment codes: key material and
 	// hashes about no project at all.
-	"approver_credentials":  "approver credentials (passkeys, Touch ID keys): public keys and labels, about no project; no corpus content",
+	"approver_credentials":  "approver credentials (passkeys, Touch ID keys, and a paired phone's approver key with its phone's id, migration 082): public keys and labels, about no project; no corpus content",
 	"approver_enroll_codes": "one-time enrollment code hashes and their expiry, about no project; no corpus content",
 	// A console unlock names a LOCKED project, and the console reads it to
 	// decide which handle a browser gets: the handle that would hide it.
@@ -232,7 +232,7 @@ var viewExempt = map[string]string{
 	// Device pairing (plan networked-relay): the computers paired with this
 	// server and the one-time codes that pair them. The edge reads them
 	// before a request reaches any route, and they are about no project.
-	"devices":              "computers paired with this server (relays and key devices): a host name, a public key, key and secret hashes, an approver credential id, a relay's owner's uid on its own computer (migration 050), the builds it last reported (a release's version or 'source', migration 059) and times, about no project; no corpus content",
+	"devices":              "computers paired with this server (relays and key devices): a host name, a public key, key and secret hashes, an approver credential id, a relay's owner's uid on its own computer (migration 050), the builds it last reported (a release's version or 'source', migration 059) and times; and paired phones (migration 082): a name, two public keys and their hashes, a code hash, the address a pairing came from and what the app reported of itself; about no project; no corpus content",
 	"device_pairing_codes": "one-time pairing code hashes and their expiry and use, about no project; no corpus content",
 	// Repo locks (migration 047): a lock guards a repository's refs and
 	// belongs to no project, so the owner sees and force-releases every one

@@ -23,6 +23,11 @@ package store
 //     earlier build enrolled that way keep the approving credential's id in
 //     added_by; doctor names them.)
 //
+//   - A phone's approver key (kind phone, migration 082) takes no enrollment
+//     code: it is enrolled in the transaction that makes its phone active, by
+//     the terminal step alone, and removed in the one that revokes the phone
+//     (approvers_phone.go).
+//
 // The ceremonies themselves live above the store; a row here is input to them
 // and never a grant on its own.
 
@@ -49,7 +54,11 @@ const (
 	ApproverTouchID = "touchid"
 )
 
-// ApproverKinds is the canonical kind set.
+// ApproverKinds is the canonical set of the kinds an enrollment code enrolls,
+// and that every reader of "the approvers" lists and counts
+// (ApproverCredentials, CountApprovers). A phone's key (ApproverPhone,
+// approvers_phone.go) is the third kind the table holds and is deliberately
+// not among them.
 var ApproverKinds = []string{ApproverPasskey, ApproverTouchID}
 
 const (
@@ -111,6 +120,9 @@ type ApproverCredential struct {
 	// (migration 038): it works under that RP ID and no other. "" for a Touch
 	// ID key, and for a passkey enrolled before the column existed (unknown).
 	RPID string
+	// DeviceID is the phone (devices.id) a credential of kind ApproverPhone
+	// belongs to (migration 082); "" for every other kind.
+	DeviceID string
 }
 
 // StrandedPasskeys returns the enrolled passkeys whose recorded RP ID is known
@@ -408,7 +420,7 @@ func boolInt(b bool) int {
 }
 
 const approverCols = `id, kind, credential_id, public_key, alg, sign_count, backup_eligible, backup_state, aaguid,
-	transports, attachment, attestation_format, user_handle, name, added_at, added_by, last_used_at, rp_id`
+	transports, attachment, attestation_format, user_handle, name, added_at, added_by, last_used_at, rp_id, device_id`
 
 func scanApprover(row interface{ Scan(...any) error }) (ApproverCredential, error) {
 	var (
@@ -421,7 +433,8 @@ func scanApprover(row interface{ Scan(...any) error }) (ApproverCredential, erro
 		aaguid, userHand []byte
 	)
 	if err := row.Scan(&c.ID, &c.Kind, &c.CredentialID, &c.PublicKey, &c.Alg, &count, &be, &bs, &aaguid,
-		&transports, &c.Attachment, &c.AttestationFormat, &userHand, &c.Name, &addedAt, &c.AddedBy, &lastUsed, &c.RPID); err != nil {
+		&transports, &c.Attachment, &c.AttestationFormat, &userHand, &c.Name, &addedAt, &c.AddedBy, &lastUsed, &c.RPID,
+		&c.DeviceID); err != nil {
 		return ApproverCredential{}, err
 	}
 	if count < 0 || count > int64(^uint32(0)) {
@@ -448,8 +461,13 @@ func scanApprover(row interface{ Scan(...any) error }) (ApproverCredential, erro
 	return c, nil
 }
 
-// ApproverCredentials returns the enrolled credentials of kind ("" for every
-// kind), oldest first.
+// ApproverCredentials returns the enrolled credentials of kind, a passkey or
+// a Touch ID key, or with "" of both (ApproverKinds), oldest first.
+//
+// A phone's key (kind ApproverPhone) is left out, also with "": it approves
+// only through its own phone's session and its own proof, so no reader that
+// asks what can approve, sign in or unlock here counts it. PhoneApprovers
+// lists those credentials, and PhoneApprover reads one phone's.
 func ApproverCredentials(ctx context.Context, db *sql.DB, kind string) ([]ApproverCredential, error) {
 	if kind != "" {
 		if err := validApproverKind(kind); err != nil {
@@ -457,7 +475,7 @@ func ApproverCredentials(ctx context.Context, db *sql.DB, kind string) ([]Approv
 		}
 	}
 	rows, err := db.QueryContext(ctx, `SELECT `+approverCols+` FROM approver_credentials
-		WHERE ? = '' OR kind = ? ORDER BY added_at, id`, kind, kind)
+		WHERE (? = '' AND kind IN (?, ?)) OR kind = ? ORDER BY added_at, id`, kind, ApproverPasskey, ApproverTouchID, kind)
 	if err != nil {
 		return nil, fmt.Errorf("store.ApproverCredentials: %w", err)
 	}
@@ -476,7 +494,9 @@ func ApproverCredentials(ctx context.Context, db *sql.DB, kind string) ([]Approv
 	return out, nil
 }
 
-// ApproverByID returns one enrolled credential.
+// ApproverByID returns one enrolled credential, of any kind: a phone's key
+// too (DeviceID names its phone). A caller that takes a proof checks the
+// kind before it uses the key.
 func ApproverByID(ctx context.Context, db *sql.DB, id string) (ApproverCredential, error) {
 	c, err := scanApprover(db.QueryRowContext(ctx, `SELECT `+approverCols+` FROM approver_credentials WHERE id = ?`, id))
 	if errors.Is(err, sql.ErrNoRows) {
@@ -488,10 +508,13 @@ func ApproverByID(ctx context.Context, db *sql.DB, id string) (ApproverCredentia
 	return c, nil
 }
 
-// CountApprovers returns how many credentials are enrolled.
+// CountApprovers returns how many credentials are enrolled: passkeys and
+// Touch ID keys (ApproverKinds). A phone's key is left out, as
+// ApproverCredentials leaves it out; CountDevices counts the phones.
 func CountApprovers(ctx context.Context, db *sql.DB) (int, error) {
 	var n int
-	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM approver_credentials`).Scan(&n); err != nil {
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM approver_credentials WHERE kind IN (?, ?)`,
+		ApproverPasskey, ApproverTouchID).Scan(&n); err != nil {
 		return 0, fmt.Errorf("store.CountApprovers: %w", err)
 	}
 	return n, nil
@@ -524,7 +547,8 @@ func RecordApproverUse(ctx context.Context, db *sql.DB, id string, verifiedAgain
 // RemoveApprover deletes one credential. Removing the last one leaves only
 // the terminal approval path; leases already granted are untouched (reset
 // revokes them). The browsers it signed in to the console are signed out
-// (RemoveApproverSigningOut).
+// (RemoveApproverSigningOut). A phone's key is not removed this way
+// (ErrApproverOfPhone): it ends with its phone.
 func RemoveApprover(ctx context.Context, db *sql.DB, id string) error {
 	_, err := RemoveApproverSigningOut(ctx, db, id, time.Now())
 	return err
@@ -541,7 +565,7 @@ func RemoveApproverSigningOut(ctx context.Context, db *sql.DB, id string, now ti
 		return 0, fmt.Errorf("%s: %w", op, err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	res, err := tx.ExecContext(ctx, `DELETE FROM approver_credentials WHERE id = ?`, id)
+	res, err := tx.ExecContext(ctx, `DELETE FROM approver_credentials WHERE id = ? AND kind <> ?`, id, ApproverPhone)
 	if err != nil {
 		return 0, fmt.Errorf("%s: %w", op, err)
 	}
@@ -550,6 +574,13 @@ func RemoveApproverSigningOut(ctx context.Context, db *sql.DB, id string, now ti
 		return 0, fmt.Errorf("%s: %w", op, err)
 	}
 	if n == 0 {
+		var phone int
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM approver_credentials WHERE id = ?`, id).Scan(&phone); err != nil {
+			return 0, fmt.Errorf("%s: %w", op, err)
+		}
+		if phone > 0 {
+			return 0, fmt.Errorf("%s: %w", op, ErrApproverOfPhone)
+		}
 		return 0, fmt.Errorf("%s: %w: %q", op, ErrApproverNotFound, id)
 	}
 	signedOut, err := endSignIns(ctx, tx, SignInEndRemoved, now, `credential = ?`, id)
@@ -564,18 +595,24 @@ func RemoveApproverSigningOut(ctx context.Context, db *sql.DB, id string, now ti
 
 // ApproversReset counts what ResetApproversAll ended.
 type ApproversReset struct {
+	// Credentials are the passkeys and Touch ID keys removed.
 	Credentials, Leases int64
 	// SignIns are the browsers signed out of the console; Enrollments the
 	// passkeys that were waiting for the owner's approval.
 	SignIns, Enrollments int64
+	// Phones are the phones revoked, paired or waiting: each one's approver
+	// key is a credential too, and a phone without it could sign nothing.
+	Phones int64
 }
 
 // ResetApprovers deletes every credential and every unused enrollment code,
 // revokes every live lease and read grant (reason reset) and ends every
 // console unlock, every console sign-in and every passkey waiting for
 // approval, in one transaction: what the owner does when a credential may be
-// in someone else's hands. It returns how many credentials and leases it
-// ended (ResetApproversAll counts the rest).
+// in someone else's hands. Every phone is revoked with them, its approver key
+// removed: that key is a credential the reset ends, and its phone pairs
+// again to get one. It returns how many credentials and leases it ended
+// (ResetApproversAll counts the rest).
 func ResetApprovers(ctx context.Context, db *sql.DB, now time.Time) (credentials, leases int64, err error) {
 	r, err := ResetApproversAll(ctx, db, now)
 	return r.Credentials, r.Leases, err
@@ -590,11 +627,16 @@ func ResetApproversAll(ctx context.Context, db *sql.DB, now time.Time) (Approver
 		return ApproversReset{}, fmt.Errorf("%s: %w", op, err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	res, err := tx.ExecContext(ctx, `DELETE FROM approver_credentials`)
+	// The passkeys and the Touch ID keys, then the phones, each with its
+	// approver key (revokePhonesTx): no credential of any kind is left.
+	res, err := tx.ExecContext(ctx, `DELETE FROM approver_credentials WHERE kind <> ?`, ApproverPhone)
 	if err != nil {
 		return ApproversReset{}, fmt.Errorf("%s: %w", op, err)
 	}
 	if r.Credentials, err = res.RowsAffected(); err != nil {
+		return ApproversReset{}, fmt.Errorf("%s: %w", op, err)
+	}
+	if r.Phones, err = revokePhonesTx(ctx, tx, DeviceByTerminal, core.FormatTime(now)); err != nil {
 		return ApproversReset{}, fmt.Errorf("%s: %w", op, err)
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM approver_enroll_codes WHERE used_at IS NULL`); err != nil {

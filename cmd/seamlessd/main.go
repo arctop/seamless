@@ -968,6 +968,10 @@ func runServe(args []string) error {
 			// certificate, matched by its key at the edge; no other client
 			// is asked for one.
 			srv.TLSConfig = devices.WithRelayClientAuth(srv.TLSConfig)
+			// The certificate a phone compares is this one, the pair the
+			// listener serves from here until the daemon stops (the phones
+			// feature; nothing while it is off).
+			pairing.ServeLeaf(pair.Certificate[0])
 		}
 	}
 	warnNonLoopbackBind(bind, tlsOn)

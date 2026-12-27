@@ -124,6 +124,10 @@ func clearPairing(r *http.Request) bool {
 //     recorded at most once a minute each, asked of the row first
 //     (store.Device.TouchDue, BuildsDue), so a request with nothing to record
 //     never waits for the store's writer.
+//   - With the phones feature on (Config.Phones), a request under
+//     OwnerAPIPrefix takes another way altogether (serveOwnerAPI): TLS or
+//     nothing, a phone's session or no credential at all, and never a
+//     Credential. Off, the prefix is a path like any other.
 //
 // A request with no client certificate and no device key passes untouched
 // but for the stripped headers, so the shared key is judged by the routes
@@ -150,6 +154,12 @@ func (s *Service) edge(next http.Handler, lookedUp func(Credential)) http.Handle
 				return
 			}
 			pair.ServeHTTP(w, r)
+			return
+		}
+		if s.phones != nil && underOwnerAPI(r.URL.Path) {
+			// The owner API (the phones feature): a phone's session or
+			// nothing, never a relay's certificate or a device key.
+			s.serveOwnerAPI(w, r, next)
 			return
 		}
 		// The reads that judge the credential share one bound (ReadBound);

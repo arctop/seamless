@@ -124,7 +124,14 @@ func ConversationAwaits(c store.BoardConversation, now time.Time) bool {
 // DeviceAwaits reports whether a paired device waits on the owner's passkey
 // at now: a pairing that waits, or a relay inPlace names (one its one-time
 // code alone paired, approved where it stands). A nil inPlace names none.
+//
+// A phone never does, whatever its state: a waiting phone is approved in a
+// terminal on the server and by nothing else, so it is no item on Home and
+// no number in any count. The Devices page lists it with the command.
 func DeviceAwaits(d store.Device, now time.Time, inPlace func(store.Device) bool) bool {
+	if d.Kind == store.DevicePhoneKind {
+		return false
+	}
 	switch d.StatusAt(now) {
 	case store.DevicePending:
 		return true
