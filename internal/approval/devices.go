@@ -32,7 +32,9 @@ import (
 
 	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/devices"
+	"github.com/arctop/seamless/internal/needs"
 	"github.com/arctop/seamless/internal/passkey"
+	"github.com/arctop/seamless/internal/phonemsg"
 	"github.com/arctop/seamless/internal/store"
 )
 
@@ -194,6 +196,71 @@ func (a *DeviceApprovals) FinishInPlaceApproval(ctx context.Context, id, ticket 
 	a.svc.record(ctx, core.Event{Kind: devices.EventPaired, ItemID: approved.ID, Payload: map[string]any{
 		"kind": approved.Kind, "name": approved.Name, "proof": devices.ProofPasskey, "credential": credential, "in_place": true}})
 	return approved, nil
+}
+
+// ApproveWithPhone is both approvals for a paired phone (plan:phone-app): the
+// pending pairing of the relay or key device id, or, with inPlace, the
+// approval in place of a relay its one-time code alone paired. The proof is
+// the phone's signed decision on that device, which binds what the passkey's
+// challenge binds: the fingerprint both ends show, the stored key (its hash,
+// "" while a key device has none) and whether it is the approval in place
+// (verifyPhoneDecision). The store's compare-and-set then makes it single
+// use, as it does a passkey's. Whether a relay is offered the approval in
+// place is the pairing service's to judge (devices.Service.InPlace), as for
+// a passkey.
+//
+// A phone's own pairing is never approved here: it enrolls an approver key,
+// and an enrolled key never vouches for a new one (ErrPhoneRow).
+func (a *DeviceApprovals) ApproveWithPhone(ctx context.Context, id string, inPlace bool, proof *PhoneProof) (store.Device, error) {
+	const op = "approval.ApproveWithPhone"
+	if err := refuseRestricted(ctx); err != nil {
+		return store.Device{}, fmt.Errorf("%s: %w", op, err)
+	}
+	load := a.waiting
+	if inPlace {
+		load = a.codeOnly
+	}
+	d, err := load(ctx, id)
+	if err != nil {
+		return store.Device{}, fmt.Errorf("%s: %w", op, err)
+	}
+	if d.Kind != store.DeviceRelayKind && d.Kind != store.DeviceKeyKind {
+		// A relay's or a key device's pairing, and no other: a phone's enrolls
+		// an approver key, and a kind this code does not know is nobody's.
+		return store.Device{}, fmt.Errorf("%s: %w", op, ErrPhoneRow)
+	}
+	now := a.svc.cfg.Now()
+	cred, err := verifyPhoneDecision(ctx, a.svc.cfg.DB, proof, needs.Device, needs.Approve, []string{d.ID}, PhoneDeviceBind(d, inPlace), now)
+	if err != nil {
+		return store.Device{}, fmt.Errorf("%s: %w", op, err)
+	}
+	payload := map[string]any{"kind": d.Kind, "name": d.Name, "proof": ProofPhone, "credential": cred.ID}
+	var approved store.Device
+	if inPlace {
+		approved, err = store.ApproveDeviceInPlace(ctx, a.svc.cfg.DB, d.ID, d.Fingerprint, cred.ID)
+		payload["in_place"] = true
+	} else {
+		approved, err = store.ApproveDevice(ctx, a.svc.cfg.DB, d.ID, d.Fingerprint, cred.ID, now)
+	}
+	if errors.Is(err, store.ErrDeviceNotPending) || errors.Is(err, store.ErrDeviceNotCodeOnly) {
+		return store.Device{}, fmt.Errorf("%s: %w", op, ErrDeviceNotWaiting)
+	}
+	if err != nil {
+		return store.Device{}, fmt.Errorf("%s: %w", op, err)
+	}
+	a.svc.record(ctx, core.Event{Kind: devices.EventPaired, ItemID: approved.ID, Payload: payload})
+	return approved, nil
+}
+
+// PhoneDeviceBind is what a phone's decision on the pairing of d binds beside
+// the item: the members needs.PhoneRows names for it, from the device as the
+// store holds it.
+func PhoneDeviceBind(d store.Device, inPlace bool) map[string]string {
+	key := ""
+	if len(d.PublicKey) > 0 {
+		key = phonemsg.Hash(d.PublicKey)
+	}
+	return map[string]string{needs.BindFingerprint: d.Fingerprint, needs.BindKey: key, needs.BindInPlace: PhoneFlag(inPlace)}
 }
 
 // begin is both ceremonies' first step: the device load reads (waiting or

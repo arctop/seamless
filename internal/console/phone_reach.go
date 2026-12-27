@@ -69,6 +69,8 @@ type phoneApprovals interface {
 	PhoneUnlocks(ctx context.Context, device, keyHash string) ([]approval.PhoneUnlocked, error)
 }
 
+var _ phoneApprovals = (*approval.Service)(nil)
+
 // phoneApprovalsOf returns the approval service as a phone's unlocks use it,
 // false when this console has none (nothing can be locked) or it is not one
 // that knows phones.

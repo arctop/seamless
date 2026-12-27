@@ -22,6 +22,7 @@ package approval
 import (
 	"context"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -29,6 +30,7 @@ import (
 	"time"
 
 	"github.com/arctop/seamless/internal/core"
+	"github.com/arctop/seamless/internal/needs"
 	"github.com/arctop/seamless/internal/passkey"
 	"github.com/arctop/seamless/internal/store"
 )
@@ -201,4 +203,38 @@ func (s *Service) FinishHashApproval(ctx context.Context, id string, purpose Has
 		return store.ApproverCredential{}, fmt.Errorf("%s: %w", op, err)
 	}
 	return row, nil
+}
+
+// VerifyPhoneHash is FinishHashApproval for a paired phone: its proof of a
+// hash-bound approval of the things it names. The phone's message binds the
+// hash under the member of its purpose (a batch of proposed tasks, a board
+// conversation's opening) and names exactly those things as its items; no
+// ceremony was begun and none is kept, because the message itself is single
+// use (its ticket). A family change is never a phone's: ErrPhoneRow.
+//
+// hash is the one the caller computed from the world as it stands; what it
+// covers is judged again by the store inside the write it guards.
+func VerifyPhoneHash(ctx context.Context, db *sql.DB, purpose HashPurpose, hash string, things []string, proof *PhoneProof,
+	now time.Time) (store.ApproverCredential, error) {
+	const op = "approval.VerifyPhoneHash"
+	if err := refuseRestricted(ctx); err != nil {
+		return store.ApproverCredential{}, fmt.Errorf("%s: %w", op, err)
+	}
+	if _, err := HashChallenge(hash); err != nil {
+		return store.ApproverCredential{}, fmt.Errorf("%s: %w", op, err)
+	}
+	var kind, decision, member string
+	switch purpose {
+	case HashTaskApprovals:
+		kind, decision, member = needs.Proposed, needs.Approve, needs.BindBatch
+	case HashConversationOpen:
+		kind, decision, member = needs.Conversation, needs.Open, needs.BindOpen
+	default:
+		return store.ApproverCredential{}, fmt.Errorf("%s: %w: purpose %q", op, ErrPhoneRow, purpose)
+	}
+	cred, err := verifyPhoneDecision(ctx, db, proof, kind, decision, things, map[string]string{member: hash}, now)
+	if err != nil {
+		return store.ApproverCredential{}, fmt.Errorf("%s: %w", op, err)
+	}
+	return cred, nil
 }
