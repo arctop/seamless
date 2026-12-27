@@ -555,15 +555,27 @@ metrics:
 # reference-transaction and pre-push run `seam lock check` (the repo locks:
 # docs-src/guides/coordinate-agents.md); they only ever refuse on its exit 77,
 # so a seam without `lock check`, or none on PATH, warns and lets git through.
+# The target refuses unless every script is there and may run: git skips one
+# that may not, and the lock check would be off while the target said it is on.
+# A worktree's own config (git config --worktree) wins over the shared setting,
+# so the target says so when this worktree has one.
 # (Distinct from `install-hooks`, which installs agent-client hooks.)
+GIT_HOOKS := commit-msg pre-commit pre-push reference-transaction
+
 install-git-hooks:
 	@main=$$(git worktree list --porcelain | sed -n '1s/^worktree //p'); \
-	if [ ! -x "$$main/.githooks/pre-commit" ]; then \
-		echo "install-git-hooks: the main checkout ($$main) has no .githooks/pre-commit to run; nothing was changed" >&2; \
-		exit 1; \
-	fi; \
+	for hook in $(GIT_HOOKS); do \
+		if [ ! -f "$$main/.githooks/$$hook" ] || [ ! -x "$$main/.githooks/$$hook" ]; then \
+			echo "install-git-hooks: the main checkout ($$main) has no .githooks/$$hook that may run; nothing was changed" >&2; \
+			exit 1; \
+		fi; \
+	done; \
 	git config --local --replace-all core.hooksPath "$$main/.githooks" || exit 1; \
-	echo "git hooks enabled for every worktree of this clone, from $$main/.githooks"
+	echo "git hooks enabled for every worktree of this clone, from $$main/.githooks"; \
+	here=$$(git config --get core.hooksPath); \
+	if [ "$$here" != "$$main/.githooks" ]; then \
+		echo "  warning: not in this worktree: its own git config sets core.hooksPath to '$$here', which wins here (git config --worktree --unset-all core.hooksPath clears it)" >&2; \
+	fi
 	@echo "  pre-commit runs 'make check-fast', commit-msg refuses an AI tool's attribution line"
 	@echo "  (bypass either: git commit --no-verify);"
 	@echo "  reference-transaction and pre-push check the repo locks (seam lock check; the owner's override: seam lock release --force)"

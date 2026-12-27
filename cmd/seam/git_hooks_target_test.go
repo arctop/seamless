@@ -68,6 +68,7 @@ func ghHooks(t *testing.T, dir, whose string) {
 	for name, body := range map[string]string{
 		"pre-commit":            "exit 0\n",
 		"commit-msg":            "echo \"hooks of: " + whose + "\" >&2\n",
+		"pre-push":              "exit 0\n",
 		"reference-transaction": "exit 0\nseam lock check\n",
 	} {
 		require.NoError(t, os.WriteFile(filepath.Join(hooks, name), []byte("#!/bin/sh\n"+body), 0o755))
@@ -141,15 +142,73 @@ func TestInstallGitHooks_ReplacesWhatWasSet(t *testing.T) {
 	require.Equal(t, filepath.Join(r.main, ".githooks"), r.setting(t), "one value, the full path")
 }
 
+// The target refuses, and changes nothing, unless the main checkout has every
+// hook script and each may run: git skips one that may not.
 func TestInstallGitHooks_RefusesAMainCheckoutWithoutThem(t *testing.T) {
+	entries, err := os.ReadDir(filepath.Join("..", "..", ".githooks"))
+	require.NoError(t, err)
+	require.NotEmpty(t, entries)
 	r := ghNewRepo(t)
 	r.git(t, r.main, "config", "core.hooksPath", "before")
-	require.NoError(t, os.RemoveAll(filepath.Join(r.main, ".githooks")))
+	hooks := filepath.Join(r.main, ".githooks")
+	refused := func(t *testing.T, names string) {
+		t.Helper()
+		out, err := r.target(t, r.linked, "install-git-hooks")
+		require.Error(t, err, out)
+		require.Contains(t, out, names)
+		require.Contains(t, out, "nothing was changed")
+		require.NotContains(t, out, "enabled")
+		require.Equal(t, "before", r.setting(t))
+	}
+	// Every script this tree commits, so one added later is held to it too.
+	for _, e := range entries {
+		path := filepath.Join(hooks, e.Name())
+		t.Run(e.Name()+" may not run", func(t *testing.T) {
+			require.NoError(t, os.Chmod(path, 0o644))
+			refused(t, ".githooks/"+e.Name())
+			require.NoError(t, os.Chmod(path, 0o755))
+		})
+		t.Run(e.Name()+" is not there", func(t *testing.T) {
+			require.NoError(t, os.Rename(path, path+".away"))
+			refused(t, ".githooks/"+e.Name())
+			require.NoError(t, os.Mkdir(path, 0o755))
+			refused(t, ".githooks/"+e.Name()) // a folder of that name is no hook
+			require.NoError(t, os.Remove(path))
+			require.NoError(t, os.Rename(path+".away", path))
+		})
+	}
+	t.Run("the control: all of them back", func(t *testing.T) {
+		out, err := r.target(t, r.linked, "install-git-hooks")
+		require.NoError(t, err, out)
+		require.Equal(t, hooks, r.setting(t))
+	})
+}
+
+func TestInstallGitHooks_AFailedWriteIsNoSuccess(t *testing.T) {
+	r := ghNewRepo(t)
+	lock := filepath.Join(r.main, ".git", "config.lock")
+	require.NoError(t, os.WriteFile(lock, nil, 0o600)) // another git is writing it
 	out, err := r.target(t, r.linked, "install-git-hooks")
-	require.Error(t, err, "git would run nothing there, and say nothing")
-	require.Contains(t, out, "nothing was changed")
+	require.Error(t, err, out)
 	require.NotContains(t, out, "enabled")
-	require.Equal(t, "before", r.setting(t))
+	require.NoError(t, os.Remove(lock))
+	require.Empty(t, r.setting(t))
+}
+
+func TestInstallGitHooks_SaysWhenThisWorktreesOwnConfigWins(t *testing.T) {
+	r := ghNewRepo(t)
+	r.git(t, r.main, "config", "extensions.worktreeConfig", "true")
+	r.git(t, r.linked, "config", "--worktree", "core.hooksPath", ".githooks")
+
+	out, err := r.target(t, r.linked, "install-git-hooks")
+	require.NoError(t, err, out)
+	require.Contains(t, out, "warning: not in this worktree")
+	require.Equal(t, "hooks of: linked", r.ran(t, r.linked), "the warning is true")
+
+	out, err = r.target(t, r.main, "install-git-hooks")
+	require.NoError(t, err, out)
+	require.NotContains(t, out, "warning", "the other worktrees run the main checkout's")
+	require.Equal(t, "hooks of: main", r.ran(t, r.main))
 }
 
 func TestUninstallGitHooks_ClearsEveryValue(t *testing.T) {
