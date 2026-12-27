@@ -46,10 +46,10 @@ func TestSwTimeTitlesRenderLocal(t *testing.T) {
 	local := `<time datetime="` + at.Format(time.RFC3339) + `" data-clock="title" title="` + ts(at) + `">3h</time>`
 
 	list := getHTMLBody(t, mux, "/console/sessions")
-	require.Contains(t, list, `<span class="when">`+local+`</span>`)
+	require.Contains(t, list, strings.Replace(local, ">3h<", ">seen 3h ago<", 1), "an open session's row says when it was last heard from")
 	page := getHTMLBody(t, mux, "/console/sessions/01SWTIME")
 	require.Contains(t, page, "<div><dt>Started</dt><dd>"+local+"</dd></div>")
-	require.Contains(t, page, "<span>updated "+local+"</span>")
+	require.Contains(t, page, "<span>"+strings.Replace(local, ">3h<", ">last seen 3h ago<", 1)+"</span>")
 	peek := getHTMLBody(t, mux, "/console/sessions/01SWTIME?peek=1")
 	require.Contains(t, peek, `<span class="session-peek-updated">updated `+local+`</span>`)
 	require.False(t, strings.Contains(list+page+peek, `title="`+ts(at)+`">3h</span>`), "no UTC-only title left")

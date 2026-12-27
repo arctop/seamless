@@ -116,7 +116,7 @@
         <thead><tr><th>When</th><th>Event</th><th>Detail</th></tr></thead>
         <tbody>
           {{range .Recent}}
-          <tr id="{{.ID}}" class="row-link" data-href="/console/events/{{.ID}}"><td class="muted">{{ago .When}}</td><td><a href="/console/events/{{.ID}}"><span class="kind {{evtTone .Kind}}" title="{{.Kind}}">{{evtLabel .Kind}}</span></a></td><td>{{.Summary}}</td></tr>
+          <tr id="{{.ID}}" class="row-link" data-href="/console/events/{{.ID}}"><td class="muted">{{ago .When}}</td><td><a href="/console/events/{{.ID}}"><span class="kind {{evtTone .Kind}}" title="{{.Kind}}">{{evtLabel .Kind}}</span></a></td><td>{{.Summary}}{{template "feed-times" .}}</td></tr>
           {{end}}
         </tbody>
       </table>
@@ -187,11 +187,9 @@
   <div class="card">
     {{with .SessionTally}}<h2>Sessions <span class="h2-meta" data-session-tally>{{.Live}} live{{if .Idle}} &middot; {{.Idle}} idle{{end}} &middot; {{.Completed}} completed &middot; {{.Expired}} expired</span></h2>{{end}}
     {{if .Sessions}}
-    <div class="sess">
-      {{range .Sessions}}
-      <div id="{{.ID}}" class="r"><div><div class="id"><a{{if .Headline}} class="sess-headline{{if eq .HeadlineFrom "prompt"}} is-prompt{{end}}"{{end}} href="/console/sessions/{{.ID}}">{{if .Headline}}{{.Headline}}{{else}}{{.Name}}{{end}}</a>{{if .Live}}<span class="badge ok" data-session-state="live"><span class="live-dot"></span>live</span>{{else}}<span class="kind" data-session-state="{{.State}}">{{.State}}</span>{{end}}{{if and .Source (ne .Source "startup")}}<span class="kind faint" title="How this session began">{{.Source}}</span>{{end}}{{if .Ambient}}<span class="kind">ambient</span>{{end}}{{with .Account}} <span class="kind faint" data-account="{{.}}" title="Written by a restricted local account (peer_auth.restricted)">written by account {{.}}</span>{{end}}{{range .Holds}}<span class="claim" title="The task this session has claimed">{{icon "terminal"}}<a href="/console/tasks/{{.ID}}">{{shownTitle .Title}}</a></span>{{end}}</div>{{if .Headline}}<div class="find sess-name"><span class="mono">{{.Name}}</span> &middot; {{if eq .HeadlineFrom "task"}}has claimed this task{{else}}its first prompt{{end}}</div>{{end}}{{if .Findings}}<div class="find">{{.Findings}}</div>{{end}}</div><span class="when">{{ago .Updated}}</span></div>
-      {{end}}
-    </div>
+    <div class="kit-sec is-list"><div class="kit-group" data-rows>
+      {{range .Sessions}}{{template "agent-row" .}}{{end}}
+    </div></div>
     {{else}}<div class="empty">No sessions in {{.Slug}}</div>{{end}}
     <p class="sess-more">{{if lt (len .Sessions) .SessionTally.Total}}{{len .Sessions}} of {{.SessionTally.Total}} &middot; {{end}}<a href="/console/sessions?project={{.Slug}}">all sessions</a></p>
   </div>

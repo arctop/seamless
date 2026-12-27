@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/arctop/seamless/internal/core"
-	"github.com/arctop/seamless/internal/diary"
 	"github.com/arctop/seamless/internal/features"
 	"github.com/arctop/seamless/internal/markdown"
 	"github.com/arctop/seamless/internal/store"
@@ -22,25 +21,24 @@ import (
 // sessionSortKeys are the accepted ?sort values on the sessions list.
 var sessionSortKeys = []string{"recent", "name"}
 
-// sessionStatusNames widens core.SessionStatuses for an error message.
-//
-// Derived, not transcribed: the canonical set is the authority, and this exact
-// set is where transcription already drifted. seam's --status help said
-// "active|completed" while this handler has always accepted "expired" too, so a
-// list copied from the help text would have silently rejected a status that
-// works.
+// sessionStatusNames is every ?status value, for an error message: the four
+// states and the stored statuses, each set the authority's own.
 func sessionStatusNames() []string {
-	out := make([]string, len(core.SessionStatuses))
-	for i, st := range core.SessionStatuses {
-		out[i] = string(st)
+	var out []string
+	for _, st := range store.SessionStates {
+		out = append(out, string(st))
+	}
+	for _, st := range core.SessionStatuses {
+		if !slices.Contains(out, string(st)) {
+			out = append(out, string(st))
+		}
 	}
 	return out
 }
 
-// sessionRow is a display projection of a session for the list page. Live is
-// core.Session.LiveAsOf: true for an active session whose last activity is
-// within the idle TTL, or that holds a live claim; an active row that is
-// neither (idle) has Live false and is awaiting the reaper.
+// sessionRow is a session of the list as its JSON names it; the page draws
+// Row, the row every screen draws an agent by (agent_row.go). State is
+// store.SessionStateAt's word, and Live is State's "live".
 type sessionRow struct {
 	ID       string    `json:"id"`
 	Name     string    `json:"name"`
@@ -53,6 +51,7 @@ type sessionRow struct {
 	Host     string    `json:"host,omitempty"`    // machine the agent ran on ("" = before host scoping)
 	Account  string    `json:"account,omitempty"` // restricted account that started it ("" = owner)
 	Live     bool      `json:"live"`
+	State    string    `json:"state"`
 	Findings string    `json:"findings"`
 	Tokens   int       `json:"tokens"` // real model tokens harvested from the transcript (0 = none)
 	Updated  time.Time `json:"updated"`
@@ -67,36 +66,20 @@ type sessionRow struct {
 	// TranscriptPath is the file the agent client wrote, on its computer
 	// (shown for flagged sessions only).
 	TranscriptPath string `json:"transcriptPath,omitempty"`
-	// Headline is what the row is titled by, what the session is doing
-	// (sessionHeadlines): the task it holds, else its first prompt; "" when it
-	// has neither, and the row keeps its name as the title. HeadlineFrom says
-	// which (headlineTask, headlinePrompt). With a headline the name is the
-	// row's second line.
+	// Headline is what the row is titled by, what the session is doing or did
+	// (sessionHeadlines), "" when it has nothing better than its name;
+	// HeadlineFrom says which source it is.
 	Headline     string `json:"headline,omitempty"`
 	HeadlineFrom string `json:"headlineFrom,omitempty"`
+	// Row is the row as the page draws it.
+	Row agentRow `json:"-"`
 }
 
-// Heading is the row's title: its headline, else its name, else its short id.
-func (r sessionRow) Heading() string {
-	if r.Headline != "" {
-		return r.Headline
-	}
-	return r.NameOrID()
-}
-
-// NameOrID is the session's name, or its short id when it has none.
-func (r sessionRow) NameOrID() string {
-	if r.Name != "" {
-		return r.Name
-	}
-	return shortID(r.ID)
-}
-
-// sessionsData is the payload for the sessions list page. Active counts genuinely
-// live sessions (core.Session.LiveAsOf: heartbeated within the idle TTL, or
-// holding a live claim); Idle counts active sessions gone quiet past it with no
-// live claim (the reaper will expire them); Completed and Expired count those
-// terminal states. All are windowed; Total is the all-time count.
+// sessionsData is the payload for the sessions list page. Active, Idle,
+// Completed and Expired count every session the page's filters keep, its cap
+// aside, by state (store.TallySessions): Active is the live ones, by the one
+// rule that says so, and Idle those still open that are not. Total is the
+// all-time count.
 type sessionsData struct {
 	Filter      string         `json:"filter"`
 	Query       string         `json:"query,omitempty"`
@@ -156,6 +139,51 @@ type sessionsData struct {
 // ShowFlagFilter reports whether the page offers the flag filter.
 func (d sessionsData) ShowFlagFilter() bool { return d.Flagged > 0 || d.Verdict != "" }
 
+// sessionsPath is the Sessions list's address.
+const sessionsPath = "/console/sessions"
+
+// Group is the list's rows in one state, in the list's order: a page groups
+// its rows by state.
+func (d sessionsData) Group(state store.SessionState) sessionGroup {
+	g := sessionGroup{State: state}
+	for _, r := range d.Sessions {
+		if r.State == string(state) {
+			g.Rows = append(g.Rows, r.Row)
+		}
+	}
+	switch state {
+	case store.SessionStateLive:
+		g.Title, g.Gloss, g.Count = "Live", "Heard from within the idle window, or its claim still runs", d.Active
+	case store.SessionStateIdle:
+		g.Title, g.Gloss, g.Count = "Idle", "Still open, but not live: it closes as expired by itself", d.Idle
+	case store.SessionStateCompleted:
+		g.Title, g.Gloss, g.Count = "Completed", "Ended by its agent, its findings kept", d.Completed
+	case store.SessionStateExpired:
+		g.Title, g.Gloss, g.Count = "Expired", "Closed after it went idle", d.Expired
+	}
+	return g
+}
+
+// Groups are the list's groups that hold a row.
+func (d sessionsData) Groups() []sessionGroup {
+	var out []sessionGroup
+	for _, state := range store.SessionStates {
+		if g := d.Group(state); len(g.Rows) > 0 {
+			out = append(out, g)
+		}
+	}
+	return out
+}
+
+// sessionGroup is the list's rows in one state. Count is every session of
+// that state the filters keep, the list's cap aside.
+type sessionGroup struct {
+	State        store.SessionState
+	Title, Gloss string
+	Count        int
+	Rows         []agentRow
+}
+
 // sessionsListCap is how many sessions the list shows, the newest first; a
 // focused day shows up to sessionsDayCap, so every session the capture
 // calendar counted for the day stays reachable.
@@ -195,15 +223,20 @@ func (s *Service) sessionsList(w http.ResponseWriter, r *http.Request) {
 	// caller cannot tell that from a filter that matched everything. Note the
 	// inconsistency it leaves behind: a bad ?sort has always been a loud 400 twenty
 	// lines down.
-	filter := r.URL.Query().Get("status") // "", active, completed, expired
-	var statusFilter core.SessionStatus
-	if filter != "" {
-		statusFilter = core.SessionStatus(filter)
-		if !statusFilter.Valid() {
-			s.badRequest(w, r, fmt.Sprintf("invalid status %q: valid values are %s",
-				filter, strings.Join(sessionStatusNames(), ", ")))
-			return
-		}
+	// The page offers the four states (live, idle, completed, expired);
+	// active, the stored status of both open ones, answers as it always has.
+	filter := r.URL.Query().Get("status")
+	listFilter := store.SessionFilter{Idle: s.idleTTL()}
+	switch {
+	case filter == "":
+	case slices.Contains(store.SessionStates, store.SessionState(filter)):
+		listFilter.State = store.SessionState(filter)
+	case core.SessionStatus(filter).Valid():
+		listFilter.Status = core.SessionStatus(filter)
+	default:
+		s.badRequest(w, r, fmt.Sprintf("invalid status %q: valid values are %s",
+			filter, strings.Join(sessionStatusNames(), ", ")))
+		return
 	}
 	sortKey := r.URL.Query().Get("sort")
 	if sortKey == "" {
@@ -225,7 +258,6 @@ func (s *Service) sessionsList(w http.ResponseWriter, r *http.Request) {
 	// The ?verdict= filter: flagged sessions, or one verdict's. Loud on a
 	// value it cannot read, like every other filter here.
 	verdict := r.URL.Query().Get("verdict")
-	listFilter := store.SessionFilter{Status: statusFilter}
 	if !verdictFilter(verdict, &listFilter) {
 		s.badRequest(w, r, fmt.Sprintf("invalid verdict %q: valid values are %s", verdict, strings.Join(verdictFilterValues(), ", ")))
 		return
@@ -310,13 +342,12 @@ func (s *Service) sessionsList(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	matched := len(sessions)
-	if matched >= listFilter.Limit {
-		if matched, err = store.CountSessionsWhere(ctx, s.db(ctx), listFilter); err != nil {
-			s.serverError(w, r, err)
-			return
-		}
+	tally, err := store.TallySessions(ctx, s.db(ctx), listFilter)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
 	}
+	matched := max(tally.Total, len(sessions))
 	flagged, err := store.CountFlaggedSessions(ctx, s.db(ctx))
 	if err != nil {
 		s.serverError(w, r, err)
@@ -329,39 +360,27 @@ func (s *Service) sessionsList(w http.ResponseWriter, r *http.Request) {
 	}
 
 	now := time.Now()
-	heads := s.sessionHeadlines(ctx, sessions, now)
 	rows := make([]sessionRow, 0, len(sessions))
-	active, idle, completed, expired := 0, 0, 0, 0
-	for _, sess := range sessions {
-		plain := markdown.PlainText(sess.Findings)
-		live := sess.LiveAsOf(now, s.cfg.SessionIdleTTL)
-		switch sess.Status {
-		case core.SessionActive:
-			if live {
-				active++
-			} else {
-				idle++
-			}
-		case core.SessionExpired:
-			expired++
-		default:
-			completed++
-		}
+	for i, ag := range s.agentRows(ctx, sessions, now, sessionsPath) {
+		sess := sessions[i]
 		row := sessionRow{
 			ID: sess.ID, Name: sess.Name, Project: sess.ProjectSlug,
 			Status: string(sess.Status), Source: sess.Source, Ambient: sess.Ambient,
-			Harness: harnessOf(sess), Model: sess.Model, Host: sess.Host, Account: sess.Account,
-			Live: live, Findings: snippet(plain, 120), Tokens: sess.Tokens.Total,
+			Harness: ag.Harness, Model: sess.Model, Host: sess.Host, Account: sess.Account,
+			Live: ag.Live(), State: string(ag.State),
+			Findings: snippet(markdown.PlainText(sess.Findings), 120), Tokens: sess.Tokens.Total,
 			Updated: sess.UpdatedAt,
 		}
-		if h, ok := heads[sess.ID]; ok {
-			row.Headline, row.HeadlineFrom = h.Text, h.From
+		if ag.From != "" {
+			row.Headline, row.HeadlineFrom = ag.Title, ag.From
 		}
 		if sess.Flagged() {
 			row.Verdict, row.Reason, row.Tone = string(sess.Verdict), sess.VerdictReason, verdictTone(sess.Verdict)
 			row.Copy, row.TranscriptPath = string(sess.Transcript), sess.TranscriptPath
 			row.Kept = s.cfg.Transcripts != nil && s.cfg.Transcripts.Kept(sess.ID)
+			ag.Verdict, ag.Reason, ag.Tone, ag.Kept = row.Verdict, row.Reason, row.Tone, row.Kept
 		}
+		row.Row = ag
 		rows = append(rows, row)
 	}
 	if sortKey == "name" {
@@ -381,7 +400,7 @@ func (s *Service) sessionsList(w http.ResponseWriter, r *http.Request) {
 		Active: "sessions",
 		Data: sessionsData{
 			Filter: filter, Query: query, Sort: sortKey,
-			Active: active, Idle: idle, Completed: completed, Expired: expired,
+			Active: tally.Live, Idle: tally.Idle, Completed: tally.Completed, Expired: tally.Expired,
 			Total:  counts.Sessions,
 			Window: win.Key, WindowLabel: win.Label, Windows: windowOptions(win.Key),
 			WindowParam: chosen,
@@ -458,98 +477,6 @@ func (s *Service) captureCalendar(ctx context.Context, now time.Time, selected s
 	return calendarGrid(buckets, start, selected), &captureStreak{Current: current, Longest: longest}
 }
 
-// The sources of a session row's headline (sessionHeadline.From).
-const (
-	headlineTask   = "task"   // the task it holds with a live claim
-	headlinePrompt = "prompt" // its first prompt, as the Diary's about line reads one
-)
-
-// sessionHeadline is what a session row is titled by: what the session is
-// doing, in words, rather than its generated name.
-type sessionHeadline struct {
-	// Text is the title; "" when the session holds no task and has no prompt
-	// to show, and its row keeps its name.
-	Text string
-	// From is where Text came from: headlineTask or headlinePrompt.
-	From string
-	// Held is the tasks the session holds with a live claim, oldest-created
-	// first (ClaimsHeldBy's order), for a list that also marks its claims.
-	Held []core.Task
-}
-
-// sessionHeadlines titles a list of sessions by what each is doing, in two
-// reads for the whole list through the request's handle, so a locked
-// project's tasks and prompts are absent from both:
-//
-//   - an active session holding a task with a live claim is titled by the
-//     task (store.ClaimsHeldBy), and by how many more it holds;
-//   - any other session whose findings are not its agent's own is titled by
-//     its first prompt (store.SessionFirstPrompts: DiaryFirstPrompts' events,
-//     over the session's life), by the rules the Diary's about line follows:
-//     findings the agent wrote come first, and a prompt shows as its first
-//     line with words, markdown stripped, cut on a word (diary.ExplicitFindings,
-//     diary.FirstLine);
-//   - a session whose agent wrote findings is not titled: its row shows them.
-//
-// A session absent from the map has no headline. A read that fails costs the
-// headlines, never the page: the rows keep their names.
-func (s *Service) sessionHeadlines(ctx context.Context, sessions []core.Session, now time.Time) map[string]sessionHeadline {
-	out := make(map[string]sessionHeadline, len(sessions))
-	db := s.db(ctx)
-	var active []string
-	for _, sess := range sessions {
-		if sess.Status == core.SessionActive {
-			active = append(active, sess.ID)
-		}
-	}
-	held := map[string][]core.Task{}
-	if len(active) > 0 {
-		h, err := store.ClaimsHeldBy(ctx, db, active)
-		if err != nil {
-			s.logger.Warn("console: session headlines: claims", "error", err)
-		} else {
-			held = h
-		}
-	}
-	var asking []string
-	for _, sess := range sessions {
-		var live []core.Task
-		if sess.Status == core.SessionActive {
-			for _, t := range held[sess.ID] {
-				if t.ClaimLive(now) {
-					live = append(live, t)
-				}
-			}
-		}
-		if len(live) > 0 {
-			text := core.TruncateWords(shownTitle(live[0].Title), diary.AboutMaxRunes)
-			if len(live) > 1 {
-				text += ", and " + plural(len(live)-1, "more task", "more tasks")
-			}
-			out[sess.ID] = sessionHeadline{Text: text, From: headlineTask, Held: live}
-			continue
-		}
-		if !diary.ExplicitFindings(sess.Findings) {
-			asking = append(asking, sess.ID)
-		}
-	}
-	if len(asking) == 0 {
-		return out
-	}
-	// A session's first prompt of all its life, not of a day.
-	prompts, err := store.SessionFirstPrompts(ctx, db, asking)
-	if err != nil {
-		s.logger.Warn("console: session headlines: first prompts", "error", err)
-		return out
-	}
-	for _, id := range asking {
-		if line := diary.FirstLine(prompts[id]); line != "" {
-			out[id] = sessionHeadline{Text: line, From: headlinePrompt}
-		}
-	}
-	return out
-}
-
 // sessionSortName is the key for the "name" sort: the display name, or the id
 // when a session is unnamed, lowercased.
 func sessionSortName(row sessionRow) string {
@@ -601,11 +528,13 @@ type sessionDetail struct {
 	// Flag is the session's flag and its transcript copy; nil -- absent from
 	// the JSON, no card -- for a session that is not flagged.
 	Flag *sessionFlagView `json:"flag,omitempty"`
-	// Prompt is the session's first prompt, the line its row in the Sessions
-	// list is titled by (sessionPrompt), and Mishaps the mishaps it reported
-	// when it ended (sessionMishaps); each absent when it has none.
+	// Prompt is the first line of the session's first prompt, a source of its
+	// title (sessionHeadlines), and Mishaps the mishaps it reported when it
+	// ended (sessionMishaps); each absent when it has none.
 	Prompt  string         `json:"prompt,omitempty"`
 	Mishaps []sessMishapVM `json:"mishaps,omitempty"`
+	// What the page answers beyond its events (session_page.go).
+	sessionAnswers
 }
 
 // TimelineCapped reports whether the timeline holds fewer events than the
@@ -701,6 +630,8 @@ func (s *Service) sessionDetail(w http.ResponseWriter, r *http.Request) {
 	byKind := map[string]int{}
 	toolCalls, reads, writes := 0, 0, 0
 	injected := map[string]struct{}{}
+	var given []string // injected's ids, in the order they reached it
+	briefing := ""     // the event that carried the first of them
 	readItems := map[string]struct{}{}
 	var evs []core.Event
 	total := 0
@@ -748,8 +679,14 @@ func (s *Service) sessionDetail(w http.ResponseWriter, r *http.Request) {
 			case core.EventMemoryWritten:
 				writes++
 			case core.EventInjected:
+				if briefing == "" {
+					briefing = e.ID
+				}
 				for _, itemID := range injectedEventItemIDs(e) {
-					injected[itemID] = struct{}{}
+					if _, seen := injected[itemID]; !seen {
+						injected[itemID] = struct{}{}
+						given = append(given, itemID)
+					}
 				}
 			}
 		}
@@ -796,12 +733,13 @@ func (s *Service) sessionDetail(w http.ResponseWriter, r *http.Request) {
 	// rather than failing the whole detail page.
 	if held, herr := store.TasksClaimedBy(ctx, s.db(ctx), sess.ID); herr == nil {
 		for _, t := range held {
+			vm := claimedTaskVM{ID: t.ID, Title: t.Title, PlanSlug: t.PlanSlug}
 			if !t.ClaimLive(now) {
+				data.Lapsed = append(data.Lapsed, vm)
 				continue
 			}
-			vm := claimedTaskVM{ID: t.ID, Title: t.Title, PlanSlug: t.PlanSlug}
 			if t.LeaseExpiresAt != nil {
-				vm.LeaseLeft = durUntil(*t.LeaseExpiresAt, now)
+				vm.LeaseLeft = leaseLeft(*t.LeaseExpiresAt, now)
 			}
 			data.ClaimedTasks = append(data.ClaimedTasks, vm)
 		}
@@ -833,16 +771,19 @@ func (s *Service) sessionDetail(w http.ResponseWriter, r *http.Request) {
 			s.logger.Warn("console: session trials recorded", "session", sess.ID, "error", terr)
 		}
 	}
-	// What it was asked and what it reported going wrong (the page and the
-	// JSON; the peek fragment shows neither).
-	if r.URL.Query().Get("peek") != "1" {
-		data.Prompt, data.Mishaps = s.sessionPrompt(ctx, sess.ID), s.sessionMishaps(ctx, sess.ID)
+	// What it was asked, was given and cost, and how it ended (the panel says
+	// only the last).
+	full := r.URL.Query().Get("peek") != "1"
+	s.answers(ctx, &data, sess, now, full)
+	if full {
+		data.Briefing = briefing
+		data.Given, data.GivenMore = s.sessionGiven(ctx, given, readItems)
 	}
 	// The conversation's card (the page and the JSON; the peek fragment is a
 	// compact summary that shows none). A record that cannot be read costs the
 	// card its content, never the page, and the card says so rather than
 	// showing part of the record.
-	if r.URL.Query().Get("peek") != "1" {
+	if full {
 		if conv, cerr := s.conversationFor(ctx, sess, data.ShowTrials); cerr != nil {
 			s.logger.Warn("console: session conversation", "session", sess.ID, "error", cerr)
 			data.Conversation = &conversationView{Err: "This conversation's record could not be read; the daemon's log has the error."}
@@ -852,21 +793,17 @@ func (s *Service) sessionDetail(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s.renderDetail(w, r, "session", pageData{
-		Title:  sessionPageTitle(sess),
+		Title:  sessionPageTitle(data.Title, sess.ProjectSlug),
 		Active: "sessions",
 		Data:   data,
 	})
 }
 
 // sessionPageTitle is a session page's title, the browser tab's and the
-// palette's Recent row's: the session's name (its short id when it has none)
-// and its project.
-func sessionPageTitle(sess core.Session) string {
-	name := sess.Name
-	if name == "" {
-		name = shortID(sess.ID)
-	}
-	return "Session " + name + " · " + cmp.Or(sess.ProjectSlug, validate.GlobalProject)
+// palette's Recent row's: what the session is titled by everywhere
+// (sessionHeadlines), and its project.
+func sessionPageTitle(title, project string) string {
+	return title + " · " + cmp.Or(project, validate.GlobalProject)
 }
 
 // sessionWorkKinds are the events that say what a session moved and wrote

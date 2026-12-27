@@ -107,8 +107,8 @@ var screens = []screen{
 		Doc:     "reference/console#home", Words: []string{"waits on you", "Gate", "Held write", "Claim", "claim lapsed"},
 		Min: levelBasic, NavRow: true},
 	{ID: "now", Label: "Now", Icon: "radar", Href: "/console/now", Key: "n",
-		Purpose: "Every live agent across every project, with the claims it holds. Around them: what they just produced, the loose ends nobody is carrying, and the work ready to pick up next.",
-		Doc:     "reference/console#now", Words: []string{"Session", "claimed by", "claim lapsed", "Ready"},
+		Purpose: "Every live agent across every project, a row each: what it is doing, the claims it holds and what it last said. Around them: what they just produced, the loose ends nobody is carrying, and the work ready to pick up next.",
+		Doc:     "reference/console#now", Words: []string{"Session", "live", "claimed by", "claim lapsed", "Ready"},
 		Min: levelStandard, NavRow: true},
 	{ID: "interactions", Label: "Interactions", Icon: "activity", Href: "/console/interactions", Key: "i",
 		Purpose: "A live stream of prompts, tool calls, context reaching agents, session changes and plan activity. The newest arrives at the top.",
@@ -145,8 +145,8 @@ var screens = []screen{
 		Doc:     "reference/console#tasks", Words: []string{"waits on you", "Gate", "Claim", "claim lapsed", "Lease", "Ready"},
 		Min: levelBasic, NavRow: true, Scope: "tasks"},
 	{ID: "sessions", Label: "Sessions", Icon: "terminal", Href: "/console/sessions", Key: "s",
-		Purpose: "Every agent session: the ones running, and what each finished one found and left behind.",
-		Doc:     "reference/console#sessions", Words: []string{"Session", "Finding", "Briefing", "kept"},
+		Purpose: "Every agent session, named by what it did. A session's page says what it was asked, what it was given, what it did, what it cost, and whether it went wrong.",
+		Doc:     "reference/console#sessions", Words: []string{"Session", "live", "idle", "Finding", "Briefing", "kept"},
 		Min: levelBasic, NavRow: true, Scope: "sessions"},
 	// The repo locks (locks.go): every lock on a repository's refs, and the
 	// declarations waiting for the owner, each an item of Home at every level.
@@ -160,7 +160,7 @@ var screens = []screen{
 	// owner who turns the board on at any level reads it.
 	{ID: "board", Label: "Board", Icon: "message-square", Href: "/console/board", Key: "j",
 		Purpose: "The messages agents' sessions send each other, to one session or a channel, drawn as conversations. You are its reader: what waits on you is a gate on a task, never a message.",
-		Doc:     "reference/console#board", Words: []string{"Session", "Gate"},
+		Doc:     "reference/console#board", Words: []string{"Session", "live", "Gate"},
 		Min: levelBasic, Feature: features.MessageBoard, NavRow: true},
 	{ID: "memories", Label: "Memories", Icon: "database", Href: "/console/memories", Key: "m",
 		Purpose: "What agents carry from one session to the next: constraints, decisions, runbooks and context.",

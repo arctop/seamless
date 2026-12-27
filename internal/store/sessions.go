@@ -852,6 +852,11 @@ func ListSessions(ctx context.Context, db *sql.DB, status core.SessionStatus, si
 type SessionFilter struct {
 	// Status keeps one status; "" keeps all.
 	Status core.SessionStatus
+	// State keeps the sessions in one state (SessionStateAt), judged at the
+	// wall clock with Idle as the threshold (<= 0 is core.SessionIdleTTL);
+	// "" keeps all.
+	State SessionState
+	Idle  time.Duration
 	// Since keeps the sessions updated since then, as ListSessions reads it;
 	// zero means all time.
 	Since time.Time
@@ -918,6 +923,10 @@ func (f SessionFilter) where(now time.Time) (string, []any) {
 	}
 	if f.Status != "" {
 		add(`status = ?`, string(f.Status))
+	}
+	if f.State != "" {
+		cond, vals := f.state(now)
+		add(cond, vals...)
 	}
 	if !f.Since.IsZero() {
 		add(`(updated_at >= ? OR (status = 'active' AND `+sessionHoldsLive+`))`,

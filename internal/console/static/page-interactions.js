@@ -118,7 +118,40 @@ window.SEAM_NO_LIVE_REFRESH = true; // this screen is the live feed -- it owns i
     return sess && kind;
   }
 
-  function applyFilter(node, d) { node.hidden = !matches(d); }
+  // The same sentence from the same session, again and again, is one row with
+  // how many times it was said, as every feed of the console folds one
+  // (collapseRepeats); the number is a button that shows each. Never across
+  // the divider, and never a row that is open. It answers how many events the
+  // filters keep.
+  var unfolded = {};
+  function said(d) { return [d.sessionId, d.kind, d.label, d.summary, beforeArrival(d)].join('\u0000'); }
+  function times(r, n) {
+    var chip = r.el.querySelector('.ix-times');
+    if (n < 2) { if (chip) chip.remove(); return; }
+    if (!chip) {
+      chip = el('button', 'ix-times feed-times');
+      chip.type = 'button';
+      chip.onclick = function (e) { e.preventDefault(); unfolded[said(r.data)] = true; updateEmpty(); };
+      r.el.querySelector('summary').appendChild(chip);
+    }
+    chip.textContent = '\u00d7' + n;
+    chip.setAttribute('aria-label', 'Said ' + n + ' times: show each');
+  }
+  function foldRepeats() {
+    var head = null, n = 0, kept = 0;
+    order.forEach(function (id) {
+      var r = rows[id], on = matches(r.data);
+      r.el.hidden = !on;
+      if (!on) return;
+      kept++;
+      if (head && !r.el.open && !unfolded[said(r.data)] && said(r.data) === said(head.data)) { r.el.hidden = true; n++; return; }
+      if (head) times(head, n);
+      head = r;
+      n = 1;
+    });
+    if (head) times(head, n);
+    return kept;
+  }
 
   function newer(a, b) { // is a strictly newer than b?
     if (!b) return true;
@@ -135,7 +168,6 @@ window.SEAM_NO_LIVE_REFRESH = true; // this screen is the live feed -- it owns i
     rememberAttribution(d);
     var node = buildRow(d);
     rows[d.id] = { data: d, el: node };
-    applyFilter(node, d);
     var at = order.length;
     for (var i = 0; i < order.length; i++) {
       if (newer(d, rows[order[i]].data)) { at = i; break; }
@@ -198,10 +230,7 @@ window.SEAM_NO_LIVE_REFRESH = true; // this screen is the live feed -- it owns i
   }
 
   function updateEmpty() {
-    var visible = 0;
-    order.forEach(function (id) {
-      if (rows[id] && rows[id].el && !rows[id].el.hidden) visible++;
-    });
+    var visible = foldRepeats();
     if (countEl) countEl.textContent = String(visible);
     emptyEl.hidden = visible > 0;
     if (emptyCopy) {
@@ -211,7 +240,7 @@ window.SEAM_NO_LIVE_REFRESH = true; // this screen is the live feed -- it owns i
     }
     if (emptyHelp) {
       emptyHelp.textContent = order.length
-        ? 'Adjust the event type or session lane to bring loaded events back into view.'
+        ? 'Adjust the event type or the session to bring loaded events back into view.'
         : 'New events will appear here at the top. Add a recent window when you need earlier context.';
     }
     if (emptyLoadBtn) emptyLoadBtn.hidden = order.length > 0;
@@ -237,24 +266,20 @@ window.SEAM_NO_LIVE_REFRESH = true; // this screen is the live feed -- it owns i
     sids.forEach(function (sid) { tabs.push({ key: sid, label: names[sid], n: counts[sid] }); });
     if (none) tabs.push({ key: '__none__', label: 'unattributed', n: none });
 
+    // Drawn again only when it changed, and never under a hand on it.
+    var drawn = tabs.map(function (t) { return t.key + t.label + t.n; }).join('|');
+    if (drawn === tabsEl.seamDrawn || (tabsEl.seamDrawn && document.activeElement === tabsEl)) return;
+    tabsEl.seamDrawn = drawn;
     tabsEl.textContent = '';
     tabs.forEach(function (t) {
-      var b = el('button', 'ix-tab' + (filter === t.key ? ' active' : ''));
-      b.type = 'button';
-      b.appendChild(document.createTextNode(t.label + ' '));
-      b.appendChild(el('span', 'n', t.n));
-      b.onclick = function () { filter = t.key; applyAll(); refreshTabs(); };
-      tabsEl.appendChild(b);
+      var o = el('option', '', t.label + ' (' + t.n + ')');
+      o.value = t.key;
+      o.selected = filter === t.key;
+      tabsEl.appendChild(o);
     });
   }
-
-  function applyAll() {
-    order.forEach(function (id) {
-      var r = rows[id];
-      applyFilter(r.el, r.data);
-    });
-    updateEmpty();
-  }
+  tabsEl.onchange = function () { filter = tabsEl.value; updateEmpty(); };
+  tabsEl.onblur = refreshTabs;
 
   // --- Kind (category) filter segments ---
   if (kindsEl) {
@@ -264,7 +289,7 @@ window.SEAM_NO_LIVE_REFRESH = true; // this screen is the live feed -- it owns i
       kindFilter = seg.getAttribute('data-cat');
       var segs = kindsEl.querySelectorAll('.ix-seg');
       for (var i = 0; i < segs.length; i++) segs[i].classList.toggle('active', segs[i] === seg);
-      applyAll();
+      updateEmpty();
     });
   }
 

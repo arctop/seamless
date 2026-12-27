@@ -93,7 +93,7 @@ type projectWorkspaceData struct {
 	OffPlan offPlanVM
 	Blocked int // open tasks blocked by an unfinished dependency
 
-	Sessions     []projSessionVM
+	Sessions     []agentRow
 	SessionTally store.ProjectSessionTally // the project's sessions by state, the tab's header
 
 	Memories  []projMemoryVM

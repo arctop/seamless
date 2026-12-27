@@ -286,12 +286,6 @@ func New(cfg Config) (*Service, error) {
 	if err := addWarrantRenewalPages(pages); err != nil {
 		return nil, err
 	}
-	// The Board page likewise (board.go).
-	boardPage, err := template.New("layout").Funcs(funcs).ParseFS(templateFS, "templates/layout.html", "templates/board.html")
-	if err != nil {
-		return nil, fmt.Errorf("console: parse board: %w", err)
-	}
-	pages["board"] = boardPage
 	// host is the machine's own name as the OS gives it ("" when it gives
 	// none): the sidebar's account row and Settings > Your setup show it.
 	host, hostName := "", ""

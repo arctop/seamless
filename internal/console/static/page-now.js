@@ -19,7 +19,7 @@ SeamConsole.page('page-now.js', function (main, life) {
       // Words, as every other lease in the console reads (render.go
       // leaseLeft): "42m left", never "42:07", which reads as a clock time.
       // Written only when it changes: the same words set again repaint the row.
-      var words = left >= 3600 ? Math.floor(left / 3600) + 'h ' + Math.floor((left % 3600) / 60) + 'm left' :
+      var words = left >= 86400 ? Math.floor(left / 86400) + 'd left' : left >= 3600 ? Math.floor(left / 3600) + 'h left' :
         left < 60 ? '<1m left' : Math.floor(left / 60) + 'm left';
       if (v.textContent !== words) v.textContent = words;
       el.classList.remove('lease-lapsed');

@@ -336,6 +336,22 @@ On screen: "51 of 58 sessions kept knowledge", "kept nothing".
 
 Earlier names, which labels no longer say: knowledge continuity, retained.
 
+### Live {#word-live}
+
+An agent session that works now: Seamless heard from it within the idle window (45 minutes, unless you set another), or it has claimed a task or a lock whose lease still runs.
+
+On screen: "7 agents live".
+
+Earlier names, which labels no longer say: active session, heartbeating.
+
+### Idle {#word-idle}
+
+A session that is still open but not live: nothing was heard from it within the idle window, and it has no claim. It closes as expired by itself.
+
+On screen: "3 idle".
+
+Earlier names, which labels no longer say: awaiting expiry.
+
 ### Claimed by {#word-claimed-by}
 
 The agent session that has the task. Nobody else can take it until the session releases the claim, finishes the task, ends, or lets the claim lapse.

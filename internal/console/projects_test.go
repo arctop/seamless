@@ -422,7 +422,7 @@ func TestPbGlobalIsTheSharedContextLine(t *testing.T) {
 		require.True(t, strings.HasPrefix(data.Global.Line, "2 memories, 1 note"), data.Global.Line)
 
 		body := getHTMLBody(t, mux, "/console/projects?group="+view)
-		require.Contains(t, body, `<a class="project-global-line" href="/console/context"`, view)
+		require.Contains(t, body, `<a class="project-global-line" href="/console/settings?s=privacy#pv-crossings"`, view)
 		require.Contains(t, body, "<strong>Global scope:</strong> 2 memories, 1 note", view)
 		require.NotContains(t, body, "Global context", "%s draws no global card", view)
 		require.NotContains(t, body, "shared root", view)

@@ -20,7 +20,6 @@ import (
 	"time"
 
 	"github.com/arctop/seamless/internal/core"
-	"github.com/arctop/seamless/internal/markdown"
 	"github.com/arctop/seamless/internal/plans"
 	"github.com/arctop/seamless/internal/store"
 )
@@ -427,35 +426,6 @@ type planStepCtx struct {
 	ret string
 }
 
-// projSessionVM is one row on the Sessions tab. State is its word, the
-// Sessions screen's: live, idle (active, past the idle window, holding no live
-// claim), completed or expired.
-type projSessionVM struct {
-	ID       string
-	Name     string
-	Status   string
-	State    string
-	Source   string
-	Account  string // restricted account that started it ("" = owner)
-	Ambient  bool
-	Live     bool // core.Session.LiveAsOf at the read
-	Findings string
-	Holds    []heldTaskVM // the tasks the session holds a live claim on
-	Updated  time.Time
-	// Headline titles the row by what the session is doing, as the Sessions
-	// screen does (sessionHeadlines): the task it holds, else its first
-	// prompt. "" keeps the name. HeadlineFrom is headlineTask or headlinePrompt.
-	Headline     string
-	HeadlineFrom string
-}
-
-// heldTaskVM is a task a live session holds, as its row names it: by title,
-// linked to the task.
-type heldTaskVM struct {
-	ID    string
-	Title string
-}
-
 // projectSessionsShown caps the Sessions tab's rows; the header counts them
 // all and links to the Sessions screen filtered to the project.
 const projectSessionsShown = 60
@@ -545,13 +515,16 @@ func (s *Service) fillOverviewTab(r *http.Request, data *projectWorkspaceData, w
 	data.Trend = trend
 
 	if s.cfg.Events != nil {
-		evs, err := s.eventLog(ctx).ProjectEvents(ctx, slug, nil, ledgerExcludedKinds, projectRecentRows)
+		evs, err := s.eventLog(ctx).ProjectEvents(ctx, slug, nil, ledgerExcludedKinds, projectRecentScan)
 		if err != nil {
 			return err
 		}
 		for _, e := range evs {
 			data.Recent = append(data.Recent, toEventRow(e))
 		}
+		// The same sentence from the same session is one row with its count.
+		data.Recent = collapseRepeats(data.Recent)
+		data.Recent = data.Recent[:min(len(data.Recent), projectRecentRows)]
 	}
 	return nil
 }
@@ -559,6 +532,9 @@ func (s *Service) fillOverviewTab(r *http.Request, data *projectWorkspaceData, w
 // projectRecentRows is how many of the project's events Overview's Recent
 // activity lists.
 const projectRecentRows = 8
+
+// projectRecentScan is how many are read for them: repeats fold into one row.
+const projectRecentScan = 64
 
 // fillTasksTab loads the Plans & tasks panel as of now: each active plan's
 // live card (rollup, narrative note, the head's count of its steps by their
@@ -1441,38 +1417,9 @@ func (s *Service) fillSessionsTab(ctx context.Context, data *projectWorkspaceDat
 	if err != nil {
 		return err
 	}
-	// Two reads for the whole list (the held tasks and the first prompts),
-	// through the request's handle.
-	heads := s.sessionHeadlines(ctx, sessions, now)
-	for _, sess := range sessions {
-		h := heads[sess.ID]
-		vm := projSessionVM{
-			ID: sess.ID, Name: sessionLabel(sess), Status: string(sess.Status),
-			Source: sess.Source, Account: sess.Account, Ambient: sess.Ambient,
-			Live:     sess.LiveAsOf(now, s.cfg.SessionIdleTTL),
-			Findings: snippet(markdown.PlainText(sess.Findings), 140), Updated: sess.UpdatedAt,
-			Headline: h.Text, HeadlineFrom: h.From,
-		}
-		vm.State = sessionState(sess, vm.Live)
-		for _, t := range h.Held {
-			vm.Holds = append(vm.Holds, heldTaskVM{ID: t.ID, Title: t.Title})
-		}
-		data.Sessions = append(data.Sessions, vm)
-	}
+	// The row every screen draws an agent by (agent_row.go).
+	data.Sessions = s.agentRows(ctx, sessions, now, "/console/projects/"+url.PathEscape(slug)+"?tab=sessions")
 	return nil
-}
-
-// sessionState is a session's word on the Sessions tab, the Sessions screen's
-// buckets: live, idle, completed or expired.
-func sessionState(sess core.Session, live bool) string {
-	switch {
-	case live:
-		return "live"
-	case sess.Status == core.SessionActive:
-		return "idle"
-	default:
-		return string(sess.Status)
-	}
 }
 
 // fillMemoriesTab loads the Memories panel: the project's strict memories

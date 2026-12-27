@@ -38,83 +38,18 @@
   <section class="now-zone" aria-label="Agents on duty">
     <header class="now-zone-head">
       <h2>On duty<strong>{{.AgentsLive}}</strong></h2>
-      <span class="now-zone-note">{{.InFlight}} task{{if ne .InFlight 1}}s{{end}} in flight &middot; live: a heartbeat within the idle window, or a live claim</span>
+      <span class="now-zone-note">{{term "live"}} now, with {{.InFlight}} task{{if ne .InFlight 1}}s{{end}} in flight</span>
       <a href="/console/sessions">All sessions {{icon "arrow-right"}}</a>
     </header>
+    {{/* The card of who works now, a row an agent (agent_shared.html): its
+         claims stand under it, and a claim it let lapse beside the ones it
+         holds, in the words of Loose ends, which answers its gate. */}}
     {{if .Agents}}
-    <div class="now-agents" data-rows>
-      {{range .Agents}}
-      <article class="now-agent" data-fresh="{{.Fresh}}" id="ag-{{.ID}}">
-        {{/* The card is headed by the agent's title (the task it holds, else
-             its name); the name, its harness and its account sit under it.
-             The whole title is in the link's title when two lines cut it. */}}
-        <header class="now-agent-head">
-          <span class="now-beat" aria-hidden="true"><span class="live-dot"></span></span>
-          <a class="now-agent-name" href="/console/sessions/{{.ID}}" title="{{shownTitle .Title}}">{{shownTitle .Title}}</a>
-          <form class="star-form" method="post" action="/console/favorites/session/{{.ID}}">
-            <input type="hidden" name="favorite" value="{{if .Favorite}}0{{else}}1{{end}}">
-            <input type="hidden" name="next" value="/console/now">
-            <button class="star{{if .Favorite}} on{{end}}" type="submit" aria-pressed="{{if .Favorite}}true{{else}}false{{end}}" title="{{if .Favorite}}Unstar{{else}}Star{{end}} this session">{{icon "star"}}</button>
-          </form>
-          <span class="now-agent-who">
-            {{if ne .Title .Name}}<span class="now-agent-handle mono" title="{{.Name}}">{{.Name}}</span>{{end}}{{copyBtn .Name}}
-            {{agentPill .Harness .Model}}{{with .Account}} <span class="kind faint" data-account="{{.}}" title="Written by a restricted local account (peer_auth.restricted)">written by account {{.}}</span>{{end}}
-          </span>
-        </header>
-        <div class="now-agent-meta">
-          <a class="now-proj" href="/console/projects/{{.Project}}" title="{{.Project}}">{{icon "folder-open"}}{{.Project}}</a>
-          <span>{{timeAs .Beat (printf "last seen %s" (agoPhrase .Beat))}}</span>
-          {{if .Dur}}<span>running {{.Dur}}</span>{{end}}
-          {{if .Tokens}}<span title="cumulative tokens this session">{{compactNum .Tokens}} tok</span>{{end}}
-        </div>
-        {{/* A claim is a work row: its title opens the task, as a click on
-             the row does (.row-link), its id is the chip every list draws,
-             and a gate the agent set on the step it holds is a question
-             under it, with the owner's answer (task_shared.html). */}}
-        {{if .Claims}}
-        <div class="now-claims">
-          {{range .Claims}}{{$w := .Work.At $back}}
-          <div class="now-claim row-link" data-row tabindex="-1" id="cl-{{.ID}}" data-href="/console/tasks/{{.ID}}" data-work-row>
-            {{icon "list-checks"}}
-            <a class="t" href="/console/tasks/{{.ID}}" title="{{shownTitle .Title}}">{{shownTitle .Title}}</a>
-            {{if .PlanSlug}}<span class="now-chip plan" title="plan:{{.PlanSlug}}">plan:{{.PlanSlug}}</span>{{end}}
-            {{if .LeaseExp}}<span class="lease" data-lease-exp="{{.LeaseExp}}">{{icon "timer"}}<span class="v">{{.LeaseLeft}}</span></span>{{end}}
-            {{template "work-id" $w}}
-            {{- template "work-gate" $w}}
-          </div>
-          {{end}}
-        </div>
-        {{end}}
-        {{/* A claim this agent let lapse reads as Loose ends reads it; its
-             gate, when it has one, is answered there. */}}
-        {{range .Lapsed}}
-        <div class="now-lapsed row-link" data-row tabindex="-1" id="cl-lapsed-{{.ID}}" data-href="/console/tasks/{{.ID}}" data-work-row>
-          <span class="w">{{taskChip .Word}}{{with .LapsedAt}} {{timeAs . (agoPhrase .)}}{{end}}:</span>
-          <a class="t" href="/console/tasks/{{.ID}}" title="{{shownTitle .Title}}">{{shownTitle .Title}}</a>
-          {{template "work-id" .Work}}
-        </div>
-        {{end}}
-        {{if not (or .Claims .Lapsed)}}
-        <div class="now-roam">holds no claim</div>
-        {{end}}
-        {{if .Trail}}
-        <ul class="now-trail">
-          {{range .Trail}}<li id="tr-{{.ID}}">{{agoTime .When}}<span title="{{.Summary}}">{{.Summary}}</span></li>{{end}}
-        </ul>
-        {{end}}
-        {{with .Contrib}}
-        <div class="now-contrib" title="what this agent shipped today (judged from its events)">
-          <span{{if .Memories}} class="lit"{{end}}>{{.Memories}} mem</span>
-          <span{{if .Notes}} class="lit"{{end}}>{{.Notes}} notes</span>
-          <span{{if .Closed}} class="lit"{{end}}>{{.Closed}} closed</span>
-        </div>
-        {{end}}
-      </article>
-      {{end}}
-    </div>
+    <div class="kit-sec is-list"><div class="kit-group" data-rows>
+      {{range .Agents}}{{template "agent-row" (.Row $back)}}{{end}}
+    </div></div>
     {{else}}
-    <div class="now-empty">{{icon "radar"}}<span>All quiet: no agent is live, none has a heartbeat inside the idle window or a live claim.
-      Sessions appear here the moment one starts working.</span></div>
+    <div class="now-empty">{{icon "radar"}}<span>All quiet: no agent is live. One appears here the moment it starts working.</span></div>
     {{end}}
   </section>
 
@@ -234,7 +169,7 @@
           <a id="{{.ID}}" class="now-evt{{if glint .Kind}} mom-glint{{end}}" data-sev="{{evtSev .Kind}}" href="/console/events/{{.ID}}">
             {{agoTime .When}}
             <span class="kindchip" title="{{.Kind}}">{{icon (evtIcon .Kind)}}{{evtLabel .Kind}}</span>
-            <p title="{{.Summary}}">{{.Summary}}</p>
+            <p title="{{.Summary}}">{{.Summary}}{{template "feed-times" .}}</p>
             <span class="scope">{{if .Project}}{{.Project}}{{else}}global{{end}}</span>
           </a>
           {{end}}

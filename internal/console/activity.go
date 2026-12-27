@@ -1,6 +1,7 @@
 package console
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"slices"
@@ -26,6 +27,36 @@ type eventRow struct {
 	// those stars. Only injections carry them.
 	ItemIDs []string `json:"itemIds,omitempty"`
 	Summary string   `json:"summary"`
+	// Times is how many times the feed said the same (collapseRepeats), 0 for
+	// once: the row is the newest of them, and Since the time of the oldest.
+	Times int       `json:"times,omitempty"`
+	Since time.Time `json:"since,omitzero"`
+}
+
+// source is who a feed's row speaks for: its session, else its project's
+// part of the server (the gardener, a hook).
+func (r eventRow) source() string { return cmp.Or(r.SessionID, "\x00"+r.Project) }
+
+// collapseRepeats folds the rows of a feed, newest first, that say the same
+// sentence from the same source into the newest of them, with how many there
+// were: one gardener pass over five plans is one line, not five. The rows
+// that say something else keep their places.
+func collapseRepeats(rows []eventRow) []eventRow {
+	type saying struct{ source, kind, summary string }
+	at := make(map[saying]int, len(rows))
+	out := rows[:0:0]
+	for _, r := range rows {
+		key := saying{r.source(), r.Kind, r.Summary}
+		i, said := at[key]
+		if !said {
+			at[key] = len(out)
+			out = append(out, r)
+			continue
+		}
+		out[i].Times = max(out[i].Times, 1) + 1
+		out[i].Since = r.When
+	}
+	return out
 }
 
 // maxRowItemIDs caps the ids an event row carries: a briefing can surface

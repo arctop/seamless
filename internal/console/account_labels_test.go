@@ -139,7 +139,7 @@ func TestAccountChips_LabelAccountItemsAndLeaveOwnerItemsAlone(t *testing.T) {
 
 	// The session page labels its findings as the session's account's.
 	sess := getPeek(t, f.mux, "/console/sessions/"+ids.session).Body.String()
-	require.Contains(t, sess, `<span class="session-review-cue">Start here</span> `+chip)
+	require.Contains(t, sess, `<p class="session-findings-by">`+chip)
 
 	// The list rows label the account's items, and only those.
 	for _, tc := range []struct {

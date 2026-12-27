@@ -181,7 +181,7 @@ func TestScreenEvents_QuietGroups(t *testing.T) {
 func TestScreenEvents_AStarReachesOnlyScreensThatShowStars(t *testing.T) {
 	star := eventGroupOf(core.EventFavoriteChanged)
 	require.NotEmpty(t, star)
-	for _, id := range []string{"sessions", "locks", "board", "mishaps"} {
+	for _, id := range []string{"locks", "board", "mishaps"} {
 		require.Contains(t, quietGroups(id, false), star, "%s shows no star", id)
 	}
 	require.NotContains(t, quietGroups("sessions", true), star, "a session's own page has its star")
@@ -199,7 +199,7 @@ func TestScreenEvents_AStarReachesOnlyScreensThatShowStars(t *testing.T) {
 			require.NotContains(t, quietGroups(id, false), star, "templates/%s.html draws stars: the screen must hear favorite.changed", id)
 		}
 	}
-	for _, id := range []string{"memories", "notes", "tasks", "plans", "labs"} {
+	for _, id := range []string{"memories", "notes", "tasks", "plans", "labs", "sessions"} {
 		require.NotContains(t, quietGroups(id, false), star, "%s shows stars", id)
 	}
 
@@ -224,7 +224,8 @@ func TestScreenEvents_APageFindsItsEntryByScreenAndAddress(t *testing.T) {
 	star := eventGroupOf(core.EventFavoriteChanged)
 	list := pageData{Active: "sessions", ReturnPath: "/console/sessions?status=active&w=7d"}.LiveQuiet()
 	require.Equal(t, strings.Join(quietGroups("sessions", false), " "), list)
-	require.Contains(t, strings.Fields(list), star)
+	require.NotContains(t, strings.Fields(list), star, "a live row carries its star")
+	require.Contains(t, strings.Fields(list), eventGroupOf(core.EventMemoryRead))
 
 	require.Empty(t, pageData{Active: "sessions", ReturnPath: "/console/sessions/01M8000000000000000000SESS"}.LiveQuiet(),
 		"a session's page watches every event")
@@ -278,7 +279,7 @@ func TestScreenEvents_ServedPagesNameTheirQuietGroupsOnMain(t *testing.T) {
 	require.Contains(t, lockQuiet, "reads")
 	require.NotContains(t, lockQuiet, "locks")
 	require.NotContains(t, quietOf(get("/console/memories", false)), "stars")
-	require.Contains(t, quietOf(get("/console/sessions", false)), "stars")
+	require.Contains(t, quietOf(get("/console/sessions", false)), "locks")
 	for _, every := range []string{"/console/", "/console/settings"} {
 		body := get(every, false)
 		require.Empty(t, quietOf(body), "%s skips nothing", every)

@@ -214,7 +214,7 @@ func TestType_OneNumeral(t *testing.T) {
 	figures := strings.Split(numerals.selector, ", ")
 	for _, want := range []string{
 		".mv2-count strong", ".metricbar .v", ".funnel .step .v", ".retrieval-flow strong", ".retrieval-loop-value strong",
-		".session-review-metric > strong", ".chart-ring-core strong", ".ms-tile-fig strong", ".bd-tile strong", ".item-stat strong", ".sys-hero-num",
+		".chart-ring-core strong", ".ms-tile-fig strong", ".bd-tile strong", ".item-stat strong", ".sys-hero-num",
 	} {
 		require.Contains(t, figures, want)
 	}
@@ -233,21 +233,11 @@ func TestType_OneNumeral(t *testing.T) {
 }
 
 // Mono is for ids, slugs, paths, commands and counts. A session is named by a
-// sentence in the text face; the session with no headline keeps its cc/ name
-// in mono.
+// sentence in the text face, as every list row's title is; its cc/ name stands
+// beside it, in mono.
 func TestType_SessionTitlesAreSentences(t *testing.T) {
-	var sans bool
-	for _, r := range cssRules(t) {
-		if r.selector != ".sess-row .id-line a.sess-headline, .sess .id a.sess-headline" {
-			continue
-		}
-		sans = true
-		size, weight, family := typeOf(t, r)
-		require.Equal(t, []string{"var(--text-base)", "600", "var(--font-sans)"}, []string{size, weight, family})
-	}
-	require.True(t, sans)
-	require.Contains(t, string(consoleCSS), ".sess-row .id-line a.sess-headline.is-prompt, .sess .id a.sess-headline.is-prompt { font-style: italic; font-weight: 400; }",
-		"a first prompt standing in for a title is set apart in both lists")
+	require.NotContains(t, string(consoleCSS), "sess-headline", "a session's row has no title style of its own")
+	require.Contains(t, lvTemplate(t, "agent_shared.html"), `<span class="mono">{{.Handle}}</span>`)
 
 	for _, selector := range []string{".kind", ".search-kind", ".chart-legend-name", ".dy-day-date", ".pv-sub", ".session-entity-list a > small"} {
 		for _, r := range cssRules(t) {

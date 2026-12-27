@@ -42,6 +42,13 @@ const nowHotStreakFloor = 15
 // nowUpNextRows is how many rows of the ready lane Now lists.
 const nowUpNextRows = 12
 
+// nowWireRows is how many lines the wire shows.
+const nowWireRows = 12
+
+// nowWireScans is how many events it folds them out of: a second, deeper read
+// only when one source filled the first with one sentence.
+var nowWireScans = []int{120, 600}
+
 // nowTrailKinds are the business-level kinds an agent card's trail shows --
 // what the agent produced, not its transport noise.
 var nowTrailKinds = []core.EventKind{
@@ -114,6 +121,12 @@ type nowAgentVM struct {
 	// Contrib is the agent's today line, a gamification surface: nil when the
 	// card's trail could not be read.
 	Contrib *nowContribVM `json:"contrib,omitempty"`
+
+	// said is its newest status on the message board (agentsSaid); the page
+	// draws it, and the Board's JSON carries it.
+	said *agentSaid
+	// from is which of the title's sources Title is (sessionHeadline.From).
+	from string
 }
 
 // nowClaimVM is a live claim on an agent card, with the data the client-side
@@ -303,17 +316,30 @@ func (s *Service) buildNow(ctx context.Context, now time.Time, scope string) (no
 		}
 	}
 
-	// The wire: the freshest business events, scope-filtered. Best-effort.
-	if wire, werr := s.recentEvents(ctx, 40); werr != nil {
-		s.logger.Warn("console: now wire", "error", werr)
-	} else {
-		for _, row := range wire {
-			if !nowInScope(scope, row.Project) {
-				continue
-			}
-			if len(data.Wire) < 12 {
-				data.Wire = append(data.Wire, row)
-			}
+	// What each agent last said on the message board, while that is on: the
+	// Board draws the same row (agent_row.go).
+	ids := make([]string, len(data.Agents))
+	for i, a := range data.Agents {
+		ids[i] = a.ID
+	}
+	said := s.boardSaid(ctx, ids, now)
+	for i := range data.Agents {
+		data.Agents[i].said = said[data.Agents[i].ID]
+	}
+
+	// The wire: the freshest business events in scope, each said once
+	// (collapseRepeats). Best-effort.
+	for _, scan := range nowWireScans {
+		wire, werr := s.recentEvents(ctx, scan)
+		if werr != nil {
+			s.logger.Warn("console: now wire", "error", werr)
+			break
+		}
+		read := len(wire)
+		wire = collapseRepeats(slices.DeleteFunc(wire, func(r eventRow) bool { return !nowInScope(scope, r.Project) }))
+		data.Wire = wire[:min(len(wire), nowWireRows)]
+		if len(data.Wire) == nowWireRows || read < scan {
+			break
 		}
 	}
 
@@ -354,25 +380,16 @@ func nowInScope(scope, project string) bool {
 // request's handle, so a locked project's work is absent. It writes nothing
 // and reads no event trail.
 func (s *Service) nowWork(ctx context.Context, now time.Time, scope string) (nowData, error) {
-	ttl := s.cfg.SessionIdleTTL
-	if ttl <= 0 {
-		ttl = core.SessionIdleTTL
-	}
+	ttl := s.idleTTL()
 
-	// The live fleet: every session the one rule calls live
-	// (core.Session.LiveAsOf), a quiet holder of a live claim included -- the
-	// list's idle cutoff keeps those too.
-	sessions, err := store.ListSessions(ctx, s.db(ctx), core.SessionActive, now.Add(-ttl), 200)
+	// The live fleet: every session the one rule calls live, with no cap, so
+	// the page never says fewer than the sidebar's count.
+	live, err := store.LiveSessions(ctx, s.db(ctx), now, ttl)
 	if err != nil {
 		return nowData{}, fmt.Errorf("now: sessions: %w", err)
 	}
-	var live []core.Session
-	liveByID := map[string]core.Session{}
-	for _, sess := range sessions {
-		if !sess.LiveAsOf(now, ttl) {
-			continue
-		}
-		live = append(live, sess)
+	liveByID := make(map[string]core.Session, len(live))
+	for _, sess := range live {
 		liveByID[sess.ID] = sess
 	}
 
@@ -448,7 +465,7 @@ func (s *Service) nowWork(ctx context.Context, now time.Time, scope string) (now
 		}
 		if t.LeaseExpiresAt != nil {
 			loose.LeaseExp = t.LeaseExpiresAt.UTC().Format(time.RFC3339)
-			loose.LeaseLeft = durUntil(*t.LeaseExpiresAt, now)
+			loose.LeaseLeft = leaseLeft(*t.LeaseExpiresAt, now)
 			if loose.Word.Key == wordLapsed {
 				at := t.LeaseExpiresAt.UTC()
 				loose.LapsedAt = &at
@@ -471,8 +488,7 @@ func (s *Service) nowWork(ctx context.Context, now time.Time, scope string) (now
 		}
 		return live[i].ID > live[j].ID
 	})
-	// The Sessions screen's headline (sessionHeadlines) titles a card that
-	// holds no claim by its first prompt; a held claim still heads it below.
+	// The one title of a session (sessionHeadlines), here as everywhere.
 	heads := s.sessionHeadlines(ctx, live, now)
 	holders := map[string][]nowHolderVM{}
 	for _, sess := range live {
@@ -488,17 +504,14 @@ func (s *Service) nowWork(ctx context.Context, now time.Time, scope string) (now
 		if vm.Name == "" {
 			vm.Name = shortID(sess.ID)
 		}
-		vm.Title = cmp.Or(heads[sess.ID].Text, vm.Name)
+		vm.Title, vm.from = cmp.Or(heads[sess.ID].Text, vm.Name), heads[sess.ID].From
 		for _, t := range claims[sess.ID] {
 			claim := nowClaimVM{ID: t.ID, Title: t.Title, Project: t.ProjectSlug, PlanSlug: t.PlanSlug, Gate: gateView(t)}
 			if t.LeaseExpiresAt != nil {
 				claim.LeaseExp = t.LeaseExpiresAt.UTC().Format(time.RFC3339)
-				claim.LeaseLeft = durUntil(*t.LeaseExpiresAt, now)
+				claim.LeaseLeft = leaseLeft(*t.LeaseExpiresAt, now)
 			}
 			vm.Claims = append(vm.Claims, claim)
-		}
-		if len(vm.Claims) > 0 && vm.Claims[0].Title != "" {
-			vm.Title = vm.Claims[0].Title
 		}
 		vm.Lapsed = lapsedBy[sess.ID]
 		for _, c := range vm.Claims {

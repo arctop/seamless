@@ -1406,21 +1406,11 @@ var dgAccepted = []struct {
 	// Open: the Sessions list carries ?w= only once a window was chosen (task
 	// 01M7XPJH07VWVHNBAW60JPR9VV), so its Flag filter, picked from the default
 	// view, lists flagged sessions of all time. The default view's search form
-	// and status links lose the default window they used to pin.
+	// loses the default window it used to pin.
 	{"console.txt", "sessions: the search form pins no default window",
 		"    <input type=\"hidden\" name=\"status\" value=\"\">\n    <input type=\"hidden\" name=\"sort\" value=\"recent\">",
 		"    <input type=\"hidden\" name=\"status\" value=\"\">\n    <input type=\"hidden\" name=\"w\" value=\"24h\">\n" +
 			"    <input type=\"hidden\" name=\"sort\" value=\"recent\">", 1},
-	{"console.txt", "sessions: the status links pin no default window",
-		"      <a class=\"on\" href=\"/console/sessions?sort=recent&amp;q=&amp;day=&amp;retained=\">All</a>\n" +
-			"      <a class=\"\" href=\"/console/sessions?status=active&amp;sort=recent&amp;q=&amp;day=&amp;retained=\">Active</a>\n" +
-			"      <a class=\"\" href=\"/console/sessions?status=completed&amp;sort=recent&amp;q=&amp;day=&amp;retained=\">Completed</a>\n" +
-			"      <a class=\"\" href=\"/console/sessions?status=expired&amp;sort=recent&amp;q=&amp;day=&amp;retained=\">Expired</a>\n",
-		"      <a class=\"on\" href=\"/console/sessions?w=24h&amp;sort=recent&amp;q=&amp;day=&amp;retained=\">All</a>\n" +
-			"      <a class=\"\" href=\"/console/sessions?status=active&amp;w=24h&amp;sort=recent&amp;q=&amp;day=&amp;retained=\">Active</a>\n" +
-			"      <a class=\"\" href=\"/console/sessions?status=completed&amp;w=24h&amp;sort=recent&amp;q=&amp;day=&amp;retained=\">Completed</a>\n" +
-			"      <a class=\"\" href=\"/console/sessions?status=expired&amp;w=24h&amp;sort=recent&amp;q=&amp;day=&amp;retained=\">Expired</a>\n", 1},
-
 	// Mishap types and attribution (plan:workflow-gaps WG-5, task
 	// 01M92KTZ2B48FR5HXYAMP5RRC5): every install's mishap guidance
 	// (agentguide.MishapPrefix, in the MCP instructions and in session_end's
@@ -1475,8 +1465,9 @@ var dgAccepted = []struct {
 	// (MB2), off by default. With tool rules, family fences (FF3, off, owning
 	// no tool of the catalog's) and warrants (WR2, an optional feature that
 	// needs peer_auth, off by default), the registry has eight rows, which the
-	// Settings subnav counts (Context opens Privacy inside Settings) and Home's getting-started path offers; they add
-	// nothing else to a default install (warrants register nothing on one).
+	// Settings subnav counts (Context opens Privacy inside Settings) and Home's
+	// getting-started path offers; they add nothing else to a default install
+	// (warrants register nothing on one).
 	{"console.txt", "tool rules, the message board, family fences and warrants: the Settings subnav and Home's path count eight features",
 		"1 of 8 on", "1 of 4 on", 5},
 	// The sentence after it (a holder gates its step and waits) is in the

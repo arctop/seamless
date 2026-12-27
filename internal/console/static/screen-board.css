@@ -5,8 +5,6 @@
    goes in @layer screen (AGENTS.md, "Console stylesheets"). */
 @layer tokens, legacy, kit, screen;
 @layer legacy {
-.board-colhd { display: grid; grid-template-columns: minmax(0,1fr) 132px 78px 84px 78px 74px; gap: 12px; padding: 9px 16px; border-bottom: 1px solid var(--border); font-size: var(--text-2xs); text-transform: uppercase; letter-spacing: var(--tracking-wide); color: var(--muted); font-weight: 600; }
-.board-colhd span:not(:first-child) { text-align: right; }
 }
 @layer screen {
 
@@ -90,28 +88,10 @@ a.bd-name:hover { text-decoration: underline; text-underline-offset: 2px; }
 .bd-tile.is-lit { border-color: color-mix(in oklab, var(--bd-t) 30%, var(--border)); background: color-mix(in oklab, var(--bd-t) 7%, var(--surface-solid)); }
 .bd-tile.is-lit .bd-tile-ico { background: color-mix(in oklab, var(--bd-t) 16%, transparent); color: var(--bd-t); }
 .bd-tile.is-lit strong { color: var(--bd-t); }
-.bd-roster { display: grid; gap: 10px; }
-.bd-agents { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
-.bd-agent {
-  display: flex; align-items: flex-start; gap: 10px; min-width: 0; padding: 10px 12px; border: 1px solid var(--border);
-  border-left: 3px solid var(--bd-t); border-radius: var(--radius-md); background: var(--surface-solid);
-}
-.bd-agent.is-stale { border-style: dashed; }
-.bd-agent-main { display: grid; flex: 1; gap: 2px; min-width: 0; }
-.bd-agent-main p { margin: 0; }
-.bd-agent-who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; }
-.bd-agent-who .bd-name { color: var(--ink); }
-.bd-agent-who .badge { padding-inline: 5px; }
-.bd-agent-when { margin-left: auto; color: var(--faint); font-size: var(--text-2xs); white-space: nowrap; }
-.bd-agent-act { color: var(--ink-2); font-size: var(--text-sm); line-height: 1.4; overflow-wrap: anywhere; }
-.bd-state { display: inline-flex; align-items: center; gap: 5px; color: var(--bd-t); font-weight: 600; }
-.bd-state .ico { width: 14px; height: 14px; }
-.bd-agent-sub { color: var(--muted); font-size: var(--text-xs); overflow-wrap: anywhere; }
 .bd-target { color: var(--ink); font-weight: 600; }
 a.bd-target { color: var(--brand); }
 .bd-reason { color: var(--muted); }
 .bd-reason::before { content: "\2014\00a0"; color: var(--faint); }
-.bd-agent-sub .bd-reason::before { content: none; }
 .bd-extra { color: var(--muted); }
 
 /* What became of a status that needed the owner, under it: information in
@@ -121,13 +101,6 @@ a.bd-target { color: var(--brand); }
   display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; margin: 0;
   color: var(--muted); font-size: var(--text-xs); line-height: 1.45; overflow-wrap: anywhere;
 }
-.bd-askline > .ico { flex: none; align-self: center; width: 12px; height: 12px; color: var(--faint); }
-.bd-askline strong { color: var(--ink-2); font-weight: 600; }
-.bd-askline.is-yours { color: var(--ink-2); }
-.bd-askline.is-yours > .ico { color: var(--brand); }
-.bd-askline-go { display: inline-flex; align-items: center; gap: 3px; color: var(--brand); font-weight: 600; white-space: nowrap; }
-.bd-askline-go .ico { width: 12px; height: 12px; }
-.bd-askline-go:hover { text-decoration: underline; text-underline-offset: 2px; }
 
 /* The conversations beside the chat. */
 .bd-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; min-width: 0; }
@@ -340,7 +313,6 @@ a.bd-ref:hover { border-color: color-mix(in oklab, var(--brand) 40%, var(--borde
   .bd-glance { padding: 14px; }
   .bd-story { font-size: var(--text-md); }
   .bd-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .bd-agents { grid-template-columns: minmax(0, 1fr); }
   .bd-scroll { max-height: 70vh; padding-inline: 10px; }
   .bd-msg, .bd-act { grid-template-columns: 30px minmax(0, 1fr); gap: 0 8px; }
   .bd-avatar { width: 28px; height: 28px; font-size: var(--text-xs); }

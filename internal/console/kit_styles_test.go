@@ -163,16 +163,16 @@ func TestStyles_TheGuardsReadEveryStylesheet(t *testing.T) {
 	}
 	src, err := os.ReadFile("static/screen-now.css")
 	require.NoError(t, err)
-	require.Contains(t, string(src), ".now-agent-head", "a rule the core no longer has")
-	require.NotContains(t, string(coreCSS), ".now-agent-head")
+	require.Contains(t, string(src), ".now-loose-list", "a rule the core no longer has")
+	require.NotContains(t, string(coreCSS), ".now-loose-list")
 	var seen bool
 	for _, r := range cssRules(t) {
-		seen = seen || strings.Contains(r.selector, ".now-agent-head")
+		seen = seen || strings.Contains(r.selector, ".now-loose-list")
 	}
 	require.True(t, seen, "cssRules walks a screen's rules")
 	var counted bool
 	for _, d := range budgetDecls(t) {
-		counted = counted || strings.Contains(d.selector, ".now-agent-head")
+		counted = counted || strings.Contains(d.selector, ".now-loose-list")
 	}
 	require.True(t, counted, "budgetDecls walks a screen's rules")
 

@@ -8,9 +8,20 @@ SeamConsole.page('page-session.js', function (main, life) {
   window.IX.wireKindFilter(kinds, feed);
 });
 SeamConsole.page('page-session.js', function (main, life) {
+  /* The timeline is folded: a link to it, or an address that names it, opens it. */
+  var fold = document.getElementById('session-timeline');
+  if (!fold) return;
+  function open() { if (location.hash === '#session-timeline') fold.open = true; }
+  life.on(document, 'click', function (e) {
+    if (e.target.closest && e.target.closest('a[href="#session-timeline"]')) fold.open = true;
+  });
+  life.on(window, 'hashchange', open);
+  open();
+});
+SeamConsole.page('page-session.js', function (main, life) {
   /* Proportional timeline -> trace. Clicking a block takes the reader to the
      first event under it. Deliberately NOT scrollIntoView: this page nests the
-     trace inside a two-column workspace, and scrollIntoView walks every
+     trace inside a two-column layout, and scrollIntoView walks every
      scrollable ancestor, yanking the whole layout sideways to satisfy the
      horizontal axis nobody asked about. Setting scrollTop on the one container
      that actually scrolls moves only what should move. */

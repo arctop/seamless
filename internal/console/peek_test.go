@@ -314,7 +314,7 @@ func TestSessionAndEventPeekFragments(t *testing.T) {
 	require.NotContains(t, spBody, `class="peek-kv"`, "session facts use compact grouped values, not a stretched definition list")
 	fullBody := getPeek(t, mux, "/console/sessions/SESS1").Body.String()
 	require.Contains(t, fullBody, "<html")
-	require.Contains(t, fullBody, `class="session-review-grid"`)
+	require.Contains(t, fullBody, `id="session-asked"`)
 	require.Contains(t, fullBody, `class="session-workspace"`)
 	require.Contains(t, fullBody, "Activity timeline")
 

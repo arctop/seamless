@@ -1390,27 +1390,8 @@ details > summary { font-family: var(--font-display); }
 .rail-list .n { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--muted); }
 
 /* --- Sessions: status groups + two-line list rows -------------------------- */
-.sess-group { margin-bottom: 26px; }
-.sess-group > h2 { font-family: var(--font-display); font-size: var(--text-md); margin: 0 0 10px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
-.sess-group > h2 .count { font-size: var(--text-xs); color: var(--muted); font-weight: 400; }
-.sess-list { border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); box-shadow: var(--shadow-sm); overflow: hidden; }
-.sess-row { display: grid; grid-template-columns: minmax(0, 1fr) 150px 52px; gap: 16px; align-items: center; padding: 11px 16px; border-bottom: 1px solid var(--border); transition: background var(--dur-fast) var(--ease-out); cursor: pointer; }
-.sess-row:last-child { border-bottom: none; }
-.sess-row.row-link:hover { background: var(--surface-2); box-shadow: inset 2px 0 0 var(--brand); }
-.sess-row .id-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.sess-row .id-line a { font-family: var(--font-mono); font-size: var(--text-xs); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sess-row .find { color: var(--muted); font-size: var(--text-xs); margin-top: 3px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; }
-.sess-row .proj { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--muted); text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sess-row .src { font-size: var(--text-xs); color: var(--faint); text-align: right; }
-.sess-row .when { font-size: var(--text-xs); color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* Idle (active-but-stale, awaiting the reaper) and expired (reaped) rows read as
    dimmed: the id no longer carries the live emphasis, and expired is faded. */
-.sess-row.idle .id-line a, .sess-row.expired .id-line a { color: var(--muted); font-weight: 400; }
-.sess-row.expired { opacity: .72; }
-@media (max-width: 720px) {
-  .sess-row { grid-template-columns: minmax(0, 1fr) auto; }
-  .sess-row .proj, .sess-row .src { display: none; }
-}
 
 /* Ambient marker reads as metadata, not a badge. */
 .kind.faint { color: var(--faint); background: transparent; }
@@ -1465,9 +1446,8 @@ a.link-act:hover { color: var(--brand); text-decoration-color: var(--brand); }
 .copy-btn.copied .ico-copy { display: none; }
 /* Dense list rows: keep the button quiet until the row is hovered/focused,
    but always show it while focused (keyboard) or flashing "copied". */
-tr .copy-btn, .sess-row .copy-btn { opacity: 0; }
+tr .copy-btn { opacity: 0; }
 tr:hover .copy-btn, tr:focus-within .copy-btn,
-.sess-row:hover .copy-btn, .sess-row:focus-within .copy-btn,
 .copy-btn:focus-visible, .copy-btn.copied { opacity: 1; }
 
 /* --- Retrieval-health window selector (Overview card + Retrieval page) ------- */
@@ -1801,13 +1781,6 @@ tr:hover .copy-btn, tr:focus-within .copy-btn,
 
 /* --- Interactions: live transport feed (Sentry-style stream) --- */
 .ix-controls { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 0 14px; flex-wrap: wrap; }
-.ix-tabs { display: flex; gap: 6px; flex-wrap: wrap; min-width: 0; }
-.ix-tab { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; font-size: var(--text-xs); color: var(--muted); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-pill); cursor: pointer; font-family: inherit; white-space: nowrap; }
-.ix-tab:hover { color: var(--ink); border-color: var(--border-strong); }
-.ix-tab.active { color: var(--brand); background: var(--brand-soft); border-color: transparent; }
-.ix-tab .n { font-variant-numeric: tabular-nums; opacity: .8; }
-.ix-tab.muted { color: var(--faint); background: transparent; border-style: dashed; }
-.ix-tab.muted:hover { color: var(--muted); border-color: var(--border-strong); }
 .ix-actions { display: flex; align-items: center; gap: 8px; flex: none; }
 
 /* Segmented kind filter (errors-only + per-category), a group of .ix-seg chips
@@ -2034,17 +2007,16 @@ tr:hover .copy-btn, tr:focus-within .copy-btn,
    header and rows in lockstep. Cells hide by source position (nth-child); the
    grid template loses the matching track so the visible cells stay aligned. */
 @media (max-width: 900px) {
-  .board-colhd, .prow { grid-template-columns: minmax(0, 1fr) 120px 78px 84px; }
-  .board-colhd span:nth-child(5), .board-colhd span:nth-child(6),
+  .prow { grid-template-columns: minmax(0, 1fr) 120px 78px 84px; }
   .prow > :nth-child(5), .prow > :nth-child(6) { display: none; }
 }
 @media (max-width: 720px) {
-  .board-colhd, .prow { grid-template-columns: minmax(0, 1fr) 108px 72px; }
-  .board-colhd span:nth-child(4), .prow > :nth-child(4) { display: none; }
+  .prow { grid-template-columns: minmax(0, 1fr) 108px 72px; }
+  .prow > :nth-child(4) { display: none; }
 }
 @media (max-width: 460px) {
-  .board-colhd, .prow { grid-template-columns: minmax(0, 1fr) 66px; }
-  .board-colhd span:nth-child(2), .prow > :nth-child(2) { display: none; }
+  .prow { grid-template-columns: minmax(0, 1fr) 66px; }
+  .prow > :nth-child(2) { display: none; }
 }
 
 /* --- DETAIL: header + tabs ------------------------------------------------ */
@@ -2205,12 +2177,6 @@ tr:hover .copy-btn, tr:focus-within .copy-btn,
 .claim .ico { width: 11px; height: 11px; }
 
 /* --- sessions + memory rows (detail tabs) --------------------------------- */
-.sess .r { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 12px; padding: 10px 2px; border-bottom: 1px solid var(--border); }
-.sess .r:last-child { border-bottom: 0; }
-.sess .id { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.sess .id a { font-family: var(--font-mono); font-size: var(--text-xs); font-weight: 500; }
-.sess .find { color: var(--muted); font-size: var(--text-xs); margin-top: 3px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; }
-.sess .when { font-size: var(--text-xs); color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; text-align: right; }
 .mem-name strong { font-weight: 600; }
 .lineage { display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-2xs); color: var(--muted); }
 .lineage .ico { width: 11px; height: 11px; }
@@ -2970,44 +2936,6 @@ a.kind:hover { color: var(--brand); border-color: var(--border-strong); text-dec
 
 /* Session map: status is carried by a small rail, while project/source remain
    secondary columns until the right-hand detail workspace opens. */
-.sessions-stage .ops-list { margin-top: 10px; }
-.sessions-stage .ops-stage-meta { gap: 10px; }
-.status-key { display: inline-flex; align-items: center; gap: 5px; }
-.status-key.live { color: var(--ok); }
-.status-key.idle { color: var(--muted); }
-.status-key.expired { color: var(--faint); }
-.sess-group { margin-bottom: 22px; }
-.sess-group:last-child { margin-bottom: 0; }
-.sess-group > h2 { justify-content: space-between; gap: 18px; padding: 0 4px; }
-.sess-group-title { display: inline-flex; align-items: center; gap: 7px; }
-.sess-group-note { color: var(--faint); font-family: var(--font-sans); font-size: var(--text-2xs); font-weight: 400; }
-.sess-list { border-radius: var(--radius-lg); }
-.sess-row { grid-template-columns: minmax(0, 1fr) 170px 58px; padding: 12px 15px; border-left: 3px solid transparent; }
-.sessions-stage .sess-row.row-link:hover {
-  border-left-color: var(--brand);
-  background: color-mix(in oklab, var(--brand) 5%, var(--surface)); box-shadow: none;
-}
-.sess-main { display: flex; align-items: flex-start; gap: 11px; min-width: 0; }
-.sess-copy { min-width: 0; }
-.sess-state {
-  width: 8px; height: 8px; margin-top: 5px; border-radius: 50%; flex: none;
-  background: var(--faint); box-shadow: 0 0 0 4px color-mix(in oklab, var(--faint) 12%, transparent);
-}
-.sess-state.live { background: var(--ok); box-shadow: 0 0 0 4px var(--ok-soft); }
-.sess-state.idle { background: var(--muted); box-shadow: 0 0 0 4px var(--surface-3); }
-.sess-state.completed { background: var(--brand); box-shadow: 0 0 0 4px var(--brand-soft); }
-.sess-state.expired { background: var(--faint); }
-.sess-row .proj a { display: inline-flex; align-items: center; justify-content: flex-end; gap: 5px; max-width: 100%; }
-.sess-row .proj .ico { width: 12px; height: 12px; }
-.sess-row .src {
-  justify-self: end; padding: 2px 7px; border-radius: var(--radius-pill);
-  background: var(--surface-2); border: 1px solid var(--border); color: var(--muted);
-}
-.ops-page .sess-row[data-panel-current],
-.ops-page .sess-row[data-panel-current]:hover {
-  border-left-color: var(--brand); background: var(--brand-soft);
-  box-shadow: none;
-}
 
 /* The generic peek loader still owns state/history. On these operational pages,
    its open state becomes a real side-by-side workspace at desktop widths. */
@@ -3055,12 +2983,8 @@ a.kind:hover { color: var(--brand); border-color: var(--border-strong); text-dec
 .ix-history-feedback[data-tone="ok"] strong { color: var(--ok); }
 .ix-history-feedback[data-tone="danger"] .ix-history-feedback-dot { background: var(--danger); }
 .ix-history-feedback[data-tone="danger"] strong { color: var(--danger); }
-.ix-volume-stage { margin-top: 0; }
-.ix-volume-stage .ix-volume { margin: 10px 0 0; padding: 16px 16px 10px; border-radius: var(--radius-lg); box-shadow: var(--shadow-xs); }
-.ix-volume-stage .ix-vol-track { height: 62px; }
 .ix-stream-head { align-items: flex-end; }
 .ix-session-filter { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; max-width: 65%; }
-.ix-session-filter .ix-tabs { justify-content: flex-end; }
 .ix-stream-stage .list-detail-split { margin-top: 10px; }
 .ix-feed { gap: 8px; }
 .ix-row { border-radius: var(--radius-lg); box-shadow: var(--shadow-xs); }
@@ -3107,11 +3031,7 @@ a.kind:hover { color: var(--brand); border-color: var(--border-strong); text-dec
   .ops-stage-head { align-items: flex-start; flex-direction: column; gap: 7px; }
   .ops-stage-meta { justify-content: flex-start; text-align: left; }
   .ops-stage-dot { display: none; }
-  .sess-group-note { display: none; }
-  .sess-row { grid-template-columns: minmax(0, 1fr) 58px; gap: 10px; }
-  .sess-row .proj, .sess-row .src { display: none; }
   .ix-session-filter { align-items: flex-start; width: 100%; max-width: none; }
-  .ix-session-filter .ix-tabs { justify-content: flex-start; }
   .ix-controls .ix-actions { width: 100%; justify-content: space-between; }
   .ix-history-control { min-width: 0; }
   .ix-history-picker { flex-wrap: wrap; }
@@ -3401,8 +3321,7 @@ button.star.on .ico { fill: currentColor; }
 .session-peek-updated { color: var(--faint); font-size: var(--text-2xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .session-peek-identity { display: flex; flex-direction: column; gap: 11px; }
 .session-peek .peek-title {
-  display: flex; align-items: center; gap: 7px; margin: 0;
-  font-family: var(--font-mono); font-size: var(--text-lg); line-height: 1.28;
+  display: flex; align-items: center; gap: 7px; margin: 0; font-size: var(--text-lg); line-height: 1.28;
 }
 .session-peek-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
 .session-peek-facts > span {
@@ -3451,11 +3370,6 @@ button.star.on .ico { fill: currentColor; }
 }
 .session-peek-footer > span:not(:last-child)::before { content: ""; display: inline-block; width: 4px; height: 4px; margin-right: 6px; border-radius: 50%; background: var(--border-strong); vertical-align: 2px; }
 .session-peek-footer .session-peek-id { margin-left: auto; color: var(--faint); font-family: var(--font-mono); }
-.session-detail-tile .ico { width: 19px; height: 19px; }
-.session-detail-title-row h1 {
-  overflow: hidden; margin: 0 3px 0 0; color: var(--ink); font-family: var(--font-mono); font-size: var(--text-xl);
-  font-weight: 500; letter-spacing: -.025em; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap;
-}
 .session-detail-facts > span { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
 .session-detail-facts .ico { width: 12px; height: 12px; color: var(--brand); flex: none; }
 /* The session flag (verdict): a badge on the session views, and its card on
@@ -3467,7 +3381,7 @@ button.star.on .ico { fill: currentColor; }
 .session-flag-facts > div { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; align-items: baseline; }
 .session-flag-facts dt { color: var(--muted, inherit); font-size: var(--text-xs); }
 .session-flag-facts dd { margin: 0; overflow-wrap: anywhere; }
-.session-review-grid > .card, .session-workspace .card { border-radius: var(--radius-lg); }
+.session-workspace .card { border-radius: var(--radius-lg); }
 .card .session-card-head h2 {
   margin: 1px 0 0; color: var(--ink); font-family: var(--font-display); font-size: var(--text-lg);
   font-weight: 600; letter-spacing: var(--tracking-tight); line-height: 1.25; text-transform: none;
@@ -3476,20 +3390,13 @@ button.star.on .ico { fill: currentColor; }
 .session-card-eyebrow {
   color: var(--brand); font-size: var(--text-xs); font-weight: 600; letter-spacing: var(--tracking-wide); text-transform: uppercase;
 }
-.session-outcome-empty > span, .session-timeline-empty > span {
+.session-timeline-empty > span {
   display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; flex: none;
   border-radius: 10px; background: var(--brand-soft); color: var(--brand);
 }
-.session-outcome-empty .ico, .session-timeline-empty .ico { width: 16px; height: 16px; }
-.session-outcome-empty strong, .session-timeline-empty strong { display: block; color: var(--ink-2); font-size: var(--text-sm); }
-.session-outcome-empty p, .session-timeline-empty p { max-width: 52ch; margin: 4px 0 0; color: var(--muted); font-size: var(--text-xs); line-height: 1.5; }
-.session-review-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
-.session-review-metric > span { color: var(--muted); font-size: var(--text-2xs); font-weight: 600; }
-.session-review-metric > strong {
-  margin-top: 5px; color: var(--ink); font-size: var(--text-xl); line-height: 1;
-
-}
-.session-review-metric > small { width: 100%; overflow: hidden; margin-top: 4px; color: var(--faint); font-size: var(--text-xs); text-overflow: ellipsis; white-space: nowrap; }
+.session-timeline-empty .ico { width: 16px; height: 16px; }
+.session-timeline-empty strong { display: block; color: var(--ink-2); font-size: var(--text-sm); }
+.session-timeline-empty p { max-width: 52ch; margin: 4px 0 0; color: var(--muted); font-size: var(--text-xs); line-height: 1.5; }
 .session-timeline-card .ix-volume { background: var(--surface-2); }
 .session-work-section h3 {
   display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0 0 7px;
@@ -3507,16 +3414,13 @@ button.star.on .ico { fill: currentColor; }
 }
 .session-meta-list dt { margin: 0; color: var(--muted); }
 .session-meta-list dd { min-width: 0; margin: 0; color: var(--ink-2); text-align: left; font-variant-numeric: tabular-nums; word-break: break-word; }
-.session-token-grid > div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 7px 8px; border-radius: var(--radius-xs); background: var(--surface-2); }
-.session-token-grid span { color: var(--muted); font-size: var(--text-xs); }
-.session-token-grid strong { color: var(--ink-2); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
 @media (max-width: 640px) {
   .session-peek-topline { align-items: flex-start; }
   .session-peek-facts { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 430px) {
-  .session-review-metrics, .session-peek-metrics { grid-template-columns: 1fr; }
+  .session-peek-metrics { grid-template-columns: 1fr; }
   .session-peek-footer .session-peek-id { width: 100%; margin-left: 0; padding-top: 4px; }
 }
 
@@ -3910,7 +3814,6 @@ a.ov2-observed:hover { color: var(--brand); }
   /* minmax(0, ...), not 1fr: a bare 1fr floors the column at its wides
      item's min-content, and the workspaces table then widened the whole
      phone page past the screen (its table-wrap scrolls instead). */
-  
 }
 @media (max-width: 760px) {
   .ov2-window-tabs { order: 9; }
@@ -4302,18 +4205,6 @@ a.ov2-observed:hover { color: var(--brand); }
 .now-rail-btn .ico { width: 14px; height: 14px; }
 .now-empty .ico { width: 18px; height: 18px; flex: none; color: var(--faint); }
 .now-chip.plan { color: var(--accent); border-color: var(--accent-soft); background: var(--accent-soft); }
-.now-agent-name {
-  font-size: var(--text-sm); font-weight: 600; color: var(--text-primary);
-  text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0;
-}
-.now-proj .ico { width: 12px; height: 12px; }
-.now-claim > .ico { width: 13px; height: 13px; flex: none; color: var(--accent); }
-.now-claim .t {
-  flex: 1 1 9rem; min-width: 0; font-size: var(--text-xs); font-weight: 600; color: var(--text-primary);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.now-trail li { display: flex; gap: 8px; align-items: baseline; font-size: var(--text-xs); min-width: 0; }
-.now-trail span { color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* lease countdown chip (shared shape with the workspace steps) */
 .now-page .lease {
@@ -4419,7 +4310,7 @@ a.ov2-observed:hover { color: var(--brand); }
    Panels are lit from the top edge (--sheen), faintly see-through in the dark
    so the sky reads behind them, and rounder. Link-cards also carry a cursor
    spotlight (shell.js tracks --mx/--my on .lit). */
-.card, .ov2-panel, .ov2-vital, .table-wrap, .reader-sheet, .sess-list, .search-results, .ops-stage .sess-list, .lib-rail, .now-zone, .now-card, .project-summary-card, .mom-cal, .ix-volume, .ix-row, .context-scope-card, .retrieval-flow-panel, .retrieval-panel, .registry-panel, .login-intro, .login-card {
+.card, .ov2-panel, .ov2-vital, .table-wrap, .reader-sheet, .search-results, .lib-rail, .now-zone, .project-summary-card, .mom-cal, .ix-volume, .ix-row, .context-scope-card, .retrieval-flow-panel, .retrieval-panel, .registry-panel, .login-intro, .login-card {
   border-color: var(--border);
   box-shadow: inset 0 1px 0 var(--sheen), var(--shadow-sm);
 }
@@ -4449,8 +4340,8 @@ a.ov2-vital:hover, a.project-summary-card:hover { border-color: color-mix(in okl
 
 /* ---- Numbers -----------------------------------------------------------------
    Hero numerals are Fraunces lining figures: the number is the headline. */
-.ov2-vital-num strong, .stat .value, .now-tape-cell > strong, .project-summary-copy strong, .hov-v, .mv2-count strong, .rv-hero-num, .retrieval-hero strong, .session-signal strong, .metricbar .v, .funnel .step .v,
-.retrieval-reach-core strong, .retrieval-instrument-metrics strong, .retrieval-flow strong, .retrieval-loop-value strong, .session-review-metric > strong, .session-token-total, .search-score-value strong, .chart-ring-core strong, .ms-tile-fig strong, .bd-tile strong, .item-stat strong, .sys-hero-num {
+.ov2-vital-num strong, .stat .value, .now-tape-cell > strong, .project-summary-copy strong, .hov-v, .mv2-count strong, .rv-hero-num, .retrieval-hero strong, .metricbar .v, .funnel .step .v,
+.retrieval-reach-core strong, .retrieval-instrument-metrics strong, .retrieval-flow strong, .retrieval-loop-value strong, .search-score-value strong, .chart-ring-core strong, .ms-tile-fig strong, .bd-tile strong, .item-stat strong, .sys-hero-num {
   font-family: var(--font-serif);
   font-weight: 560;
   font-variation-settings: "SOFT" 30, "opsz" 36;
@@ -4949,7 +4840,7 @@ a:focus-visible, button:focus-visible, summary:focus-visible, [tabindex]:focus-v
 /* ---- One instrument voice for small labels --------------------------------
    Every eyebrow, kicker, column head, and field label: Instrument Sans at the
    smallest size, 600, upper case, one tracking. Each keeps its own color. */
-.board-colhd, .brief-group > header span:not(.brief-group-icon), .briefing-title > div > span, .budget-stat small, .context-family-card > header small, .context-rule-label, .context-section-kicker, .embedder-facts > div > span, .event-card-eyebrow, .event-detail-eyebrow, .event-raw-card > summary small, .family-dialog-head > div > span, .funnel .step .l, .gardener-fenced-note > div > span, .gardener-request-origin > span, .gardener-retarget label, .grp-hd, .ix-section-title, .mem-index .hd, .metricbar .k, .now-tape-label, .ops-stage-eyebrow, .ov2-vital-label, .plan-ledger .lbl, .project-summary-copy > span, .proposal-document-head > div > span, .proposal-memory > span, .proposal-move-map div > span, .proposal-object > div:nth-child(2) > span, .proposal-project > span, .proposal-query-list > span, .proposal-reason > span, .proposal-source-list > span, .proposal-target-projects > div > span, .registry-panel-head > div > span, .retrieval-instrument-copy > span, .retrieval-panel-head > div > span, .retrieval-reach-core span, .runtime-card-head > div > span, .search-control-label, .search-sort label, .session-card-eyebrow, .session-peek-section-head > div > span, .session-work-section h3, .settings-mode > span, .sky-card-facts dt, .sky-eyebrow, .stale-strip .lab, .stat .label, .workspace-cell-label, .workspace-columns span {
+.brief-group > header span:not(.brief-group-icon), .briefing-title > div > span, .budget-stat small, .context-family-card > header small, .context-rule-label, .context-section-kicker, .embedder-facts > div > span, .event-card-eyebrow, .event-detail-eyebrow, .event-raw-card > summary small, .family-dialog-head > div > span, .funnel .step .l, .gardener-fenced-note > div > span, .gardener-request-origin > span, .gardener-retarget label, .grp-hd, .ix-section-title, .mem-index .hd, .metricbar .k, .now-tape-label, .ops-stage-eyebrow, .ov2-vital-label, .plan-ledger .lbl, .project-summary-copy > span, .proposal-document-head > div > span, .proposal-memory > span, .proposal-move-map div > span, .proposal-object > div:nth-child(2) > span, .proposal-project > span, .proposal-query-list > span, .proposal-reason > span, .proposal-source-list > span, .proposal-target-projects > div > span, .registry-panel-head > div > span, .retrieval-instrument-copy > span, .retrieval-panel-head > div > span, .retrieval-reach-core span, .runtime-card-head > div > span, .search-control-label, .search-sort label, .session-card-eyebrow, .session-peek-section-head > div > span, .session-work-section h3, .settings-mode > span, .sky-card-facts dt, .sky-eyebrow, .stale-strip .lab, .stat .label, .workspace-cell-label, .workspace-columns span {
   font-family: var(--font-sans); font-size: var(--text-xs); font-weight: 600; letter-spacing: var(--tracking-wide);
 }
 .now-evt .kindchip { font-family: var(--font-sans); letter-spacing: 0; text-transform: none; }
@@ -4987,7 +4878,6 @@ a:focus-visible, button:focus-visible, summary:focus-visible, [tabindex]:focus-v
 }
 .live-dot.ping::after { animation: live-ping 1.2s var(--ease-out); }
 @keyframes live-ping { from { opacity: 0.9; transform: scale(1); } to { opacity: 0; transform: scale(2.6); } }
-.now-agent:is([data-fresh="warm"], [data-fresh="quiet"]) { background: var(--surface); }
 
 /* Interactions, listening: two still rings around the icon, a signal waited for. */
 .ix-empty .empty-ico { position: relative; }
@@ -6190,8 +6080,6 @@ a.project-global-line:focus-visible { outline: none; box-shadow: var(--shadow-fo
 .step-alert[data-claim-strip] { flex-wrap: wrap; row-gap: 2px; }
 .step-alert[data-claim-strip] > span { font-weight: 400; }
 .step-alert[data-claim-strip] > a.link-act { margin-left: auto; color: inherit; }
-.sess .claim a { font-family: var(--font-sans); color: inherit; max-width: 36ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; }
-.sess .claim a:hover { color: var(--brand-strong); text-decoration: underline; }
 .sess-more { margin: 10px 0 0; font-size: var(--text-xs); color: var(--muted); }
 
 /* UX 09: a session row is titled by what the session is doing (sessions.html):
@@ -6199,11 +6087,6 @@ a.project-global-line:focus-visible { outline: none; box-shadow: var(--shadow-fo
    prose; its generated name is the second line. The ops pages' active-filter
    chip (a project on Sessions and Mishaps) takes the brand accent the library
    pages set for theirs. */
-.sess-row .id-line a.sess-headline, .sess .id a.sess-headline { font-family: var(--font-sans); font-size: var(--text-base); font-weight: 600; }
-.sess-row .id-line a.sess-headline.is-prompt, .sess .id a.sess-headline.is-prompt { font-style: italic; font-weight: 400; }
-a.sess-headline.is-prompt::before { content: "\201C"; }
-a.sess-headline.is-prompt::after { content: "\201D"; }
-.sess-name .mono { font-size: var(--text-2xs); }
 
 /* UX 18: library restore and delete. The inactive banner ends with Restore; a
    reader or peek action armed by the in-page confirm wears the danger tone, as
@@ -6221,7 +6104,7 @@ a.sess-headline.is-prompt::after { content: "\201D"; }
   .reader-status-banner { flex-wrap: wrap; }
   .reader-status-act { align-self: flex-start; margin-left: 24px; }
 }
-.now-agent-name, .now-claim .t, .now-lapsed .t, .now-trail span, .now-plan-top .nm, .now-evt p {
+.now-plan-top .nm, .now-evt p {
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
   overflow: hidden; white-space: normal; overflow-wrap: anywhere;
 }
@@ -7866,10 +7749,6 @@ html:not(.js) .brief-preview { display: none; }
    session is doing) gets its own line or two under 720px instead of an
    ellipsis after a word, with its chips on the next; Now's zone heads wrap
    their note under the title rather than squeezing it to one word a line. */
-@media (max-width: 720px) {
-  .sess-row .id-line { flex-wrap: wrap; row-gap: 4px; }
-  .sess-row .id-line a.sess-headline { flex: 1 1 100%; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-}
 /* The Updates switches save at once; without script each form keeps a Save
    button, as Features and Gardener do. */
 .js .up-save { display: none; }
@@ -8139,6 +8018,42 @@ a.kit-chip:hover { border-color: color-mix(in oklab, var(--brand) 40%, var(--bor
 .work-waits { margin: 0 0 16px; }
 .kit-row.is-list > .work-wait-ask { display: flex; flex: 1 1 100%; flex-direction: column; gap: 4px; margin: 0 0 4px 25px; cursor: default; }
 
+/* An agent's row (templates/agent_shared.html): the list row with, under its
+   first line and over its whole width, what the agent last said on the
+   message board and its claims, each with its lease. */
+.agent-row { gap: 6px 10px; }
+.agent-row > .kit-tag { max-width: 20ch; }
+.agent-row > .agent-pill { max-width: 22ch; }
+.agent-row > .kit-when { min-width: 9.5em; text-align: right; }
+.agent-row[data-state="idle"] .kit-title, .agent-row[data-state="expired"] .kit-title { color: var(--ink-2); }
+.agent-said, .agent-claims { flex: 1 1 100%; min-width: 0; margin: 0 0 2px 19px; }
+.agent-said { display: flex; gap: 6px; color: var(--ink-2); font-size: var(--text-xs); line-height: 1.5; overflow-wrap: anywhere; }
+.agent-said > .ico { flex: none; width: 13px; height: 13px; margin-top: 2px; color: var(--muted); }
+.agent-said[data-said="ok"] > .ico { color: var(--role-good); }
+.agent-said[data-said="danger"] > .ico { color: var(--role-broken); }
+.agent-ask { color: var(--muted); }
+.agent-ask.is-yours strong { color: var(--role-wait); }
+.agent-claims { display: grid; gap: 4px; }
+.agent-claim {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; padding: 5px 10px;
+  border-radius: var(--radius-sm); background: var(--surface-2); font-size: var(--text-xs);
+}
+.agent-claim.is-lapsed { box-shadow: inset 2px 0 0 var(--role-broken); }
+.agent-claim:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+.agent-claim > .ico { flex: none; width: 13px; height: 13px; color: var(--muted); }
+.agent-claim .t { flex: 1 1 14em; min-width: 0; color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
+.agent-claim .lease { flex: none; color: var(--muted); font-family: var(--font-mono); font-size: var(--text-2xs); }
+.agent-claim .lease.lease-lapsed { color: var(--role-broken); }
+.agent-claim > .work-gate { flex: 1 1 100%; }
+.agent-name.id-chip { flex: none; align-self: center; }
+.session-peek-identity > .agent-name { align-self: flex-start; }
+/* How a session ended (session-end), on its page and in its panel. */
+.session-end { margin: 0; color: var(--ink-2); font-size: var(--text-sm); line-height: 1.5; }
+.session-end strong { color: var(--role-broken); font-weight: 600; }
+.feed-times { color: var(--muted); font-family: var(--font-mono); font-size: var(--text-2xs); white-space: nowrap; }
+button.feed-times { flex: none; min-height: 24px; padding: 0 8px; border: 1px solid var(--border); border-radius: var(--radius-pill); background: none; cursor: pointer; }
+button.feed-times:hover { border-color: var(--border-strong); color: var(--ink); }
+
 /* The list frame: a work list is one card (.kit-sec.is-list) of groups
    (.kit-group), each under its head (.kit-head.is-group), over the list's
    foot (.kit-foot.is-bar). Tasks is drawn from it. */
@@ -8269,6 +8184,7 @@ a.kit-tag.is-plain:hover { border-color: var(--border-strong); color: var(--bran
   .kit-row.is-list > .kit-end { min-width: 0; margin-left: auto; }
   .kit-row.is-list > .kit-end:empty { display: none; }
   .kit-row.is-list > .work-gate { margin-left: 19px; }
+  .agent-row > .kit-when { min-width: 0; margin-left: auto; }
   .kit-head.is-group > .kit-gloss { flex-basis: 100%; }
 }
 }

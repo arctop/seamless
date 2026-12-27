@@ -59,20 +59,21 @@ func TestWkSession_PageShowsItsFirstPromptAndItsMishaps(t *testing.T) {
 	require.Equal(t, "Draft the q3 roadmap summary", headline)
 
 	page := getHTMLBody(t, mux, "/console/sessions/"+sess.ID)
-	require.Regexp(t, `<div class="session-detail-facts" data-first-prompt><span title="[^"]*">(?:<svg.*?</svg>)?`+regexp.QuoteMeta(headline)+`</span></div>`, page,
-		"the page shows the line its row is titled by")
-	require.Less(t, strings.Index(page, "data-first-prompt"), strings.Index(page, `class="session-review-grid"`), "in the page's head")
+	require.Contains(t, page, `data-title-from="prompt">`+headline+`</h1>`, "the page is titled as its row is")
+	require.Contains(t, page, `data-first-prompt tabindex="0">Draft the **q3 roadmap** summary
+from the meeting notes</blockquote>`, "and shows the prompt whole")
 
-	require.Contains(t, page, `<section class="card session-flag-card" id="session-mishaps" aria-label="Mishaps reported">`)
-	require.Contains(t, page, "<h2>3 mishaps reported</h2>")
+	require.Contains(t, page, `<div class="session-work-section" id="session-mishaps">`)
+	require.Contains(t, page, "<h3>3 mishaps reported</h3>")
 	require.Contains(t, page, `<div id="mishap-`+first+`"><dt>stray-file</dt><dd>left a dump in the repo root <span class="faint">about agent rg2</span> <a class="faint" href="/console/events/`+first+`" data-peek>`)
 	require.Contains(t, page, `<div id="mishap-`+second+`"><dt>untyped</dt><dd>Ran <code>make install</code> on the live host &lt;twice&gt;. <a class="faint" href="/console/events/`+second+`" data-peek>`)
 	require.Contains(t, page, `<div id="mishap-`+third+`"><dt>untyped</dt><dd>note (agent b): forgot the changelog <a class="faint"`,
 		"an unknown type reads as none: the text as written, and no attribution")
 	require.Less(t, strings.Index(page, "mishap-"+first), strings.Index(page, "mishap-"+second), "in the order it reported them")
 	require.Less(t, strings.Index(page, "mishap-"+second), strings.Index(page, "mishap-"+third))
-	require.Less(t, strings.Index(page, `id="session-mishaps"`), strings.Index(page, `class="session-review-grid"`), "above its findings")
-	require.Contains(t, page, `<a class="btn small" href="/console/mishaps">`)
+	require.Less(t, strings.Index(page, `id="session-wrong"`), strings.Index(page, `id="session-mishaps"`), "under the question it answers")
+	require.Contains(t, page, `<a href="/console/mishaps">All mishaps`)
+	require.Contains(t, page, `<strong>3 mishaps (stray-file)</strong>`, "and the line under its title says it")
 	require.NotContains(t, page, elsewhere, "another session's report is not this one's")
 	require.Equal(t, 200, getPeek(t, mux, "/console/events/"+first).Code, "a report's link opens its event")
 
@@ -88,8 +89,8 @@ func TestWkSession_PageShowsItsFirstPromptAndItsMishaps(t *testing.T) {
 
 	// A session that wrote findings shows its prompt too, with one report.
 	otherPage := getHTMLBody(t, mux, "/console/sessions/"+other.ID)
-	require.Regexp(t, `data-first-prompt><span title="[^"]*">(?:<svg.*?</svg>)?fix the race in the watcher</span>`, otherPage)
-	require.Contains(t, otherPage, "<h2>1 mishap reported</h2>")
+	require.Contains(t, otherPage, `data-first-prompt tabindex="0">fix the race in the watcher</blockquote>`)
+	require.Contains(t, otherPage, "<h3>1 mishap reported</h3>")
 	require.Contains(t, otherPage, `<dt>other</dt><dd>someone else&#39;s report `)
 	require.NotContains(t, otherPage, "mishap-"+first)
 
@@ -102,7 +103,8 @@ func TestWkSession_PageShowsItsFirstPromptAndItsMishaps(t *testing.T) {
 	require.Empty(t, q.Prompt)
 	require.Empty(t, q.Mishaps)
 
-	// The peek fragment is a summary: it reads neither.
+	// The peek fragment is a summary: it lists neither, and says how the
+	// session ended.
 	peek := getPeek(t, mux, "/console/sessions/"+sess.ID+"?peek=1").Body.String()
 	require.NotContains(t, peek, `id="session-mishaps"`)
 	require.NotContains(t, peek, "data-first-prompt")
@@ -152,7 +154,7 @@ func TestWkSession_TimelineSaysNewestFirst(t *testing.T) {
 	}
 
 	page := getHTMLBody(t, mux, "/console/sessions/"+sess.ID)
-	require.Contains(t, page, "<h2>Activity timeline</h2><p>Inspect calls, the context that reached the agent, plans, and errors, newest first.</p>")
+	require.Contains(t, page, "<h2>Activity timeline</h2><span class=\"faint\">Every call, what reached the agent, plans and errors, newest first.</span>")
 	require.NotContains(t, page, "execution order")
 	feed := page[strings.Index(page, `id="ix-sfeed"`):]
 	var drawn []string
