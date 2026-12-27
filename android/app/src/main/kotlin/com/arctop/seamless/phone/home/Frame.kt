@@ -40,9 +40,9 @@ import com.arctop.seamless.phone.decide.BatchScreen
 import com.arctop.seamless.phone.decide.DecisionScreen
 import com.arctop.seamless.phone.decide.OutcomeScreen
 import com.arctop.seamless.phone.decide.ReviewScreen
+import com.arctop.seamless.phone.diary.DiaryScreen
 import com.arctop.seamless.phone.link.Standing
 import com.arctop.seamless.phone.link.Upkeep
-import com.arctop.seamless.phone.ui.ComesNext
 import com.arctop.seamless.phone.ui.Glyph
 import com.arctop.seamless.phone.ui.LocalPalette
 import com.arctop.seamless.phone.ui.PhoneTheme
@@ -51,6 +51,8 @@ import com.arctop.seamless.phone.ui.Tone
 import com.arctop.seamless.phone.ui.Say
 import com.arctop.seamless.phone.ui.Space
 import com.arctop.seamless.phone.ui.Type
+import com.arctop.seamless.phone.work.WorkPlace
+import com.arctop.seamless.phone.work.WorkScreen
 import kotlinx.coroutines.delay
 
 /**
@@ -147,17 +149,21 @@ private fun Paired(desk: Desk, started: Boolean, onPair: (() -> Unit)?, onPage: 
         place is Place.Decide -> OutcomeScreen(desk, desk::back)
         else -> {
             // A place whose item is gone (decided, withdrawn, locked again) has nothing to show: back to the tabs.
-            if (place != null) LaunchedEffect(place) { desk.back() }
+            // A plan and a task are read inside the tabs.
+            val inside = place?.takeIf { it is Place.Plan || it is Place.Task || it is Place.Shut }
+            if (place != null && inside == null) LaunchedEffect(place) { desk.back() }
             Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
-                    when (desk.tab) {
+                    if (inside != null) WorkPlace(inside, desk, now, started) else when (desk.tab) {
                         Tab.Home -> HomeScreen(desk, now)
-                        // B3b replaces these two lines, and nothing else here.
-                        Tab.Work -> ComesNext("Work", "The board, a plan with its steps, a task. Until this tab is built they are on the console.")
-                        Tab.Diary -> ComesNext("Diary", "The day as it went. Until this tab is built it is on the console.")
+                        Tab.Work -> WorkScreen(desk, now, started)
+                        Tab.Diary -> DiaryScreen(desk, now, started)
                     }
                 }
-                Tabs(desk.tab, desk.shelf.queue?.count ?: 0) { desk.tab = it }
+                Tabs(desk.tab, desk.shelf.queue?.count ?: 0) {
+                    desk.places.clear()
+                    desk.tab = it
+                }
             }
         }
     }

@@ -6,6 +6,11 @@ import com.arctop.seamless.phone.core.Fault
 import com.arctop.seamless.phone.core.Item
 import com.arctop.seamless.phone.core.Json
 import com.arctop.seamless.phone.core.Ticket
+import com.arctop.seamless.phone.diary.Day
+import com.arctop.seamless.phone.work.Plan
+import com.arctop.seamless.phone.work.Plans
+import com.arctop.seamless.phone.work.Task
+import com.arctop.seamless.phone.work.Tasks
 import kotlinx.coroutines.flow.Flow
 
 // The owner API's answers, typed (the reference is the server's: docs, "Owner API v1"). Two kinds of thing come back,
@@ -190,4 +195,20 @@ interface OwnerApi {
      * again. The flow ends when the server ends the stream; open another.
      */
     fun wakes(after: String): Flow<Unit>
+
+    /**
+     * One page of the Work board's plans. A null [project] asks for every one, "" for the global scope. An empty
+     * [shipped] asks for the plans still open, and 24h, 7d, 30d or all for the shipped ones of that window.
+     */
+    suspend fun plans(project: String?, shipped: String, after: String, limit: Int): Plans
+
+    suspend fun plan(project: String, slug: String): Plan
+
+    /** One page of the tasks outside a plan, with the plan steps that wait on the owner. [project] as for [plans]. */
+    suspend fun tasks(project: String?, after: String, limit: Int): Tasks
+
+    suspend fun task(id: String): Task
+
+    /** One local day of the server, or today for "". */
+    suspend fun diary(day: String): Day
 }

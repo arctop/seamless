@@ -8,9 +8,19 @@ import com.arctop.seamless.phone.core.Item
 import com.arctop.seamless.phone.core.Json
 import com.arctop.seamless.phone.core.Refused
 import com.arctop.seamless.phone.core.Ticket
+import com.arctop.seamless.phone.diary.Day
+import com.arctop.seamless.phone.diary.dayOf
 import com.arctop.seamless.phone.link.Link
 import com.arctop.seamless.phone.link.NoReply
 import com.arctop.seamless.phone.link.Reply
+import com.arctop.seamless.phone.work.Plan
+import com.arctop.seamless.phone.work.Plans
+import com.arctop.seamless.phone.work.Task
+import com.arctop.seamless.phone.work.Tasks
+import com.arctop.seamless.phone.work.planOf
+import com.arctop.seamless.phone.work.plansOf
+import com.arctop.seamless.phone.work.taskOf
+import com.arctop.seamless.phone.work.tasksOf
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.transformWhile
@@ -56,6 +66,22 @@ class LinkApi(private val link: Link) : OwnerApi {
         }
 
         fun stream(after: String): String = "stream" + if (after.isEmpty()) "" else "?after=" + escaped(after)
+
+        fun plans(project: String?, shipped: String, after: String, limit: Int): String =
+            "plans?limit=$limit" + scope(project) + (if (shipped.isEmpty()) "" else "&lens=shipped&window=" + escaped(shipped)) + from(after)
+
+        fun plan(project: String, slug: String): String = "plan?plan=" + escaped(slug) + scope(project)
+
+        fun tasks(project: String?, after: String, limit: Int): String = "tasks?limit=$limit" + scope(project) + from(after)
+
+        fun task(id: String): String = "task?id=" + escaped(id)
+
+        fun diary(day: String): String = "diary" + if (day.isEmpty()) "" else "?day=" + escaped(day)
+
+        /** The global scope has no name of its own: a query calls it `global`. */
+        private fun scope(project: String?): String = if (project == null) "" else "&project=" + escaped(project.ifEmpty { "global" })
+
+        private fun from(after: String): String = if (after.isEmpty()) "" else "&after=" + escaped(after)
 
         /** A value in a path or a query: everything but the unreserved characters is written as its bytes. */
         internal fun escaped(text: String): String = buildString {
@@ -182,6 +208,18 @@ class LinkApi(private val link: Link) : OwnerApi {
             !(line.startsWith("data:") && event == "end")
         }.catch { if (it is NoReply) throw refusal(it) else throw it }
     }
+
+    override suspend fun plans(project: String?, shipped: String, after: String, limit: Int): Plans =
+        plansOf(read(call { link.get(Paths.plans(project, shipped, after, limit)) }))
+
+    override suspend fun plan(project: String, slug: String): Plan = planOf(read(call { link.get(Paths.plan(project, slug)) }))
+
+    override suspend fun tasks(project: String?, after: String, limit: Int): Tasks =
+        tasksOf(read(call { link.get(Paths.tasks(project, after, limit)) }))
+
+    override suspend fun task(id: String): Task = taskOf(read(call { link.get(Paths.task(id)) }))
+
+    override suspend fun diary(day: String): Day = dayOf(read(call { link.get(Paths.diary(day)) }))
 
     private fun ask(items: List<Item>, decision: String, params: Map<String, Json>): Map<String, Json> = mapOf(
         "items" to Json.Arr(items.map { Json.Obj(mapOf("id" to Json.Text(it.id), "hash" to Json.Text(it.hash.text))) }),

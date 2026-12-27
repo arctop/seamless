@@ -12,6 +12,7 @@ import com.arctop.seamless.phone.api.Refusal
 import com.arctop.seamless.phone.api.Review
 import com.arctop.seamless.phone.api.Row
 import com.arctop.seamless.phone.api.Why
+import com.arctop.seamless.phone.work.Beside
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.sync.Mutex
@@ -62,6 +63,9 @@ class Shelf(private val api: OwnerApi, private val clock: () -> Long = System::c
     val unreadable = mutableStateMapOf<String, Why>()
 
     val fresh: Boolean get() = live && failed == null && !behind && queue != null
+
+    /** What the Work and Diary tabs have read: it is dropped where this drops its own. */
+    var beside: Beside? = null
 
     private val one = Mutex()
     private var backgroundSince = 0L
@@ -132,6 +136,7 @@ class Shelf(private val api: OwnerApi, private val clock: () -> Long = System::c
                 // Everything was dropped while this was asked for: the answer is of a standing that is over.
                 if (at != drops) return@withLock
                 queue = kept(mine(read))
+                beside?.keepOnly(queue?.open.orEmpty().map { it.project }.toSet())
                 endDropped()
                 readings++
                 readAt = clock()
@@ -258,6 +263,7 @@ class Shelf(private val api: OwnerApi, private val clock: () -> Long = System::c
      * phone from now on: it takes a new touch to see it again. The server's unlock is ended by [endDropped].
      */
     fun dropLocked(project: String? = null) {
+        beside?.keepOnly(queue?.open.orEmpty().map { it.project }.filter { project != null && it != project }.toSet())
         closings++
         val closing = if (project == null) touched.toSet() else setOf(project).intersect(touched)
         touched -= closing
@@ -279,6 +285,7 @@ class Shelf(private val api: OwnerApi, private val clock: () -> Long = System::c
 
     /** Drops everything: the app locked, or the phone is no longer paired. */
     fun dropAll() {
+        beside?.dropAll()
         drops++
         touched.clear()
         toEnd.clear()

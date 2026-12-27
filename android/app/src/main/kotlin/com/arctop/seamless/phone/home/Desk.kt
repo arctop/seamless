@@ -20,6 +20,7 @@ import com.arctop.seamless.phone.link.Link
 import com.arctop.seamless.phone.link.Server
 import com.arctop.seamless.phone.link.Standing
 import com.arctop.seamless.phone.link.Upkeep
+import com.arctop.seamless.phone.work.Reads
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -40,6 +41,14 @@ sealed interface Place {
 
     /** The entries of the review of proposals. */
     data object Review : Place
+
+    /** A plan of the Work tab, by its project ("" for the global scope) and its slug. */
+    data class Plan(val project: String, val slug: String) : Place
+
+    data class Task(val id: String) : Place
+
+    /** What stands where something of a locked project stood, once that is locked again: its name, and no more. */
+    data class Shut(val project: String) : Place
 }
 
 enum class Tab(val word: String) { Home("Home"), Work("Work"), Diary("Diary") }
@@ -82,6 +91,9 @@ class Desk private constructor(
 
     /** The places above the tabs, the last one in view. */
     val places = mutableStateListOf<Place>()
+
+    /** What the Work and Diary tabs have read. It drops where [shelf] drops. */
+    val reads = Reads(api, shelf, places, clock).also { shelf.beside = it }
 
     fun go(place: Place) {
         decider.reset()
