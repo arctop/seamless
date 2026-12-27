@@ -1,0 +1,21 @@
+{
+  "id": "proposals:review",
+  "blocks": false,
+  "sealed": "eyJhc2tlciI6eyJhY2NvdW50IjoiIiwibmFtZSI6IiIsInByb2dyYW0iOiIiLCJzZXNzaW9uIjoiIn0sImJsb2NrcyI6ZmFsc2UsImRlY2lzaW9ucyI6W3siYWxzbyI6IiIsIm5hbWUiOiJhcHBseSIsIm92ZXIiOiIiLCJwcm9vZiI6Im5vbmUiLCJ0YWtlcyI6W119LHsiYWxzbyI6IiIsIm5hbWUiOiJkaXNtaXNzIiwib3ZlciI6IiIsInByb29mIjoibm9uZSIsInRha2VzIjpbXX1dLCJldmlkZW5jZSI6W3siYWx0ZXJlZCI6ZmFsc2UsImF0IjoiIiwiY3V0IjpmYWxzZSwibmFtZSI6ImNvdW50Iiwic3VtIjoiIiwidmFsdWUiOiIzIiwidmFsdWVzIjpbXSwid29yZHMiOmZhbHNlfV0sImlkIjoicHJvcG9zYWxzOnJldmlldyIsImtpbmQiOiJwcm9wb3NhbHMiLCJtYXJrIjoiIiwicHJvamVjdCI6IiIsInF1ZXN0aW9uIjp7fSwic2luY2UiOiIyMDI2LTEyLTI2VDExOjAwOjAwWiIsInRoaW5nIjoicmV2aWV3IiwidGl0bGUiOiIiLCJ2IjoxfQ",
+  "entries": [
+    {
+      "id": "01JPH0NE0000000000000000P3",
+      "sealed": "eyJjcmVhdGVkIjoiMjAyNi0xMi0yNlQxMDowMDowMFoiLCJpZCI6IjAxSlBIME5FMDAwMDAwMDAwMDAwMDAwMFAzIiwia2luZCI6ImRlZHVwIiwicGF5bG9hZCI6eyJrZWVwIjoic3RhZ2luZy1rZXktcm90YXRpb24iLCJyZXRpcmUiOiJzdGFnaW5nLWtleSJ9LCJ2IjoxfQ"
+    },
+    {
+      "id": "01JPH0NE0000000000000000P2",
+      "sealed": "eyJjcmVhdGVkIjoiMjAyNi0xMi0yNlQxMDowMDowMFoiLCJpZCI6IjAxSlBIME5FMDAwMDAwMDAwMDAwMDAwMFAyIiwia2luZCI6ImRlZHVwIiwicGF5bG9hZCI6eyJrZWVwIjoic3RhZ2luZy1rZXktcm90YXRpb24iLCJyZXRpcmUiOiJzdGFnaW5nLWtleSJ9LCJ2IjoxfQ"
+    }
+  ],
+  "next": "c1.MDFKUEgwTkUwMDAwMDAwMDAwMDAwMDAwUDI",
+  "detail": [],
+  "page": "/console/gardener",
+  "unlocked": [
+    "example-finance"
+  ]
+}

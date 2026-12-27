@@ -1,0 +1,18 @@
+event: open
+data: {"cursor":"0","beat":25,"until":"2026-12-26T12:15:00Z"}
+
+event: wake
+id: 01JPH0NE0000000000000000R1
+data: {"id":"01JPH0NE0000000000000000R1","kind":"gates","ts":"2026-12-26T11:10:00Z","item":"gates:01JPH0NE0000000000000000G1"}
+
+event: wake
+id: 01JPH0NE0000000000000000R2
+data: {"id":"01JPH0NE0000000000000000R2","kind":"gates","ts":"2026-12-26T11:20:00Z"}
+
+event: wake
+id: 01JPH0NE0000000000000000R3
+data: {"id":"01JPH0NE0000000000000000R3","kind":"held","ts":"2026-12-26T11:59:00Z","item":"held:01JPH0NE0000000000000000H1"}
+
+event: end
+data: {"reason":"unlock"}
+

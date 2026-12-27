@@ -1,0 +1,37 @@
+{
+  "id": "01JPH0NE0000000000000000T2",
+  "title": "Rotate the staging key",
+  "project": "example-ops",
+  "kind": "step",
+  "status": "open",
+  "word": {
+    "key": "ready",
+    "text": "ready"
+  },
+  "body": "Rotate it, then tell the on-call.\n",
+  "creator": {
+    "id": "01JPH0NE0000000000000000S1",
+    "name": "planner"
+  },
+  "depends_on": [],
+  "blocks": [
+    {
+      "id": "01JPH0NE0000000000000000K1",
+      "title": "Update the changelog",
+      "status": "open"
+    }
+  ],
+  "history": [
+    {
+      "verb": "created",
+      "at": "2026-12-26T09:00:00Z",
+      "who": {
+        "id": "01JPH0NE0000000000000000S1",
+        "name": "planner"
+      }
+    }
+  ],
+  "created": "2026-12-26T09:00:00Z",
+  "updated": "2026-12-26T10:00:00Z",
+  "unlocked": []
+}

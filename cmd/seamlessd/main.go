@@ -895,6 +895,14 @@ func runServe(args []string) error {
 	}
 	consoleSrv.WarmSoon(ctx)
 
+	// The owner API (the phones feature; ownerapi.go): nil routes while the
+	// feature is off, and then nothing is registered under its prefix.
+	ownerAPI, ownerAPIDone, err := ownerAPIRoutes(ctx, pairing, db, rec, consoleSrv, logger)
+	if err != nil {
+		return fmt.Errorf("seamlessd.serve: %w", err)
+	}
+	defer func() { stop(); ownerAPIDone() }()
+
 	// The gardener's schedule always runs: its upkeep (session reaping, tool
 	// event pruning, retrieval stats, moot proposals) is the daemon's, and
 	// gardener.enabled turns off only the proposal passes.
@@ -918,6 +926,7 @@ func runServe(args []string) error {
 		agentCard: a2aSrv.CardHandler(),
 		hooks:     hooksH,
 		console:   consoleSrv,
+		ownerAPI:  ownerAPI,
 	}.mux())
 
 	// Host allowlist outermost, then the activity tracker, then the routes
@@ -1216,6 +1225,9 @@ type routeRegistrar interface {
 type daemonRoutes struct {
 	healthz, mcp, a2a, agentCard http.Handler
 	hooks, console               routeRegistrar
+	// ownerAPI is the phones feature's routes (internal/ownerapi), nil while
+	// the feature is off: then nothing is registered under its prefix.
+	ownerAPI routeRegistrar
 }
 
 // mux registers the routes on a new mux.
@@ -1234,6 +1246,9 @@ func (d daemonRoutes) mux() *http.ServeMux {
 	mux.Handle("/.well-known/agent-card.json", d.agentCard)
 	d.hooks.Register(mux)
 	d.console.Register(mux)
+	if d.ownerAPI != nil {
+		d.ownerAPI.Register(mux)
+	}
 	return mux
 }
 

@@ -506,6 +506,7 @@ func writePairJSON(w http.ResponseWriter, status int, v any) {
 	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(status)
 	// The answer is committed: a write error is the client gone.
 	_, _ = w.Write(append(body, '\n'))

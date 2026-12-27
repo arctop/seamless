@@ -1,0 +1,19 @@
+{
+  "id": "mishaps:review",
+  "blocks": false,
+  "sealed": "eyJhc2tlciI6eyJhY2NvdW50IjoiIiwibmFtZSI6IiIsInByb2dyYW0iOiIiLCJzZXNzaW9uIjoiIn0sImJsb2NrcyI6ZmFsc2UsImRlY2lzaW9ucyI6W3siYWxzbyI6IiIsIm5hbWUiOiJtYXJrLXJldmlld2VkIiwib3ZlciI6IiIsInByb29mIjoiaGFuZHMiLCJ0YWtlcyI6W119XSwiZXZpZGVuY2UiOlt7ImFsdGVyZWQiOmZhbHNlLCJhdCI6IiIsImN1dCI6ZmFsc2UsIm5hbWUiOiJjb3VudCIsInN1bSI6IiIsInZhbHVlIjoiMiIsInZhbHVlcyI6W10sIndvcmRzIjpmYWxzZX1dLCJpZCI6Im1pc2hhcHM6cmV2aWV3Iiwia2luZCI6Im1pc2hhcHMiLCJtYXJrIjoiIiwicHJvamVjdCI6IiIsInF1ZXN0aW9uIjp7fSwic2luY2UiOiIyMDI2LTEyLTI2VDExOjAwOjAwWiIsInRoaW5nIjoicmV2aWV3IiwidGl0bGUiOiIiLCJ2IjoxfQ",
+  "detail": [],
+  "reports": [
+    {
+      "at": "2026-12-26T11:30:00.000000000Z",
+      "type": "wrong-target",
+      "project": "example-ops",
+      "session": "planner",
+      "text": "wrong-target: ran the staging job against the wrong pool"
+    }
+  ],
+  "page": "/console/mishaps",
+  "unlocked": [
+    "example-finance"
+  ]
+}

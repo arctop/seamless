@@ -1,0 +1,62 @@
+{
+  "plans": [
+    {
+      "project": "example-ops",
+      "plan": "ship-the-thing",
+      "title": "Ship the thing",
+      "source": "composed",
+      "state": "needs_you",
+      "answer": {
+        "lead": "1 step waits on you."
+      },
+      "steps": {
+        "total": 3,
+        "done": 1,
+        "dropped": 0,
+        "in_progress": 0,
+        "open": 2,
+        "gates_open": 0
+      },
+      "note": "01JPH0NE0000000000000000N1",
+      "updated": "2026-12-26T11:00:00Z"
+    },
+    {
+      "project": "example-ops",
+      "plan": "tidy-the-logs",
+      "title": "Tidy the logs",
+      "source": "composed",
+      "state": "ready",
+      "answer": {
+        "lead": "2 steps can start now."
+      },
+      "steps": {
+        "total": 2,
+        "done": 0,
+        "dropped": 0,
+        "in_progress": 0,
+        "open": 2,
+        "gates_open": 0
+      },
+      "note": "01JPH0NE0000000000000000N1",
+      "updated": "2026-12-26T11:00:00Z"
+    }
+  ],
+  "counts": {
+    "in_progress": 0,
+    "needs_you": 1,
+    "ready": 1,
+    "shipped": 0,
+    "shipped_all": 4,
+    "stalled": 0
+  },
+  "projects": [
+    {
+      "project": "example-ops",
+      "count": 2
+    }
+  ],
+  "locked": [
+    "example-finance"
+  ],
+  "unlocked": []
+}

@@ -1,0 +1,61 @@
+{
+  "tasks": [
+    {
+      "id": "01JPH0NE0000000000000000G1",
+      "title": "Decide the cutover day",
+      "project": "example-ops",
+      "plan": "ship-the-thing",
+      "group": "needs",
+      "kind": "gate",
+      "status": "open",
+      "word": {
+        "key": "waiting",
+        "text": "waiting"
+      },
+      "gate": {
+        "who": "owner",
+        "what": "the cutover day",
+        "decision": "Friday or Monday?",
+        "open": true
+      },
+      "created": "2026-12-26T09:00:00Z",
+      "updated": "2026-12-26T10:00:00Z"
+    },
+    {
+      "id": "01JPH0NE0000000000000000T2",
+      "title": "Rotate the staging key",
+      "project": "example-ops",
+      "group": "ready",
+      "kind": "step",
+      "status": "open",
+      "word": {
+        "key": "ready",
+        "text": "ready"
+      },
+      "created": "2026-12-26T09:00:00Z",
+      "updated": "2026-12-26T10:00:00Z"
+    }
+  ],
+  "next": "c1.MDFKUEgwTkUwMDAwMDAwMDAwMDAwMDAwVDI",
+  "counts": {
+    "blocked": 0,
+    "closed_recent": 5,
+    "in_progress": 0,
+    "lapsed": 0,
+    "open": 3,
+    "proposed": 0,
+    "ready": 2,
+    "unclaimed": 0,
+    "waiting": 1
+  },
+  "projects": [
+    {
+      "project": "example-ops",
+      "count": 3
+    }
+  ],
+  "locked": [
+    "example-finance"
+  ],
+  "unlocked": []
+}

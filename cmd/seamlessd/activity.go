@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"sync/atomic"
 	"time"
+
+	"github.com/arctop/seamless/internal/ownerapi"
 )
 
 // This file holds the daemon's request-activity tracker: how many requests are
@@ -91,7 +93,7 @@ func (a *activityTracker) snapshot() (inFlight int64, last time.Time) {
 }
 
 // activityExempt reports whether a request is left out of the count. Of the
-// routes runServe serves (daemonRoutes), three would otherwise make the
+// routes runServe serves (daemonRoutes), four would otherwise make the
 // numbers lie:
 //
 //   - GET /console/events is the console's live feed, and GET /api/mcp is an
@@ -101,6 +103,8 @@ func (a *activityTracker) snapshot() (inFlight int64, last time.Time) {
 //     is connected, and no update would ever find the daemon idle. The
 //     feed's ?feed=counts answers one frame and ends; a hidden tab asks for
 //     it once a minute, which would keep the daemon from looking quiet too.
+//   - GET /api/owner/v1/stream is a paired phone's feed (the phones feature,
+//     off by default), which stays open while the app is in view.
 //   - /healthz is what the installer and the updater poll while an update is
 //     under way, and what `seam status` and doctor probe; counting it would
 //     keep the last activity fresh with the update's own health checks.
@@ -124,7 +128,7 @@ func activityExempt(method, path string) bool {
 	switch path {
 	case "/console/events":
 		return method == http.MethodGet || method == http.MethodHead
-	case "/api/mcp":
+	case "/api/mcp", ownerapi.Prefix + "/stream":
 		return method == http.MethodGet
 	case "/healthz":
 		return true

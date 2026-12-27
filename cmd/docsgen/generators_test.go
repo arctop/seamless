@@ -199,7 +199,7 @@ func TestConfigTypeAndDefault(t *testing.T) {
 
 func TestGenerateUnknown(t *testing.T) {
 	_, err := generate("nope", &Page{}, "docs-src")
-	require.ErrorContains(t, err, "unknown generator (known: config, console-levels, console-words, mcp-tools)")
+	require.ErrorContains(t, err, "unknown generator (known: config, console-levels, console-words, mcp-tools, owner-api)")
 }
 
 func TestEscapeCell(t *testing.T) {

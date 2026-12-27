@@ -60,7 +60,7 @@ func activityRouteMux(t *testing.T) *http.ServeMux {
 // The exemptions follow the mux rather than a guess at it. Each row names the
 // pattern the request is routed to, checked against the real registrations, so
 // moving the console's feed fails here instead of silently counting a stream;
-// and the tracker counts the request unless it is one of the exempt three.
+// and the tracker counts the request unless it is one of the exempt four.
 func TestActivityTracker_ExemptionsFollowTheRoutes(t *testing.T) {
 	mux := activityRouteMux(t)
 	clock := newActivityClock(activityT0)
@@ -102,6 +102,12 @@ func TestActivityTracker_ExemptionsFollowTheRoutes(t *testing.T) {
 		{"mcp session delete", http.MethodDelete, "/api/mcp", "/api/mcp", false},
 		{"mcp HEAD", http.MethodHead, "/api/mcp", "/api/mcp", false},
 		{"mcp path with a trailing slash", http.MethodGet, "/api/mcp/", "", false},
+
+		// A paired phone's stream. The phones feature is off here, so nothing
+		// is registered under its prefix (ownerapi_mount_test.go).
+		{"phone stream", http.MethodGet, "/api/owner/v1/stream", "", true},
+		{"phone stream by POST", http.MethodPost, "/api/owner/v1/stream", "", false},
+		{"phone list", http.MethodGet, "/api/owner/v1/needs", "", false},
 
 		// Health probes, whatever the method.
 		{"health", http.MethodGet, "/healthz", "/healthz", true},

@@ -1,0 +1,10 @@
+{
+  "ticket": "v1.1798286700.AAECAwQFBgcICQoLDA0ODw",
+  "challenge": "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY",
+  "bind": {
+    "mark": "sha256:abababababababababababababababababababababababababababababababab"
+  },
+  "credential": "01JPH0NE0000000000000000C1",
+  "device": "01JPH0NE0000000000000000D1",
+  "expires_at": "2026-12-26T12:05:00Z"
+}
