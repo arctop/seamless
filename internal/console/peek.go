@@ -521,7 +521,8 @@ func (s *Service) taskDetailData(ctx context.Context, t core.Task) (taskDetail, 
 	}
 	for _, b := range blocks {
 		linked = append(linked, b)
-		d.Blocks = append(d.Blocks, taskRef{ID: b.ID, Title: b.Title, Status: string(b.Status), project: b.ProjectSlug})
+		d.Blocks = append(d.Blocks, taskRef{ID: b.ID, Title: b.Title, Status: string(b.Status),
+			Kind: taskKind(b), Gate: gateView(b), project: b.ProjectSlug})
 	}
 	// The task itself rides along: its dependencies are linked already, so
 	// its own word costs no further read.

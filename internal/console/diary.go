@@ -160,8 +160,13 @@ func (s *Service) diaryPage(w http.ResponseWriter, r *http.Request) {
 			s.serverError(w, r, err)
 			return
 		}
+		first, err := diary.FirstDay(ctx, db)
+		if err != nil {
+			s.serverError(w, r, err)
+			return
+		}
 		data.View = buildDiaryView(data, slotMonth, dyViewContext{
-			now: now, today: today, day: day, railMonth: railMonth, research: research, locked: lockedProjects(ctx), says: says,
+			now: now, today: today, day: day, railMonth: railMonth, research: research, locked: lockedProjects(ctx), first: first, says: says,
 		})
 	}
 	if part != "" && data.View != nil {
@@ -528,6 +533,7 @@ type dyViewContext struct {
 	now, today, day, railMonth time.Time
 	research                   bool
 	locked                     []string
+	first                      string            // the first day anything is recorded of (diary.FirstDay); "" for none
 	says                       map[string]string // each plan's sentence now (planAnswers)
 }
 
@@ -942,8 +948,10 @@ func buildDiaryView(d diaryData, slotMonth diary.MonthView, c dyViewContext) *di
 	}
 	v.Quiet = !d.Future && e.Character.Word == diary.WordQuiet
 	v.FirstRun = v.Quiet && !d.Usual.Has && d.Usual.Days == 0 && monthQuiet(slotMonth)
-	prev := c.day.AddDate(0, 0, -1)
-	v.PrevHref, v.PrevLabel = diaryHref(prev, prev), prev.Format("Jan 2")
+	// The way back ends at the first day that has anything.
+	if prev := c.day.AddDate(0, 0, -1); c.first != "" && prev.Format("2006-01-02") >= c.first {
+		v.PrevHref, v.PrevLabel = diaryHref(prev, prev), prev.Format("Jan 2")
+	}
 	if next := c.day.AddDate(0, 0, 1); !next.After(c.today) {
 		v.NextHref, v.NextLabel = diaryHref(next, next), next.Format("Jan 2")
 	}
@@ -1722,8 +1730,9 @@ func keptSummary(k diary.Kept) string {
 func buildRail(m diary.MonthView, c dyViewContext) dyRail {
 	start := dyMonthStart(c.railMonth)
 	rail := dyRail{Label: start.Format("January 2006")}
-	prev := start.AddDate(0, -1, 0)
-	rail.PrevHref, rail.PrevLabel = diaryHref(c.day, prev), prev.Format("January")
+	if prev := start.AddDate(0, -1, 0); c.first != "" && prev.Format("2006-01") >= c.first[:len("2006-01")] {
+		rail.PrevHref, rail.PrevLabel = diaryHref(c.day, prev), prev.Format("January")
+	}
 	if next := start.AddDate(0, 1, 0); !next.After(c.today) {
 		rail.NextHref, rail.NextLabel = diaryHref(c.day, next), next.Format("January")
 	}

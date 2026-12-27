@@ -421,8 +421,18 @@ func accessCopyLine(f approval.Facts) string {
 }
 
 // chosenAccess is the access ?access= names, "" when it names none or one
-// the request does not offer: then the default, read-only, stands.
+// the request does not offer: then neither access is chosen.
+//
+// A page counts it only from the console itself, whose choice form sends it.
+// A link from anywhere else -- an agent's output, a message -- may bring the
+// owner here and choose nothing: the page would open with read and write
+// selected and the passkey's options issued for it (review R12). A browser
+// that sends no Sec-Fetch-Site, and a client that asks for JSON, is taken at
+// its word.
 func chosenAccess(r *http.Request, f approval.Facts) string {
+	if from := r.Header.Get("Sec-Fetch-Site"); from != "" && from != "same-origin" && !wantsJSON(r) {
+		return ""
+	}
 	if v := r.URL.Query().Get("access"); slices.Contains(f.AccessChoices, v) {
 		return v
 	}

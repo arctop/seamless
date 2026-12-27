@@ -50,7 +50,7 @@
   <section class="peek-section">
     <h3>Blocks <span class="count">{{len .Blocks}}</span></h3>
     <ul class="peek-refs task-refs">
-      {{range .Blocks}}<li><a href="/console/tasks/{{.ID}}" data-peek>{{shownTitle .Title}}</a> {{taskBadge .Word}}{{copyBtn .ID}}</li>{{end}}
+      {{range .Blocks}}<li><a href="/console/tasks/{{.ID}}" data-peek>{{shownTitle .Title}}</a> {{taskBadge .Word}}{{template "task-ref-gate" .}}{{copyBtn .ID}}</li>{{end}}
     </ul>
   </section>
   {{end}}

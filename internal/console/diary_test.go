@@ -918,11 +918,46 @@ func TestDiaryJS_StaysOnTheSharedPaths(t *testing.T) {
 	require.Equal(t, js, rr.Body.String())
 
 	// The links the keys click change the day in place.
-	_, mux = newConsoleFeatures(t, config.Features{Diary: true})
+	db, mux := newConsoleFeatures(t, config.Features{Diary: true})
+	then := time.Now().AddDate(0, 0, -3)
+	require.NoError(t, store.CreateSession(context.Background(), db, core.Session{ID: mustID(t), Name: "cc/older", Status: core.SessionCompleted,
+		CreatedAt: then, UpdatedAt: then}))
 	page := dyPage(t, mux, dyDayPath(dyMidnight(time.Now()).AddDate(0, 0, -1)))
 	require.Regexp(t, `<nav class="dy-nav" aria-label="Days" data-seam-query>\s*<a class="dy-nav-step" href="[^"]+" data-diary-prev`, page)
 	require.Contains(t, page, `data-diary-today aria-keyshortcuts="t">Today</a>`)
 	require.Contains(t, page, ` data-diary-next aria-keyshortcuts="ArrowRight" aria-label=`)
+}
+
+// The way back ends where the Diary begins: at the first day anything is
+// recorded of there is no day before and no month before to go to, and a day
+// earlier than that, by its address, offers none either.
+func TestDiary_TheWayBackEndsAtTheFirstDay(t *testing.T) {
+	f := dySeed(t)
+	db := dyOpen(t, f)
+	mux := dyConsole(t, f, db, db, config.Features{Diary: true})
+	key, err := diary.FirstDay(context.Background(), db)
+	require.NoError(t, err)
+	first, err := diary.ParseDay(key)
+	require.NoError(t, err)
+	require.True(t, first.Before(dyMidnight(time.Now())))
+	const back, backMonth = "data-diary-prev", `aria-label="Previous month`
+
+	page := dyPage(t, mux, dyDayPath(first))
+	require.NotContains(t, page, back)
+	require.NotContains(t, page, backMonth)
+	require.Contains(t, page, "data-diary-next")
+	require.Contains(t, page, `<span class="dy-rail-step is-off" aria-hidden="true">`)
+
+	page = dyPage(t, mux, dyDayPath(first.AddDate(0, 0, 1)))
+	require.Contains(t, page, back)
+	require.Contains(t, page, `href="/console/diary?day=`+key)
+
+	require.Contains(t, dyPage(t, mux, dyDayPath(first)+"&m="+first.AddDate(0, 1, 0).Format("2006-01")), backMonth,
+		"a later month has the one before it")
+	require.NotContains(t, dyPage(t, mux, dyDayPath(first.AddDate(0, -2, 0))), back)
+
+	_, empty := newConsoleFeatures(t, config.Features{Diary: true})
+	require.NotContains(t, dyPage(t, empty, "/console/diary"), back, "nothing is recorded, so there is nothing to go back to")
 }
 
 // The rail names a run of quiet days by its oldest and its newest day, however

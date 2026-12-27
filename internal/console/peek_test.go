@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -204,6 +205,41 @@ func TestTaskPeek_DepsAndBlocks(t *testing.T) {
 	require.Equal(t, http.StatusOK, frag.Code)
 	require.Contains(t, frag.Body.String(), "do A")
 	require.Equal(t, http.StatusNotFound, getPeek(t, mux, "/console/tasks/nope").Code)
+}
+
+// What waits on a task says that it is a gate and who it waits on, as the
+// task's own blockers do; a step's own gate is in its answer, and its word
+// tells it on the page.
+func TestTaskPeek_BlocksNameTheirGates(t *testing.T) {
+	db, mux := newConsole(t)
+	ctx := context.Background()
+	base := time.Date(2026, 7, 10, 12, 0, 0, 0, time.UTC)
+	mk := func(id, title string, kind core.TaskKind, gate core.TaskGate, deps ...string) {
+		require.NoError(t, store.CreateTask(ctx, db, core.Task{
+			ID: id, ProjectSlug: "seamless", Title: title, Status: core.TaskOpen, Kind: kind, Gate: gate,
+			DependsOn: deps, CreatedAt: base, UpdatedAt: base,
+		}))
+	}
+	ask := core.TaskGate{Who: "owner", What: "say yes"}
+	mk("TA", "A", core.TaskKindStep, core.TaskGate{})
+	mk("TG", "a gate", core.TaskKindGate, ask, "TA")
+	mk("TS", "a step with a gate", core.TaskKindStep, ask, "TA")
+	mk("TP", "a plain step", core.TaskKindStep, core.TaskGate{}, "TA")
+
+	var a taskDetail
+	getJSON(t, mux, "/console/tasks/TA?format=json", &a)
+	require.Len(t, a.Blocks, 3)
+	for _, r := range a.Blocks {
+		require.Equal(t, r.ID == "TG", r.Kind == string(core.TaskKindGate), r.ID)
+		require.Equal(t, r.ID != "TP", r.Gate != nil, r.ID)
+	}
+	for _, page := range []string{"/console/tasks/TA?peek=1", "/console/tasks/TA?reader=1", "/console/tasks/TA"} {
+		body := getHTMLBody(t, mux, page)
+		_, blocks, found := strings.Cut(body, ">Blocks <span")
+		require.True(t, found, "%s lists what waits on the task", page)
+		blocks, _, _ = strings.Cut(blocks, "</ul>")
+		require.Equal(t, 1, strings.Count(blocks, `data-gate-who="owner"`), "%s names who the gate waits on: %s", page, blocks)
+	}
 }
 
 func TestProjectPeek_Counts(t *testing.T) {
