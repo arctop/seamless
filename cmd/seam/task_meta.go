@@ -121,18 +121,8 @@ func taskMetaLine(m map[string]any, project string) string {
 			line += " at " + h
 		}
 	}
-	deps, _ := m["depends_on"].([]any)
-	if len(deps) > 0 {
-		parts := make([]string, 0, len(deps))
-		for _, d := range deps {
-			switch v := d.(type) {
-			case map[string]any:
-				parts = append(parts, str(v["id"])+" "+str(v["status"]))
-			default:
-				parts = append(parts, str(v))
-			}
-		}
-		line += "  depends on " + strings.Join(parts, ", ")
+	if deps := taskDependencies(m); len(deps) > 0 {
+		line += "  depends on " + strings.Join(deps, ", ")
 	}
 	return line
 }

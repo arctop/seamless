@@ -19616,7 +19616,7 @@ positionals (`ready`, `task list`, `task add`, `plan list`, `status`, `usage`,
 ## JSON output {#json-output}
 
 Every read command takes `--json`: `recall`, `memory read`, `memory list`,
-`note read`, `note list`, `ready`, `task list`, `task meta`, `task wait`, `plan list`, `plan show`,
+`note read`, `note list`, `ready`, `task list`, `task show`, `task meta`, `task wait`, `plan list`, `plan show`,
 `status`, `sessions`, `mishaps`, `project isolation`, `usage`, and `version`. With it, the
 command prints the daemon's own answer - the tool's result, or the console
 route's JSON - byte for byte, followed by a newline. It is not re-encoded from
@@ -19857,15 +19857,54 @@ task's earlier bodies, newest first (`body_revisions`): each body a
 Bare `seam task` is not an alias: it names the available
 task subcommands and exits 2. Use `seam task list` when listing is what you mean.
 
+### seam task show {#seam_task_show}
+
+```bash
+seam task show [--tail N] [--json] [--session NAME] <id>
+```
+
+Prints one task in full, as text: its status, title, plan, gate, blockers and
+claim, then its body. It calls `tasks_list id=<id>`, under the fence
+`seam task list --id` meets. `--tail N` prints only the last lines of the body,
+and says how many there are in all; `--json` prints the daemon's answer whole,
+so the two do not combine.
+
+```text
+$ seam task show --tail 2 01K7ABCDEFGHJKMNPQRSTVWXYZ
+01K7ABCDEFGHJKMNPQRSTVWXYZ  [open]  example-app
+title:       ship the release
+gate:        open, owner: sign the release
+depends on:  01K7BBBBBBBBBBBBBBBBBBBBBB
+body:        the last 2 of 40 lines
+
+2026-11-21 09:30 -- the notes are ready
+2026-11-21 10:05 -- waiting for the signature
+```
+
+The id is the whole one. A shortened id is refused: tasks made close together
+share their first characters, so a short id may stand for several.
+`seam task add` prints the whole id, and `seam task list --json` lists them.
+
 ### seam task add {#seam_task_add}
 
 ```bash
-seam task add --title T [--body B] [--project P] [--depends id,id] [--plan S]
+seam task add --title T [--body B | --body-file PATH] [--project P] [--depends id,id] [--plan S] [--json]
 ```
 
-Calls `tasks_add`. `--title` is required. `--depends` takes a comma-separated
-list of blocker task ids. `--plan S` composes the task as a step of the plan
-`plan:<slug>`, which keeps it out of the default queue.
+Calls `tasks_add` and prints the new task's whole id, or with `--json` the
+task as the daemon answered it. `--title` is required. `--depends` takes a
+comma-separated list of blocker task ids. `--plan S` composes the task as a step
+of the plan `plan:<slug>`, which keeps it out of the default queue.
+
+`--body-file` reads the body from a file, or from stdin with `-`, so quotes,
+dollar signs and line breaks need no shell quoting:
+
+```bash
+seam task add --title "Ship the release" --body-file - < plan.md
+```
+
+A file that holds no text, is not UTF-8 or is over 1 MiB (the server's limit) is
+refused, and no task is added.
 
 ### seam task done|start|drop|reopen {#seam_task_transition}
 
@@ -19918,13 +19957,15 @@ releases it.
 
 ```bash
 seam task append [--session NAME] <id> <text>...
+seam task append [--session NAME] <id> --body-file PATH
 ```
 
 Calls `tasks_update` with `body_append`: the text (the words after the id,
 joined by spaces) is added to the end of the task's body as a UTC-timestamped
 line, the line `notes_append` adds to a note, and everything already in the
 body stays. The body before it is kept as a revision, which `seam task list
---id <id> --revisions` prints.
+--id <id> --revisions` prints. `--body-file` reads the text from a file, or from
+stdin with `-`, instead of the words, as it does for `seam task add`.
 
 ### seam task claim {#seam_task_claim}
 

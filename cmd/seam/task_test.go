@@ -109,7 +109,7 @@ func TestTaskParse_FlagsAndIdInEitherOrder(t *testing.T) {
 func TestDispatch_BareFamilyNameListsItsSubcommands(t *testing.T) {
 	e, _, errb := stubEnv()
 	require.Equal(t, 2, dispatch(context.Background(), e, []string{"task"}))
-	require.Contains(t, errb.String(), `unknown command "task": valid values are task list, task add`)
+	require.Contains(t, errb.String(), `unknown command "task": valid values are task list, task show, task add`)
 
 	// A flag after the family name is not a subcommand attempt, so it is not
 	// quoted back as one.

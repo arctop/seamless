@@ -270,6 +270,8 @@ func TestArity_Render(t *testing.T) {
 		{"one or two", between(1, 2, "a", "b"), "<a> [<b>]"},
 		{"unbounded", atLeast(1, "word"), "<word>..."},
 		{"unbounded optional", atLeast(0, "word"), "[<word>...]"},
+		{"one, then an unbounded tail", atLeast(2, "id", "text"), "<id> <text>..."},
+		{"one, then an optional tail", atLeast(1, "id", "text"), "<id> [<text>...]"},
 		{"unnamed", exactly(1), "<arg>"},
 	}
 	for _, tt := range tests {

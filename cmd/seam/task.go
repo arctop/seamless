@@ -4,11 +4,14 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
+	"os"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/arctop/seamless/internal/core"
 )
@@ -119,17 +122,40 @@ func printRevisions(w io.Writer, v any) {
 // --- task append ---
 
 var taskAppendCmd = spec("task append", groupTasks, "add a line to a task's body, keeping what is there",
-	atLeast(2, "id", "text"), bindTaskActor,
-	func(ctx context.Context, e *env, o *taskActorOpts, pos []string) error {
-		return runTaskAppend(ctx, e, o, pos[0], strings.Join(pos[1:], " "))
-	}).withLong(`Adds TEXT to the end of the task's body as a UTC-timestamped line
+	atLeast(1, "id", "text"), bindTaskAppend, runTaskAppend).withLong(`Adds TEXT to the end of the task's body as a UTC-timestamped line
 (tasks_update body_append), the line notes_append adds to a note. Everything
 already in the body stays, and the body before it is kept as a revision
-(seam task list --id <id> --revisions reads them back).`)
+(seam task list --id <id> --revisions reads them back).
 
-func runTaskAppend(ctx context.Context, e *env, o *taskActorOpts, id, text string) error {
-	if strings.TrimSpace(text) == "" {
-		return fmt.Errorf("seam task append: no text given")
+--body-file reads the text from a file instead, or from stdin with -, so a long
+or multi-line text needs no shell quoting:
+  seam task append <id> --body-file - < report.md`)
+
+type taskAppendOpts struct {
+	bodyFile *string
+	session  *string
+}
+
+func bindTaskAppend(fs *flag.FlagSet) *taskAppendOpts {
+	return &taskAppendOpts{
+		bodyFile: bodyFileFlag(fs, "read the text to add from `PATH` (- reads stdin) instead of the words"),
+		session:  actorSessionFlag(fs),
+	}
+}
+
+func runTaskAppend(ctx context.Context, e *env, o *taskAppendOpts, pos []string) error {
+	id, text := pos[0], strings.Join(pos[1:], " ")
+	switch {
+	case *o.bodyFile != "" && len(pos) > 1:
+		return errors.New("seam task append: pass the text as words or with --body-file, not both")
+	case *o.bodyFile != "":
+		var err error
+		if text, err = readBodyFile(e, *o.bodyFile); err != nil {
+			return err
+		}
+		text = strings.TrimRight(text, "\n") // the line it becomes ends in one of its own
+	case strings.TrimSpace(text) == "":
+		return errors.New("seam task append: no text given: pass it as words, or with --body-file")
 	}
 	cli, _, err := e.dial(ctx)
 	if err != nil {
@@ -143,27 +169,94 @@ func runTaskAppend(ctx context.Context, e *env, o *taskActorOpts, id, text strin
 	return nil
 }
 
+// --- a body from a file ---
+
+// taskBodyMax bounds what --body-file reads: the server takes no request over
+// 1 MiB.
+const taskBodyMax = 1 << 20
+
+// bodyFileValue is --body-file's path. An empty one is refused at parse time:
+// it is a shell variable that was never set, and the task would be written
+// without the body it was meant to have.
+type bodyFileValue struct{ path *string }
+
+func (v *bodyFileValue) String() string {
+	if v.path == nil {
+		return "" // flag reflects a zero value to detect a default
+	}
+	return *v.path
+}
+
+func (v *bodyFileValue) Set(s string) error {
+	if s == "" {
+		return errors.New("must be a file's path, or - for stdin")
+	}
+	*v.path = s
+	return nil
+}
+
+// bodyFileFlag declares --body-file.
+func bodyFileFlag(fs *flag.FlagSet, usage string) *string {
+	p := new(string)
+	fs.Var(&bodyFileValue{path: p}, "body-file", usage)
+	return p
+}
+
+// readBodyFile reads --body-file: the file at path, or stdin for -. One that
+// holds nothing, more than the server takes or no text is refused: sent
+// anyway, it would write a task without its body or with a damaged one.
+func readBodyFile(e *env, path string) (string, error) {
+	r := e.stdin
+	if path != "-" {
+		f, err := os.Open(path) //nolint:gosec // the caller's own file, named on the command line
+		if err != nil {
+			return "", fmt.Errorf("--body-file: %w", err)
+		}
+		defer func() { _ = f.Close() }()
+		r = f
+	}
+	raw, err := io.ReadAll(io.LimitReader(r, taskBodyMax+1))
+	switch {
+	case err != nil:
+		return "", fmt.Errorf("--body-file %s: %w", path, err)
+	case len(raw) > taskBodyMax:
+		return "", fmt.Errorf("--body-file %s: over %d bytes, more than the server takes", path, taskBodyMax)
+	case !utf8.Valid(raw):
+		return "", fmt.Errorf("--body-file %s: not UTF-8 text", path)
+	case strings.TrimSpace(string(raw)) == "":
+		return "", fmt.Errorf("--body-file %s: it holds no text", path)
+	}
+	return string(raw), nil
+}
+
 // --- task add ---
 
 var taskAddCmd = spec("task add", groupTasks, "add a task to the ready queue",
 	noArgs().withHint("the title is a flag, not a positional: seam task add --title \"...\""),
-	bindTaskAdd, runTaskAdd)
+	bindTaskAdd, runTaskAdd).withLong(`Calls tasks_add and prints the new task's whole id, or with --json the task as
+the daemon answered it. --body-file reads the body from a file, or from stdin
+with -, so it needs no shell quoting:
+  seam task add --title "..." --body-file - < plan.md`)
 
 type taskAddOpts struct {
-	title   *string
-	body    *string
-	project *string
-	depends *string
-	plan    *string
+	title    *string
+	body     *string
+	bodyFile *string
+	project  *string
+	depends  *string
+	plan     *string
+	asJSON   *bool
 }
 
 func bindTaskAdd(fs *flag.FlagSet) *taskAddOpts {
 	return &taskAddOpts{
-		title:   fs.String("title", "", "task `TITLE` (required)"),
-		body:    fs.String("body", "", "optional details: `TEXT`"),
-		project: fs.String("project", "", "project `SLUG`"),
-		depends: fs.String("depends", "", "comma-separated blocker task `IDS`"),
-		plan:    fs.String("plan", "", "plan `SLUG`: compose this task as a step of a plan (plan:<slug>)"),
+		title:    fs.String("title", "", "task `TITLE` (required)"),
+		body:     fs.String("body", "", "optional details: `TEXT`"),
+		bodyFile: bodyFileFlag(fs, "read the details from `PATH` (- reads stdin) instead of --body"),
+		project:  fs.String("project", "", "project `SLUG`"),
+		depends:  fs.String("depends", "", "comma-separated blocker task `IDS`"),
+		plan:     fs.String("plan", "", "plan `SLUG`: compose this task as a step of a plan (plan:<slug>)"),
+		asJSON:   jsonFlag(fs, jsonUsage),
 	}
 }
 
@@ -171,19 +264,35 @@ func runTaskAdd(ctx context.Context, e *env, o *taskAddOpts, _ []string) error {
 	if strings.TrimSpace(*o.title) == "" {
 		return fmt.Errorf("--title is required")
 	}
+	body := *o.body
+	if *o.bodyFile != "" {
+		if body != "" {
+			return errors.New("pass --body or --body-file, not both")
+		}
+		var err error
+		if body, err = readBodyFile(e, *o.bodyFile); err != nil {
+			return err
+		}
+	}
 	cli, _, err := e.dial(ctx)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = cli.Close() }()
-	out, err := callTool(ctx, cli, "tasks_add", map[string]any{
-		"title": *o.title, "body": *o.body, "project": *o.project,
+	args := map[string]any{
+		"title": *o.title, "body": body, "project": *o.project,
 		"depends_on": *o.depends, "plan": *o.plan,
-	})
+	}
+	if *o.asJSON {
+		return printToolJSON(ctx, e, cli, "tasks_add", args)
+	}
+	out, err := callTool(ctx, cli, "tasks_add", args)
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(e.stdout, "added task %s %q\n", shortID(str(out["id"])), str(out["title"]))
+	// The id in full: it is what every later command on the task takes, and
+	// nothing else here would say it.
+	fmt.Fprintf(e.stdout, "added task %s %q\n", str(out["id"]), str(out["title"]))
 	return nil
 }
 
