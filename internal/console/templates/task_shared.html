@@ -247,13 +247,16 @@
       </span>
       {{- range .Decisions}}{{$d := .}}{{with .Answer}}
       <div class="work-wait-ask" id="{{$w.Dom}}-ask">
+        {{- with $w.What}}
+        <span class="work-gate-lead" data-gate-what>{{icon "flag"}}waits on you: {{.}}</span>
+        {{- end}}
         {{- with $w.Question}}
         <q class="work-gate-q" data-gate-decision>{{.}}</q>
         {{- end}}
         <form class="gate-handle work-gate-form" method="post" action="{{$d.Post}}" data-gate-answer>
           {{- range $d.Fields}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
           <input class="gate-handle-note work-wait-note" id="ww-note-{{$w.Dom}}-{{.Mark}}" type="text" name="{{.Name}}" maxlength="{{.Max}}" autocomplete="off" data-live-skip placeholder="{{.Placeholder}}" aria-label="{{.Label}}">
-          <button class="ract" type="submit" data-row-key="{{$d.Key}}" aria-keyshortcuts="{{$d.Key}}" title="{{$d.Title}}">{{icon $d.Icon}}{{$d.Label}}</button>
+          <button class="ract" type="submit" data-row-key="{{$d.Key}}" aria-keyshortcuts="{{$d.Key}}" title="{{$d.Title}}"{{with $d.EmptyConfirm}} data-confirm="{{.}}" data-empty-confirm="{{.}}" data-confirm-label="{{$d.ConfirmLabel}}"{{end}}>{{icon $d.Icon}}{{$d.Label}}</button>
         </form>
       </div>
       {{- end}}{{end}}

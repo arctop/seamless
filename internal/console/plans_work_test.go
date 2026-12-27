@@ -1,6 +1,7 @@
 package console
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -345,4 +346,54 @@ func TestWork_AProjectsHeadSaysWhatItsRowSays(t *testing.T) {
 	// A project with no open work says so, as its row does.
 	idle := ppBlock(t, getHTMLBody(t, f.mux, "/console/projects/example-web?tab=memories"), `id="project-summary" data-project-summary>`, "</div>")
 	require.NotContains(t, idle, "No open work", "example-web has a plan")
+}
+
+// A row that clears a gate says what the owner clears: what must happen, with
+// or without a question, and an empty answer asks once more, as on Home.
+func TestWork_AGateRowSaysWhatItClears(t *testing.T) {
+	f := wkSeed(t)
+	for _, page := range []string{"/console/plans", "/console/projects/example-web?tab=tasks"} {
+		_, section := wkWaits(getHTMLBody(t, f.mux, page))
+		row := ppBlock(t, section, `id="`+workWaitDom(needs.ItemID(needs.Gates, f.webGate))+`"`, "</form>")
+		require.Contains(t, row, "waits on you: approve the palette", page)
+		require.NotContains(t, row, "data-gate-decision", "it asks no question")
+		require.Regexp(t, `<button [^>]*data-confirm="([^"]+)" data-empty-confirm="[^"]+" data-confirm-label="Clear with no answer"`, row, page)
+	}
+	_, section := wkWaits(getHTMLBody(t, f.mux, "/console/plans"))
+	asked := ppBlock(t, section, `id="`+workWaitDom(needs.ItemID(needs.Gates, f.gate))+`"`, "</form>")
+	require.Contains(t, asked, "waits on you: choose the window")
+	require.Contains(t, asked, "Saturday or Sunday?")
+}
+
+// The global scope holds what belongs to no project by choice, never what has
+// none to name: a lock's declaration is on Home alone.
+func TestWork_TheGlobalScopeIsNoCatchAll(t *testing.T) {
+	c := ndNew(t, "advanced", ndAllOn)
+	ndFixture(t, c)
+	kinds := map[string]bool{}
+	var list needsListJSON
+	require.NoError(t, json.Unmarshal([]byte(sbPage(t, c.mux, "/console/needs?format=json")), &list))
+	for _, it := range list.Items {
+		if it.Project == "" {
+			kinds[it.Kind] = true
+		}
+	}
+	require.True(t, kinds[needs.Locks], "the fixture declares a lock")
+	_, section := wkWaits(sbPage(t, c.mux, "/console/plans?project=global"))
+	require.NotContains(t, section, `data-work-wait="`+needs.Locks+`"`)
+	require.NotContains(t, section, `data-work-wait="`+needs.Device+`"`)
+}
+
+// A closed step's plan may have shipped, and has no line on Plans then: its
+// chip opens the plan's own page. An open step's opens the line.
+func TestWork_AClosedStepsPlanChipOpensThePlansPage(t *testing.T) {
+	db, mux := newConsole(t)
+	pvProject(t, db, "example-ops", "example-ops")
+	at := time.Now().UTC().Add(-40 * 24 * time.Hour)
+	done := pvbStep(t, db, "example-ops", "migration", "move the database", at, func(k *core.Task) {
+		k.Status, k.ClosedAt = core.TaskDone, &at
+	})
+	row := tlRow(t, getHTMLBody(t, mux, "/console/tasks?q=move+the&closed=all"), done)
+	require.Contains(t, row, `href="`+planHref("example-ops", "migration")+`" data-plan="migration"`)
+	getHTMLBody(t, mux, planHref("example-ops", "migration"))
 }
