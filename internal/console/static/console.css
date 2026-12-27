@@ -116,6 +116,10 @@
   --scrim:          rgba(22, 22, 42, 0.38);
   --live:           #0f9a62;
 
+  /* a QR code, the same in both themes: a scanner reads dark on light */
+  --scan-ink:       #000000;
+  --scan-ground:    #ffffff;
+
   /* status roles -- one meaning a color. Each role is its text, its fill and
      its hairline; which state has which role is the STATUS ROLES table, the
      one place that says so. */
@@ -4752,7 +4756,17 @@ html:not(.js) [data-form-discard] { display: none; }
   border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface);
 }
 .access-item small { color: var(--muted); font-size: var(--text-xs); }
+.access-item code { overflow-wrap: anywhere; }
 .access-item form { margin: 0 0 0 auto; }
+}
+@layer screen {
+/* The Devices page's pairing text: its code to scan, and the text beside it
+   or, with no room there, below. */
+.phone-find { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 20px; margin-top: 12px; }
+.phone-find > svg { flex: none; max-width: 100%; height: auto; border-radius: var(--radius-xs); background: var(--scan-ground); fill: var(--scan-ink); }
+.phone-find > div { flex: 1 1 260px; min-width: 0; }
+}
+@layer legacy {
 /* The Approvers page's passkey forms (the name, then the code) as the
    console's own inputs; the page's cards are UX 42's. */
 .approver-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; margin: 12px 0 0; }

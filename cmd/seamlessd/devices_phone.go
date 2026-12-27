@@ -231,7 +231,7 @@ func pairPhone(ctx context.Context, db *sql.DB, cfg config.Config, tty unlockTer
 			return err
 		}
 		if facts.Text != "" {
-			fmt.Fprintf(tty.out, "In the app, type or paste this to find this server (the console's Devices page shows it too):\n\n  %s\n\n", facts.Text)
+			fmt.Fprintf(tty.out, "In the app, type or paste this to find this server (the console's Devices page shows it as a code to scan):\n\n  %s\n\n", facts.Text)
 			fmt.Fprintln(tty.out, "It is not a secret: it names this server and its certificate, and pairs nothing.")
 			if facts.Loopback {
 				fmt.Fprintln(tty.out, "This address is this computer's loopback, which no phone reaches: set server_url to the https address "+

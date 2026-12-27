@@ -134,8 +134,13 @@
   {{if .On}}
   <p class="held-sub">A phone pairs through the Seamless app. It makes two keys that never leave its hardware, one that opens its sessions and one that signs your decisions, and shows its name, a short code and both keys' fingerprints. One command in a terminal on this server pairs it, after you compared them. Nothing on this page does: no passkey and no button pairs a phone.</p>
   {{if .Facts.Text}}
-  <p class="held-sub">In the app, type or paste this to find this server. It is not a secret: it names this server and its certificate, and pairs nothing.</p>
-  <div class="ap-cmd" id="devices-phone-text" data-phone-text><code>{{.Facts.Text}}</code>{{copyBtn .Facts.Text}}</div>
+  <div class="phone-find">
+    {{with .QR}}<svg id="devices-phone-qr" viewBox="0 0 {{.Side}} {{.Side}}" width="{{.Px}}" height="{{.Px}}" shape-rendering="crispEdges" role="img" aria-label="QR code of this server's pairing text"><path d="{{.Path}}"/></svg>{{end}}
+    <div>
+      <p class="held-sub">{{if .QR}}To find this server, scan this code in the app, or type or paste the text.{{else}}In the app, type or paste this to find this server.{{end}} It is not a secret: it names this server and its certificate, and pairs nothing.</p>
+      <div class="ap-cmd" id="devices-phone-text" data-phone-text><code>{{.Facts.Text}}</code>{{copyBtn .Facts.Text}}</div>
+    </div>
+  </div>
   {{if .Facts.Loopback}}<p class="held-sub" id="devices-phone-loopback">{{icon "triangle-alert"}} This address is this computer's loopback, which no phone reaches. Set <code>server_url</code> to the https address phones reach this server at, then restart the daemon.</p>{{end}}
   {{else}}
   <p class="held-sub" id="devices-phone-why">{{icon "triangle-alert"}} No phone can find this server yet: {{.Facts.Why}}.</p>

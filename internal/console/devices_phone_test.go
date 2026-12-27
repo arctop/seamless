@@ -26,6 +26,7 @@ import (
 	"github.com/arctop/seamless/internal/passkey"
 	"github.com/arctop/seamless/internal/passkey/passkeytest"
 	"github.com/arctop/seamless/internal/phonemsg"
+	"github.com/arctop/seamless/internal/qr"
 	"github.com/arctop/seamless/internal/retrieve"
 	"github.com/arctop/seamless/internal/store"
 	"github.com/arctop/seamless/internal/store/storetest"
@@ -108,7 +109,7 @@ func TestDevicesPhones_OffShowsNoWordOfThem(t *testing.T) {
 	page := getPeek(t, mux, "/console/settings?s=devices")
 	require.Equal(t, http.StatusOK, page.Code)
 	body := page.Body.String()
-	for _, word := range []string{"data-phones", "Phones", "phone", "seamless-pair"} {
+	for _, word := range []string{"data-phones", "Phones", "phone", "seamless-pair", "QR code", "crispEdges"} {
 		require.NotContains(t, body, word)
 	}
 	var data map[string]any
@@ -214,6 +215,63 @@ func TestDevicesPhones_SectionListsDeniesAndRevokes(t *testing.T) {
 	require.Equal(t, http.StatusConflict, rr.Code)
 }
 
+// The pairing text is a QR code too, beside it: that text's own symbol, dark
+// on white whatever the theme, with a name for who cannot see it, and nothing
+// of it in the JSON. A text no code holds is shown alone, in the words for it.
+func TestDevicesPhones_TheTextIsACodeToScan(t *testing.T) {
+	db, _, _, mux := pairPhConsole(t, true, nil)
+	body := getPeek(t, mux, "/console/settings?s=devices").Body.String()
+	text := devices.PairingText("https://example-server.example.ts.net:8081", pairPhLeaf)
+	require.Contains(t, body, "<code>"+strings.ReplaceAll(text, "&", "&amp;")+"</code>")
+	code, err := qr.Encode(text)
+	require.NoError(t, err)
+	require.Equal(t, 57, code.Side())
+	require.Contains(t, body, `<svg id="devices-phone-qr" viewBox="0 0 57 57" width="285" height="285" shape-rendering="crispEdges" role="img" `+
+		`aria-label="QR code of this server's pairing text">`+
+		`<path d="`+code.Path()+`"/></svg>`)
+	css := string(coreCSS)
+	require.Contains(t, css, ".phone-find > svg { flex: none; max-width: 100%; height: auto; border-radius: var(--radius-xs); background: var(--scan-ground); fill: var(--scan-ink); }")
+	for _, token := range []string{"--scan-ink:       #000000;", "--scan-ground:    #ffffff;"} {
+		name, _, _ := strings.Cut(token, " ")
+		require.Contains(t, css, token)
+		require.Equal(t, 1, strings.Count(css, name), "no theme gives %s another color", name)
+	}
+	require.Contains(t, body, "scan this code in the app, or type or paste the text.")
+	js := getPeekJSON(t, mux, "/console/devices")
+	require.NotContains(t, js, code.Path())
+	require.NotContains(t, strings.ToLower(js), `"qr"`)
+
+	long, err := devices.NewChecked(devices.Config{DB: db, Events: events.NewRecorder(db), LocalHost: "example-server", Phones: &devices.PhonesConfig{},
+		Server: devices.ServerFacts{URL: "https://" + strings.Repeat("a", qr.MaxBytes) + ".example.ts.net", TLS: true}})
+	require.NoError(t, err)
+	long.ServeLeafFingerprint(pairPhLeaf)
+	svc, err := New(Config{DB: db, Events: events.NewRecorder(db), APIKey: testKey, Retrieve: retrieve.New(db, nil, config.Defaults().Budgets, nil),
+		Devices: long})
+	require.NoError(t, err)
+	mux = http.NewServeMux()
+	svc.Register(mux)
+	body = getPeek(t, mux, "/console/settings?s=devices").Body.String()
+	require.Contains(t, body, "<code>seamless-pair:1?url=https%3A%2F%2Faaaa")
+	require.Contains(t, body, "In the app, type or paste this to find this server.")
+	require.NotContains(t, body, "devices-phone-qr")
+	require.NotContains(t, body, "scan this code")
+}
+
+// How large a code is drawn: a whole number of pixels to a module, wide
+// enough for a camera and, to the largest there is, within a phone's screen.
+func TestNewPhoneQR_Size(t *testing.T) {
+	require.Nil(t, newPhoneQR(""))
+	require.Nil(t, newPhoneQR(strings.Repeat("a", qr.MaxBytes+1)))
+	for n := 1; n <= qr.MaxBytes; n += 7 {
+		code := newPhoneQR(strings.Repeat("a", n))
+		require.NotNil(t, code)
+		require.Zero(t, code.Px%code.Side, "%d bytes", n)
+		require.GreaterOrEqual(t, code.Px/code.Side, 3, "%d bytes", n)
+		require.LessOrEqual(t, code.Px, 320, "%d bytes", n)
+		require.GreaterOrEqual(t, code.Px, 220, "%d bytes", n)
+	}
+}
+
 // Under peer_auth the command is the daemon account's, through sudo -k, as
 // the unlock page shows its own.
 func TestDevicesPhones_CommandIsTheDaemonAccounts(t *testing.T) {
@@ -307,11 +365,13 @@ func TestDevicesPhones_NothingToScanAndFeatureOff(t *testing.T) {
 	require.Contains(t, body, `id="devices-phone-why"`)
 	require.Contains(t, body, "no server certificate is known yet")
 	require.NotContains(t, body, "seamless-pair:")
+	require.NotContains(t, body, "devices-phone-qr")
 
 	loop, mux := build("https://127.0.0.1:8081", true)
 	loop.ServeLeafFingerprint(pairPhLeaf)
 	body = getPeek(t, mux, "/console/settings?s=devices").Body.String()
 	require.Contains(t, body, `id="devices-phone-loopback"`)
+	require.Contains(t, body, `id="devices-phone-qr"`, "the code is where the text is")
 
 	// A phone paired while the feature was on, and the feature off since.
 	on, _ := build("https://example-server.example.ts.net:8081", true)
@@ -325,6 +385,7 @@ func TestDevicesPhones_NothingToScanAndFeatureOff(t *testing.T) {
 	require.Contains(t, body, `action="/console/devices/`+paired.ID+`/revoke"`, "a phone the server still holds can be revoked")
 	require.NotContains(t, body, "devices-phone-command", "none can be paired, so no command is shown")
 	require.NotContains(t, body, "seamless-pair:")
+	require.NotContains(t, body, "devices-phone-qr")
 	// One that asked before the feature went off cannot be paired now: it is
 	// not offered as waiting, and is listed with the phones that ended.
 	require.NotContains(t, body, `data-phone="waiting"`)
