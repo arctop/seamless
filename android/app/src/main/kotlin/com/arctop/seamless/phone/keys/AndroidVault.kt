@@ -120,9 +120,11 @@ internal class AndroidVault(
     private fun level(info: KeyInfo): Int? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) info.securityLevel else null
 
     /** In the trusted execution environment or StrongBox: no "unknown, but secure" passes for either. */
-    private fun secure(info: KeyInfo): Boolean = when (val level = level(info)) {
-        null -> @Suppress("DEPRECATION") info.isInsideSecureHardware
-        else -> level == KeyProperties.SECURITY_LEVEL_TRUSTED_ENVIRONMENT || level == KeyProperties.SECURITY_LEVEL_STRONGBOX
+    private fun secure(info: KeyInfo): Boolean = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        info.securityLevel == KeyProperties.SECURITY_LEVEL_TRUSTED_ENVIRONMENT || info.securityLevel == KeyProperties.SECURITY_LEVEL_STRONGBOX
+    } else {
+        @Suppress("DEPRECATION")
+        info.isInsideSecureHardware
     }
 
     private fun security(approver: KeyInfo): String = when (level(approver)) {

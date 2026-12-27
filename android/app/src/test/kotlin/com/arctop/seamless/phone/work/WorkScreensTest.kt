@@ -62,8 +62,9 @@ class WorkScreensTest {
     private fun draw(tab: Tab = Tab.Work, vararg places: Place) {
         desk.tab = tab
         desk.places += places
+        val standing = server.standing.value
         rule.runOnUiThread {
-            rule.activity.setContent { PhoneFrame(server.standing.value, desk, null, true, null, {}, {}, {}) }
+            rule.activity.setContent { PhoneFrame(standing, desk, null, true, null, {}, {}, {}) }
         }
         rule.waitForIdle()
     }

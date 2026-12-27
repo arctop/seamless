@@ -69,13 +69,15 @@
 
         <!-- Two components the libraries bring and this app has no use for. The first starts code before the app
              does, among it a lookup of an emoji font at whatever font provider the phone has; the second is
-             exported. -->
+             exported. Lint sees neither class: they come with libraries this app does not compile against. -->
         <provider
             android:name="androidx.startup.InitializationProvider"
             android:authorities="${applicationId}.androidx-startup"
+            tools:ignore="MissingClass"
             tools:node="remove" />
         <receiver
             android:name="androidx.profileinstaller.ProfileInstallReceiver"
+            tools:ignore="MissingClass"
             tools:node="remove" />
     </application>
 </manifest>

@@ -1,6 +1,7 @@
 package com.arctop.seamless.phone.pair
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
@@ -20,7 +21,11 @@ private const val ANDROID_17 = 37
 internal fun keptOffLocalNetwork(context: Context): Boolean = Build.VERSION.SDK_INT >= ANDROID_17 &&
     context.checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED
 
-/** Asks for it when [keptOff] says so, and comes back with the owner's answer given, whatever it is. */
+/**
+ * Asks for it when [keptOff] says so, and comes back with the owner's answer given, whatever it is. The permission's
+ * name is newer than the oldest Android this app runs on: [keptOff] says so from Android 17 on alone.
+ */
+@SuppressLint("InlinedApi")
 @Composable
 internal fun rememberLocalNetwork(keptOff: () -> Boolean): suspend () -> Unit {
     val asked = remember { arrayOfNulls<CompletableDeferred<Unit>>(1) }
