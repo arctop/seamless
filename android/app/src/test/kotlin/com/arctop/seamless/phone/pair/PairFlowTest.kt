@@ -1,0 +1,164 @@
+package com.arctop.seamless.phone.pair
+
+import androidx.activity.compose.setContent
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
+import com.arctop.seamless.phone.R
+import com.arctop.seamless.phone.link.Ended
+import com.arctop.seamless.phone.link.Server
+import com.arctop.seamless.phone.link.Standing
+import com.arctop.seamless.phone.link.Trouble
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** The pairing screens, drawn on the JVM against a pairing half that only remembers what it was asked. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36])
+class PairFlowTest {
+    @get:Rule
+    val rule = createAndroidComposeRule<PairActivity>()
+
+    private class Asked : Pairer {
+        override val standing = MutableStateFlow<Standing>(Standing.NotPaired())
+        override val trouble = MutableStateFlow<Trouble?>(null)
+        override val needsUpdate = MutableStateFlow(false)
+        var paired: Pair<String, String>? = null
+        var rescanned: String? = null
+        var forgotten = false
+        var answer: Failure? = null
+
+        override fun validName(name: String) = name.isNotEmpty() && name == fitName(name)
+
+        override suspend fun pair(code: PairingText, name: String, title: String, text: String): Failure? {
+            paired = code.origin.url to name
+            return answer
+        }
+
+        override suspend fun look(): Failure? = null
+
+        override suspend fun rescan(code: PairingText): Failure? {
+            rescanned = code.leaf.text
+            return answer
+        }
+
+        override suspend fun forget() {
+            forgotten = true
+        }
+
+        override suspend fun unpair() = Unit
+    }
+
+    private val asked = Asked()
+    private val line = "seamless-pair:1?url=https%3A%2F%2Fseamless.example.test%3A8443&leaf=" + "ab".repeat(32)
+
+    private fun show() {
+        rule.runOnUiThread { rule.activity.setContent { PairFlow(asked, scanner = null, suggested = "pixel-8") {} } }
+        rule.waitForIdle()
+    }
+
+    private fun words(id: Int): String = rule.activity.getString(id)
+
+    /** Lets what a press started run, a frame at a time, until [done]. (A press reaches only what is on the screen: the tests scroll to it first.) */
+    private fun until(done: () -> Boolean) {
+        repeat(200) {
+            rule.waitForIdle()
+            if (done()) return
+            rule.mainClock.advanceTimeByFrame()
+        }
+        throw AssertionError("what the press started never finished")
+    }
+
+    @Test
+    fun aNameIsMadeToFitTheServersRuleAndTheScreenSaysSo() {
+        show()
+        rule.onNodeWithTag("name").assertTextEquals("pixel-8")
+        rule.onNodeWithText(words(R.string.pair_name_rule)).assertExists()
+        rule.onNodeWithTag("name").performTextReplacement("Phone One!")
+        rule.onNodeWithTag("name").assertTextEquals("phone-one")
+        rule.onNodeWithText(words(R.string.pair_name_fitted)).assertExists()
+        rule.onNodeWithTag("name").performTextReplacement("phone-two")
+        rule.onNodeWithText(words(R.string.pair_name_fitted)).assertDoesNotExist()
+    }
+
+    @Test
+    fun aLineThatIsNoPairingLineGoesNowhere() {
+        show()
+        rule.onNodeWithTag("line").performTextReplacement("https://seamless.example.test")
+        rule.onNodeWithTag("continue").performScrollTo().performClick()
+        rule.onNodeWithText(words(R.string.pair_bad_line)).assertExists()
+        assertNull(asked.paired)
+    }
+
+    @Test
+    fun aGoodLineAndNameAreHandedOnAndARefusalIsSaid() {
+        asked.answer = Failure.OtherCertificate
+        show()
+        rule.onNodeWithTag("line").performTextReplacement(line)
+        rule.onNodeWithTag("name").performTextReplacement("phone-one")
+        rule.onNodeWithTag("continue").performScrollTo().performClick()
+        until { asked.paired != null }
+        assertEquals("https://seamless.example.test:8443" to "phone-one", asked.paired)
+        rule.waitForIdle()
+        rule.onNodeWithText(words(R.string.fail_other_certificate)).assertExists()
+    }
+
+    @Test
+    fun theWaitingScreenShowsTheNameTheCodeAndBothFingerprints() {
+        asked.standing.value = Standing.Waiting("https://seamless.example.test:8443", "phone-one", "ABCD-EFGH", "AAAA-BBBB-CCCC-DDDD", "EEEE-FFFF-GGGG-HHHH")
+        show()
+        rule.onNodeWithTag("wait-name").assertTextEquals("phone-one")
+        rule.onNodeWithTag("wait-code").assertTextEquals("ABCD-EFGH")
+        rule.onNodeWithTag("wait-transport").assertTextEquals("AAAA-BBBB-CCCC-DDDD")
+        rule.onNodeWithTag("wait-approver").assertTextEquals("EEEE-FFFF-GGGG-HHHH")
+        rule.onNodeWithTag("wait-server").assertTextEquals("https://seamless.example.test:8443")
+        // The name may be taken, which only the server's terminal says: the screen says what to do then.
+        rule.onNodeWithText(words(R.string.wait_note)).assertExists()
+        rule.onNodeWithTag("again").performScrollTo().performClick()
+        until { asked.forgotten }
+    }
+
+    @Test
+    fun aChangedCertificateAsksForTheCodeAgainAndAnEndIsSaid() {
+        val server = Server("https://seamless.example.test:8443", "01PH0NE0000000000000000000", "01CRED", "AAAA-BBBB-CCCC-DDDD", "phone-one", true)
+        asked.standing.value = Standing.OtherCertificate(server)
+        show()
+        rule.onNodeWithText(words(R.string.other_text)).assertExists()
+        rule.onNodeWithTag("line").performTextReplacement(line)
+        rule.onNodeWithTag("continue").performScrollTo().performClick()
+        until { asked.rescanned != null }
+        assertEquals("ab".repeat(32), asked.rescanned)
+        rule.runOnUiThread { asked.standing.value = Standing.NotPaired(Ended.KeyEnded) }
+        rule.waitForIdle()
+        rule.onNodeWithText(words(R.string.ended_key)).assertExists()
+        rule.runOnUiThread { asked.trouble.value = Trouble.Unreadable }
+        rule.waitForIdle()
+        rule.onNodeWithText(words(R.string.trouble_unreadable)).assertExists()
+        rule.onNodeWithTag("continue").assertDoesNotExist()
+        assertTrue(!asked.forgotten)
+        rule.onNodeWithTag("set-aside").performScrollTo().performClick()
+        until { asked.forgotten }
+    }
+
+    @Test
+    fun whatIsTypedAsANameIsFittedLetterByLetter() {
+        assertEquals("phone-one", fitName("Phone One"))
+        assertEquals("my_phone.2", fitName("My_Phone.2"))
+        assertEquals("pixel8", fitName("Pixel\u00a08\u00e9!?"))
+        assertEquals("", fitName("\u00e9\u00e8"))
+        assertEquals(253, fitName("a".repeat(300)).length)
+    }
+}
