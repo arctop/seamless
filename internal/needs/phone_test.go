@@ -136,7 +136,11 @@ func TestSealed_IsWhatSealHashes(t *testing.T) {
 	it := nmByID(t, nmItems(t, nmRows(), Tier{}, nmNow), "gates:01GATE")
 	it.Title = "bad \xff title"
 	b, err := it.Sealed()
-	require.ErrorIs(t, err, jcs.ErrInvalidUTF8, "never repaired")
+	require.NoError(t, err)
+	require.Contains(t, string(b), "bad \uFFFD title (bytes sha256:", "a phone draws the repaired text and that the bytes were others")
+	it.Evidence[0].Name = "bad \xff name"
+	b, err = it.Sealed()
+	require.ErrorIs(t, err, jcs.ErrInvalidUTF8, "a name of this server's own is never repaired")
 	require.Nil(t, b)
 }
 

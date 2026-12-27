@@ -900,7 +900,13 @@ whole, and your uid there the one both the mapping and the relay's pairing name
 (<a href="../../guides/peer-auth/#your-own-decisions-through-a-relay">the rule</a>) - makes them,
 and each one it makes records an <code>access.relay_decision</code> event (item: the relay's
 device; payload: its name, your uid there, the route and the chain's programs by
-name). Its approval with no passkey or Touch ID proof still goes to the approve
+name). A <a href="../../guides/network-install/#pair-a-phone">paired phone</a> makes your
+decisions too, each signed on it, and never through the console: the decision
+records its own event with proof <code>phone</code> and the phone's credential, and beside
+it an <code>access.phone_decision</code> event (item: the phone; payload: its name and
+credential, the decision, each item's id and hash, the SHA-256 of the signed
+message and the signature). A refused one records <code>access.phone_refused</code> with a
+fixed reason. Its approval with no passkey or Touch ID proof still goes to the approve
 core, which refuses it: a chain is no proof. A key device, a relay to a server
 without peer_auth, and any other chain carry their agents, never your hands, and
 the refusal says why: make these decisions in the console of the server you sign

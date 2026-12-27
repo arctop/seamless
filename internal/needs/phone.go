@@ -191,3 +191,13 @@ func EntriesSum(entries []Entry) string {
 	}
 	return Sum(members...)
 }
+
+// onThePage makes the decision name of decisions, one item's own, the page's:
+// a phone shows it and signs none of it.
+func onThePage(decisions []Decision, name string) {
+	for i := range decisions {
+		if decisions[i].Name == name {
+			decisions[i].Phone, decisions[i].Params, decisions[i].Bind = PhonePage, nil, nil
+		}
+	}
+}

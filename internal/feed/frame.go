@@ -290,6 +290,7 @@ var shapes = map[core.EventKind]eventShape{
 	core.EventDeviceRevoked:           {"auth", "medium", "success"},
 	core.EventRelayDecision:           {"auth", "medium", "success"},
 	core.EventPhoneRefused:            {"auth", "medium", "blocked"},
+	core.EventPhoneDecision:           {"auth", "medium", "success"},
 	core.EventAccessRefused:           {"auth", "medium", "blocked"},
 	core.EventCorpusDrift:             {"file", "high", "blocked"},
 	core.EventCorpusReviewed:          {"finding", "info", "success"},
@@ -634,7 +635,7 @@ func (m *mapper) frame(e core.Event, sess session) Frame {
 	case account != "":
 		// Never the owner, whatever the payload says of who acted.
 		f.Actor = &Actor{Kind: "agent", Account: accountRef(account)}
-	case p["by"] == "owner" || p["by"] == "console":
+	case p["by"] == "owner" || p["by"] == "console" || p["by"] == "phone":
 		f.Actor = &Actor{Kind: "user", ID: "owner"}
 	default:
 		f.Actor = &Actor{Kind: "system", ID: targetSystem}

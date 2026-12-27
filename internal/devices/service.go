@@ -431,6 +431,20 @@ func (s *Service) Revoke(ctx context.Context, id, by string) (store.Device, erro
 	return d, nil
 }
 
+// DenyPending denies the pairing of the relay or key device id while it is
+// pending, and only then (store.DenyPendingDevice): one that is paired by the
+// time of the write stays paired. It records what Revoke records for a denial.
+func (s *Service) DenyPending(ctx context.Context, id, by string) (store.Device, error) {
+	const op = "devices.DenyPending"
+	d, err := store.DenyPendingDevice(ctx, s.cfg.DB, id, by, s.cfg.Now())
+	if err != nil {
+		return store.Device{}, fmt.Errorf("%s: %w", op, err)
+	}
+	s.record(ctx, core.Event{Kind: EventRevoked, ItemID: d.ID,
+		Payload: map[string]any{"kind": d.Kind, "name": d.Name, "action": "deny", "by": by, "requests": s.endLive(id)}})
+	return d, nil
+}
+
 // InPlace reports whether d waits for the owner's approval in place (owner
 // decision R-D6): under peer_auth, with a passkey approval to give, an active
 // relay its one-time code alone paired (store.Device.CodeOnlyRelay), never

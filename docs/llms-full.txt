@@ -4224,6 +4224,10 @@ Everything else is something you set up or an agent asked for:
   Tailscale for the certificate.
 - **The Touch ID approver**, if you choose to install it: the app comes from
   GitHub, and so do its updates.
+- **A push service, once a phone registers for push**
+  ([below](#push)): one encrypted message when something begins to wait on you,
+  to Google's push service or to the UnifiedPush server you chose. With no phone
+  registered, nothing is sent.
 
 The console adds nothing to this list. The daemon serves it whole: its pages,
 stylesheet, scripts and typefaces name no other host, and an image in text an
@@ -4247,6 +4251,28 @@ the console in a frame, and a page may hold no `<base>` and no plugin content.
 The release after enforces the whole policy. If your browser's console shows
 a Content-Security-Policy report on a Seamless page, with no browser extension
 at work on it, that is a bug worth [reporting](#report).
+
+### What a push gives away {#push}
+
+A push only wakes the phone. It says that something of one kind (an access
+request, a gate) began to wait, and when; the phone then asks your server.
+
+- **The push service learns** that this phone was woken, when, how often, from
+  which address and under which key, and it can tie your server's address to
+  the phone's account. Pushes follow the moments things begin to wait, so it can
+  learn when your agents work. It learns nothing of what waits: the message is
+  encrypted for the phone, and every message has the same length.
+- **The phone learns** a kind, an id and a time, for an item in a
+  [locked project](#locked) it has not opened too: that something of this kind
+  began to wait at this time. Never which project, and never its content.
+- **Where a push may go** is held to the phone's kind: Google's push host, or
+  for UnifiedPush any https host with a public address on port 443. A push server
+  on your own network is reached only once you list it, or a range that holds
+  all of its addresses, in the config file (`phones.push_hosts`). No redirect is
+  followed, no proxy is used, and what the push service answers is not read
+  beyond its status.
+
+One phone gets at most one push in ten seconds, whatever begins to wait.
 
 Two things are outside Seamless's reach: what it puts in an agent's context
 travels to that agent's model provider with the rest of the conversation, and
@@ -9861,7 +9887,8 @@ Three things worth knowing:
   `seam.db` under a live writer can capture a torn state; this cannot.)
 - **The key is not in it.** Config and `mcp.api_key` are deliberately excluded,
   so an archive can go to a NAS or another machine without carrying this
-  machine's only credential.
+  machine's only credential. The key this server signs its pushes to your
+  phones with (`push/vapid.pem`) stays behind for the same reason.
 - **`-` streams.** `seamlessd export -o - | ssh backup-box 'cat > seam.tgz'`
   writes the archive to stdout and the report to stderr.
 
@@ -14737,6 +14764,7 @@ not:
 | `access.console_lock_failed` | `auth` | `high` when the ceremony's approval was sent for another project or direction (`reason` `mismatch`), or its passkey's counter did not increase (`counter`); `medium` otherwise | `failure` |
 | `access.refused` | `auth` | `medium` | `blocked` |
 | `access.phone_refused` | `auth` | `medium` | `blocked` |
+| `access.phone_decision` | `auth` | `medium` | `success` |
 | `access.expired` | `auth` | `low` | `success` |
 | `access.unanchored` | `auth` | `medium` | `success` |
 | `access.reach_changed` | `config` | `high` when a list gained a project, `low` for the first start's record, else `medium` | `success` |
@@ -27167,7 +27195,13 @@ whole, and your uid there the one both the mapping and the relay's pairing name
 ([the rule](/guides/peer-auth/#your-own-decisions-through-a-relay)) - makes them,
 and each one it makes records an `access.relay_decision` event (item: the relay's
 device; payload: its name, your uid there, the route and the chain's programs by
-name). Its approval with no passkey or Touch ID proof still goes to the approve
+name). A [paired phone](/guides/network-install/#pair-a-phone) makes your
+decisions too, each signed on it, and never through the console: the decision
+records its own event with proof `phone` and the phone's credential, and beside
+it an `access.phone_decision` event (item: the phone; payload: its name and
+credential, the decision, each item's id and hash, the SHA-256 of the signed
+message and the signature). A refused one records `access.phone_refused` with a
+fixed reason. Its approval with no passkey or Touch ID proof still goes to the approve
 core, which refuses it: a chain is no proof. A key device, a relay to a server
 without peer_auth, and any other chain carry their agents, never your hands, and
 the refusal says why: make these decisions in the console of the server you sign
@@ -34230,6 +34264,8 @@ _global/{slug}.md Machine-wide notes
 {project}/{slug}.md One project note per file
 transcripts/ Flagged sessions' transcript copies, 0700 (files 0600); in every backup that holds the database
 {session ULID}.jsonl.gz One flagged session's whole transcript, gzip; removed when the flag is cleared
+push/ Only once a phone asked for push: the folder 0700
+vapid.pem The key this install signs its pushes with, 0600. In no backup, and left alone by a restore; without it a new one is made and every phone has to register for push again
 backups/ Backups: the scheduled ones (unless backup.dir names another folder), the safety backups taken before a restore, and the pre-update archives (pre-update-v{old}-{time}.tar.gz), the newest two
 .schedule.json The schedule's record: the last run, the failure streak, the folder in use and this install's id
 restore/ Only around a restore: what it staged, and its result

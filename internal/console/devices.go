@@ -39,6 +39,9 @@ type DevicesView interface {
 	List(ctx context.Context) ([]store.Device, error)
 	MintCode(ctx context.Context, by string) (devices.Code, error)
 	Revoke(ctx context.Context, id, by string) (store.Device, error)
+	// DenyPending denies a relay's or a key device's pairing while it waits,
+	// and never ends a device that is paired: a phone's denial.
+	DenyPending(ctx context.Context, id, by string) (store.Device, error)
 	PeerAuth() bool
 	Server() devices.ServerFacts
 	// Approvals is the passkey approval under peer_auth, nil otherwise.

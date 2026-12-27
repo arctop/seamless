@@ -449,7 +449,8 @@ func (s *Service) phoneDeniable(ctx context.Context, db *sql.DB, id string) (sto
 
 // phoneDeviceDeny denies a pending pairing: devicesRevoke's body, for a
 // device that is pending. The denial says it came from a phone. The device is
-// read again here, from the store itself, right before the write.
+// read again here, from the store itself, and the write names the status it
+// ends: a pairing approved in between stays paired.
 func (s *Service) phoneDeviceDeny(ctx context.Context, d *phoneDecision) (map[string]string, error) {
 	if s.cfg.Devices == nil {
 		return nil, phoneCannot(approval.PhoneCannotOff)
@@ -458,7 +459,7 @@ func (s *Service) phoneDeviceDeny(ctx context.Context, d *phoneDecision) (map[st
 	if err != nil {
 		return nil, err
 	}
-	dev, err := s.cfg.Devices.Revoke(ctx, pending.ID, store.DeviceByPhone)
+	dev, err := s.cfg.Devices.DenyPending(ctx, pending.ID, store.DeviceByPhone)
 	if err != nil {
 		return nil, err
 	}

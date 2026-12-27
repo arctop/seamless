@@ -166,7 +166,13 @@ whole, and your uid there the one both the mapping and the relay's pairing name
 ([the rule](/guides/peer-auth/#your-own-decisions-through-a-relay)) - makes them,
 and each one it makes records an `access.relay_decision` event (item: the relay's
 device; payload: its name, your uid there, the route and the chain's programs by
-name). Its approval with no passkey or Touch ID proof still goes to the approve
+name). A [paired phone](/guides/network-install/#pair-a-phone) makes your
+decisions too, each signed on it, and never through the console: the decision
+records its own event with proof `phone` and the phone's credential, and beside
+it an `access.phone_decision` event (item: the phone; payload: its name and
+credential, the decision, each item's id and hash, the SHA-256 of the signed
+message and the signature). A refused one records `access.phone_refused` with a
+fixed reason. Its approval with no passkey or Touch ID proof still goes to the approve
 core, which refuses it: a chain is no proof. A key device, a relay to a server
 without peer_auth, and any other chain carry their agents, never your hands, and
 the refusal says why: make these decisions in the console of the server you sign

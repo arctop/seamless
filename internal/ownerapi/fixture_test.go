@@ -19,6 +19,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"database/sql"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"io"
@@ -26,6 +27,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -47,6 +49,7 @@ import (
 	"github.com/arctop/seamless/internal/phonemsg"
 	"github.com/arctop/seamless/internal/store"
 	"github.com/arctop/seamless/internal/store/storetest"
+	"github.com/arctop/seamless/jcs"
 )
 
 // The fixture's names. example-finance is locked, example-ops is open.
@@ -208,9 +211,40 @@ func (f *apiFake) PhoneItem(ctx context.Context, id string) (needs.Item, error) 
 	return needs.Item{}, approval.ErrPhoneGone
 }
 
+// PhoneFacts answers the vectors' own facts of a lock's access request under
+// this fixture's id, so the golden answer carries every member the real
+// server sends and an app reads.
 func (f *apiFake) PhoneFacts(ctx context.Context, requestID string) ([]byte, error) {
 	f.reachOf(ctx)
-	return []byte(`{"id":"` + requestID + `","project":"` + apiFinance + `","v":"1"}`), nil
+	raw, err := os.ReadFile(filepath.Join("..", "phonemsg", "testdata", "vectors", "facts.json"))
+	if err != nil {
+		return nil, err
+	}
+	var file struct {
+		Cases []struct {
+			Name  string `json:"name"`
+			Bytes string `json:"bytes"`
+		} `json:"cases"`
+	}
+	if err := json.Unmarshal(raw, &file); err != nil {
+		return nil, err
+	}
+	for _, c := range file.Cases {
+		if c.Name != "access-lock" {
+			continue
+		}
+		b, err := base64.RawURLEncoding.DecodeString(c.Bytes)
+		if err != nil {
+			return nil, err
+		}
+		var facts map[string]any
+		if err := json.Unmarshal(b, &facts); err != nil {
+			return nil, err
+		}
+		facts["id"], facts["project"] = requestID, apiFinance
+		return jcs.Encode(facts)
+	}
+	return nil, errors.New("the vectors hold no access-lock facts")
 }
 
 func (f *apiFake) PhoneItemExtra(ctx context.Context, it needs.Item, after string, limit int) (ItemExtra, error) {

@@ -474,9 +474,14 @@ func (r Reader) items(rw rows) []Item {
 		if rw.inPlace[d.ID] {
 			inPlace, expires = "yes", Fact{}
 		}
-		out = append(out, item(Device, d.Kind, d.ID, "", d.Name, d.CreatedAt, Asker{}, facts(
+		it := item(Device, d.Kind, d.ID, "", d.Name, d.CreatedAt, Asker{}, facts(
 			text("device", d.Kind), text("name", d.Name), text("fingerprint", d.Fingerprint), text("in_place", inPlace), expires,
-		)))
+		))
+		if rw.inPlace[d.ID] {
+			// It is paired already: its denial revokes it, which is the page's.
+			onThePage(it.Decisions, Deny)
+		}
+		out = append(out, it)
 	}
 	if rw.mishaps > 0 {
 		out = append(out, item(Mishaps, "", reviewThing, "", "", rw.mishapsSince, Asker{}, facts(

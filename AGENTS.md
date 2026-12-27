@@ -32,7 +32,7 @@ Strict layering, no circular imports. `cmd/` wires everything; no package import
 ```
 cmd/seamlessd, cmd/seam, cmd/seambench, cmd/demoseed, cmd/docsgen
   -> internal/{mcp,hooks,console}         (API surfaces)
-    -> internal/{retrieve,lifecycle,gardener,files,capture,bench,demokit,update,screening,feed,commitfeed,approval,backup,transcripts,diary,notify} (domains)
+    -> internal/{retrieve,lifecycle,gardener,files,capture,bench,demokit,update,screening,feed,commitfeed,approval,backup,transcripts,diary,notify,push} (domains)
       -> internal/{store,events,llm,core,config,validate,access}   (foundations)
 ```
 
@@ -47,6 +47,10 @@ cmd/seamlessd, cmd/seam, cmd/seambench, cmd/demoseed, cmd/docsgen
   it imports no API surface.
 `notify` is a domain package over `needs` and `ownerneeds`, `store`, `events`
   and `core`; it imports no API surface.
+`push` is a domain package over `notify`, `devices`, `store`, `capture`, `files`
+  and `core`; it imports no API surface, and only `cmd/seamlessd` and the phone's
+  own routes import it. `push/pushcfg` is a leaf (standard library only), so that
+  `config` can validate the two keys `push` goes by.
 `phonemsg` is a leaf: it imports only the public `jcs` package, so that both
   `devices` and `approval` can build on it.
 `devices` imports `store`, `events`, `config`, `access`, `core` and `update`;
@@ -195,7 +199,10 @@ cmd/seamlessd, cmd/seam, cmd/seambench, cmd/demoseed, cmd/docsgen
   server that serves other computers, a paired device's own (a relay's client
   certificate, a key device's key; "A paired device is the owner, and no more"
   below), which every bearer check accepts through `devices.Bearer`.
-- SSRF: URL capture must reject private IPs, localhost, and `file://`.
+- SSRF: URL capture must reject private IPs, localhost, and `file://`. Any other
+  request to an address somebody else chose (a phone's push endpoint) dials
+  through the same guard, `capture.GuardedDialer`, with no proxy; only a host
+  the owner listed in the config file may be on the owner's own network.
 - Every JSON/body handler starts with `http.MaxBytesReader`.
 
 ## Domain invariants
@@ -2980,6 +2987,24 @@ between two looks are one. A new report of a failed read in
 an item's id and a time: never add a field, a project least of all. The two kinds
 of row are never published, and the reads of `internal/events` that walk the log
 without naming their kinds leave them out (`needKinds`): a new one does too.
+
+`internal/push` is its consumer to the outside, and its package comment is the
+contract. The message has four members and one length for every kind: never add a
+member without a new `v`, and never let one be longer. An endpoint is a secret:
+no log line, no event and no page shows more of it than `Registration.Host`, so
+never log an error of `net/http` there (it quotes the URL) or the push service's
+answer, and never put a `push.Subscription`, `push.Registration` or
+`store.PhonePush` in an answer, an event or a page: what is shown is a
+`push.State`. The registrations are the `phone_push` rows (migration 083), one a
+phone and only an active phone's. A row ends in the transaction that revokes its
+phone (`endPhoneAccessTx`), a restore keeps today's (`keptTables`) and a merge
+brings none. A registration that a phone replaces keeps its cursor and gets a new
+id, and every write about a push names that id, so an answer about the old
+address changes nothing about the new one. Whatever registers or revokes a phone
+calls `Worker.Changed`. The key pair the endpoints were made for
+(`<data_dir>/push/vapid.pem`) is made when a phone first asks for it, never
+exported and never moved by a restore: another one makes every endpoint useless
+(403, `register-again`) until its phone registers again.
 
 Home's badge is the one number for what waits on the owner, and
 it is said in four more places, each from that count and none with one of its
