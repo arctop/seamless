@@ -270,6 +270,36 @@ func TestReview_GroupDecisionAndOneUndo(t *testing.T) {
 		"a request that does not follow gets no Undo to press")
 }
 
+// The batch is taken back last applied first: a later decision may stand on an
+// earlier one, and undone in the order they were made the first would refuse.
+func TestReview_GroupUndoRunsBackward(t *testing.T) {
+	f := gtConsole(t)
+	m, archive := rvArchive(t, f, "example-ops", "freeze-window", "stage with status done, no update in 14d")
+	kind := m.Kind
+	rekind, err := store.CreateProposal(f.ctx, f.db, store.ProposalRekind, map[string]any{
+		"key": "rekind:" + m.ID + ":convention", "id": m.ID, "name": m.Name, "project": m.Project,
+		"from": string(kind), "to": string(core.KindConvention), "rationale": "a local choice",
+	})
+	require.NoError(t, err)
+	require.NotEqual(t, core.KindConvention, kind)
+	ids := url.Values{}
+	for _, p := range []store.Proposal{rekind, archive} {
+		require.Equal(t, http.StatusSeeOther, post(f.mux, "/console/gardener/"+p.ID+"/apply").Code)
+		require.Equal(t, store.ProposalApplied, rvStatus(t, f, p.ID))
+		ids.Add("id", p.ID)
+	}
+	rr := rvFollow(f.mux, "/console/gardener/group/undo", ids.Encode())
+	require.Equal(t, http.StatusNoContent, rr.Code)
+	loc, err := url.Parse(rr.Header().Get(locationHeader))
+	require.NoError(t, err)
+	require.Equal(t, "Restored 2 proposals to the queue.", loc.Query().Get("notice"), loc.Query().Get("error"))
+	got, ok, err := store.MemoryByID(f.ctx, f.db, m.ID)
+	require.NoError(t, err)
+	require.True(t, ok)
+	require.Nil(t, got.InvalidAt)
+	require.Equal(t, kind, got.Kind)
+}
+
 // A group that holds a proposal that may not be applied in bulk offers no
 // decision on its head, only Dismiss, and says why; the route still refuses
 // the whole batch before anything applies.

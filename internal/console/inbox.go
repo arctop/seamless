@@ -73,6 +73,8 @@ const (
 	// Such a line is a group of the console's own (needs.go), no item of the
 	// model.
 	homeTendPrefix = "tend:"
+	// looseClaimField marks a release of a claim shown as loose (taskRelease).
+	looseClaimField = "loose"
 	// The fields a decision posted from Home carries (fromHome).
 	homeItemField = "home_item"
 	homeHashField = "home_hash"
@@ -1030,7 +1032,8 @@ func homeDecisions(it needs.Item, next string, every []needs.Fact) (out []homeDe
 		case needs.Lapsed + " " + needs.Release, needs.Unclaimed + " " + needs.Release:
 			hd.Label, hd.Icon = "Release claim", "undo-2"
 			hd.Confirm, hd.ConfirmLabel = "Release the claim on this task? It reopens for any agent to claim.", "Release it"
-			hd.Title = "Owner override: takes the claim from whoever holds it"
+			hd.Title = "Releases the claim as it is shown: not one an agent has taken again meanwhile"
+			hd.Fields = fields(needField{looseClaimField, "1"})
 		case needs.Warrants + " " + needs.Decline:
 			hd.Label, hd.Icon = "Decline", "x"
 			hd.Confirm, hd.ConfirmLabel = "Decline this warrant? Its requester is told, and no executor will see it signed.", "Decline it"
@@ -1175,7 +1178,8 @@ func (s *Service) fromHome(h http.HandlerFunc) http.HandlerFunc {
 				h(w, r)
 				return
 			}
-			if got := r.PostFormValue(homeHashField); got != q.one.Hash {
+			// An item with no hash (its seal failed) can match nothing.
+			if got := r.PostFormValue(homeHashField); got != q.one.Hash || got == "" {
 				dest := homeItemHref(id) + "?error=" + url.QueryEscape(
 					"Nothing was decided: this changed after the page showed it. Read it as it stands now, then decide.")
 				if wantsJSON(r) {

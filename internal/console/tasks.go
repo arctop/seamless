@@ -1645,6 +1645,10 @@ func newTaskView(q taskQuery, data tasksData, names map[string]string) *taskView
 // console button and the bearer-authenticated `seam task release --force`),
 // never the agent MCP tools. A task no longer in progress has nothing to
 // release: the owner is told so, a JSON caller gets a 409, never a 500.
+//
+// looseClaimField says the owner was shown a claim that had run out, or none
+// (Home's loose ends, the Work board): the release then leaves alone a claim
+// that is live again when it is written.
 func (s *Service) taskRelease(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	t, ok := s.taskForAction(w, r)
@@ -1656,11 +1660,18 @@ func (s *Service) taskRelease(w http.ResponseWriter, r *http.Request) {
 		s.taskNothingToRelease(w, r, t.ID, next)
 		return
 	}
-	released, err := store.ForceReleaseTask(ctx, s.writeDB(), t.ID, time.Now().UTC())
+	release := store.ForceReleaseTask
+	if r.PostFormValue(looseClaimField) != "" {
+		release = store.ReleaseLooseClaim
+	}
+	released, err := release(ctx, s.writeDB(), t.ID, time.Now().UTC())
 	if err != nil {
 		switch {
 		case errors.Is(err, store.ErrTaskNotFound):
 			s.notFound(w, r, "No task with id "+t.ID+".")
+		case errors.Is(err, store.ErrTaskClaimLive):
+			s.taskAnswer(w, r, t.ID, next, http.StatusConflict, "error",
+				"Nothing was released: an agent has claimed this task again since the page showed it.")
 		case errors.Is(err, store.ErrTaskClaimConflict):
 			// It left in progress between the read and the release.
 			s.taskNothingToRelease(w, r, t.ID, next)

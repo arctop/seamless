@@ -29,6 +29,10 @@ import (
 // agents chasing a holder that did not exist ("held by \"\"").
 var ErrTaskClaimConflict = errors.New("task already claimed")
 
+// ErrTaskClaimLive is returned when a release meant for a loose claim finds a
+// live one (ReleaseLooseClaim).
+var ErrTaskClaimLive = errors.New("task is held by a live claim")
+
 // ErrTaskBlocked is returned when a claim targets an open task with an
 // unfinished dependency; the message names the blockers. No one holds the task
 // -- it becomes claimable the moment its blockers close.
@@ -294,6 +298,17 @@ func ReleaseTask(ctx context.Context, db *sql.DB, id, sessionID string, now time
 // back without a word. A claimless in_progress row (`seam task start`) had no
 // holder to tell.
 func ForceReleaseTask(ctx context.Context, db *sql.DB, id string, now time.Time) (core.Task, error) {
+	return forceReleaseTask(ctx, db, id, now, false)
+}
+
+// ReleaseLooseClaim is ForceReleaseTask for an owner who was shown a claim
+// that had run out, or none: a claim that is live again by the time of the
+// write stays with its holder (ErrTaskClaimLive).
+func ReleaseLooseClaim(ctx context.Context, db *sql.DB, id string, now time.Time) (core.Task, error) {
+	return forceReleaseTask(ctx, db, id, now, true)
+}
+
+func forceReleaseTask(ctx context.Context, db *sql.DB, id string, now time.Time, loose bool) (core.Task, error) {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return core.Task{}, fmt.Errorf("store.ForceReleaseTask: begin: %w", err)
@@ -305,6 +320,9 @@ func ForceReleaseTask(ctx context.Context, db *sql.DB, id string, now time.Time)
 	}
 	if !ok {
 		return core.Task{}, fmt.Errorf("store.ForceReleaseTask: %w: %q", ErrTaskNotFound, id)
+	}
+	if loose && prior.ClaimLive(now) {
+		return core.Task{}, fmt.Errorf("store.ForceReleaseTask: %w: %q", ErrTaskClaimLive, id)
 	}
 	res, err := tx.ExecContext(ctx, `
 		UPDATE tasks SET status = 'open', claimed_by = '', lease_expires_at = NULL, updated_at = ?

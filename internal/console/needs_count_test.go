@@ -629,3 +629,52 @@ func TestNcAccess_AGrantNamesBothItsAccesses(t *testing.T) {
 		"Approving opens": "read-only"}, got)
 	require.Equal(t, []homeList{{Label: "Access offered", Items: []string{"read-only", "read and write"}, Live: true}}, p.Lists)
 }
+
+// A loose end's Release takes the claim that was shown: one an agent has
+// taken again since stays with that agent, from Home and from the Work board.
+func TestNcRelease_LeavesAClaimThatIsLiveAgain(t *testing.T) {
+	for _, kind := range []string{needs.Lapsed, needs.Unclaimed} {
+		t.Run(kind, func(t *testing.T) {
+			c := ndNew(t, "advanced", ndAllOn)
+			s := ndFixture(t, c)
+			id := map[string]string{needs.Lapsed: s.lapsedID, needs.Unclaimed: s.claimlessID}[kind]
+			action := "/console/tasks/" + id + "/release"
+			f := hmFormTo(t, sbPage(t, c.mux, homeItemHref(needs.ItemID(kind, id))), action)
+			var board strings.Builder
+			for _, page := range []string{"/console/plans", "/console/tasks"} {
+				board.WriteString(sbPage(t, c.mux, page))
+			}
+			onBoard := between(t, board.String(), `action="`+action+`"`, "<form", "</form>")
+			require.Contains(t, onBoard, `name="`+looseClaimField+`" value="1"`)
+
+			_, err := store.ClaimTask(context.Background(), c.db, id, s.liveID, 15*time.Minute, time.Now().UTC())
+			require.NoError(t, err)
+			for _, form := range []string{f.Fields.Encode(), looseClaimField + "=1&next=%2Fconsole%2Fplans"} {
+				_, notice, errMsg := hmLanded(t, dcFollow(c.mux, action, form))
+				require.Empty(t, notice)
+				require.Contains(t, errMsg, "an agent has claimed this task again")
+				require.Equal(t, s.liveID, tkTaskByID(t, c.db, id).ClaimedBy)
+			}
+
+			// The owner's override, where the holder is named, still takes it.
+			require.Equal(t, http.StatusNoContent, dcFollow(c.mux, action, "").Code)
+			require.Empty(t, tkTaskByID(t, c.db, id).ClaimedBy)
+		})
+	}
+}
+
+// An item whose stored text is no UTF-8 is held to what was shown like any
+// other: a change since then decides nothing.
+func TestNcRelease_AChangedItemOfOddBytesIsRefused(t *testing.T) {
+	c := ndNew(t, "advanced", ndAllOn)
+	id := ndTask(t, c.db, core.Task{ProjectSlug: "example-ops", Title: "Rotate \xff keys", Status: core.TaskInProgress,
+		UpdatedAt: time.Now().UTC().Add(-time.Hour)})
+	f := hmFormTo(t, sbPage(t, c.mux, homeItemHref(needs.ItemID(needs.Unclaimed, id))), "/console/tasks/"+id+"/release")
+	require.NotEmpty(t, f.Fields.Get(homeHashField))
+	title := "Rotate \xfe keys"
+	_, err := store.UpdateTaskDetailed(context.Background(), c.db, id, store.TaskPatch{Title: &title}, "", time.Now().UTC())
+	require.NoError(t, err)
+	_, _, errMsg := hmLanded(t, dcFollow(c.mux, f.Action, f.Fields.Encode()))
+	require.Contains(t, errMsg, "Nothing was decided")
+	require.Equal(t, core.TaskInProgress, tkTaskByID(t, c.db, id).Status)
+}

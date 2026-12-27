@@ -439,14 +439,22 @@ func TestHash_MovesWhenAClaimLapses(t *testing.T) {
 	require.NotEqual(t, before.Hash, after.Hash)
 }
 
-// An item that cannot be put in canonical form has no hash: jcs refuses
-// invalid UTF-8 where encoding/json would repair it, and two different
-// items must never reach one hash.
-func TestSeal_RefusesInvalidUTF8(t *testing.T) {
-	it := nmByID(t, nmItems(t, nmRows(), Tier{}, nmNow), "gates:01GATE")
-	it.Title = "bad \xff title"
-	require.Error(t, it.Seal())
-	require.Empty(t, it.Hash)
+// Bytes that are no UTF-8 seal like any other text: an item with no hash could
+// not be held to what its owner saw. Two that repair to the same text stay two.
+func TestSeal_BytesThatAreNoUTF8(t *testing.T) {
+	seal := func(change func(*Item)) string {
+		it := nmByID(t, nmItems(t, nmRows(), Tier{}, nmNow), "gates:01GATE")
+		change(&it)
+		require.NoError(t, it.Seal())
+		require.NotEmpty(t, it.Hash)
+		return it.Hash
+	}
+	title := func(s string) string { return seal(func(it *Item) { it.Title = s }) }
+	require.Equal(t, title("bad \xff title"), title("bad \xff title"))
+	require.NotEqual(t, title("bad \xff title"), title("bad \xfe title"))
+	require.NotEqual(t, title("bad \xff title"), title("bad \uFFFD title"))
+	value := func(s string) string { return seal(func(it *Item) { it.Evidence[0].Values = []string{s} }) }
+	require.NotEqual(t, value("a \xff"), value("a \xfe"))
 }
 
 // The decisions and the proof each takes today, kind by kind and tier by

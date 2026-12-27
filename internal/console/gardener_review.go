@@ -476,7 +476,9 @@ func (s *Service) gardenerGroupUndo(w http.ResponseWriter, r *http.Request) {
 	}
 	restored, kept, firstErr := 0, 0, ""
 	decide := deciding(r)
-	for _, id := range ids {
+	// Last applied, first undone: a later one of the batch may stand on what
+	// an earlier one changed.
+	for _, id := range slices.Backward(ids) {
 		if err := s.cfg.Gardener.Undo(decide, id); err != nil {
 			s.logger.Warn("console: gardener group undo", "id", id, "error", err)
 			kept++
