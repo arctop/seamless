@@ -373,13 +373,16 @@ writeFileSync(path.join(a.out, 'swap-walk.log'), log);
 // on document and window are still held exactly, and what goes with the
 // view's nodes must have grown by less than one a round, which is what a
 // leak a swap could not do.
-const HELD = ['timeouts', 'intervals', 'observers', 'listeners', 'browserListeners', 'detached'];
+const HELD = ['timeouts', 'intervals', 'observers', 'listeners', 'browserListeners', 'detached', 'documents'];
 const WITH_THE_VIEW = ['timeouts', 'browserListeners', 'detached'];
 // Nodes outside the document are the browser's to collect when it likes: their
 // count wanders a little, and jumps by thousands when the browser keeps or
-// drops one parsed page more. A jump falls in one half of the rounds; a view
-// that is held is held every round. So nodes leak when both halves grew, each
-// by five a round or more, far under what one held view weighs.
+// drops one parsed page more. A jump comes with a document, and there are a
+// few of them: Home and Review over 130 rounds kept three to five more, then
+// stood still to the node for the last sixty. A view that is held is held
+// every round. So nodes leak when both halves grew, each by five a round or
+// more (far under what one held view weighs), and not with a document each;
+// documents leak when every other round left one.
 const A_ROUND = { detached: 5 };
 const said = [];
 let first = null;
@@ -399,7 +402,8 @@ for (const l of log.split('\n')) {
     const frames = last.frames - first.frames;
     const half = (ROUNDS / 2) * A_ROUND.detached;
     const leaked = (k) => {
-      if (k === 'detached') return mid[k] - first[k] >= half && last[k] - mid[k] >= half;
+      if (k === 'documents') return last[k] - first[k] >= ROUNDS / 2;
+      if (k === 'detached') return mid[k] - first[k] >= half && last[k] - mid[k] >= half && !(mid.documents > first.documents && last.documents > mid.documents);
       // A timer the first view still had pending may have run out by the last
       // reading: less of what goes with the view is no leak.
       return WITH_THE_VIEW.includes(k) ? last[k] - first[k] >= (frames ? ROUNDS : 1) : last[k] !== first[k];
