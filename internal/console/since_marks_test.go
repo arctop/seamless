@@ -90,7 +90,8 @@ func TestSince_APlanThatMovedShowsItsLine(t *testing.T) {
 	card := pvbCard(t, board, "example-ops", "rollout")
 	require.Contains(t, card, `<div class="plan-since" id="since-plan-example-ops:rollout" data-since-line>`+
 		`<span class="kit-chip is-brand is-fill" title="Changed since you caught up">new</span><span>`+snRolloutLine+`</span></div>`)
-	require.Less(t, strings.Index(card, `data-since-line`), strings.Index(card, `class="kit-progress"`), "the line sits under the card's head")
+	require.Less(t, strings.Index(card, `class="plan-answer"`), strings.Index(card, `data-since-line`), "the line sits in the opened plan, under what it answers")
+	require.Contains(t, ppBlock(t, card, `<summary class="plan-line-sum">`, "</summary>"), `data-since-mark`, "and the plan's shut line carries the mark")
 	require.Contains(t, card, `data-plan-summary>1/3 done`, "the line's \"1 of 3 now\" is the card's own count")
 	require.NotContains(t, pvbCard(t, board, "example-ops", "parked"), "data-since-line", "a plan that did not move has no line")
 	require.Contains(t, board, `<form class="plan-since plan-since-all" id="plans-since" method="post" action="/console/since">`)

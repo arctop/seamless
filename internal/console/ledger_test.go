@@ -330,8 +330,6 @@ func TestReach_NoFixedTargetAndADenominatorThatMoves(t *testing.T) {
 	require.False(t, some.Delta.Show, "the prior window was over other projects")
 	require.Equal(t, ledgerPassedHref, some.Href, "its next step is the cause that can be decided")
 
-	require.False(t, reachBand(true).Show, "Projects' reach over every active memory carries no judgment")
-
 	f := gtConsole(t)
 	gtMemory(t, f, "example-ops", "a-memory", "body", "", time.Now().UTC().Add(-time.Hour))
 	for _, path := range []string{"/console/sky", "/console/projects", "/console/projects/example-ops", "/console/gardener?charts=1"} {

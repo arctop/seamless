@@ -1,11 +1,14 @@
 {{define "content"}}
 {{- with .Data.Item}}{{template "item-frame" .}}{{else}}
 {{with .Data}}
-{{- /* One list, full width (plan:console-ux-pass UX 30): what waits on the
-     owner first, then the rest by state, each row with the one action it
-     needs. A row's title opens the task (read in place, or its own page),
-     the list's query on its link; its action returns to the row, wherever
-     its new group puts it. */}}
+{{- /* The Loose tasks lens of the Work board: under the frame the three
+     lenses share (work-frame, task_shared.html), one list, full width: what
+     waits on the owner first, then the rest by state, each row with the one
+     action it needs. The list holds the tasks outside a plan; a plan's steps
+     are read in the Plans lens, and a search finds a step too, with its plan
+     on the row. A row's title opens the task (read in place, or its own
+     page), the list's query on its link; its action returns to the row,
+     wherever its new group puts it. */}}
 {{$v := .View}}
 {{$c := .Counts}}
 {{$d := .}}
@@ -28,7 +31,6 @@
   <div class="mv2-controls" id="mv2-controls">
   {{template "project-switcher" $v.Scope}}
   <div class="lib-flags" data-seam-query>
-    <a class="lib-flag{{if $v.Steps.On}} on{{end}}" href="{{$v.Steps.Href}}" data-task-steps title="{{if $v.Steps.On}}Show only the tasks outside a plan{{else}}Show plan steps too, each with its plan{{end}}">{{icon "map"}}{{$v.Steps.Label}}</a>
     {{- with $v.Query.Plan}}
     <a class="lib-flag on" href="{{$v.PlanClear}}" data-task-plan="{{.}}" title="Show every task again, not only this plan's steps">plan:{{.}}{{icon "x"}}</a>{{end}}
   </div>
@@ -40,6 +42,7 @@
   </details>
   </div>
 </header>
+{{template "work-frame" .Work}}
 
 {{with .List}}{{if .Groups}}
 <nav class="lib-summary-pills" aria-label="Jump to a group">
@@ -88,10 +91,10 @@
 {{- if $v.Filtered}}
 <div class="ml-list"><div class="ml-none lib-none">
   <p>{{if $v.Query.Q}}No task matches &ldquo;{{$v.Query.Q}}&rdquo;{{if or $v.Query.Project $v.Query.Plan}} with these filters{{end}}.{{else}}No task matches these filters.{{end}}</p>
-  <p class="lib-none-acts"><a href="{{$v.ClearHref}}" data-seam-query>{{icon "x"}}Clear</a>{{if not $v.Steps.On}}<a href="{{$v.Steps.Href}}" data-seam-query>{{icon "map"}}Show plan steps too</a>{{end}}{{with $v.SearchHref}}<a href="{{.}}">{{icon "search"}}Search everything for &ldquo;{{$v.Query.Q}}&rdquo;</a>{{end}}</p>
+  <p class="lib-none-acts"><a href="{{$v.ClearHref}}" data-seam-query>{{icon "x"}}Clear</a>{{with $v.SearchHref}}<a href="{{.}}">{{icon "search"}}Search everything for &ldquo;{{$v.Query.Q}}&rdquo;</a>{{end}}</p>
 </div></div>
 {{- else if $v.StepsOnly}}
-<div class="empty dotgrid"><span class="empty-ico">{{icon "list-checks"}}</span><div>Every task is a plan step: this list shows the tasks outside a plan. <a href="{{$v.Steps.Href}}" data-seam-query>Show plan steps</a></div></div>
+<div class="empty dotgrid"><span class="empty-ico">{{icon "list-checks"}}</span><div>Every task is a plan step: this lens shows the tasks outside a plan. <a href="/console/plans" data-steps-in-plans>Read them in Plans</a></div></div>
 {{- else}}
 {{template "empty" (emptyFor "tasks")}}
 {{- end}}
@@ -115,10 +118,11 @@
         <span class="kit-sub"{{with .Tone}} data-tone="{{.}}"{{end}} data-word="{{.Word.Key}}">{{template "task-row-line" .}}</span>
       </span>
       {{- with .SinceNew}}<span class="kit-chip is-brand is-fill" data-since-new title="{{.}}">new</span>{{end}}
+      {{- with .Suggest}}<a class="kit-chip is-plain" href="/console/tasks/{{$.ID}}#sg-{{.ID}}" data-suggest-mark="{{.ID}}" title="Suggested: {{.Title}}. Open the task to decide it.">suggestion</a>{{end}}
       {{template "work-id" $w}}
       <span class="ml-proj">{{if .Project}}{{.Project}}{{else}}global{{end}}</span>
       {{- with .Plan}}
-      <a class="kit-tag" href="{{$.PlanHref}}" data-plan="{{.}}" data-seam-query title="Show this plan's steps">plan:{{.}}</a>
+      <a class="kit-tag" href="{{$.PlanHref}}" data-plan="{{.}}" title="A step of this plan: open the plan on Plans">plan:{{.}}</a>
       {{- end}}
       {{- with .Account}}
       <span class="kind faint" data-account="{{.}}" title="Written by a restricted local account (peer_auth.restricted)">written by account {{.}}</span>
@@ -245,6 +249,7 @@
 
 {{define "item-main"}}{{with .Task}}
       {{- with .Approval}}{{template "proposals-panel" .}}{{end}}
+      {{- template "suggest-on" .Suggest}}
       {{- template "task-gate" .}}
       {{- if .Actions.WaitOn}}
       <div class="item-wait" id="item-wait">{{template "task-wait" .}}</div>

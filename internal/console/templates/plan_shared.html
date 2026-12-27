@@ -14,9 +14,8 @@
      plan-<slug> on the project tab, unique per project and slug on the
      board), so Approve and a live morph land on it, and carries its open
      gates (data-gates-open), which wait on people. Its own actions return to
-     .Return. A board card that is not open with its steps (Lazy) names its
-     next one on the line that opens it, a work row (c copies the step's id
-     while it has the focus), and loads them all then (plan-steps-js). */}}
+     .Return. The plan's own page reads it whole (plan-reader); the board
+     and the project tab draw a plan as one line that opens (plan-line). */}}
 {{define "plan-card"}}
 <div class="plan-card{{if .NoteOnly}} plan-noteonly{{end}}" data-row tabindex="-1" id="{{.CardID}}"{{if .GatesOpen}} data-gates-open="{{.GatesOpen}}"{{end}}{{if .Stalled}} data-stalled="{{.StalledDays}}"{{end}}{{with .State}} data-plan-state="{{.}}"{{end}}>
   <div class="kit-head is-item">
@@ -45,9 +44,77 @@
   {{- template "plan-since" .Since}}
   {{- if not .NoteOnly}}
   {{template "kit-progress" (kitProgress .DonePct .DoingPct "")}}
-  {{if .Lazy}}<details class="plan-lazy" id="lazy-{{.CardID}}"><summary data-work-row>{{with .NextStep}}<span class="plan-next">Next up <a href="/console/tasks/{{.ID}}">{{shownTitle .Title}}</a>{{template "work-id" .Work}}{{if not .Claimable}}{{taskChip .Word}}{{end}}</span>{{end}}<span>Show the {{.Total}} step{{if ne .Total 1}}s{{end}}</span></summary><div class="plan-lazy-box" id="lazybox-{{.CardID}}" data-live-skip data-plan-steps="{{.StepsURL}}"><a class="link-act" href="{{.Href}}">open the plan to read its steps</a></div></details>{{else}}{{template "plan-card-steps" .}}{{end}}
+  {{template "plan-card-steps" .}}
   {{- end}}
 </div>
+{{end}}
+
+{{/* plan-line is a plan on the Work board and on a project's Plans & tasks
+     tab: one line that says the plan (its title, its project where the board
+     shows several, what it is waiting for in chips, its progress, its steps
+     counted by their words, when it last moved), carries plan:<slug> to
+     copy, and opens in place. A plan that waits on the owner starts open
+     (StartOpen); so does the one the address names (page-plan-steps.js).
+     Opened, it shows what the card showed (plan-line-open). The board loads
+     that when the line opens (Lazy, StepsURL: the box is the client's from
+     then on, data-live-skip); a line that starts open, and every line of a
+     project's tab, has it in the page. The line keeps the card's anchor (CardID) and its
+     data attributes, so an action lands on it and a live refresh keeps it,
+     open or closed (the fold is keyed, and the morph never closes a
+     details). The line is a row (rows.js): Right opens its fold and goes
+     into its steps, Enter reads the plan. */}}
+{{define "plan-line"}}
+<div class="plan-card{{if .NoteOnly}} plan-noteonly{{end}} plan-line" data-row tabindex="-1" id="{{.CardID}}"{{if .GatesOpen}} data-gates-open="{{.GatesOpen}}"{{end}}{{if .Stalled}} data-stalled="{{.StalledDays}}"{{end}}{{with .State}} data-plan-state="{{.}}"{{end}}>
+<details class="plan-fold" id="fold-{{.CardID}}"{{if .StartOpen}} open{{end}}>
+  <summary class="plan-line-sum">
+    {{icon "git-merge"}}<h3 class="kit-title"><a{{if not .HasNote}} class="mono"{{end}} href="{{.Href}}">{{.TitleHTML}}</a></h3>
+    <span class="kit-tag is-bare" title="The plan's tag, the form an agent takes: copy it">plan:{{.Slug}}{{copyBtn (printf "plan:%s" .Slug)}}</span>
+    {{- if .ShowProject}}{{if .ProjectHref}}<a class="kit-tag is-plain" href="{{.ProjectHref}}" data-plan-project="{{.ProjectLabel}}">{{icon "folder-tree"}}{{.ProjectLabel}}</a>{{else}}<span class="kit-tag is-plain" data-plan-project="{{.ProjectLabel}}">{{icon "folder-tree"}}{{.ProjectLabel}}</span>{{end}}{{end}}
+    {{- with .StatusText}}<span class="kit-chip is-{{kitTone (planTone $.Status)}} is-fill" data-plan-status="{{$.Status}}">{{.}}</span>{{end}}
+    {{- if .Stalled}}<span class="kit-chip is-plain is-fill" data-stalled title="Open steps, none in progress, and nothing moved for {{.StalledDays}} days">stalled {{.StalledDays}}d</span>{{end}}
+    {{- if .Since}}<span class="kit-chip is-brand is-fill" data-since-mark title="Changed since you caught up">new</span>{{end}}
+    {{- if .Stale}}<a class="kit-chip is-plain is-fill" href="/console/gardener" title="A gardener settlement is pending for this plan">stale?</a>{{end}}
+    {{- with .Suggest}}<a class="kit-chip is-plain" href="{{.Href}}" data-suggest-mark="{{.ID}}" title="Suggested: {{.Title}}. Open the plan to decide it here.">suggestion</a>{{end}}
+    {{- if not .NoteOnly}}<span class="plan-line-bar">{{template "kit-progress" (kitProgress .DonePct .DoingPct "")}}</span>{{end}}
+    <span class="kit-sub" data-plan-summary>{{if .NoteOnly}}no steps yet &middot; updated {{agoTime .LastActivity}}{{else}}{{.Done}}/{{.Total}} done{{range .Counts}} &middot; {{if eq .Key "ready"}}<b data-count="ready">{{.Text}}</b>{{else}}<span data-count="{{.Key}}">{{.Text}}</span>{{end}}{{end}} &middot; moved {{agoTime .LastActivity}}{{end}}</span>
+  </summary>
+  {{if .Lazy}}<div class="plan-line-body plan-lazy-box" id="lazybox-{{.CardID}}" data-live-skip data-plan-steps="{{.StepsURL}}">The plan's page has its steps.</div>{{else}}<div class="plan-line-body">{{template "plan-line-open" .}}</div>{{end}}
+</details>
+</div>
+{{end}}
+
+{{/* plan-line-open is what an opened plan shows under its line: the row of
+     its own actions (the narrative, the star, Approve while a capture awaits
+     it, its page), what the plan answers with the ids to copy, what moved,
+     the Gardener's waiting suggestion to decide, and its steps in their
+     columns. The board fetches it when a line opens
+     (/console/plans/{slug}?project=&steps=1&next=<the board>); a line that
+     starts open, and every line of a project's tab, has it in the page. */}}
+{{define "plan-line-open"}}
+    <div class="plan-line-acts">
+      {{- if .TokenSessions}}<span class="kit-sub" data-plan-tok title="Cumulative model tokens of the sessions attributed to this plan (whole-session totals: never sum them across plans){{if .TokenShared}}; {{.TokenShared}} shared with other plans{{end}}">{{if .Tokens}}~{{compactNum .Tokens}} tok{{else}}tokens pending{{end}}{{if .TokenUnreported}} ({{.TokenUnreported}} unreported){{end}}</span>{{end}}
+      {{- if .NoteID}}<a class="kit-link" href="/console/notes/{{.NoteID}}" data-plan-narrative title="The plan's narrative note">{{icon "file-text"}}narrative</a>{{end}}
+      {{- if .HasNote}}
+      <form class="star-form" method="post" action="{{.StarAction}}">
+        <input type="hidden" name="favorite" value="{{if .Favorite}}0{{else}}1{{end}}">
+        <input type="hidden" name="next" value="{{.Return}}">
+        <button class="star{{if .Favorite}} on{{end}}" data-row-key="s" aria-keyshortcuts="s" type="submit" aria-pressed="{{if .Favorite}}true{{else}}false{{end}}" title="{{if .Favorite}}Unstar{{else}}Star{{end}} this plan">{{icon "star"}}</button>
+      </form>
+      {{- end}}
+      {{- if .CanApprove}}
+      <form class="plan-approve" method="post" action="{{.ApproveAction}}">
+        <input type="hidden" name="next" value="{{.Return}}#{{.CardID}}">
+        <button class="kit-btn is-24" data-row-key="a" aria-keyshortcuts="a" type="submit" data-confirm="Approve this plan? Its tracking task is created, and the console cannot take an approval back." data-confirm-label="Approve it" title="Approve the captured plan: flips it to approved and creates its tracking task">{{icon "check"}}Approve</button>
+      </form>
+      {{- end}}
+      <a class="kit-link" href="{{.Href}}" data-plan-page>{{icon "arrow-right"}}the plan's page</a>
+    </div>
+    {{- template "plan-answer" .}}
+    {{- template "plan-since" .Since}}
+    {{- template "suggest-on" .Suggest}}
+    {{- if not .NoteOnly}}
+    {{template "plan-card-steps" .}}
+    {{- end}}
 {{end}}
 
 {{/* plan-answer is what a plan says of itself (plans.AnswerFor's text, its

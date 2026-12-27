@@ -93,16 +93,17 @@ func TestPvbBoard_StalledPlanIsVisibleWithoutAWindow(t *testing.T) {
 	card := pvbCard(t, page, "example-ops", "metrics")
 	require.Contains(t, card, `data-stalled="14"`)
 	require.Contains(t, card, "stalled 14d")
-	require.Contains(t, card, `<b>1 step can start now.</b> 1 more follows. Longest chain left: 2.</p>`, "ready work, and nobody on it")
 	require.Contains(t, card, "0/2 done")
-	require.Contains(t, card, `<details class="plan-lazy"`, "a stalled card loads its steps when opened")
+	require.Contains(t, card, `<details class="plan-fold" id="fold-plan-example-ops:metrics">`, "a stalled plan's line is shut, and loads its steps when opened")
 	require.NotContains(t, card, `<details class="step`, "and renders none until then")
 	stepsURL := "/console/plans/metrics?project=example-ops&amp;steps=1"
 	require.Contains(t, card, `data-plan-steps="`+stepsURL+`"`)
 
 	frag := getPeek(t, mux, strings.ReplaceAll(stepsURL, "&amp;", "&"))
 	require.Equal(t, http.StatusOK, frag.Code)
-	require.NotContains(t, frag.Body.String(), "<html", "the card's steps, a fragment")
+	require.NotContains(t, frag.Body.String(), "<html", "what the opened plan shows, a fragment")
+	require.Contains(t, frag.Body.String(), `<b>1 step can start now.</b> 1 more follows. Longest chain left: 2.</p>`, "ready work, and nobody on it")
+	require.Contains(t, frag.Body.String(), `data-plan-narrative`, "the plan's own actions come with it")
 	require.Contains(t, frag.Body.String(), `id="`+first+`">`)
 	require.Contains(t, frag.Body.String(), `data-word="blocked"`)
 
@@ -516,7 +517,9 @@ func TestPvbBoard_PageWeightWithTwentyActivePlans(t *testing.T) {
 	page := getHTMLBody(t, mux, "/console/plans")
 	t.Logf("board with 20 active plans of 10 steps: %d bytes", len(page))
 	require.Less(t, len(page), 308*1024, "the board stays under about 308 KB")
-	require.Equal(t, 10, strings.Count(page, `<details class="plan-lazy"`), "the stalled and ready cards load their steps when opened")
+	require.Equal(t, 20, strings.Count(page, `<details class="plan-fold"`), "every plan is one line that opens")
+	require.Len(t, regexp.MustCompile(`<details class="plan-fold" id="[^"]+" open>`).FindAllString(page, -1), 5, "only the plans that wait on the owner start open")
+	require.Equal(t, 15, strings.Count(page, ` data-plan-steps="`), "every other line loads its steps when it is opened")
 }
 
 // A " -- " in a title is shown as a colon (the owner wants neither the double

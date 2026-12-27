@@ -264,6 +264,9 @@ type tasksData struct {
 	// needSteps are the plan steps that wait on the owner while the list
 	// keeps the plan steps out: the Needs you group holds them, no rail does.
 	needSteps []taskRow
+	// Work is the Work board's frame (plans_work.go): the lenses and what
+	// waits on the owner in the scope. HTML only.
+	Work *workFrame `json:"-"`
 }
 
 // listsAny reports a row in any rail.
@@ -465,9 +468,16 @@ func readyTasksHref(project string) string {
 // text. The steps toggle only lets more in.
 func (q taskQuery) narrowed() bool { return q.Project != "" || q.Plan != "" || q.Q != "" }
 
+// withSteps reports whether the list holds plan steps beside the loose
+// tasks: a search does (a step it finds says which plan it is in and leads
+// there), and so does ?steps=1, which the links of other screens name. The
+// list itself offers no switch for it: a plan's steps are read in the Plans
+// lens.
+func (q taskQuery) withSteps() bool { return q.Steps || q.Q != "" }
+
 // filter is the state as the store's filter.
 func (q taskQuery) filter() store.TaskFilter {
-	f := store.TaskFilter{Plan: q.Plan, Steps: q.Steps, Query: q.Q}
+	f := store.TaskFilter{Plan: q.Plan, Steps: q.withSteps(), Query: q.Q}
 	switch q.Project {
 	case "":
 	case validate.GlobalProject:
@@ -909,8 +919,12 @@ type taskListRow struct {
 	// Href opens the task with the list's state, which its page places it
 	// in. Next is where the row's action returns: the list, at the row,
 	// wherever its new group puts it (a gate's answer returns to the list
-	// with no row named: Work). PlanHref narrows the list to its plan.
+	// with no row named: Work). PlanHref is its plan's line on Plans.
 	Href, Next, PlanHref string
+	// Suggest is the Gardener's waiting suggestion about the task
+	// (suggest.go), nil for none: a quiet mark on the row, decided on the
+	// task's own page.
+	Suggest *suggestion
 }
 
 // MoreBlockers is how many unfinished blockers the row has past the first
@@ -1193,9 +1207,8 @@ func (s *Service) buildTaskList(ctx context.Context, data *tasksData, q taskQuer
 			out.Tone = "warn"
 		}
 		if r.Plan != "" {
-			o := q
-			o.Plan, o.Steps, o.Page, o.ClosedAll, o.ReadyAll = r.Plan, false, 1, false, false
-			out.PlanHref = o.href(list)
+			// The step's plan, on the Plans lens at its line.
+			out.PlanHref = planLineHref(r.Project, r.Plan)
 		}
 		return out
 	}
@@ -1441,6 +1454,12 @@ func (s *Service) tasks(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		data.View = newTaskView(q, data, names)
+		project := q.Project
+		if project == validate.GlobalProject {
+			project = ""
+		}
+		data.Work = s.workFrameFor(r, workLensTasks, q.Project, project, q.href("/console/tasks"))
+		s.suggestOnTaskRows(ctx, data.List)
 		if data.View.Scope, err = s.projectSwitcher(ctx, data.View.Projects); err != nil {
 			s.serverError(w, r, err)
 			return
@@ -1504,8 +1523,7 @@ type taskView struct {
 	Projects     []libLink
 	ProjectLabel string
 	Scope        projectSwitcher
-	// Steps is the Plan steps too toggle; PlanClear drops the plan filter.
-	Steps     libLink
+	// PlanClear drops the plan filter.
 	PlanClear string
 	// Sorts is the sort menu; SortLabel its choice.
 	Sorts     []libLink
@@ -1581,8 +1599,6 @@ func newTaskView(q taskQuery, data tasksData, names map[string]string) *taskView
 			Title: title, Count: p.Open, On: on, Value: slug})
 	}
 
-	v.Steps = libLink{Label: "Plan steps too", On: q.Steps || q.Plan != "",
-		Href: fresh(func(o *taskQuery) { o.Steps, o.Plan = !(q.Steps || q.Plan != ""), "" })}
 	if q.Plan != "" {
 		v.PlanClear = fresh(func(o *taskQuery) { o.Plan = "" })
 	}
@@ -2286,4 +2302,26 @@ func blockedRows(blocked []store.BlockedTask) []taskRow {
 		out = append(out, row)
 	}
 	return out
+}
+
+// suggestOnTaskRows marks the rows of a list the Gardener has a waiting
+// suggestion about: one statement for the page, whatever the number of rows
+// (suggestionsFor).
+func (s *Service) suggestOnTaskRows(ctx context.Context, list *taskList) {
+	if list == nil {
+		return
+	}
+	var ids []string
+	for _, g := range list.Groups {
+		for _, r := range g.Rows {
+			ids = append(ids, r.ID)
+		}
+	}
+	sugg := s.suggestionsFor(ctx, ids)
+	for gi := range list.Groups {
+		for ri := range list.Groups[gi].Rows {
+			row := &list.Groups[gi].Rows[ri]
+			row.Suggest = sugg[row.ID]
+		}
+	}
 }

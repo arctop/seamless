@@ -116,6 +116,18 @@ const readBack = (screen, scope) => [
   { key: 'Escape', after: 900 },
   check(`${screen}: Esc goes back to the row`, 'SeamKeys.top() === "page" && W.rid() === W.s.at', 'SeamKeys.top() + " " + W.rid() + " " + W.ae().tagName'),
 ];
+// On the Work board the first rows are what waits on the owner. onList puts
+// the focus on the first row of the Tasks list itself, and moveFrom is move
+// from the row that has the focus.
+const onList = { eval: `(() => { const r = document.querySelector('.main #tl-list [data-row]'); if (r) SeamRows.target(r).focus(); return 'on the list: ' + (r ? r.id : 'no row'); })()` };
+const moveFrom = (screen) => [
+  stash('r1', 'W.rid()'),
+  check(`${screen}: the focus ring is on the list's first row`, 'W.s.r1 && W.ring()', 'W.rid()'),
+  { keys: 'j' }, stash('r2', 'W.rid()'),
+  check(`${screen}: j moves to the next row`, 'W.s.r2 && W.s.r2 !== W.s.r1 && W.ring()', 'W.rid()'),
+  { keys: 'k' },
+  check(`${screen}: k moves back`, 'W.rid() === W.s.r1 && W.ring()', 'W.rid()'),
+];
 const copy = (screen, want) => [
   { eval: 'W.copied.length = 0, "clipboard watched"' },
   { key: 'c', after: 500 },
@@ -199,7 +211,11 @@ function jobs(out) {
     {
       url: '/console/tasks', name: 'tasks', steps: [
         { eval: INIT },
-        ...move('Tasks'),
+        // The Work board (S2): j lands on what waits on the owner where the lens draws some, else on the list.
+        { keys: 'j' },
+        check('Tasks: j lands on what waits on you, where the lens draws some', 'W.ring() && (document.querySelector(".main #work-waits") ? W.row().hasAttribute("data-work-wait") : !!W.row().closest("#tl-list"))', 'W.rid()'),
+        onList,
+        ...moveFrom('Tasks'),
         ...readBack('Tasks', 'panel'),
         ...copy('Tasks', '/^[0-9A-Z]{26}$/.test(W.copied[0]) && W.s.r1.indexOf(W.copied[0]) > 0'),
         { key: ']', after: 300 }, stash('g2', 'W.row().parentElement.id'),
@@ -227,14 +243,22 @@ function jobs(out) {
       url: '/console/plans', name: 'plans', steps: [
         { eval: INIT },
         ...move('Plans'),
-        check('Plans: j and k stay on the cards', 'W.row().classList.contains("plan-card")', 'W.rid()'),
+        // The Work board (S2): what waits on the owner is first, then a plan a line.
+        check('Plans: the first row is what waits on you, where something does', 'document.querySelector(".main #work-waits") ? W.row().hasAttribute("data-work-wait") : W.row().classList.contains("plan-line")', 'W.rid()'),
         shot('plans-ring'),
+        { eval: `(() => { const g = document.querySelector('.main #work-waits [data-work-wait="gates"] input.work-wait-note'); const r = g && g.closest('[data-row]'); W.s.gate = r ? r.id : ''; if (r) SeamRows.target(r).focus(); return W.ok('Plans: a gate that asks is among the first rows', !!r, W.s.gate); })()` },
+        { key: 'a', after: 400 },
+        check('Plans: a on a gate that waits puts the caret in its answer, and clears nothing', 'W.ae().matches("input.work-wait-note") && W.rid() === W.s.gate && !!document.getElementById(W.s.gate)', 'W.ae().tagName + " " + W.rid()'),
+        // On to the first plan: one line, read in place, its tag copied.
+        { eval: `(() => { const c = document.querySelector('.main .plan-line[data-row]'); if (c) SeamRows.target(c).focus(); return W.ok('Plans: a plan is one line', !!c && c.getBoundingClientRect().height < 60 || !!(c && c.querySelector('details.plan-fold[open]')), c ? c.id + ' ' + Math.round(c.getBoundingClientRect().height) + 'px' : ''); })()` },
         ...readBack('Plans', 'panel'),
         ...copy('Plans', '/^plan:/.test(W.copied[0])'),
-        // On to the first card that has steps.
-        { eval: `(() => { const c = [...document.querySelectorAll('.main .plan-card[data-row]')].find((e) => e.querySelector('details.step, details.plan-lazy')); W.s.r2 = c ? c.id : ''; if (c) SeamRows.target(c).focus(); return W.ok('Plans: a card with steps is there', !!c, W.s.r2); })()` },
-        { key: 'ArrowRight', after: 1500 }, { key: 'ArrowRight', after: 600 },
-        check('Plans: Right goes into the card\'s steps (a fold opens first)', 'W.row() && W.row().matches("details.step") && W.ae().tagName === "SUMMARY" && W.ring()', 'W.ae().tagName + " " + W.rid()'),
+        // On to the first plan whose line is shut: Right opens it in place and loads its steps.
+        { eval: `(() => { const c = [...document.querySelectorAll('.main .plan-line[data-row]')].find((e) => e.querySelector('details.plan-fold:not([open]) [data-plan-steps]')); W.s.r2 = c ? c.id : ''; if (c) SeamRows.target(c).focus(); return W.ok('Plans: a shut plan with steps is there', !!c, W.s.r2); })()` },
+        { key: 'ArrowRight', after: 1500 },
+        check('Plans: Right opens the plan in place, and its steps load', 'document.getElementById(W.s.r2).querySelector("details.plan-fold").open && !!document.getElementById(W.s.r2).querySelector("[data-plan-steps][data-loaded=\\"1\\"] details.step")', 'W.rid()'),
+        { key: 'ArrowRight', after: 600 },
+        check('Plans: Right again goes into the plan\'s steps', 'W.row() && W.row().matches("details.step") && W.ae().tagName === "SUMMARY" && W.ring()', 'W.ae().tagName + " " + W.rid()'),
         stash('step', 'W.rid()'),
         ...copy('Plans, on a step', 'W.copied[0] === W.s.step'),
         { key: 'j', after: 300 },
@@ -256,18 +280,25 @@ function jobs(out) {
       url: '/console/projects/example-ops?tab=tasks', name: 'project', steps: [
         { eval: INIT },
         ...move('A project\'s Plans & tasks'),
+        check('A project: the first row is what waits on you in it, where something does', 'document.querySelector(".main #work-waits") ? W.row().hasAttribute("data-work-wait") : W.row().classList.contains("plan-line")', 'W.rid()'),
         shot('project-ring'),
-        ...readBack('A project\'s Plans & tasks', 'panel'),
-        ...copy('A project\'s Plans & tasks', '/^(plan:|[0-9A-Z]{26}$)/.test(W.copied[0])'),
         { key: 'End', after: 300 },
         check('A project: End goes to the last row', 'W.ring() && W.rid() !== W.s.r1', 'W.rid()'),
         { key: 'Home', after: 300 },
         check('A project: Home goes to the first', 'W.rid() === W.s.r1', 'W.rid()'),
+        // On to the first plan with a star: one line, read in place, its tag copied.
+        { eval: `(() => { const c = [...document.querySelectorAll('.main .plan-line[data-row]')].find((e) => e.querySelector('button[data-row-key=s]') && e.querySelector('details.step')); W.s.pl = c ? c.id : ''; if (c) SeamRows.target(c).focus(); return W.ok('A project: a plan with steps is a line', !!c, W.s.pl); })()` },
+        ...readBack('A project\'s Plans & tasks', 'panel'),
+        ...copy('A project\'s Plans & tasks', '/^plan:/.test(W.copied[0])'),
+        { key: 'ArrowRight', after: 500 },
+        check('A project: Right opens the plan and goes into its steps', 'W.row() && W.row().matches("details.step") && document.getElementById(W.s.pl).querySelector("details.plan-fold").open', 'W.rid()'),
+        { key: 'ArrowLeft', after: 300 },
+        check('A project: Left comes back out to the plan', 'W.rid() === W.s.pl && W.ring()', 'W.rid()'),
         stash('star', 'W.row().querySelector("button[data-row-key=s]").getAttribute("aria-pressed")'),
         { key: 's', after: 2000 },
-        check('A project: s stars the focused plan', 'document.getElementById(W.s.r1).querySelector("button[data-row-key=s]").getAttribute("aria-pressed") !== W.s.star', 'W.toast()'),
+        check('A project: s stars the focused plan', 'document.getElementById(W.s.pl).querySelector("button[data-row-key=s]").getAttribute("aria-pressed") !== W.s.star', 'W.toast()'),
         { key: 's', after: 2000 },
-        check('A project: s again takes it back', 'document.getElementById(W.s.r1).querySelector("button[data-row-key=s]").getAttribute("aria-pressed") === W.s.star'),
+        check('A project: s again takes it back', 'document.getElementById(W.s.pl).querySelector("button[data-row-key=s]").getAttribute("aria-pressed") === W.s.star'),
       ],
     },
     {
@@ -291,7 +322,7 @@ function jobs(out) {
     {
       url: '/console/tasks', name: 'sheet', steps: [
         { eval: INIT },
-        { keys: 'j' },
+        { keys: 'j' }, onList,
         // The script and the stylesheet arrive with the first ?.
         { key: '?', after: 1500 },
         check('Help: ? opens it over the page', 'SeamKeys.top() === "sheet"'),

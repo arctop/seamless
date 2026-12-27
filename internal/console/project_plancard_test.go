@@ -48,13 +48,16 @@ func pcCard(t *testing.T, page, slug string) string {
 	return card
 }
 
-// pcHead is a card's head: the kit's item head holds no div of its own.
+// pcHead is a plan's head: its line (the fold's summary) and the row of its
+// own actions under it, which holds no div of its own.
 func pcHead(t *testing.T, card string) string {
 	t.Helper()
-	at := strings.Index(card, `<div class="kit-head is-item">`)
+	at := strings.Index(card, `<summary class="plan-line-sum">`)
 	require.GreaterOrEqual(t, at, 0)
 	head := card[at:]
-	return head[:strings.Index(head, "</div>")]
+	acts := strings.Index(head, `<div class="plan-line-acts">`)
+	require.GreaterOrEqual(t, acts, 0)
+	return head[:acts+strings.Index(head[acts:], "</div>")]
 }
 
 // pcSummary is the text of a card's head line, tags stripped.
@@ -64,6 +67,7 @@ func pcSummary(t *testing.T, card string) string {
 	at := strings.Index(head, `data-plan-summary>`)
 	require.GreaterOrEqual(t, at, 0)
 	line := head[at+len(`data-plan-summary>`):]
+	line = line[:strings.Index(line, "</summary>")]
 	line = line[:strings.LastIndex(line, "</span>")]
 	var b strings.Builder
 	in := false
@@ -96,7 +100,8 @@ func TestPcGatedStepWaitsAndIsNotClaimable(t *testing.T) {
 	free := pcStep(t, db, "pc-gated", "pc write the notes", nil)
 
 	page := getHTMLBody(t, mux, "/console/projects/demo?tab=tasks")
-	require.Contains(t, page, `id="plan-pc-gated" data-gates-open="2">`, "the rollup's open gates: the gate and the step its own gate holds")
+	require.Contains(t, page, `id="plan-pc-gated" data-gates-open="2">`+"\n"+`<details class="plan-fold" id="fold-plan-pc-gated" open>`,
+		"the rollup's open gates: the gate and the step its own gate holds; a plan that waits on the owner starts open")
 	card := pcCard(t, page, "pc-gated")
 	require.Contains(t, card, `<details class="step waiting" data-row data-href="/console/tasks/`+behind+`" id="`+behind+`">`, "a step a gate holds is waiting, not ready")
 	row := opRow(t, card, behind)
@@ -351,7 +356,8 @@ func TestPcNoteOnlyPlansAreCards(t *testing.T) {
 	require.NotContains(t, panel, "No active plans")
 
 	card := pcCard(t, panel, "pc-await")
-	require.Contains(t, panel, `<div class="plan-card plan-noteonly" data-row tabindex="-1" id="plan-pc-await">`)
+	require.Contains(t, panel, `<div class="plan-card plan-noteonly plan-line" data-row tabindex="-1" id="plan-pc-await">`+"\n"+`<details class="plan-fold" id="fold-plan-pc-await" open>`,
+		"a capture that awaits the owner's approval starts open")
 	head := pcHead(t, card)
 	require.Contains(t, head, ">Rate limits for the public API</a>")
 	require.Contains(t, head, `data-plan-status="presented">awaiting approval</span>`)
@@ -458,12 +464,14 @@ func TestPcCardAndStepRowShareOneTemplate(t *testing.T) {
 	shared, err := templateFS.ReadFile("templates/plan_shared.html")
 	require.NoError(t, err)
 	require.Contains(t, string(shared), `{{define "plan-card"}}`)
+	require.Contains(t, string(shared), `{{define "plan-line"}}`)
 	require.Contains(t, string(shared), `{{define "plan-step"}}`)
 	tab, err := templateFS.ReadFile("templates/projectdetail.html")
 	require.NoError(t, err)
 	require.NotContains(t, string(tab), `{{define "plan-step"}}`)
 	require.NotContains(t, string(tab), `{{define "plan-card"}}`)
-	require.Contains(t, string(tab), `{{range .Plans}}{{template "plan-card" .}}`)
+	require.NotContains(t, string(tab), `{{define "plan-line"}}`)
+	require.Contains(t, string(tab), `{{range .Plans}}{{template "plan-line" .}}`)
 	require.Contains(t, string(tab), `{{range .Rows}}{{template "plan-step" .}}{{end}}`, "the off-plan card reuses the step row")
 	for _, banned := range []string{"location.reload(", "location.assign(", "location.href =", "confirm("} {
 		require.NotContains(t, string(shared), banned)

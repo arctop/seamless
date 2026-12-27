@@ -819,6 +819,7 @@
         </form>
       </div>
       
+      <div class="project-row-work" id="project-summary" data-project-summary><span data-word="plans" title="A plan with a step still open that moved in the last 7 days">2 plans moving</span><span class="project-row-dot" aria-hidden="true">&middot;</span><span data-word="ready" title="Nothing unfinished before it: an agent can claim it now">3 ready</span></div>
     </div>
   </div>
 </div>
@@ -846,28 +847,29 @@
 <div class="tabpanel on" data-panel="tasks" id="tabpanel-tasks" role="tabpanel" aria-labelledby="tab-tasks" data-rows>
   
   
-  <h2 class="sr-only">Plans</h2>
-<div class="plan-card" data-row tabindex="-1" id="plan-example-deploy-plan">
-  <div class="kit-head is-item">
-    <svg class="ico ico-git-merge" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#git-merge"/></svg><h3 class="kit-title"><a href="/console/plans/example-deploy-plan?project=example-open-alpha">Example deploy plan</a></h3>
-    <span class="kit-tag is-bare" title="The plan's tag, the form an agent takes: copy it">plan:example-deploy-plan<button type="button" class="copy-btn" data-copy="plan:example-deploy-plan" aria-label="Copy" title="Copy"><svg class="ico ico-copy" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#copy"/></svg><svg class="ico ico-check" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#check"/></svg></button></span>
-    <span class="kit-chip is-ok is-fill" data-plan-status="approved">approved</span>
-    
-    
-    <a class="kit-link" href="/console/notes/<id:29>" data-plan-narrative title="The plan's narrative note"><svg class="ico ico-file-text" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#file-text"/></svg>narrative</a>
-    
-    <form class="star-form" method="post" action="/console/favorites/plan/example-deploy-plan?project=example-open-alpha">
-      <input type="hidden" name="favorite" value="1">
-      <input type="hidden" name="next" value="/console/projects/example-open-alpha?tab=tasks">
-      <button class="star" data-row-key="s" aria-keyshortcuts="s" type="submit" aria-pressed="false" title="Star this plan"><svg class="ico ico-star" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#star"/></svg></button>
-    </form>
-    
-    
-    <span class="kit-sub" data-plan-summary>0/1 done &middot; <b data-count="ready">1 ready</b> &middot; moved <time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
-  </div>
-  <p class="plan-answer" data-plan-answer><b>1 step can start now.</b></p>
-  <svg class="kit-progress" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect class="kit-progress-done" width="0" height="4"/><rect class="kit-progress-doing" x="0" width="0" height="4"/></svg>
   
+<nav class="work-lens" aria-label="This project on the Work board"><span class="muted">On the board</span>
+  <div class="seg"><a href="/console/plans?project=example-open-alpha" data-lens="plans" title="Every plan still open, one line each, by state">Plans</a><a href="/console/tasks?project=example-open-alpha" data-lens="tasks" title="The tasks outside a plan, by state">Loose tasks</a><a href="/console/plans?lens=shipped&amp;project=example-open-alpha" data-lens="shipped" title="The plans whose every step closed">Shipped</a></div>
+</nav>
+<h2 class="sr-only">Plans</h2>
+<div class="plan-card plan-line" data-row tabindex="-1" id="plan-example-deploy-plan">
+<details class="plan-fold" id="fold-plan-example-deploy-plan">
+  <summary class="plan-line-sum">
+    <svg class="ico ico-git-merge" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#git-merge"/></svg><h3 class="kit-title"><a href="/console/plans/example-deploy-plan?project=example-open-alpha">Example deploy plan</a></h3>
+    <span class="kit-tag is-bare" title="The plan's tag, the form an agent takes: copy it">plan:example-deploy-plan<button type="button" class="copy-btn" data-copy="plan:example-deploy-plan" aria-label="Copy" title="Copy"><svg class="ico ico-copy" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#copy"/></svg><svg class="ico ico-check" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#check"/></svg></button></span><span class="kit-chip is-ok is-fill" data-plan-status="approved">approved</span><span class="plan-line-bar"><svg class="kit-progress" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect class="kit-progress-done" width="0" height="4"/><rect class="kit-progress-doing" x="0" width="0" height="4"/></svg></span>
+    <span class="kit-sub" data-plan-summary>0/1 done &middot; <b data-count="ready">1 ready</b> &middot; moved <time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
+  </summary>
+  <div class="plan-line-body">
+    <div class="plan-line-acts"><a class="kit-link" href="/console/notes/<id:29>" data-plan-narrative title="The plan's narrative note"><svg class="ico ico-file-text" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#file-text"/></svg>narrative</a>
+      <form class="star-form" method="post" action="/console/favorites/plan/example-deploy-plan?project=example-open-alpha">
+        <input type="hidden" name="favorite" value="1">
+        <input type="hidden" name="next" value="/console/projects/example-open-alpha?tab=tasks">
+        <button class="star" data-row-key="s" aria-keyshortcuts="s" type="submit" aria-pressed="false" title="Star this plan"><svg class="ico ico-star" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#star"/></svg></button>
+      </form>
+      <a class="kit-link" href="/console/plans/example-deploy-plan?project=example-open-alpha" data-plan-page><svg class="ico ico-arrow-right" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#arrow-right"/></svg>the plan's page</a>
+    </div>
+  <p class="plan-answer" data-plan-answer><b>1 step can start now.</b></p>
+    
   <div class="plan-ledger">
     <span class="lbl">recent</span>
     
@@ -908,29 +910,28 @@
   </section>
   </div>
 </div>
+</details>
+</div>
 
   
-<div class="plan-card" data-row tabindex="-1" id="plan-example-rollout">
-  <div class="kit-head is-item">
+<div class="plan-card plan-line" data-row tabindex="-1" id="plan-example-rollout">
+<details class="plan-fold" id="fold-plan-example-rollout">
+  <summary class="plan-line-sum">
     <svg class="ico ico-git-merge" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#git-merge"/></svg><h3 class="kit-title"><a href="/console/plans/example-rollout?project=example-open-alpha">Example rollout narrative</a></h3>
-    <span class="kit-tag is-bare" title="The plan's tag, the form an agent takes: copy it">plan:example-rollout<button type="button" class="copy-btn" data-copy="plan:example-rollout" aria-label="Copy" title="Copy"><svg class="ico ico-copy" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#copy"/></svg><svg class="ico ico-check" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#check"/></svg></button></span>
-    
-    
-    
-    <a class="kit-link" href="/console/notes/<id:8>" data-plan-narrative title="The plan's narrative note"><svg class="ico ico-file-text" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#file-text"/></svg>narrative</a>
-    
-    <form class="star-form" method="post" action="/console/favorites/plan/example-rollout?project=example-open-alpha">
-      <input type="hidden" name="favorite" value="1">
-      <input type="hidden" name="next" value="/console/projects/example-open-alpha?tab=tasks">
-      <button class="star" data-row-key="s" aria-keyshortcuts="s" type="submit" aria-pressed="false" title="Star this plan"><svg class="ico ico-star" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#star"/></svg></button>
-    </form>
-    
-    
+    <span class="kit-tag is-bare" title="The plan's tag, the form an agent takes: copy it">plan:example-rollout<button type="button" class="copy-btn" data-copy="plan:example-rollout" aria-label="Copy" title="Copy"><svg class="ico ico-copy" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#copy"/></svg><svg class="ico ico-check" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#check"/></svg></button></span><span class="plan-line-bar"><svg class="kit-progress" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect class="kit-progress-done" width="0" height="4"/><rect class="kit-progress-doing" x="0" width="0" height="4"/></svg></span>
     <span class="kit-sub" data-plan-summary>0/1 done &middot; <b data-count="ready">1 ready</b> &middot; moved <time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
-  </div>
+  </summary>
+  <div class="plan-line-body">
+    <div class="plan-line-acts"><a class="kit-link" href="/console/notes/<id:8>" data-plan-narrative title="The plan's narrative note"><svg class="ico ico-file-text" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#file-text"/></svg>narrative</a>
+      <form class="star-form" method="post" action="/console/favorites/plan/example-rollout?project=example-open-alpha">
+        <input type="hidden" name="favorite" value="1">
+        <input type="hidden" name="next" value="/console/projects/example-open-alpha?tab=tasks">
+        <button class="star" data-row-key="s" aria-keyshortcuts="s" type="submit" aria-pressed="false" title="Star this plan"><svg class="ico ico-star" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#star"/></svg></button>
+      </form>
+      <a class="kit-link" href="/console/plans/example-rollout?project=example-open-alpha" data-plan-page><svg class="ico ico-arrow-right" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#arrow-right"/></svg>the plan's page</a>
+    </div>
   <p class="plan-answer" data-plan-answer><b>1 step can start now.</b></p>
-  <svg class="kit-progress" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect class="kit-progress-done" width="0" height="4"/><rect class="kit-progress-doing" x="0" width="0" height="4"/></svg>
-  
+    
   <div class="plan-ledger">
     <span class="lbl">recent</span>
     
@@ -970,6 +971,8 @@
 
   </section>
   </div>
+</div>
+</details>
 </div>
 
   
@@ -1166,6 +1169,7 @@
         </form>
       </div>
       
+      <div class="project-row-work" id="project-summary" data-project-summary><span data-word="ready" title="Nothing unfinished before it: an agent can claim it now">2 ready</span></div>
     </div>
   </div>
 </div>
@@ -1193,7 +1197,11 @@
 <div class="tabpanel on" data-panel="tasks" id="tabpanel-tasks" role="tabpanel" aria-labelledby="tab-tasks" data-rows>
   
   
-  <div class="empty">No active plans in example-confidential</div>
+  
+<nav class="work-lens" aria-label="This project on the Work board"><span class="muted">On the board</span>
+  <div class="seg"><a href="/console/plans?project=example-confidential" data-lens="plans" title="Every plan still open, one line each, by state">Plans</a><a href="/console/tasks?project=example-confidential" data-lens="tasks" title="The tasks outside a plan, by state">Loose tasks</a><a href="/console/plans?lens=shipped&amp;project=example-confidential" data-lens="shipped" title="The plans whose every step closed">Shipped</a></div>
+</nav>
+<div class="empty">No active plans in example-confidential</div>
 
   
 
@@ -1313,6 +1321,7 @@
         </form>
       </div>
       
+      <div class="project-row-work" id="project-summary" data-project-summary><span class="project-row-idle">No open work</span></div>
     </div>
   </div>
 </div>
@@ -1340,7 +1349,11 @@
 <div class="tabpanel on" data-panel="tasks" id="tabpanel-tasks" role="tabpanel" aria-labelledby="tab-tasks" data-rows>
   
   
-  <div class="empty">No active plans in example-sealed</div>
+  
+<nav class="work-lens" aria-label="This project on the Work board"><span class="muted">On the board</span>
+  <div class="seg"><a href="/console/plans?project=example-sealed" data-lens="plans" title="Every plan still open, one line each, by state">Plans</a><a href="/console/tasks?project=example-sealed" data-lens="tasks" title="The tasks outside a plan, by state">Loose tasks</a><a href="/console/plans?lens=shipped&amp;project=example-sealed" data-lens="shipped" title="The plans whose every step closed">Shipped</a></div>
+</nav>
+<div class="empty">No active plans in example-sealed</div>
 
   
 
@@ -1645,7 +1658,7 @@
 
 <div class="lib-page" data-library="tasks">
 <header class="mv2-bar">
-  <h1><svg class="ico ico-list-checks" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#list-checks"/></svg>Tasks</h1><details class="page-about"><summary aria-label="About this page" title="About this page"><svg class="ico ico-info" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#info"/></svg></summary><p class="page-about-pop" role="note">The backlog: what waits on you first, then every project&#39;s tasks by state. Plan steps are a toggle away; filter by project, plan or text. <a href="/console/help/reference/console?s=tasks" aria-label="Read more about Tasks">Read more</a></p></details>
+  <h1><svg class="ico ico-list-checks" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#list-checks"/></svg>Tasks</h1><details class="page-about"><summary aria-label="About this page" title="About this page"><svg class="ico ico-info" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#info"/></svg></summary><p class="page-about-pop" role="note">The backlog outside a plan: what waits on you first, then every project&#39;s tasks by state. A plan&#39;s steps are read in Plans, and a search here finds a step too and leads to its plan. <a href="/console/help/reference/console?s=tasks" aria-label="Read more about Tasks">Read more</a></p></details>
   <span class="mv2-count" aria-label="4 open tasks">
     <strong>4</strong>open<small>1 closed</small>
   </span>
@@ -1675,7 +1688,6 @@
   </div>
 </details>
   <div class="lib-flags" data-seam-query>
-    <a class="lib-flag" href="/console/tasks?steps=1" data-task-steps title="Show plan steps too, each with its plan"><svg class="ico ico-map" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#map"/></svg>Plan steps too</a>
   </div>
   <details class="menu sort-menu">
     <summary class="menu-btn" aria-label="Sort: Oldest first"><svg class="ico ico-arrow-up-down" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#arrow-up-down"/></svg><span class="menu-k">Sort</span><strong>Oldest first</strong><svg class="ico ico-chevron-down" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#chevron-down"/></svg></summary>
@@ -1685,6 +1697,11 @@
   </details>
   </div>
 </header>
+
+<nav class="work-lens" aria-label="Lens">
+  <div class="seg"><a href="/console/plans" data-lens="plans" title="Every plan still open, one line each, by state">Plans</a><a class="on" aria-current="page" href="/console/tasks" data-lens="tasks" title="The tasks outside a plan, by state">Loose tasks</a><a href="/console/plans?lens=shipped" data-lens="shipped" title="The plans whose every step closed">Shipped</a></div>
+</nav>
+
 
 
 <nav class="lib-summary-pills" aria-label="Jump to a group">
@@ -1988,7 +2005,7 @@
 
 
 <header class="mv2-bar">
-  <h1><svg class="ico ico-map" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#map"/></svg>Plans</h1><details class="page-about"><summary aria-label="About this page" title="About this page"><svg class="ico ico-info" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#info"/></svg></summary><p class="page-about-pop" role="note">Every project&#39;s plans, one card each, grouped by the state the plan is in. What needs you comes first, then what is in progress, stalled, ready and shipped. <a href="/console/help/reference/console?s=plans" aria-label="Read more about Plans">Read more</a></p></details>
+  <h1><svg class="ico ico-map" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#map"/></svg>Plans</h1><details class="page-about"><summary aria-label="About this page" title="About this page"><svg class="ico ico-info" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#info"/></svg></summary><p class="page-about-pop" role="note">Every project&#39;s plans, one line each, grouped by the state the plan is in; a line opens in place to the plan&#39;s steps. What waits on you comes first, and Loose tasks and Shipped are the board&#39;s other two lenses. <a href="/console/help/reference/console?s=plans" aria-label="Read more about Plans">Read more</a></p></details>
   <span class="mv2-count" aria-label="2 active plans">
     <strong>2</strong>active<small>0 shipped &middot; 2 in all</small>
   </span>
@@ -2031,56 +2048,37 @@
   </div>
 </header>
 
-<div class="plan-board" data-rows data-plan-scope data-return="/console/plans">
+
+<nav class="work-lens" aria-label="Lens">
+  <div class="seg"><a class="on" aria-current="page" href="/console/plans" data-lens="plans" title="Every plan still open, one line each, by state">Plans</a><a href="/console/tasks" data-lens="tasks" title="The tasks outside a plan, by state">Loose tasks</a><a href="/console/plans?lens=shipped" data-lens="shipped" title="The plans whose every step closed">Shipped</a></div>
+</nav>
+
+<div class="plan-board" data-rows data-plan-scope data-return="/console/plans" data-lens="plans">
 
   
   <section class="plan-group" id="pg-ready" data-group="ready">
     <h2 class="plan-group-hd" title="Open steps that moved in the last 7 days, those that wait on somebody else or an event included, or a plan with no steps yet.">Ready <span class="n">2</span><span class="plan-group-hint">Open steps that moved in the last 7 days, those that wait on somebody else or an event included, or a plan with no steps yet.</span></h2>
     
-<div class="plan-card" data-row tabindex="-1" id="plan-example-open-alpha:example-deploy-plan" data-plan-state="ready">
-  <div class="kit-head is-item">
+<div class="plan-card plan-line" data-row tabindex="-1" id="plan-example-open-alpha:example-deploy-plan" data-plan-state="ready">
+<details class="plan-fold" id="fold-plan-example-open-alpha:example-deploy-plan">
+  <summary class="plan-line-sum">
     <svg class="ico ico-git-merge" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#git-merge"/></svg><h3 class="kit-title"><a href="/console/plans/example-deploy-plan?project=example-open-alpha">Example deploy plan</a></h3>
-    <span class="kit-tag is-bare" title="The plan's tag, the form an agent takes: copy it">plan:example-deploy-plan<button type="button" class="copy-btn" data-copy="plan:example-deploy-plan" aria-label="Copy" title="Copy"><svg class="ico ico-copy" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#copy"/></svg><svg class="ico ico-check" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#check"/></svg></button></span><a class="kit-tag is-plain" href="/console/projects/example-open-alpha?tab=tasks#plan-example-deploy-plan" data-plan-project="example-open-alpha" title="Open example-open-alpha's Plans &amp; tasks at this plan"><svg class="ico ico-folder-tree" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#folder-tree"/></svg>example-open-alpha</a><span class="kit-sub" data-plan-tok title="Cumulative model tokens of the sessions attributed to this plan (whole-session totals: never sum them across plans)">tokens pending (1 unreported)</span>
-    <span class="kit-chip is-ok is-fill" data-plan-status="approved">approved</span>
-    
-    
-    <a class="kit-link" href="/console/notes/<id:29>" data-plan-narrative title="The plan's narrative note"><svg class="ico ico-file-text" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#file-text"/></svg>narrative</a>
-    
-    <form class="star-form" method="post" action="/console/favorites/plan/example-deploy-plan?project=example-open-alpha">
-      <input type="hidden" name="favorite" value="1">
-      <input type="hidden" name="next" value="/console/plans">
-      <button class="star" data-row-key="s" aria-keyshortcuts="s" type="submit" aria-pressed="false" title="Star this plan"><svg class="ico ico-star" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#star"/></svg></button>
-    </form>
-    
-    
+    <span class="kit-tag is-bare" title="The plan's tag, the form an agent takes: copy it">plan:example-deploy-plan<button type="button" class="copy-btn" data-copy="plan:example-deploy-plan" aria-label="Copy" title="Copy"><svg class="ico ico-copy" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#copy"/></svg><svg class="ico ico-check" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#check"/></svg></button></span><a class="kit-tag is-plain" href="/console/projects/example-open-alpha?tab=tasks#plan-example-deploy-plan" data-plan-project="example-open-alpha"><svg class="ico ico-folder-tree" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#folder-tree"/></svg>example-open-alpha</a><span class="kit-chip is-ok is-fill" data-plan-status="approved">approved</span><span class="plan-line-bar"><svg class="kit-progress" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect class="kit-progress-done" width="0" height="4"/><rect class="kit-progress-doing" x="0" width="0" height="4"/></svg></span>
     <span class="kit-sub" data-plan-summary>0/1 done &middot; <b data-count="ready">1 ready</b> &middot; moved <time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
-  </div>
-  <p class="plan-answer" data-plan-answer><b>1 step can start now.</b></p>
-  <svg class="kit-progress" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect class="kit-progress-done" width="0" height="4"/><rect class="kit-progress-doing" x="0" width="0" height="4"/></svg>
-  <details class="plan-lazy" id="lazy-plan-example-open-alpha:example-deploy-plan"><summary data-work-row><span class="plan-next">Next up <a href="/console/tasks/<id:30>">Implement plan: Example deploy plan</a><span class="work-id"><button type="button" class="copy-btn id-chip" data-copy="<id:30>" data-work-id data-claim="open" data-work-title="Implement plan: Example deploy plan" title="Copies the whole id" aria-label="Copy the whole id of Implement plan: Example deploy plan"><span class="mono"><id:30>~8</span></button><span class="id-trail" data-live-skip hidden></span></span></span><span>Show the 1 step</span></summary><div class="plan-lazy-box" id="lazybox-plan-example-open-alpha:example-deploy-plan" data-live-skip data-plan-steps="/console/plans/example-deploy-plan?project=example-open-alpha&amp;steps=1"><a class="link-act" href="/console/plans/example-deploy-plan?project=example-open-alpha">open the plan to read its steps</a></div></details>
+  </summary>
+  <div class="plan-line-body plan-lazy-box" id="lazybox-plan-example-open-alpha:example-deploy-plan" data-live-skip data-plan-steps="/console/plans/example-deploy-plan?project=example-open-alpha&amp;steps=1">The plan's page has its steps.</div>
+</details>
 </div>
 
-<div class="plan-card" data-row tabindex="-1" id="plan-example-open-alpha:example-rollout" data-plan-state="ready">
-  <div class="kit-head is-item">
+<div class="plan-card plan-line" data-row tabindex="-1" id="plan-example-open-alpha:example-rollout" data-plan-state="ready">
+<details class="plan-fold" id="fold-plan-example-open-alpha:example-rollout">
+  <summary class="plan-line-sum">
     <svg class="ico ico-git-merge" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#git-merge"/></svg><h3 class="kit-title"><a href="/console/plans/example-rollout?project=example-open-alpha">Example rollout narrative</a></h3>
-    <span class="kit-tag is-bare" title="The plan's tag, the form an agent takes: copy it">plan:example-rollout<button type="button" class="copy-btn" data-copy="plan:example-rollout" aria-label="Copy" title="Copy"><svg class="ico ico-copy" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#copy"/></svg><svg class="ico ico-check" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#check"/></svg></button></span><a class="kit-tag is-plain" href="/console/projects/example-open-alpha?tab=tasks#plan-example-rollout" data-plan-project="example-open-alpha" title="Open example-open-alpha's Plans &amp; tasks at this plan"><svg class="ico ico-folder-tree" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#folder-tree"/></svg>example-open-alpha</a><span class="kit-sub" data-plan-tok title="Cumulative model tokens of the sessions attributed to this plan (whole-session totals: never sum them across plans)">tokens pending (1 unreported)</span>
-    
-    
-    
-    <a class="kit-link" href="/console/notes/<id:8>" data-plan-narrative title="The plan's narrative note"><svg class="ico ico-file-text" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#file-text"/></svg>narrative</a>
-    
-    <form class="star-form" method="post" action="/console/favorites/plan/example-rollout?project=example-open-alpha">
-      <input type="hidden" name="favorite" value="1">
-      <input type="hidden" name="next" value="/console/plans">
-      <button class="star" data-row-key="s" aria-keyshortcuts="s" type="submit" aria-pressed="false" title="Star this plan"><svg class="ico ico-star" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#star"/></svg></button>
-    </form>
-    
-    
+    <span class="kit-tag is-bare" title="The plan's tag, the form an agent takes: copy it">plan:example-rollout<button type="button" class="copy-btn" data-copy="plan:example-rollout" aria-label="Copy" title="Copy"><svg class="ico ico-copy" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#copy"/></svg><svg class="ico ico-check" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#check"/></svg></button></span><a class="kit-tag is-plain" href="/console/projects/example-open-alpha?tab=tasks#plan-example-rollout" data-plan-project="example-open-alpha"><svg class="ico ico-folder-tree" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#folder-tree"/></svg>example-open-alpha</a><span class="plan-line-bar"><svg class="kit-progress" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect class="kit-progress-done" width="0" height="4"/><rect class="kit-progress-doing" x="0" width="0" height="4"/></svg></span>
     <span class="kit-sub" data-plan-summary>0/1 done &middot; <b data-count="ready">1 ready</b> &middot; moved <time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
-  </div>
-  <p class="plan-answer" data-plan-answer><b>1 step can start now.</b></p>
-  <svg class="kit-progress" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect class="kit-progress-done" width="0" height="4"/><rect class="kit-progress-doing" x="0" width="0" height="4"/></svg>
-  <details class="plan-lazy" id="lazy-plan-example-open-alpha:example-rollout"><summary data-work-row><span class="plan-next">Next up <a href="/console/tasks/<id:12>">Example: wave one</a><span class="work-id"><button type="button" class="copy-btn id-chip" data-copy="<id:12>" data-work-id data-claim="open" data-work-title="Example: wave one" title="Copies the whole id" aria-label="Copy the whole id of Example: wave one"><span class="mono"><id:12>~8</span></button><span class="id-trail" data-live-skip hidden></span></span></span><span>Show the 1 step</span></summary><div class="plan-lazy-box" id="lazybox-plan-example-open-alpha:example-rollout" data-live-skip data-plan-steps="/console/plans/example-rollout?project=example-open-alpha&amp;steps=1"><a class="link-act" href="/console/plans/example-rollout?project=example-open-alpha">open the plan to read its steps</a></div></details>
+  </summary>
+  <div class="plan-line-body plan-lazy-box" id="lazybox-plan-example-open-alpha:example-rollout" data-live-skip data-plan-steps="/console/plans/example-rollout?project=example-open-alpha&amp;steps=1">The plan's page has its steps.</div>
+</details>
 </div>
 
   </section>
@@ -2428,7 +2426,7 @@
           <input type="hidden" name="return" value="/console/settings?s=experience">
           <header class="level-card-head"><h3>Basic</h3><span class="badge ok">In use</span></header>
           <p class="level-card-line">Just the essentials: the work you follow and what your agents remember.</p>
-          <div class="level-card-items"><span class="level-card-lead" id="level-lead-basic">Shows</span><ul aria-labelledby="level-lead-basic"><li title="Everything that waits on you, one item a row: read what it asks, then decide it here">Home</li><li title="Where the work is: the live agents, plans and tasks of each project, and what needs you">Projects</li><li title="Every project&#39;s plans, one card each, grouped by the state the plan is in">Plans</li><li title="The backlog: what waits on you first, then every project&#39;s tasks by state">Tasks</li><li title="Every agent session: the ones running, and what each finished one found and left behind">Sessions</li><li title="What agents reported going wrong, what each report cost, and what to change so it stops">Mishaps</li><li title="What agents carry from one session to the next: constraints, decisions, runbooks and context">Memories</li><li title="Long-form work kept for later: research, meeting context, plans and other artifacts">Notes</li><li title="Whether stored knowledge reaches your agents: every active memory as a star, placed by when it last reached one">Knowledge sky</li><li title="What is wrong with the stored knowledge, cause by cause, then the gardener&#39;s proposals grouped by why each was raised">Review</li><li title="Everything the console can link to, in one query, with every filter and sort">Search</li><li title="How much of the console you see, what is switched on, and how this installation is set up">Settings</li><li class="level-card-section" title="How much of the console you see, and how it looks"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Experience</li><li class="level-card-section" title="Optional features, for the console and agents alike"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Features</li><li class="level-card-section" title="Version, files, and what is connected"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Your setup</li><li class="level-card-section" title="New releases, and whether this install checks for and installs them"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Updates</li><li class="level-card-section" title="Automatic backups, the folder they go to, and restoring one"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Backups</li><li class="level-card-section" title="Who may apply what the gardener suggests, and what applies by itself"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Gardener</li><li class="level-card-section" title="Lock a project, so even its own agents ask you first"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Locked projects</li></ul></div>
+          <div class="level-card-items"><span class="level-card-lead" id="level-lead-basic">Shows</span><ul aria-labelledby="level-lead-basic"><li title="Everything that waits on you, one item a row: read what it asks, then decide it here">Home</li><li title="Where the work is: the live agents, plans and tasks of each project, and what needs you">Projects</li><li title="Every project&#39;s plans, one line each, grouped by the state the plan is in; a line opens in place to the plan&#39;s steps">Plans</li><li title="The backlog outside a plan: what waits on you first, then every project&#39;s tasks by state">Tasks</li><li title="Every agent session: the ones running, and what each finished one found and left behind">Sessions</li><li title="What agents reported going wrong, what each report cost, and what to change so it stops">Mishaps</li><li title="What agents carry from one session to the next: constraints, decisions, runbooks and context">Memories</li><li title="Long-form work kept for later: research, meeting context, plans and other artifacts">Notes</li><li title="Whether stored knowledge reaches your agents: every active memory as a star, placed by when it last reached one">Knowledge sky</li><li title="What is wrong with the stored knowledge, cause by cause, then the gardener&#39;s proposals grouped by why each was raised">Review</li><li title="Everything the console can link to, in one query, with every filter and sort">Search</li><li title="How much of the console you see, what is switched on, and how this installation is set up">Settings</li><li class="level-card-section" title="How much of the console you see, and how it looks"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Experience</li><li class="level-card-section" title="Optional features, for the console and agents alike"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Features</li><li class="level-card-section" title="Version, files, and what is connected"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Your setup</li><li class="level-card-section" title="New releases, and whether this install checks for and installs them"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Updates</li><li class="level-card-section" title="Automatic backups, the folder they go to, and restoring one"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Backups</li><li class="level-card-section" title="Who may apply what the gardener suggests, and what applies by itself"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Gardener</li><li class="level-card-section" title="Lock a project, so even its own agents ask you first"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Locked projects</li></ul></div>
           
         </form>
         

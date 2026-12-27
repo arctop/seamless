@@ -109,6 +109,13 @@ type projectWorkspaceData struct {
 	// CameFrom is the came-from filter (camefrom.go): nil -- no filter, no
 	// stamps on the rows -- for a project none of whose items carries a stamp.
 	CameFrom *cameFromView
+	// Work is the Work board's frame on the Plans & tasks tab
+	// (plans_work.go), its scope this project.
+	Work *workFrame `json:"-"`
+	// Summary is the head's one line: what the project's row on Projects
+	// says of its work and of what needs the owner (projectRowVM's Work and
+	// Needs).
+	Summary *projectRowVM `json:"-"`
 }
 
 // CameFromOn reports that the came-from filter narrows the tabs.
@@ -295,6 +302,16 @@ func (s *Service) projectWorkspace(w http.ResponseWriter, r *http.Request, p cor
 		data.Stage = stageGlyph(info, now)
 	}
 	data.Live = row.LiveSessions
+	// The head's one-line summary is the project's row on Projects: the
+	// same facts through the same words (projectWorkFacts.apply).
+	work, err := s.projectWork(ctx, lockedProjects(ctx), now)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	summary := newProjectRowVM(row, p, false)
+	work[slug].apply(&summary)
+	data.Summary = &summary
 	data.Metrics = projectMetrics{
 		Memories: row.Memories, Sessions: row.Sessions, Live: row.LiveSessions,
 		OpenTasks: row.OpenTasks, Blocked: row.Blocked, Waiting: row.Waiting,
@@ -370,6 +387,11 @@ func (s *Service) fillProjectTab(r *http.Request, data *projectWorkspaceData, ta
 			// from blocked. The plans are not shown, so not read.
 			return s.readRowBlockers(ctx, data.CameFrom.Tasks)
 		}
+		// The Work board's frame, its scope fixed to this project: the
+		// lenses lead to the board with the project chosen, and what waits
+		// on the owner here comes first (plans_work.go).
+		data.Work = s.workFrameFor(r, "", planProjectParam(slug), slug, "/console/projects/"+slug+"?tab=tasks")
+		data.Work.Tab = true
 		return s.fillTasksTab(ctx, data, slug, now)
 	case "overview":
 		return s.fillOverviewTab(r, data, win, now, pending)

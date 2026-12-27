@@ -1,3 +1,4 @@
+{{define "styles"}}<link rel="stylesheet" href="{{static "screen-work.css"}}">{{end}}
 {{define "content"}}
 {{with .Data}}
 <div class="crumb"><a href="/console/projects">All projects</a> <span class="faint">/</span> <b>{{.Slug}}</b> {{copyBtn .Slug}}</div>
@@ -20,6 +21,9 @@
         </form>
       </div>
       {{if .Description}}<div class="desc">{{.Description}}</div>{{end}}
+      {{- with .Summary}}
+      <div class="project-row-work" id="project-summary" data-project-summary>{{range .Needs}}<span class="project-state {{.Tone}}" data-need="{{.Key}}" title="{{.Hint}}">{{.Text}}</span>{{end}}{{if .Work}}{{range $i, $b := .Work}}{{if $i}}<span class="project-row-dot" aria-hidden="true">&middot;</span>{{end}}<span data-word="{{$b.Key}}" title="{{$b.Hint}}">{{$b.Text}}</span>{{end}}{{else}}<span class="project-row-idle">No open work</span>{{end}}</div>
+      {{- end}}
     </div>
   </div>
 </div>
@@ -51,7 +55,7 @@
     <div class="m"><div class="k">Active memories</div><div class="v">{{.Metrics.Memories}}</div></div>
     <div class="m"><div class="k">Sessions</div><div class="v">{{.Metrics.Sessions}}{{if .Metrics.Live}} <small>&middot; {{.Metrics.Live}} live</small>{{end}}</div></div>
     <div class="m"><div class="k">Open tasks</div><div class="v">{{.Metrics.OpenTasks}}{{if .Metrics.Blocked}} <small>&middot; {{.Metrics.Blocked}} blocked</small>{{end}}{{if .Metrics.Waiting}} <small>&middot; {{.Metrics.Waiting}} waiting on people</small>{{end}}</div></div>
-    <div class="m"><div class="k">Reach</div><div class="v brand judged-row">{{if .Metrics.HasReach}}{{.Metrics.ReachRate}}%{{else}}n/a{{end}}{{deltaChip .Metrics.ReachDelta}}</div><div class="judged-band" title="{{.Metrics.PriorLabel}}">{{bandLine .Metrics.ReachBand}}</div></div>
+    <div class="m"><div class="k">Reach</div><div class="v brand judged-row">{{if .Metrics.HasReach}}{{.Metrics.ReachRate}}%{{else}}n/a{{end}}{{deltaChip .Metrics.ReachDelta}}</div><div class="judged-band" title="{{.Metrics.PriorLabel}}">{{bandLine .Metrics.ReachBand}}{{if .Metrics.HasReach}} <a href="/console/gardener?cause=passed-over#lg-rows">what was passed over</a>{{end}}</div></div>
     <div class="m"><div class="k">Coverage</div><div class="v ok judged-row">{{if .Metrics.HasCoverage}}{{.Metrics.Coverage}}%{{else}}n/a{{end}}{{deltaChip .Metrics.CoverageDelta}}</div><div class="judged-band" title="{{.Metrics.PriorLabel}}">{{bandLine .Metrics.CoverageBand}}</div></div>
   </div>
   <div class="two">
@@ -140,7 +144,7 @@
        plan's card under it (an h3, plan_shared.html), then Off-plan tasks
        and its groups. The page used to have its h1 and nothing below it. */}}
   {{- template "project-since" ($.Since.Project .Slug)}}
-  {{if .CameFromOn}}{{template "came-from-tasks" .}}{{else}}{{if .Plans}}<h2 class="sr-only">Plans</h2>{{end}}{{range .Plans}}{{template "plan-card" .}}
+  {{if .CameFromOn}}{{template "came-from-tasks" .}}{{else}}{{template "work-frame" .Work}}{{if .Plans}}<h2 class="sr-only">Plans</h2>{{end}}{{range .Plans}}{{template "plan-line" .}}
   {{else}}<div class="empty">No active plans in {{.Slug}}</div>{{end}}
 
   {{if .DonePlans}}

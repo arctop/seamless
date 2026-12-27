@@ -1,3 +1,4 @@
+{{define "styles"}}<link rel="stylesheet" href="{{static "screen-work.css"}}">{{end}}
 {{define "content"}}
 {{- with .Data.Item}}{{template "item-frame" .}}{{else}}
 {{with .Data}}
@@ -8,24 +9,29 @@
 {{- end}}
 {{end}}
 
-{{/* The board: every project's plans as the shared card (plan_shared.html),
-     grouped by state top to bottom. Needs you and In progress cards open
-     with their steps; Stalled and Ready cards show their head line and load
-     their steps when opened. Only Shipped is windowed (?w=) and folded. The
-     project is chosen with the switcher the other lists draw
-     (scope_shared.html), every other filter kept in its links. */}}
+{{/* The Plans lens of the Work board, and its Shipped lens (?lens=shipped):
+     under the frame the three lenses share (work-frame, task_shared.html:
+     the lenses, then what waits on the owner in the scope), every plan as
+     one line that opens in place (plan-line, plan_shared.html), grouped by
+     state top to bottom. A plan that waits on the owner starts open with its
+     steps; every other line loads its steps when it opens. Only Shipped is
+     windowed (?w=) and folded; its lens draws it alone, open. The project is
+     chosen with the switcher the other lists draw (scope_shared.html), every
+     other filter kept in its links. */}}
 {{define "plan-board"}}
 {{$v := .View}}
 <header class="mv2-bar">
   <h1>{{icon "map"}}Plans</h1>{{about "plans"}}
-  <span class="mv2-count" aria-label="{{.Active}} active plans">
+  {{if eq .Lens "shipped"}}<span class="mv2-count" aria-label="{{.ShippedAll}} shipped plans">
+    <strong>{{.ShippedAll}}</strong>shipped<small>{{.Done}} in {{if eq .Window "all"}}all time{{else}}the last {{.WindowLabel}}{{end}}</small>
+  </span>{{else}}<span class="mv2-count" aria-label="{{.Active}} active plans">
     <strong>{{.Active}}</strong>active<small>{{.ShippedAll}} shipped{{if .Total}} &middot; {{.Total}} in all{{end}}</small>
-  </span>
+  </span>{{end}}
   <div class="lib-summary-pills">
-    {{if .NeedsYou}}<a data-pill="needs" href="#pg-needs" data-state="needs_you">{{.NeedsYou}} need{{if eq .NeedsYou 1}}s{{end}} you</a>{{end}}
+    {{if ne .Lens "shipped"}}{{if .NeedsYou}}<a data-pill="needs" href="#pg-needs" data-state="needs_you">{{.NeedsYou}} need{{if eq .NeedsYou 1}}s{{end}} you</a>{{end}}
     {{if .InProgress}}<a data-pill="inprogress" href="#pg-inprogress"><span class="live-dot"></span>{{.InProgress}} in progress</a>{{end}}
     {{if .Stalled}}<a data-pill="stalled" href="#pg-stalled">{{.Stalled}} stalled</a>{{end}}
-    {{if .Ready}}<a data-pill="ready" href="#pg-ready">{{.Ready}} ready</a>{{end}}
+    {{if .Ready}}<a data-pill="ready" href="#pg-ready">{{.Ready}} ready</a>{{end}}{{end}}
     {{if .Done}}<a data-pill="shipped" href="#pg-shipped">{{.Done}} shipped in {{.WindowLabel}}</a>{{end}}
   </div>
   {{with .ShippedMonth}}<span class="mom-shipped" title="Counted from plan.shipped settlements in the current local month">Plans shipped this month: <strong>{{.Count}}</strong></span>{{end}}
@@ -61,7 +67,8 @@
   <button class="link-act" type="submit" title="Marks what this page shows as seen, in every browser: the new marks clear until something moves again">Caught up</button>
 </form>
 {{end}}{{end -}}
-<div class="plan-board" data-rows data-plan-scope data-return="{{.Return}}">
+{{template "work-frame" .Work}}
+<div class="plan-board" data-rows data-plan-scope data-return="{{.Return}}" data-lens="{{.Lens}}">
 {{if not .Total}}
   {{if $v.Filtered}}
   <div class="empty dotgrid" data-plans-none><span class="empty-ico">{{icon "map"}}</span><div>No plan matches{{with $v.Query.Q}} &ldquo;{{.}}&rdquo;{{end}}{{if $v.Query.Project}} in {{$v.ProjectLabel}}{{end}}. <a href="{{$v.ClearHref}}" data-seam-query>Show every plan</a>.</div></div>
@@ -69,16 +76,16 @@
   {{template "empty" (emptyFor "plans")}}
   {{end}}
 {{else}}
-  {{range .Groups}}
+  {{if ne .Lens "shipped"}}{{range .Groups}}
   <section class="plan-group" id="{{.ID}}" data-group="{{.Key}}">
     <h2 class="plan-group-hd" title="{{.Hint}}">{{.Label}} <span class="n">{{len .Cards}}</span><span class="plan-group-hint">{{.Hint}}</span></h2>
-    {{range .Cards}}{{template "plan-card" ($.Since.Card .)}}{{end}}
+    {{range .Cards}}{{template "plan-line" ($.Since.Card .)}}{{end}}
   </section>
   {{else}}
   <div class="empty" data-no-active>No active plans{{if $v.Query.Project}} in {{$v.ProjectLabel}}{{end}}: every plan here shipped.</div>
-  {{end}}
+  {{end}}{{end}}
   {{if .ShippedAll}}
-  <details class="plan-done-group plan-shipped" id="pg-shipped" data-group="shipped"{{if .Done}} open{{end}}>
+  <details class="plan-done-group plan-shipped" id="pg-shipped" data-group="shipped"{{if or .Done (eq .Lens "shipped")}} open{{end}}>
     <summary>{{icon "check"}}{{if .Done}}{{.Done}} shipped in {{if eq .Window "all"}}all time{{else}}the last {{.WindowLabel}}{{end}}{{else}}Nothing shipped in the last {{.WindowLabel}}{{end}}{{if lt .Done .ShippedAll}} <span class="muted">&middot; {{sub .ShippedAll .Done}} before</span>{{end}}</summary>
     {{range .Shipped}}
     {{/* mom-settle: a plan shipped this local month wears the settle hook;
@@ -97,6 +104,8 @@
     </div>
     {{end}}
   </details>
+  {{else if eq .Lens "shipped"}}
+  <div class="empty" data-no-shipped>No plan{{if $v.Query.Project}} in {{$v.ProjectLabel}}{{end}} has shipped yet.</div>
   {{end}}
 {{end}}
 </div>
