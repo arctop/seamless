@@ -612,6 +612,7 @@ func pvRender(t *testing.T) map[string][]byte {
 		"decisions.json": pvASCII(t, pvDecisions(t)),
 		"digests.json":   pvASCII(t, pvDigests(w, entryOf)),
 		"messages.json":  pvASCII(t, pvMessageCases(w, byName, decides)),
+		"pairing.json":   pvASCII(t, pvPairing(t)),
 		"refuse.json":    pvASCII(t, pvRefusals(t, gate, factBytes["access-lock"], first)),
 	}
 }

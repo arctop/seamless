@@ -42,6 +42,21 @@ class VectorsTest {
         assertEquals(file.at("certificate").text("leaf"), Leaf.of(file.at("certificate").bytes("der")).text)
     }
 
+    /**
+     * What a phone is handed to find its server names the leaf to hold it to. The rest of that text is an address, which
+     * the app takes apart, and its own test reads every line of the file (PairingTextTest).
+     */
+    @Test
+    fun thePairingTextsNameTheServersLeaf() {
+        val file = Vectors.file("pairing.json")
+        val leaf = Leaf.parse(Vectors.file("keys.json").at("certificate").text("leaf"))
+        for (line in Vectors.cases(file, "reads")) {
+            assertEquals(line.text("name"), leaf, Leaf.parse(line.text("leaf")))
+            assertTrue(line.text("name"), line.text("text").trim().endsWith("&leaf=$leaf"))
+        }
+        assertTrue(Vectors.cases(file, "refuse").all { it.text("why").isNotEmpty() })
+    }
+
     @Test
     fun itemsReadFromTheirBytes() {
         for (item in items) assertEquals(item.name, item.case.at("reads"), item.value.toJson())

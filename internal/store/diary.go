@@ -425,6 +425,32 @@ func DiaryCommits(ctx context.Context, db *sql.DB, from, to time.Time) ([]DiaryC
 	return out, nil
 }
 
+// DiaryFirstMoment returns the earliest moment the day model has anything of,
+// on the handle given: the first session, the first quarter-hour the usage
+// ledger or a session's run time holds, and the first event of kinds, whichever
+// is the oldest. found is false when the handle holds none of them. A commit is
+// recorded by a session, or with a task's transition, so it is never the first.
+//
+// Each part takes the first row of one index, so the log is never read through,
+// however long it is: the events of a kind by time, the ledger by bucket, and
+// the sessions by id, which is minted when one begins (a ULID) and so has the
+// order they began in. On a filtered handle a part passes over the hidden rows
+// that are older than what it shows, and no others.
+func DiaryFirstMoment(ctx context.Context, db *sql.DB, kinds []core.EventKind) (at time.Time, found bool, err error) {
+	args := make([]any, len(kinds))
+	for i, k := range kinds {
+		args[i] = string(k)
+	}
+	return oneMoment(ctx, db, "store.DiaryFirstMoment", diaryFirstMomentQuery(len(kinds)), args...)
+}
+
+// diaryFirstMomentQuery is DiaryFirstMoment's statement over n kinds.
+func diaryFirstMomentQuery(n int) string {
+	return `SELECT MIN(at) FROM (` + strings.Repeat(`SELECT MIN(ts) AS at FROM events WHERE kind = ? UNION ALL `, n) + `
+		SELECT MIN(bucket) FROM session_usage UNION ALL SELECT MIN(bucket) FROM session_run
+		UNION ALL SELECT created_at FROM (SELECT created_at FROM sessions ORDER BY id LIMIT 1))`
+}
+
 // diaryPromptKinds are the events that carry the owner's prompt: a prompt that
 // matched no memory (hook.prompt, pruned with the transport events after
 // gardener.tool_event_retention_days) and one that did (retrieval.injected,

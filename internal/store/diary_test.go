@@ -301,3 +301,92 @@ func TestDiaryReads_TheViewHidesALockedProject(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, map[string]string{"01SE0000000000000000000001": "hello"}, prompts)
 }
+
+// The first moment is the oldest of its parts, each by itself; on a filtered
+// handle a hidden project's rows are none of them, however old.
+func TestDiaryFirstMoment(t *testing.T) {
+	ctx := context.Background()
+	kinds := []core.EventKind{core.EventTaskTransition, core.EventMemoryWritten}
+	day := time.Date(2026, 11, 18, 9, 0, 0, 0, time.UTC)
+	path := filepath.Join(t.TempDir(), "seam.db")
+	db, err := Open(path)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	view, err := OpenView(path, []string{"example-finance"})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = view.Close() })
+	first := func(handle *sql.DB) time.Time {
+		t.Helper()
+		at, found, err := DiaryFirstMoment(ctx, handle, kinds)
+		require.NoError(t, err)
+		require.Equal(t, found, !at.IsZero())
+		return at
+	}
+	exec := func(q string, args ...any) {
+		t.Helper()
+		_, err := db.ExecContext(ctx, q, args...)
+		require.NoError(t, err)
+	}
+	require.True(t, first(db).IsZero(), "nothing is recorded")
+	diaryEventAt(t, db, "01EV0000000000000000000009", day.AddDate(0, 0, -300), core.EventHookPrompt, "", "example-ops", "", nil)
+	require.True(t, first(db).IsZero(), "an event the day model does not read is no record")
+
+	// Each part, older than the ones before it.
+	diarySession(t, db, "01SE0000000000000000000007", "example-ops", day, day.Add(time.Hour), 10)
+	diarySession(t, db, "01SE0000000000000000000008", "example-ops", day.Add(time.Hour), day.Add(time.Hour), 10)
+	require.Equal(t, day, first(db))
+	diaryEventAt(t, db, "01EV0000000000000000000001", day.Add(-1*time.Hour), core.EventMemoryWritten, "", "", "", nil)
+	diaryEventAt(t, db, "01EV0000000000000000000002", day.Add(-30*time.Minute), core.EventTaskTransition, "", "", "", nil)
+	require.Equal(t, day.Add(-1*time.Hour), first(db), "the older of two kinds")
+	exec(`INSERT INTO session_usage (session_id, bucket, thread) VALUES ('01SE0000000000000000000007', ?, 'main')`, core.FormatTime(day.Add(-2*time.Hour)))
+	require.Equal(t, day.Add(-2*time.Hour), first(db))
+	exec(`INSERT INTO session_run (session_id, bucket, seconds) VALUES ('01SE0000000000000000000007', ?, 60)`, core.FormatTime(day.Add(-3*time.Hour)))
+	require.Equal(t, day.Add(-3*time.Hour), first(db))
+	require.Equal(t, first(db), first(view), "nothing is hidden yet")
+
+	// The hidden project is older than everything, in every part.
+	old := day.AddDate(-1, 0, 0)
+	diarySession(t, db, "01SE0000000000000000000001", "example-finance", old.Add(time.Hour), day, 10)
+	require.Equal(t, old.Add(time.Hour), first(db))
+	exec(`INSERT INTO session_usage (session_id, bucket, thread) VALUES ('01SE0000000000000000000001', ?, 'main')`, core.FormatTime(old))
+	exec(`INSERT INTO session_run (session_id, bucket, seconds) VALUES ('01SE0000000000000000000001', ?, 60)`, core.FormatTime(old))
+	diaryEventAt(t, db, "01EV0000000000000000000003", old.Add(-time.Hour), core.EventTaskTransition, "01SE0000000000000000000001", "example-finance", "", nil)
+	diaryEventAt(t, db, "01EV0000000000000000000004", old.Add(-2*time.Hour), core.EventMemoryWritten, "01SE0000000000000000000001", "", "", nil)
+	require.Equal(t, old.Add(-2*time.Hour), first(db))
+	require.Equal(t, day.Add(-3*time.Hour), first(view), "it moves nothing for a handle that hides it")
+}
+
+// The first moment reads the first row of an index and no table through, on
+// the plain handle and on a filtered one: the phone asks on every day it turns.
+func TestDiaryFirstMoment_ReadsNoTableThrough(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "seam.db")
+	db, err := Open(path)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	view, err := OpenView(path, []string{"example-finance"})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = view.Close() })
+	for name, handle := range map[string]*sql.DB{"main": db, "view": view} {
+		t.Run(name, func(t *testing.T) {
+			rows, err := handle.Query("EXPLAIN QUERY PLAN "+diaryFirstMomentQuery(2), "a", "b")
+			require.NoError(t, err)
+			defer func() { _ = rows.Close() }()
+			var lines []string
+			for rows.Next() {
+				var id, parent, unused int
+				var detail string
+				require.NoError(t, rows.Scan(&id, &parent, &unused, &detail))
+				lines = append(lines, detail)
+			}
+			require.NoError(t, rows.Err())
+			plan := strings.Join(lines, "\n")
+			require.Equal(t, 2, strings.Count(plan, "INDEX idx_events_kind (kind=?)"), "%s: each kind by time\n%s", name, plan)
+			require.NotRegexp(t, `SCAN (main\.)?events\b`, plan, name)
+			for _, index := range []string{"session_usage USING COVERING INDEX idx_session_usage_bucket", "session_run USING COVERING INDEX idx_session_run_bucket",
+				"sessions USING INDEX sqlite_autoindex_sessions_1"} {
+				require.Regexp(t, `(SCAN|SEARCH) (main\.)?`+index, plan, name)
+			}
+			require.NotRegexp(t, `USE TEMP B-TREE`, plan, "%s: nothing is sorted\n%s", name, plan)
+		})
+	}
+}

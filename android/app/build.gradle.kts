@@ -50,6 +50,10 @@ android {
         release { vcsInfo.include = false }
     }
 
+    // The scenes of a debug build answer the Work tab and the Diary with the server's golden answers (WorkServer.kt),
+    // which its own tests write: never a copy, and in no release.
+    sourceSets.named("debug") { resources.directories += rootDir.resolve("../internal/ownerapi/golden").canonicalPath }
+
     // The libraries' own native code, as they ship it: stripped only where an NDK is installed, it would make one
     // source two APKs (RELEASE.md, "One source, one APK").
     packaging { jniLibs.keepDebugSymbols += "**/*.so" }

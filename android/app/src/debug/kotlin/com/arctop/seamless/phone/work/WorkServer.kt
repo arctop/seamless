@@ -1,16 +1,17 @@
 package com.arctop.seamless.phone.work
 
 import com.arctop.seamless.phone.FakeServer
-import com.arctop.seamless.phone.GoldenFiles
 import com.arctop.seamless.phone.core.Json
 import com.arctop.seamless.phone.link.Link
 import com.arctop.seamless.phone.link.NoReply
 import com.arctop.seamless.phone.link.Reply
 import kotlinx.coroutines.CompletableDeferred
+import java.time.LocalDate
 
-/** The server's golden answers, and small changes to them. */
+/** The server's golden answers, as the debug build carries them (app/build.gradle.kts), and small changes to them. */
 internal object Golden {
-    fun read(name: String): Json = Json.parse(GoldenFiles.read("$name.json"))
+    fun read(name: String): Json =
+        Json.parse(checkNotNull(Golden::class.java.getResource("/$name.json")) { "this build carries no golden answer $name.json" }.readBytes())
 
     fun of(text: String): Json = Json.parse(text.toByteArray())
 
@@ -42,11 +43,18 @@ internal object Golden {
     }
 
     fun texts(vararg names: String): Json = Json.Arr(names.map { Json.Text(it) })
+
+    /** The golden day as another one. Nothing is after [today]. */
+    fun day(day: LocalDate, today: LocalDate): Json = read("diary")
+        .with("day", value = Json.Text(day.toString()))
+        .with("today", value = Json.Bool(day == today))
+        .with("earlier", value = Json.Text(day.minusDays(1).toString()))
+        .with("later", value = if (day == today) null else Json.Text(day.plusDays(1).toString()))
 }
 
 /**
- * The server of FakeServer, which also answers what the Work tab and the Diary ask: the golden answers, or what a test
- * puts in their place. Everything else (Home's list, the unlocks) is FakeServer's.
+ * The server of FakeServer, which also answers what the Work tab and the Diary ask: the golden answers, or what a scene
+ * or a test puts in their place. Everything else (Home's list, the unlocks) is FakeServer's. Debug builds only, as that.
  */
 internal class WorkServer(val base: FakeServer = FakeServer()) : Link by base {
     /** An address's answer, from the query. */

@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import com.arctop.seamless.phone.api.OwnerApi
 import com.arctop.seamless.phone.api.Refusal
 import com.arctop.seamless.phone.api.Why
+import com.arctop.seamless.phone.diary.Day
 import com.arctop.seamless.phone.home.Place
 import com.arctop.seamless.phone.home.Shelf
 import kotlinx.coroutines.sync.Mutex
@@ -122,6 +123,17 @@ class Reads(
 
     /** The newest day the server has called today; "" while none is known. */
     var today: String by mutableStateOf("")
+
+    /**
+     * The first day the server has anything recorded of, as the newest answer held here has it; "" while none names one.
+     * A locked project that is open may be what has it, so it is not kept beside the answers: it goes with them.
+     */
+    val first: String
+        get() {
+            drops
+            return pages.values.mapNotNull { page -> (page.answer as? Day)?.first?.takeIf { it.isNotEmpty() }?.let { page.readAt to it } }
+                .maxByOrNull { it.first }?.second.orEmpty()
+        }
 
     /** How often everything was dropped: an answer that was on its way when it was is not kept. */
     private var era = 0

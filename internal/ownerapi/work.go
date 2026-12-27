@@ -212,6 +212,13 @@ func (h *Handler) serveDiary(q *request) {
 	}
 	out := diaryOf(entry)
 	boundDay(&out)
+	// Where going back ends. The day is whole without it, so it costs no
+	// answer: a phone that is not told goes on by the calendar.
+	if first, err := h.cfg.Backend.PhoneDiaryFirst(q.ctx); err != nil {
+		h.cfg.Logger.Warn("ownerapi: the first recorded day", "error", err)
+	} else {
+		out.First = Day(first)
+	}
 	out.Locked, out.Unlocked = list(rc.Locked), list(rc.Open)
 	answer(q.w, 200, out)
 }

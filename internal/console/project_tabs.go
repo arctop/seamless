@@ -148,10 +148,12 @@ func withoutProject(sub, project string) string {
 }
 
 // gateLineVM is one open gate a row waits on: its own, or a gate it depends
-// on, by who must act and what must happen.
+// on, by who must act and what must happen, with the question it asks ("" for
+// one that asks none; the owner API's Wait carries it, no page here does).
 type gateLineVM struct {
-	Who  string
-	What string
+	Who      string
+	What     string
+	Decision string
 }
 
 // planTimelineVM is one plan's card (templates/plan_shared.html's plan-card):
@@ -1253,14 +1255,14 @@ func unblocksTitle(waiting []depChipVM) string {
 func waitsOf(t core.Task, lookup func(string) (core.Task, bool)) []gateLineVM {
 	var out []gateLineVM
 	if t.Gate.Open() {
-		out = append(out, gateLineVM{Who: t.Gate.Who, What: t.Gate.What})
+		out = append(out, gateLineVM{Who: t.Gate.Who, What: t.Gate.What, Decision: t.Gate.Decision})
 	}
 	for _, id := range t.DependsOn {
 		b, ok := lookup(id)
 		if !ok || b.Status.Closed() || !b.IsGate() || !b.Gate.Open() {
 			continue
 		}
-		out = append(out, gateLineVM{Who: b.Gate.Who, What: b.Gate.What})
+		out = append(out, gateLineVM{Who: b.Gate.Who, What: b.Gate.What, Decision: b.Gate.Decision})
 	}
 	return out
 }

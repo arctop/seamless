@@ -62,6 +62,11 @@ sealed interface Row {
         val choices: Choices? = null,
         /** The item's page on the console, as a path under the origin this phone paired with; empty for none. */
         val page: String = "",
+        /**
+         * How many older mishap reports wait beside [reports], which holds the newest: marking them as reviewed marks
+         * these too. 0 also from a server of an earlier release, which does not say.
+         */
+        val reportsMore: Int = 0,
     ) : Row {
         fun extra(name: String): Extra? = detail.firstOrNull { it.name == name }
     }

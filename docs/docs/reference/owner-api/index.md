@@ -388,6 +388,7 @@ Answers [Item](#type-item):
 | `next` | cursor | optional | The cursor of the next page of entries. |
 | `detail` | list of [Detail](#type-detail) | always | What the one-item read adds. No part of the item's hash: each line says how it is held (check) or that it is unsigned. |
 | `reports` | list of [Report](#type-report) | optional | The mishaps review: the reports not yet reviewed, newest first, at most 100. Unsigned. |
+| `reports_more` | number | optional | How many older reports wait to be reviewed too: reports holds the newest 100. Say so before mark-reviewed is signed: it marks them all. The item's page on the console shows them. |
 | `choices` | [Choices](#type-choices) | optional | What the server offers for the parameters the owner chooses. Unsigned. |
 | `page` | string | optional | The item's page on the console, as a path under the origin this phone paired with: where a decision a phone does not make (a warrant's signature) is made, in the browser. |
 | `unlocked` | list of string | always | The locked projects this phone has open now. |
@@ -797,11 +798,13 @@ GET /api/owner/v1/plan?project=example-ops&plan=ship-the-thing
           "waits": [
             {
               "who": "owner",
-              "what": "the cutover day"
+              "what": "the cutover day",
+              "decision": "Friday or Monday?"
             }
           ],
           "unblocks": 1,
-          "created": "2026-12-24T12:00:00Z"
+          "created": "2026-12-24T12:00:00Z",
+          "item": "gates:01JPH0NE0000000000000000G1"
         }
       ]
     },
@@ -821,6 +824,7 @@ GET /api/owner/v1/plan?project=example-ops&plan=ship-the-thing
             {
               "id": "01JPH0NE0000000000000000G1",
               "title": "Decide the cutover day",
+              "project": "example-ops",
               "status": "open",
               "gate": true
             }
@@ -973,7 +977,8 @@ GET /api/owner/v1/tasks?project=example-ops&limit=2
         "open": true
       },
       "created": "2026-12-26T09:00:00Z",
-      "updated": "2026-12-26T10:00:00Z"
+      "updated": "2026-12-26T10:00:00Z",
+      "item": "gates:01JPH0NE0000000000000000G1"
     },
     {
       "id": "01JPH0NE0000000000000000T2",
@@ -1055,6 +1060,7 @@ Answers [Task](#type-task):
 | `created` | time | always | When it was created. |
 | `updated` | time | always | When it last changed. |
 | `closed` | time | optional | When it closed. |
+| `item` | string | optional | The id of its item in the needs list, when one waits on the owner there: what GET item answers. A task has one at most. |
 | `unlocked` | list of string | always | The locked projects this phone has open now. |
 
 Refusals of its own: `not_found`.
@@ -1121,9 +1127,12 @@ Answers [Diary](#type-diary):
 | `start` | time | always | Its first instant. |
 | `end` | time | always | The next midnight. |
 | `hours` | number | always | How many hours it has: 23, 24 or 25. |
+| `utc_offset` | number | always | How far the server's clock is ahead of UTC when the day starts, in seconds (negative behind it). Tell the day's times by it, and by clock_change from that instant on. |
+| `clock_change` | [ClockChange](#type-clockchange) | optional | The day the server's clock changes: when, and to what. Absent on every other day. |
 | `today` | boolean | always | The day is still under way: every number is so far. |
 | `earlier` | day | always | The day before. |
 | `later` | day | optional | The day after, absent for today. |
+| `first` | day | optional | The first day anything is recorded of, as this phone reads it: no day before it has anything. Absent when nothing is recorded, or when the server could not tell. |
 | `headline` | string | always | The day's headline, computed. |
 | `character` | string | always | The day's character: one word. |
 | `character_rule` | string | optional | The rule that word met. |
@@ -1132,6 +1141,8 @@ Answers [Diary](#type-diary):
 | `spotlight` | list of [DiaryThread](#type-diarythread) | always | The day's meaningful work, most significant first. |
 | `also` | list of [DiaryThread](#type-diarythread) | always | Every other thread. |
 | `short` | [DiaryUse](#type-diaryuse) | always | The short sessions, folded into one line. |
+| `short_sessions` | list of [DiarySession](#type-diarysession) | always | Those sessions, most busy first. They are in no thread. |
+| `tasks_closed` | list of [DiaryMove](#type-diarymove) | always | Every task closed as done on the day, in the order they last changed: the ones facts counts. Each is among its thread's moved tasks too. |
 | `kept` | list of [DiaryKept](#type-diarykept) | always | The memories, notes and trials written on the day. |
 | `moments` | list of [DiaryMoment](#type-diarymoment) | always | The day's moments. |
 | `agents` | list of [DiaryAgent](#type-diaryagent) | always | The day by agent, most busy first. |
@@ -1153,17 +1164,19 @@ GET /api/owner/v1/diary?day=2026-12-24
   "start": "2026-12-24T00:00:00Z",
   "end": "2026-12-25T00:00:00Z",
   "hours": 24,
+  "utc_offset": 0,
   "today": false,
   "earlier": "2026-12-23",
   "later": "2026-12-25",
+  "first": "2026-03-02",
   "headline": "One step of ship-the-thing closed.",
   "character": "steady",
   "character_rule": "one plan moved",
   "use": {
-    "busy_seconds": 1800,
-    "agent_minutes": 42,
+    "busy_seconds": 1860,
+    "agent_minutes": 43,
     "tokens": 2000,
-    "sessions": 1
+    "sessions": 2
   },
   "facts": {
     "kept": 1,
@@ -1171,11 +1184,11 @@ GET /api/owner/v1/diary?day=2026-12-24
     "plans_drafted": 0,
     "plans_shipped": 0,
     "projects": 1,
-    "sessions": 1,
-    "short_sessions": 0,
+    "sessions": 2,
+    "short_sessions": 1,
     "tasks_closed": 1,
     "tasks_created": 0,
-    "unreported": 0
+    "unreported": 1
   },
   "spotlight": [
     {
@@ -1254,10 +1267,50 @@ GET /api/owner/v1/diary?day=2026-12-24
   ],
   "also": [],
   "short": {
-    "busy_seconds": 0,
-    "agent_minutes": 0,
-    "tokens": 0
+    "busy_seconds": 60,
+    "agent_minutes": 1,
+    "tokens": 0,
+    "sessions": 1
   },
+  "short_sessions": [
+    {
+      "session": {
+        "kind": "session",
+        "id": "01JPH0NE0000000000000000S2",
+        "title": "cc/2b3c",
+        "project": "example-ops",
+        "resolved": true,
+        "status": "completed"
+      },
+      "harness": "codex",
+      "about": "Asked what the runbook says",
+      "use": {
+        "busy_seconds": 60,
+        "agent_minutes": 1,
+        "tokens": 0
+      },
+      "unreported": true,
+      "busy_from_agent": true,
+      "started": true,
+      "ended": true
+    }
+  ],
+  "tasks_closed": [
+    {
+      "task": {
+        "kind": "task",
+        "id": "01JPH0NE0000000000000000T2",
+        "title": "Rotate the staging key",
+        "project": "example-ops",
+        "resolved": true,
+        "status": "done"
+      },
+      "from": "open",
+      "to": "done",
+      "at": "2026-12-24T15:00:00Z",
+      "closed": true
+    }
+  ],
   "kept": [
     {
       "item": {
@@ -1304,6 +1357,15 @@ GET /api/owner/v1/diary?day=2026-12-24
         "tokens": 2000,
         "sessions": 1
       }
+    },
+    {
+      "harness": "codex",
+      "use": {
+        "busy_seconds": 60,
+        "agent_minutes": 1,
+        "tokens": 0,
+        "sessions": 1
+      }
     }
   ],
   "projects": [
@@ -1311,18 +1373,18 @@ GET /api/owner/v1/diary?day=2026-12-24
       "project": "example-ops",
       "label": "example-ops",
       "use": {
-        "busy_seconds": 1800,
-        "agent_minutes": 42,
+        "busy_seconds": 1860,
+        "agent_minutes": 43,
         "tokens": 2000,
-        "sessions": 1
+        "sessions": 2
       }
     }
   ],
   "by_hour": [
     {
       "start": "2026-12-24T15:00:00Z",
-      "busy_seconds": 1800,
-      "agent_minutes": 42,
+      "busy_seconds": 1860,
+      "agent_minutes": 43,
       "tokens": 2000
     }
   ],
@@ -1498,6 +1560,7 @@ Everything else is unsigned: a plan's steps, a gate's chain, a claim holder's st
 | `next` | cursor | optional | The cursor of the next page of entries. |
 | `detail` | list of [Detail](#type-detail) | always | What the one-item read adds. No part of the item's hash: each line says how it is held (check) or that it is unsigned. |
 | `reports` | list of [Report](#type-report) | optional | The mishaps review: the reports not yet reviewed, newest first, at most 100. Unsigned. |
+| `reports_more` | number | optional | How many older reports wait to be reviewed too: reports holds the newest 100. Say so before mark-reviewed is signed: it marks them all. The item's page on the console shows them. |
 | `choices` | [Choices](#type-choices) | optional | What the server offers for the parameters the owner chooses. Unsigned. |
 | `page` | string | optional | The item's page on the console, as a path under the origin this phone paired with: where a decision a phone does not make (a warrant's signature) is made, in the browser. |
 | `unlocked` | list of string | always | The locked projects this phone has open now. |
@@ -1632,6 +1695,7 @@ Everything else is unsigned: a plan's steps, a gate's chain, a claim holder's st
 | `can_approve` | boolean | optional | A captured plan that waits for the owner's approval. The decision is the item plan-approval of the needs list. |
 | `note` | string | optional | The narrative note's id. |
 | `updated` | time | always | The composition's last activity: its notes' and its steps'. |
+| `item` | string | optional | The id of the plan's own item in the needs list, when its approval waits there. What waits on its steps is in the steps. |
 
 ### Answer {#type-answer}
 
@@ -1692,14 +1756,16 @@ Everything else is unsigned: a plan's steps, a gate's chain, a claim holder's st
 | `word` | [Word](#type-word) | always | Its state in the owner's words. |
 | `claimable` | boolean | optional | An agent could claim it now. |
 | `holder` | [Session](#type-session) | optional | The session that holds its claim. |
+| `claim_live` | boolean | optional | Whether that claim is live. There whenever holder is. |
 | `lease_expires_at` | time | optional | When the holder's lease ends, or ended. |
-| `waits` | list of [Wait](#type-wait) | optional | The open gates it waits on: who and what. |
+| `waits` | list of [Wait](#type-wait) | optional | The open gates it waits on: who, what and the question. |
 | `blocked_by` | list of [TaskRef](#type-taskref) | optional | Its unfinished blockers, nearest first (the first two; blocked_by_more counts the rest). |
 | `blocked_by_more` | number | optional | How many more blockers it has. |
 | `unblocks` | number | optional | How many unfinished tasks wait on it through the whole chain. |
 | `locked_blockers` | list of string | optional | The locked projects, once per blocker, that hold blockers this phone cannot read. |
 | `created` | time | always | When it was created. |
 | `closed` | time | optional | When it closed. |
+| `item` | string | optional | The id of its item in the needs list, when one waits on the owner there: what GET item answers. A task has one at most. |
 
 ### Word {#type-word}
 
@@ -1721,6 +1787,7 @@ Everything else is unsigned: a plan's steps, a gate's chain, a claim holder's st
 |---|---|---|---|
 | `who` | string | always | Who must act. |
 | `what` | string | always | What must happen. |
+| `decision` | string | optional | The question the gate asks, when it asks one. |
 
 ### TaskRef {#type-taskref}
 
@@ -1728,7 +1795,7 @@ Everything else is unsigned: a plan's steps, a gate's chain, a claim holder's st
 |---|---|---|---|
 | `id` | string | always | The task's id. |
 | `title` | string | always | Its title. |
-| `project` | string | optional | Its project, when the line is about a task outside the plan. |
+| `project` | string | optional | Its project, global for the global scope. In a plan's answer it is there for every blocker and every task outside the plan. A task's own answer and the tasks list say it only when it is not the project of the task the line stands with. |
 | `plan` | string | optional | Its plan, when the line is about a task outside the plan. |
 | `status` | string | always | Its stored status: open, in_progress, done, dropped. |
 | `word` | [Word](#type-word) | optional | Its state in the owner's words, where the read worded it. |
@@ -1825,6 +1892,7 @@ Everything else is unsigned: a plan's steps, a gate's chain, a claim holder's st
 | `created` | time | always | When it was created. |
 | `updated` | time | always | When it last changed. |
 | `closed` | time | optional | When it closed. |
+| `item` | string | optional | The id of its item in the needs list, when one waits on the owner there: what GET item answers. A task has one at most. |
 
 ### Gate {#type-gate}
 
@@ -1868,6 +1936,7 @@ Everything else is unsigned: a plan's steps, a gate's chain, a claim holder's st
 | `created` | time | always | When it was created. |
 | `updated` | time | always | When it last changed. |
 | `closed` | time | optional | When it closed. |
+| `item` | string | optional | The id of its item in the needs list, when one waits on the owner there: what GET item answers. A task has one at most. |
 | `unlocked` | list of string | always | The locked projects this phone has open now. |
 
 ### HistoryEntry {#type-historyentry}
@@ -1888,9 +1957,12 @@ Everything else is unsigned: a plan's steps, a gate's chain, a claim holder's st
 | `start` | time | always | Its first instant. |
 | `end` | time | always | The next midnight. |
 | `hours` | number | always | How many hours it has: 23, 24 or 25. |
+| `utc_offset` | number | always | How far the server's clock is ahead of UTC when the day starts, in seconds (negative behind it). Tell the day's times by it, and by clock_change from that instant on. |
+| `clock_change` | [ClockChange](#type-clockchange) | optional | The day the server's clock changes: when, and to what. Absent on every other day. |
 | `today` | boolean | always | The day is still under way: every number is so far. |
 | `earlier` | day | always | The day before. |
 | `later` | day | optional | The day after, absent for today. |
+| `first` | day | optional | The first day anything is recorded of, as this phone reads it: no day before it has anything. Absent when nothing is recorded, or when the server could not tell. |
 | `headline` | string | always | The day's headline, computed. |
 | `character` | string | always | The day's character: one word. |
 | `character_rule` | string | optional | The rule that word met. |
@@ -1899,6 +1971,8 @@ Everything else is unsigned: a plan's steps, a gate's chain, a claim holder's st
 | `spotlight` | list of [DiaryThread](#type-diarythread) | always | The day's meaningful work, most significant first. |
 | `also` | list of [DiaryThread](#type-diarythread) | always | Every other thread. |
 | `short` | [DiaryUse](#type-diaryuse) | always | The short sessions, folded into one line. |
+| `short_sessions` | list of [DiarySession](#type-diarysession) | always | Those sessions, most busy first. They are in no thread. |
+| `tasks_closed` | list of [DiaryMove](#type-diarymove) | always | Every task closed as done on the day, in the order they last changed: the ones facts counts. Each is among its thread's moved tasks too. |
 | `kept` | list of [DiaryKept](#type-diarykept) | always | The memories, notes and trials written on the day. |
 | `moments` | list of [DiaryMoment](#type-diarymoment) | always | The day's moments. |
 | `agents` | list of [DiaryAgent](#type-diaryagent) | always | The day by agent, most busy first. |
@@ -1907,6 +1981,13 @@ Everything else is unsigned: a plan's steps, a gate's chain, a claim holder's st
 | `more` | object of numbers | optional | How many entries each of the day's lists left out, by the list's name: a list holds 100. The Diary's page on the console shows them. |
 | `locked` | list of string | always | The locked projects this phone has not opened: their work is absent from the day. |
 | `unlocked` | list of string | always | The locked projects this phone has open now. |
+
+### ClockChange {#type-clockchange}
+
+| Member | Type | | What it holds |
+|---|---|---|---|
+| `at` | time | always | The instant it moves. |
+| `utc_offset` | number | always | How far it is ahead of UTC from then on, in seconds. |
 
 ### DiaryUse {#type-diaryuse}
 
@@ -1932,6 +2013,8 @@ Everything else is unsigned: a plan's steps, a gate's chain, a claim holder's st
 | `moved` | list of [DiaryMove](#type-diarymove) | always | The tasks that changed on the day, in the order they last changed. |
 | `sessions` | list of [DiarySession](#type-diarysession) | always | The thread's sessions. |
 | `use` | [DiaryUse](#type-diaryuse) | always | Its sessions' usage on the day. A session in two threads counts in both: threads never add up to the day. |
+| `shared` | number | optional | How many of its sessions are in another thread too. |
+| `unreported` | number | optional | How many of its sessions have no token record: its tokens leave them out. |
 | `kept` | list of [DiaryRef](#type-diaryref) | always | What its sessions wrote. |
 | `commits` | list of [DiaryRef](#type-diaryref) | always | The commits its tasks and sessions recorded. |
 | `reasons` | list of string | always | The facts that scored the thread, by name: plan_shipped, tasks_closed, tasks_started, items_kept, commits, findings, agent_minutes, output_tokens, flagged. Names may be added. |
@@ -1979,6 +2062,9 @@ Everything else is unsigned: a plan's steps, a gate's chain, a claim holder's st
 | `about` | string | optional | What it was about. |
 | `flag` | string | optional | The owner's verdict: good, bad, notable. |
 | `use` | [DiaryUse](#type-diaryuse) | always | Its usage on the day. |
+| `unreported` | boolean | optional | It has no token record at all: say so, its tokens are not known to be none. |
+| `busy_from_agent` | boolean | optional | No busy time was recorded for it: its busy time is its agent time. |
+| `shared` | boolean | optional | It is in more than one thread, and counts in full in each. |
 | `started` | boolean | optional | It began on the day. |
 | `ended` | boolean | optional | It ended on the day. |
 

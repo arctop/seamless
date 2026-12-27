@@ -264,7 +264,7 @@ var c=q.get("client")||localStorage.getItem("clients")||"";var cs=c.split(",").f
   
   <details class="toc-inline"><summary>On this page</summary>
     <ul>
-      <li class="lvl-2"><a href="#contract">The contract</a></li><li class="lvl-2"><a href="#addresses">Addresses</a></li><li class="lvl-2"><a href="#refusals">Refusals</a></li><li class="lvl-2"><a href="#hello">GET /api/owner/v1/hello</a></li><li class="lvl-2"><a href="#pair">POST /api/owner/v1/pair</a></li><li class="lvl-2"><a href="#session-begin">POST /api/owner/v1/session/begin</a></li><li class="lvl-2"><a href="#session-open">POST /api/owner/v1/session</a></li><li class="lvl-2"><a href="#device">GET /api/owner/v1/device</a></li><li class="lvl-2"><a href="#device-revoke">POST /api/owner/v1/device/revoke</a></li><li class="lvl-2"><a href="#needs">GET /api/owner/v1/needs</a></li><li class="lvl-2"><a href="#item">GET /api/owner/v1/item</a></li><li class="lvl-2"><a href="#decide-begin">POST /api/owner/v1/decide/begin</a></li><li class="lvl-2"><a href="#decide">POST /api/owner/v1/decide</a></li><li class="lvl-2"><a href="#unlock-project-begin">POST /api/owner/v1/unlock/{project}/begin</a></li><li class="lvl-2"><a href="#unlock-project-open">POST /api/owner/v1/unlock/{project}</a></li><li class="lvl-2"><a href="#unlock-project-end">POST /api/owner/v1/unlock/{project}/end</a></li><li class="lvl-2"><a href="#unlocks">GET /api/owner/v1/unlocks</a></li><li class="lvl-2"><a href="#plans">GET /api/owner/v1/plans</a></li><li class="lvl-2"><a href="#plan">GET /api/owner/v1/plan</a></li><li class="lvl-2"><a href="#tasks">GET /api/owner/v1/tasks</a></li><li class="lvl-2"><a href="#task">GET /api/owner/v1/task</a></li><li class="lvl-2"><a href="#diary">GET /api/owner/v1/diary</a></li><li class="lvl-2"><a href="#push">GET /api/owner/v1/push</a></li><li class="lvl-2"><a href="#push-register">POST /api/owner/v1/push</a></li><li class="lvl-2"><a href="#push-forget">DELETE /api/owner/v1/push</a></li><li class="lvl-2"><a href="#stream">GET /api/owner/v1/stream</a></li><li class="lvl-2"><a href="#detail-checks">What holds an item&#39;s detail</a></li><li class="lvl-2"><a href="#types">Types</a></li><li class="lvl-3"><a href="#type-hello">Hello</a></li><li class="lvl-3"><a href="#type-needs">Needs</a></li><li class="lvl-3"><a href="#type-listeditem">ListedItem</a></li><li class="lvl-3"><a href="#type-wake">Wake</a></li><li class="lvl-3"><a href="#type-signal">Signal</a></li><li class="lvl-3"><a href="#type-item">Item</a></li><li class="lvl-3"><a href="#type-entry">Entry</a></li><li class="lvl-3"><a href="#type-detail">Detail</a></li><li class="lvl-3"><a href="#type-report">Report</a></li><li class="lvl-3"><a href="#type-choices">Choices</a></li><li class="lvl-3"><a href="#type-counterpart">Counterpart</a></li><li class="lvl-3"><a href="#type-ticket">Ticket</a></li><li class="lvl-3"><a href="#type-done">Done</a></li><li class="lvl-3"><a href="#type-unlockticket">UnlockTicket</a></li><li class="lvl-3"><a href="#type-unlock">Unlock</a></li><li class="lvl-3"><a href="#type-relocked">Relocked</a></li><li class="lvl-3"><a href="#type-unlocks">Unlocks</a></li><li class="lvl-3"><a href="#type-plans">Plans</a></li><li class="lvl-3"><a href="#type-planrow">PlanRow</a></li><li class="lvl-3"><a href="#type-answer">Answer</a></li><li class="lvl-3"><a href="#type-steps">Steps</a></li><li class="lvl-3"><a href="#type-projectcount">ProjectCount</a></li><li class="lvl-3"><a href="#type-plan">Plan</a></li><li class="lvl-3"><a href="#type-column">Column</a></li><li class="lvl-3"><a href="#type-step">Step</a></li><li class="lvl-3"><a href="#type-word">Word</a></li><li class="lvl-3"><a href="#type-session">Session</a></li><li class="lvl-3"><a href="#type-wait">Wait</a></li><li class="lvl-3"><a href="#type-taskref">TaskRef</a></li><li class="lvl-3"><a href="#type-graph">Graph</a></li><li class="lvl-3"><a href="#type-graphedge">GraphEdge</a></li><li class="lvl-3"><a href="#type-graphpath">GraphPath</a></li><li class="lvl-3"><a href="#type-graphfact">GraphFact</a></li><li class="lvl-3"><a href="#type-graphgate">GraphGate</a></li><li class="lvl-3"><a href="#type-noteref">NoteRef</a></li><li class="lvl-3"><a href="#type-tasks">Tasks</a></li><li class="lvl-3"><a href="#type-taskrow">TaskRow</a></li><li class="lvl-3"><a href="#type-gate">Gate</a></li><li class="lvl-3"><a href="#type-task">Task</a></li><li class="lvl-3"><a href="#type-historyentry">HistoryEntry</a></li><li class="lvl-3"><a href="#type-diary">Diary</a></li><li class="lvl-3"><a href="#type-diaryuse">DiaryUse</a></li><li class="lvl-3"><a href="#type-diarythread">DiaryThread</a></li><li class="lvl-3"><a href="#type-diarycount">DiaryCount</a></li><li class="lvl-3"><a href="#type-diarymove">DiaryMove</a></li><li class="lvl-3"><a href="#type-diaryref">DiaryRef</a></li><li class="lvl-3"><a href="#type-diarysession">DiarySession</a></li><li class="lvl-3"><a href="#type-diarykept">DiaryKept</a></li><li class="lvl-3"><a href="#type-diarymoment">DiaryMoment</a></li><li class="lvl-3"><a href="#type-diaryagent">DiaryAgent</a></li><li class="lvl-3"><a href="#type-diaryproject">DiaryProject</a></li><li class="lvl-3"><a href="#type-diaryhour">DiaryHour</a></li><li class="lvl-3"><a href="#type-problem">Problem</a></li><li class="lvl-3"><a href="#type-streamopen">StreamOpen</a></li><li class="lvl-3"><a href="#type-streamreset">StreamReset</a></li><li class="lvl-3"><a href="#type-streamend">StreamEnd</a></li>
+      <li class="lvl-2"><a href="#contract">The contract</a></li><li class="lvl-2"><a href="#addresses">Addresses</a></li><li class="lvl-2"><a href="#refusals">Refusals</a></li><li class="lvl-2"><a href="#hello">GET /api/owner/v1/hello</a></li><li class="lvl-2"><a href="#pair">POST /api/owner/v1/pair</a></li><li class="lvl-2"><a href="#session-begin">POST /api/owner/v1/session/begin</a></li><li class="lvl-2"><a href="#session-open">POST /api/owner/v1/session</a></li><li class="lvl-2"><a href="#device">GET /api/owner/v1/device</a></li><li class="lvl-2"><a href="#device-revoke">POST /api/owner/v1/device/revoke</a></li><li class="lvl-2"><a href="#needs">GET /api/owner/v1/needs</a></li><li class="lvl-2"><a href="#item">GET /api/owner/v1/item</a></li><li class="lvl-2"><a href="#decide-begin">POST /api/owner/v1/decide/begin</a></li><li class="lvl-2"><a href="#decide">POST /api/owner/v1/decide</a></li><li class="lvl-2"><a href="#unlock-project-begin">POST /api/owner/v1/unlock/{project}/begin</a></li><li class="lvl-2"><a href="#unlock-project-open">POST /api/owner/v1/unlock/{project}</a></li><li class="lvl-2"><a href="#unlock-project-end">POST /api/owner/v1/unlock/{project}/end</a></li><li class="lvl-2"><a href="#unlocks">GET /api/owner/v1/unlocks</a></li><li class="lvl-2"><a href="#plans">GET /api/owner/v1/plans</a></li><li class="lvl-2"><a href="#plan">GET /api/owner/v1/plan</a></li><li class="lvl-2"><a href="#tasks">GET /api/owner/v1/tasks</a></li><li class="lvl-2"><a href="#task">GET /api/owner/v1/task</a></li><li class="lvl-2"><a href="#diary">GET /api/owner/v1/diary</a></li><li class="lvl-2"><a href="#push">GET /api/owner/v1/push</a></li><li class="lvl-2"><a href="#push-register">POST /api/owner/v1/push</a></li><li class="lvl-2"><a href="#push-forget">DELETE /api/owner/v1/push</a></li><li class="lvl-2"><a href="#stream">GET /api/owner/v1/stream</a></li><li class="lvl-2"><a href="#detail-checks">What holds an item&#39;s detail</a></li><li class="lvl-2"><a href="#types">Types</a></li><li class="lvl-3"><a href="#type-hello">Hello</a></li><li class="lvl-3"><a href="#type-needs">Needs</a></li><li class="lvl-3"><a href="#type-listeditem">ListedItem</a></li><li class="lvl-3"><a href="#type-wake">Wake</a></li><li class="lvl-3"><a href="#type-signal">Signal</a></li><li class="lvl-3"><a href="#type-item">Item</a></li><li class="lvl-3"><a href="#type-entry">Entry</a></li><li class="lvl-3"><a href="#type-detail">Detail</a></li><li class="lvl-3"><a href="#type-report">Report</a></li><li class="lvl-3"><a href="#type-choices">Choices</a></li><li class="lvl-3"><a href="#type-counterpart">Counterpart</a></li><li class="lvl-3"><a href="#type-ticket">Ticket</a></li><li class="lvl-3"><a href="#type-done">Done</a></li><li class="lvl-3"><a href="#type-unlockticket">UnlockTicket</a></li><li class="lvl-3"><a href="#type-unlock">Unlock</a></li><li class="lvl-3"><a href="#type-relocked">Relocked</a></li><li class="lvl-3"><a href="#type-unlocks">Unlocks</a></li><li class="lvl-3"><a href="#type-plans">Plans</a></li><li class="lvl-3"><a href="#type-planrow">PlanRow</a></li><li class="lvl-3"><a href="#type-answer">Answer</a></li><li class="lvl-3"><a href="#type-steps">Steps</a></li><li class="lvl-3"><a href="#type-projectcount">ProjectCount</a></li><li class="lvl-3"><a href="#type-plan">Plan</a></li><li class="lvl-3"><a href="#type-column">Column</a></li><li class="lvl-3"><a href="#type-step">Step</a></li><li class="lvl-3"><a href="#type-word">Word</a></li><li class="lvl-3"><a href="#type-session">Session</a></li><li class="lvl-3"><a href="#type-wait">Wait</a></li><li class="lvl-3"><a href="#type-taskref">TaskRef</a></li><li class="lvl-3"><a href="#type-graph">Graph</a></li><li class="lvl-3"><a href="#type-graphedge">GraphEdge</a></li><li class="lvl-3"><a href="#type-graphpath">GraphPath</a></li><li class="lvl-3"><a href="#type-graphfact">GraphFact</a></li><li class="lvl-3"><a href="#type-graphgate">GraphGate</a></li><li class="lvl-3"><a href="#type-noteref">NoteRef</a></li><li class="lvl-3"><a href="#type-tasks">Tasks</a></li><li class="lvl-3"><a href="#type-taskrow">TaskRow</a></li><li class="lvl-3"><a href="#type-gate">Gate</a></li><li class="lvl-3"><a href="#type-task">Task</a></li><li class="lvl-3"><a href="#type-historyentry">HistoryEntry</a></li><li class="lvl-3"><a href="#type-diary">Diary</a></li><li class="lvl-3"><a href="#type-clockchange">ClockChange</a></li><li class="lvl-3"><a href="#type-diaryuse">DiaryUse</a></li><li class="lvl-3"><a href="#type-diarythread">DiaryThread</a></li><li class="lvl-3"><a href="#type-diarycount">DiaryCount</a></li><li class="lvl-3"><a href="#type-diarymove">DiaryMove</a></li><li class="lvl-3"><a href="#type-diaryref">DiaryRef</a></li><li class="lvl-3"><a href="#type-diarysession">DiarySession</a></li><li class="lvl-3"><a href="#type-diarykept">DiaryKept</a></li><li class="lvl-3"><a href="#type-diarymoment">DiaryMoment</a></li><li class="lvl-3"><a href="#type-diaryagent">DiaryAgent</a></li><li class="lvl-3"><a href="#type-diaryproject">DiaryProject</a></li><li class="lvl-3"><a href="#type-diaryhour">DiaryHour</a></li><li class="lvl-3"><a href="#type-problem">Problem</a></li><li class="lvl-3"><a href="#type-streamopen">StreamOpen</a></li><li class="lvl-3"><a href="#type-streamreset">StreamReset</a></li><li class="lvl-3"><a href="#type-streamend">StreamEnd</a></li>
     </ul>
   </details>
   <p>The owner API is what the owner's phone speaks to a Seamless server: it reads
@@ -1262,6 +1262,12 @@ answer is <code>limit</code> (429) with <code>Retry-After</code>.</p>
 <td>The mishaps review: the reports not yet reviewed, newest first, at most 100. Unsigned.</td>
 </tr>
 <tr>
+<td><code>reports_more</code></td>
+<td>number</td>
+<td>optional</td>
+<td>How many older reports wait to be reviewed too: reports holds the newest 100. Say so before mark-reviewed is signed: it marks them all. The item's page on the console shows them.</td>
+</tr>
+<tr>
 <td><code>choices</code></td>
 <td><a href="#type-choices">Choices</a></td>
 <td>optional</td>
@@ -2039,11 +2045,13 @@ answer is <code>limit</code> (429) with <code>Retry-After</code>.</p>
 </span></span><span class="line"><span class="cl">          <span class="nt">&#34;waits&#34;</span><span class="p">:</span> <span class="p">[</span>
 </span></span><span class="line"><span class="cl">            <span class="p">{</span>
 </span></span><span class="line"><span class="cl">              <span class="nt">&#34;who&#34;</span><span class="p">:</span> <span class="s2">&#34;owner&#34;</span><span class="p">,</span>
-</span></span><span class="line"><span class="cl">              <span class="nt">&#34;what&#34;</span><span class="p">:</span> <span class="s2">&#34;the cutover day&#34;</span>
+</span></span><span class="line"><span class="cl">              <span class="nt">&#34;what&#34;</span><span class="p">:</span> <span class="s2">&#34;the cutover day&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">              <span class="nt">&#34;decision&#34;</span><span class="p">:</span> <span class="s2">&#34;Friday or Monday?&#34;</span>
 </span></span><span class="line"><span class="cl">            <span class="p">}</span>
 </span></span><span class="line"><span class="cl">          <span class="p">],</span>
 </span></span><span class="line"><span class="cl">          <span class="nt">&#34;unblocks&#34;</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span>
-</span></span><span class="line"><span class="cl">          <span class="nt">&#34;created&#34;</span><span class="p">:</span> <span class="s2">&#34;2026-12-24T12:00:00Z&#34;</span>
+</span></span><span class="line"><span class="cl">          <span class="nt">&#34;created&#34;</span><span class="p">:</span> <span class="s2">&#34;2026-12-24T12:00:00Z&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">          <span class="nt">&#34;item&#34;</span><span class="p">:</span> <span class="s2">&#34;gates:01JPH0NE0000000000000000G1&#34;</span>
 </span></span><span class="line"><span class="cl">        <span class="p">}</span>
 </span></span><span class="line"><span class="cl">      <span class="p">]</span>
 </span></span><span class="line"><span class="cl">    <span class="p">},</span>
@@ -2063,6 +2071,7 @@ answer is <code>limit</code> (429) with <code>Retry-After</code>.</p>
 </span></span><span class="line"><span class="cl">            <span class="p">{</span>
 </span></span><span class="line"><span class="cl">              <span class="nt">&#34;id&#34;</span><span class="p">:</span> <span class="s2">&#34;01JPH0NE0000000000000000G1&#34;</span><span class="p">,</span>
 </span></span><span class="line"><span class="cl">              <span class="nt">&#34;title&#34;</span><span class="p">:</span> <span class="s2">&#34;Decide the cutover day&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">              <span class="nt">&#34;project&#34;</span><span class="p">:</span> <span class="s2">&#34;example-ops&#34;</span><span class="p">,</span>
 </span></span><span class="line"><span class="cl">              <span class="nt">&#34;status&#34;</span><span class="p">:</span> <span class="s2">&#34;open&#34;</span><span class="p">,</span>
 </span></span><span class="line"><span class="cl">              <span class="nt">&#34;gate&#34;</span><span class="p">:</span> <span class="kc">true</span>
 </span></span><span class="line"><span class="cl">            <span class="p">}</span>
@@ -2273,7 +2282,8 @@ answer is <code>limit</code> (429) with <code>Retry-After</code>.</p>
 </span></span><span class="line"><span class="cl">        <span class="nt">&#34;open&#34;</span><span class="p">:</span> <span class="kc">true</span>
 </span></span><span class="line"><span class="cl">      <span class="p">},</span>
 </span></span><span class="line"><span class="cl">      <span class="nt">&#34;created&#34;</span><span class="p">:</span> <span class="s2">&#34;2026-12-26T09:00:00Z&#34;</span><span class="p">,</span>
-</span></span><span class="line"><span class="cl">      <span class="nt">&#34;updated&#34;</span><span class="p">:</span> <span class="s2">&#34;2026-12-26T10:00:00Z&#34;</span>
+</span></span><span class="line"><span class="cl">      <span class="nt">&#34;updated&#34;</span><span class="p">:</span> <span class="s2">&#34;2026-12-26T10:00:00Z&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">      <span class="nt">&#34;item&#34;</span><span class="p">:</span> <span class="s2">&#34;gates:01JPH0NE0000000000000000G1&#34;</span>
 </span></span><span class="line"><span class="cl">    <span class="p">},</span>
 </span></span><span class="line"><span class="cl">    <span class="p">{</span>
 </span></span><span class="line"><span class="cl">      <span class="nt">&#34;id&#34;</span><span class="p">:</span> <span class="s2">&#34;01JPH0NE0000000000000000T2&#34;</span><span class="p">,</span>
@@ -2506,6 +2516,12 @@ answer is <code>limit</code> (429) with <code>Retry-After</code>.</p>
 <td>When it closed.</td>
 </tr>
 <tr>
+<td><code>item</code></td>
+<td>string</td>
+<td>optional</td>
+<td>The id of its item in the needs list, when one waits on the owner there: what GET item answers. A task has one at most.</td>
+</tr>
+<tr>
 <td><code>unlocked</code></td>
 <td>list of string</td>
 <td>always</td>
@@ -2615,6 +2631,18 @@ answer is <code>limit</code> (429) with <code>Retry-After</code>.</p>
 <td>How many hours it has: 23, 24 or 25.</td>
 </tr>
 <tr>
+<td><code>utc_offset</code></td>
+<td>number</td>
+<td>always</td>
+<td>How far the server's clock is ahead of UTC when the day starts, in seconds (negative behind it). Tell the day's times by it, and by clock_change from that instant on.</td>
+</tr>
+<tr>
+<td><code>clock_change</code></td>
+<td><a href="#type-clockchange">ClockChange</a></td>
+<td>optional</td>
+<td>The day the server's clock changes: when, and to what. Absent on every other day.</td>
+</tr>
+<tr>
 <td><code>today</code></td>
 <td>boolean</td>
 <td>always</td>
@@ -2631,6 +2659,12 @@ answer is <code>limit</code> (429) with <code>Retry-After</code>.</p>
 <td>day</td>
 <td>optional</td>
 <td>The day after, absent for today.</td>
+</tr>
+<tr>
+<td><code>first</code></td>
+<td>day</td>
+<td>optional</td>
+<td>The first day anything is recorded of, as this phone reads it: no day before it has anything. Absent when nothing is recorded, or when the server could not tell.</td>
 </tr>
 <tr>
 <td><code>headline</code></td>
@@ -2679,6 +2713,18 @@ answer is <code>limit</code> (429) with <code>Retry-After</code>.</p>
 <td><a href="#type-diaryuse">DiaryUse</a></td>
 <td>always</td>
 <td>The short sessions, folded into one line.</td>
+</tr>
+<tr>
+<td><code>short_sessions</code></td>
+<td>list of <a href="#type-diarysession">DiarySession</a></td>
+<td>always</td>
+<td>Those sessions, most busy first. They are in no thread.</td>
+</tr>
+<tr>
+<td><code>tasks_closed</code></td>
+<td>list of <a href="#type-diarymove">DiaryMove</a></td>
+<td>always</td>
+<td>Every task closed as done on the day, in the order they last changed: the ones facts counts. Each is among its thread's moved tasks too.</td>
 </tr>
 <tr>
 <td><code>kept</code></td>
@@ -2739,17 +2785,19 @@ answer is <code>limit</code> (429) with <code>Retry-After</code>.</p>
 </span></span><span class="line"><span class="cl">  <span class="nt">&#34;start&#34;</span><span class="p">:</span> <span class="s2">&#34;2026-12-24T00:00:00Z&#34;</span><span class="p">,</span>
 </span></span><span class="line"><span class="cl">  <span class="nt">&#34;end&#34;</span><span class="p">:</span> <span class="s2">&#34;2026-12-25T00:00:00Z&#34;</span><span class="p">,</span>
 </span></span><span class="line"><span class="cl">  <span class="nt">&#34;hours&#34;</span><span class="p">:</span> <span class="mi">24</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">  <span class="nt">&#34;utc_offset&#34;</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
 </span></span><span class="line"><span class="cl">  <span class="nt">&#34;today&#34;</span><span class="p">:</span> <span class="kc">false</span><span class="p">,</span>
 </span></span><span class="line"><span class="cl">  <span class="nt">&#34;earlier&#34;</span><span class="p">:</span> <span class="s2">&#34;2026-12-23&#34;</span><span class="p">,</span>
 </span></span><span class="line"><span class="cl">  <span class="nt">&#34;later&#34;</span><span class="p">:</span> <span class="s2">&#34;2026-12-25&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">  <span class="nt">&#34;first&#34;</span><span class="p">:</span> <span class="s2">&#34;2026-03-02&#34;</span><span class="p">,</span>
 </span></span><span class="line"><span class="cl">  <span class="nt">&#34;headline&#34;</span><span class="p">:</span> <span class="s2">&#34;One step of ship-the-thing closed.&#34;</span><span class="p">,</span>
 </span></span><span class="line"><span class="cl">  <span class="nt">&#34;character&#34;</span><span class="p">:</span> <span class="s2">&#34;steady&#34;</span><span class="p">,</span>
 </span></span><span class="line"><span class="cl">  <span class="nt">&#34;character_rule&#34;</span><span class="p">:</span> <span class="s2">&#34;one plan moved&#34;</span><span class="p">,</span>
 </span></span><span class="line"><span class="cl">  <span class="nt">&#34;use&#34;</span><span class="p">:</span> <span class="p">{</span>
-</span></span><span class="line"><span class="cl">    <span class="nt">&#34;busy_seconds&#34;</span><span class="p">:</span> <span class="mi">1800</span><span class="p">,</span>
-</span></span><span class="line"><span class="cl">    <span class="nt">&#34;agent_minutes&#34;</span><span class="p">:</span> <span class="mi">42</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">    <span class="nt">&#34;busy_seconds&#34;</span><span class="p">:</span> <span class="mi">1860</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">    <span class="nt">&#34;agent_minutes&#34;</span><span class="p">:</span> <span class="mi">43</span><span class="p">,</span>
 </span></span><span class="line"><span class="cl">    <span class="nt">&#34;tokens&#34;</span><span class="p">:</span> <span class="mi">2000</span><span class="p">,</span>
-</span></span><span class="line"><span class="cl">    <span class="nt">&#34;sessions&#34;</span><span class="p">:</span> <span class="mi">1</span>
+</span></span><span class="line"><span class="cl">    <span class="nt">&#34;sessions&#34;</span><span class="p">:</span> <span class="mi">2</span>
 </span></span><span class="line"><span class="cl">  <span class="p">},</span>
 </span></span><span class="line"><span class="cl">  <span class="nt">&#34;facts&#34;</span><span class="p">:</span> <span class="p">{</span>
 </span></span><span class="line"><span class="cl">    <span class="nt">&#34;kept&#34;</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span>
@@ -2757,11 +2805,11 @@ answer is <code>limit</code> (429) with <code>Retry-After</code>.</p>
 </span></span><span class="line"><span class="cl">    <span class="nt">&#34;plans_drafted&#34;</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
 </span></span><span class="line"><span class="cl">    <span class="nt">&#34;plans_shipped&#34;</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
 </span></span><span class="line"><span class="cl">    <span class="nt">&#34;projects&#34;</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span>
-</span></span><span class="line"><span class="cl">    <span class="nt">&#34;sessions&#34;</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span>
-</span></span><span class="line"><span class="cl">    <span class="nt">&#34;short_sessions&#34;</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">    <span class="nt">&#34;sessions&#34;</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">    <span class="nt">&#34;short_sessions&#34;</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span>
 </span></span><span class="line"><span class="cl">    <span class="nt">&#34;tasks_closed&#34;</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span>
 </span></span><span class="line"><span class="cl">    <span class="nt">&#34;tasks_created&#34;</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
-</span></span><span class="line"><span class="cl">    <span class="nt">&#34;unreported&#34;</span><span class="p">:</span> <span class="mi">0</span>
+</span></span><span class="line"><span class="cl">    <span class="nt">&#34;unreported&#34;</span><span class="p">:</span> <span class="mi">1</span>
 </span></span><span class="line"><span class="cl">  <span class="p">},</span>
 </span></span><span class="line"><span class="cl">  <span class="nt">&#34;spotlight&#34;</span><span class="p">:</span> <span class="p">[</span>
 </span></span><span class="line"><span class="cl">    <span class="p">{</span>
@@ -2840,10 +2888,50 @@ answer is <code>limit</code> (429) with <code>Retry-After</code>.</p>
 </span></span><span class="line"><span class="cl">  <span class="p">],</span>
 </span></span><span class="line"><span class="cl">  <span class="nt">&#34;also&#34;</span><span class="p">:</span> <span class="p">[],</span>
 </span></span><span class="line"><span class="cl">  <span class="nt">&#34;short&#34;</span><span class="p">:</span> <span class="p">{</span>
-</span></span><span class="line"><span class="cl">    <span class="nt">&#34;busy_seconds&#34;</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
-</span></span><span class="line"><span class="cl">    <span class="nt">&#34;agent_minutes&#34;</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
-</span></span><span class="line"><span class="cl">    <span class="nt">&#34;tokens&#34;</span><span class="p">:</span> <span class="mi">0</span>
+</span></span><span class="line"><span class="cl">    <span class="nt">&#34;busy_seconds&#34;</span><span class="p">:</span> <span class="mi">60</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">    <span class="nt">&#34;agent_minutes&#34;</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">    <span class="nt">&#34;tokens&#34;</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">    <span class="nt">&#34;sessions&#34;</span><span class="p">:</span> <span class="mi">1</span>
 </span></span><span class="line"><span class="cl">  <span class="p">},</span>
+</span></span><span class="line"><span class="cl">  <span class="nt">&#34;short_sessions&#34;</span><span class="p">:</span> <span class="p">[</span>
+</span></span><span class="line"><span class="cl">    <span class="p">{</span>
+</span></span><span class="line"><span class="cl">      <span class="nt">&#34;session&#34;</span><span class="p">:</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">        <span class="nt">&#34;kind&#34;</span><span class="p">:</span> <span class="s2">&#34;session&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">        <span class="nt">&#34;id&#34;</span><span class="p">:</span> <span class="s2">&#34;01JPH0NE0000000000000000S2&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">        <span class="nt">&#34;title&#34;</span><span class="p">:</span> <span class="s2">&#34;cc/2b3c&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">        <span class="nt">&#34;project&#34;</span><span class="p">:</span> <span class="s2">&#34;example-ops&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">        <span class="nt">&#34;resolved&#34;</span><span class="p">:</span> <span class="kc">true</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">        <span class="nt">&#34;status&#34;</span><span class="p">:</span> <span class="s2">&#34;completed&#34;</span>
+</span></span><span class="line"><span class="cl">      <span class="p">},</span>
+</span></span><span class="line"><span class="cl">      <span class="nt">&#34;harness&#34;</span><span class="p">:</span> <span class="s2">&#34;codex&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">      <span class="nt">&#34;about&#34;</span><span class="p">:</span> <span class="s2">&#34;Asked what the runbook says&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">      <span class="nt">&#34;use&#34;</span><span class="p">:</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">        <span class="nt">&#34;busy_seconds&#34;</span><span class="p">:</span> <span class="mi">60</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">        <span class="nt">&#34;agent_minutes&#34;</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">        <span class="nt">&#34;tokens&#34;</span><span class="p">:</span> <span class="mi">0</span>
+</span></span><span class="line"><span class="cl">      <span class="p">},</span>
+</span></span><span class="line"><span class="cl">      <span class="nt">&#34;unreported&#34;</span><span class="p">:</span> <span class="kc">true</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">      <span class="nt">&#34;busy_from_agent&#34;</span><span class="p">:</span> <span class="kc">true</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">      <span class="nt">&#34;started&#34;</span><span class="p">:</span> <span class="kc">true</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">      <span class="nt">&#34;ended&#34;</span><span class="p">:</span> <span class="kc">true</span>
+</span></span><span class="line"><span class="cl">    <span class="p">}</span>
+</span></span><span class="line"><span class="cl">  <span class="p">],</span>
+</span></span><span class="line"><span class="cl">  <span class="nt">&#34;tasks_closed&#34;</span><span class="p">:</span> <span class="p">[</span>
+</span></span><span class="line"><span class="cl">    <span class="p">{</span>
+</span></span><span class="line"><span class="cl">      <span class="nt">&#34;task&#34;</span><span class="p">:</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">        <span class="nt">&#34;kind&#34;</span><span class="p">:</span> <span class="s2">&#34;task&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">        <span class="nt">&#34;id&#34;</span><span class="p">:</span> <span class="s2">&#34;01JPH0NE0000000000000000T2&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">        <span class="nt">&#34;title&#34;</span><span class="p">:</span> <span class="s2">&#34;Rotate the staging key&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">        <span class="nt">&#34;project&#34;</span><span class="p">:</span> <span class="s2">&#34;example-ops&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">        <span class="nt">&#34;resolved&#34;</span><span class="p">:</span> <span class="kc">true</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">        <span class="nt">&#34;status&#34;</span><span class="p">:</span> <span class="s2">&#34;done&#34;</span>
+</span></span><span class="line"><span class="cl">      <span class="p">},</span>
+</span></span><span class="line"><span class="cl">      <span class="nt">&#34;from&#34;</span><span class="p">:</span> <span class="s2">&#34;open&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">      <span class="nt">&#34;to&#34;</span><span class="p">:</span> <span class="s2">&#34;done&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">      <span class="nt">&#34;at&#34;</span><span class="p">:</span> <span class="s2">&#34;2026-12-24T15:00:00Z&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">      <span class="nt">&#34;closed&#34;</span><span class="p">:</span> <span class="kc">true</span>
+</span></span><span class="line"><span class="cl">    <span class="p">}</span>
+</span></span><span class="line"><span class="cl">  <span class="p">],</span>
 </span></span><span class="line"><span class="cl">  <span class="nt">&#34;kept&#34;</span><span class="p">:</span> <span class="p">[</span>
 </span></span><span class="line"><span class="cl">    <span class="p">{</span>
 </span></span><span class="line"><span class="cl">      <span class="nt">&#34;item&#34;</span><span class="p">:</span> <span class="p">{</span>
@@ -2890,6 +2978,15 @@ answer is <code>limit</code> (429) with <code>Retry-After</code>.</p>
 </span></span><span class="line"><span class="cl">        <span class="nt">&#34;tokens&#34;</span><span class="p">:</span> <span class="mi">2000</span><span class="p">,</span>
 </span></span><span class="line"><span class="cl">        <span class="nt">&#34;sessions&#34;</span><span class="p">:</span> <span class="mi">1</span>
 </span></span><span class="line"><span class="cl">      <span class="p">}</span>
+</span></span><span class="line"><span class="cl">    <span class="p">},</span>
+</span></span><span class="line"><span class="cl">    <span class="p">{</span>
+</span></span><span class="line"><span class="cl">      <span class="nt">&#34;harness&#34;</span><span class="p">:</span> <span class="s2">&#34;codex&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">      <span class="nt">&#34;use&#34;</span><span class="p">:</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">        <span class="nt">&#34;busy_seconds&#34;</span><span class="p">:</span> <span class="mi">60</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">        <span class="nt">&#34;agent_minutes&#34;</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">        <span class="nt">&#34;tokens&#34;</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">        <span class="nt">&#34;sessions&#34;</span><span class="p">:</span> <span class="mi">1</span>
+</span></span><span class="line"><span class="cl">      <span class="p">}</span>
 </span></span><span class="line"><span class="cl">    <span class="p">}</span>
 </span></span><span class="line"><span class="cl">  <span class="p">],</span>
 </span></span><span class="line"><span class="cl">  <span class="nt">&#34;projects&#34;</span><span class="p">:</span> <span class="p">[</span>
@@ -2897,18 +2994,18 @@ answer is <code>limit</code> (429) with <code>Retry-After</code>.</p>
 </span></span><span class="line"><span class="cl">      <span class="nt">&#34;project&#34;</span><span class="p">:</span> <span class="s2">&#34;example-ops&#34;</span><span class="p">,</span>
 </span></span><span class="line"><span class="cl">      <span class="nt">&#34;label&#34;</span><span class="p">:</span> <span class="s2">&#34;example-ops&#34;</span><span class="p">,</span>
 </span></span><span class="line"><span class="cl">      <span class="nt">&#34;use&#34;</span><span class="p">:</span> <span class="p">{</span>
-</span></span><span class="line"><span class="cl">        <span class="nt">&#34;busy_seconds&#34;</span><span class="p">:</span> <span class="mi">1800</span><span class="p">,</span>
-</span></span><span class="line"><span class="cl">        <span class="nt">&#34;agent_minutes&#34;</span><span class="p">:</span> <span class="mi">42</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">        <span class="nt">&#34;busy_seconds&#34;</span><span class="p">:</span> <span class="mi">1860</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">        <span class="nt">&#34;agent_minutes&#34;</span><span class="p">:</span> <span class="mi">43</span><span class="p">,</span>
 </span></span><span class="line"><span class="cl">        <span class="nt">&#34;tokens&#34;</span><span class="p">:</span> <span class="mi">2000</span><span class="p">,</span>
-</span></span><span class="line"><span class="cl">        <span class="nt">&#34;sessions&#34;</span><span class="p">:</span> <span class="mi">1</span>
+</span></span><span class="line"><span class="cl">        <span class="nt">&#34;sessions&#34;</span><span class="p">:</span> <span class="mi">2</span>
 </span></span><span class="line"><span class="cl">      <span class="p">}</span>
 </span></span><span class="line"><span class="cl">    <span class="p">}</span>
 </span></span><span class="line"><span class="cl">  <span class="p">],</span>
 </span></span><span class="line"><span class="cl">  <span class="nt">&#34;by_hour&#34;</span><span class="p">:</span> <span class="p">[</span>
 </span></span><span class="line"><span class="cl">    <span class="p">{</span>
 </span></span><span class="line"><span class="cl">      <span class="nt">&#34;start&#34;</span><span class="p">:</span> <span class="s2">&#34;2026-12-24T15:00:00Z&#34;</span><span class="p">,</span>
-</span></span><span class="line"><span class="cl">      <span class="nt">&#34;busy_seconds&#34;</span><span class="p">:</span> <span class="mi">1800</span><span class="p">,</span>
-</span></span><span class="line"><span class="cl">      <span class="nt">&#34;agent_minutes&#34;</span><span class="p">:</span> <span class="mi">42</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">      <span class="nt">&#34;busy_seconds&#34;</span><span class="p">:</span> <span class="mi">1860</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">      <span class="nt">&#34;agent_minutes&#34;</span><span class="p">:</span> <span class="mi">43</span><span class="p">,</span>
 </span></span><span class="line"><span class="cl">      <span class="nt">&#34;tokens&#34;</span><span class="p">:</span> <span class="mi">2000</span>
 </span></span><span class="line"><span class="cl">    <span class="p">}</span>
 </span></span><span class="line"><span class="cl">  <span class="p">],</span>
@@ -3418,6 +3515,12 @@ answer is <code>limit</code> (429) with <code>Retry-After</code>.</p>
 <td>list of <a href="#type-report">Report</a></td>
 <td>optional</td>
 <td>The mishaps review: the reports not yet reviewed, newest first, at most 100. Unsigned.</td>
+</tr>
+<tr>
+<td><code>reports_more</code></td>
+<td>number</td>
+<td>optional</td>
+<td>How many older reports wait to be reviewed too: reports holds the newest 100. Say so before mark-reviewed is signed: it marks them all. The item's page on the console shows them.</td>
 </tr>
 <tr>
 <td><code>choices</code></td>
@@ -4028,6 +4131,12 @@ answer is <code>limit</code> (429) with <code>Retry-After</code>.</p>
 <td>always</td>
 <td>The composition's last activity: its notes' and its steps'.</td>
 </tr>
+<tr>
+<td><code>item</code></td>
+<td>string</td>
+<td>optional</td>
+<td>The id of the plan's own item in the needs list, when its approval waits there. What waits on its steps is in the steps.</td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -4299,6 +4408,12 @@ answer is <code>limit</code> (429) with <code>Retry-After</code>.</p>
 <td>The session that holds its claim.</td>
 </tr>
 <tr>
+<td><code>claim_live</code></td>
+<td>boolean</td>
+<td>optional</td>
+<td>Whether that claim is live. There whenever holder is.</td>
+</tr>
+<tr>
 <td><code>lease_expires_at</code></td>
 <td>time</td>
 <td>optional</td>
@@ -4308,7 +4423,7 @@ answer is <code>limit</code> (429) with <code>Retry-After</code>.</p>
 <td><code>waits</code></td>
 <td>list of <a href="#type-wait">Wait</a></td>
 <td>optional</td>
-<td>The open gates it waits on: who and what.</td>
+<td>The open gates it waits on: who, what and the question.</td>
 </tr>
 <tr>
 <td><code>blocked_by</code></td>
@@ -4345,6 +4460,12 @@ answer is <code>limit</code> (429) with <code>Retry-After</code>.</p>
 <td>time</td>
 <td>optional</td>
 <td>When it closed.</td>
+</tr>
+<tr>
+<td><code>item</code></td>
+<td>string</td>
+<td>optional</td>
+<td>The id of its item in the needs list, when one waits on the owner there: what GET item answers. A task has one at most.</td>
 </tr>
 </tbody>
 </table>
@@ -4427,6 +4548,12 @@ answer is <code>limit</code> (429) with <code>Retry-After</code>.</p>
 <td>always</td>
 <td>What must happen.</td>
 </tr>
+<tr>
+<td><code>decision</code></td>
+<td>string</td>
+<td>optional</td>
+<td>The question the gate asks, when it asks one.</td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -4458,7 +4585,7 @@ answer is <code>limit</code> (429) with <code>Retry-After</code>.</p>
 <td><code>project</code></td>
 <td>string</td>
 <td>optional</td>
-<td>Its project, when the line is about a task outside the plan.</td>
+<td>Its project, global for the global scope. In a plan's answer it is there for every blocker and every task outside the plan. A task's own answer and the tasks list say it only when it is not the project of the task the line stands with.</td>
 </tr>
 <tr>
 <td><code>plan</code></td>
@@ -4916,6 +5043,12 @@ answer is <code>limit</code> (429) with <code>Retry-After</code>.</p>
 <td>optional</td>
 <td>When it closed.</td>
 </tr>
+<tr>
+<td><code>item</code></td>
+<td>string</td>
+<td>optional</td>
+<td>The id of its item in the needs list, when one waits on the owner there: what GET item answers. A task has one at most.</td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -5145,6 +5278,12 @@ answer is <code>limit</code> (429) with <code>Retry-After</code>.</p>
 <td>When it closed.</td>
 </tr>
 <tr>
+<td><code>item</code></td>
+<td>string</td>
+<td>optional</td>
+<td>The id of its item in the needs list, when one waits on the owner there: what GET item answers. A task has one at most.</td>
+</tr>
+<tr>
 <td><code>unlocked</code></td>
 <td>list of string</td>
 <td>always</td>
@@ -5235,6 +5374,18 @@ answer is <code>limit</code> (429) with <code>Retry-After</code>.</p>
 <td>How many hours it has: 23, 24 or 25.</td>
 </tr>
 <tr>
+<td><code>utc_offset</code></td>
+<td>number</td>
+<td>always</td>
+<td>How far the server's clock is ahead of UTC when the day starts, in seconds (negative behind it). Tell the day's times by it, and by clock_change from that instant on.</td>
+</tr>
+<tr>
+<td><code>clock_change</code></td>
+<td><a href="#type-clockchange">ClockChange</a></td>
+<td>optional</td>
+<td>The day the server's clock changes: when, and to what. Absent on every other day.</td>
+</tr>
+<tr>
 <td><code>today</code></td>
 <td>boolean</td>
 <td>always</td>
@@ -5251,6 +5402,12 @@ answer is <code>limit</code> (429) with <code>Retry-After</code>.</p>
 <td>day</td>
 <td>optional</td>
 <td>The day after, absent for today.</td>
+</tr>
+<tr>
+<td><code>first</code></td>
+<td>day</td>
+<td>optional</td>
+<td>The first day anything is recorded of, as this phone reads it: no day before it has anything. Absent when nothing is recorded, or when the server could not tell.</td>
 </tr>
 <tr>
 <td><code>headline</code></td>
@@ -5301,6 +5458,18 @@ answer is <code>limit</code> (429) with <code>Retry-After</code>.</p>
 <td>The short sessions, folded into one line.</td>
 </tr>
 <tr>
+<td><code>short_sessions</code></td>
+<td>list of <a href="#type-diarysession">DiarySession</a></td>
+<td>always</td>
+<td>Those sessions, most busy first. They are in no thread.</td>
+</tr>
+<tr>
+<td><code>tasks_closed</code></td>
+<td>list of <a href="#type-diarymove">DiaryMove</a></td>
+<td>always</td>
+<td>Every task closed as done on the day, in the order they last changed: the ones facts counts. Each is among its thread's moved tasks too.</td>
+</tr>
+<tr>
 <td><code>kept</code></td>
 <td>list of <a href="#type-diarykept">DiaryKept</a></td>
 <td>always</td>
@@ -5347,6 +5516,33 @@ answer is <code>limit</code> (429) with <code>Retry-After</code>.</p>
 <td>list of string</td>
 <td>always</td>
 <td>The locked projects this phone has open now.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h3 id="type-clockchange">ClockChange</h3>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Member</th>
+<th>Type</th>
+<th></th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>at</code></td>
+<td>time</td>
+<td>always</td>
+<td>The instant it moves.</td>
+</tr>
+<tr>
+<td><code>utc_offset</code></td>
+<td>number</td>
+<td>always</td>
+<td>How far it is ahead of UTC from then on, in seconds.</td>
 </tr>
 </tbody>
 </table>
@@ -5467,6 +5663,18 @@ answer is <code>limit</code> (429) with <code>Retry-After</code>.</p>
 <td><a href="#type-diaryuse">DiaryUse</a></td>
 <td>always</td>
 <td>Its sessions' usage on the day. A session in two threads counts in both: threads never add up to the day.</td>
+</tr>
+<tr>
+<td><code>shared</code></td>
+<td>number</td>
+<td>optional</td>
+<td>How many of its sessions are in another thread too.</td>
+</tr>
+<tr>
+<td><code>unreported</code></td>
+<td>number</td>
+<td>optional</td>
+<td>How many of its sessions have no token record: its tokens leave them out.</td>
 </tr>
 <tr>
 <td><code>kept</code></td>
@@ -5689,6 +5897,24 @@ answer is <code>limit</code> (429) with <code>Retry-After</code>.</p>
 <td><a href="#type-diaryuse">DiaryUse</a></td>
 <td>always</td>
 <td>Its usage on the day.</td>
+</tr>
+<tr>
+<td><code>unreported</code></td>
+<td>boolean</td>
+<td>optional</td>
+<td>It has no token record at all: say so, its tokens are not known to be none.</td>
+</tr>
+<tr>
+<td><code>busy_from_agent</code></td>
+<td>boolean</td>
+<td>optional</td>
+<td>No busy time was recorded for it: its busy time is its agent time.</td>
+</tr>
+<tr>
+<td><code>shared</code></td>
+<td>boolean</td>
+<td>optional</td>
+<td>It is in more than one thread, and counts in full in each.</td>
 </tr>
 <tr>
 <td><code>started</code></td>
@@ -6037,7 +6263,7 @@ answer is <code>limit</code> (429) with <code>Retry-After</code>.</p>
   <aside class="docs-toc" aria-label="On this page">
     <p class="toc-head">On this page</p>
     <ul>
-      <li class="lvl-2"><a href="#contract">The contract</a></li><li class="lvl-2"><a href="#addresses">Addresses</a></li><li class="lvl-2"><a href="#refusals">Refusals</a></li><li class="lvl-2"><a href="#hello">GET /api/owner/v1/hello</a></li><li class="lvl-2"><a href="#pair">POST /api/owner/v1/pair</a></li><li class="lvl-2"><a href="#session-begin">POST /api/owner/v1/session/begin</a></li><li class="lvl-2"><a href="#session-open">POST /api/owner/v1/session</a></li><li class="lvl-2"><a href="#device">GET /api/owner/v1/device</a></li><li class="lvl-2"><a href="#device-revoke">POST /api/owner/v1/device/revoke</a></li><li class="lvl-2"><a href="#needs">GET /api/owner/v1/needs</a></li><li class="lvl-2"><a href="#item">GET /api/owner/v1/item</a></li><li class="lvl-2"><a href="#decide-begin">POST /api/owner/v1/decide/begin</a></li><li class="lvl-2"><a href="#decide">POST /api/owner/v1/decide</a></li><li class="lvl-2"><a href="#unlock-project-begin">POST /api/owner/v1/unlock/{project}/begin</a></li><li class="lvl-2"><a href="#unlock-project-open">POST /api/owner/v1/unlock/{project}</a></li><li class="lvl-2"><a href="#unlock-project-end">POST /api/owner/v1/unlock/{project}/end</a></li><li class="lvl-2"><a href="#unlocks">GET /api/owner/v1/unlocks</a></li><li class="lvl-2"><a href="#plans">GET /api/owner/v1/plans</a></li><li class="lvl-2"><a href="#plan">GET /api/owner/v1/plan</a></li><li class="lvl-2"><a href="#tasks">GET /api/owner/v1/tasks</a></li><li class="lvl-2"><a href="#task">GET /api/owner/v1/task</a></li><li class="lvl-2"><a href="#diary">GET /api/owner/v1/diary</a></li><li class="lvl-2"><a href="#push">GET /api/owner/v1/push</a></li><li class="lvl-2"><a href="#push-register">POST /api/owner/v1/push</a></li><li class="lvl-2"><a href="#push-forget">DELETE /api/owner/v1/push</a></li><li class="lvl-2"><a href="#stream">GET /api/owner/v1/stream</a></li><li class="lvl-2"><a href="#detail-checks">What holds an item&#39;s detail</a></li><li class="lvl-2"><a href="#types">Types</a></li><li class="lvl-3"><a href="#type-hello">Hello</a></li><li class="lvl-3"><a href="#type-needs">Needs</a></li><li class="lvl-3"><a href="#type-listeditem">ListedItem</a></li><li class="lvl-3"><a href="#type-wake">Wake</a></li><li class="lvl-3"><a href="#type-signal">Signal</a></li><li class="lvl-3"><a href="#type-item">Item</a></li><li class="lvl-3"><a href="#type-entry">Entry</a></li><li class="lvl-3"><a href="#type-detail">Detail</a></li><li class="lvl-3"><a href="#type-report">Report</a></li><li class="lvl-3"><a href="#type-choices">Choices</a></li><li class="lvl-3"><a href="#type-counterpart">Counterpart</a></li><li class="lvl-3"><a href="#type-ticket">Ticket</a></li><li class="lvl-3"><a href="#type-done">Done</a></li><li class="lvl-3"><a href="#type-unlockticket">UnlockTicket</a></li><li class="lvl-3"><a href="#type-unlock">Unlock</a></li><li class="lvl-3"><a href="#type-relocked">Relocked</a></li><li class="lvl-3"><a href="#type-unlocks">Unlocks</a></li><li class="lvl-3"><a href="#type-plans">Plans</a></li><li class="lvl-3"><a href="#type-planrow">PlanRow</a></li><li class="lvl-3"><a href="#type-answer">Answer</a></li><li class="lvl-3"><a href="#type-steps">Steps</a></li><li class="lvl-3"><a href="#type-projectcount">ProjectCount</a></li><li class="lvl-3"><a href="#type-plan">Plan</a></li><li class="lvl-3"><a href="#type-column">Column</a></li><li class="lvl-3"><a href="#type-step">Step</a></li><li class="lvl-3"><a href="#type-word">Word</a></li><li class="lvl-3"><a href="#type-session">Session</a></li><li class="lvl-3"><a href="#type-wait">Wait</a></li><li class="lvl-3"><a href="#type-taskref">TaskRef</a></li><li class="lvl-3"><a href="#type-graph">Graph</a></li><li class="lvl-3"><a href="#type-graphedge">GraphEdge</a></li><li class="lvl-3"><a href="#type-graphpath">GraphPath</a></li><li class="lvl-3"><a href="#type-graphfact">GraphFact</a></li><li class="lvl-3"><a href="#type-graphgate">GraphGate</a></li><li class="lvl-3"><a href="#type-noteref">NoteRef</a></li><li class="lvl-3"><a href="#type-tasks">Tasks</a></li><li class="lvl-3"><a href="#type-taskrow">TaskRow</a></li><li class="lvl-3"><a href="#type-gate">Gate</a></li><li class="lvl-3"><a href="#type-task">Task</a></li><li class="lvl-3"><a href="#type-historyentry">HistoryEntry</a></li><li class="lvl-3"><a href="#type-diary">Diary</a></li><li class="lvl-3"><a href="#type-diaryuse">DiaryUse</a></li><li class="lvl-3"><a href="#type-diarythread">DiaryThread</a></li><li class="lvl-3"><a href="#type-diarycount">DiaryCount</a></li><li class="lvl-3"><a href="#type-diarymove">DiaryMove</a></li><li class="lvl-3"><a href="#type-diaryref">DiaryRef</a></li><li class="lvl-3"><a href="#type-diarysession">DiarySession</a></li><li class="lvl-3"><a href="#type-diarykept">DiaryKept</a></li><li class="lvl-3"><a href="#type-diarymoment">DiaryMoment</a></li><li class="lvl-3"><a href="#type-diaryagent">DiaryAgent</a></li><li class="lvl-3"><a href="#type-diaryproject">DiaryProject</a></li><li class="lvl-3"><a href="#type-diaryhour">DiaryHour</a></li><li class="lvl-3"><a href="#type-problem">Problem</a></li><li class="lvl-3"><a href="#type-streamopen">StreamOpen</a></li><li class="lvl-3"><a href="#type-streamreset">StreamReset</a></li><li class="lvl-3"><a href="#type-streamend">StreamEnd</a></li>
+      <li class="lvl-2"><a href="#contract">The contract</a></li><li class="lvl-2"><a href="#addresses">Addresses</a></li><li class="lvl-2"><a href="#refusals">Refusals</a></li><li class="lvl-2"><a href="#hello">GET /api/owner/v1/hello</a></li><li class="lvl-2"><a href="#pair">POST /api/owner/v1/pair</a></li><li class="lvl-2"><a href="#session-begin">POST /api/owner/v1/session/begin</a></li><li class="lvl-2"><a href="#session-open">POST /api/owner/v1/session</a></li><li class="lvl-2"><a href="#device">GET /api/owner/v1/device</a></li><li class="lvl-2"><a href="#device-revoke">POST /api/owner/v1/device/revoke</a></li><li class="lvl-2"><a href="#needs">GET /api/owner/v1/needs</a></li><li class="lvl-2"><a href="#item">GET /api/owner/v1/item</a></li><li class="lvl-2"><a href="#decide-begin">POST /api/owner/v1/decide/begin</a></li><li class="lvl-2"><a href="#decide">POST /api/owner/v1/decide</a></li><li class="lvl-2"><a href="#unlock-project-begin">POST /api/owner/v1/unlock/{project}/begin</a></li><li class="lvl-2"><a href="#unlock-project-open">POST /api/owner/v1/unlock/{project}</a></li><li class="lvl-2"><a href="#unlock-project-end">POST /api/owner/v1/unlock/{project}/end</a></li><li class="lvl-2"><a href="#unlocks">GET /api/owner/v1/unlocks</a></li><li class="lvl-2"><a href="#plans">GET /api/owner/v1/plans</a></li><li class="lvl-2"><a href="#plan">GET /api/owner/v1/plan</a></li><li class="lvl-2"><a href="#tasks">GET /api/owner/v1/tasks</a></li><li class="lvl-2"><a href="#task">GET /api/owner/v1/task</a></li><li class="lvl-2"><a href="#diary">GET /api/owner/v1/diary</a></li><li class="lvl-2"><a href="#push">GET /api/owner/v1/push</a></li><li class="lvl-2"><a href="#push-register">POST /api/owner/v1/push</a></li><li class="lvl-2"><a href="#push-forget">DELETE /api/owner/v1/push</a></li><li class="lvl-2"><a href="#stream">GET /api/owner/v1/stream</a></li><li class="lvl-2"><a href="#detail-checks">What holds an item&#39;s detail</a></li><li class="lvl-2"><a href="#types">Types</a></li><li class="lvl-3"><a href="#type-hello">Hello</a></li><li class="lvl-3"><a href="#type-needs">Needs</a></li><li class="lvl-3"><a href="#type-listeditem">ListedItem</a></li><li class="lvl-3"><a href="#type-wake">Wake</a></li><li class="lvl-3"><a href="#type-signal">Signal</a></li><li class="lvl-3"><a href="#type-item">Item</a></li><li class="lvl-3"><a href="#type-entry">Entry</a></li><li class="lvl-3"><a href="#type-detail">Detail</a></li><li class="lvl-3"><a href="#type-report">Report</a></li><li class="lvl-3"><a href="#type-choices">Choices</a></li><li class="lvl-3"><a href="#type-counterpart">Counterpart</a></li><li class="lvl-3"><a href="#type-ticket">Ticket</a></li><li class="lvl-3"><a href="#type-done">Done</a></li><li class="lvl-3"><a href="#type-unlockticket">UnlockTicket</a></li><li class="lvl-3"><a href="#type-unlock">Unlock</a></li><li class="lvl-3"><a href="#type-relocked">Relocked</a></li><li class="lvl-3"><a href="#type-unlocks">Unlocks</a></li><li class="lvl-3"><a href="#type-plans">Plans</a></li><li class="lvl-3"><a href="#type-planrow">PlanRow</a></li><li class="lvl-3"><a href="#type-answer">Answer</a></li><li class="lvl-3"><a href="#type-steps">Steps</a></li><li class="lvl-3"><a href="#type-projectcount">ProjectCount</a></li><li class="lvl-3"><a href="#type-plan">Plan</a></li><li class="lvl-3"><a href="#type-column">Column</a></li><li class="lvl-3"><a href="#type-step">Step</a></li><li class="lvl-3"><a href="#type-word">Word</a></li><li class="lvl-3"><a href="#type-session">Session</a></li><li class="lvl-3"><a href="#type-wait">Wait</a></li><li class="lvl-3"><a href="#type-taskref">TaskRef</a></li><li class="lvl-3"><a href="#type-graph">Graph</a></li><li class="lvl-3"><a href="#type-graphedge">GraphEdge</a></li><li class="lvl-3"><a href="#type-graphpath">GraphPath</a></li><li class="lvl-3"><a href="#type-graphfact">GraphFact</a></li><li class="lvl-3"><a href="#type-graphgate">GraphGate</a></li><li class="lvl-3"><a href="#type-noteref">NoteRef</a></li><li class="lvl-3"><a href="#type-tasks">Tasks</a></li><li class="lvl-3"><a href="#type-taskrow">TaskRow</a></li><li class="lvl-3"><a href="#type-gate">Gate</a></li><li class="lvl-3"><a href="#type-task">Task</a></li><li class="lvl-3"><a href="#type-historyentry">HistoryEntry</a></li><li class="lvl-3"><a href="#type-diary">Diary</a></li><li class="lvl-3"><a href="#type-clockchange">ClockChange</a></li><li class="lvl-3"><a href="#type-diaryuse">DiaryUse</a></li><li class="lvl-3"><a href="#type-diarythread">DiaryThread</a></li><li class="lvl-3"><a href="#type-diarycount">DiaryCount</a></li><li class="lvl-3"><a href="#type-diarymove">DiaryMove</a></li><li class="lvl-3"><a href="#type-diaryref">DiaryRef</a></li><li class="lvl-3"><a href="#type-diarysession">DiarySession</a></li><li class="lvl-3"><a href="#type-diarykept">DiaryKept</a></li><li class="lvl-3"><a href="#type-diarymoment">DiaryMoment</a></li><li class="lvl-3"><a href="#type-diaryagent">DiaryAgent</a></li><li class="lvl-3"><a href="#type-diaryproject">DiaryProject</a></li><li class="lvl-3"><a href="#type-diaryhour">DiaryHour</a></li><li class="lvl-3"><a href="#type-problem">Problem</a></li><li class="lvl-3"><a href="#type-streamopen">StreamOpen</a></li><li class="lvl-3"><a href="#type-streamreset">StreamReset</a></li><li class="lvl-3"><a href="#type-streamend">StreamEnd</a></li>
     </ul>
   </aside>
   

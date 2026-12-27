@@ -1,6 +1,7 @@
 package diary
 
 import (
+	"database/sql"
 	"slices"
 	"testing"
 	"time"
@@ -8,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/arctop/seamless/internal/core"
+	"github.com/arctop/seamless/internal/store"
 )
 
 // A session moving steps in two plans appears in both plan threads, marked
@@ -625,4 +627,39 @@ func TestDay_BusyTimeGoesToTheModelsThatWorkedIt(t *testing.T) {
 		month[a.Model] = a.Busy
 	}
 	require.Equal(t, busy, month, "the month's agents agree with the day's")
+}
+
+// The first day is the local one of the first thing recorded, as the handle
+// holds it: a project the handle hides never moves it.
+func TestFirstDay(t *testing.T) {
+	for _, zone := range []string{"UTC", "Europe/Berlin", "America/New_York"} {
+		f := dmOpen(t, dmZone(t, zone))
+		first := func(db *sql.DB) string {
+			t.Helper()
+			day, err := firstDayIn(f.ctx, db, f.loc)
+			require.NoError(t, err)
+			return day
+		}
+		require.Empty(t, first(f.db), "nothing is recorded")
+		f.project("example-ops", false)
+		f.project("example-finance", false)
+		// Half past midnight and half past eleven: the local days, whatever
+		// day it is in UTC.
+		f.session(dmSession{Project: "example-ops", Created: f.at(2026, 11, 18, 0, 30)})
+		require.Equal(t, "2026-11-18", first(f.db), zone)
+		f.event(core.EventMemoryWritten, f.at(2026, 11, 16, 23, 30), "", "example-ops", f.id("MEMO"), nil)
+		require.Equal(t, "2026-11-16", first(f.db), zone)
+		view, err := store.OpenView(f.path, []string{"example-finance"})
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = view.Close() })
+		f.task("example-finance", "", "close the books", f.at(2026, 3, 2, 12, 0), "")
+		require.Equal(t, "2026-03-02", first(f.db), zone)
+		require.Equal(t, "2026-11-16", first(view), "%s: the hidden project is older, and is not there", zone)
+		// That day has something, and the one before it is quiet.
+		for day, kept := range map[int]int{15: 0, 16: 1} {
+			e, err := dayAt(f.ctx, view, f.at(2026, 11, day, 12, 0), f.at(2027, 1, 1, 0, 0), f.loc)
+			require.NoError(t, err)
+			require.Equal(t, kept, e.Facts.Kept, "%s: %d", zone, day)
+		}
+	}
 }

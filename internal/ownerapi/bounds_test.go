@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -61,6 +62,11 @@ func TestBounds_NoAnswerGrowsWithTheCorpus(t *testing.T) {
 	entry.Moments.Commits = make([]diary.Ref, dayMax+20)
 	entry.Usage.Projects = make([]diary.ProjectUsage, dayMax+1)
 	entry.Usage.Hours = make([]diary.HourUsage, 30)
+	entry.Short = diary.Short{Count: dayMax + 6, Sessions: make([]diary.SessionDay, dayMax+6)}
+	entry.Also[0].Moved = make([]diary.Move, threadMax+dayMax)
+	for i := range entry.Also[0].Moved {
+		entry.Also[0].Moved[i] = diary.Move{Closed: true, At: apiNow.Add(time.Duration(i) * time.Second)}
+	}
 	day := diaryOf(entry)
 	boundDay(&day)
 	require.Len(t, day.Also, dayMax)
@@ -68,7 +74,11 @@ func TestBounds_NoAnswerGrowsWithTheCorpus(t *testing.T) {
 	require.Len(t, day.Moments, dayMax)
 	require.Len(t, day.Projects, dayMax)
 	require.Len(t, day.ByHour, 25)
-	require.Equal(t, map[string]int{"also": 3, "kept": 5, "moments": 20, "projects": 1}, day.More)
+	require.Len(t, day.ShortSessions, dayMax)
+	require.Equal(t, dayMax+6, day.Short.Sessions, "the line's count is of all of them")
+	require.Len(t, day.TasksClosed, dayMax, "from every move of the thread, whose own list is cut")
+	require.Equal(t, Stamp(apiNow), day.TasksClosed[0].At, "the first that closed")
+	require.Equal(t, map[string]int{"also": 3, "kept": 5, "moments": 20, "projects": 1, "short_sessions": 6, "tasks_closed": threadMax}, day.More)
 	got := day.Spotlight[0]
 	require.Len(t, got.Sessions, threadMax)
 	require.Len(t, got.Moved, threadMax)
@@ -105,7 +115,7 @@ func TestBounds_OverTheWire(t *testing.T) {
 	access := needs.ItemID(needs.Access, apiAccess)
 	r.fake.mu.Lock()
 	x := r.fake.extras[mishaps]
-	x.Reports = make([]Report, reportsMax+50)
+	x.Reports, x.ReportsMore = make([]Report, reportsMax+50), 7
 	r.fake.extras[mishaps] = x
 	x = r.fake.extras[access]
 	x.Choices = &Choices{Counterparts: make([]Counterpart, refsMax+3)}
@@ -114,6 +124,7 @@ func TestBounds_OverTheWire(t *testing.T) {
 	var it Item
 	r.get(p, "item?id="+escape(mishaps), &it)
 	require.Len(t, it.Reports, reportsMax)
+	require.Equal(t, 57, it.ReportsMore, "what is cut here, and what the backend left out")
 	r.get(p, "item?id="+escape(access), &it)
 	require.Len(t, it.Choices.Counterparts, refsMax)
 	require.Equal(t, 3, it.Choices.CounterpartsMore)

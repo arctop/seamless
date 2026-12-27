@@ -12,6 +12,7 @@
       "text": "wrong-target: ran the staging job against the wrong pool"
     }
   ],
+  "reports_more": 1,
   "page": "/console/mishaps",
   "unlocked": [
     "example-finance"

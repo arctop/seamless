@@ -1,6 +1,7 @@
 package com.arctop.seamless.phone.home
 
 import com.arctop.seamless.phone.Bench
+import com.arctop.seamless.phone.FakeServer
 import com.arctop.seamless.phone.Vectors
 import com.arctop.seamless.phone.api.LinkApi
 import com.arctop.seamless.phone.api.OwnerApi
@@ -183,6 +184,16 @@ class ShelfTest {
         assertEquals(7, bench.desk.shelf.queue!!.count)
         // The order is the server's too.
         assertEquals(bench.server.things.map { it.item.id }, ids(bench))
+    }
+
+    /** The list has the sealed items alone. A wake reads it again, and what was read of an item stays with it. */
+    @Test
+    fun howManyReportsAreLeftOutStaysWithThemWhenTheListIsReadAgain() = runBlocking {
+        val more = """"reports":[{"at":"2026-12-26T11:30:00.000000000Z","text":"One."}],"reports_more":5"""
+        val bench = Bench(FakeServer().apply { things += Vectors.thing("mishaps", more = more) })
+        assertEquals(5, bench.shown("mishaps:review").reportsMore)
+        bench.desk.shelf.refresh()
+        assertEquals(1 to 5, bench.desk.shelf.row("mishaps:review")!!.let { it.reports.size to it.reportsMore })
     }
 
     @Test

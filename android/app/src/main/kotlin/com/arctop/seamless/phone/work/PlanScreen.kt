@@ -105,9 +105,9 @@ private fun PlanScreen(desk: Desk, question: PlanOf, now: Long, started: Boolean
         },
     ) { page, plan ->
         val graph = plan.graph
-        for (lane in plan.lanes) lane(desk, page, lane, graph?.start.orEmpty(), now)
+        for (lane in plan.lanes) lane(desk, page, lane, graph?.start.orEmpty(), plan.row.project, now)
         if (graph != null) dependencies(desk, page, plan, graph)
-        if (plan.body.isNotEmpty()) said("narrative", "What the plan's note says", plan.body, false, page)
+        if (plan.body.isNotEmpty()) said("narrative", "What the plan's note says", plan.body, plan.bodyCut, page)
         attached(plan)
         if (plan.unlocked.isNotEmpty()) leftOut(desk, emptyList(), plan.unlocked, "")
     }
@@ -141,7 +141,7 @@ private fun Head(desk: Desk, page: Page<Plan>, plan: Plan) {
         if (plan.pace.isNotEmpty()) Foreign(plan.pace, style = Type.small)
         CopyId("plan:" + row.plan, "the plan's tag", whole = true)
         if (row.canApprove) {
-            val item = desk.approvalOf(row)
+            val item = desk.waits(row.item)
             Notice(
                 "This plan waits for your approval." +
                     if (item == null) " Home's list does not have it now: read that again, or approve it on the console." else "",
@@ -153,7 +153,7 @@ private fun Head(desk: Desk, page: Page<Plan>, plan: Plan) {
     }
 }
 
-private fun LazyListScope.lane(desk: Desk, page: Page<*>, lane: Lane, start: List<String>, now: Long) {
+private fun LazyListScope.lane(desk: Desk, page: Page<*>, lane: Lane, start: List<String>, project: String, now: Long) {
     if (lane.steps.isEmpty()) return
     val name = "lane ${lane.key}"
     val done = lane.key == "done"
@@ -163,7 +163,7 @@ private fun LazyListScope.lane(desk: Desk, page: Page<*>, lane: Lane, start: Lis
     // What is done is history: it stands folded. A long column shows its first steps.
     val most = if (done) 0 else SHOWN
     val shown = if (whole || !done && lane.steps.size <= SHOWN + 1) lane.steps else lane.steps.take(most)
-    for (step in shown) item(key = "$name ${step.id}") { StepCard(desk, step, now) }
+    for (step in shown) item(key = "$name ${step.id}") { StepCard(desk, step, project, now) }
     if (shown.size < lane.steps.size || whole) {
         item(key = "$name fold") {
             val left = lane.steps.size - most
@@ -176,32 +176,38 @@ private fun LazyListScope.lane(desk: Desk, page: Page<*>, lane: Lane, start: Lis
 }
 
 @Composable
-private fun StepCard(desk: Desk, step: Step, now: Long) {
+private fun StepCard(desk: Desk, step: Step, project: String, now: Long) {
     val palette = LocalPalette.current
     val onOwner = step.waits.any { it.who == OWNER }
     Card("step ${step.id}", "Open the step", { desk.go(Place.Task(step.id)) }, if (step.claimable) palette.ok else palette.borderStrong) {
         Label((if (step.gate) "Gate, " else "") + iso(step.word.text), color = inkOf(step.word, onOwner))
         Foreign(step.title, style = Type.strong, fold = TITLE)
-        for (wait in step.waits) Say("Waits on ${whom(wait.who)}: ${brief(wait.what)}", style = Type.small)
+        for (wait in step.waits) Say("Waits on ${whom(wait.who)}: ${brief(wait.decision.ifEmpty { wait.what })}", style = Type.small)
         if (step.blockedBy.isNotEmpty()) {
             Say(
-                "Needs " + step.blockedBy.joinToString(", ") { brief(it.title, 80) } +
+                "Needs " + step.blockedBy.joinToString(", ") { needed(it, project) } +
                     if (step.blockedByMore > 0) ", and ${step.blockedByMore} more" else "",
                 style = Type.small,
             )
         }
         if (step.lockedBlockers.isNotEmpty()) Say("Held by " + lockedIn(step.lockedBlockers), style = Type.small)
         val facts = listOf(
-            heldBy(step.holder, step.lease, now),
+            heldBy(step.holder, step.claimLive, step.lease, now),
             if (step.unblocks > 0) (if (step.gate) "holds " else "unblocks ") + step.unblocks else "",
             if (step.closed.isEmpty()) "" else "closed " + Times.local(step.closed),
         ).filter { it.isNotEmpty() }
         if (facts.isNotEmpty()) Say(facts.joinToString(", "), style = Type.small)
         CopyId(step.id, "the step's id")
-        val item = desk.waitsOn(step.id)
-        if (item != null) Press("Read and decide", { desk.go(Place.Decide(item.item.id)) },
-            Modifier.fillMaxWidth().padding(bottom = Space.s), tag = "decide ${item.item.id}", minHeight = Space.target)
+        ToItem(desk, step.item)
     }
+}
+
+/** The way from a card to what waits of it on Home, where the decision is made. Nothing is drawn when nothing does. */
+@Composable
+internal fun ToItem(desk: Desk, item: String) {
+    val waiting = desk.waits(item) ?: return
+    Press("Read and decide", { desk.go(Place.Decide(waiting.item.id)) }, Modifier.fillMaxWidth().padding(bottom = Space.s),
+        tag = "decide ${waiting.item.id}", minHeight = Space.target)
 }
 
 /** The plan's dependency facts, in words: what waits for what, what can go side by side, and the longest chain. */
@@ -297,7 +303,7 @@ internal fun TaskLine(desk: Desk, ref: TaskRef, before: String = "") {
                 if (ref.gate) "gate" else "",
                 // The server words a state where it can, and names the stored one everywhere.
                 ref.word?.let { iso(it.text) } ?: if (ref.status.isEmpty()) "" else iso(ref.status.replace('_', ' ')),
-                if (ref.project.isEmpty()) "" else "in " + iso(ref.project),
+                elsewhere(ref),
                 if (ref.plan.isEmpty()) "" else "plan " + iso(ref.plan),
             ).filter { it.isNotEmpty() }
             if (where.isNotEmpty()) Say(where.joinToString(", "), style = Type.small)

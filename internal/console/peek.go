@@ -356,6 +356,9 @@ type taskRef struct {
 	Kind   string        `json:"kind,omitempty"` // "gate" for a gate, "" for a step
 	Gate   *taskGateView `json:"gate,omitempty"`
 	Word   taskWord      `json:"word"` // its state in the owner's words (taskwords.go)
+	// project is the linked task's own project, which may be another than the
+	// task's: the owner API names it then (phoneElsewhere).
+	project string
 }
 
 // taskDetail is the payload for a single task's peek/detail. Unlike the Tasks
@@ -501,7 +504,7 @@ func (s *Service) taskDetailData(ctx context.Context, t core.Task) (taskDetail, 
 		}
 		linked = append(linked, dep)
 		d.Deps = append(d.Deps, taskRef{ID: dep.ID, Title: dep.Title, Status: string(dep.Status),
-			Kind: taskKind(dep), Gate: gateView(dep)})
+			Kind: taskKind(dep), Gate: gateView(dep), project: dep.ProjectSlug})
 	}
 	// A blocker in a locked project this request does not read: the main
 	// handle names its project, never its content (markLockedBlockers).
@@ -518,7 +521,7 @@ func (s *Service) taskDetailData(ctx context.Context, t core.Task) (taskDetail, 
 	}
 	for _, b := range blocks {
 		linked = append(linked, b)
-		d.Blocks = append(d.Blocks, taskRef{ID: b.ID, Title: b.Title, Status: string(b.Status)})
+		d.Blocks = append(d.Blocks, taskRef{ID: b.ID, Title: b.Title, Status: string(b.Status), project: b.ProjectSlug})
 	}
 	// The task itself rides along: its dependencies are linked already, so
 	// its own word costs no further read.

@@ -1,0 +1,250 @@
+{
+  "about": "Lines a phone is handed to find its server: the ones the server writes, each with the origin and the certificate's leaf it names, and ones that are no pairing text, each with its one fault.",
+  "reads": [
+    {
+      "name": "name-and-port",
+      "text": "seamless-pair:1?url=https%3A%2F%2Fexample-server.example.ts.net%3A8081&leaf=19a4ecb19fa90784d39f6b34fa47a63cab373b3ccab8169855e4fcb6017e5aad",
+      "origin": "https://example-server.example.ts.net:8081",
+      "leaf": "19a4ecb19fa90784d39f6b34fa47a63cab373b3ccab8169855e4fcb6017e5aad"
+    },
+    {
+      "name": "name-alone",
+      "text": "seamless-pair:1?url=https%3A%2F%2Fseamless.example&leaf=19a4ecb19fa90784d39f6b34fa47a63cab373b3ccab8169855e4fcb6017e5aad",
+      "origin": "https://seamless.example",
+      "leaf": "19a4ecb19fa90784d39f6b34fa47a63cab373b3ccab8169855e4fcb6017e5aad"
+    },
+    {
+      "name": "port-that-is-the-default",
+      "text": "seamless-pair:1?url=https%3A%2F%2Fseamless.example%3A443&leaf=19a4ecb19fa90784d39f6b34fa47a63cab373b3ccab8169855e4fcb6017e5aad",
+      "origin": "https://seamless.example:443",
+      "leaf": "19a4ecb19fa90784d39f6b34fa47a63cab373b3ccab8169855e4fcb6017e5aad"
+    },
+    {
+      "name": "one-label",
+      "text": "seamless-pair:1?url=https%3A%2F%2Fexample-server%3A8081&leaf=19a4ecb19fa90784d39f6b34fa47a63cab373b3ccab8169855e4fcb6017e5aad",
+      "origin": "https://example-server:8081",
+      "leaf": "19a4ecb19fa90784d39f6b34fa47a63cab373b3ccab8169855e4fcb6017e5aad"
+    },
+    {
+      "name": "ipv4",
+      "text": "seamless-pair:1?url=https%3A%2F%2F192.0.2.7%3A8081&leaf=19a4ecb19fa90784d39f6b34fa47a63cab373b3ccab8169855e4fcb6017e5aad",
+      "origin": "https://192.0.2.7:8081",
+      "leaf": "19a4ecb19fa90784d39f6b34fa47a63cab373b3ccab8169855e4fcb6017e5aad"
+    },
+    {
+      "name": "ipv6",
+      "text": "seamless-pair:1?url=https%3A%2F%2F%5B2001%3Adb8%3A%3A7%5D%3A8081&leaf=19a4ecb19fa90784d39f6b34fa47a63cab373b3ccab8169855e4fcb6017e5aad",
+      "origin": "https://[2001:db8::7]:8081",
+      "leaf": "19a4ecb19fa90784d39f6b34fa47a63cab373b3ccab8169855e4fcb6017e5aad"
+    },
+    {
+      "name": "ipv6-alone",
+      "text": "seamless-pair:1?url=https%3A%2F%2F%5B2001%3Adb8%3A%3A7%5D&leaf=19a4ecb19fa90784d39f6b34fa47a63cab373b3ccab8169855e4fcb6017e5aad",
+      "origin": "https://[2001:db8::7]",
+      "leaf": "19a4ecb19fa90784d39f6b34fa47a63cab373b3ccab8169855e4fcb6017e5aad"
+    },
+    {
+      "name": "pasted-with-space-around-it",
+      "text": " \tseamless-pair:1?url=https%3A%2F%2Fseamless.example%3A8081&leaf=19a4ecb19fa90784d39f6b34fa47a63cab373b3ccab8169855e4fcb6017e5aad\r\n",
+      "origin": "https://seamless.example:8081",
+      "leaf": "19a4ecb19fa90784d39f6b34fa47a63cab373b3ccab8169855e4fcb6017e5aad"
+    }
+  ],
+  "refuse": [
+    {
+      "name": "empty",
+      "text": "",
+      "why": "nothing"
+    },
+    {
+      "name": "a-web-address",
+      "text": "https://seamless.example:8081",
+      "why": "the server's address, and not what to hold it to"
+    },
+    {
+      "name": "version-unknown",
+      "text": "seamless-pair:2?url=https%3A%2F%2Fseamless.example%3A8081&leaf=19a4ecb19fa90784d39f6b34fa47a63cab373b3ccab8169855e4fcb6017e5aad",
+      "why": "another version of the text"
+    },
+    {
+      "name": "scheme-in-upper-case",
+      "text": "Seamless-Pair:1?url=https%3A%2F%2Fseamless.example%3A8081&leaf=19a4ecb19fa90784d39f6b34fa47a63cab373b3ccab8169855e4fcb6017e5aad",
+      "why": "one meaning has one spelling"
+    },
+    {
+      "name": "scheme-with-slashes",
+      "text": "seamless-pair://1?url=https%3A%2F%2Fseamless.example%3A8081&leaf=19a4ecb19fa90784d39f6b34fa47a63cab373b3ccab8169855e4fcb6017e5aad",
+      "why": "one meaning has one spelling"
+    },
+    {
+      "name": "members-the-other-way-round",
+      "text": "seamless-pair:1?leaf=19a4ecb19fa90784d39f6b34fa47a63cab373b3ccab8169855e4fcb6017e5aad&url=https%3A%2F%2Fseamless.example%3A8081",
+      "why": "one meaning has one spelling"
+    },
+    {
+      "name": "member-unknown",
+      "text": "seamless-pair:1?url=https%3A%2F%2Fseamless.example%3A8081&leaf=19a4ecb19fa90784d39f6b34fa47a63cab373b3ccab8169855e4fcb6017e5aad&more=1",
+      "why": "a member this client does not know"
+    },
+    {
+      "name": "second-url",
+      "text": "seamless-pair:1?url=https%3A%2F%2Fseamless.example%3A8081&url=https%3A%2F%2Fother.example&leaf=19a4ecb19fa90784d39f6b34fa47a63cab373b3ccab8169855e4fcb6017e5aad",
+      "why": "two addresses"
+    },
+    {
+      "name": "second-leaf",
+      "text": "seamless-pair:1?url=https%3A%2F%2Fseamless.example%3A8081&leaf=19a4ecb19fa90784d39f6b34fa47a63cab373b3ccab8169855e4fcb6017e5aad&leaf=0000000000000000000000000000000000000000000000000000000000000000",
+      "why": "two certificates"
+    },
+    {
+      "name": "leaf-missing",
+      "text": "seamless-pair:1?url=https%3A%2F%2Fseamless.example%3A8081",
+      "why": "nothing to hold the server to"
+    },
+    {
+      "name": "leaf-empty",
+      "text": "seamless-pair:1?url=https%3A%2F%2Fseamless.example%3A8081&leaf=",
+      "why": "nothing to hold the server to"
+    },
+    {
+      "name": "leaf-short",
+      "text": "seamless-pair:1?url=https%3A%2F%2Fseamless.example%3A8081&leaf=19a4ecb19fa90784d39f6b34fa47a63cab373b3ccab8169855e4fcb6017e5aa",
+      "why": "63 digits"
+    },
+    {
+      "name": "leaf-long",
+      "text": "seamless-pair:1?url=https%3A%2F%2Fseamless.example%3A8081&leaf=19a4ecb19fa90784d39f6b34fa47a63cab373b3ccab8169855e4fcb6017e5aad0",
+      "why": "65 digits"
+    },
+    {
+      "name": "leaf-in-upper-case",
+      "text": "seamless-pair:1?url=https%3A%2F%2Fseamless.example%3A8081&leaf=19A4ECB19FA90784D39F6B34FA47A63CAB373B3CCAB8169855E4FCB6017E5AAD",
+      "why": "one meaning has one spelling"
+    },
+    {
+      "name": "leaf-with-a-letter-past-f",
+      "text": "seamless-pair:1?url=https%3A%2F%2Fseamless.example%3A8081&leaf=g9a4ecb19fa90784d39f6b34fa47a63cab373b3ccab8169855e4fcb6017e5aad",
+      "why": "no hex digit"
+    },
+    {
+      "name": "http",
+      "text": "seamless-pair:1?url=http%3A%2F%2Fseamless.example%3A8081&leaf=19a4ecb19fa90784d39f6b34fa47a63cab373b3ccab8169855e4fcb6017e5aad",
+      "why": "a phone pairs over TLS alone"
+    },
+    {
+      "name": "no-host",
+      "text": "seamless-pair:1?url=https%3A%2F%2F&leaf=19a4ecb19fa90784d39f6b34fa47a63cab373b3ccab8169855e4fcb6017e5aad",
+      "why": "https and nothing"
+    },
+    {
+      "name": "port-alone",
+      "text": "seamless-pair:1?url=https%3A%2F%2F%3A8081&leaf=19a4ecb19fa90784d39f6b34fa47a63cab373b3ccab8169855e4fcb6017e5aad",
+      "why": "https and a port"
+    },
+    {
+      "name": "user",
+      "text": "seamless-pair:1?url=https%3A%2F%2Fowner%40seamless.example%3A8081&leaf=19a4ecb19fa90784d39f6b34fa47a63cab373b3ccab8169855e4fcb6017e5aad",
+      "why": "an address that names a user"
+    },
+    {
+      "name": "path",
+      "text": "seamless-pair:1?url=https%3A%2F%2Fseamless.example%3A8081%2Fconsole&leaf=19a4ecb19fa90784d39f6b34fa47a63cab373b3ccab8169855e4fcb6017e5aad",
+      "why": "more than an origin"
+    },
+    {
+      "name": "slash-at-the-end",
+      "text": "seamless-pair:1?url=https%3A%2F%2Fseamless.example%3A8081%2F&leaf=19a4ecb19fa90784d39f6b34fa47a63cab373b3ccab8169855e4fcb6017e5aad",
+      "why": "one meaning has one spelling"
+    },
+    {
+      "name": "query",
+      "text": "seamless-pair:1?url=https%3A%2F%2Fseamless.example%3A8081%3Fa%3Db&leaf=19a4ecb19fa90784d39f6b34fa47a63cab373b3ccab8169855e4fcb6017e5aad",
+      "why": "more than an origin"
+    },
+    {
+      "name": "fragment",
+      "text": "seamless-pair:1?url=https%3A%2F%2Fseamless.example%3A8081%23a&leaf=19a4ecb19fa90784d39f6b34fa47a63cab373b3ccab8169855e4fcb6017e5aad",
+      "why": "more than an origin"
+    },
+    {
+      "name": "host-in-upper-case",
+      "text": "seamless-pair:1?url=https%3A%2F%2FSeamless.example%3A8081&leaf=19a4ecb19fa90784d39f6b34fa47a63cab373b3ccab8169855e4fcb6017e5aad",
+      "why": "the server writes a host in lower case"
+    },
+    {
+      "name": "host-not-in-ascii",
+      "text": "seamless-pair:1?url=https%3A%2F%2Fseamle%C3%9F.example%3A8081&leaf=19a4ecb19fa90784d39f6b34fa47a63cab373b3ccab8169855e4fcb6017e5aad",
+      "why": "a name is written as the certificate has it"
+    },
+    {
+      "name": "port-of-none",
+      "text": "seamless-pair:1?url=https%3A%2F%2Fseamless.example%3A&leaf=19a4ecb19fa90784d39f6b34fa47a63cab373b3ccab8169855e4fcb6017e5aad",
+      "why": "a colon and no port"
+    },
+    {
+      "name": "port-zero",
+      "text": "seamless-pair:1?url=https%3A%2F%2Fseamless.example%3A0&leaf=19a4ecb19fa90784d39f6b34fa47a63cab373b3ccab8169855e4fcb6017e5aad",
+      "why": "no port"
+    },
+    {
+      "name": "port-too-large",
+      "text": "seamless-pair:1?url=https%3A%2F%2Fseamless.example%3A65536&leaf=19a4ecb19fa90784d39f6b34fa47a63cab373b3ccab8169855e4fcb6017e5aad",
+      "why": "no port"
+    },
+    {
+      "name": "port-with-a-zero-before-it",
+      "text": "seamless-pair:1?url=https%3A%2F%2Fseamless.example%3A08081&leaf=19a4ecb19fa90784d39f6b34fa47a63cab373b3ccab8169855e4fcb6017e5aad",
+      "why": "one meaning has one spelling"
+    },
+    {
+      "name": "ipv6-without-brackets",
+      "text": "seamless-pair:1?url=https%3A%2F%2F2001%3Adb8%3A%3A7&leaf=19a4ecb19fa90784d39f6b34fa47a63cab373b3ccab8169855e4fcb6017e5aad",
+      "why": "where the address ends is not said"
+    },
+    {
+      "name": "signs-left-as-they-are",
+      "text": "seamless-pair:1?url=https://seamless.example:8081&leaf=19a4ecb19fa90784d39f6b34fa47a63cab373b3ccab8169855e4fcb6017e5aad",
+      "why": "the address is percent-encoded"
+    },
+    {
+      "name": "encoded-in-lower-case",
+      "text": "seamless-pair:1?url=https%3a%2f%2fseamless.example%3A8081&leaf=19a4ecb19fa90784d39f6b34fa47a63cab373b3ccab8169855e4fcb6017e5aad",
+      "why": "one meaning has one spelling"
+    },
+    {
+      "name": "encoded-without-need",
+      "text": "seamless-pair:1?url=https%3A%2F%2Fseamless%2Eexample%3A8081&leaf=19a4ecb19fa90784d39f6b34fa47a63cab373b3ccab8169855e4fcb6017e5aad",
+      "why": "one meaning has one spelling"
+    },
+    {
+      "name": "encoding-cut-off",
+      "text": "seamless-pair:1?url=https%3A%2F%2Fseamless.example%3A8081%&leaf=19a4ecb19fa90784d39f6b34fa47a63cab373b3ccab8169855e4fcb6017e5aad",
+      "why": "a percent sign and nothing after it"
+    },
+    {
+      "name": "line-end-inside",
+      "text": "seamless-pair:1?url=https%3A%2F%2Fseamless.example%3A8081%0A&leaf=19a4ecb19fa90784d39f6b34fa47a63cab373b3ccab8169855e4fcb6017e5aad",
+      "why": "an address holds no line end"
+    },
+    {
+      "name": "plus-for-a-space",
+      "text": "seamless-pair:1?url=https%3A%2F%2Fseamless.example%3A8081+&leaf=19a4ecb19fa90784d39f6b34fa47a63cab373b3ccab8169855e4fcb6017e5aad",
+      "why": "an address holds no space"
+    },
+    {
+      "name": "space-inside",
+      "text": "seamless-pair:1?url=https%3A%2F%2Fseamless.example%3A8081 &leaf=19a4ecb19fa90784d39f6b34fa47a63cab373b3ccab8169855e4fcb6017e5aad",
+      "why": "space is dropped around a text, never inside it"
+    },
+    {
+      "name": "words-after-it",
+      "text": "seamless-pair:1?url=https%3A%2F%2Fseamless.example%3A8081&leaf=19a4ecb19fa90784d39f6b34fa47a63cab373b3ccab8169855e4fcb6017e5aad extra",
+      "why": "something after the text"
+    },
+    {
+      "name": "text-before-it",
+      "text": "xseamless-pair:1?url=https%3A%2F%2Fseamless.example%3A8081&leaf=19a4ecb19fa90784d39f6b34fa47a63cab373b3ccab8169855e4fcb6017e5aad",
+      "why": "something before the text"
+    }
+  ]
+}

@@ -216,12 +216,12 @@ private fun LazyListScope.planRows(desk: Desk, answer: Plans, shipped: Boolean, 
             group = row.state
             if (!shipped) heading("plans ${row.key}", planGroup(group))
         }
-        item(key = "plan ${row.key}") { PlanCard(row, now) { desk.go(Place.Plan(row.project, row.plan)) } }
+        item(key = "plan ${row.key}") { PlanCard(desk, row, now) { desk.go(Place.Plan(row.project, row.plan)) } }
     }
 }
 
 @Composable
-private fun PlanCard(row: PlanRow, now: Long, onOpen: () -> Unit) {
+private fun PlanCard(desk: Desk, row: PlanRow, now: Long, onOpen: () -> Unit) {
     val palette = LocalPalette.current
     Card("plan ${row.plan}", "Open the plan", onOpen) {
         Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
@@ -247,6 +247,7 @@ private fun PlanCard(row: PlanRow, now: Long, onOpen: () -> Unit) {
         )
         Say(facts.filter { it.isNotEmpty() }.joinToString(", "), style = Type.small)
         CopyId("plan:" + row.plan, "the plan's tag", whole = true)
+        ToItem(desk, row.item)
     }
 }
 
@@ -264,12 +265,12 @@ private fun LazyListScope.taskRows(desk: Desk, answer: Tasks, now: Long) {
             group = row.group
             heading("tasks ${row.id}", taskGroup(group))
         }
-        item(key = "task ${row.id}") { TaskCard(row, now, desk.reads.scope == null) { desk.go(Place.Task(row.id)) } }
+        item(key = "task ${row.id}") { TaskCard(desk, row, now, desk.reads.scope == null) { desk.go(Place.Task(row.id)) } }
     }
 }
 
 @Composable
-private fun TaskCard(row: TaskRow, now: Long, named: Boolean, onOpen: () -> Unit) {
+private fun TaskCard(desk: Desk, row: TaskRow, now: Long, named: Boolean, onOpen: () -> Unit) {
     val onOwner = row.group == "needs" || row.group == "proposed"
     Card("task ${row.id}", "Open the task", onOpen) {
         Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
@@ -279,15 +280,16 @@ private fun TaskCard(row: TaskRow, now: Long, named: Boolean, onOpen: () -> Unit
         Foreign(row.title, style = Type.strong, fold = TITLE)
         val gate = row.gate?.takeIf { it.open }
         if (gate != null) Say("Waits on ${whom(gate.who)}: ${brief(gate.decision.ifEmpty { gate.what })}", style = Type.small)
-        if (row.blockedBy.isNotEmpty()) Say("Needs " + row.blockedBy.joinToString(", ") { brief(it.title, 80) }, style = Type.small)
+        if (row.blockedBy.isNotEmpty()) Say("Needs " + row.blockedBy.joinToString(", ") { needed(it, row.project) }, style = Type.small)
         if (row.lockedBlockers.isNotEmpty()) Say("Held by " + lockedIn(row.lockedBlockers), style = Type.small)
         val facts = listOf(
             if (named) iso(scopeName(row.project)) else "",
             if (row.plan.isEmpty()) "" else "plan " + iso(row.plan),
-            heldBy(row.holder, row.lease, now),
+            heldBy(row.holder, row.claimLive, row.lease, now),
         ).filter { it.isNotEmpty() }
         if (facts.isNotEmpty()) Say(facts.joinToString(", "), style = Type.small)
         CopyId(row.id, "the task's id")
+        ToItem(desk, row.item)
     }
 }
 

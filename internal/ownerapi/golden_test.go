@@ -69,7 +69,7 @@ func (f *apiFake) reset(t testing.TB) {
 	n := newAPIFake(t)
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.locked, f.open, f.items, f.extras, f.entry = n.locked, n.open, n.items, n.extras, n.entry
+	f.locked, f.open, f.items, f.extras, f.entry, f.first, f.firstErr = n.locked, n.open, n.items, n.extras, n.entry, n.first, n.firstErr
 	f.calls, f.naked, f.writes, f.failReach, f.failDecide, f.failRead, f.slow = 0, 0, 0, nil, nil, nil, 0
 }
 

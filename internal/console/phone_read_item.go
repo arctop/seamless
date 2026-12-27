@@ -10,6 +10,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strconv"
 
 	"github.com/arctop/seamless/internal/approval"
 	"github.com/arctop/seamless/internal/needs"
@@ -98,7 +99,7 @@ func (s *Service) PhoneItemExtra(ctx context.Context, it needs.Item, after strin
 		}
 		out.More = end < len(all)
 	case needs.Mishaps:
-		out.Reports = s.phoneReports(ctx)
+		out.Reports, out.ReportsMore = s.phoneReports(ctx, it)
 	case needs.Access:
 		out.Choices = &ownerapi.Choices{Durations: slices.Clone(approval.Durations), Cap: s.maxLease()}
 	case needs.Conversation:
@@ -121,25 +122,35 @@ func (s *Service) PhoneItemExtra(ctx context.Context, it needs.Item, after strin
 }
 
 // phoneReports is the mishap reports not yet reviewed, newest first, through
-// the request's handle: what the Mishaps screen lists above its stamp.
-func (s *Service) phoneReports(ctx context.Context) []ownerapi.Report {
+// the request's handle: what the Mishaps screen lists above its stamp. It
+// holds phoneReportsMax, and more is how many older ones it left out: the
+// item's own count, which was read through the same handle, less the ones
+// here. A report this phone may not read is in neither.
+func (s *Service) phoneReports(ctx context.Context, it needs.Item) (out []ownerapi.Report, more int) {
+	count, _ := it.Fact("count")
+	waiting, err := strconv.Atoi(count.Value)
+	if err != nil {
+		waiting = 0 // no count to go by: a list that is cut still says one more
+	}
 	db := s.db(ctx)
 	since, reviewed, err := store.MishapsReviewedAt(ctx, db)
 	if err != nil {
 		s.logger.Warn("console: a phone's item: mishaps reviewed stamp", "error", err)
-		return nil
+		return nil, waiting
 	}
-	f := store.MishapFilter{Limit: phoneReportsMax}
+	// One past the bound, so that a list that ends there is told from one
+	// that was cut.
+	f := store.MishapFilter{Limit: phoneReportsMax + 1}
 	if reviewed {
 		f.Since = since
 	}
 	rows, err := store.ListMishaps(ctx, db, f)
 	if err != nil {
 		s.logger.Warn("console: a phone's item: mishaps", "error", err)
-		return nil
+		return nil, waiting
 	}
 	namer := s.sessionNamer(ctx)
-	out := []ownerapi.Report{}
+	out = []ownerapi.Report{}
 	for _, m := range rows {
 		if reviewed && !m.At.After(since) {
 			continue
@@ -150,5 +161,9 @@ func (s *Service) phoneReports(ctx context.Context) []ownerapi.Report {
 		}
 		out = append(out, r)
 	}
-	return out
+	if len(out) > phoneReportsMax {
+		out = out[:phoneReportsMax]
+		more = max(waiting-len(out), 1)
+	}
+	return out, more
 }

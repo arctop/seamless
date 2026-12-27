@@ -145,18 +145,19 @@ type Choices struct {
 
 // Item answers GET item.
 type Item struct {
-	ID       string   `json:"id" doc:"The item's id."`
-	Blocks   bool     `json:"blocks" doc:"Whether it blocks."`
-	Sealed   Bytes    `json:"sealed,omitempty" doc:"The item's sealed bytes, as in the list: the same item with the same hash."`
-	Unsealed bool     `json:"unsealed,omitempty" doc:"True in place of sealed for an item that has no canonical form."`
-	Facts    Bytes    `json:"facts,omitempty" doc:"An access request: the daemon's canonical facts (RFC 8785). Draw the request from these bytes and bind their hash."`
-	Entries  []Entry  `json:"entries,omitempty" doc:"The proposals review: one page of its entries, newest first. Page them with limit and after."`
-	Next     Cursor   `json:"next,omitempty" doc:"The cursor of the next page of entries."`
-	Detail   []Detail `json:"detail" doc:"What the one-item read adds. No part of the item's hash: each line says how it is held (check) or that it is unsigned."`
-	Reports  []Report `json:"reports,omitempty" doc:"The mishaps review: the reports not yet reviewed, newest first, at most 100. Unsigned."`
-	Choices  *Choices `json:"choices,omitempty" doc:"What the server offers for the parameters the owner chooses. Unsigned."`
-	Page     string   `json:"page,omitempty" doc:"The item's page on the console, as a path under the origin this phone paired with: where a decision a phone does not make (a warrant's signature) is made, in the browser."`
-	Unlocked []string `json:"unlocked" doc:"The locked projects this phone has open now."`
+	ID          string   `json:"id" doc:"The item's id."`
+	Blocks      bool     `json:"blocks" doc:"Whether it blocks."`
+	Sealed      Bytes    `json:"sealed,omitempty" doc:"The item's sealed bytes, as in the list: the same item with the same hash."`
+	Unsealed    bool     `json:"unsealed,omitempty" doc:"True in place of sealed for an item that has no canonical form."`
+	Facts       Bytes    `json:"facts,omitempty" doc:"An access request: the daemon's canonical facts (RFC 8785). Draw the request from these bytes and bind their hash."`
+	Entries     []Entry  `json:"entries,omitempty" doc:"The proposals review: one page of its entries, newest first. Page them with limit and after."`
+	Next        Cursor   `json:"next,omitempty" doc:"The cursor of the next page of entries."`
+	Detail      []Detail `json:"detail" doc:"What the one-item read adds. No part of the item's hash: each line says how it is held (check) or that it is unsigned."`
+	Reports     []Report `json:"reports,omitempty" doc:"The mishaps review: the reports not yet reviewed, newest first, at most 100. Unsigned."`
+	ReportsMore int      `json:"reports_more,omitempty" doc:"How many older reports wait to be reviewed too: reports holds the newest 100. Say so before mark-reviewed is signed: it marks them all. The item's page on the console shows them."`
+	Choices     *Choices `json:"choices,omitempty" doc:"What the server offers for the parameters the owner chooses. Unsigned."`
+	Page        string   `json:"page,omitempty" doc:"The item's page on the console, as a path under the origin this phone paired with: where a decision a phone does not make (a warrant's signature) is made, in the browser."`
+	Unlocked    []string `json:"unlocked" doc:"The locked projects this phone has open now."`
 }
 
 // Ticket answers POST decide/begin.
@@ -226,15 +227,16 @@ type Gate struct {
 
 // Wait is one open gate a step waits on.
 type Wait struct {
-	Who  string `json:"who" doc:"Who must act."`
-	What string `json:"what" doc:"What must happen."`
+	Who      string `json:"who" doc:"Who must act."`
+	What     string `json:"what" doc:"What must happen."`
+	Decision string `json:"decision,omitempty" doc:"The question the gate asks, when it asks one."`
 }
 
 // TaskRef names a task beside another.
 type TaskRef struct {
 	ID      string `json:"id" doc:"The task's id."`
 	Title   string `json:"title" doc:"Its title."`
-	Project string `json:"project,omitempty" doc:"Its project, when the line is about a task outside the plan."`
+	Project string `json:"project,omitempty" doc:"Its project, global for the global scope. In a plan's answer it is there for every blocker and every task outside the plan. A task's own answer and the tasks list say it only when it is not the project of the task the line stands with."`
 	Plan    string `json:"plan,omitempty" doc:"Its plan, when the line is about a task outside the plan."`
 	Status  string `json:"status" doc:"Its stored status: open, in_progress, done, dropped."`
 	Word    *Word  `json:"word,omitempty" doc:"Its state in the owner's words, where the read worded it."`
@@ -277,6 +279,7 @@ type PlanRow struct {
 	CanApprove  bool   `json:"can_approve,omitempty" doc:"A captured plan that waits for the owner's approval. The decision is the item plan-approval of the needs list."`
 	Note        string `json:"note,omitempty" doc:"The narrative note's id."`
 	Updated     Time   `json:"updated" doc:"The composition's last activity: its notes' and its steps'."`
+	Item        string `json:"item,omitempty" doc:"The id of the plan's own item in the needs list, when its approval waits there. What waits on its steps is in the steps."`
 }
 
 // ProjectCount is one entry of a board's project menu.
@@ -304,14 +307,16 @@ type Step struct {
 	Word           Word      `json:"word" doc:"Its state in the owner's words."`
 	Claimable      bool      `json:"claimable,omitempty" doc:"An agent could claim it now."`
 	Holder         *Session  `json:"holder,omitempty" doc:"The session that holds its claim."`
+	ClaimLive      *bool     `json:"claim_live,omitempty" doc:"Whether that claim is live. There whenever holder is."`
 	LeaseExpiresAt Time      `json:"lease_expires_at,omitempty" doc:"When the holder's lease ends, or ended."`
-	Waits          []Wait    `json:"waits,omitempty" doc:"The open gates it waits on: who and what."`
+	Waits          []Wait    `json:"waits,omitempty" doc:"The open gates it waits on: who, what and the question."`
 	BlockedBy      []TaskRef `json:"blocked_by,omitempty" doc:"Its unfinished blockers, nearest first (the first two; blocked_by_more counts the rest)."`
 	BlockedByMore  int       `json:"blocked_by_more,omitempty" doc:"How many more blockers it has."`
 	Unblocks       int       `json:"unblocks,omitempty" doc:"How many unfinished tasks wait on it through the whole chain."`
 	LockedBlockers []string  `json:"locked_blockers,omitempty" doc:"The locked projects, once per blocker, that hold blockers this phone cannot read."`
 	Created        Time      `json:"created" doc:"When it was created."`
 	Closed         Time      `json:"closed,omitempty" doc:"When it closed."`
+	Item           string    `json:"item,omitempty" doc:"The id of its item in the needs list, when one waits on the owner there: what GET item answers. A task has one at most."`
 }
 
 // Column is one column of a plan's steps.
@@ -407,6 +412,7 @@ type TaskRow struct {
 	Created        Time      `json:"created" doc:"When it was created."`
 	Updated        Time      `json:"updated" doc:"When it last changed."`
 	Closed         Time      `json:"closed,omitempty" doc:"When it closed."`
+	Item           string    `json:"item,omitempty" doc:"The id of its item in the needs list, when one waits on the owner there: what GET item answers. A task has one at most."`
 }
 
 // Tasks answers GET tasks.
@@ -456,6 +462,7 @@ type Task struct {
 	Created        Time           `json:"created" doc:"When it was created."`
 	Updated        Time           `json:"updated" doc:"When it last changed."`
 	Closed         Time           `json:"closed,omitempty" doc:"When it closed."`
+	Item           string         `json:"item,omitempty" doc:"The id of its item in the needs list, when one waits on the owner there: what GET item answers. A task has one at most."`
 	Unlocked       []string       `json:"unlocked" doc:"The locked projects this phone has open now."`
 }
 
@@ -490,15 +497,18 @@ type DiaryMove struct {
 
 // DiarySession is one session's part of a day.
 type DiarySession struct {
-	Session DiaryRef `json:"session" doc:"The session."`
-	Harness string   `json:"harness,omitempty" doc:"Its client (claude-code, codex)."`
-	Model   string   `json:"model,omitempty" doc:"Its model, as the provider names it."`
-	Account string   `json:"account,omitempty" doc:"The restricted account that started it."`
-	About   string   `json:"about,omitempty" doc:"What it was about."`
-	Flag    string   `json:"flag,omitempty" doc:"The owner's verdict: good, bad, notable."`
-	Use     DiaryUse `json:"use" doc:"Its usage on the day."`
-	Started bool     `json:"started,omitempty" doc:"It began on the day."`
-	Ended   bool     `json:"ended,omitempty" doc:"It ended on the day."`
+	Session       DiaryRef `json:"session" doc:"The session."`
+	Harness       string   `json:"harness,omitempty" doc:"Its client (claude-code, codex)."`
+	Model         string   `json:"model,omitempty" doc:"Its model, as the provider names it."`
+	Account       string   `json:"account,omitempty" doc:"The restricted account that started it."`
+	About         string   `json:"about,omitempty" doc:"What it was about."`
+	Flag          string   `json:"flag,omitempty" doc:"The owner's verdict: good, bad, notable."`
+	Use           DiaryUse `json:"use" doc:"Its usage on the day."`
+	Unreported    bool     `json:"unreported,omitempty" doc:"It has no token record at all: say so, its tokens are not known to be none."`
+	BusyFromAgent bool     `json:"busy_from_agent,omitempty" doc:"No busy time was recorded for it: its busy time is its agent time."`
+	Shared        bool     `json:"shared,omitempty" doc:"It is in more than one thread, and counts in full in each."`
+	Started       bool     `json:"started,omitempty" doc:"It began on the day."`
+	Ended         bool     `json:"ended,omitempty" doc:"It ended on the day."`
 }
 
 // DiaryCount is a plan's closed steps of all.
@@ -509,22 +519,24 @@ type DiaryCount struct {
 
 // DiaryThread is the unit a day is written in: what was worked on.
 type DiaryThread struct {
-	Key      string         `json:"key" doc:"Stable across reads: plan:<project>:<slug>, project:<project> or cwd:<directory>."`
-	Kind     string         `json:"kind" doc:"plan or project."`
-	Label    string         `json:"label" doc:"The plan's slug, the project's slug, the directory's name, or global."`
-	Project  string         `json:"project" doc:"The thread's project."`
-	Plan     string         `json:"plan,omitempty" doc:"A plan thread's plan."`
-	Shipped  bool           `json:"shipped,omitempty" doc:"The plan's last open step closed as done on the day."`
-	Start    *DiaryCount    `json:"start,omitempty" doc:"A plan thread: its steps at the day's start."`
-	End      *DiaryCount    `json:"end,omitempty" doc:"A plan thread: its steps at the day's end."`
-	Moved    []DiaryMove    `json:"moved" doc:"The tasks that changed on the day, in the order they last changed."`
-	Sessions []DiarySession `json:"sessions" doc:"The thread's sessions."`
-	Use      DiaryUse       `json:"use" doc:"Its sessions' usage on the day. A session in two threads counts in both: threads never add up to the day."`
-	Kept     []DiaryRef     `json:"kept" doc:"What its sessions wrote."`
-	Commits  []DiaryRef     `json:"commits" doc:"The commits its tasks and sessions recorded."`
-	Reasons  []string       `json:"reasons" doc:"The facts that scored the thread, by name: plan_shipped, tasks_closed, tasks_started, items_kept, commits, findings, agent_minutes, output_tokens, flagged. Names may be added."`
-	Pinned   bool           `json:"pinned,omitempty" doc:"A flagged session pins it into the spotlight."`
-	More     map[string]int `json:"more,omitempty" doc:"How many entries each of its lists left out, by the list's name: a list holds 50."`
+	Key        string         `json:"key" doc:"Stable across reads: plan:<project>:<slug>, project:<project> or cwd:<directory>."`
+	Kind       string         `json:"kind" doc:"plan or project."`
+	Label      string         `json:"label" doc:"The plan's slug, the project's slug, the directory's name, or global."`
+	Project    string         `json:"project" doc:"The thread's project."`
+	Plan       string         `json:"plan,omitempty" doc:"A plan thread's plan."`
+	Shipped    bool           `json:"shipped,omitempty" doc:"The plan's last open step closed as done on the day."`
+	Start      *DiaryCount    `json:"start,omitempty" doc:"A plan thread: its steps at the day's start."`
+	End        *DiaryCount    `json:"end,omitempty" doc:"A plan thread: its steps at the day's end."`
+	Moved      []DiaryMove    `json:"moved" doc:"The tasks that changed on the day, in the order they last changed."`
+	Sessions   []DiarySession `json:"sessions" doc:"The thread's sessions."`
+	Use        DiaryUse       `json:"use" doc:"Its sessions' usage on the day. A session in two threads counts in both: threads never add up to the day."`
+	Shared     int            `json:"shared,omitempty" doc:"How many of its sessions are in another thread too."`
+	Unreported int            `json:"unreported,omitempty" doc:"How many of its sessions have no token record: its tokens leave them out."`
+	Kept       []DiaryRef     `json:"kept" doc:"What its sessions wrote."`
+	Commits    []DiaryRef     `json:"commits" doc:"The commits its tasks and sessions recorded."`
+	Reasons    []string       `json:"reasons" doc:"The facts that scored the thread, by name: plan_shipped, tasks_closed, tasks_started, items_kept, commits, findings, agent_minutes, output_tokens, flagged. Names may be added."`
+	Pinned     bool           `json:"pinned,omitempty" doc:"A flagged session pins it into the spotlight."`
+	More       map[string]int `json:"more,omitempty" doc:"How many entries each of its lists left out, by the list's name: a list holds 50."`
 }
 
 // DiaryAgent is one agent's share of a day.
@@ -566,29 +578,40 @@ type DiaryMoment struct {
 	Session *DiaryRef `json:"session,omitempty" doc:"The session it came from."`
 }
 
+// ClockChange is the server's clock moving on a day.
+type ClockChange struct {
+	At        Time `json:"at" doc:"The instant it moves."`
+	UTCOffset int  `json:"utc_offset" doc:"How far it is ahead of UTC from then on, in seconds."`
+}
+
 // Diary answers GET diary.
 type Diary struct {
-	Day       Day            `json:"day" doc:"The local day."`
-	Start     Time           `json:"start" doc:"Its first instant."`
-	End       Time           `json:"end" doc:"The next midnight."`
-	Hours     int            `json:"hours" doc:"How many hours it has: 23, 24 or 25."`
-	Today     bool           `json:"today" doc:"The day is still under way: every number is so far."`
-	Earlier   Day            `json:"earlier" doc:"The day before."`
-	Later     Day            `json:"later,omitempty" doc:"The day after, absent for today."`
-	Headline  string         `json:"headline" doc:"The day's headline, computed."`
-	Character string         `json:"character" doc:"The day's character: one word."`
-	Rule      string         `json:"character_rule,omitempty" doc:"The rule that word met."`
-	Use       DiaryUse       `json:"use" doc:"The day's usage, each session counted once."`
-	Facts     map[string]int `json:"facts" doc:"The day's counts: sessions, short_sessions, projects, tasks_closed, tasks_created, plans_shipped, plans_drafted, kept, unreported, output_tokens. Names may be added."`
-	Spotlight []DiaryThread  `json:"spotlight" doc:"The day's meaningful work, most significant first."`
-	Also      []DiaryThread  `json:"also" doc:"Every other thread."`
-	Short     DiaryUse       `json:"short" doc:"The short sessions, folded into one line."`
-	Kept      []DiaryKept    `json:"kept" doc:"The memories, notes and trials written on the day."`
-	Moments   []DiaryMoment  `json:"moments" doc:"The day's moments."`
-	Agents    []DiaryAgent   `json:"agents" doc:"The day by agent, most busy first."`
-	Projects  []DiaryProject `json:"projects" doc:"The day by project, most busy first."`
-	ByHour    []DiaryHour    `json:"by_hour" doc:"The day by local hour."`
-	More      map[string]int `json:"more,omitempty" doc:"How many entries each of the day's lists left out, by the list's name: a list holds 100. The Diary's page on the console shows them."`
-	Locked    []string       `json:"locked" doc:"The locked projects this phone has not opened: their work is absent from the day."`
-	Unlocked  []string       `json:"unlocked" doc:"The locked projects this phone has open now."`
+	Day           Day            `json:"day" doc:"The local day."`
+	Start         Time           `json:"start" doc:"Its first instant."`
+	End           Time           `json:"end" doc:"The next midnight."`
+	Hours         int            `json:"hours" doc:"How many hours it has: 23, 24 or 25."`
+	UTCOffset     int            `json:"utc_offset" doc:"How far the server's clock is ahead of UTC when the day starts, in seconds (negative behind it). Tell the day's times by it, and by clock_change from that instant on."`
+	ClockChange   *ClockChange   `json:"clock_change,omitempty" doc:"The day the server's clock changes: when, and to what. Absent on every other day."`
+	Today         bool           `json:"today" doc:"The day is still under way: every number is so far."`
+	Earlier       Day            `json:"earlier" doc:"The day before."`
+	Later         Day            `json:"later,omitempty" doc:"The day after, absent for today."`
+	First         Day            `json:"first,omitempty" doc:"The first day anything is recorded of, as this phone reads it: no day before it has anything. Absent when nothing is recorded, or when the server could not tell."`
+	Headline      string         `json:"headline" doc:"The day's headline, computed."`
+	Character     string         `json:"character" doc:"The day's character: one word."`
+	Rule          string         `json:"character_rule,omitempty" doc:"The rule that word met."`
+	Use           DiaryUse       `json:"use" doc:"The day's usage, each session counted once."`
+	Facts         map[string]int `json:"facts" doc:"The day's counts: sessions, short_sessions, projects, tasks_closed, tasks_created, plans_shipped, plans_drafted, kept, unreported, output_tokens. Names may be added."`
+	Spotlight     []DiaryThread  `json:"spotlight" doc:"The day's meaningful work, most significant first."`
+	Also          []DiaryThread  `json:"also" doc:"Every other thread."`
+	Short         DiaryUse       `json:"short" doc:"The short sessions, folded into one line."`
+	ShortSessions []DiarySession `json:"short_sessions" doc:"Those sessions, most busy first. They are in no thread."`
+	TasksClosed   []DiaryMove    `json:"tasks_closed" doc:"Every task closed as done on the day, in the order they last changed: the ones facts counts. Each is among its thread's moved tasks too."`
+	Kept          []DiaryKept    `json:"kept" doc:"The memories, notes and trials written on the day."`
+	Moments       []DiaryMoment  `json:"moments" doc:"The day's moments."`
+	Agents        []DiaryAgent   `json:"agents" doc:"The day by agent, most busy first."`
+	Projects      []DiaryProject `json:"projects" doc:"The day by project, most busy first."`
+	ByHour        []DiaryHour    `json:"by_hour" doc:"The day by local hour."`
+	More          map[string]int `json:"more,omitempty" doc:"How many entries each of the day's lists left out, by the list's name: a list holds 100. The Diary's page on the console shows them."`
+	Locked        []string       `json:"locked" doc:"The locked projects this phone has not opened: their work is absent from the day."`
+	Unlocked      []string       `json:"unlocked" doc:"The locked projects this phone has open now."`
 }

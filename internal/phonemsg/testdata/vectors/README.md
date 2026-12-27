@@ -35,6 +35,7 @@ Rebuild them, once a change is meant (phones in use hold the old form):
 | `decisions.json` | what a phone does with each decision, and the members its message has | compiles the table in, and tests its copy against this one |
 | `messages.json` | all four messages, a decision for every row a phone signs | encodes `members` to `body` and `message`, verifies the signatures |
 | `refuse.json` | bytes with one fault each | refuses each whole, showing none of it |
+| `pairing.json` | the text a phone scans or is given to find its server, and lines that are none | reads each of `reads` to its `origin` and `leaf`, and refuses each of `refuse` whole |
 
 **The keys are test keys.** Both private keys are printed in public documents (RFC 6979 A.2.5, RFC 7515 A.3) and protect nothing.
 Never use one outside a test. The signatures use RFC 6979's nonces so that the files rebuild. A phone's keystore draws its own: a
@@ -66,6 +67,21 @@ bits of that hash, 16 symbols of Crockford's base32. Only a device whose `device
 
 The batch hash is over `{"tasks":[{"hash","id"},...],"v":1}`, the one place a phone writes a number. `hash` is the item's `content_hash`,
 `id` its `thing`.
+
+## The pairing text
+
+`seamless-pair:1?url=<the server's https origin, percent-encoded>&leaf=<its certificate's leaf>` is what the server shows, as a code to
+scan and as a line. The lines under `reads` are the server's own. Nothing in the text is secret, and nothing in it is trusted: it says
+where to connect and which certificate to insist on.
+
+- Space, tabs and line ends around the text are dropped, for one that was pasted. Nothing else is forgiven.
+- The two members stand in this order, each once, and there is no third.
+- The origin is `https://`, a host in lower case (a name, an IPv4 address, or an IPv6 address in brackets), and where it is not left out a
+  port. No user, no path, no query, no slash at the end.
+- One meaning has one spelling. Percent-encoding leaves letters, digits and `-_.~` as they are and writes every other byte as `%` and two
+  hex digits in upper case. Build the text again from what was read: it is the line, or the line is refused.
+
+`why` says a line's one fault, for a person. It is not a word to match on.
 
 ## The forms of the facts
 

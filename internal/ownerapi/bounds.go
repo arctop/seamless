@@ -95,6 +95,10 @@ func boundDay(d *Diary) {
 	}
 	d.Spotlight, d.Also = threads("spotlight", d.Spotlight), threads("also", d.Also)
 	var n int
+	d.ShortSessions, n = capped(list(d.ShortSessions), dayMax)
+	left(&d.More, "short_sessions", n)
+	d.TasksClosed, n = capped(list(d.TasksClosed), dayMax)
+	left(&d.More, "tasks_closed", n)
 	d.Kept, n = capped(d.Kept, dayMax)
 	left(&d.More, "kept", n)
 	d.Moments, n = capped(d.Moments, dayMax)

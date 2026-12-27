@@ -4,9 +4,11 @@ import android.content.ClipboardManager
 import androidx.activity.compose.setContent
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -54,11 +56,7 @@ class DiaryScreenTest {
     private val desk = Desk.paired(server, TestApprover(), clock = { Instant.parse("2026-12-26T12:01:30Z").toEpochMilli() })
     private var today = "2026-12-26"
 
-    private fun answer(day: LocalDate): Json {
-        val golden = Golden.read("diary").with("day", value = Json.Text(day.toString())).with("earlier", value = Json.Text(day.minusDays(1).toString()))
-        return if (day.toString() == today) golden.with("today", value = Json.Bool(true)).with("later", value = null) else
-            golden.with("later", value = Json.Text(day.plusDays(1).toString()))
-    }
+    private fun answer(day: LocalDate): Json = Golden.day(day, LocalDate.parse(today))
 
     private fun draw() {
         server.say("diary") { Reply(200, Golden.write(answer(LocalDate.parse(it["day"] ?: today))).toByteArray()) }
@@ -81,7 +79,7 @@ class DiaryScreenTest {
         rule.onNodeWithText("today, so far").assertIsDisplayed()
         rule.onNodeWithTag("headline").assertTextContains("One step of ship-the-thing closed.")
         see("figures")
-        rule.onNodeWithTag("facts").assertTextContains("1 task closed, 1 item kept, 1 project.")
+        rule.onNodeWithTag("facts").assertTextContains("1 task closed, 1 item kept, 1 project, 1 session without a token record.")
         see("moved 01JPH0NE0000000000000000T2")
         see("moments")
         rule.onNodeWithText("ran the wrong target once").assertIsDisplayed()
@@ -160,6 +158,83 @@ class DiaryScreenTest {
     }
 
     @Test
+    fun goingBackEndsAtTheFirstDayWithARecord() {
+        server.say("diary") { Reply(200, Golden.write(answer(LocalDate.parse(it["day"] ?: today)).with("first", value = Json.Text("2026-12-25"))).toByteArray()) }
+        show()
+        rule.onNodeWithTag("first-day").assertDoesNotExist()
+        rule.onNodeWithTag("earlier").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("date").assertTextContains("25 December 2026")
+        rule.onNodeWithTag("first-day").assertIsDisplayed()
+        rule.onNodeWithTag("earlier").assertIsNotEnabled()
+        rule.onNodeWithTag("diary").performTouchInput { swipeRight() }
+        rule.waitForIdle()
+        rule.onNodeWithTag("date").assertTextContains("25 December 2026")
+        assertEquals(listOf("diary", "diary?day=2026-12-25"), server.asked)
+        // Nor does it go on from a day that could not be read, once a day before said where it ends.
+        rule.onNodeWithTag("later").performClick()
+        rule.waitForIdle()
+        server.base.offline = true
+        rule.runOnUiThread { desk.reads.day = "2026-12-25" }
+        rule.waitForIdle()
+        rule.onNodeWithTag("earlier").assertIsNotEnabled()
+    }
+
+    @Test
+    fun theShortSessionsAndTheClosedTasksAreListed() {
+        val more = Golden.of("""{"short_sessions":4,"tasks_closed":7}""")
+        server.say("diary", answer(LocalDate.parse("2026-12-24")).with("more", value = more))
+        show()
+        see("short")
+        rule.onNodeWithText("In all 1m busy, 1m of agent time, 0 model tokens.").assertIsDisplayed()
+        rule.onNodeWithText("Asked what the runbook says").assertIsDisplayed()
+        rule.onNodeWithText("\u2066codex\u2069, 1m of agent time, busy time not recorded, no token record").assertIsDisplayed()
+        rule.onNodeWithText("4 more on the console.").assertIsDisplayed()
+        see("closed")
+        rule.onNodeWithText("7 more on the console.").assertIsDisplayed()
+        see("closed 01JPH0NE0000000000000000T2")
+        rule.onNodeWithTag("closed 01JPH0NE0000000000000000T2").performClick()
+        assertEquals(Place.Task("01JPH0NE0000000000000000T2"), desk.places.single())
+    }
+
+    @Test
+    fun aSessionInMoreThanOneThingAndOneWithoutARecordAreMarked() {
+        val marked = answer(LocalDate.parse("2026-12-24")).with("spotlight", 0, "shared", value = Json.Num("1")).with("spotlight", 0, "unreported", value = Json.Num("2"))
+            .with("spotlight", 0, "sessions", 0, "shared", value = Json.Bool(true))
+        server.say("diary", marked)
+        show()
+        see("thread plan:example-ops:ship-the-thing")
+        rule.onNodeWithText("In all 30m busy, 42m of agent time, 2k model tokens (without 2 sessions that left no token record).", useUnmergedTree = true).assertExists()
+        rule.onNodeWithText("1 session is in other work too, and counted in full in each.", useUnmergedTree = true).assertExists()
+        assertEquals(1, rule.onAllNodes(hasText("2k model tokens, in other work too", substring = true), useUnmergedTree = true).fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun theTimesAreTheServersAndADayOfTheReleaseBeforeHasThePhones() {
+        // An hour that no other clock has, so that the phone's is another one.
+        server.say("diary", answer(LocalDate.parse("2026-12-24")).with("utc_offset", value = Json.Num("20700")))
+        show()
+        see("figures")
+        rule.onNodeWithText("Times are the server's.").assertIsDisplayed()
+        see("moments")
+        rule.onNodeWithText("MISHAP, 19:45").assertIsDisplayed()
+        var before = answer(LocalDate.parse("2026-12-24"))
+        for (name in listOf("utc_offset", "first", "short_sessions", "tasks_closed")) before = before.with(name, value = null)
+        server.say("diary", before)
+        see("refresh")
+        rule.onNodeWithTag("refresh").performClick()
+        rule.waitForIdle()
+        see("figures")
+        rule.onNodeWithText("Times are by this phone's clock.").assertIsDisplayed()
+        // The one line it always had.
+        see("short")
+        rule.onNodeWithText("In all 1m busy, 1m of agent time, 0 model tokens.").assertIsDisplayed()
+        rule.onNodeWithTag("closed").assertDoesNotExist()
+        see("earlier")
+        rule.onNodeWithTag("earlier").assertIsEnabled()
+    }
+
+    @Test
     fun aDiaryThatIsOffSaysSoInOneSentence() {
         server.refuse("diary", 404, "feature_off")
         show()
@@ -175,8 +250,8 @@ class DiaryScreenTest {
         val zero = Golden.of("""{"busy_seconds":0,"agent_minutes":0,"tokens":0}""")
         server.say(
             "diary",
-            listOf("spotlight", "also", "kept", "moments", "agents", "projects").fold(answer(LocalDate.parse(today))) { day, name -> day.with(name, value = none) }
-                .with("use", value = zero).with("locked", value = texts()),
+            listOf("spotlight", "also", "short_sessions", "tasks_closed", "kept", "moments", "agents", "projects").fold(answer(LocalDate.parse(today))) { day, name -> day.with(name, value = none) }
+                .with("use", value = zero).with("short", value = zero).with("locked", value = texts()),
         )
         show()
         rule.onNodeWithText("A quiet day.").assertIsDisplayed()

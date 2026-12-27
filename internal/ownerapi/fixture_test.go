@@ -102,6 +102,9 @@ type apiFake struct {
 	failRead             error
 	slow                 time.Duration
 	entry                diary.Entry
+	// first is the Diary's first recorded day, firstErr why it cannot be read.
+	first    string
+	firstErr error
 }
 
 func (f *apiFake) called() {
@@ -421,10 +424,10 @@ func (f *apiFake) PhonePlan(ctx context.Context, project, plan string) (Plan, er
 		return Plan{Plan: r, Pace: "1 step closed in 2 days", Body: "# " + r.Title + "\n\nWhy, and in what order.\n",
 			Columns: []Column{
 				{Key: "now", Steps: []Step{{ID: apiGate, Title: "Decide the cutover day", Kind: "gate", Status: "open",
-					Word: word("waiting", "waiting on the owner"), Waits: []Wait{{Who: "owner", What: "the cutover day"}}, Unblocks: 1,
-					Created: Stamp(apiNow.Add(-48 * time.Hour))}}},
+					Word: word("waiting", "waiting on the owner"), Waits: []Wait{{Who: "owner", What: "the cutover day", Decision: "Friday or Monday?"}},
+					Unblocks: 1, Created: Stamp(apiNow.Add(-48 * time.Hour)), Item: needs.ItemID(needs.Gates, apiGate)}}},
 				{Key: "next", Steps: []Step{{ID: apiTask, Title: "Cut over", Kind: "step", Status: "open", Word: word("waiting", "waiting on the owner"),
-					BlockedBy: []TaskRef{{ID: apiGate, Title: "Decide the cutover day", Status: "open", Gate: true}},
+					BlockedBy: []TaskRef{{ID: apiGate, Title: "Decide the cutover day", Project: apiOps, Status: "open", Gate: true}},
 					Created:   Stamp(apiNow.Add(-47 * time.Hour))}}},
 				{Key: "then", Steps: []Step{}},
 				{Key: "done", Steps: []Step{{ID: apiProposed, Title: "Write the runbook", Kind: "step", Status: "done", Word: word("done", "done"),
@@ -450,6 +453,7 @@ func apiTaskRows() []TaskRow {
 	gate := row(apiGate, apiOps, "needs", "Decide the cutover day", "waiting")
 	gate.Kind, gate.Plan = "gate", "ship-the-thing"
 	gate.Gate = &Gate{Who: "owner", What: "the cutover day", Decision: "Friday or Monday?", Open: true}
+	gate.Item = needs.ItemID(needs.Gates, apiGate)
 	return []TaskRow{gate,
 		row(apiTask, apiOps, "ready", "Rotate the staging key", "ready"),
 		row(apiLock, apiOps, "ready", "Update the changelog", "ready"),
@@ -479,7 +483,7 @@ func (f *apiFake) PhoneTask(ctx context.Context, id string) (Task, error) {
 			Body: "Rotate it, then tell the on-call.\n", Gate: r.Gate, Creator: &Session{ID: "01JPH0NE0000000000000000S1", Name: "planner"},
 			DependsOn: []TaskRef{}, Blocks: []TaskRef{{ID: apiLock, Title: "Update the changelog", Status: "open"}},
 			History: []HistoryEntry{{Verb: "created", At: r.Created, Who: &Session{ID: "01JPH0NE0000000000000000S1", Name: "planner"}}},
-			Created: r.Created, Updated: r.Updated}, nil
+			Created: r.Created, Updated: r.Updated, Item: r.Item}, nil
 	}
 	return Task{}, ErrNotFound
 }
@@ -495,6 +499,13 @@ func (f *apiFake) PhoneDiary(ctx context.Context, day string) (diary.Entry, erro
 	return f.entry, nil
 }
 
+func (f *apiFake) PhoneDiaryFirst(ctx context.Context) (string, error) {
+	f.reachOf(ctx)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.first, f.firstErr
+}
+
 // apiEntry is the fixture's Diary day.
 func apiEntry() diary.Entry {
 	start := time.Date(2026, 12, 24, 0, 0, 0, 0, time.UTC)
@@ -503,6 +514,9 @@ func apiEntry() diary.Entry {
 	mem := diary.Ref{Kind: diary.RefMemory, ID: "01JPH0NE0000000000000000M1", Title: "staging-key-rotation", Project: apiOps, Resolved: true, Status: "active"}
 	plan := diary.Ref{Kind: diary.RefPlan, ID: "ship-the-thing", Title: "ship-the-thing", Project: apiOps, Resolved: true}
 	tokens := core.TokenUsage{Input: 1200, Output: 800, Total: 2000}
+	asked := diary.SessionDay{Session: diary.Ref{Kind: diary.RefSession, ID: "01JPH0NE0000000000000000S2", Title: "cc/2b3c", Project: apiOps,
+		Resolved: true, Status: "completed"}, Harness: "codex", Minutes: 1, Busy: 60, BusyFromAgent: true, Unreported: true,
+		About: "Asked what the runbook says", Started: true, Ended: true, Minor: true}
 	day := diary.SessionDay{Session: sess, Harness: "claude-code", Model: "example-model", Minutes: 42, Busy: 1800, Tokens: tokens,
 		About: "Rotated the staging key", Started: true, Ended: true}
 	thread := diary.Thread{Key: "plan:" + apiOps + ":ship-the-thing", Kind: diary.ThreadPlan, Label: "ship-the-thing", Project: apiOps,
@@ -513,13 +527,16 @@ func apiEntry() diary.Entry {
 	return diary.Entry{
 		Day: "2026-12-24", Start: start, End: start.AddDate(0, 0, 1), Hours: 24, Headline: "One step of ship-the-thing closed.",
 		Character: diary.Tag{Word: "steady", Rule: "one plan moved"},
-		Facts:     diary.Facts{Minutes: 42, Busy: 1800, Tokens: 2000, Output: 800, Sessions: 1, Projects: 1, TasksClosed: 1, Kept: 1},
+		Facts: diary.Facts{Minutes: 43, Busy: 1860, BusyFromAgent: 1, Tokens: 2000, Output: 800, Sessions: 2, Short: 1, Projects: 1,
+			TasksClosed: 1, Kept: 1, Unreported: 1},
 		Usage: diary.Usage{
-			Agents:   []diary.AgentUsage{{Harness: "claude-code", Model: "example-model", Minutes: 42, Busy: 1800, Tokens: tokens, Sessions: 1}},
-			Projects: []diary.ProjectUsage{{Project: apiOps, Label: apiOps, Minutes: 42, Busy: 1800, Tokens: tokens, Sessions: 1}},
-			Hours:    []diary.HourUsage{{Start: start.Add(15 * time.Hour), Label: "15:00", Minutes: 42, Busy: 1800, Tokens: 2000}},
+			Agents: []diary.AgentUsage{{Harness: "claude-code", Model: "example-model", Minutes: 42, Busy: 1800, Tokens: tokens, Sessions: 1},
+				{Harness: "codex", Minutes: 1, Busy: 60, Sessions: 1}},
+			Projects: []diary.ProjectUsage{{Project: apiOps, Label: apiOps, Minutes: 43, Busy: 1860, Tokens: tokens, Sessions: 2}},
+			Hours:    []diary.HourUsage{{Start: start.Add(15 * time.Hour), Label: "15:00", Minutes: 43, Busy: 1860, Tokens: 2000}},
 		},
 		Spotlight: []diary.Thread{thread},
+		Short:     diary.Short{Count: 1, Minutes: 1, Busy: 60, Sessions: []diary.SessionDay{asked}},
 		Kept:      diary.Kept{Memories: []diary.KeptItem{{Item: mem, New: true, Writes: 1, At: start.Add(15 * time.Hour)}}, New: 1},
 		Moments: diary.Moments{Mishaps: []diary.Mishap{{Event: diary.Ref{Kind: diary.RefEvent, ID: "01JPH0NE0000000000000000E1",
 			Title: "ran the wrong target once", Project: apiOps, Resolved: true}, Session: sess, At: start.Add(14 * time.Hour), Type: "wrong-target"}}},
@@ -605,11 +622,12 @@ func newAPIFake(t testing.TB) *apiFake {
 			access.ID: {Choices: &Choices{Durations: []string{"session", "1h", "4h"}, Cap: "8h0m0s"},
 				Page: "/console/access/" + apiAccess},
 			mishaps.ID: {Reports: []Report{{At: approval.PhoneTime(apiNow.Add(-30 * time.Minute)), Type: "wrong-target",
-				Project: apiOps, Session: "planner", Text: "wrong-target: ran the staging job against the wrong pool"}}, Page: "/console/mishaps"},
+				Project: apiOps, Session: "planner", Text: "wrong-target: ran the staging job against the wrong pool"}},
+				ReportsMore: 1, Page: "/console/mishaps"},
 			proposals.ID: {Entries: []Entry{entry("01JPH0NE0000000000000000P3"), entry("01JPH0NE0000000000000000P2"),
 				entry("01JPH0NE0000000000000000P1")}, Page: "/console/gardener"},
 		},
-		entry: apiEntry(),
+		entry: apiEntry(), first: "2026-03-02",
 	}
 }
 

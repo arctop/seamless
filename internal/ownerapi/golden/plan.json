@@ -37,11 +37,13 @@
           "waits": [
             {
               "who": "owner",
-              "what": "the cutover day"
+              "what": "the cutover day",
+              "decision": "Friday or Monday?"
             }
           ],
           "unblocks": 1,
-          "created": "2026-12-24T12:00:00Z"
+          "created": "2026-12-24T12:00:00Z",
+          "item": "gates:01JPH0NE0000000000000000G1"
         }
       ]
     },
@@ -61,6 +63,7 @@
             {
               "id": "01JPH0NE0000000000000000G1",
               "title": "Decide the cutover day",
+              "project": "example-ops",
               "status": "open",
               "gate": true
             }
