@@ -16,6 +16,10 @@
         android:name="android.hardware.camera.any"
         android:required="false" />
 
+    <!-- Other apps' windows stay off this app's screens (Android 12 and later), so that none lies over a button. A
+         normal permission: nobody is asked. -->
+    <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
+
     <!-- allowBackup alone does not stop a transfer to another phone from Android 12 on: the rules exclude everything
          from both. fullBackupContent says the same to Android 11. Keys do not travel either way. -->
     <application
@@ -30,10 +34,12 @@
         android:theme="@style/Theme.Phone"
         android:usesCleartextTraffic="false">
 
-        <!-- The one component another app can start. It takes no data and no URL scheme, and decides nothing. -->
+        <!-- The one component another app can start. It takes no data and no URL scheme, and decides nothing. A task of
+             its own: it never stands inside another app's. -->
         <activity
             android:name=".MainActivity"
-            android:exported="true">
+            android:exported="true"
+            android:launchMode="singleTask">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

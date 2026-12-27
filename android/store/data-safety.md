@@ -74,6 +74,7 @@ first version is expected to add, with the words for them, once the code that ne
 |---|---|
 | `android.permission.INTERNET` | Talks to the owner's server, and to nothing else |
 | `android.permission.USE_BIOMETRIC` | The fingerprint for each decision, and to open the app |
+| `android.permission.HIDE_OVERLAY_WINDOWS` | Keeps other apps' windows off its screens (Android 12 and later). Nobody is asked |
 | `android.permission.CAMERA` | Scans the pairing code on the server's screen. Asked for at that moment |
 | `android.permission.POST_NOTIFICATIONS` | Says that something waits. Asked for when the owner turns it on |
 

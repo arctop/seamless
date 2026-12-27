@@ -18,7 +18,10 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36])
 class NotPairedScreenTest {
-    @get:Rule
+    @get:Rule(order = 0)
+    internal val installed = Installed()
+
+    @get:Rule(order = 1)
     val rule = createAndroidComposeRule<MainActivity>()
 
     /** The color of the page beside the panel. */

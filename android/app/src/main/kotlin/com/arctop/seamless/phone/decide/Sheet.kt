@@ -1,0 +1,463 @@
+package com.arctop.seamless.phone.decide
+
+import com.arctop.seamless.phone.api.Extra
+import com.arctop.seamless.phone.api.Row
+import com.arctop.seamless.phone.core.Decisions
+import com.arctop.seamless.phone.core.Facts
+import com.arctop.seamless.phone.core.Hash
+import com.arctop.seamless.phone.core.Item
+import com.arctop.seamless.phone.core.Refused
+import com.arctop.seamless.phone.ui.folded
+import com.arctop.seamless.phone.ui.iso
+import com.arctop.seamless.phone.ui.outsideAscii
+
+// What a decision screen says, as data: made from one item before anything is drawn, so that what is signed and what
+// is not are two lists that cannot run together. `signed` and everything above it come from the parsed sealed bytes
+// (the item, and an access request's facts) and from nothing else. `held` is live detail the phone itself checked
+// against a digest inside those bytes. `unsigned` is the rest of what the answer says: drawn apart, and marked.
+
+/**
+ * A value with its name. [values] is a list where the line has one. [label] is the app's text; [value] and [values]
+ * are as they were handed over, to be drawn through the one function that shows what hides, unless [own].
+ */
+data class Stated(
+    val label: String,
+    val value: String = "",
+    val values: List<String> = emptyList(),
+    /** [value] is a sentence of the app's own, with any handed value in it already set apart. */
+    val own: Boolean = false,
+    /** A value that should be plain: a project, a session, a program, a path, a repository, a model. */
+    val plain: Boolean = false,
+    /** Letter by letter: an id, a path, a digest. */
+    val mono: Boolean = false,
+    /** There is more than is shown. */
+    val cut: Boolean = false,
+    /** The agent's own report, which nobody checked. */
+    val reported: Boolean = false,
+    /** [value] is a time as the server writes one: drawn as the phone's clock reads it, with the written form under it. */
+    val time: Boolean = false,
+)
+
+/** Somebody's own words. */
+data class Said(
+    val label: String,
+    val text: String,
+    val cut: Boolean = false,
+    /** Hidden characters were dropped from what is shown. */
+    val altered: Boolean = false,
+    /** It differs from the stored text in some other way (a sum stands beside it, and neither mark). */
+    val differs: Boolean = false,
+)
+
+/** Something the owner may do with the item. */
+data class Act(
+    val decision: String,
+    val label: String,
+    /** Deny, discard, decline, dismiss: what says no. */
+    val negative: Boolean,
+    /** True when the phone's key signs it; false when only the console's page takes it. */
+    val signs: Boolean,
+)
+
+class Sheet(
+    val kind: String,
+    /** The kind in the app's words. */
+    val kindWord: String,
+    /** The app's text, with the handed values in it set apart: drawn as it is. So are [kindWord] and [who]. */
+    val title: String,
+    val who: String,
+    /** The asker's name, account or program holds a character outside plain ASCII. */
+    val whoOdd: Boolean,
+    val project: String,
+    val warnings: List<Facts.Warning>,
+    val said: List<Said>,
+    val signed: List<Stated>,
+    /** What the agent says of itself: its directory, repository and model. In the signed bytes, checked by nobody. */
+    val reported: List<Stated>,
+    /** A long digest in full, where the owner compares one (a warrant's hash, a device's fingerprint). */
+    val compare: Stated?,
+    val heldSaid: List<Said>,
+    val held: List<Stated>,
+    val unsigned: List<Stated>,
+    val unsignedSaid: List<Said>,
+    /** Live detail that should match a signed digest and does not. */
+    val mismatched: List<String>,
+    val acts: List<Act>,
+    /** The item's own hash, which every decision binds. */
+    val hash: String,
+)
+
+internal object Words {
+    val kinds = mapOf(
+        "access" to "Access request",
+        "held" to "Held write",
+        "lock-declarations" to "Lock declaration",
+        "gates" to "Question",
+        "step-approval" to "Proposed task",
+        "warrant-signature" to "Warrant",
+        "plan-approval" to "Plan to approve",
+        "claims-lapsed" to "Claim lapsed",
+        "claims-unclaimed" to "In progress, nobody holds it",
+        "board-conversation" to "Conversation",
+        "device-pairing" to "Device pairing",
+        "mishaps" to "Mishaps to review",
+        "proposals" to "Gardener proposals",
+    )
+
+    /** A name this app has no word for is shown as it came, set apart as every handed value is. */
+    fun kind(kind: String): String = kinds[kind] ?: iso(kind)
+
+    /** The names of an item's lines, in the app's words. A name that is not here is shown as it is. */
+    private val lines = mapOf(
+        "request" to "Request", "project" to "Project", "from_project" to "From project", "access" to "Access asked",
+        "lease" to "Lease asked", "repo" to "Repository", "model" to "Model", "expires" to "Runs out",
+        "reason" to "The requester says", "op" to "Operation", "tool" to "Tool", "item_kind" to "Writes a",
+        "name" to "Name", "memory_kind" to "Memory kind", "reasons" to "Held because", "proposal" to "Held as a proposal",
+        "content" to "What would be written", "lock" to "Lock on a", "refs" to "Refs guarded", "host" to "Host",
+        "slots" to "Slots", "who" to "Waits on", "what" to "Waits for", "status" to "Task status", "plan" to "Plan",
+        "holds_count" to "Steps it holds", "holds" to "It holds", "claim" to "Claim", "depends_on" to "Depends on",
+        "content_hash" to "Content hash", "body" to "The task says", "warrant" to "Warrant for", "catalog" to "Catalog",
+        "action" to "Action", "executor" to "Executor", "tier" to "Tier", "warrant_hash" to "Warrant hash",
+        "mission" to "The requester's mission", "note" to "Note", "opening" to "The plan opens",
+        "created" to "Created", "requester_home" to "Requester's project", "duration" to "Duration asked",
+        "reach" to "Reach", "suggested" to "Suggested counterpart", "suggested_name" to "Suggested counterpart's name",
+        "device" to "Device kind", "fingerprint" to "Key fingerprint", "in_place" to "Approved where it stands",
+        "count" to "Count", "reviewed" to "Reviewed through", "sum" to "Sum", "question" to "The question",
+        "text" to "The whole text", "aliases" to "Aliases", "projects" to "Projects", "flags" to "Flags",
+        "target" to "Target", "justification" to "The requester's justification",
+    )
+
+    fun line(name: String): String = lines[name] ?: iso(name)
+
+    val digests = setOf("sum", "content_hash", "warrant_hash")
+
+    private val acts = mapOf(
+        "access" to mapOf("approve" to "Approve", "deny" to "Deny"),
+        // Where two decisions stand side by side each is one word: the page above them says what they are about.
+        "held" to mapOf("release" to "Release", "discard" to "Discard"),
+        "lock-declarations" to mapOf("approve" to "Approve", "discard" to "Discard"),
+        "gates" to mapOf("clear" to "Answer and release"),
+        "step-approval" to mapOf("approve" to "Approve the task"),
+        "warrant-signature" to mapOf("sign" to "Sign", "decline" to "Decline"),
+        "plan-approval" to mapOf("approve" to "Approve the plan"),
+        "claims-lapsed" to mapOf("release" to "Release the claim"),
+        "claims-unclaimed" to mapOf("release" to "Reopen the task"),
+        "board-conversation" to mapOf("open" to "Open", "deny" to "Deny"),
+        "device-pairing" to mapOf("approve" to "Approve", "deny" to "Deny"),
+        "mishaps" to mapOf("mark-reviewed" to "Mark as reviewed"),
+        "proposals" to mapOf("apply" to "Apply", "dismiss" to "Dismiss"),
+    )
+
+    fun act(kind: String, decision: String): String =
+        acts[kind]?.get(decision) ?: iso(decision)
+
+    val negative = setOf("deny", "discard", "decline", "dismiss")
+
+    /** A kind as one thing and as several, for a sentence: what waits inside a locked project is told by these alone. */
+    private val counted = mapOf(
+        "access" to ("an access request" to "access requests"),
+        "held" to ("a held write" to "held writes"),
+        "lock-declarations" to ("a lock declaration" to "lock declarations"),
+        "gates" to ("a question" to "questions"),
+        "step-approval" to ("a proposed task" to "proposed tasks"),
+        "warrant-signature" to ("a warrant" to "warrants"),
+        "plan-approval" to ("a plan to approve" to "plans to approve"),
+        "claims-lapsed" to ("a lapsed claim" to "lapsed claims"),
+        "claims-unclaimed" to ("a task nobody holds" to "tasks nobody holds"),
+        "board-conversation" to ("a conversation" to "conversations"),
+        "device-pairing" to ("a device pairing" to "device pairings"),
+    )
+
+    fun counted(kind: String, count: Int): String {
+        val words = counted[kind] ?: return if (count == 1) "one of the kind ${iso(kind)}" else "$count of the kind ${iso(kind)}"
+        return if (count == 1) words.first else "$count ${words.second}"
+    }
+
+    /** A length of time as the server writes one ("8h0m0s"), in words; as it came when it is not in that form. */
+    fun span(written: String): String {
+        val parts = Regex("""(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?""").matchEntire(written) ?: return iso(written)
+        val (hours, minutes) = parts.groupValues[1].toIntOrNull() to parts.groupValues[2].toIntOrNull()
+        val said = listOfNotNull(
+            hours?.takeIf { it > 0 }?.let { if (it == 1) "1 hour" else "$it hours" },
+            minutes?.takeIf { it > 0 }?.let { if (it == 1) "1 minute" else "$it minutes" },
+        )
+        return if (written.isEmpty() || said.isEmpty()) iso(written) else said.joinToString(" ")
+    }
+
+    /** [wrap] sets a word this app does not know apart: [iso] on a screen, where the system draws the text another way. */
+    fun access(word: String, wrap: (String) -> String = ::iso): String = when (word) {
+        "read-only" -> "Read only"
+        "read-write" -> "Read and write"
+        else -> wrap(word)
+    }
+
+    fun duration(word: String, wrap: (String) -> String = ::iso): String = when (word) {
+        "session" -> "This session"
+        "1h" -> "1 hour"
+        "2h" -> "2 hours"
+        "4h" -> "4 hours"
+        else -> wrap(word)
+    }
+
+    /** What an access request asks, from its facts: a sentence of the app's with the server's names set apart in it. */
+    fun asks(facts: Facts, wrap: (String) -> String = ::iso): String = when (facts.kind) {
+        "request" -> "Open ${wrap(facts.project)}"
+        "refresh" -> "Renew ${wrap(facts.project)}"
+        "grant" -> "Reach ${wrap(facts.project)} from ${if (facts.from.isEmpty()) "the global scope" else wrap(facts.from)}"
+        "move" -> "Move into ${wrap(facts.project)}"
+        else -> "${wrap(facts.kind)}: ${wrap(facts.project)}"
+    }
+
+    /** The names of the lines whose values should be plain. */
+    val plain = setOf("project", "from_project", "requester_home", "repo", "model")
+}
+
+/**
+ * The sheet of one item.
+ *
+ * @param fold show no more than so many characters of the title, and say how many more there are; 0 shows all.
+ */
+fun sheetOf(row: Row.Whole, fold: Int = 0): Sheet {
+    val item = row.item
+    val facts = row.facts
+    val said = mutableListOf<Said>()
+    val signed = mutableListOf<Stated>()
+    val reported = mutableListOf<Stated>()
+    var compare: Stated? = null
+
+    item.question?.let { said += said(it, "The question") }
+    if (facts != null) {
+        accessLines(facts, said, signed, reported)
+    } else {
+        if (item.project.isNotEmpty()) signed += Stated("Project", item.project, plain = true)
+        for (line in item.evidence) {
+            when {
+                // The item's project stands above already: the same line again says nothing more.
+                line.name == "project" && !line.words && line.value == item.project && item.project.isNotEmpty() -> {}
+                line.words -> said += said(line, Words.line(line.name))
+                line.name == "warrant_hash" || line.name == "fingerprint" ->
+                    compare = Stated(Words.line(line.name), line.value, mono = true)
+                line.name in Words.digests -> signed += Stated(Words.line(line.name), line.value, mono = true)
+                else -> signed += stated(line)
+            }
+        }
+    }
+    if (item.since.isNotEmpty()) signed += Stated("Waiting since", item.since, time = true)
+
+    val checked = held(row)
+    val acts = item.decisions.map { offered ->
+        val known = Decisions.row(item.kind, offered.name)
+        Act(
+            decision = offered.name,
+            label = Words.act(item.kind, offered.name),
+            negative = offered.name in Words.negative,
+            signs = known?.phone == Decisions.Phone.SIGNS && signable(row, offered.name),
+        )
+    }
+    return Sheet(
+        kind = item.kind,
+        kindWord = Words.kind(item.kind),
+        title = title(item, facts, fold),
+        who = who(item, facts),
+        whoOdd = listOf(item.asker.name, item.asker.account, item.asker.program).any(::outsideAscii),
+        project = item.project,
+        warnings = facts?.warnings.orEmpty(),
+        said = said,
+        signed = signed,
+        reported = reported,
+        compare = compare,
+        heldSaid = checked.said,
+        held = checked.stated,
+        unsigned = row.detail.filter { it.name !in checked.names }.map {
+            Stated(
+                Words.line(it.name) + if (it.blanked) " (what looks like a secret was blanked)" else "",
+                it.value.ifEmpty { it.at }, it.values, cut = it.cut,
+            )
+        } + listOfNotNull(row.choices?.cap?.takeIf { it.isNotEmpty() }?.let { Stated("The longest time this server gives", Words.span(it), own = true) }),
+        // A mishap report is the reporting agent's own words.
+        unsignedSaid = row.reports.map { report ->
+            Said(listOf("Report", report.type, report.project, report.session, report.at).filter { it.isNotEmpty() }.joinToString(", ") { iso(it) }, report.text)
+        },
+        mismatched = checked.mismatched,
+        acts = acts,
+        hash = item.hash.text,
+    )
+}
+
+private fun said(line: Item.Line, label: String): Said = Said(
+    label = label,
+    text = line.value,
+    cut = line.cut,
+    altered = line.altered,
+    differs = line.sum.isNotEmpty() && !line.cut && !line.altered,
+)
+
+private fun stated(line: Item.Line): Stated = Stated(
+    label = Words.line(line.name),
+    value = line.value.ifEmpty { line.at },
+    values = line.values,
+    cut = line.cut,
+    plain = line.name in Words.plain,
+    time = line.value.isEmpty() && line.at.isNotEmpty(),
+)
+
+/** Whether a decision the table says a phone signs can be signed on this very item. */
+private fun signable(row: Row.Whole, decision: String): Boolean {
+    // Another phone's pairing enrolls an approver key: the server's terminal decides that, whatever the item offers.
+    if (row.item.kind == "device-pairing" && decision == "approve") {
+        return try {
+            row.item.line("device")?.value in setOf("relay", "key")
+        } catch (_: Refused) {
+            false
+        }
+    }
+    return true
+}
+
+/** A handed value as a title: set apart, and when it is longer than [fold] characters, shortened with the count said. */
+private fun shown(value: String, fold: Int): String {
+    val (head, more) = if (fold > 0) folded(value, fold) else value to 0
+    return iso(head) + if (more > 0) " ... and $more more characters" else ""
+}
+
+private fun title(item: Item, facts: Facts?, fold: Int): String = when {
+    facts != null -> Words.asks(facts)
+    item.kind == "gates" && !item.question?.value.isNullOrEmpty() -> shown(item.question?.value.orEmpty(), fold)
+    item.kind == "mishaps" -> "Mishap reports to review"
+    item.kind == "proposals" -> "Gardener proposals to review"
+    item.title.isEmpty() -> Words.kind(item.kind)
+    else -> shown(item.title, fold)
+}
+
+private fun who(item: Item, facts: Facts?): String {
+    val name = facts?.session?.ifEmpty { null } ?: item.asker.name.ifEmpty { null }
+    val account = facts?.account?.ifEmpty { null } ?: item.asker.account.ifEmpty { null }
+    val program = (facts?.agent?.ifEmpty { null } ?: item.asker.program.ifEmpty { null })
+    return listOfNotNull(name?.let(::iso), account?.let { "account " + iso(it) }, program.takeIf { name == null }?.let(::iso))
+        .joinToString(", ")
+}
+
+/** An access request is drawn from its facts: what the server found out, not what the agent asked for. */
+private fun accessLines(
+    facts: Facts,
+    said: MutableList<Said>,
+    signed: MutableList<Stated>,
+    reported: MutableList<Stated>,
+) {
+    // The facts hold the stored text, whole: the item's reason line is a shorter copy for the list.
+    said += Said("The requester says", facts.reason)
+    signed += Stated("Project", facts.project, plain = true)
+    signed += Stated("Its level", facts.isolation)
+    if (facts.kind == "grant" || facts.kind == "move") {
+        val label = if (facts.kind == "move") "Moves from" else "Reached from"
+        signed += if (facts.from.isEmpty()) Stated(label, "the global scope", own = true) else Stated(label, facts.from, plain = true)
+    }
+    signed += if (facts.accessChoices.isEmpty()) {
+        Stated("An approval opens", Words.access(facts.access), own = true)
+    } else {
+        Stated("An approval opens", "what you choose below: " + facts.accessChoices.joinToString(" or ") { Words.access(it).lowercase() }, own = true)
+    }
+    if (facts.askedAccess.isNotEmpty()) signed += Stated("The agent asked for", Words.access(facts.askedAccess), own = true)
+    // A lock's own request says "no" here because it is nothing but the lock: that is never "not locked".
+    signed += when {
+        facts.locked -> Stated("The lock", "Approving opens the project's lock as well", own = true)
+        facts.kind == "request" -> Stated("The lock", "This is the request to open the project's lock", own = true)
+        facts.kind == "refresh" -> Stated("The lock", "This is the request to keep the project's lock open", own = true)
+        else -> Stated("The lock", "Opens no lock", own = true)
+    }
+    if (facts.readWrite.isNotEmpty()) signed += Stated("Read and write means", facts.readWrite)
+    facts.carry?.let { carry ->
+        signed += if (carry.home.isEmpty()) Stated("The session's home", "the global scope", own = true) else Stated("The session's home", carry.home, plain = true)
+        signed += Stated("It holds", values = carry.holds, plain = true)
+        signed += Stated("It may write to", values = carry.writeTo, plain = true)
+    }
+    signed += if (facts.agent.isEmpty()) Stated("Agent", "unknown", own = true) else Stated("Agent", facts.agent)
+    signed += if (facts.session.isEmpty()) Stated("Session", "none named", own = true) else Stated("Session", facts.session, mono = true, plain = true)
+    signed += if (facts.account.isEmpty()) Stated("Account", "the owner's own", own = true) else Stated("Account", facts.account, plain = true)
+    signed += Stated("User id", facts.uid, mono = true)
+    signed += Stated("Program", facts.program, mono = true, plain = true)
+    signed += Stated("Process", facts.pid, mono = true)
+    signed += Stated("Request", facts.shortId, mono = true)
+    signed += Stated("Asked at", facts.requestedAt, time = true)
+    signed += Stated("Runs out at", facts.expiresAt, time = true)
+    signed += Stated("Facts digest", facts.digest, mono = true)
+    if (facts.cwd.isNotEmpty()) reported += Stated("Directory", facts.cwd, mono = true, reported = true, plain = true)
+    if (facts.repo.isNotEmpty()) reported += Stated("Repository", facts.repo, reported = true, plain = true)
+    if (facts.model.isNotEmpty()) reported += Stated("Model", facts.model, reported = true, plain = true)
+}
+
+private class Held(val names: Set<String>, val said: List<Said>, val stated: List<Stated>, val mismatched: List<String>)
+
+/**
+ * The lines of the detail that the phone holds to the sealed item, each by the rule its `check` names (the owner API's
+ * reference, "What holds an item's detail"). A line that fails its rule is a fault: nothing of it is shown, and the
+ * screen says that a line was left out. A line with no rule, or with one this app does not know, is unsigned.
+ */
+private fun held(row: Row.Whole): Held {
+    val item = row.item
+    val names = mutableSetOf<String>()
+    val said = mutableListOf<Said>()
+    val stated = mutableListOf<Stated>()
+    val mismatched = mutableListOf<String>()
+    fun line(name: String): Item.Line? = try {
+        item.line(name)
+    } catch (_: Refused) {
+        null
+    }
+
+    /** A whole text against the sealed line of its name: by the line's sum, or letter for letter when it has none. */
+    fun textHolds(extra: Extra, name: String): Boolean {
+        val sealed = line(name) ?: return extra.value.isEmpty()
+        return if (sealed.sum.isNotEmpty()) Hash.sum(listOf(extra.value)).text == sealed.sum else extra.value == sealed.value
+    }
+
+    fun take(extra: Extra, holds: Boolean, add: () -> Unit) {
+        names += extra.name
+        if (holds) add() else mismatched += Words.line(extra.name)
+    }
+
+    for (extra in row.detail) {
+        val holds = try {
+            when (extra.check to item.kind) {
+                "body" to "step-approval" -> textHolds(extra, "body")
+                "content" to "held" -> !extra.blanked && textHolds(extra, "content")
+                "holds" to "gates" -> line("holds").let { sealed ->
+                    if (sealed != null && sealed.sum.isNotEmpty()) Hash.sum(extra.values).text == sealed.sum else extra.values == sealed?.values.orEmpty()
+                }
+                "file" to "plan-approval" -> extra.bytes?.let { Hash.of(it).text == "sha256:" + line("sum")?.value } ?: false
+                "declaration" to "lock-declarations" -> declarationHolds(row, ::line)
+                else -> null
+            }
+        } catch (_: Refused) {
+            false
+        }
+        when {
+            holds == null -> {} // no rule, or one this app does not know: unsigned, and drawn so
+            extra.check == "body" -> take(extra, holds) { said += Said("The whole text of the task", extra.value) }
+            extra.check == "content" -> take(extra, holds) { said += Said("The whole content of the write", extra.value) }
+            extra.check == "holds" -> take(extra, holds) { stated += Stated("Everything it holds", values = extra.values) }
+            extra.check == "file" -> take(extra, holds) { said += Said("The plan's note, whole", noteText(extra.bytes)) }
+            extra.name == "aliases" -> take(extra, holds) { stated += Stated("Also known as", values = extra.values) }
+            else -> take(extra, holds) { stated += Stated("For the projects", values = extra.values, plain = true) }
+        }
+    }
+    return Held(names, said, stated, mismatched)
+}
+
+/** A lock's aliases and projects hold together, a missing one as an empty list. */
+private fun declarationHolds(row: Row.Whole, line: (String) -> Item.Line?): Boolean {
+    val text = { name: String -> line(name)?.value.orEmpty() }
+    val aliases = row.detail.firstOrNull { it.name == "aliases" && it.check == "declaration" }?.values.orEmpty()
+    val projects = row.detail.firstOrNull { it.name == "projects" && it.check == "declaration" }?.values.orEmpty()
+    val pairs = aliases.flatMap { it.split(' ', limit = 2) }
+    val sum = Hash.sum(
+        listOf(
+            text("lock"), text("name"), text("host"), Hash.sum(line("refs")?.values.orEmpty()).text,
+            text("slots").ifEmpty { "1" }, Hash.sum(pairs).text, Hash.sum(projects).text,
+        ),
+    ).text
+    return sum == text("sum")
+}
+
+/** A note file as text. The bytes are held by their hash; what is no UTF-8 in them is shown as the mark of that. */
+private fun noteText(bytes: ByteArray?): String = bytes?.let { String(it, Charsets.UTF_8) }.orEmpty()

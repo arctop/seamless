@@ -163,8 +163,8 @@ The entry, made once by the owner in the organization's developer account:
    no CI. Look at the list of users at every release.
 6. **The reviewer's way in.** The reviewer has no server and gets no address of a real one. Under app access, say that
    everything can be seen without an account in the app's demo mode, and how it is opened. The demo mode holds no key
-   and reaches no server: it shows made-up requests, and its buttons do nothing outside the phone. **It is not built
-   yet**, and the app cannot be reviewed without it.
+   and reaches no server: it shows made-up requests, and its buttons do nothing outside the phone. It opens from the
+   first screen of an app that is not paired, "Look around with made-up items".
 7. **The forms**: the listing's words, the data-safety answers and the permissions are in `store/`. The privacy policy
    needs a page on the web **(check)**; its text is in `store/data-safety.md`.
 8. **The test track.** Internal testing, with the owner's own address as the first tester.
