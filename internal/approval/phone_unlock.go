@@ -54,18 +54,7 @@ var (
 // on this server: its file keeps phones away from them
 // (Config.PhonesKeptOut), or the phones feature is off. Then no phone begins
 // an unlock, none goes live, and one that was live opens nothing.
-func (s *Service) PhoneUnlocksKeptOut() bool { return s.cfg.PhonesKeptOut || !s.phoneUnlocksOn() }
-
-// phoneUnlocksOn reports whether the phones feature is on for this service.
-// The switch is step A5's (Config.Phones, read through Service.PhonesOn); a
-// service built without that step has no switch, and the owner API that
-// calls these methods exists only with the feature on.
-func (s *Service) phoneUnlocksOn() bool {
-	if sw, ok := any(s).(interface{ PhonesOn() bool }); ok {
-		return sw.PhonesOn()
-	}
-	return true
-}
+func (s *Service) PhoneUnlocksKeptOut() bool { return s.cfg.PhonesKeptOut || !s.PhonesOn() }
 
 // pairedPhone returns the phone device while it is active and its transport
 // key hashes to keyHash, ErrPhoneNotPaired otherwise.
@@ -95,7 +84,7 @@ func (s *Service) BeginPhoneUnlock(ctx context.Context, device, keyHash, project
 	if err := refuseRestricted(ctx); err != nil {
 		return PhoneUnlockTicket{}, fmt.Errorf("%s: %w", op, err)
 	}
-	if !s.phoneUnlocksOn() {
+	if !s.PhonesOn() {
 		return PhoneUnlockTicket{}, fmt.Errorf("%s: %w", op, ErrPhoneNotPaired)
 	}
 	if s.cfg.PhonesKeptOut {
@@ -132,7 +121,7 @@ func (s *Service) FinishPhoneUnlock(ctx context.Context, device, keyHash, projec
 	if err := refuseRestricted(ctx); err != nil {
 		return store.ConsoleUnlock{}, fmt.Errorf("%s: %w", op, err)
 	}
-	if !s.phoneUnlocksOn() {
+	if !s.PhonesOn() {
 		return store.ConsoleUnlock{}, fmt.Errorf("%s: %w", op, ErrPhoneNotPaired)
 	}
 	if s.cfg.PhonesKeptOut {

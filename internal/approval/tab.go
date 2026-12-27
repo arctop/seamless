@@ -29,8 +29,9 @@ package approval
 // carry is the tab's label and the project, writing only into the project:
 // approving clears each label entry into it, and nothing out of it.
 //
-// Only the owner's proof approves it (Grants.Approve): a passkey, or seam
-// approve in a terminal of the owner's own. The in-session Touch ID dialog is
+// Only the owner's proof approves it (Grants.Approve): a passkey, seam
+// approve in a terminal of the owner's own, or, with the phones feature on, a
+// paired phone's key (Service.provePhone). The in-session Touch ID dialog is
 // not offered (Service.Ways) and a Touch ID proof is refused (Service.prove):
 // its key lives in the owner's account, and the asking agent runs in another.
 
@@ -65,12 +66,51 @@ var ErrTouchIDTab = errors.New("a restricted account's tab request is approved w
 // to, until when, and what the tab can write while it lasts and after.
 const WarnTab = "tab"
 
-// TabLine is what approving a tab request lets happen, as its facts state it.
+// TabLine is what approving a tab request lets happen, as its facts state it
+// on a server where no phone approves it: the phones feature is off, or the
+// owner's switch keeps phones from the locked project it opens. These are the
+// words every install had before phones, and has still with phones off.
 func TabLine(account, project string) string {
+	return tabLine(account, project, "Only a passkey or seam approve in a terminal of your own approves it")
+}
+
+// TabLinePhone is TabLine on a server where a paired phone approves a tab
+// request too (Service.tabProofs): the proofs it names are the ones that
+// approve one there.
+func TabLinePhone(account, project string) string {
+	return tabLine(account, project, "Only a passkey, a paired phone or seam approve in a terminal of your own approves it")
+}
+
+func tabLine(account, project, proofs string) string {
 	return "this opens " + project + " to one agent tab of restricted account " + account + ", reading and writing " +
 		"inside " + project + ", until that tab's session ends or the time chosen, whichever comes first; while it " +
-		"lasts the tab writes only inside " + project + ", and after it ends the tab writes nowhere. Only a passkey or " +
-		"seam approve in a terminal of your own approves it: " + access.NoTouchIDForTabs
+		"lasts the tab writes only inside " + project + ", and after it ends the tab writes nowhere. " + proofs + ": " +
+		access.NoTouchIDForTabs
+}
+
+// tabProofs makes a tab request's line (WarnTab) name the proofs that
+// approve it on this server: TabLinePhone where a paired phone's key does.
+//
+// The line is inside the facts and their digest, and a phone draws it from
+// the facts it signs, so it must be true, and it must not move while a
+// request waits. It therefore follows what is fixed for the life of the
+// daemon, the phones feature and the owner's switch (both read from the file
+// once, at the start), and the one thing the facts state themselves, whether
+// the target is locked (Facts.Locked). It does not follow whether a phone is
+// paired right now: pairing or revoking one would move the digest of every
+// tab request that waits, and refuse an approval the owner is in the middle
+// of. So with the feature on the line names a paired phone as a rule, whether
+// or not one is paired at the moment; the remedies, which are outside the
+// digest, name it only while one is (Service.Ways).
+func (s *Service) tabProofs(f *Facts) {
+	if f.Account == "" || !s.cfg.Phones || (s.cfg.PhonesKeptOut && f.Locked) {
+		return
+	}
+	for i := range f.Warnings {
+		if f.Warnings[i].Code == WarnTab {
+			f.Warnings[i].Text = TabLinePhone(f.Account, f.Project)
+		}
+	}
 }
 
 // TabInput is one agent tab's ask for a grantable project.

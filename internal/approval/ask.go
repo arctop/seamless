@@ -528,7 +528,7 @@ func (g *Grants) ApproveMove(ctx context.Context, d Decision) (MoveApproved, err
 		payload["seconds"] = int64(done.Lease.ExpiresAt.Sub(done.Lease.GrantedAt) / time.Second)
 	}
 	g.svc.record(ctx, core.Event{Kind: core.EventAccessApproved, ItemID: a.ID, SessionID: done.Child.ID, ProjectSlug: a.Project,
-		Payload: payload})
+		Payload: phoneProofPayload(payload, d, decidedBy)})
 	// The sessions the move ended and opened, as the console's session pages
 	// read them: metadata only, never what the conversation did.
 	g.svc.record(ctx, core.Event{Kind: core.EventSessionEnded, SessionID: done.Left.ID, ProjectSlug: done.Left.ProjectSlug,
@@ -541,7 +541,9 @@ func (g *Grants) ApproveMove(ctx context.Context, d Decision) (MoveApproved, err
 // decidedBy checks a grant's or a move's proof and names who decided: in the
 // advisory tier the bearer key (ProofKey) or the in-session dialog's Approve
 // (ProofDialog, advisory.go), both refused under peer_auth; otherwise the
-// approve core's proof over word, the access chosen.
+// approve core's proof over word, the access chosen. A paired phone's proof
+// (ProofPhone) is the approve core's in both tiers: signed and verified
+// without peer_auth as with it.
 func (g *Grants) decidedBy(ctx context.Context, a store.AccessApproval, facts Facts, d Decision, word string, now time.Time) (string, error) {
 	switch {
 	case d.Proof.Kind == ProofKey && g.advisory:

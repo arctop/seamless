@@ -95,7 +95,7 @@ func (h *Handler) lockedStart(ctx context.Context, w http.ResponseWriter, client
 			ways := h.approvals.Ways(ctx, a.ID)
 			req = access.LockRequest{ID: a.ID, Short: approval.ShortID(a.ID),
 				Refresh: a.Kind == store.AccessKindRefresh, Page: ways.Page,
-				TouchID: ways.TouchID && formDialogClient(client), TouchIDIf: touchIDIf(client)}
+				TouchID: ways.TouchID && formDialogClient(client), TouchIDIf: touchIDIf(client), Phone: ways.Phone}
 		}
 	}
 	outcome := lockedUnrecorded

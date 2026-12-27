@@ -1406,6 +1406,11 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 <td>-</td>
 </tr>
 <tr>
+<td><code>phones.keep_out_of_locked_projects</code></td>
+<td>bool</td>
+<td>-</td>
+</tr>
+<tr>
 <td><code>board.rate_per_session</code></td>
 <td>int</td>
 <td><code>60</code></td>
@@ -2324,6 +2329,22 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # Each message is held to max_text_bytes too.</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # env: SEAMLESS_BOARD_CONVERSATION_MAX_BYTES</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   conversation_max_bytes: 262144</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c"># Paired phones (features.phones: off by default, and turned on in this file</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c"># or the environment only). Every key of this block is read from the file</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c"># alone, once, when the daemon starts: none has an environment override and</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c"># the console changes none. The block is new in this release and older</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c"># releases refuse config keys they do not know, so it is left commented out</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c"># here.</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c"># phones:</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # Keep every paired phone away from locked projects. With true, no phone</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # approves anything that opens one (a lock&#39;s access request or its</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # refresh, and a read grant, a tab request or a move whose target is</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # locked) and no phone unlocks one to read it: those stay with a passkey,</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # the Touch ID key and the terminal. A phone still decides everything</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # else it may, and still denies. It means something only under peer_auth,</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # where projects are locked.</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   keep_out_of_locked_projects: false</span><span class="w">
 </span></span></span></code></pre></div>
 
 </article>

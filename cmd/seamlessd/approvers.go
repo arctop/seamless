@@ -27,7 +27,10 @@ import (
 )
 
 // seamlessd approvers -- the owner's approver credentials for locked projects:
-// the passkeys and Touch ID keys that can sign an access approval.
+// the passkeys and Touch ID keys that can sign an access approval. With the
+// phones feature on, list also shows the paired phones' keys and says what
+// one is; no verb here enrolls or removes one (it comes and goes with its
+// phone: seamlessd devices phone, seamlessd devices revoke).
 //
 // Every verb opens the database directly, so it runs as the daemon's own
 // account (under peer_auth, `/usr/bin/sudo -k -u _seamless /usr/bin/env
@@ -267,10 +270,15 @@ func (cmd approversCmd) runWith(ctx context.Context, db *sql.DB, cfg config.Conf
 		if err != nil {
 			return err
 		}
+		phones, err := approverPhoneKeys(ctx, db, cfg)
+		if err != nil {
+			return err
+		}
 		if cmd.asJSON {
-			return writeApproversJSON(out, creds, pending)
+			return writeApproversJSON(out, creds, pending, phones)
 		}
 		defer writePendingEnrollments(out, pending)
+		defer writeApproverPhoneKeys(out, phones, phonesKeptOut(cfg))
 		if len(creds) == 0 {
 			advice := firstApproverAdvice(goos, cfg.PeerAuth.Enabled)
 			if cfg.Console.PasskeySignIn() {
@@ -296,6 +304,9 @@ func (cmd approversCmd) runWith(ctx context.Context, db *sql.DB, cfg config.Conf
 		return nil
 	case "remove":
 		signedOut, err := store.RemoveApproverSigningOut(ctx, db, cmd.id, now)
+		if errors.Is(err, store.ErrApproverOfPhone) {
+			return approverOfPhoneRefusal(ctx, db, cmd.id)
+		}
 		if err != nil {
 			return err
 		}
@@ -320,8 +331,95 @@ func (cmd approversCmd) runWith(ctx context.Context, db *sql.DB, cfg config.Conf
 		if r.SignIns > 0 || r.Enrollments > 0 {
 			fmt.Fprintf(out, "Signed out %d browser(s) and dropped %d passkey(s) waiting for approval.\n", r.SignIns, r.Enrollments)
 		}
+		if r.Phones > 0 {
+			fmt.Fprintf(out, "Revoked %d phone(s), each with its key: a phone pairs again to get one (seamlessd devices phone).\n", r.Phones)
+		}
 		return nil
 	}
+}
+
+// What a paired phone's approver key is, said the same way by `approvers
+// list` and doctor (the phones feature; plan:phone-app). It is the third kind
+// of approver credential and unlike the other two: it has no enrollment of
+// its own, it is used only from its own phone, and it ends with that phone.
+const (
+	// phoneKeyApproves is what the key is a way to approve.
+	phoneKeyApproves = "It approves what waits on Home from its own phone, with a fingerprint each time"
+	// phoneKeyNever is what it is never a way to do.
+	phoneKeyNever = "It is no way to sign in to the console, change a lock, restore a backup, sign a warrant or enroll a key"
+	// phoneKeyEnds is how it is removed: with its phone.
+	phoneKeyEnds = "It ends with its phone: `seamlessd devices revoke <id|name>`, run as the daemon's account, " +
+		"or Revoke on the console's Devices page"
+	// phoneKeyKeptOut is the owner's switch, said where it is on.
+	phoneKeyKeptOut = "This server keeps phones away from locked projects (phones.keep_out_of_locked_projects): " +
+		"a phone approves nothing that opens one and unlocks none"
+)
+
+// approverPhoneKeys are the paired phones' approver keys, oldest first: none,
+// and no read of the database, while the phones feature is off.
+func approverPhoneKeys(ctx context.Context, db *sql.DB, cfg config.Config) ([]store.ApproverCredential, error) {
+	if !phonesOn(cfg) {
+		return nil, nil
+	}
+	return store.PhoneApprovers(ctx, db)
+}
+
+// writeApproverPhoneKeys prints the paired phones' keys under the list, and
+// what such a key is. With none it prints nothing, so the list reads as it
+// always did.
+func writeApproverPhoneKeys(out io.Writer, phones []store.ApproverCredential, keptOut bool) {
+	if len(phones) == 0 {
+		return
+	}
+	fmt.Fprintf(out, "\nPaired phones' keys (%d):\n", len(phones))
+	for _, c := range phones {
+		used := "never used"
+		if c.LastUsedAt != nil {
+			used = "last used " + c.LastUsedAt.Local().Format("2006-01-02 15:04")
+		}
+		fmt.Fprintf(out, "%s  %-7s  %q  key %s  phone %s  added %s by the terminal step that paired it, %s\n", c.ID, c.Kind, c.Name,
+			store.ApproverKeyFingerprint(c.PublicKey), c.DeviceID, c.AddedAt.Local().Format("2006-01-02 15:04"), used)
+	}
+	fmt.Fprintf(out, "%s. %s.\n", phoneKeyApproves, phoneKeyNever)
+	if keptOut {
+		fmt.Fprintf(out, "%s.\n", phoneKeyKeptOut)
+	}
+	fmt.Fprintf(out, "%s.\n", phoneKeyEnds)
+}
+
+// approverOfPhoneRefusal is `approvers remove` naming a phone's key: the key
+// ends with its phone, so the answer names the command that revokes that
+// phone.
+func approverOfPhoneRefusal(ctx context.Context, db *sql.DB, id string) error {
+	device := "<id|name>"
+	if c, err := store.ApproverByID(ctx, db, id); err == nil && c.DeviceID != "" {
+		device = c.DeviceID
+	}
+	return fmt.Errorf("%w. Run `seamlessd devices revoke %s` as the daemon's account, or revoke the phone on the console's Devices page",
+		store.ErrApproverOfPhone, device)
+}
+
+// approverPhonesCheck is doctor's line about the paired phones' keys: what
+// they are a way to approve and what they never are. It says nothing (ok
+// false) while the phones feature is off or no phone is paired, so doctor
+// reads as it always did.
+func approverPhonesCheck(ctx context.Context, cfg config.Config, db *sql.DB) (check, bool) {
+	const name = "peer_auth.approvers.phones"
+	if db == nil || !phonesOn(cfg) {
+		return check{}, false
+	}
+	phones, err := store.PhoneApprovers(ctx, db)
+	if err != nil {
+		return check{statusFail, name, err.Error()}, true
+	}
+	if len(phones) == 0 {
+		return check{}, false
+	}
+	detail := fmt.Sprintf("%d paired phone's key(s). %s. %s. ", len(phones), phoneKeyApproves, phoneKeyNever)
+	if phonesKeptOut(cfg) {
+		detail += phoneKeyKeptOut + ". "
+	}
+	return check{statusInfo, name, detail + phoneKeyEnds}, true
 }
 
 type approverJSON struct {
@@ -348,7 +446,21 @@ type pendingJSON struct {
 	PendingUntil string `json:"pending_until"`
 }
 
-func writeApproversJSON(out io.Writer, creds []store.ApproverCredential, pending []store.PasskeyEnrollment) error {
+// phoneKeyJSON is one paired phone's approver key in `approvers list --json`.
+type phoneKeyJSON struct {
+	ID          string `json:"id"`
+	Kind        string `json:"kind"`
+	Name        string `json:"name"`
+	Fingerprint string `json:"fingerprint"`
+	// Device is the phone the key belongs to and ends with.
+	Device     string `json:"device"`
+	AddedAt    string `json:"added_at"`
+	AddedBy    string `json:"added_by"`
+	LastUsedAt string `json:"last_used_at,omitempty"`
+}
+
+func writeApproversJSON(out io.Writer, creds []store.ApproverCredential, pending []store.PasskeyEnrollment,
+	phones []store.ApproverCredential) error {
 	rows := make([]approverJSON, 0, len(creds))
 	for _, c := range creds {
 		r := approverJSON{
@@ -373,6 +485,20 @@ func writeApproversJSON(out io.Writer, creds []store.ApproverCredential, pending
 		}
 		doc["pending"] = waiting
 	}
+	// Only while a phone is paired, likewise: "approvers" stays the passkeys
+	// and Touch ID keys, since a phone's key is none of what those are.
+	if len(phones) > 0 {
+		keys := make([]phoneKeyJSON, 0, len(phones))
+		for _, c := range phones {
+			k := phoneKeyJSON{ID: c.ID, Kind: c.Kind, Name: c.Name, Fingerprint: store.ApproverKeyFingerprint(c.PublicKey),
+				Device: c.DeviceID, AddedAt: core.FormatTime(c.AddedAt), AddedBy: c.AddedBy}
+			if c.LastUsedAt != nil {
+				k.LastUsedAt = core.FormatTime(*c.LastUsedAt)
+			}
+			keys = append(keys, k)
+		}
+		doc["phones"] = keys
+	}
 	enc := json.NewEncoder(out)
 	enc.SetIndent("", "  ")
 	return enc.Encode(doc)
@@ -396,7 +522,19 @@ func newApprovals(cfg config.Config, db *sql.DB, rec *events.Recorder, logger *s
 		DB: db, Passkeys: v, Origins: origins, UserName: "owner", UserDisplayName: display,
 		Events: rec, Host: host, LeaseCap: cfg.PeerAuth.LeaseCap(), ForceLocked: cfg.PeerAuth.ForceLocked, Logger: logger,
 		BoardConversationLimits: boardConversationLimits(cfg),
+		// A paired phone's proof (the phones feature, off by default), and the
+		// owner's switch that keeps phones from locked projects: both decided
+		// once, here, from the file.
+		Phones: phonesOn(cfg), PhonesKeptOut: phonesKeptOut(cfg),
 	}), nil
+}
+
+// phonesKeptOut reports whether the owner's file keeps paired phones away
+// from locked projects (phones.keep_out_of_locked_projects): no phone then
+// approves anything that opens one, and none unlocks one. It says nothing
+// while the phones feature is off.
+func phonesKeptOut(cfg config.Config) bool {
+	return phonesOn(cfg) && cfg.Phones.KeepOutOfLockedProjects
 }
 
 // mcpConversations is the MCP server's board conversation half: the
