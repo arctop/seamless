@@ -28,7 +28,7 @@ has it. The rows of `device-checklist.md` are how you know.
 | Told that something waits, without what | Notifications (B4, the other half) | N1 to N6 |
 | Asks for the fingerprint when it opens, unless turned off | The app lock (B4) | A1 to A4 |
 | Out of backups, screenshots and recent apps | The manifest's rules; the screens (B1, B3) | X1 to X4 |
-| Look around in the demo | The demo mode, which nobody has built yet | R1 to R3 |
+| Look around in the demo | The demo mode (B3), opened from "Not paired" | R1 to R3 |
 | Anyone can check that the app is made from the source | `scripts/release/android-compare.sh` | S3 |
 
 Not said anywhere, because it is not so: that the app works without a server, that it reaches a server over the open

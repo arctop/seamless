@@ -80,6 +80,23 @@ class ChoiceTest {
     }
 
     @Test
+    fun aMoveThatIsForGoodTakesNoTime() {
+        val move = item("access-move")
+        val forGood = facts.getValue("access-move")
+        assertEquals("move", forGood.kind)
+        assertFalse(forGood.locked)
+        fun choose(duration: String, facts: Facts) =
+            Choice(listOf(move), "approve", mapOf("access" to str(facts.access), "duration" to str(duration)), facts)
+        choose("session", forGood)
+        for (duration in listOf("1h", "4h", "")) assertNoDecision("a move for good, for $duration") { choose(duration, forGood) }
+        // A move that opens the project's lock as well: the time is the lock's, and the owner chooses it.
+        val bytes = Vectors.cases("facts.json").single { it.text("name") == "access-move" }.bytes("bytes")
+        val withLock = Facts.read(String(bytes).replace("\"locked\":\"no\"", "\"locked\":\"yes\"").toByteArray())
+        choose("1h", withLock)
+        choose("session", withLock)
+    }
+
+    @Test
     fun theChoicesAreTheRowsAndOfTheirForm() {
         val gate = listOf(item("gate"))
         Choice(gate, "clear", mapOf("note" to str("")))

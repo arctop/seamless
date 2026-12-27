@@ -58,6 +58,8 @@ class Choice(
             val shown = facts ?: refuse("without the request's facts")
             if (!shown.areOf(item)) refuse("with the facts of another request")
             if (text("access") !in shown.offeredAccess) refuse("with an access the request does not offer")
+            // A move that opens no lock is for good: it has no time to choose, and the server takes "session" alone.
+            if (shown.kind == "move" && !shown.locked && text("duration") != "session") refuse("with a time for a move that is for good")
         }
         if ("release" in params && text("release") !in setOf("yes", "no")) refuse("with a flag that is no flag")
         if ("through" in params && !TIME.matches(text("through"))) refuse("with a time in another form")

@@ -68,7 +68,18 @@ android {
     // A list of the libraries that only Google can read. The APK beside the release does not carry one.
     dependenciesInfo { includeInApk = false }
 
-    testOptions { unitTests { isIncludeAndroidResources = true } }
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            // The server's own files, where its tests write them (src/test/.../Vectors.kt): never a copy.
+            all {
+                for (server in listOf("phonemsg/testdata/vectors", "ownerapi/golden")) {
+                    it.inputs.dir(rootDir.resolve("../internal/$server").canonicalFile).withPropertyName(server)
+                        .withPathSensitivity(PathSensitivity.RELATIVE)
+                }
+            }
+        }
+    }
 
     lint {
         abortOnError = true
@@ -168,6 +179,7 @@ abstract class CheckManifest : DefaultTask() {
         }
         val main = components.filter { it.android("name") == launcher.get() }
         want(main.size == 1 && main.single().tagName == "activity", "${launcher.get()}: not one activity")
+        want(main.all { it.android("launchMode") in listOf("singleTask", "2") }, "${launcher.get()}: not in a task of its own")
         val filters = main.flatMap { it.all("intent-filter") }
         val takes = filters.flatMap { it.all("action") + it.all("category") }.map { it.android("name") }
         want(

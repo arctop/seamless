@@ -6,6 +6,7 @@
 
 android.permission.INTERNET        # the server, over TLS alone. A normal permission: nobody is asked
 android.permission.USE_BIOMETRIC   # Android's own prompt, which releases the approver key for one signature. Normal as well
+android.permission.HIDE_OVERLAY_WINDOWS   # no other app's window over a button that decides (Android 12 and later). Normal as well
 android.permission.CAMERA          # reads the server's pairing code. Asked for when the owner chooses to scan, never before
 
 {id}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION   # no request: androidx.core declares it so that other apps cannot send this one its own broadcasts
