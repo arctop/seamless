@@ -341,6 +341,37 @@ func TestHomeDeck_AChangedItemIsRefused(t *testing.T) {
 	require.True(t, tkTaskByID(t, c.db, first).Gate.Open(), "nothing was decided")
 }
 
+// The deck's fields mean something only on a route that decides the item they
+// name. Posted to another item's route they are ignored: that route decides
+// its own item by its own checks, answers as it does anywhere else, and the
+// item the fields name is not touched.
+func TestHomeDeck_TheFieldsNameOnlyTheirOwnItem(t *testing.T) {
+	c := ndNew(t, "advanced", ndAllOn)
+	now := time.Now().UTC()
+	first := hmGate(t, c, "First question", "answer one", "", now.Add(-time.Hour))
+	second := hmGate(t, c, "Second question", "answer two", "", now.Add(-2*time.Hour))
+	f := hmFormTo(t, sbPage(t, c.mux, homeDeckHref(nil, needs.ItemID(needs.Gates, first))), "/console/tasks/"+first+"/gate/clear")
+	require.True(t, f.Fields.Has(homeDeckField))
+	other := "/console/tasks/" + second + "/gate/clear"
+
+	// The first gate's mark opens nothing on the second one.
+	f.Fields.Set("note", "Yes.")
+	_, _, errMsg := hmLanded(t, dcFollow(c.mux, other, f.Fields.Encode()))
+	require.NotEmpty(t, errMsg)
+	require.True(t, tkTaskByID(t, c.db, first).Gate.Open())
+	require.True(t, tkTaskByID(t, c.db, second).Gate.Open(), "refused by its own route")
+
+	// With its own mark the second is decided, by its route and not as the
+	// deck's card: a hash that is not its own stops nothing and says nothing.
+	f.Fields.Set("mark", store.GateMark(tkTaskByID(t, c.db, second).Gate))
+	f.Fields.Set(homeHashField, "not-the-hash")
+	_, notice, errMsg := hmLanded(t, dcFollow(c.mux, other, f.Fields.Encode()))
+	require.Empty(t, errMsg)
+	require.NotContains(t, notice, "waited behind it")
+	require.True(t, tkTaskByID(t, c.db, first).Gate.Open(), "the item the fields name is untouched")
+	require.False(t, tkTaskByID(t, c.db, second).Gate.Open())
+}
+
 // The day beside the deck: what moved since the owner looked, with Caught
 // up and its contract; who runs now; and what can be handed out, each task
 // with its id to copy. One h1, and no second copy of the queue.

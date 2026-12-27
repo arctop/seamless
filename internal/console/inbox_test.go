@@ -235,6 +235,8 @@ func TestHome_AGateIsItsQuestion(t *testing.T) {
 		require.Contains(t, f.Body, `id="home-note-`+mark+`" name="note"`, "the field's id carries the mark: another question gets another field")
 		require.Contains(t, f.Body, `data-reader-key="a"`)
 		require.Contains(t, f.Body, `data-confirm-unless="note"`, "an empty answer asks once more")
+		require.Contains(t, f.Body, `data-confirm="Send no answer? The agent reads an empty note, and the console cannot take this back."`,
+			"which is what it asks: without the question the empty answer would post")
 		require.Contains(t, page, homeFinal, "the pane says there is no undo before a key is pressed")
 	}
 	// The fragment is the pane alone.
@@ -498,6 +500,45 @@ func TestHome_CeremoniesOpenTheirOwnPage(t *testing.T) {
 	require.Empty(t, got[needs.Release].Post, "no release of what was not read")
 	require.Equal(t, needScreen(held), got[needs.Release].Href)
 	require.NotEmpty(t, got[needs.Discard].Post, "discarding needs no reading")
+}
+
+// What an approval lets through is shown whole or the approval is made on
+// the item's page. The text's short copy on the item says nothing of that
+// where the whole was read; an update's changes and a plan's opening do.
+func TestHome_NothingIsApprovedInPart(t *testing.T) {
+	fact := func(name string, cut bool) needs.Fact { return needs.Fact{Name: name, Value: "words", Cut: cut} }
+	for _, tc := range []struct {
+		name, kind string
+		facts      []needs.Fact
+		posts      bool
+	}{
+		{"a write whole", needs.Held, []needs.Fact{fact("content", true), fact("text", false)}, true},
+		{"a write cut", needs.Held, []needs.Fact{fact("content", true), fact("text", true)}, false},
+		{"a write in its short form", needs.Held, []needs.Fact{fact("content", true)}, false},
+		{"an update whose changes are cut", needs.Held, []needs.Fact{fact("text", false), {Name: "diff", Values: []string{"+a"}, Cut: true}}, false},
+		{"an update whole", needs.Held, []needs.Fact{fact("text", false), {Name: "diff", Values: []string{"+a"}}}, true},
+		{"a task whole", needs.Proposed, []needs.Fact{fact("body", true), fact("text", false)}, true},
+		{"a task cut", needs.Proposed, []needs.Fact{fact("body", true), fact("text", true)}, false},
+		{"a plan whole", needs.Plans, []needs.Fact{fact("opening", true), fact("body", false)}, true},
+		{"a plan cut", needs.Plans, []needs.Fact{fact("opening", false), fact("body", true)}, false},
+		{"a plan's opening alone", needs.Plans, []needs.Fact{fact("opening", false)}, false},
+	} {
+		it := needs.Item{ID: needs.ItemID(tc.kind, "01T"), Kind: tc.kind, Thing: "01T", Project: "example-ops", Decisions: needs.DecisionsFor(tc.kind, "", needs.Tier{})}
+		require.NoError(t, it.Seal())
+		ds, _ := homeDecisions(it, "", tc.facts)
+		for _, d := range ds {
+			if !homeAffirms(d.Name) {
+				require.NotEmpty(t, d.Post, "%s: a refusal needs no reading", tc.name)
+				continue
+			}
+			require.Equal(t, tc.posts, d.Post != "", tc.name)
+			if !tc.posts {
+				require.Equal(t, needScreen(it), d.Href, tc.name)
+				require.Equal(t, homeOnlyPart, d.Title, tc.name)
+				require.Empty(t, d.Fields, tc.name)
+			}
+		}
+	}
 }
 
 // An agent's words are drawn as the agent's words, escaped; and a held write
