@@ -105,6 +105,7 @@ func (s *Server) lockRequester(ctx context.Context, project string) (access.Lock
 	ways := callWays(ctx, s.cfg.Approvals.Ways(ctx, a.ID))
 	out := access.LockRequest{
 		ID: a.ID, Short: approval.ShortID(a.ID), Refresh: a.Kind == store.AccessKindRefresh, Page: ways.Page, TouchID: ways.TouchID,
+		Phone: ways.Phone,
 	}
 	if !out.Refresh {
 		// A lease this tree held on the project that has since ended: the

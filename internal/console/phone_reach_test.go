@@ -90,13 +90,13 @@ func unlockPhoneSign(t *testing.T, key *ecdsa.PrivateKey, tk approval.PhoneUnloc
 // unlockPhoneApprovals is the approval service of these tests' console, over
 // db: the fixture's own (unlock_test.go) with what a phone needs. Every test
 // here gets its service from it: the one place that turns the phones feature
-// on (approval.Config.Phones, once step A5's switch is merged).
+// on (approval.Config.Phones).
 func unlockPhoneApprovals(t *testing.T, db *sql.DB, keptOut bool) *approval.Service {
 	t.Helper()
 	v, err := passkey.New(passkey.Config{RPID: "localhost", Origins: []string{approverOrigin}})
 	require.NoError(t, err)
 	return approval.New(approval.Config{DB: db, Passkeys: v, Origins: []string{approverOrigin}, Events: events.NewRecorder(db),
-		ForceLocked: []string{lockedSlug}, PhonesKeptOut: keptOut})
+		ForceLocked: []string{lockedSlug}, Phones: true, PhonesKeptOut: keptOut})
 }
 
 // unlockPhoneConsole is the locked console (example-finance locked,

@@ -56,6 +56,11 @@ func peerAuthChecks(ctx context.Context, cfg config.Config, db *sql.DB, env peer
 		out = append(out, check{statusOK, "peer_auth.force_locked", fmt.Sprintf("locked: [%s] (force locked in this file: [%s]); closed to every owner request "+
 			"that holds no lease the owner approved (the TCP bearer key never holds one)", strings.Join(locked, ", "), strings.Join(policy.ForceLocked(), ", "))})
 		out = append(out, approverCheck(ctx, db, runtime.GOOS))
+		// The paired phones' keys, said only while the phones feature is on
+		// and one is paired (approvers.go).
+		if c, ok := approverPhonesCheck(ctx, cfg, db); ok {
+			out = append(out, c)
+		}
 	}
 	familyFences := familyFencesOn(ctx, cfg, db)
 	for _, e := range policy.RestrictedEntries() {

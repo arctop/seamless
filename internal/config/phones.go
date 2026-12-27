@@ -33,6 +33,18 @@ type Phones struct {
 	// certificate phones see now first, and before a renewal the next one
 	// after it. Empty, the default, accepts the daemon's own alone.
 	Certificates []string `yaml:"certificates"`
+	// KeepOutOfLockedProjects keeps every paired phone away from locked
+	// projects: with it on, no phone approves anything that opens one (a
+	// lock's access request or its refresh, and a read grant, a tab request
+	// or a move whose target is locked), and no phone unlocks one to read it.
+	// Those stay with a passkey, the Touch ID key and the terminal. A phone
+	// still decides everything else it may, and still denies. Off, the
+	// default, a phone approves and opens what a passkey does. It is for an
+	// owner who wants a phone for everyday decisions and keeps locked
+	// projects at the computer. It means something only under peer_auth,
+	// where projects are locked. Like every key here it is read from the file
+	// alone, once, when the daemon starts.
+	KeepOutOfLockedProjects bool `yaml:"keep_out_of_locked_projects"`
 }
 
 // PhoneLeaf reads a certificate fingerprint as phones.certificates may write

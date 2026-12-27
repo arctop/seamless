@@ -34,6 +34,8 @@ type LockRequest struct {
 	// remedy hedges that offer with (Ways.TouchIDIf).
 	TouchID   bool
 	TouchIDIf string
+	// Phone reports a paired phone that may approve the request (Ways.Phone).
+	Phone bool
 	// Ended is when this tree's last lease on the project ended (expired or
 	// revoked), zero when it never held one: the refusal then says when
 	// access ended, so the agent can tell a lapsed approval from none.
@@ -82,17 +84,24 @@ type Ways struct {
 	// the request's passkey page ("" before a request exists).
 	Passkey bool
 	Page    string
+	// Phone reports a paired phone whose approver key may approve this
+	// request (the phones feature, off by default): the owner decides it in
+	// the app, with a biometric. False on every install without the feature
+	// or without a paired phone, and for a request the owner's switch keeps
+	// phones from, so the words are then what they always were.
+	Phone bool
 }
 
 // ways is the request's approval paths.
 func (r LockRequest) ways() Ways {
-	return Ways{TouchID: r.TouchID, TouchIDIf: r.TouchIDIf, Passkey: r.Page != "", Page: r.Page}
+	return Ways{TouchID: r.TouchID, TouchIDIf: r.TouchIDIf, Passkey: r.Page != "", Page: r.Page, Phone: r.Phone}
 }
 
 // OwnerApproves says how the owner approves request short, offering only the
 // paths w holds: Touch ID in the approval dialog, a terminal of their own
-// (always, never `!` in the agent's session: NotBang), a passkey. With short
-// "" -- no request filed yet -- the words name "the request's id" instead.
+// (always, never `!` in the agent's session: NotBang), a passkey, a paired
+// phone. With short "" -- no request filed yet -- the words name "the
+// request's id" instead.
 func (w Ways) OwnerApproves(short string) string {
 	terminal := OwnTerminal + " with `seam approve " + short + "` " + NotBang
 	if short == "" {
@@ -113,12 +122,20 @@ func (w Ways) OwnerApproves(short string) string {
 	case w.Passkey:
 		ways = append(ways, "with a passkey on the request's console page")
 	}
+	if w.Phone {
+		ways = append(ways, OnPairedPhone)
+	}
 	return "the owner approves it " + orList(ways)
 }
 
+// OnPairedPhone is how a remedy names the owner's paired phone as a way to
+// approve: the request shows in the app, and the phone's key signs the
+// decision. Said only where Ways.Phone is set.
+const OnPairedPhone = "on a paired phone"
+
 // StillPending says how the owner may still decide request short once an
 // approval dialog ended without a decision: a terminal of their own (always;
-// NotBang), a passkey, Touch ID in the next dialog.
+// NotBang), a passkey, Touch ID in the next dialog, a paired phone.
 func (w Ways) StillPending(short string) string {
 	ways := []string{"`seam approve " + short + "` " + OwnTerminal + " " + NotBang}
 	if w.Page != "" {
@@ -126,6 +143,9 @@ func (w Ways) StillPending(short string) string {
 	}
 	if w.TouchID {
 		ways = append(ways, "Touch ID in the next approval dialog")
+	}
+	if w.Phone {
+		ways = append(ways, "a paired phone")
 	}
 	return orList(ways)
 }

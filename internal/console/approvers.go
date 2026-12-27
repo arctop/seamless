@@ -137,6 +137,58 @@ type approversData struct {
 	// WarrantKeys is the Export for executors section (warrants_export.go),
 	// nil unless the Warrants screen is offered.
 	WarrantKeys *wrKeysExport `json:"warrant_keys,omitempty"`
+	// Phones are the approver keys of the paired phones (the phones feature;
+	// plan:phone-app): empty unless the feature is on and a phone is paired,
+	// and the page then says nothing of phones at all. They are listed apart
+	// from Credentials and not counted with them: a phone's key approves what
+	// waits on Home from its own phone and nothing on this page (no sign-in,
+	// no lock change, no restore, no warrant, no enrollment).
+	Phones []approverPhoneRow `json:"phones,omitempty"`
+	// PhonesKeptOut is the owner's switch that keeps phones away from locked
+	// projects (phones.keep_out_of_locked_projects); said only beside Phones.
+	PhonesKeptOut bool `json:"phones_kept_out,omitempty"`
+}
+
+// approverPhoneRow is one paired phone's approver key. It ends with its
+// phone: RevokeCommand is the terminal command that revokes the phone, and
+// the Devices page revokes it too.
+type approverPhoneRow struct {
+	ID       string     `json:"id"`
+	Name     string     `json:"name"`
+	Device   string     `json:"device"`
+	AddedAt  time.Time  `json:"added_at"`
+	LastUsed *time.Time `json:"last_used_at,omitempty"`
+	// Added is the day the phone was paired, as the card says it.
+	Added         string `json:"-"`
+	RevokeCommand string `json:"-"`
+}
+
+// approvalPhones is what the Approvers page asks of the approval service
+// about phones. It is asked through an assertion, so a view that knows no
+// phones (every one before the feature) is one where the feature is off.
+type approvalPhones interface {
+	PhonesOn() bool
+	PhonesKeptOut() bool
+}
+
+// approverPhones lists the paired phones' approver keys for the page, with
+// the owner's switch: nothing, and no read of the store, while the phones
+// feature is off.
+func (s *Service) approverPhones(ctx context.Context, now time.Time) ([]approverPhoneRow, bool, error) {
+	phones, ok := s.cfg.Approvals.(approvalPhones)
+	if !ok || !phones.PhonesOn() {
+		return nil, false, nil
+	}
+	keys, err := store.PhoneApprovers(ctx, s.db(ctx))
+	if err != nil {
+		return nil, false, err
+	}
+	rows := make([]approverPhoneRow, 0, len(keys))
+	for _, c := range keys {
+		rows = append(rows, approverPhoneRow{ID: c.ID, Name: c.Name, Device: c.DeviceID, AddedAt: c.AddedAt, LastUsed: c.LastUsedAt,
+			Added: approverDay(c.AddedAt, now), RevokeCommand: s.daemonCommand("devices revoke " + c.DeviceID)})
+	}
+	return rows, len(rows) > 0 && phones.PhonesKeptOut(), nil
 }
 
 // The sentence each lock-only page answers with while peer_auth is off
@@ -192,6 +244,10 @@ func (s *Service) approversPage(w http.ResponseWriter, r *http.Request) {
 	}
 	d.WarrantKeys = s.warrantKeysFor(r)
 	now := time.Now()
+	if d.Phones, d.PhonesKeptOut, err = s.approverPhones(r.Context(), now); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
 	for _, c := range creds {
 		d.Credentials = append(d.Credentials, approverRow{
 			ID: c.ID, Kind: c.Kind, Name: c.Name, Synced: c.BackupState, AddedAt: c.AddedAt,

@@ -162,47 +162,52 @@ func TestVerifyPhone_EveryRefusalIsTheOneError(t *testing.T) {
 		require.NoError(t, err)
 		return w
 	}
+	// The cases that change nothing share one world; a case that revokes a
+	// phone or rewrites a row gets its own.
+	shared := build(t)
 	for _, tc := range []struct {
 		name string
 		// arrange changes the world and returns the device, message and
 		// signature offered.
 		arrange func(t *testing.T, w *world) (string, []byte, []byte)
+		// changes marks a case that changes the world for the ones after it.
+		changes bool
 	}{
 		{"another phone's key signs for this phone", func(t *testing.T, w *world) (string, []byte, []byte) {
 			return w.one.phone.ID, w.msg, proofSign(t, w.two.key, w.msg)
-		}},
+		}, false},
 		{"this phone's signature offered in another phone's session", func(t *testing.T, w *world) (string, []byte, []byte) {
 			return w.two.phone.ID, w.msg, proofSign(t, w.one.key, w.msg)
-		}},
+		}, false},
 		{"a Touch ID key signs for the phone", func(t *testing.T, w *world) (string, []byte, []byte) {
 			return w.one.phone.ID, w.msg, proofSign(t, w.touch, w.msg)
-		}},
+		}, false},
 		{"a Touch ID credential's id named as the device", func(t *testing.T, w *world) (string, []byte, []byte) {
 			return w.touchID.ID, w.msg, proofSign(t, w.touch, w.msg)
-		}},
+		}, false},
 		{"the credential's id named as the device", func(t *testing.T, w *world) (string, []byte, []byte) {
 			return w.one.cred.ID, w.msg, proofSign(t, w.one.key, w.msg)
-		}},
+		}, false},
 		{"no such device", func(t *testing.T, w *world) (string, []byte, []byte) {
 			return "01JNOSUCHDEVICE", w.msg, proofSign(t, w.one.key, w.msg)
-		}},
+		}, false},
 		{"no device named", func(t *testing.T, w *world) (string, []byte, []byte) {
 			return "", w.msg, proofSign(t, w.one.key, w.msg)
-		}},
+		}, false},
 		{"a phone that still waits for the terminal step", func(t *testing.T, w *world) (string, []byte, []byte) {
 			p, _, key := proofBeginPhone(t, w.db, "phone-three", proofT0)
 			return p.ID, w.msg, proofSign(t, key, w.msg)
-		}},
+		}, false},
 		{"a revoked phone", func(t *testing.T, w *world) (string, []byte, []byte) {
 			_, _, err := store.RevokeDeviceEndingAccess(ctx, w.db, w.one.phone.ID, "console", proofT0.Add(time.Minute))
 			require.NoError(t, err)
 			return w.one.phone.ID, w.msg, proofSign(t, w.one.key, w.msg)
-		}},
+		}, true},
 		{"a phone no longer active whose credential row is still there", func(t *testing.T, w *world) (string, []byte, []byte) {
 			_, err := w.db.ExecContext(ctx, `UPDATE devices SET status = ? WHERE id = ?`, store.DeviceRevoked, w.one.phone.ID)
 			require.NoError(t, err)
 			return w.one.phone.ID, w.msg, proofSign(t, w.one.key, w.msg)
-		}},
+		}, true},
 		{"a credential row that holds another key than the phone's row", func(t *testing.T, w *world) (string, []byte, []byte) {
 			other := proofKey(t)
 			point, err := other.PublicKey.Bytes()
@@ -210,35 +215,38 @@ func TestVerifyPhone_EveryRefusalIsTheOneError(t *testing.T) {
 			_, err = w.db.ExecContext(ctx, `UPDATE approver_credentials SET public_key = ? WHERE id = ?`, point, w.one.cred.ID)
 			require.NoError(t, err)
 			return w.one.phone.ID, w.msg, proofSign(t, other, w.msg)
-		}},
+		}, true},
 		{"one byte of the message changed", func(t *testing.T, w *world) (string, []byte, []byte) {
 			sig := proofSign(t, w.one.key, w.msg)
 			changed := append([]byte(nil), w.msg...)
 			changed[len(changed)-2] ^= 0x01
 			return w.one.phone.ID, changed, sig
-		}},
+		}, false},
 		{"a signature over another message", func(t *testing.T, w *world) (string, []byte, []byte) {
 			return w.one.phone.ID, w.msg, proofSign(t, w.one.key, proofUnlockMessage(t, w.one, "example-finance"))
-		}},
+		}, false},
 		{"the same members under the Touch ID tag", func(t *testing.T, w *world) (string, []byte, []byte) {
 			touch := TouchIDApproveMessage("01JREQ", []byte("challenge"), "digest", "read and write", For1h)
 			return w.one.phone.ID, w.msg, proofSign(t, w.one.key, touch)
-		}},
+		}, false},
 		{"no signature", func(t *testing.T, w *world) (string, []byte, []byte) {
 			return w.one.phone.ID, w.msg, nil
-		}},
+		}, false},
 		{"bytes that are no signature", func(t *testing.T, w *world) (string, []byte, []byte) {
 			return w.one.phone.ID, w.msg, []byte("not a signature at all")
-		}},
+		}, false},
 		{"a signature with a byte after it", func(t *testing.T, w *world) (string, []byte, []byte) {
 			return w.one.phone.ID, w.msg, append(proofSign(t, w.one.key, w.msg), 0x00)
-		}},
+		}, false},
 		{"an empty message", func(t *testing.T, w *world) (string, []byte, []byte) {
 			return w.one.phone.ID, nil, proofSign(t, w.one.key, nil)
-		}},
+		}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			w := build(t)
+			w := shared
+			if tc.changes {
+				w = build(t)
+			}
 			device, msg, sig := tc.arrange(t, &w)
 			_, err := VerifyPhone(ctx, w.db, device, msg, sig, proofT0.Add(2*time.Minute))
 			require.ErrorIs(t, err, ErrPhoneSignature)

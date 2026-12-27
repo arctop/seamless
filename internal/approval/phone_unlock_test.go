@@ -28,11 +28,11 @@ func (c *unlockClock) now() time.Time { return c.at }
 
 // unlockService is an approval service over db on clock, with its recorder.
 // Every test here builds its service through it: the one place that turns
-// the phones feature on (Config.Phones, once step A5's switch is merged).
+// the phones feature on (Config.Phones).
 func unlockService(t *testing.T, db *sql.DB, clock *unlockClock, tune func(*Config)) (*Service, *events.Recorder) {
 	t.Helper()
 	rec := events.NewRecorder(db)
-	cfg := Config{DB: db, Events: rec, Now: clock.now}
+	cfg := Config{DB: db, Events: rec, Now: clock.now, Phones: true}
 	if tune != nil {
 		tune(&cfg)
 	}

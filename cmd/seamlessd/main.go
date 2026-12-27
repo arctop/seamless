@@ -636,7 +636,7 @@ func runServe(args []string) error {
 	// console toggle: so the service is always built, and every surface asks
 	// the switch live and leaves it unused while it is off -- the default.
 	grantSvc := approval.NewGrants(approval.GrantsConfig{DB: db, Approvals: approvalSvc, Events: rec,
-		Host: config.Hostname(), LeaseCap: cfg.PeerAuth.LeaseCap(), Logger: logger})
+		Host: config.Hostname(), LeaseCap: cfg.PeerAuth.LeaseCap(), Phones: phonesOn(cfg), Logger: logger})
 	var mcpApprovals mcp.Approvals
 	var hookApprovals hooks.Approvals
 	var revokeLeases func(context.Context, string) (int64, error)

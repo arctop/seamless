@@ -24145,6 +24145,7 @@ rejected until one is set - `seamlessd doctor` reports it as a warning.
 | `warrants.default_ttl` | duration | `24h` |
 | `warrants.expiring_lead` | duration | `6h` |
 | `phones.certificates` | []string | - |
+| `phones.keep_out_of_locked_projects` | bool | - |
 | `board.rate_per_session` | int | `60` |
 | `board.rate_per_account` | int | `300` |
 | `board.rate_window` | duration | `10m` |
@@ -25021,6 +25022,22 @@ update:
 #   # Each message is held to max_text_bytes too.
 #   # env: SEAMLESS_BOARD_CONVERSATION_MAX_BYTES
 #   conversation_max_bytes: 262144
+
+# Paired phones (features.phones: off by default, and turned on in this file
+# or the environment only). Every key of this block is read from the file
+# alone, once, when the daemon starts: none has an environment override and
+# the console changes none. The block is new in this release and older
+# releases refuse config keys they do not know, so it is left commented out
+# here.
+# phones:
+#   # Keep every paired phone away from locked projects. With true, no phone
+#   # approves anything that opens one (a lock's access request or its
+#   # refresh, and a read grant, a tab request or a move whose target is
+#   # locked) and no phone unlocks one to read it: those stay with a passkey,
+#   # the Touch ID key and the terminal. A phone still decides everything
+#   # else it may, and still denies. It means something only under peer_auth,
+#   # where projects are locked.
+#   keep_out_of_locked_projects: false
 ```
 
 ---

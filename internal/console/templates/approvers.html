@@ -33,9 +33,38 @@
   </li>
   {{end}}
 </ul>
+{{else if .Phones}}
+<p class="ap-empty">{{icon "key-round"}}<span>No passkey or Touch ID key is enrolled yet. Until one is, a paired phone and the terminal path approve: <code>seam approve</code> in your own terminal.</span></p>
 {{else}}
 <p class="ap-empty">{{icon "key-round"}}<span>Nothing is enrolled yet. Until something is, only the terminal path approves: <code>seam approve</code> in your own terminal.</span></p>
 {{end}}
+{{- /* The paired phones' keys (the phones feature): only while one is paired.
+     They are apart from the keys above and not counted with them: a phone's
+     key approves from its own phone, and does nothing on this page. It ends
+     with its phone, so its card names the command that revokes the phone.
+     The trim marks keep the page byte for byte what it was with no phone. */ -}}
+{{- if .Phones}}
+
+<section class="ap-add ap-phones" aria-labelledby="ap-phones-title" data-approver-phones>
+  <h2 class="ap-kicker" id="ap-phones-title">On a paired phone</h2>
+  <p class="ap-lede">A paired phone's key approves what waits on Home, from that phone alone and with a fingerprint each time.{{if .PhonesKeptOut}} This server keeps phones away from locked projects: a phone approves no access to one and opens none.{{end}} It does not sign you in to this console, change a lock, restore a backup, sign a warrant or add a key: those stay with a passkey and the terminal.</p>
+  <ul class="ap-keys" aria-label="Paired phones' keys">
+    {{range .Phones}}
+    <li class="ap-key" data-approver="{{.ID}}" data-kind="phone">
+      <div class="ap-key-head">
+        <span class="ap-key-icon">{{icon "fingerprint"}}</span>
+        <div class="ap-key-name"><strong>{{.Name}}</strong><span>phone's key &middot; in the app on that phone</span></div>
+        <span class="hint ap-key-more"><button type="button" class="hint-btn" aria-label="{{.Name}}: its id, and how to remove it" aria-describedby="approver-more-{{.ID}}">{{icon "ellipsis-vertical"}}</button><span class="hint-pop" id="approver-more-{{.ID}}" role="tooltip">Its id is <code>{{.ID}}</code>, and its phone is device <code>{{.Device}}</code>. How it was added: by the terminal step that paired the phone. It ends with its phone: revoke the phone on the <a href="/console/devices">Devices page</a>, or run this in your own terminal, as the daemon's account: <code class="ap-remove">{{.RevokeCommand}}</code>. That also ends the leases and grants this key approved.</span></span>
+      </div>
+      <div class="ap-key-chips">
+        {{if .LastUsed}}<span class="badge ok compact">{{timeAs .LastUsed (printf "used %s" (agoPhrase .LastUsed))}}</span>{{else}}<span class="badge quiet compact">never used</span>{{end}}
+        <span class="badge quiet compact">{{timeAs .AddedAt (printf "paired %s" .Added)}}</span>
+      </div>
+    </li>
+    {{end}}
+  </ul>
+</section>
+{{- end}}
 
 {{/* Add one: two tiles, real radios, and the panel under them follows the
      one chosen (console.css, without script). */}}

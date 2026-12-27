@@ -10,9 +10,10 @@ package approval
 // checked, never a claim it took.
 //
 // Every approval path ends in Approve: the terminal (a commit by the daemon's
-// own account), a passkey assertion, or a Touch ID signature. An acceptance
-// without a proof grants nothing, and the facts the owner saw are part of the
-// decision: a digest of them must match the facts as they stand.
+// own account), a passkey assertion, a Touch ID signature, or, with the phones
+// feature on, a paired phone's signature (provePhone). An acceptance without a
+// proof grants nothing, and the facts the owner saw are part of the decision:
+// a digest of them must match the facts as they stand.
 
 import (
 	"bytes"
@@ -32,7 +33,10 @@ import (
 	"github.com/arctop/seamless/internal/access"
 	"github.com/arctop/seamless/internal/config"
 	"github.com/arctop/seamless/internal/core"
+	"github.com/arctop/seamless/internal/devices"
+	"github.com/arctop/seamless/internal/needs"
 	"github.com/arctop/seamless/internal/passkey"
+	"github.com/arctop/seamless/internal/phonemsg"
 	"github.com/arctop/seamless/internal/store"
 )
 
@@ -388,7 +392,8 @@ const (
 //     reported the process and its program: every other fact about the asker
 //     is that computer's;
 //   - tab: a restricted account's agent tab asks to read and write inside the
-//     project, and only a passkey or the owner's terminal approves it;
+//     project, and only a passkey or the owner's terminal approves it (or,
+//     with the phones feature on, a paired phone: tab.go's tabProofs);
 //   - move: an approved move takes the agent into the project for good, with
 //     everything it carries, and out of every place it could write before;
 //   - copy_into: an approved read lets the project's content leave, into
@@ -841,6 +846,7 @@ func (s *Service) factsOf(ctx context.Context, a store.AccessApproval) (Facts, e
 		if err := s.kindFacts(ctx, a, iso, &f); err != nil {
 			return Facts{}, fmt.Errorf("%s: %w", op, err)
 		}
+		s.tabProofs(&f)
 	}
 	if a.Kind == store.AccessKindRefresh {
 		warn(WarnRefreshOfLease, "this session already holds a lease on the project; approving replaces it")
@@ -1109,16 +1115,29 @@ func (s *Service) Approve(ctx context.Context, d Decision) (store.AccessLease, e
 		return store.AccessLease{}, fmt.Errorf("%s: %w", op, err)
 	}
 	s.record(ctx, core.Event{Kind: core.EventAccessApproved, ItemID: a.ID, SessionID: a.SessionID, ProjectSlug: a.Project,
-		Payload: map[string]any{"lease": lease.ID, "proof": d.Proof.Kind, "seconds": int64(length / time.Second), "duration": d.Duration}})
+		Payload: phoneProofPayload(map[string]any{"lease": lease.ID, "proof": d.Proof.Kind, "seconds": int64(length / time.Second),
+			"duration": d.Duration}, d, decidedBy)})
 	return lease, nil
+}
+
+// phoneProofPayload adds to an approval's event what a phone's proof names
+// beside its kind: the credential that signed and the phone it belongs to,
+// both ids. Every other proof leaves the payload as it was.
+func phoneProofPayload(payload map[string]any, d Decision, decidedBy string) map[string]any {
+	if d.Proof.Kind == ProofPhone && d.Proof.Phone != nil {
+		payload["credential"] = decidedBy
+		payload["device"] = d.Proof.Phone.Device
+	}
+	return payload
 }
 
 // prove verifies a decision's proof over request a, whose facts (and their
 // digest) the owner was shown, for word, the access chosen (accessWord), and
 // returns who decided: the daemon's account, or the approver credential that
-// signed. It is the one proof check of the approve core, for a lock's lease, a
-// grant and a move alike, so it also refuses, whatever the proof, a request
-// no proof can make safe: a relay's process nobody named (relay.go).
+// signed (a passkey, a Touch ID key, a paired phone's key). It is the one
+// proof check of the approve core, for a lock's lease, a grant and a move
+// alike, so it also refuses, whatever the proof, a request no proof can make
+// safe: a relay's process nobody named (relay.go).
 func (s *Service) prove(ctx context.Context, a store.AccessApproval, facts Facts, d Decision, word string, now time.Time) (string, error) {
 	if err := storedRelayRefusal(a); err != nil {
 		return "", fmt.Errorf("%s: %w", ShortID(a.ID), err)
@@ -1167,6 +1186,8 @@ func (s *Service) prove(ctx context.Context, a store.AccessApproval, facts Facts
 			return "", err
 		}
 		return row.ID, nil
+	case ProofPhone:
+		return s.provePhone(ctx, a, facts, d, word, now)
 	case ProofTouchID:
 		if a.Account != "" {
 			// A tab request (tab.go): the asking agent runs in a restricted
@@ -1188,6 +1209,133 @@ func (s *Service) prove(ctx context.Context, a store.AccessApproval, facts Facts
 	default:
 		return "", ErrNoProof
 	}
+}
+
+// ErrPhoneProofElsewhere is a phone's proof offered anywhere but in a session
+// of that phone on the owner API: in no phone's session (the console, the
+// socket), in another phone's, through a relay or a key device, or by a
+// restricted account.
+var ErrPhoneProofElsewhere = errors.New("a phone's proof is accepted only in a session of that phone")
+
+// phoneSessionOfEdge is Config.PhoneSession as the daemon runs: the phone the
+// owner API's edge matched for this request (devices.PhoneOf).
+func phoneSessionOfEdge(ctx context.Context) (string, bool) {
+	p, ok := devices.PhoneOf(ctx)
+	return p.DeviceID, ok
+}
+
+// provePhone is prove for a paired phone's proof (ProofPhone; plan:phone-app,
+// design sections 5 and 6). It is accepted for a lock's lease and its
+// refresh, a read grant (read-only and read and write), a move and a tab
+// request: what a passkey approves. In this order:
+//
+//   - the phones feature is on (Config.Phones); off, a phone's proof is no
+//     proof at all, as before the feature existed;
+//   - the proof came where a phone's comes from: in a session of that same
+//     phone (Config.PhoneSession: the mark of the owner API's edge), which a
+//     request of the console, of the socket or of another phone does not
+//     carry; and with no relay's or key device's credential and no socket
+//     caller beside it;
+//   - the owner's switch (Config.PhonesKeptOut): a request whose target is
+//     locked is ErrPhoneKeptOut, before any signature is looked at;
+//   - the message the server rebuilt is this decision and nothing else. It is
+//     built elsewhere (the phone's decisions, internal/console), so it is
+//     checked here against the request, the facts as they stand and the
+//     decision: one item, this request's; the decision approve; exactly the
+//     params access and duration as chosen, the access always named; exactly
+//     the bind challenge and facts, the request's own challenge and the hash
+//     of the canonical facts; the phone of this proof. A message that says
+//     anything else is refused, whoever signed it;
+//   - the signature, by the approver key of that phone alone (VerifyPhone),
+//     over that message; and the credential the message names is that key's.
+//
+// So a phone's approval binds what a passkey's and a Touch ID key's bind (the
+// request, its challenge, the facts, the access and the duration) and, beyond
+// them, the canonical facts the phone drew and the item it showed.
+func (s *Service) provePhone(ctx context.Context, a store.AccessApproval, facts Facts, d Decision, word string, now time.Time) (string, error) {
+	if !s.cfg.Phones {
+		return "", ErrNoProof
+	}
+	p := d.Proof.Phone
+	if p == nil || p.Device == "" {
+		return "", ErrNoProof
+	}
+	if _, device := devices.CredentialOf(ctx); device {
+		return "", ErrPhoneProofElsewhere
+	}
+	if v, ok := access.FromContext(ctx); ok {
+		if who := v.Principal(); who.Socket || who.Relay != "" || v.Account() != "" {
+			return "", ErrPhoneProofElsewhere
+		}
+	}
+	if session, ok := s.cfg.PhoneSession(ctx); !ok || session != p.Device {
+		return "", ErrPhoneProofElsewhere
+	}
+	if s.cfg.PhonesKeptOut && phoneTargetLocked(a, facts) {
+		return "", ErrPhoneKeptOut
+	}
+	m := p.Decision
+	if m.Device != p.Device || m.Decision != needs.Approve ||
+		len(m.Items) != 1 || m.Items[0].ID != needs.ItemID(needs.Access, a.ID) || !phoneHashForm(m.Items[0].Hash) {
+		return "", fmt.Errorf("%w: the message is not an approval of %s by this phone", ErrPhoneParams, ShortID(a.ID))
+	}
+	// The access is named, never left to a default: where the facts offer a
+	// choice, the decision names the one the message does.
+	chosen, named := m.Params[needs.ParamAccess].(string)
+	duration, timed := m.Params[needs.ParamDuration].(string)
+	if len(m.Params) != 2 || !named || !timed || chosen == "" || chosen != word || duration == "" || duration != d.Duration ||
+		(len(facts.AccessChoices) > 0 && d.Access != chosen) {
+		return "", fmt.Errorf("%w: the message's access and duration are not this decision's", ErrPhoneParams)
+	}
+	challenge, bound := m.Bind[needs.BindChallenge].(string)
+	factsHash, hashed := m.Bind[needs.BindFacts].(string)
+	if len(m.Bind) != 2 || !bound || !hashed || len(a.Challenge) == 0 || challenge != phonemsg.Bytes(a.Challenge) {
+		return "", fmt.Errorf("%w: the message does not bind %s", ErrPhoneParams, ShortID(a.ID))
+	}
+	canonical, err := CanonicalFacts(facts)
+	if err != nil {
+		return "", err
+	}
+	if factsHash != phonemsg.Hash(canonical) {
+		// The facts the phone drew are not the facts as they stand.
+		return "", ErrFactsChanged
+	}
+	msg, err := m.Message()
+	if err != nil {
+		return "", fmt.Errorf("%w: %w", ErrPhoneParams, err)
+	}
+	cred, err := VerifyPhone(ctx, s.cfg.DB, p.Device, msg, p.Signature, now)
+	if err != nil {
+		return "", err
+	}
+	if m.Credential != cred.ID {
+		// Signed by the phone's key, over a message that names another
+		// credential: not this phone's approval.
+		return "", ErrPhoneSignature
+	}
+	return cred.ID, nil
+}
+
+// phoneTargetLocked reports whether approving request a, whose facts are f,
+// opens a locked project: a lock's own request and its refresh always, a
+// grant, a tab request or a move when its target is locked now (Facts.Locked).
+func phoneTargetLocked(a store.AccessApproval, f Facts) bool {
+	return slices.Contains(store.AccessKinds, a.Kind) || f.Locked
+}
+
+// phoneHashForm reports whether h has the form of a hash in a signed message:
+// "sha256:" and 64 lowercase hex digits (phonemsg.Hash).
+func phoneHashForm(h string) bool {
+	const prefix = "sha256:"
+	if len(h) != len(prefix)+2*sha256.Size || !strings.HasPrefix(h, prefix) {
+		return false
+	}
+	for _, c := range h[len(prefix):] {
+		if (c < '0' || c > '9') && (c < 'a' || c > 'f') {
+			return false
+		}
+	}
+	return true
 }
 
 // signedOtherwise reports whether a passkey assertion that failed against
@@ -1325,7 +1473,9 @@ func (s *Service) Page(id string) string {
 // leaves its path out: a remedy may offer less, never a path that is not
 // there. A restricted account's tab request (tab.go) is never offered Touch
 // ID: its key lives in the owner's account, and the asking agent runs in
-// another.
+// another. Phone says that a paired phone may approve it (phoneWay): only
+// with the phones feature on and a phone paired, so an install without
+// phones reads the words it always did.
 func (s *Service) Ways(ctx context.Context, id string) access.Ways {
 	var w access.Ways
 	tab := access.AccountOf(ctx) != ""
@@ -1344,7 +1494,63 @@ func (s *Service) Ways(ctx context.Context, id string) access.Ways {
 			}
 		}
 	}
+	w.Phone = s.phoneWay(ctx, id)
 	return w
+}
+
+// phoneWay reports whether a paired phone may approve request id now: the
+// phones feature is on, a phone is paired with its approver key enrolled,
+// and the owner's switch does not keep phones from this request (Ways.Phone).
+// With the feature off it asks the store nothing. With id "", or an id that
+// names no access request, nothing says whether the target is locked, so
+// under the owner's switch the answer is no: a remedy may offer less, never
+// a path that is not there.
+func (s *Service) phoneWay(ctx context.Context, id string) bool {
+	if !s.cfg.Phones {
+		return false
+	}
+	if s.cfg.PhonesKeptOut {
+		if id == "" {
+			return false
+		}
+		a, err := store.AccessApprovalByID(ctx, s.cfg.DB, id)
+		if err != nil {
+			return false
+		}
+		locked := slices.Contains(store.AccessKinds, a.Kind)
+		if !locked {
+			if locked, err = s.lockedNow(ctx, a.Project); err != nil {
+				return false
+			}
+		}
+		if locked {
+			return false
+		}
+	}
+	return s.phonePaired(ctx)
+}
+
+// phonePaired reports whether a phone is paired now with its approver key
+// enrolled: the one thing a phone's proof needs to exist. A failed read is no.
+func (s *Service) phonePaired(ctx context.Context) bool {
+	keys, err := store.PhoneApprovers(ctx, s.cfg.DB)
+	if err != nil || len(keys) == 0 {
+		return false
+	}
+	phones, err := store.ListPhones(ctx, s.cfg.DB)
+	if err != nil {
+		return false
+	}
+	now := s.cfg.Now()
+	for _, p := range phones {
+		if p.StatusAt(now) != store.DeviceActive {
+			continue
+		}
+		if slices.ContainsFunc(keys, func(c store.ApproverCredential) bool { return c.DeviceID == p.ID }) {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *Service) record(ctx context.Context, e core.Event) {

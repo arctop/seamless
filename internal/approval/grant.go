@@ -18,7 +18,8 @@ package approval
 //     asker is the agent process the request is anchored to in the socket
 //     connection's kernel-verified chain, exactly as for a lock's lease, and
 //     the decision needs the same proofs (the daemon's account through
-//     seamlessd approve, a passkey, a Touch ID key);
+//     seamlessd approve, a passkey, a Touch ID key, or a paired phone's key
+//     with the phones feature on);
 //   - without peer_auth (advisory), the asker is the conversation of the
 //     session the connection is bound to (its client and the session id it
 //     issued), or that session when it names none, and the decision is the
@@ -26,7 +27,9 @@ package approval
 //     console's Approve -- or Approve in the agent's in-session dialog
 //     (ProofDialog, advisory.go; owner decision D7). Any process that holds
 //     the key can make it, so this tier is advisory, and every surface says
-//     so.
+//     so. A paired phone's decision is signed and verified here as well
+//     (ProofPhone): it is no weaker than under peer_auth, though the tier
+//     around it is.
 //
 // Never offered: anything involving a sealed project, on either side, and a
 // target that is not confidential. Every check runs again at approval, so a
@@ -108,8 +111,16 @@ type GrantsConfig struct {
 	Host string
 	// LeaseCap caps every grant's length; 0 means config.DefaultMaxLease.
 	LeaseCap time.Duration
-	Now      func() time.Time
-	Logger   *slog.Logger
+	// Phones reports that the phones feature is on (Config.Phones), for the
+	// advisory tier's own service: a paired phone's proof decides a grant or
+	// a move there too, and is verified as under peer_auth. Under peer_auth
+	// the approval service's own setting holds.
+	Phones bool
+	// PhoneSession is Config.PhoneSession for the advisory tier's own
+	// service: nil, what the daemon runs with, is the owner API's edge.
+	PhoneSession func(ctx context.Context) (device string, ok bool)
+	Now          func() time.Time
+	Logger       *slog.Logger
 }
 
 // Grants files and decides read grants. It is safe for concurrent use.
@@ -124,7 +135,8 @@ func NewGrants(cfg GrantsConfig) *Grants {
 	if cfg.Approvals != nil {
 		return &Grants{svc: cfg.Approvals}
 	}
-	svc := New(Config{DB: cfg.DB, Events: cfg.Events, Host: cfg.Host, LeaseCap: cfg.LeaseCap, Now: cfg.Now, Logger: cfg.Logger})
+	svc := New(Config{DB: cfg.DB, Events: cfg.Events, Host: cfg.Host, LeaseCap: cfg.LeaseCap, Phones: cfg.Phones,
+		PhoneSession: cfg.PhoneSession, Now: cfg.Now, Logger: cfg.Logger})
 	// Without peer_auth nothing is locked, whatever a table remembers.
 	svc.lockless = true
 	return &Grants{advisory: true, svc: svc}
@@ -305,7 +317,7 @@ func (g *Grants) Approve(ctx context.Context, d Decision) (store.AccessGrant, er
 		payload["account"] = a.Account
 	}
 	g.svc.record(ctx, core.Event{Kind: core.EventAccessGranted, ItemID: a.ID, SessionID: a.SessionID, ProjectSlug: a.Project,
-		Payload: payload})
+		Payload: phoneProofPayload(payload, d, decidedBy)})
 	if a.Account != "" {
 		// A tab grant confines its tab to the target by the clearance rule;
 		// it is no write confinement of the project it asked from.
@@ -404,10 +416,11 @@ func (g *Grants) LeaseLength(choice string) (time.Duration, error) { return g.sv
 func (g *Grants) Page(id string) string { return g.svc.Page(id) }
 
 // Ways is Service.Ways under peer_auth. The advisory tier has neither Touch
-// ID nor passkeys (its decision is the bearer key's), so none.
+// ID nor passkeys (its decision is the bearer key's), so none of those: only
+// a paired phone, where the phones feature is on and one may approve.
 func (g *Grants) Ways(ctx context.Context, id string) access.Ways {
 	if g.advisory {
-		return access.Ways{}
+		return access.Ways{Phone: g.svc.phoneWay(ctx, id)}
 	}
 	return g.svc.Ways(ctx, id)
 }

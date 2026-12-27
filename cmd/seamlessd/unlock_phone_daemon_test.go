@@ -132,8 +132,8 @@ func newUnlockdDaemon(t *testing.T, opts unlockdOptions) *unlockdDaemon {
 		DB: db, Passkeys: verifier, Origins: origins, UserName: "owner", UserDisplayName: "Seamless owner on " + relayvHost,
 		Events: rec, Host: relayvHost, LeaseCap: cfg.PeerAuth.LeaseCap(), Programs: relayvPrograms, Logger: logger,
 		// The one place this rig turns the phones feature on for the approval
-		// service (Config.Phones, once step A5's switch is merged).
-		PhonesKeptOut: opts.keptOut,
+		// service (Config.Phones).
+		Phones: true, PhonesKeptOut: opts.keptOut,
 	})
 	mcpSrv := mcp.New(mcp.Config{
 		DB: db, Files: mgr, Retrieve: ret, Events: rec, Gardener: garden, Screening: screen,

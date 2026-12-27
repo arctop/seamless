@@ -13,11 +13,13 @@
 package approval
 
 import (
+	"bytes"
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/x509"
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
@@ -86,8 +88,24 @@ type Config struct {
 	// ForceLocked is peer_auth.force_locked: the locks the console may not
 	// change.
 	ForceLocked []string
+	// Phones reports that the phones feature is on: a paired phone's approver
+	// key is then a proof (ProofPhone), the remedies name a paired phone where
+	// one may approve (Ways), and a tab request's facts say so (TabLine). Off,
+	// the default, a phone's proof is no proof here, nothing asks after a
+	// phone, and every word is what it was.
+	Phones bool
+	// PhoneSession names the paired phone whose session a request is in: its
+	// device id and true, or false for a request in no phone's session. Nil,
+	// what the daemon runs with, is devices.PhoneOf: the mark the owner API's
+	// edge alone puts on a request, which no other package can make. A
+	// phone's proof is taken only in a session of that same phone
+	// (provePhone), so a test, which cannot make the edge's mark, passes its
+	// own here. Nothing else sets it.
+	PhoneSession func(ctx context.Context) (device string, ok bool)
 	// PhonesKeptOut keeps paired phones away from locked projects: no phone
-	// approves access to one or opens one (the file-only phones setting).
+	// approves access to one or opens one (the file-only setting
+	// phones.keep_out_of_locked_projects). A phone's proof for a request whose
+	// target is locked is ErrPhoneKeptOut before its signature is looked at.
 	PhonesKeptOut bool
 	// Programs names the process a token names, for the anchor rule
 	// (anchor.go) and the facts' program: its executable path, else the
@@ -128,12 +146,25 @@ func New(cfg Config) *Service {
 	if cfg.Programs == nil {
 		cfg.Programs = access.ProgramOf
 	}
+	if cfg.PhoneSession == nil {
+		cfg.PhoneSession = phoneSessionOfEdge
+	}
 	return &Service{cfg: cfg, pending: map[string]*pendingEnroll{}, lockChanges: map[string]*pendingLockChange{},
 		restores: map[string]*pendingRestore{}}
 }
 
 // PasskeysOn reports whether the passkey ceremonies are available.
 func (s *Service) PasskeysOn() bool { return s != nil && s.cfg.Passkeys != nil }
+
+// PhonesOn reports whether the phones feature is on for this service
+// (Config.Phones): a paired phone's key is then a proof.
+func (s *Service) PhonesOn() bool { return s != nil && s.cfg.Phones }
+
+// PhonesKeptOut reports the owner's switch that keeps paired phones away
+// from locked projects (Config.PhonesKeptOut): no phone approves anything
+// that opens one, and none unlocks one. It says nothing while the phones
+// feature is off.
+func (s *Service) PhonesKeptOut() bool { return s != nil && s.cfg.Phones && s.cfg.PhonesKeptOut }
 
 // Origins returns the relying party's origins.
 func (s *Service) Origins() []string { return slices.Clone(s.cfg.Origins) }
@@ -412,6 +443,13 @@ func (s *Service) enrollTouchID(ctx context.Context, op, name, code string, publ
 	if err := VerifyTouchID(publicKey, TouchIDEnrollMessage(code, publicKey), signature); err != nil {
 		return store.ApproverCredential{}, nil, fmt.Errorf("%s: %w", op, err)
 	}
+	// A phone's key is never a Touch ID key as well: it would sign from the
+	// socket what its own proof is refused, and outlive its phone.
+	if held, err := s.keyOfAPhone(ctx, publicKey); err != nil {
+		return store.ApproverCredential{}, nil, fmt.Errorf("%s: %w", op, err)
+	} else if held {
+		return store.ApproverCredential{}, nil, fmt.Errorf("%s: %w: %w", op, store.ErrApproverExists, ErrKeyOfAPhone)
+	}
 	var retire []store.RetiredApprover
 	for _, r := range replaces {
 		old, err := store.ApproverByID(ctx, s.cfg.DB, r.ID)
@@ -441,6 +479,56 @@ func (s *Service) enrollTouchID(ctx context.Context, op, name, code string, publ
 		s.cfg.Logger.Info("approval: a Touch ID enrollment retired the key it replaces", "credential", id, "replaced_by", stored.ID)
 	}
 	return stored, retired, nil
+}
+
+// ErrKeyOfAPhone is a Touch ID enrollment of a key that a phone holds: one
+// that waits to be paired or is paired, as its approver key or its transport
+// key. It wraps store.ErrApproverExists.
+var ErrKeyOfAPhone = errors.New("that key is a phone's: a phone's key is enrolled with its phone and as nothing else")
+
+// keyOfAPhone reports whether publicKey, a raw uncompressed P-256 point, is
+// a key of a phone that waits or is paired (either of its two keys), or the
+// key of a phone's approver credential.
+//
+// A phone's approver key is a Secure-Enclave-like P-256 key exactly as a
+// Touch ID key is, so nothing in the key tells the two apart: only this
+// check keeps one key from being both. Enrolled as a Touch ID key too, a
+// phone's key would approve over the socket whatever the owner's switch
+// keeps phones from, and the row would stay when the phone is revoked. The
+// store refuses the other direction already (a phone pairing with a key an
+// approver credential holds: store.BeginPhonePairing).
+func (s *Service) keyOfAPhone(ctx context.Context, publicKey []byte) (bool, error) {
+	keys, err := store.PhoneApprovers(ctx, s.cfg.DB)
+	if err != nil {
+		return false, err
+	}
+	for _, c := range keys {
+		if bytes.Equal(c.PublicKey, publicKey) {
+			return true, nil
+		}
+	}
+	phones, err := store.ListPhones(ctx, s.cfg.DB)
+	if err != nil {
+		return false, err
+	}
+	now := s.cfg.Now()
+	for _, p := range phones {
+		if status := p.StatusAt(now); status != store.DevicePending && status != store.DeviceActive {
+			continue
+		}
+		if bytes.Equal(p.ApproverKey, publicKey) {
+			return true, nil
+		}
+		// The transport key is stored as a SubjectPublicKeyInfo.
+		if parsed, perr := x509.ParsePKIXPublicKey(p.PublicKey); perr == nil {
+			if pub, ok := parsed.(*ecdsa.PublicKey); ok {
+				if point, berr := pub.Bytes(); berr == nil && bytes.Equal(point, publicKey) {
+					return true, nil
+				}
+			}
+		}
+	}
+	return false, nil
 }
 
 // VerifyTouchID checks an ASN.1 ECDSA P-256 signature by publicKey (a raw
