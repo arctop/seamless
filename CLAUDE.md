@@ -89,6 +89,8 @@ internal/devices/  device pairing on a networked server (migration 042): one-tim
 internal/phonemsg/ the four messages a paired phone signs (pairing, session,
                    decision, unlock), each its own tag over a jcs object: the
                    one place their bytes are made. A leaf over jcs
+internal/qr/       a text as a QR code (byte mode, level M, versions 1 to 20) and its
+                   SVG path, for the Devices page's pairing text. A leaf, no decoder
 internal/relay/    the relay on a client computer (macOS, Linux): the local socket agents
                    dial, the kernel's uid and process chain per request, forwarding over the
                    paired client certificate with the server's certificate pinned; its layout

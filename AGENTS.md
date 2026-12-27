@@ -53,6 +53,8 @@ cmd/seamlessd, cmd/seam, cmd/seambench, cmd/demoseed, cmd/docsgen
   `config` can validate the two keys `push` goes by.
 `phonemsg` is a leaf: it imports only the public `jcs` package, so that both
   `devices` and `approval` can build on it.
+`qr` is a leaf: it imports the standard library alone. The console draws the
+  Devices page's pairing text with it.
 `devices` imports `store`, `events`, `config`, `access`, `core` and `update`;
   `approval` and the API surfaces import it. `relay` imports `devices`,
   `access`, `config`, `files`, `shellcmd` and `update`; only `cmd/seamlessd`

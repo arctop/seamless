@@ -2,8 +2,9 @@ package console
 
 // The Devices page's phone section (plan:phone-app; the phones feature, off
 // by default). It shows the pairing text the app takes to find this server,
-// the phones that wait, each with what the owner compares and the one
-// terminal command that pairs it, the paired phones and the ended ones.
+// as a QR code to scan and as text, the phones that wait, each with what the
+// owner compares and the one terminal command that pairs it, the paired
+// phones and the ended ones.
 //
 // The page pairs no phone. A phone's pairing enrolls a key that signs the
 // owner's decisions, so the one thing that approves it is `seamlessd devices
@@ -22,6 +23,7 @@ import (
 	"time"
 
 	"github.com/arctop/seamless/internal/devices"
+	"github.com/arctop/seamless/internal/qr"
 	"github.com/arctop/seamless/internal/store"
 )
 
@@ -57,6 +59,39 @@ func (p phoneRow) Reported() string {
 	return "app " + app + ", version " + version + ", keys in " + p.AppSecurity
 }
 
+// phoneQR is the pairing text's code as the template draws it: black on white
+// in both themes (console.css, --scan-ink), since a scanner reads a light code
+// on a dark ground badly or not at all.
+type phoneQR struct {
+	// Side is its width and height in modules, the quiet zone with them, and
+	// Px in CSS pixels.
+	Side, Px int
+	// Path is every dark module, as one SVG path in modules.
+	Path string
+}
+
+// qrPagePx is about how wide a code is drawn, which leaves it whole on a
+// phone's screen, and qrModulePx the least a module takes, so that a phone
+// held before a screen tells them apart.
+const (
+	qrPagePx   = 300
+	qrModulePx = 3
+)
+
+// newPhoneQR returns text's code, nil when it has none. A module takes a
+// whole number of pixels, so every one is drawn alike.
+func newPhoneQR(text string) *phoneQR {
+	if text == "" {
+		return nil
+	}
+	code, err := qr.Encode(text)
+	if err != nil {
+		// Too long, the one way it fails: the page shows the text alone.
+		return nil
+	}
+	return &phoneQR{Side: code.Side(), Px: code.Side() * max(qrPagePx/code.Side(), qrModulePx), Path: code.Path()}
+}
+
 // phonesData is the Devices page's phone section.
 type phonesData struct {
 	// On says the phones feature is on. Off, the section only lists the
@@ -65,6 +100,9 @@ type phonesData struct {
 	// Facts is the pairing text the app takes to find this server.
 	// Nothing in it is secret.
 	Facts devices.PhoneFacts `json:"facts"`
+	// QR is that text as the code the app scans: nil where there is no text,
+	// and where the text is too long for one.
+	QR *phoneQR `json:"-"`
 	// Command is the terminal step that pairs a waiting phone: as the
 	// daemon's account, through sudo -k, when the daemon knows how that
 	// account is reached (peer_auth).
@@ -85,7 +123,7 @@ func (s *Service) phonesFor(ctx context.Context, now time.Time) (*phonesData, er
 	if !on && len(list) == 0 {
 		return nil, nil
 	}
-	p := &phonesData{On: on, Facts: facts, Command: s.daemonCommand("devices phone")}
+	p := &phonesData{On: on, Facts: facts, QR: newPhoneQR(facts.Text), Command: s.daemonCommand("devices phone")}
 	for _, phone := range list {
 		row := phoneRow{Phone: phone, Now: phone.StatusAt(now)}
 		switch row.Now {

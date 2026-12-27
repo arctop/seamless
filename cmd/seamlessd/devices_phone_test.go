@@ -417,6 +417,7 @@ func TestDevicesPhone_ShowsThePhoneAsksAndPairs(t *testing.T) {
 	said, err := r.run("", "", false)
 	require.NoError(t, err)
 	require.Contains(t, said, "seamless-pair:1?url=https%3A%2F%2Fexample-server.example.ts.net%3A8081&leaf="+r.leaf)
+	require.Contains(t, said, "type or paste this to find this server (the console's Devices page shows it as a code to scan)")
 	require.Contains(t, said, "It is not a secret")
 	require.Contains(t, said, "seamlessd devices phone --code <code>")
 	require.NotContains(t, said, "[y/N]")
