@@ -135,9 +135,12 @@ Hold the APK to the list before you install it. In a folder with both files:
 grep seamless-phone_<version>_android.apk checksums.txt | shasum -a 256 -c
 ```
 
+That says the list has this APK. It does not say the list is the maintainer's:
+a list that was replaced together with the APK passes it.
 [`android/RELEASE.md`](https://github.com/arctop/seamless/blob/main/android/RELEASE.md)
-says how anyone can build the same APK from the source and compare the two, and
-how to check Google's copy.
+has the command that holds `checksums.txt` to the signature
+(`checksums.txt.sshsig`), to run first. It also says how anyone can build the
+same APK from the source and compare the two, and how to check Google's copy.
 
 ## Pair the phone {#pair}
 
@@ -314,10 +317,12 @@ phones:
 
 With this set, no phone opens a locked project, and no phone decides anything
 about one, a denial included. Those decisions stay with a passkey, the Touch ID
-key and the terminal. A phone still decides everything else. It is for you when
-you want the phone for everyday decisions and locked projects at the computer
-only. Like every key of the block it is read from the file alone, when the
-daemon starts.
+key and the terminal. A phone still decides everything else, and one of those
+decisions reaches a locked project all the same: marking mishaps reviewed covers
+every project's reports ([what each touch signs](#what-a-touch-signs)). It is
+for you when you want the phone for everyday decisions and locked projects at
+the computer only. Like every key of the block it is read from the file alone,
+when the daemon starts.
 
 ## A lost phone {#lost-phone}
 
@@ -402,10 +407,13 @@ remove` refuses it and names the `devices revoke` that ends it.
 ## Turn it off {#turn-it-off}
 
 Set `features.phones: false`, or take the line out, and restart the daemon. No
-phone pairs, opens a session or is woken from then on, and no project stays open
-on one. The phones are kept, not deleted. They stay on the Devices page and in
+phone pairs, opens a session or is woken from then on, and none reads a locked
+project. The phones are kept, not deleted. They stay on the Devices page and in
 `seamlessd devices list`, where you can revoke them, and they work again when
-you turn the feature on. So revoke the ones you are done with.
+you turn the feature on. A locked project that a phone had opened is then open
+on it again for what is left of its 3 hours, with no new touch: the console's
+access page lists it until then, with **Lock again**. So revoke the phones you
+are done with.
 
 ### Before you go back to an earlier release {#before-a-downgrade}
 
