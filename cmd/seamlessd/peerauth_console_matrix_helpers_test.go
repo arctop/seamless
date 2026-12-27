@@ -726,6 +726,7 @@ func (d *cmDaemon) getTargets(t *testing.T, pendingID string) []string {
 		for _, target := range []string{
 			"/console/search?q=" + q(it.memName), "/console/search?q=" + q(it.memID),
 			"/console/search?q=" + q(cmSearch) + "&scope=sessions", "/console/search?q=" + q(cmSearch) + "&scope=tasks",
+			"/console/library?project=" + p, "/console/library?q=" + q(cmSearch),
 			"/console/memories?project=" + p, "/console/notes?project=" + p, "/console/sessions?project=" + p,
 			"/console/tasks?project=" + p, "/console/interactions?project=" + p, "/console/context?project=" + p,
 			"/console/settings/briefing/preview?project=" + p, "/console/retrieval?project=" + p,

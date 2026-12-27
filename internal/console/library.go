@@ -1,6 +1,6 @@
 package console
 
-// The library screens' shared state and controls (Memories and Notes): the
+// The Library's shared state and controls (library_list.go draws them): the
 // URL state every link carries (libQuery), the choices a control offers
 // (libLink), what a page draws beyond its list (libView), and the Project
 // menu, whose choices the project switcher (plan:console-ux-pass UX 27,
@@ -10,7 +10,6 @@ package console
 import (
 	"context"
 	"fmt"
-	"net/http"
 	"net/url"
 	"slices"
 	"sort"
@@ -43,6 +42,37 @@ type libQuery struct {
 	// Surfaced is "never" to keep only memories that never reached an
 	// agent, "" for all (Memories only).
 	Surfaced string
+	// Type is the half of the Library the state is of (libTypes), and fixed
+	// the project's tab it is drawn in, nil on the Library itself. Neither is
+	// read by parseLibQuery.
+	Type  string
+	fixed *libFixed
+}
+
+// fix sets the state's scope to a project's tab.
+func (q *libQuery) fix(fx libFixed) {
+	q.Project, q.fixed = fx.Project, &fx
+}
+
+// base is the address the state's links go to.
+func (q libQuery) base() string {
+	if q.fixed != nil {
+		return q.fixed.Path
+	}
+	return libraryPath
+}
+
+// leavesOut reports an item a project's tab neither lists nor counts: another
+// project's, or one its filter leaves out (libFixed.Only).
+func (q libQuery) leavesOut(project, id string) bool {
+	return q.fixed != nil && (project != q.fixed.Project || (q.fixed.Only != nil && !q.fixed.Only[id]))
+}
+
+// place is the state as an item's own address carries it: no type, which the
+// item's kind says, and a tab's scope as the project it is.
+func (q libQuery) place() libQuery {
+	q.Type, q.fixed = "", nil
+	return q
 }
 
 // parseLibQuery reads a library screen's state from its URL. Every part is
@@ -104,17 +134,6 @@ func parseLibQuery(v url.Values, sortKeys []string, memories bool) (libQuery, er
 	return q, nil
 }
 
-// parseLibRequest is parseLibQuery for a request; ok=false means the 400 was
-// already written.
-func (s *Service) parseLibRequest(w http.ResponseWriter, r *http.Request, sortKeys []string, memories bool) (libQuery, bool) {
-	q, err := parseLibQuery(r.URL.Query(), sortKeys, memories)
-	if err != nil {
-		s.badRequest(w, r, err.Error())
-		return libQuery{}, false
-	}
-	return q, true
-}
-
 // values is the state's non-default parts; forceSort names the sort even at
 // its default (the sort menu's links say which sort they are).
 func (q libQuery) values(forceSort bool) url.Values {
@@ -131,8 +150,18 @@ func (q libQuery) values(forceSort bool) url.Values {
 	if q.Kind != "" {
 		v.Set("kind", q.Kind)
 	}
-	if q.Project != "" {
-		v.Set("project", q.Project)
+	if q.fixed != nil {
+		for name, values := range q.fixed.Keep {
+			v[name] = values
+		}
+		v.Set("tab", q.fixed.Tab)
+	} else {
+		if q.Project != "" {
+			v.Set("project", q.Project)
+		}
+		if q.Type != "" {
+			v.Set("type", q.Type)
+		}
 	}
 	if q.Fav {
 		v.Set("fav", "1")
@@ -146,8 +175,8 @@ func (q libQuery) values(forceSort bool) url.Values {
 // QS is the state as a ?query suffix, "" when every part is at its default.
 func (q libQuery) QS() string { return encodeQS(q.values(false)) }
 
-// href is path with the state's query.
-func (q libQuery) href(path string) string { return path + q.QS() }
+// href is the state's address.
+func (q libQuery) href() string { return q.base() + q.QS() }
 
 func encodeQS(v url.Values) string {
 	if len(v) == 0 {
@@ -160,9 +189,10 @@ func encodeQS(v url.Values) string {
 // sort, whose A to Z reads best inside each project.
 func (q libQuery) tree() bool { return q.Sort == "name" || q.Group == "project" }
 
-// narrowed reports a filter beyond the text one.
+// narrowed reports a filter beyond the text one. A tab's project is its scope,
+// not a filter.
 func (q libQuery) narrowed() bool {
-	return q.Kind != "" || q.Project != "" || q.Fav || q.Surfaced != ""
+	return q.Kind != "" || (q.Project != "" && q.fixed == nil) || q.Fav || q.Surfaced != ""
 }
 
 // inScope reports whether an item in project passes the Project filter.
@@ -230,12 +260,8 @@ var libOrderHints = map[string]string{
 	"favorites": "Starred first",
 }
 
-// newLibView draws the controls for state q on a page whose list lives at
-// list and whose reader shows base (list itself when nothing is open). A
-// choice that changes what the list holds (a filter, Clear) goes to the list,
-// which opens its first match; a choice that only reorders it (a sort, the
-// grouping) stays on the item being read.
-func newLibView(q libQuery, list, base string, sortKeys []string) libView {
+// newLibView draws the controls for state q.
+func newLibView(q libQuery, sortKeys []string) libView {
 	v := libView{
 		Flat: !q.tree(), AlwaysTree: q.Sort == "name",
 		Filtered: q.Q != "" || q.narrowed(), Narrowed: q.narrowed(),
@@ -244,15 +270,15 @@ func newLibView(q libQuery, list, base string, sortKeys []string) libView {
 	for _, key := range sortKeys {
 		o := q
 		o.Sort = key
-		v.Sorts[key] = base + encodeQS(o.values(true))
+		v.Sorts[key] = q.base() + encodeQS(o.values(true))
 	}
 	none, proj := q, q
 	none.Group, proj.Group = "", "project"
-	v.GroupNone, v.GroupProject = none.href(base), proj.href(base)
+	v.GroupNone, v.GroupProject = none.href(), proj.href()
 	fav := q
 	fav.Fav = !q.Fav
-	v.FavLink = libLink{Label: "Starred", Href: fav.href(list), On: q.Fav}
-	v.ClearHref = libQuery{Sort: q.Sort, Group: q.Group}.href(list)
+	v.FavLink = libLink{Label: "Starred", Href: fav.href(), On: q.Fav}
+	v.ClearHref = libQuery{Sort: q.Sort, Group: q.Group, Type: q.Type, fixed: q.fixed}.href()
 	if q.Q != "" {
 		v.SearchHref = "/console/search?q=" + url.QueryEscape(q.Q)
 	}
@@ -275,10 +301,10 @@ func newLibView(q libQuery, list, base string, sortKeys []string) libView {
 // the menu always names the current choice. It returns the menu and that
 // choice's label. Each entry's Value is its ?project= value; the project
 // switcher (scope.go) orders and marks these same choices.
-func libProjectMenu(q libQuery, counts map[string]int, names map[string]string, list, globalLabel string) ([]libLink, string) {
+func libProjectMenu(q libQuery, counts map[string]int, names map[string]string, globalLabel string) ([]libLink, string) {
 	all := q
 	all.Project = ""
-	menu := []libLink{{Label: "All projects", Href: all.href(list), On: q.Project == ""}}
+	menu := []libLink{{Label: "All projects", Href: all.href(), On: q.Project == ""}}
 	label := "All"
 	chosen := q.Project
 	if chosen == validate.GlobalProject {
@@ -306,7 +332,7 @@ func libProjectMenu(q libQuery, counts map[string]int, names map[string]string, 
 		if on {
 			label = lbl
 		}
-		menu = append(menu, libLink{Label: lbl, Href: o.href(list), Title: title, Count: counts[p], On: on, Value: o.Project})
+		menu = append(menu, libLink{Label: lbl, Href: o.href(), Title: title, Count: counts[p], On: on, Value: o.Project})
 	}
 	return menu, label
 }

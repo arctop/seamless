@@ -108,7 +108,7 @@ var attentionJS []byte
 // are added here as their handlers land, phase by phase.
 var pageNames = []string{
 	"login", "sky", "now", "search", "interactions", "projects", "projectdetail", "sessions", "session",
-	"memories", "notes", "tasks", "plans", "labs", "gardener", "settings", "event", "error",
+	"library", "tasks", "plans", "labs", "gardener", "settings", "event", "error",
 	"feature_off", "held", "approvers", "access", "access_one", "unlock", "lock", "system", "privacy", "diary",
 	"mishaps",
 	"devices", // Settings > Devices, on a server that pairs other computers
@@ -136,8 +136,8 @@ var peekNames = []string{"memory", "note", "task", "project", "session", "event"
 // richer bespoke surfaces (the session workspace, the tabbed project workspace);
 // memory, note, task and plan are absent because their full pages are their own
 // item pages (itempage.go, itempage_plan.go, templates/item_shared.html; a plan's
-// is drawn by the Plans screen); each library screen's "<entity>-reader" block
-// renders the richer document view the ?reader=1 fragment serves.
+// is drawn by the Plans screen), and a memory's and a note's fragment is that
+// page's own item-sheet.
 var entityPeekPages = map[string]bool{"event": true}
 
 // pageData is the envelope every rendered page receives. Data holds the
@@ -745,11 +745,19 @@ func parseTemplates() (pages, fragments map[string]*template.Template, err error
 		files = append(files, "templates/proposals_shared.html")
 		// An item's own page (item_shared.html) and the project switcher
 		// (scope_shared.html), beside the screens that draw them.
-		if name == "memories" || name == "notes" || name == "tasks" || name == "plans" {
+		if name == "library" || name == "tasks" || name == "plans" {
 			files = append(files, "templates/item_shared.html")
 		}
-		if name == "memories" || name == "notes" || name == "tasks" || name == "plans" {
+		if name == "library" || name == "projectdetail" || name == "tasks" || name == "plans" {
 			files = append(files, "templates/scope_shared.html")
+		}
+		// The one list of memories and notes, on the Library and in a
+		// project's two tabs, and how one of them is read.
+		if name == "library" || name == "projectdetail" {
+			files = append(files, "templates/library_shared.html")
+		}
+		if name == "library" {
+			files = append(files, "templates/library_item.html")
 		}
 		// The shared parts of Settings and the lock screens (kit_shared.html:
 		// the source chip, the steps list), beside every page.
@@ -783,6 +791,11 @@ func parseTemplates() (pages, fragments map[string]*template.Template, err error
 		if name == "session" {
 			files = append(files, "templates/task_shared.html", "templates/agent_shared.html")
 		}
+		// A memory and a note in the panel are their own page's item-sheet.
+		if name == "memory" || name == "note" {
+			files = append(files, "templates/item_shared.html", "templates/library_item.html",
+				"templates/proposals_shared.html", "templates/kit_shared.html")
+		}
 		t, perr := t.ParseFS(templateFS, files...)
 		if perr != nil {
 			return nil, nil, fmt.Errorf("console: parse peek fragment %s: %w", name, perr)
@@ -813,7 +826,7 @@ func (s *Service) renderFragment(w http.ResponseWriter, r *http.Request, name st
 // renderReader writes a library entity's reader fragment -- the
 // "<entity>-reader" block of its library page template -- as a standalone HTML
 // fragment, for the in-place reader swap (?reader=1). page names the library
-// page ("notes", "memories", "tasks", "plans"); block its reader template.
+// page ("tasks", "gardener"); block its reader template.
 func (s *Service) renderReader(w http.ResponseWriter, r *http.Request, page, block string, data any) {
 	tmpl, ok := s.pages[page]
 	if !ok {
@@ -956,7 +969,7 @@ type errorData struct {
 
 // errorDestinations are the screens the styled error page offers, in order,
 // by id: the places a lost reader most often means.
-var errorDestinations = []string{homeScreenID, "memories", "sessions", "projects", "notes"}
+var errorDestinations = []string{homeScreenID, libraryScreenID, "sessions", "projects"}
 
 // errorLinks picks up to four destinations the level offers, so a Basic owner
 // is never sent to a screen their sidebar does not have.

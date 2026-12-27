@@ -308,7 +308,7 @@ func (lc *lockedConsole) crawlTargets(t *testing.T) []string {
 	}
 	return append(out,
 		"/console/search?q="+url.QueryEscape(lockedSecret), "/console/search?q=ledger",
-		"/console/memories?project="+lockedSlug, "/console/notes?project="+lockedSlug, "/console/tasks?project="+lockedSlug,
+		"/console/library?type=memories&project="+lockedSlug, "/console/notes?project="+lockedSlug, "/console/tasks?project="+lockedSlug,
 		"/console/sessions?project="+lockedSlug, "/console/projects/"+lockedSlug+"?tab=memories",
 		"/console/plans?project="+lockedSlug+"&w=all", "/console/plans?w=all")
 }
@@ -391,7 +391,7 @@ func TestLockedConsole_UnlockedBrowserReads(t *testing.T) {
 
 	readsLocked := func(unlock string) bool {
 		t.Helper()
-		status, body := lc.get(t, "/console/memories?project="+lockedSlug, unlock)
+		status, body := lc.get(t, "/console/library?type=memories&project="+lockedSlug, unlock)
 		require.Equal(t, http.StatusOK, status)
 		return strings.Contains(body, lockedSecret)
 	}
@@ -419,7 +419,7 @@ func TestLockedConsole_UnlockedBrowserReads(t *testing.T) {
 	forged, err := store.NewConsoleToken()
 	require.NoError(t, err)
 	require.False(t, readsLocked(forged), "a forged cookie opens nothing")
-	bearer := authedReq(httptest.NewRequest(http.MethodGet, "/console/memories?project="+lockedSlug, nil))
+	bearer := authedReq(httptest.NewRequest(http.MethodGet, "/console/library?type=memories&project="+lockedSlug, nil))
 	bearer.AddCookie(&http.Cookie{Name: unlockCookieName, Value: cookie})
 	rr = lc.do(bearer)
 	require.Equal(t, http.StatusOK, rr.Code)
@@ -465,7 +465,7 @@ func TestLockedConsole_LockAgainAndRevoke(t *testing.T) {
 	rr := lc.do(lc.browser(http.MethodPost, "/console/access/unlocks/"+id+"/end", cookie, url.Values{"next": {"/console/unlock/" + lockedSlug}}))
 	require.Equal(t, http.StatusSeeOther, rr.Code)
 	require.True(t, strings.HasPrefix(rr.Header().Get("Location"), "/console/unlock/"+lockedSlug+"?notice="))
-	_, body := lc.get(t, "/console/memories?project="+lockedSlug, cookie)
+	_, body := lc.get(t, "/console/library?type=memories&project="+lockedSlug, cookie)
 	require.NotContains(t, body, lockedSecret, "locked again")
 	rr = lc.do(lc.browser(http.MethodPost, "/console/access/unlocks/"+id+"/end", cookie, url.Values{}))
 	require.Equal(t, http.StatusNotFound, rr.Code, "it already ended")
@@ -539,9 +539,9 @@ func TestLockedConsole_PasskeyUnlock(t *testing.T) {
 	rr = lc.do(lc.browser(http.MethodPost, "/console/unlock/"+lockedSlug+"/finish", cookie, url.Values{"id": {started.ID}, "response": {string(assertion)}}))
 	require.Equal(t, http.StatusOK, rr.Code, rr.Body.String())
 	require.Contains(t, rr.Body.String(), `"unlocked": "`+lockedSlug+`"`)
-	_, body := lc.get(t, "/console/memories?project="+lockedSlug, cookie)
+	_, body := lc.get(t, "/console/library?type=memories&project="+lockedSlug, cookie)
 	require.Contains(t, body, lockedSecret, "the passkey unlock opens the project in this browser")
-	_, body = lc.get(t, "/console/memories?project="+lockedSlug, "")
+	_, body = lc.get(t, "/console/library?type=memories&project="+lockedSlug, "")
 	require.NotContains(t, body, lockedSecret, "and only in this browser")
 
 	// A second project unlock in the same browser keeps the same cookie.
@@ -578,7 +578,7 @@ func TestLockedConsole_TerminalUnlock(t *testing.T) {
 	status, state := lc.terminalState(t, lockedSlug, begun.ID, cookie)
 	require.Equal(t, http.StatusOK, status)
 	require.Equal(t, terminalPending, state)
-	_, body := lc.get(t, "/console/memories?project="+lockedSlug, cookie)
+	_, body := lc.get(t, "/console/library?type=memories&project="+lockedSlug, cookie)
 	require.NotContains(t, body, lockedSecret, "waiting opens nothing")
 
 	// Nobody but the beginning browser learns the row's state: another
@@ -612,9 +612,9 @@ func TestLockedConsole_TerminalUnlock(t *testing.T) {
 		reissued = reissued || (c.Name == unlockCookieName && c.Value == cookie && c.MaxAge > 0)
 	}
 	require.True(t, reissued, "live: the cookie lasts as long as the unlock")
-	_, body = lc.get(t, "/console/memories?project="+lockedSlug, cookie)
+	_, body = lc.get(t, "/console/library?type=memories&project="+lockedSlug, cookie)
 	require.Contains(t, body, lockedSecret, "the beginning browser reads the project")
-	_, body = lc.get(t, "/console/memories?project="+lockedSlug, other)
+	_, body = lc.get(t, "/console/library?type=memories&project="+lockedSlug, other)
 	require.NotContains(t, body, lockedSecret, "and only that browser")
 	_, err = lc.svc.ApproveTerminalUnlock(ctx, lockedSlug, begun.Code, time.Hour)
 	require.ErrorIs(t, err, store.ErrConsoleUnlockNotFound, "a code works once")
@@ -767,7 +767,7 @@ func TestLockedConsole_BeginLoopCapped(t *testing.T) {
 					url.Values{"id": {started.ID}, "response": {string(assertion)}}))
 				require.Equal(t, http.StatusOK, rr.Code, rr.Body.String())
 			}
-			_, body := lc.get(t, "/console/memories?project="+lockedSlug, cookie)
+			_, body := lc.get(t, "/console/library?type=memories&project="+lockedSlug, cookie)
 			require.Contains(t, body, lockedSecret, "the owner unlocks past the full cap")
 		})
 	}
@@ -812,7 +812,7 @@ func TestLockedConsole_TerminalCodeOpensOnlyTheBeginningBrowser(t *testing.T) {
 		live, err := store.LiveConsoleUnlocks(ctx, lc.db, lc.tokenHash(t, c), time.Now())
 		require.NoError(t, err)
 		require.Empty(t, live, "the agent's cookies hold no unlock")
-		_, body := lc.get(t, "/console/memories?project="+lockedSlug, c)
+		_, body := lc.get(t, "/console/library?type=memories&project="+lockedSlug, c)
 		require.NotContains(t, body, lockedSecret)
 		rr := lc.do(func() *http.Request {
 			r := lc.browser(http.MethodGet, "/console/projects/"+lockedSlug, c, nil)
@@ -833,7 +833,7 @@ func TestLockedConsole_TerminalCodeOpensOnlyTheBeginningBrowser(t *testing.T) {
 	all, err := store.AllLiveConsoleUnlocks(ctx, lc.db, time.Now())
 	require.NoError(t, err)
 	require.Len(t, all, 1, "one approval, one live unlock")
-	_, body := lc.get(t, "/console/memories?project="+lockedSlug, ownerCookie)
+	_, body := lc.get(t, "/console/library?type=memories&project="+lockedSlug, ownerCookie)
 	require.Contains(t, body, lockedSecret, "the owner's browser reads it")
 }
 

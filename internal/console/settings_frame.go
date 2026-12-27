@@ -194,12 +194,12 @@ func (s *Service) sectionAddress(id string, page http.HandlerFunc) http.HandlerF
 			page(w, r)
 			return
 		}
-		http.Redirect(w, r, withQuery(sec.Href(), r.URL.RawQuery), http.StatusFound)
+		http.Redirect(w, r, joinQuery(sec.Href(), r.URL.RawQuery), http.StatusFound)
 	}
 }
 
-// withQuery is href with more of a query after its own.
-func withQuery(href, raw string) string {
+// joinQuery is href with more of a query after its own.
+func joinQuery(href, raw string) string {
 	switch {
 	case raw == "":
 		return href

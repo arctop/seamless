@@ -193,7 +193,7 @@ func TestSwap_OptedInPagesLinkOnlyScriptsWithALife(t *testing.T) {
 	require.Equal(t, []string{"page-now.js"}, always)
 	require.Equal(t, []string{"page-now-arcade.js"}, sometimes)
 	always, _ = swapLinkedScripts(t, "projectdetail")
-	require.Equal(t, []string{"page-plan-steps.js", "page-projectdetail.js"}, always)
+	require.Equal(t, []string{"page-plan-steps.js", "page-library.js", "page-projectdetail.js"}, always)
 }
 
 // A script with a life holds nothing bare: every listener, timer, observer,
@@ -259,7 +259,8 @@ func TestSwap_ServedPagesSayWhatMayBeSwapped(t *testing.T) {
 		"/console/projects": "projects", "/console/diary": "diary", "/console/sessions": "sessions",
 		homeItemsPath + "/*": "inbox", "/console/plans/*": "plans", "/console/tasks/*": "tasks",
 		"/console/projects/*": "projectdetail", "/console/sessions/*": "session",
-		"/console/gardener": "gardener", "/console/gardener/*": "gardener"}
+		"/console/gardener": "gardener", "/console/gardener/*": "gardener",
+		"/console/library": "library", "/console/memories/*": "library", "/console/notes/*": "library"}
 	require.Len(t, swapPaths, len(want), "every listed address says here which page draws it")
 	drawn := map[string]bool{}
 	for _, listed := range swapPaths {
@@ -296,7 +297,7 @@ func TestSwap_ServedPagesSayWhatMayBeSwapped(t *testing.T) {
 
 	// A page that is not in names no page, whole or as a patch, and so does
 	// a page that stands in for another at its address: an error page.
-	for _, path := range []string{"/console/settings", "/console/memories"} {
+	for _, path := range []string{"/console/settings", "/console/labs"} {
 		code, whole := get(path)
 		require.Equal(t, http.StatusOK, code, path)
 		require.Contains(t, whole, lists, path)

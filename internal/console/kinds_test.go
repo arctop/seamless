@@ -42,7 +42,7 @@ func TestLibKindChipsExplainThemselves(t *testing.T) {
 	flat := getHTMLBody(t, mux, "/console/memories")
 	require.Contains(t, flat, chip, "a row's kind")
 	require.Contains(t, flat, `title="`+gloss+`"><i class="kdot" data-kind="stage"></i>stage<span class="n">1</span></a>`, "the kind chip")
-	reader := getPeek(t, mux, "/console/memories/"+m.ID+"?reader=1").Body.String()
+	reader := getPeek(t, mux, "/console/memories/"+m.ID+"?peek=1").Body.String()
 	require.Contains(t, reader, chip, "the reader's kind")
 	peek := getPeek(t, mux, "/console/memories/"+m.ID+"?peek=1").Body.String()
 	require.Contains(t, peek, chip)

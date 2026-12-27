@@ -9,7 +9,7 @@
    delegated handlers stay inert without #lib-reader, but can enhance one
    inserted by an in-place mutation response later.
 
-   The Memories list (memories.html, [data-ml-list]: one full-width list, no
+   The Memories list (library_shared.html, [data-ml-list]: one full-width list, no
    rail and no reader) takes j and k to move a focus ring through its rows,
    and Enter to open the focused row's own page. The Notes list draws the
    same rows. The Tasks list's rows (tasks.html) are no link themselves, so

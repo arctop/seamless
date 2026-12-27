@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="seamless-build" content="<hash:8>">
-<meta name="seamless-swap" content="/console/ /console/inbox/* /console/now /console/plans /console/plans/* /console/tasks /console/tasks/* /console/projects /console/projects/* /console/sessions /console/sessions/* /console/gardener /console/gardener/*" data-scripts="inbox.js page-gardener.js page-now-arcade.js page-now.js page-plan-steps.js page-projectdetail.js page-projects.js page-proposals.js page-session.js page-settings-frame.js passkey.js">
+<meta name="seamless-swap" content="/console/ /console/inbox/* /console/now /console/plans /console/plans/* /console/tasks /console/tasks/* /console/projects /console/projects/* /console/library /console/memories/* /console/notes/* /console/sessions /console/sessions/* /console/gardener /console/gardener/*" data-scripts="inbox.js page-gardener.js page-library.js page-now-arcade.js page-now.js page-plan-steps.js page-projectdetail.js page-projects.js page-proposals.js page-session.js page-settings-frame.js passkey.js">
 <meta name="seamless-page" content="inbox">
 <title>Home &middot; Seamless</title>
 <link rel="icon" type="image/svg+xml" href="/console/static/favicon.svg?v=<hash:9>">
@@ -52,10 +52,9 @@
           <a href="/console/sessions" data-key="s" data-tip="Sessions" class=""><svg class="ico ico-terminal" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#terminal"/></svg><span class="nav-label">Sessions</span></a>
           <a href="/console/mishaps" data-key="f" data-tip="Mishaps" class=""><svg class="ico ico-triangle-alert" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#triangle-alert"/></svg><span class="nav-label">Mishaps</span><span class="count" data-badge="tend" title="Mishaps reported since you last marked them reviewed">1</span></a>
         </div>
-        <a href="/console/memories" data-tip="Library" class=""><svg class="ico ico-folder-open" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#folder-open"/></svg><span class="nav-label">Library</span></a>
+        <a href="/console/library" data-tip="Library" class=""><svg class="ico ico-folder-open" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#folder-open"/></svg><span class="nav-label">Library</span></a>
         <div class="nav-list" id="nav-library" role="group" aria-label="Library" hidden>
-          <a href="/console/memories" data-key="m" data-tip="Memories" class=""><svg class="ico ico-database" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#database"/></svg><span class="nav-label">Memories</span></a>
-          <a href="/console/notes" data-key="e" data-tip="Notes" class=""><svg class="ico ico-file-text" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#file-text"/></svg><span class="nav-label">Notes</span></a>
+          <a href="/console/library" data-tip="Memories and notes" class=""><svg class="ico ico-database" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#database"/></svg><span class="nav-label">Memories and notes</span></a><span hidden><a href="/console/library?type=memories" data-key="m" data-tip="Memories" tabindex="-1"><svg class="ico ico-database" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#database"/></svg></a><a href="/console/library?type=notes" data-key="e" data-tip="Notes" tabindex="-1"><svg class="ico ico-database" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#database"/></svg></a></span>
           <a href="/console/sky" data-key="q" data-tip="Knowledge sky" class=""><svg class="ico ico-sparkles" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#sparkles"/></svg><span class="nav-label">Knowledge sky</span></a>
           <a href="/console/gardener" data-key="g" data-tip="Review" class=""><svg class="ico ico-sprout" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#sprout"/></svg><span class="nav-label">Review</span></a>
         </div>
@@ -1125,7 +1124,8 @@
 <script src="/console/static/page-layout.js?v=<hash:31>"></script>
 
 <script src="/console/static/page-plan-steps.js?v=<hash:34>"></script>
-<script src="/console/static/page-projectdetail.js?v=<hash:35>"></script>
+<script src="/console/static/page-library.js?v=<hash:35>"></script>
+<script src="/console/static/page-projectdetail.js?v=<hash:36>"></script>
 
 </body>
 </html>
@@ -1385,10 +1385,10 @@
 
   </main>
 ==== /console/projects/example-sealed tail: the tail of /console/projects/example-open-alpha ====
-==== GET /console/memories -> 200 ====
-<title>Memories &middot; Seamless</title>
-==== /console/memories main ====
-  <main class="main" id="main" tabindex="-1" data-live-quiet="sessions tasks plans notes board locks trials refused hookerr">
+==== GET /console/library -> 200 ====
+<title>Library &middot; Seamless</title>
+==== /console/library main ====
+  <main class="main" id="main" tabindex="-1" data-live-quiet="sessions board locks trials refused hookerr">
     
     <div id="banner-slot">
     
@@ -1403,20 +1403,22 @@
     
     <div id="flash-slot"></div>
     
-
-
-<div class="lib-page" data-library="memories">
+<div class="lib-page" data-library="all">
 <header class="mv2-bar">
-  <h1><svg class="ico ico-database" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#database"/></svg>Memories</h1><details class="page-about"><summary aria-label="About this page" title="About this page"><svg class="ico ico-info" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#info"/></svg></summary><p class="page-about-pop" role="note">What agents carry from one session to the next: constraints, decisions, runbooks and context. <a href="/console/help/reference/console?s=memories" aria-label="Read more about Memories">Read more</a></p></details>
+  <h1><svg class="ico ico-folder-open" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#folder-open"/></svg>Library</h1><details class="page-about"><summary aria-label="About this page" title="About this page"><svg class="ico ico-info" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#info"/></svg></summary><p class="page-about-pop" role="note">What agents keep: memories, which they carry from one session to the next, and notes, the longer write-ups. Select rows to archive, star, move or merge them together. <a href="/console/help/reference/console?s=memories-and-notes" aria-label="Read more about Memories and notes">Read more</a></p></details>
+  <nav class="seg lib-types" aria-label="Type" data-seam-query>
+    <a href="/console/library" class="on" aria-current="true">All</a>
+    <a href="/console/library?type=memories">Memories</a>
+    <a href="/console/library?type=notes">Notes</a>
+  </nav>
   
-  <span class="mv2-count" aria-label="6 active memories">
-    <strong>6</strong>active
-  </span>
+  <span class="mv2-count" aria-label="9 memories and notes"><strong>9</strong>memories and notes</span>
   
+
   
-  <form class="search lib-query" method="get" action="/console/memories" data-seam-query>
+  <form class="search lib-query" method="get" action="/console/library" data-seam-query>
     <svg class="ico ico-search" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#search"/></svg>
-    <input name="q" aria-label="Filter memories by the words of their name, description, kind, tags, project, or text" placeholder="Filter by name, tag, kind, project or text" value="">
+    <input name="q" aria-label="Filter by the words of the name, description, kind, tags, project, or text" placeholder="Filter by name, tag or text" value="">
     
     <kbd class="ml-slash" aria-hidden="true">/</kbd>
   </form>
@@ -1428,51 +1430,295 @@
   <div class="menu-list scope-pop">
     <label class="scope-field" data-live-skip hidden><svg class="ico ico-search" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#search"/></svg><input type="text" placeholder="Type a project" aria-label="Type a project" role="combobox" aria-expanded="true" aria-controls="scope-list" aria-autocomplete="list" autocomplete="off" spellcheck="false"></label>
     <div class="scope-list" id="scope-list">
-      <a class="scope-o on" id="sc-o-all" data-scope-v="" data-seam-query href="/console/memories">All projects<span class="n">6</span></a>
+      <a class="scope-o on" id="sc-o-all" data-scope-v="" data-seam-query href="/console/library">All projects<span class="n">9</span></a>
       <div class="scope-sec" data-scope-recent hidden><p class="scope-head">Recent</p></div>
       <p class="scope-head" data-scope-head>All, most active first</p>
-      <a class="scope-o" id="sc-o-example-confidential" data-scope-v="example-confidential" data-seam-query href="/console/memories?project=example-confidential">example-confidential<span class="n">1</span><span class="scope-hint"><time datetime="<time>" data-clock="title" title="<time> UTC">active <age></time></span></a>
-      <a class="scope-o" id="sc-o-example-sealed" data-scope-v="example-sealed" data-seam-query href="/console/memories?project=example-sealed">example-sealed<span class="n">1</span><span class="scope-hint"><time datetime="<time>" data-clock="title" title="<time> UTC">active <age></time></span></a>
-      <a class="scope-o" id="sc-o-example-open-alpha" data-scope-v="example-open-alpha" data-seam-query href="/console/memories?project=example-open-alpha">example-open-alpha<span class="n">3</span><span class="scope-hint"><time datetime="<time>" data-clock="title" title="<time> UTC">active <age></time></span></a>
-      <a class="scope-o" id="sc-o-global" data-scope-v="global" data-seam-query href="/console/memories?project=global">Shared globally<span class="n">1</span><span class="scope-hint">every project reads these</span></a>
+      <a class="scope-o" id="sc-o-example-confidential" data-scope-v="example-confidential" data-seam-query href="/console/library?project=example-confidential">example-confidential<span class="n">2</span><span class="scope-hint"><time datetime="<time>" data-clock="title" title="<time> UTC">active <age></time></span></a>
+      <a class="scope-o" id="sc-o-example-sealed" data-scope-v="example-sealed" data-seam-query href="/console/library?project=example-sealed">example-sealed<span class="n">1</span><span class="scope-hint"><time datetime="<time>" data-clock="title" title="<time> UTC">active <age></time></span></a>
+      <a class="scope-o" id="sc-o-example-open-alpha" data-scope-v="example-open-alpha" data-seam-query href="/console/library?project=example-open-alpha">example-open-alpha<span class="n">5</span><span class="scope-hint"><time datetime="<time>" data-clock="title" title="<time> UTC">active <age></time></span></a>
+      <a class="scope-o" id="sc-o-global" data-scope-v="global" data-seam-query href="/console/library?project=global">Shared globally<span class="n">1</span><span class="scope-hint">every project reads these</span></a>
       <p class="scope-none" data-scope-none hidden>No project matches <q></q>.</p>
     </div>
     <p class="scope-keys" aria-hidden="true"><span><kbd>&uarr;</kbd><kbd>&darr;</kbd> move</span><span><kbd>Enter</kbd> choose</span><span><kbd>Esc</kbd> close</span></p>
   </div>
 </details>
   <div class="lib-flags" data-seam-query>
-    <a class="lib-flag" href="/console/memories?fav=1" title="Show only starred memories"><svg class="ico ico-star" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#star"/></svg>Starred</a>
-    
+    <a class="lib-flag" href="/console/library?fav=1" title="Show only starred items"><svg class="ico ico-star" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#star"/></svg>Starred</a>
   </div>
   <details class="menu sort-menu">
     <summary class="menu-btn" aria-label="Sort: Recent"><svg class="ico ico-arrow-up-down" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#arrow-up-down"/></svg><span class="menu-k">Sort</span><strong>Recent</strong><svg class="ico ico-chevron-down" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#chevron-down"/></svg></summary>
     <div class="menu-list" data-seam-query>
-      <a class="on" href="/console/memories?sort=recent">Recent</a>
-      <a class="" href="/console/memories?sort=name" title="A to Z">Name</a>
-      
-      <a class="" href="/console/memories?sort=favorites">Starred</a>
+      <a class="on" href="/console/library?sort=recent">Recent</a>
+      <a class="" href="/console/library?sort=name" title="A to Z">Name</a>
+      <a class="" href="/console/library?sort=favorites">Starred</a>
     </div>
   </details>
-  
-  <div class="lib-flags" data-seam-query>
-    <a class="lib-flag ml-status" href="/console/memories?status=inactive" title="Show the memories that were archived or replaced: they no longer reach agents"><svg class="ico ico-archive" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#archive"/></svg>1 archived and superseded</a>
   </div>
-  
-  </div>
+
 </header>
 
 
-<nav class="ml-kinds" aria-label="Kind" data-seam-query>
-  <a class="ml-chip on" href="/console/memories" aria-current="true">All kinds<span class="n">6</span></a>
-  <a class="ml-chip" href="/console/memories?kind=constraint" title="A rule any agent must follow, whatever the task. Briefings never drop it."><i class="kdot" data-kind="constraint"></i>constraint<span class="n">1</span></a>
-  <a class="ml-chip" href="/console/memories?kind=convention" title="A project&#39;s own choice or layout fact: naming, branding, where things live."><i class="kdot" data-kind="convention"></i>convention<span class="n">1</span></a>
-  <a class="ml-chip" href="/console/memories?kind=gotcha" title="A trap and how to avoid it, led by its symptom."><i class="kdot" data-kind="gotcha"></i>gotcha<span class="n">2</span></a>
-  <a class="ml-chip" href="/console/memories?kind=reference" title="A pointer to something outside Seamless, and what is there."><i class="kdot" data-kind="reference"></i>reference<span class="n">1</span></a>
-  <a class="ml-chip" href="/console/memories?kind=stage" title="Where a piece of work across sessions stands: its status and what it waits on."><i class="kdot" data-kind="stage"></i>stage<span class="n">1</span></a>
+<nav class="ml-kinds nl-chips" aria-label="Tags" data-seam-query>
+  <a class="ml-chip on" href="/console/library" aria-current="true">Everything<span class="n">9</span></a>
+  <a class="ml-chip" href="/console/library?tag=deploy">deploy<span class="n">1</span></a>
+  <a class="ml-chip" href="/console/library?tag=example">example<span class="n">1</span></a>
+  <a class="ml-chip" href="/console/library?tag=migration">migration<span class="n">1</span></a>
+  <a class="ml-chip" href="/console/library?tag=rollout">rollout<span class="n">1</span></a>
+  <a class="ml-chip" href="/console/library?tag=waves">waves<span class="n">1</span></a>
 </nav>
+<div class="lib-decide">
+<section class="ml-list" id="ml-list" aria-label="Memories and notes" data-ml-list>
+  <section class="ml-group" id="ml-g-today" aria-labelledby="ml-gh-today">
+    <header class="ml-group-hd"><h2 id="ml-gh-today">Today</h2><span class="ml-note">9 changed</span></header>
+    <input class="ml-pick" type="checkbox" name="item" form="lib-decide" value="<id:29>.<hash-start>" aria-label="Select Example deploy plan" data-note>
+    <a class="ml-row nl-row" id="ml-<id:29>" href="/console/notes/<id:29>" data-peek>
+      <span class="ml-main"><span class="nl-title">Example deploy plan</span><span class="ml-desc">Captured Claude Code plan example-deploy-plan.md (iteration 1, approved)</span></span>
+      <span class="lib-plan-chip" title="Example deploy plan: 0 of 1 steps done"><svg class="ico ico-map" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#map"/></svg><span class="mono">plan:example-deploy-plan</span> <span class="badge ok">approved</span></span>
+      <span class="ml-proj">example-open-alpha</span>
+      <span class="nl-when">26 words &middot; <time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
+    </a>
+    <input class="ml-pick" type="checkbox" name="item" form="lib-decide" value="<id:26>.<hash-start>" aria-label="Select example-sealed-rule">
+    <a class="ml-row" id="ml-<id:26>" href="/console/memories/<id:26>" data-peek data-memory-kind="gotcha">
+      <span class="mem-kind" data-memory-kind="gotcha" title="A trap and how to avoid it, led by its symptom.">gotcha</span>
+      <span class="ml-main"><span class="ml-name">example-sealed-rule</span><span class="ml-desc">The sealed example vault rotates keys weekly</span></span>
+      <span class="ml-proj">example-sealed</span>
+      <span class="ml-when"><time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
+      <span class="ml-reach">never reached</span>
+    </a>
+    <input class="ml-pick" type="checkbox" name="item" form="lib-decide" value="<id:22>.<hash-start>" aria-label="Select Confidential example ledger notes" data-note>
+    <a class="ml-row nl-row" id="ml-<id:22>" href="/console/notes/<id:22>" data-peek>
+      <span class="ml-main"><span class="nl-title">Confidential example ledger notes</span><span class="ml-desc">Inbound description</span></span>
+      <span class="ml-proj">example-confidential</span>
+      <span class="nl-when">4 words &middot; <time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
+    </a>
+    <input class="ml-pick" type="checkbox" name="item" form="lib-decide" value="<id:21>.<hash-start>" aria-label="Select example-confidential-gotcha">
+    <a class="ml-row" id="ml-<id:21>" href="/console/memories/<id:21>" data-peek data-memory-kind="gotcha">
+      <span class="mem-kind" data-memory-kind="gotcha" title="A trap and how to avoid it, led by its symptom.">gotcha</span>
+      <span class="ml-main"><span class="ml-name">example-confidential-gotcha</span><span class="ml-desc">The confidential example ledger closes on the fifth</span></span>
+      <span class="ml-proj">example-confidential</span>
+      <span class="ml-when"><time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
+      <span class="ml-reach">reached 3&times;</span>
+    </a>
+    <input class="ml-pick" type="checkbox" name="item" form="lib-decide" value="<id:8>.<hash-start>" aria-label="Select Example rollout narrative" data-note>
+    <a class="ml-row nl-row" id="ml-<id:8>" href="/console/notes/<id:8>" data-peek>
+      <span class="ml-main"><span class="nl-title">Example rollout narrative</span><span class="ml-desc">How the example rollout goes</span></span>
+      <span class="lib-plan-chip" title="Example rollout narrative: 0 of 1 steps done"><svg class="ico ico-map" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#map"/></svg><span class="mono">plan:example-rollout</span> <span class="badge ">ready</span></span>
+      <span class="badge">rollout</span>
+      <span class="badge">waves</span>
+      <span class="ml-proj">example-open-alpha</span>
+      <span class="nl-when">26 words &middot; <time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
+    </a>
+    <input class="ml-pick" type="checkbox" name="item" form="lib-decide" value="<id:3>.<hash-start>" aria-label="Select example-layout-convention">
+    <a class="ml-row" id="ml-<id:3>" href="/console/memories/<id:3>" data-peek data-memory-kind="convention">
+      <span class="mem-kind" data-memory-kind="convention" title="A project&#39;s own choice or layout fact: naming, branding, where things live.">convention</span>
+      <span class="ml-main"><span class="ml-name">example-layout-convention</span><span class="ml-desc">Example services keep their configs under deploy/example</span></span>
+      <span class="ml-proj">example-open-alpha</span>
+      <span class="ml-when"><time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
+      <span class="ml-reach">reached 4&times;</span>
+    </a>
+    <input class="ml-pick" type="checkbox" name="item" form="lib-decide" value="<id:4>.<hash-start>" aria-label="Select example-migration-stage">
+    <a class="ml-row" id="ml-<id:4>" href="/console/memories/<id:4>" data-peek data-memory-kind="stage">
+      <span class="mem-kind" data-memory-kind="stage" title="Where a piece of work across sessions stands: its status and what it waits on.">stage</span>
+      <span class="ml-main"><span class="ml-name">example-migration-stage</span><span class="ml-desc">The example data migration waits on the owner&#39;s sign-off</span></span>
+      <span class="ml-proj">example-open-alpha</span>
+      <span class="ml-when"><time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
+      <span class="ml-reach">reached 4&times;</span>
+    </a>
+    <input class="ml-pick" type="checkbox" name="item" form="lib-decide" value="<id:6>.<hash-start>" aria-label="Select example-style-reference">
+    <a class="ml-row" id="ml-<id:6>" href="/console/memories/<id:6>" data-peek data-memory-kind="reference">
+      <span class="mem-kind" data-memory-kind="reference" title="A pointer to something outside Seamless, and what is there.">reference</span>
+      <span class="ml-main"><span class="ml-name">example-style-reference</span><span class="ml-desc">Where the shared example style guide lives</span></span>
+      <span class="ml-proj">Shared globally</span>
+      <span class="ml-when"><time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
+      <span class="ml-reach">reached 7&times;</span>
+    </a>
+    <input class="ml-pick" type="checkbox" name="item" form="lib-decide" value="<id:2>.<hash-start>" aria-label="Select example-deploy-gate">
+    <a class="ml-row" id="ml-<id:2>" href="/console/memories/<id:2>" data-peek data-memory-kind="constraint">
+      <span class="mem-kind" data-memory-kind="constraint" title="A rule any agent must follow, whatever the task. Briefings never drop it.">constraint</span>
+      <span class="ml-main"><span class="ml-name">example-deploy-gate</span><span class="ml-desc">Every example deploy goes through the staging gate first</span></span>
+      <span class="ml-proj">example-open-alpha</span>
+      <span class="ml-when"><time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
+      <span class="ml-reach">reached 7&times;</span>
+    </a>
+  </section>
+  <footer class="ml-foot" id="ml-foot">
+    <span>9 items &middot; Newest first</span>
+  </footer>
+</section>
+<form class="lib-bulk" id="lib-decide" method="post" action="/console/library/decide" aria-label="Decide the selected rows">
+  <button type="submit" disabled hidden></button>
+  <input type="hidden" name="next" value="/console/library">
+  <strong class="lib-bulk-n" data-bulk-n aria-live="polite">Selected</strong>
+  <button class="btn small" type="submit" name="do" value="archive" data-bulk-memory title="They leave briefings and recall. Undo brings them back."><svg class="ico ico-archive" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#archive"/></svg>Archive</button>
+  <button class="btn small" type="submit" name="do" value="star"><svg class="ico ico-star" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#star"/></svg>Star</button>
+  <button class="btn small" type="submit" name="do" value="unstar">Unstar</button>
+  <span class="lib-bulk-pair"><select class="kit-select" name="project" aria-label="Project to move them to"><option>global</option><option>example-confidential</option><option>example-open-alpha</option><option>example-open-beta</option><option>example-open-delta</option><option>example-open-gamma</option><option>example-sealed</option></select><button class="btn small" type="submit" name="do" value="move">Move</button></span>
+  <span class="lib-bulk-pair"><select class="kit-select" name="kind" aria-label="Kind to give them" data-bulk-memory><option>constraint</option><option>convention</option><option>runbook</option><option>protocol</option><option>gotcha</option><option>decision</option><option>refuted</option><option>reference</option><option>stage</option></select><button class="btn small" type="submit" name="do" value="kind" data-bulk-memory>Change kind</button></span>
+  <span class="lib-bulk-pair" data-bulk-merge hidden><select class="kit-select" name="keep" aria-label="The memory that stays"></select><button class="btn small" type="submit" name="do" value="merge" title="The one you name stays as it is. It replaces the others, which leave briefings and recall.">Merge into it</button></span>
+  <span class="lib-bulk-pick" hidden data-bulk-pick><button class="btn small" type="button" data-bulk-all>Select all shown</button><button class="btn small" type="button" data-bulk-none>Clear</button></span>
+</form>
+
+</div>
+<p class="ml-keys" aria-hidden="true"><span><kbd>j</kbd> <kbd>k</kbd> move</span><span><kbd>Enter</kbd> reads it here</span><span><kbd>x</kbd> selects</span><span><kbd>.</kbd> decides</span><span><kbd>/</kbd> filters</span><span><kbd>p</kbd> picks a project</span></p>
+
+</div>
+
+
+  </main>
+==== /console/library tail ====
+</div>
+
+<div class="read-scrim" id="read-scrim" hidden></div>
+<section class="read-panel" id="read-panel" role="dialog" aria-label="Read in place" tabindex="-1" hidden>
+  <header class="read-panel-head">
+    <p class="read-panel-where" data-panel-where></p>
+    <div class="read-panel-acts">
+      <button class="read-panel-btn read-panel-key" type="button" data-panel-step="-1" aria-label="Previous item" aria-keyshortcuts="k" title="Previous item (k)"><kbd>k</kbd><span aria-hidden="true">&uarr;</span></button>
+      <button class="read-panel-btn read-panel-key" type="button" data-panel-step="1" aria-label="Next item" aria-keyshortcuts="j" title="Next item (j)"><kbd>j</kbd><span aria-hidden="true">&darr;</span></button>
+      <a class="read-panel-btn read-panel-full" data-panel-full data-no-panel>Open full page<svg class="ico ico-arrow-up-right" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#arrow-up-right"/></svg></a>
+      <button class="read-panel-btn read-panel-close" type="button" data-panel-close aria-label="Close and go back" aria-keyshortcuts="Escape"><kbd>Esc</kbd>Close</button>
+    </div>
+  </header>
+  <div class="read-panel-body" id="read-panel-body"></div>
+</section>
+<div class="nav-progress" aria-hidden="true"></div>
+
+<div class="sr-only" id="live-say" role="status" aria-live="polite"></div>
+<button id="live-pill" type="button" hidden>new activity &middot; refresh</button>
+<div id="live-toast" role="status" aria-live="polite" hidden></div>
+
+<div class="build-notice" id="build-notice" role="status" aria-live="polite">
+  <div class="build-notice-card" hidden>
+    <p class="build-notice-copy">Seamless was updated. Reload this page to use the new version.</p>
+    <a class="btn small primary" id="build-reload" href="" data-no-prefetch>Reload</a>
+  </div>
+</div>
+<div id="cmdk" class="cmdk-overlay" hidden>
+  <div class="cmdk" role="dialog" aria-modal="true" aria-label="Search or jump to">
+    <div class="cmdk-input-row">
+      <svg class="ico ico-search" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#search"/></svg>
+      <input id="cmdk-input" type="text" role="combobox" aria-expanded="true" aria-controls="cmdk-list"
+             aria-autocomplete="list" autocomplete="off" spellcheck="false"
+             placeholder="Search knowledge and work, or jump to a page&hellip;">
+      <kbd class="cmdk-esc">esc</kbd>
+    </div>
+    <ul id="cmdk-list" class="cmdk-list" role="listbox" aria-label="Results"></ul>
+    <div class="cmdk-foot">
+      <span><kbd>&uarr;</kbd><kbd>&darr;</kbd> navigate</span>
+      <span><kbd>&crarr;</kbd> open</span>
+      <span><kbd>?</kbd> help</span>
+      <a class="sp" id="cmdk-all" href="/console/search">See all results</a>
+    </div>
+  </div>
+</div>
+
+<div id="help" class="keys-overlay" data-js="/console/static/help.js?v=<hash:15>" data-css="/console/static/help.css?v=<hash:16>" hidden></div>
+
+<script src="/console/static/page-arrived.js?v=<hash:17>"></script>
+<script src="/console/static/page-attend.js?v=<hash:18>" data-attention="/console/static/attention.js?v=<hash:19>"></script>
+<script src="/console/static/build.js?v=<hash:20>"></script>
+<script src="/console/static/keys.js?v=<hash:21>"></script>
+<script src="/console/static/rows.js?v=<hash:22>"></script>
+<script src="/console/static/interactions.js?v=<hash:23>"></script>
+<script src="/console/static/search.js?v=<hash:24>"></script>
+<script src="/console/static/library.js?v=<hash:25>"></script>
+<script src="/console/static/scope.js?v=<hash:26>"></script>
+<script src="/console/static/charts.js?v=<hash:27>"></script>
+<script src="/console/static/navigation.js?v=<hash:28>"></script>
+<script src="/console/static/shell.js?v=<hash:29>"></script>
+<script src="/console/static/panel.js?v=<hash:30>"></script>
+<script src="/console/static/page-layout.js?v=<hash:31>"></script>
+<script src="/console/static/page-library.js?v=<hash:35>"></script>
+</body>
+</html>
+
+==== GET /console/memories -> 200 ====
+<title>Memories &middot; Seamless</title>
+==== /console/memories main ====
+  <main class="main" id="main" tabindex="-1" data-live-quiet="sessions board locks trials refused hookerr">
+    
+    <div id="banner-slot">
+    
+    
+    
+    
+    
+    
+    
+    
+    </div>
+    
+    <div id="flash-slot"></div>
+    
+<div class="lib-page" data-library="memories">
+<header class="mv2-bar">
+  <h1><svg class="ico ico-folder-open" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#folder-open"/></svg>Library</h1><details class="page-about"><summary aria-label="About this page" title="About this page"><svg class="ico ico-info" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#info"/></svg></summary><p class="page-about-pop" role="note">What agents keep: memories, which they carry from one session to the next, and notes, the longer write-ups. Select rows to archive, star, move or merge them together. <a href="/console/help/reference/console?s=memories-and-notes" aria-label="Read more about Memories and notes">Read more</a></p></details>
+  <nav class="seg lib-types" aria-label="Type" data-seam-query>
+    <a href="/console/library">All</a>
+    <a href="/console/library?type=memories" class="on" aria-current="true">Memories</a>
+    <a href="/console/library?type=notes">Notes</a>
+  </nav>
+  
+  <span class="mv2-count" aria-label="6 active"><strong>6</strong>active</span>
+  
+
+  
+  <form class="search lib-query" method="get" action="/console/library" data-seam-query>
+    <svg class="ico ico-search" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#search"/></svg>
+    <input name="q" aria-label="Filter by the words of the name, description, kind, tags, project, or text" placeholder="Filter by name, tag or text" value="">
+    <input type="hidden" name="type" value="memories">
+    <kbd class="ml-slash" aria-hidden="true">/</kbd>
+  </form>
+  <button type="button" class="mv2-filter-toggle" data-filters-toggle aria-expanded="false" aria-controls="mv2-controls"><svg class="ico ico-sliders" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#sliders"/></svg><span>Filters</span></button>
+  <span class="mv2-spacer"></span>
+  <div class="mv2-controls" id="mv2-controls">
+  <details class="menu scope" data-scope data-scope-current="">
+  <summary class="menu-btn scope-btn" aria-label="Project: All projects" aria-keyshortcuts="p" title="Choose a project (p)"><span class="menu-k">In</span><strong>All projects</strong><kbd class="scope-key" aria-hidden="true">p</kbd><svg class="ico ico-chevron-down" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#chevron-down"/></svg></summary>
+  <div class="menu-list scope-pop">
+    <label class="scope-field" data-live-skip hidden><svg class="ico ico-search" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#search"/></svg><input type="text" placeholder="Type a project" aria-label="Type a project" role="combobox" aria-expanded="true" aria-controls="scope-list" aria-autocomplete="list" autocomplete="off" spellcheck="false"></label>
+    <div class="scope-list" id="scope-list">
+      <a class="scope-o on" id="sc-o-all" data-scope-v="" data-seam-query href="/console/library?type=memories">All projects<span class="n">6</span></a>
+      <div class="scope-sec" data-scope-recent hidden><p class="scope-head">Recent</p></div>
+      <p class="scope-head" data-scope-head>All, most active first</p>
+      <a class="scope-o" id="sc-o-example-confidential" data-scope-v="example-confidential" data-seam-query href="/console/library?project=example-confidential&amp;type=memories">example-confidential<span class="n">1</span><span class="scope-hint"><time datetime="<time>" data-clock="title" title="<time> UTC">active <age></time></span></a>
+      <a class="scope-o" id="sc-o-example-sealed" data-scope-v="example-sealed" data-seam-query href="/console/library?project=example-sealed&amp;type=memories">example-sealed<span class="n">1</span><span class="scope-hint"><time datetime="<time>" data-clock="title" title="<time> UTC">active <age></time></span></a>
+      <a class="scope-o" id="sc-o-example-open-alpha" data-scope-v="example-open-alpha" data-seam-query href="/console/library?project=example-open-alpha&amp;type=memories">example-open-alpha<span class="n">3</span><span class="scope-hint"><time datetime="<time>" data-clock="title" title="<time> UTC">active <age></time></span></a>
+      <a class="scope-o" id="sc-o-global" data-scope-v="global" data-seam-query href="/console/library?project=global&amp;type=memories">Shared globally<span class="n">1</span><span class="scope-hint">every project reads these</span></a>
+      <p class="scope-none" data-scope-none hidden>No project matches <q></q>.</p>
+    </div>
+    <p class="scope-keys" aria-hidden="true"><span><kbd>&uarr;</kbd><kbd>&darr;</kbd> move</span><span><kbd>Enter</kbd> choose</span><span><kbd>Esc</kbd> close</span></p>
+  </div>
+</details>
+  <div class="lib-flags" data-seam-query>
+    <a class="lib-flag" href="/console/library?fav=1&amp;type=memories" title="Show only starred memories"><svg class="ico ico-star" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#star"/></svg>Starred</a>
+    <a class="lib-flag" href="/console/library?status=inactive&amp;type=memories" title="Show the memories that were archived or replaced: they no longer reach agents"><svg class="ico ico-archive" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#archive"/></svg>1 archived and superseded</a>
+  </div>
+  <details class="menu sort-menu">
+    <summary class="menu-btn" aria-label="Sort: Recent"><svg class="ico ico-arrow-up-down" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#arrow-up-down"/></svg><span class="menu-k">Sort</span><strong>Recent</strong><svg class="ico ico-chevron-down" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#chevron-down"/></svg></summary>
+    <div class="menu-list" data-seam-query>
+      <a class="on" href="/console/library?sort=recent&amp;type=memories">Recent</a>
+      <a class="" href="/console/library?sort=name&amp;type=memories" title="A to Z">Name</a>
+      <a class="" href="/console/library?sort=favorites&amp;type=memories">Starred</a>
+    </div>
+  </details>
+  </div>
+
+</header>
+
+
+<nav class="ml-kinds nl-chips" aria-label="Kind" data-seam-query>
+  <a class="ml-chip on" href="/console/library?type=memories" aria-current="true">All kinds<span class="n">6</span></a>
+  <a class="ml-chip" href="/console/library?kind=constraint&amp;type=memories" title="A rule any agent must follow, whatever the task. Briefings never drop it."><i class="kdot" data-kind="constraint"></i>constraint<span class="n">1</span></a>
+  <a class="ml-chip" href="/console/library?kind=convention&amp;type=memories" title="A project&#39;s own choice or layout fact: naming, branding, where things live."><i class="kdot" data-kind="convention"></i>convention<span class="n">1</span></a>
+  <a class="ml-chip" href="/console/library?kind=gotcha&amp;type=memories" title="A trap and how to avoid it, led by its symptom."><i class="kdot" data-kind="gotcha"></i>gotcha<span class="n">2</span></a>
+  <a class="ml-chip" href="/console/library?kind=reference&amp;type=memories" title="A pointer to something outside Seamless, and what is there."><i class="kdot" data-kind="reference"></i>reference<span class="n">1</span></a>
+  <a class="ml-chip" href="/console/library?kind=stage&amp;type=memories" title="Where a piece of work across sessions stands: its status and what it waits on."><i class="kdot" data-kind="stage"></i>stage<span class="n">1</span></a>
+</nav>
+<div class="lib-decide">
 <section class="ml-list" id="ml-list" aria-label="Memories" data-ml-list>
   <section class="ml-group" id="ml-g-today" aria-labelledby="ml-gh-today">
     <header class="ml-group-hd"><h2 id="ml-gh-today">Today</h2><span class="ml-note">6 changed</span></header>
+    <input class="ml-pick" type="checkbox" name="item" form="lib-decide" value="<id:26>.<hash-start>" aria-label="Select example-sealed-rule">
     <a class="ml-row" id="ml-<id:26>" href="/console/memories/<id:26>?sort=recent" data-peek data-memory-kind="gotcha">
       <span class="mem-kind" data-memory-kind="gotcha" title="A trap and how to avoid it, led by its symptom.">gotcha</span>
       <span class="ml-main"><span class="ml-name">example-sealed-rule</span><span class="ml-desc">The sealed example vault rotates keys weekly</span></span>
@@ -1480,6 +1726,7 @@
       <span class="ml-when"><time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
       <span class="ml-reach">never reached</span>
     </a>
+    <input class="ml-pick" type="checkbox" name="item" form="lib-decide" value="<id:21>.<hash-start>" aria-label="Select example-confidential-gotcha">
     <a class="ml-row" id="ml-<id:21>" href="/console/memories/<id:21>?sort=recent" data-peek data-memory-kind="gotcha">
       <span class="mem-kind" data-memory-kind="gotcha" title="A trap and how to avoid it, led by its symptom.">gotcha</span>
       <span class="ml-main"><span class="ml-name">example-confidential-gotcha</span><span class="ml-desc">The confidential example ledger closes on the fifth</span></span>
@@ -1487,6 +1734,7 @@
       <span class="ml-when"><time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
       <span class="ml-reach">reached 3&times;</span>
     </a>
+    <input class="ml-pick" type="checkbox" name="item" form="lib-decide" value="<id:3>.<hash-start>" aria-label="Select example-layout-convention">
     <a class="ml-row" id="ml-<id:3>" href="/console/memories/<id:3>?sort=recent" data-peek data-memory-kind="convention">
       <span class="mem-kind" data-memory-kind="convention" title="A project&#39;s own choice or layout fact: naming, branding, where things live.">convention</span>
       <span class="ml-main"><span class="ml-name">example-layout-convention</span><span class="ml-desc">Example services keep their configs under deploy/example</span></span>
@@ -1494,6 +1742,7 @@
       <span class="ml-when"><time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
       <span class="ml-reach">reached 4&times;</span>
     </a>
+    <input class="ml-pick" type="checkbox" name="item" form="lib-decide" value="<id:4>.<hash-start>" aria-label="Select example-migration-stage">
     <a class="ml-row" id="ml-<id:4>" href="/console/memories/<id:4>?sort=recent" data-peek data-memory-kind="stage">
       <span class="mem-kind" data-memory-kind="stage" title="Where a piece of work across sessions stands: its status and what it waits on.">stage</span>
       <span class="ml-main"><span class="ml-name">example-migration-stage</span><span class="ml-desc">The example data migration waits on the owner&#39;s sign-off</span></span>
@@ -1501,6 +1750,7 @@
       <span class="ml-when"><time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
       <span class="ml-reach">reached 4&times;</span>
     </a>
+    <input class="ml-pick" type="checkbox" name="item" form="lib-decide" value="<id:6>.<hash-start>" aria-label="Select example-style-reference">
     <a class="ml-row" id="ml-<id:6>" href="/console/memories/<id:6>?sort=recent" data-peek data-memory-kind="reference">
       <span class="mem-kind" data-memory-kind="reference" title="A pointer to something outside Seamless, and what is there.">reference</span>
       <span class="ml-main"><span class="ml-name">example-style-reference</span><span class="ml-desc">Where the shared example style guide lives</span></span>
@@ -1508,6 +1758,7 @@
       <span class="ml-when"><time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
       <span class="ml-reach">reached 7&times;</span>
     </a>
+    <input class="ml-pick" type="checkbox" name="item" form="lib-decide" value="<id:2>.<hash-start>" aria-label="Select example-deploy-gate">
     <a class="ml-row" id="ml-<id:2>" href="/console/memories/<id:2>?sort=recent" data-peek data-memory-kind="constraint">
       <span class="mem-kind" data-memory-kind="constraint" title="A rule any agent must follow, whatever the task. Briefings never drop it.">constraint</span>
       <span class="ml-main"><span class="ml-name">example-deploy-gate</span><span class="ml-desc">Every example deploy goes through the staging gate first</span></span>
@@ -1520,17 +1771,31 @@
     <span>6 memories &middot; Newest first</span>
   </footer>
 </section>
-<p class="ml-keys" aria-hidden="true"><span><kbd>j</kbd> <kbd>k</kbd> move</span><span><kbd>Enter</kbd> opens the memory</span><span><kbd>/</kbd> filters</span><span><kbd>p</kbd> picks a project</span></p>
+<form class="lib-bulk" id="lib-decide" method="post" action="/console/library/decide" aria-label="Decide the selected rows">
+  <button type="submit" disabled hidden></button>
+  <input type="hidden" name="next" value="/console/library?type=memories">
+  <strong class="lib-bulk-n" data-bulk-n aria-live="polite">Selected</strong>
+  <button class="btn small" type="submit" name="do" value="archive" data-bulk-memory title="They leave briefings and recall. Undo brings them back."><svg class="ico ico-archive" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#archive"/></svg>Archive</button>
+  <button class="btn small" type="submit" name="do" value="star"><svg class="ico ico-star" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#star"/></svg>Star</button>
+  <button class="btn small" type="submit" name="do" value="unstar">Unstar</button>
+  <span class="lib-bulk-pair"><select class="kit-select" name="project" aria-label="Project to move them to"><option>global</option><option>example-confidential</option><option>example-open-alpha</option><option>example-open-beta</option><option>example-open-delta</option><option>example-open-gamma</option><option>example-sealed</option></select><button class="btn small" type="submit" name="do" value="move">Move</button></span>
+  <span class="lib-bulk-pair"><select class="kit-select" name="kind" aria-label="Kind to give them" data-bulk-memory><option>constraint</option><option>convention</option><option>runbook</option><option>protocol</option><option>gotcha</option><option>decision</option><option>refuted</option><option>reference</option><option>stage</option></select><button class="btn small" type="submit" name="do" value="kind" data-bulk-memory>Change kind</button></span>
+  <span class="lib-bulk-pair" data-bulk-merge hidden><select class="kit-select" name="keep" aria-label="The memory that stays"></select><button class="btn small" type="submit" name="do" value="merge" title="The one you name stays as it is. It replaces the others, which leave briefings and recall.">Merge into it</button></span>
+  <span class="lib-bulk-pick" hidden data-bulk-pick><button class="btn small" type="button" data-bulk-all>Select all shown</button><button class="btn small" type="button" data-bulk-none>Clear</button></span>
+</form>
+
+</div>
+<p class="ml-keys" aria-hidden="true"><span><kbd>j</kbd> <kbd>k</kbd> move</span><span><kbd>Enter</kbd> reads it here</span><span><kbd>x</kbd> selects</span><span><kbd>.</kbd> decides</span><span><kbd>/</kbd> filters</span><span><kbd>p</kbd> picks a project</span></p>
 
 </div>
 
 
   </main>
-==== /console/memories tail: the common tail ====
+==== /console/memories tail: the tail of /console/library ====
 ==== GET /console/notes -> 200 ====
 <title>Notes &middot; Seamless</title>
 ==== /console/notes main ====
-  <main class="main" id="main" tabindex="-1" data-live-quiet="sessions memories reads prompts board locks trials mishaps refused hookerr">
+  <main class="main" id="main" tabindex="-1" data-live-quiet="sessions board locks trials refused hookerr">
     
     <div id="banner-slot">
     
@@ -1545,20 +1810,23 @@
     
     <div id="flash-slot"></div>
     
-
-
 <div class="lib-page" data-library="notes">
 <header class="mv2-bar">
-  <h1><svg class="ico ico-file-text" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#file-text"/></svg>Notes</h1><details class="page-about"><summary aria-label="About this page" title="About this page"><svg class="ico ico-info" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#info"/></svg></summary><p class="page-about-pop" role="note">Long-form work kept for later: research, meeting context, plans and other artifacts. <a href="/console/help/reference/console?s=notes" aria-label="Read more about Notes">Read more</a></p></details>
+  <h1><svg class="ico ico-folder-open" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#folder-open"/></svg>Library</h1><details class="page-about"><summary aria-label="About this page" title="About this page"><svg class="ico ico-info" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#info"/></svg></summary><p class="page-about-pop" role="note">What agents keep: memories, which they carry from one session to the next, and notes, the longer write-ups. Select rows to archive, star, move or merge them together. <a href="/console/help/reference/console?s=memories-and-notes" aria-label="Read more about Memories and notes">Read more</a></p></details>
+  <nav class="seg lib-types" aria-label="Type" data-seam-query>
+    <a href="/console/library">All</a>
+    <a href="/console/library?type=memories">Memories</a>
+    <a href="/console/library?type=notes" class="on" aria-current="true">Notes</a>
+  </nav>
   
-  <span class="mv2-count" aria-label="3 notes">
-    <strong>3</strong>notes
-  </span>
+  <span class="mv2-count" aria-label="3 notes"><strong>3</strong>notes</span>
   
-  <form class="search lib-query" method="get" action="/console/notes" data-seam-query>
+
+  
+  <form class="search lib-query" method="get" action="/console/library" data-seam-query>
     <svg class="ico ico-search" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#search"/></svg>
-    <input name="q" aria-label="Filter notes by the words of their title, description, tags, project, or text" placeholder="Filter by title, tag, project or text" value="">
-    
+    <input name="q" aria-label="Filter by the words of the name, description, kind, tags, project, or text" placeholder="Filter by name, tag or text" value="">
+    <input type="hidden" name="type" value="notes">
     <kbd class="ml-slash" aria-hidden="true">/</kbd>
   </form>
   <button type="button" class="mv2-filter-toggle" data-filters-toggle aria-expanded="false" aria-controls="mv2-controls"><svg class="ico ico-sliders" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#sliders"/></svg><span>Filters</span></button>
@@ -1569,51 +1837,56 @@
   <div class="menu-list scope-pop">
     <label class="scope-field" data-live-skip hidden><svg class="ico ico-search" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#search"/></svg><input type="text" placeholder="Type a project" aria-label="Type a project" role="combobox" aria-expanded="true" aria-controls="scope-list" aria-autocomplete="list" autocomplete="off" spellcheck="false"></label>
     <div class="scope-list" id="scope-list">
-      <a class="scope-o on" id="sc-o-all" data-scope-v="" data-seam-query href="/console/notes">All projects<span class="n">3</span></a>
+      <a class="scope-o on" id="sc-o-all" data-scope-v="" data-seam-query href="/console/library?type=notes">All projects<span class="n">3</span></a>
       <div class="scope-sec" data-scope-recent hidden><p class="scope-head">Recent</p></div>
       <p class="scope-head" data-scope-head>All, most active first</p>
-      <a class="scope-o" id="sc-o-example-confidential" data-scope-v="example-confidential" data-seam-query href="/console/notes?project=example-confidential">example-confidential<span class="n">1</span><span class="scope-hint"><time datetime="<time>" data-clock="title" title="<time> UTC">active <age></time></span></a>
-      <a class="scope-o" id="sc-o-example-open-alpha" data-scope-v="example-open-alpha" data-seam-query href="/console/notes?project=example-open-alpha">example-open-alpha<span class="n">2</span><span class="scope-hint"><time datetime="<time>" data-clock="title" title="<time> UTC">active <age></time></span></a>
+      <a class="scope-o" id="sc-o-example-confidential" data-scope-v="example-confidential" data-seam-query href="/console/library?project=example-confidential&amp;type=notes">example-confidential<span class="n">1</span><span class="scope-hint"><time datetime="<time>" data-clock="title" title="<time> UTC">active <age></time></span></a>
+      <a class="scope-o" id="sc-o-example-open-alpha" data-scope-v="example-open-alpha" data-seam-query href="/console/library?project=example-open-alpha&amp;type=notes">example-open-alpha<span class="n">2</span><span class="scope-hint"><time datetime="<time>" data-clock="title" title="<time> UTC">active <age></time></span></a>
       <p class="scope-none" data-scope-none hidden>No project matches <q></q>.</p>
     </div>
     <p class="scope-keys" aria-hidden="true"><span><kbd>&uarr;</kbd><kbd>&darr;</kbd> move</span><span><kbd>Enter</kbd> choose</span><span><kbd>Esc</kbd> close</span></p>
   </div>
 </details>
   <div class="lib-flags" data-seam-query>
-    <a class="lib-flag" href="/console/notes?fav=1" title="Show only starred notes"><svg class="ico ico-star" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#star"/></svg>Starred</a>
+    <a class="lib-flag" href="/console/library?fav=1&amp;type=notes" title="Show only starred notes"><svg class="ico ico-star" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#star"/></svg>Starred</a>
   </div>
   <details class="menu sort-menu">
     <summary class="menu-btn" aria-label="Sort: Recent"><svg class="ico ico-arrow-up-down" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#arrow-up-down"/></svg><span class="menu-k">Sort</span><strong>Recent</strong><svg class="ico ico-chevron-down" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#chevron-down"/></svg></summary>
     <div class="menu-list" data-seam-query>
-      <a class="on" href="/console/notes?sort=recent">Recent</a>
-      <a class="" href="/console/notes?sort=name" title="A to Z">Name</a>
-      <a class="" href="/console/notes?sort=favorites">Starred</a>
+      <a class="on" href="/console/library?sort=recent&amp;type=notes">Recent</a>
+      <a class="" href="/console/library?sort=name&amp;type=notes" title="A to Z">Name</a>
+      <a class="" href="/console/library?sort=favorites&amp;type=notes">Starred</a>
     </div>
   </details>
   </div>
+
 </header>
 
 
 <nav class="ml-kinds nl-chips" aria-label="Tags" data-seam-query>
-  <a class="ml-chip on" href="/console/notes" aria-current="true">Everything<span class="n">3</span></a>
-  <a class="ml-chip" href="/console/notes?plans=1" title="Notes that belong to a plan: tagged plan:&lt;slug&gt;">plan narratives<span class="n">2</span></a>
-  <a class="ml-chip" href="/console/notes?tag=rollout">rollout<span class="n">1</span></a>
-  <a class="ml-chip" href="/console/notes?tag=waves">waves<span class="n">1</span></a>
+  <a class="ml-chip on" href="/console/library?type=notes" aria-current="true">Everything<span class="n">3</span></a>
+  <a class="ml-chip" href="/console/library?plans=1&amp;type=notes" title="Notes that belong to a plan: tagged plan:&lt;slug&gt;">plan narratives<span class="n">2</span></a>
+  <a class="ml-chip" href="/console/library?tag=rollout&amp;type=notes">rollout<span class="n">1</span></a>
+  <a class="ml-chip" href="/console/library?tag=waves&amp;type=notes">waves<span class="n">1</span></a>
 </nav>
+<div class="lib-decide">
 <section class="ml-list" id="ml-list" aria-label="Notes" data-ml-list>
   <section class="ml-group" id="ml-g-today" aria-labelledby="ml-gh-today">
     <header class="ml-group-hd"><h2 id="ml-gh-today">Today</h2><span class="ml-note">3 changed</span></header>
+    <input class="ml-pick" type="checkbox" name="item" form="lib-decide" value="<id:29>.<hash-start>" aria-label="Select Example deploy plan" data-note>
     <a class="ml-row nl-row" id="ml-<id:29>" href="/console/notes/<id:29>?sort=recent" data-peek>
       <span class="ml-main"><span class="nl-title">Example deploy plan</span><span class="ml-desc">Captured Claude Code plan example-deploy-plan.md (iteration 1, approved)</span></span>
       <span class="lib-plan-chip" title="Example deploy plan: 0 of 1 steps done"><svg class="ico ico-map" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#map"/></svg><span class="mono">plan:example-deploy-plan</span> <span class="badge ok">approved</span></span>
       <span class="ml-proj">example-open-alpha</span>
       <span class="nl-when">26 words &middot; <time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
     </a>
+    <input class="ml-pick" type="checkbox" name="item" form="lib-decide" value="<id:22>.<hash-start>" aria-label="Select Confidential example ledger notes" data-note>
     <a class="ml-row nl-row" id="ml-<id:22>" href="/console/notes/<id:22>?sort=recent" data-peek>
       <span class="ml-main"><span class="nl-title">Confidential example ledger notes</span><span class="ml-desc">Inbound description</span></span>
       <span class="ml-proj">example-confidential</span>
       <span class="nl-when">4 words &middot; <time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
     </a>
+    <input class="ml-pick" type="checkbox" name="item" form="lib-decide" value="<id:8>.<hash-start>" aria-label="Select Example rollout narrative" data-note>
     <a class="ml-row nl-row" id="ml-<id:8>" href="/console/notes/<id:8>?sort=recent" data-peek>
       <span class="ml-main"><span class="nl-title">Example rollout narrative</span><span class="ml-desc">How the example rollout goes</span></span>
       <span class="lib-plan-chip" title="Example rollout narrative: 0 of 1 steps done"><svg class="ico ico-map" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#map"/></svg><span class="mono">plan:example-rollout</span> <span class="badge ">ready</span></span>
@@ -1627,13 +1900,24 @@
     <span>3 notes &middot; Newest first</span>
   </footer>
 </section>
-<p class="ml-keys" aria-hidden="true"><span><kbd>j</kbd> <kbd>k</kbd> move</span><span><kbd>Enter</kbd> opens the note</span><span><kbd>/</kbd> filters</span><span><kbd>p</kbd> picks a project</span></p>
+<form class="lib-bulk" id="lib-decide" method="post" action="/console/library/decide" aria-label="Decide the selected rows">
+  <button type="submit" disabled hidden></button>
+  <input type="hidden" name="next" value="/console/library?type=notes">
+  <strong class="lib-bulk-n" data-bulk-n aria-live="polite">Selected</strong>
+  <button class="btn small" type="submit" name="do" value="star"><svg class="ico ico-star" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#star"/></svg>Star</button>
+  <button class="btn small" type="submit" name="do" value="unstar">Unstar</button>
+  <span class="lib-bulk-pair"><select class="kit-select" name="project" aria-label="Project to move them to"><option>global</option><option>example-confidential</option><option>example-open-alpha</option><option>example-open-beta</option><option>example-open-delta</option><option>example-open-gamma</option><option>example-sealed</option></select><button class="btn small" type="submit" name="do" value="move">Move</button></span>
+  <span class="lib-bulk-pick" hidden data-bulk-pick><button class="btn small" type="button" data-bulk-all>Select all shown</button><button class="btn small" type="button" data-bulk-none>Clear</button></span>
+</form>
+
+</div>
+<p class="ml-keys" aria-hidden="true"><span><kbd>j</kbd> <kbd>k</kbd> move</span><span><kbd>Enter</kbd> reads it here</span><span><kbd>x</kbd> selects</span><span><kbd>.</kbd> decides</span><span><kbd>/</kbd> filters</span><span><kbd>p</kbd> picks a project</span></p>
 
 </div>
 
 
   </main>
-==== /console/notes tail: the common tail ====
+==== /console/notes tail: the tail of /console/library ====
 ==== GET /console/tasks -> 200 ====
 <title>Tasks &middot; Seamless</title>
 ==== /console/tasks main ====
@@ -2288,7 +2572,7 @@
 <script src="/console/static/panel.js?v=<hash:30>"></script>
 <script src="/console/static/page-layout.js?v=<hash:31>"></script>
 
-<script src="/console/static/page-gardener.js?v=<hash:36>"></script>
+<script src="/console/static/page-gardener.js?v=<hash:37>"></script>
 
 </body>
 </html>
@@ -2386,7 +2670,7 @@
           <input type="hidden" name="return" value="/console/settings?s=experience">
           <header class="level-card-head"><h3>Basic</h3><span class="badge ok">In use</span></header>
           <p class="level-card-line">Just the essentials: the work you follow and what your agents remember.</p>
-          <div class="level-card-items"><span class="level-card-lead" id="level-lead-basic">Shows</span><ul aria-labelledby="level-lead-basic"><li title="Everything that waits on you, one item a row: read what it asks, then decide it here">Home</li><li title="Where the work is: the live agents, plans and tasks of each project, and what needs you">Projects</li><li title="Every project&#39;s plans, one line each, grouped by the state the plan is in; a line opens in place to the plan&#39;s steps">Plans</li><li title="The backlog outside a plan: what waits on you first, then every project&#39;s tasks by state">Tasks</li><li title="Every agent session, named by what it did">Sessions</li><li title="What agents reported going wrong, what each report cost, and what to change so it stops">Mishaps</li><li title="What agents carry from one session to the next: constraints, decisions, runbooks and context">Memories</li><li title="Long-form work kept for later: research, meeting context, plans and other artifacts">Notes</li><li title="Whether stored knowledge reaches your agents: every active memory as a star, placed by when it last reached one">Knowledge sky</li><li title="What is wrong with the stored knowledge, cause by cause, then the gardener&#39;s proposals grouped by why each was raised">Review</li><li title="Everything the console can link to, in one query, with every filter and sort">Search</li><li title="How much of the console you see, what is switched on, and how this installation is set up">Settings</li><li class="level-card-section" title="How much of the console you see, and how it looks"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Experience</li><li class="level-card-section" title="Optional features, for the console and agents alike"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Features</li><li class="level-card-section" title="Version, files, and what is connected"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Your setup</li><li class="level-card-section" title="New releases, and whether this install checks for and installs them"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Updates</li><li class="level-card-section" title="Automatic backups, the folder they go to, and restoring one"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Backups</li><li class="level-card-section" title="Who may apply what the gardener suggests, and what applies by itself"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Gardener</li><li class="level-card-section" title="Lock a project, so even its own agents ask you first"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Locked projects</li></ul></div>
+          <div class="level-card-items"><span class="level-card-lead" id="level-lead-basic">Shows</span><ul aria-labelledby="level-lead-basic"><li title="Everything that waits on you, one item a row: read what it asks, then decide it here">Home</li><li title="Where the work is: the live agents, plans and tasks of each project, and what needs you">Projects</li><li title="Every project&#39;s plans, one line each, grouped by the state the plan is in; a line opens in place to the plan&#39;s steps">Plans</li><li title="The backlog outside a plan: what waits on you first, then every project&#39;s tasks by state">Tasks</li><li title="Every agent session, named by what it did">Sessions</li><li title="What agents reported going wrong, what each report cost, and what to change so it stops">Mishaps</li><li title="What agents keep: memories, which they carry from one session to the next, and notes, the longer write-ups">Memories and notes</li><li title="Whether stored knowledge reaches your agents: every active memory as a star, placed by when it last reached one">Knowledge sky</li><li title="What is wrong with the stored knowledge, cause by cause, then the gardener&#39;s proposals grouped by why each was raised">Review</li><li title="Everything the console can link to, in one query, with every filter and sort">Search</li><li title="How much of the console you see, what is switched on, and how this installation is set up">Settings</li><li class="level-card-section" title="How much of the console you see, and how it looks"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Experience</li><li class="level-card-section" title="Optional features, for the console and agents alike"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Features</li><li class="level-card-section" title="Version, files, and what is connected"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Your setup</li><li class="level-card-section" title="New releases, and whether this install checks for and installs them"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Updates</li><li class="level-card-section" title="Automatic backups, the folder they go to, and restoring one"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Backups</li><li class="level-card-section" title="Who may apply what the gardener suggests, and what applies by itself"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Gardener</li><li class="level-card-section" title="Lock a project, so even its own agents ask you first"><svg class="ico ico-settings" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#settings"/></svg><span class="level-card-sr">Settings: </span>Locked projects</li></ul></div>
           
         </form>
         
@@ -2395,7 +2679,7 @@
           <input type="hidden" name="return" value="/console/settings?s=experience">
           <header class="level-card-head"><h3>Standard</h3></header>
           <p class="level-card-line">Watch your agents live, curate knowledge and look after the server.</p>
-          <div class="level-card-items"><span class="level-card-lead" id="level-lead-standard">Adds</span><dl style="display:grid;gap:9px;margin:0 0 10px;line-height:1.45"><div data-level-adds="Now"><dt style="color:var(--ink);font-weight:600">Now</dt><dd style="margin:0">Every live agent across every project, a row each: what it is doing, the claims it holds and what it last said</dd></div><div data-level-adds="Labs"><dt style="color:var(--ink);font-weight:600">Labs</dt><dd style="margin:0">Experiments on record, lab by lab: what was expected, what happened, and the numbers</dd></div><div data-level-adds="System"><dt style="color:var(--ink);font-weight:600">Settings &rsaquo; System</dt><dd style="margin:0">Every part of Seamless on this server, and whether it runs</dd></div><div data-level-adds="Privacy"><dt style="color:var(--ink);font-weight:600">Settings &rsaquo; Privacy</dt><dd style="margin:0">What your agents can reach, and where each project&#39;s knowledge may go</dd></div><div data-level-adds="Families"><dt style="color:var(--ink);font-weight:600">Settings &rsaquo; Families</dt><dd style="margin:0">Projects grouped because they work together, and the fences around them</dd></div><div data-level-adds="Briefing"><dt style="color:var(--ink);font-weight:600">Settings &rsaquo; Briefing</dt><dd style="margin:0">What every new agent session starts with</dd></div><div data-level-adds="Workspaces"><dt style="color:var(--ink);font-weight:600">Settings &rsaquo; Workspaces</dt><dd style="margin:0">Projects, repo routes, and families</dd></div></dl><ul aria-labelledby="level-lead-standard"><li class="level-card-more"><span class="hint"><button type="button" class="hint-btn" aria-describedby="hint-3af61726">+7 details</button><span class="hint-pop" id="hint-3af61726" role="tooltip"><span class="level-card-detail">Projects: reach, the Reach sort and the Reach window</span><span class="level-card-detail">Sessions: the Kept filter, the Sort menu, and a session&#39;s review signals</span><span class="level-card-detail">Memories: the Reach and Asked for sorts, the Never reached filter, and the asked-for score in the reader</span><span class="level-card-detail">Knowledge sky: the observation window, the vitals, and the memories that reached agents most</span><span class="level-card-detail">Review: the Hidden forever list, Retarget on a proposal, and Hide forever on a proposal</span><span class="level-card-detail">Search: the Updated window and the Sort control</span><span class="level-card-detail">Settings › Features: the source chip and the agent tool names</span></span></span></li></ul></div>
+          <div class="level-card-items"><span class="level-card-lead" id="level-lead-standard">Adds</span><dl style="display:grid;gap:9px;margin:0 0 10px;line-height:1.45"><div data-level-adds="Now"><dt style="color:var(--ink);font-weight:600">Now</dt><dd style="margin:0">Every live agent across every project, a row each: what it is doing, the claims it holds and what it last said</dd></div><div data-level-adds="Labs"><dt style="color:var(--ink);font-weight:600">Labs</dt><dd style="margin:0">Experiments on record, lab by lab: what was expected, what happened, and the numbers</dd></div><div data-level-adds="System"><dt style="color:var(--ink);font-weight:600">Settings &rsaquo; System</dt><dd style="margin:0">Every part of Seamless on this server, and whether it runs</dd></div><div data-level-adds="Privacy"><dt style="color:var(--ink);font-weight:600">Settings &rsaquo; Privacy</dt><dd style="margin:0">What your agents can reach, and where each project&#39;s knowledge may go</dd></div><div data-level-adds="Families"><dt style="color:var(--ink);font-weight:600">Settings &rsaquo; Families</dt><dd style="margin:0">Projects grouped because they work together, and the fences around them</dd></div><div data-level-adds="Briefing"><dt style="color:var(--ink);font-weight:600">Settings &rsaquo; Briefing</dt><dd style="margin:0">What every new agent session starts with</dd></div><div data-level-adds="Workspaces"><dt style="color:var(--ink);font-weight:600">Settings &rsaquo; Workspaces</dt><dd style="margin:0">Projects, repo routes, and families</dd></div></dl><ul aria-labelledby="level-lead-standard"><li class="level-card-more"><span class="hint"><button type="button" class="hint-btn" aria-describedby="hint-489161e5">+7 details</button><span class="hint-pop" id="hint-489161e5" role="tooltip"><span class="level-card-detail">Projects: reach, the Reach sort and the Reach window</span><span class="level-card-detail">Sessions: the Kept filter, the Sort menu, and a session&#39;s review signals</span><span class="level-card-detail">Memories and notes: the Reach and Asked for sorts, the Never reached filter, and the asked-for score on a memory&#39;s page</span><span class="level-card-detail">Knowledge sky: the observation window, the vitals, and the memories that reached agents most</span><span class="level-card-detail">Review: the Hidden forever list, Retarget on a proposal, and Hide forever on a proposal</span><span class="level-card-detail">Search: the Updated window and the Sort control</span><span class="level-card-detail">Settings › Features: the source chip and the agent tool names</span></span></span></li></ul></div>
           <button class="btn small" type="submit">Use Standard</button>
         </form>
         
@@ -2479,7 +2763,7 @@
     </div>
   </div>
 </div>
-<script src="/console/static/page-settings.js?v=<hash:37>"></script>
+<script src="/console/static/page-settings.js?v=<hash:38>"></script>
 
 
   </main>
@@ -2547,9 +2831,9 @@
 <script src="/console/static/panel.js?v=<hash:30>"></script>
 <script src="/console/static/page-layout.js?v=<hash:31>"></script>
 
-<script src="/console/static/page-settings-frame.js?v=<hash:38>"></script>
-<script src="/console/static/passkey.js?v=<hash:39>"></script>
-<script src="/console/static/backups.js?v=<hash:40>"></script>
+<script src="/console/static/page-settings-frame.js?v=<hash:39>"></script>
+<script src="/console/static/passkey.js?v=<hash:40>"></script>
+<script src="/console/static/backups.js?v=<hash:41>"></script>
 <script src="/console/static/attention.js?v=<hash:19>"></script>
 
 </body>
@@ -3241,7 +3525,7 @@ Wave one is the staging ... </div>
       </tbody>
     </table>
     <p class="lg-foot"><span id="lg-zero">At zero: finished, quiet, passed over and named in mishaps.</span> <span id="lg-reach">Reach: 5 of the 6 memories in projects with a session in the last 90 days have reached an agent (83%).</span></p>
-    <section class="lg-charts" id="rv-retrieval" aria-labelledby="rv-retrieval-title"><link rel="stylesheet" href="/console/static/screen-retrieval.css?v=<hash:41>">
+    <section class="lg-charts" id="rv-retrieval" aria-labelledby="rv-retrieval-title"><link rel="stylesheet" href="/console/static/screen-retrieval.css?v=<hash:42>">
 <div class="retrieval-page" data-retrieval>
   <header class="mv2-bar">
     <h2 id="rv-retrieval-title"><svg class="ico ico-brain" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#brain"/></svg>Retrieval charts</h2>
@@ -3994,9 +4278,9 @@ Wave one is the staging ... </div>
 <script src="/console/static/panel.js?v=<hash:30>"></script>
 <script src="/console/static/page-layout.js?v=<hash:31>"></script>
 
-<script src="/console/static/page-settings-frame.js?v=<hash:38>"></script>
-<script src="/console/static/page-no-live-refresh.js?v=<hash:42>"></script>
-<script src="/console/static/privacy.js?v=<hash:43>"></script>
+<script src="/console/static/page-settings-frame.js?v=<hash:39>"></script>
+<script src="/console/static/page-no-live-refresh.js?v=<hash:43>"></script>
+<script src="/console/static/privacy.js?v=<hash:44>"></script>
 
 </body>
 </html>

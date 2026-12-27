@@ -36,8 +36,8 @@ func TestLibraryScreens_ShareOrientationChrome(t *testing.T) {
 		path string
 		kind string
 	}{
-		{path: "/console/memories", kind: "memories"},
-		{path: "/console/notes", kind: "notes"},
+		{path: "/console/library?type=memories", kind: "memories"},
+		{path: "/console/library?type=notes", kind: "notes"},
 		{path: "/console/tasks", kind: "tasks"},
 		{path: "/console/plans", kind: "plans"},
 		{path: "/console/labs", kind: "labs"},
@@ -88,7 +88,7 @@ func TestNotesLibrary_ListOpensNoNote(t *testing.T) {
 	older := writeNote(t, mgr, "seamless", "n-old", "Older Note", "the older body")
 	newer := writeNote(t, mgr, "seamless", "n-new", "Newer Note", "the newer body")
 
-	html := getPeek(t, mux, "/console/notes")
+	html := getPeek(t, mux, "/console/library?type=notes")
 	require.Equal(t, http.StatusOK, html.Code)
 	body := html.Body.String()
 	require.Equal(t, []string{newer.ID, older.ID}, nlRows(body))
@@ -97,9 +97,9 @@ func TestNotesLibrary_ListOpensNoNote(t *testing.T) {
 	}
 	// aria-current="page" was how the reader's rail marked the note it had
 	// opened. The page still has no such item: the one element that carries
-	// it is the sidebar's own link, which says Notes is the page shown.
+	// it is the sidebar's own link, which says the Library is the page shown.
 	require.Equal(t, 1, strings.Count(body, `aria-current="page"`), "no item of the list is the current one")
-	require.Contains(t, body, `<a href="/console/notes" data-key="e" data-tip="Notes" class="active" aria-current="page">`)
+	require.Contains(t, body, `<a href="/console/library" data-tip="Memories and notes" class="active" aria-current="page">`)
 }
 
 func TestBuildNoteGroups_RecentOrdersNewestFirst(t *testing.T) {
@@ -131,11 +131,11 @@ func TestNotesLibrary_DetailPageAndReaderFragment(t *testing.T) {
 	require.NotContains(t, body, `class="rail-item`)
 	require.NotContains(t, body, "data-auto-url=", "an explicit selection is not client-pinned")
 
-	// ?reader=1 returns just the reader fragment for the in-place swap.
-	frag := getPeek(t, mux, "/console/notes/"+n.ID+"?reader=1")
+	// ?peek=1 returns the note's sheet for the reading panel.
+	frag := getPeek(t, mux, "/console/notes/"+n.ID+"?peek=1")
 	require.Equal(t, http.StatusOK, frag.Code)
 	require.NotContains(t, frag.Body.String(), "<html")
-	require.Contains(t, frag.Body.String(), "reader-sheet")
+	require.Contains(t, frag.Body.String(), `class="peek-entity item-panel"`)
 	require.Contains(t, frag.Body.String(), "full document body")
 
 	// The list filter survives on the detail URL: a bogus sort is still a 400.
@@ -162,7 +162,7 @@ func TestMemoriesLibrary_DetailAndReaderFragment(t *testing.T) {
 
 	// The list is one list, no reader (plan:console-ux-pass UX 28): each row
 	// names its kind in its color, and its project.
-	list := getPeek(t, mux, "/console/memories").Body.String()
+	list := getPeek(t, mux, "/console/library?type=memories").Body.String()
 	require.NotContains(t, list, `id="lib-reader"`)
 	require.NotContains(t, list, "body of lib-mem", "the list opens no memory")
 	require.Contains(t, list, `<a class="ml-row" id="ml-`+m.ID+`" href="/console/memories/`+m.ID+`?sort=recent" data-peek data-memory-kind="gotcha">`)
@@ -171,7 +171,7 @@ func TestMemoriesLibrary_DetailAndReaderFragment(t *testing.T) {
 	require.Contains(t, list, `class="menu-k">Sort<`, "the compact bar still names its sort control")
 	require.Contains(t, list, `<strong>Recent</strong>`, "the sort menu shows the active choice without opening")
 
-	frag := getPeek(t, mux, "/console/memories/"+m.ID+"?reader=1")
+	frag := getPeek(t, mux, "/console/memories/"+m.ID+"?peek=1")
 	require.Equal(t, http.StatusOK, frag.Code)
 	require.NotContains(t, frag.Body.String(), "<html")
 	require.Contains(t, frag.Body.String(), "body of lib-mem")
@@ -258,6 +258,17 @@ func libInject(t *testing.T, db *sql.DB, session, project string, at time.Time, 
 	require.NoError(t, err)
 }
 
+// libListURL is the Library's list of kind at the state qs names, as its own
+// links write it.
+func libListURL(kind, qs string) string {
+	q, err := url.ParseQuery(strings.TrimPrefix(qs, "?"))
+	if err != nil {
+		panic(err)
+	}
+	q.Set("type", kind)
+	return libraryPath + encodeQS(q)
+}
+
 // libMain is a page's library markup, or an item's own page, without the
 // layout's chrome.
 func libMain(t *testing.T, body string) string {
@@ -284,7 +295,7 @@ func TestLibRecentIsOneListNewestFirst(t *testing.T) {
 	mid := libMemory(t, mgr, core.KindReference, "alpha", "mm-middle", base.Add(time.Hour))
 	newest := libMemory(t, mgr, core.KindGotcha, "zeta", "zz-newest", base.Add(2*time.Hour))
 
-	body := getHTMLBody(t, mux, "/console/memories")
+	body := getHTMLBody(t, mux, "/console/library?type=memories")
 	require.Equal(t, []string{newest.ID, mid.ID, old.ID}, mlRows(body),
 		"with Recent, the newest memory is the first row, whatever its project or kind")
 	require.NotContains(t, body, "data-auto-url", "and the list opens none")
@@ -293,9 +304,9 @@ func TestLibRecentIsOneListNewestFirst(t *testing.T) {
 	require.Contains(t, body, `&middot; Newest first`)
 	require.NotContains(t, body, `class="lib-group"`, "no Group control")
 
-	grouped := getHTMLBody(t, mux, "/console/memories?group=project")
+	grouped := getHTMLBody(t, mux, "/console/library?group=project&type=memories")
 	require.Equal(t, []string{newest.ID, mid.ID, old.ID}, mlRows(grouped), "an old grouping on the URL draws the same list")
-	byName := getHTMLBody(t, mux, "/console/memories?sort=name&group=none")
+	byName := getHTMLBody(t, mux, "/console/library?group=none&sort=name&type=memories")
 	require.Equal(t, []string{old.ID, mid.ID, newest.ID}, mlRows(byName), "Name: one list, A to Z")
 
 	var data memoriesData
@@ -307,9 +318,9 @@ func TestLibRecentIsOneListNewestFirst(t *testing.T) {
 
 	n1 := libNote(t, mgr, "", "inbox-old", "Inbox old", base, nil)
 	n2 := libNote(t, mgr, "zeta", "zeta-new", "Zeta new", base.Add(time.Hour), nil)
-	require.Equal(t, []string{n2.ID, n1.ID}, nlRows(getHTMLBody(t, mux, "/console/notes")),
+	require.Equal(t, []string{n2.ID, n1.ID}, nlRows(getHTMLBody(t, mux, "/console/library?type=notes")),
 		"with Recent, the newest note is the first row")
-	require.Equal(t, []string{n2.ID, n1.ID}, nlRows(getHTMLBody(t, mux, "/console/notes?group=project")),
+	require.Equal(t, []string{n2.ID, n1.ID}, nlRows(getHTMLBody(t, mux, "/console/library?group=project&type=notes")),
 		"an old grouping on the URL draws the same list")
 }
 
@@ -363,19 +374,19 @@ func TestLibFiltersCombine(t *testing.T) {
 		require.Equal(t, want, names(path), path)
 	}
 
-	main := libMain(t, getHTMLBody(t, mux, "/console/memories?kind=gotcha&project=pay&fav=1"))
+	main := libMain(t, getHTMLBody(t, mux, "/console/library?fav=1&kind=gotcha&project=pay&type=memories"))
 	require.Contains(t, main, "<strong>1</strong>of 5 active", "the header says how many of all")
-	require.Contains(t, main, `<a class="ml-chip on" href="/console/memories?fav=1&amp;kind=gotcha&amp;project=pay"`, "the gotcha chip is the choice")
+	require.Contains(t, main, `<a class="ml-chip on" href="/console/library?fav=1&amp;kind=gotcha&amp;project=pay&amp;type=memories"`, "the gotcha chip is the choice")
 	require.Contains(t, main, `aria-label="Project: pay"`)
-	require.Contains(t, main, `class="lib-flag on" href="/console/memories?kind=gotcha&amp;project=pay"`,
+	require.Contains(t, main, `class="lib-flag on" href="/console/library?kind=gotcha&amp;project=pay&amp;type=memories"`,
 		"the Starred toggle is on, and its link turns it off and keeps the rest")
-	require.Contains(t, main, `class="lib-clear" href="/console/memories"`)
+	require.Contains(t, main, `class="lib-clear" href="/console/library?type=memories"`)
 	for _, keep := range []string{`name="fav" value="1"`, `name="kind" value="gotcha"`, `name="project" value="pay"`} {
 		require.Contains(t, main, `<input type="hidden" `+keep+`>`, "typing keeps the other filters")
 	}
-	require.Contains(t, main, `href="/console/memories?fav=1&amp;kind=constraint&amp;project=pay" title="`+kindGloss("constraint")+`"><i class="kdot" data-kind="constraint"></i>constraint<span class="n">1</span>`,
+	require.Contains(t, main, `href="/console/library?fav=1&amp;kind=constraint&amp;project=pay&amp;type=memories" title="`+kindGloss("constraint")+`"><i class="kdot" data-kind="constraint"></i>constraint<span class="n">1</span>`,
 		"the constraint chip counts what choosing it would show")
-	require.Contains(t, main, `href="/console/memories?fav=1&amp;kind=gotcha&amp;project=web">web<span class="n">1</span>`)
+	require.Contains(t, main, `href="/console/library?fav=1&amp;kind=gotcha&amp;project=web&amp;type=memories">web<span class="n">1</span>`)
 	require.Contains(t, main, `Never reached<span class="n">1</span>`)
 
 	for query, want := range map[string]string{
@@ -386,7 +397,7 @@ func TestLibFiltersCombine(t *testing.T) {
 		"project=all":    `invalid project "all": name a project's slug, or global for the global scope`,
 		"sort=bogus":     `invalid sort "bogus": valid values are recent, name, reach, utility, favorites`,
 	} {
-		for _, path := range []string{"/console/memories?", "/console/memories/" + never.ID + "?", "/console/memories/" + never.ID + "?reader=1&"} {
+		for _, path := range []string{"/console/library?type=memories&", "/console/memories/" + never.ID + "?"} {
 			rr := getPeek(t, mux, path+query)
 			require.Equal(t, http.StatusBadRequest, rr.Code, path+query)
 			require.Contains(t, html.UnescapeString(rr.Body.String()), want, path+query)
@@ -408,13 +419,13 @@ func TestLibStateSurvivesStarArchiveSort(t *testing.T) {
 	esc := strings.ReplaceAll(qs, "&", "&amp;")
 
 	// A row keeps the state, and so does a sort; the list opens no memory.
-	list := libMain(t, getHTMLBody(t, mux, "/console/memories"+qs))
+	list := libMain(t, getHTMLBody(t, mux, libListURL(libTypeMemories, qs)))
 	require.Contains(t, list, `id="ml-`+a.ID+`" href="/console/memories/`+a.ID+esc+`"`, "a row keeps the state")
-	require.Contains(t, list, `href="/console/memories?kind=gotcha&amp;project=pay&amp;q=pay&amp;sort=recent">Recent</a>`,
+	require.Contains(t, list, `href="/console/library?kind=gotcha&amp;project=pay&amp;q=pay&amp;sort=recent&amp;type=memories">Recent</a>`,
 		"a sort keeps the filters")
-	require.NotContains(t, list, `name="next"`, "no reader, no star or archive on the list")
-	frag := getPeek(t, mux, "/console/memories/"+b.ID+qs+"&reader=1").Body.String()
-	require.Contains(t, frag, `value="/console/memories/`+b.ID+esc+`" data-lib-next>`, "so does the fragment the rail swaps in")
+	require.Equal(t, 1, strings.Count(list, `name="next"`), "the one form of the list decides the rows chosen")
+	require.Contains(t, list, `<input type="hidden" name="next" value="`+strings.ReplaceAll(libListURL(libTypeMemories, qs), "&", "&amp;")+`">`,
+		"and returns to it with every filter")
 
 	main := libMain(t, getHTMLBody(t, mux, "/console/memories/"+a.ID+qs))
 	require.Contains(t, main, `href="/console/memories/`+b.ID+esc+`" rel="next" data-item-step="next"`,
@@ -427,16 +438,16 @@ func TestLibStateSurvivesStarArchiveSort(t *testing.T) {
 	require.Equal(t, http.StatusSeeOther, rr.Code)
 	require.Equal(t, "/console/memories/"+a.ID+qs, rr.Header().Get("Location"))
 
-	rr = postForm(mux, "/console/memories/"+a.ID+"/archive", url.Values{"next": {"/console/memories" + qs + "&notice=old"}}.Encode())
+	rr = postForm(mux, "/console/memories/"+a.ID+"/archive", url.Values{"next": {libListURL(libTypeMemories, qs) + "&notice=old"}}.Encode())
 	require.Equal(t, http.StatusSeeOther, rr.Code)
 	loc, err := url.Parse(rr.Header().Get("Location"))
 	require.NoError(t, err)
-	require.Equal(t, "/console/memories", loc.Path)
-	require.Equal(t, url.Values{"kind": {"gotcha"}, "project": {"pay"}, "q": {"pay"}, "sort": {"name"},
+	require.Equal(t, "/console/library", loc.Path)
+	require.Equal(t, url.Values{"kind": {"gotcha"}, "project": {"pay"}, "q": {"pay"}, "sort": {"name"}, "type": {"memories"},
 		"notice": {"Archived pay-alpha."}}, loc.Query())
 	// Archiving it again (it is inactive now) returns there too.
-	rr = postForm(mux, "/console/memories/"+a.ID+"/archive", url.Values{"next": {"/console/memories" + qs}}.Encode())
-	require.Equal(t, "/console/memories"+qs, rr.Header().Get("Location"))
+	rr = postForm(mux, "/console/memories/"+a.ID+"/archive", url.Values{"next": {libListURL(libTypeMemories, qs)}}.Encode())
+	require.Equal(t, libListURL(libTypeMemories, qs), rr.Header().Get("Location"))
 
 	// An archive from the memory's own page returns there, its state kept:
 	// the page now shows it archived, with Restore.
@@ -451,22 +462,21 @@ func TestLibStateSurvivesStarArchiveSort(t *testing.T) {
 
 	// Anywhere else, an archive goes back to the Memories list: another
 	// memory's page is not where the owner archived from.
-	for i, next := range []string{"https://example.com/console/memories?q=x", "//example.com/console/memories",
+	for i, next := range []string{"https://example.com/console/library?q=x&type=memories", "//example.com/console/library?type=memories",
 		"/console/settings", "/console/memories/" + b.ID, "/console/memories/../settings",
 		"//example.com/console/memories/" + c.ID} {
 		m := libMemory(t, mgr, core.KindGotcha, "pay", "pay-victim-"+string(rune('a'+i)), base)
 		rr := postForm(mux, "/console/memories/"+m.ID+"/archive", url.Values{"next": {next}}.Encode())
 		require.Equal(t, http.StatusSeeOther, rr.Code)
-		require.True(t, strings.HasPrefix(rr.Header().Get("Location"), "/console/memories?notice="),
+		require.True(t, strings.HasPrefix(rr.Header().Get("Location"), "/console/library?notice=") && strings.HasSuffix(rr.Header().Get("Location"), "&type=memories"),
 			"%s led to %s", next, rr.Header().Get("Location"))
 	}
 }
 
 // After a reader swap, the page's sort and Group links follow the reader and
 // the star's next is the URL the reader is on (library.js), for the screens
-// that keep the rail. Memories and Notes have no reader beside their lists
-// (plan:console-ux-pass UX 28, UX 29): their sorts are plain list links, and
-// only the reader fragment (?reader=1) still marks its star's next.
+// that keep the rail. The Library has none (plan:console-ux-pass UX 28,
+// UX 29): its sorts are plain list links.
 func TestLibReaderSwapKeepsThePageState(t *testing.T) {
 	js := string(libraryJS)
 	require.Contains(t, js, "function followReader(href)")
@@ -477,11 +487,12 @@ func TestLibReaderSwapKeepsThePageState(t *testing.T) {
 	// button is inside the row's anchor, so the check asks the click's target.
 	require.Contains(t, js, "if (e.target.closest('.copy-btn')) return;")
 	require.NotContains(t, js, "a.closest('.copy-btn')", "the anchor's ancestors never include its own button")
-	for _, name := range []string{"memories", "notes"} {
+	// The Library has no reader beside its list: nothing of it follows one.
+	for _, name := range []string{"library", "library_shared", "library_item"} {
 		src, err := templateFS.ReadFile("templates/" + name + ".html")
 		require.NoError(t, err)
 		require.NotContains(t, string(src), "data-lib-here", "%s: a sort reorders the list, with no reader to stay on", name)
-		require.Equal(t, 1, strings.Count(string(src), "data-lib-next"), "%s: the reader fragment's star", name)
+		require.NotContains(t, string(src), "data-lib-next", name)
 	}
 }
 
@@ -504,16 +515,16 @@ func TestLibTextFilterMatchesProject(t *testing.T) {
 		require.Equal(t, want, d.ActiveCount, q)
 		require.Equal(t, 4, d.Total, q)
 	}
-	main := libMain(t, getHTMLBody(t, mux, "/console/memories?q=payments"))
+	main := libMain(t, getHTMLBody(t, mux, "/console/library?q=payments&type=memories"))
 	require.Contains(t, main, "<strong>2</strong>of 4 active")
 
-	none := libMain(t, getHTMLBody(t, mux, "/console/memories?q=zebra&sort=name"))
+	none := libMain(t, getHTMLBody(t, mux, "/console/library?q=zebra&sort=name&type=memories"))
 	require.Contains(t, none, "No memories match &ldquo;zebra&rdquo;.")
-	require.Contains(t, none, `<a href="/console/memories?sort=name" data-seam-query>`, "Clear keeps the sort")
+	require.Contains(t, none, `<a href="/console/library?sort=name&amp;type=memories" data-seam-query>`, "Clear keeps the sort")
 	require.Contains(t, none, `<a href="/console/search?q=zebra">`, "and Search looks everywhere")
-	narrowed := libMain(t, getHTMLBody(t, mux, "/console/memories?q=zebra&kind=stage"))
+	narrowed := libMain(t, getHTMLBody(t, mux, "/console/library?kind=stage&q=zebra&type=memories"))
 	require.Contains(t, narrowed, "No memories match &ldquo;zebra&rdquo; with these filters.")
-	unnamed := libMain(t, getHTMLBody(t, mux, "/console/memories?kind=stage"))
+	unnamed := libMain(t, getHTMLBody(t, mux, "/console/library?kind=stage&type=memories"))
 	require.Contains(t, unnamed, "No memories match these filters.")
 	require.NotContains(t, unnamed, "/console/search?q=")
 
@@ -523,7 +534,7 @@ func TestLibTextFilterMatchesProject(t *testing.T) {
 	getJSON(t, mux, "/console/notes?format=json&q=payments", &nd)
 	require.Equal(t, 1, nd.Count)
 	require.Equal(t, 2, nd.Total)
-	notes := libMain(t, getHTMLBody(t, mux, "/console/notes?q=payments"))
+	notes := libMain(t, getHTMLBody(t, mux, "/console/library?q=payments&type=notes"))
 	require.Contains(t, notes, "<strong>1</strong>of 2 notes")
 }
 
@@ -546,30 +557,28 @@ func TestLibOneWordForSurfacing(t *testing.T) {
 			require.NotContains(t, lower, other, "%s: one word for what reaches an agent", where)
 		}
 	}
-	for _, path := range []string{"/console/memories", "/console/memories/" + seen.ID, "/console/memories/" + quiet.ID,
-		"/console/memories?sort=reach", "/console/memories?surfaced=never"} {
+	for _, path := range []string{"/console/library?type=memories", "/console/memories/" + seen.ID, "/console/memories/" + quiet.ID,
+		"/console/library?sort=reach&type=memories", "/console/library?surfaced=never&type=memories"} {
 		words(path, libMain(t, getHTMLBody(t, mux, path)))
 	}
-	for _, path := range []string{"/console/memories/" + seen.ID + "?reader=1", "/console/memories/" + quiet.ID + "?reader=1",
-		"/console/memories/" + seen.ID + "?peek=1", "/console/memories/" + quiet.ID + "?peek=1"} {
+	for _, path := range []string{"/console/memories/" + seen.ID + "?peek=1", "/console/memories/" + quiet.ID + "?peek=1"} {
 		words(path, getPeek(t, mux, path).Body.String())
 	}
 
-	quietReader := getPeek(t, mux, "/console/memories/"+quiet.ID+"?reader=1").Body.String()
+	quietReader := getPeek(t, mux, "/console/memories/"+quiet.ID+"?peek=1").Body.String()
 	require.Contains(t, quietReader, "never<span>reached</span>", "a memory that never reached an agent says so")
 	require.NotContains(t, quietReader, "never<span>since")
 	require.NotContains(t, quietReader, "Surfaced to")
-	seenReader := getPeek(t, mux, "/console/memories/"+seen.ID+"?reader=1").Body.String()
+	seenReader := getPeek(t, mux, "/console/memories/"+seen.ID+"?peek=1").Body.String()
 	require.Contains(t, seenReader, "<span>since reached</span>")
-	require.Contains(t, seenReader, "reached 1&times;")
-	require.Contains(t, seenReader, `<span class="lib-surfaced-k">Reached</span>`)
+	require.Contains(t, seenReader, "<strong>1&times;</strong>")
 	require.Contains(t, seenReader, `<a class="mono" href="/console/sessions/S1"`)
 	require.Contains(t, seenReader, `>cc/pay00001</a>`)
-	require.NotContains(t, seenReader, "<summary>all", "one session needs no list behind a fold")
+	require.NotContains(t, seenReader, "item-sessions-more", "one session needs no list behind a fold")
 }
 
 // The reader names the five latest sessions a memory surfaced to, newest
-// first, and the rest behind "all N"; past the list's cap it says how many
+// first, and the rest behind "+ N more"; past the list's cap it says how many
 // are older, from the count the store keeps in step with the list.
 func TestLibSurfacedToNamesTheLatestAndAll(t *testing.T) {
 	db, mgr, mux := newConsoleWithFiles(t)
@@ -582,15 +591,15 @@ func TestLibSurfacedToNamesTheLatestAndAll(t *testing.T) {
 	}
 	libInject(t, db, "", "", now.Add(-time.Hour), m.ID) // an injection that ran in no session
 
-	reader := getPeek(t, mux, "/console/memories/"+m.ID+"?reader=1").Body.String()
-	start := strings.Index(reader, `<div class="lib-surfaced-to"`)
+	reader := getPeek(t, mux, "/console/memories/"+m.ID+"?peek=1").Body.String()
+	start := strings.Index(reader, `<div class="item-sessions" id="surfaced-to">`)
 	require.NotEqual(t, -1, start)
 	block := reader[start:]
 	block = block[:strings.Index(block, "</div>")]
 	fold := strings.Index(block, "<details")
-	require.NotEqual(t, -1, fold, "more than five: the rest fold behind all N")
+	require.NotEqual(t, -1, fold, "more than five: the rest fold behind N more")
 	require.Equal(t, []string{"S6", "S5", "S4", "S3", "S2"}, libSessionIDs(block[:fold]), "the five latest, newest first")
-	require.Contains(t, block, "<summary>all 8</summary>")
+	require.Contains(t, block, "<summary>+ 3 more</summary>")
 	require.Equal(t, []string{"S1", "S0"}, libSessionIDs(block[fold:]))
 	require.Contains(t, block[fold:], ">no session</span>")
 	require.NotContains(t, block, "earlier")
@@ -601,8 +610,8 @@ func TestLibSurfacedToNamesTheLatestAndAll(t *testing.T) {
 		libSession(t, db, id, "cc/busy"+id, "pay", now)
 		libInject(t, db, id, "pay", now.Add(time.Duration(i-200)*time.Minute), many.ID)
 	}
-	busy := getPeek(t, mux, "/console/memories/"+many.ID+"?reader=1").Body.String()
-	require.Contains(t, busy, fmt.Sprintf("<summary>all %d</summary>", surfacedToListed+2))
+	busy := getPeek(t, mux, "/console/memories/"+many.ID+"?peek=1").Body.String()
+	require.Contains(t, busy, "item-sessions-more")
 	require.Contains(t, busy, "and 2 earlier")
 }
 
@@ -640,7 +649,7 @@ func TestLibLockedProjectIsAbsent(t *testing.T) {
 	libInject(t, db, "SLOCK", "example-locked", now.Add(-time.Minute), shared.ID, hidden.ID)
 
 	locked, open := console(view), console(db)
-	paths := []string{"/console/memories/" + shared.ID, "/console/memories/" + shared.ID + "?reader=1",
+	paths := []string{"/console/memories/" + shared.ID, "/console/memories/" + shared.ID + "?peek=1",
 		"/console/memories?project=example-locked", "/console/memories?q=locked", "/console/memories?format=json"}
 	for _, p := range paths {
 		rr := getPeek(t, locked, p)

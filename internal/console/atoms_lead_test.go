@@ -67,15 +67,15 @@ func TestLead_ADescriptionTheBodyOpensWithIsPrintedOnce(t *testing.T) {
 
 	frag := getHTMLBody(t, mux, "/console/memories/"+opens.ID+"?peek=1")
 	require.Equal(t, 1, strings.Count(frag, desc), "once, in the body")
-	require.NotContains(t, frag, `class="peek-desc"`)
+	require.NotContains(t, frag, `class="item-lead"`)
 	require.Contains(t, frag, "Next step: redeploy the cache.")
 
 	frag = getHTMLBody(t, mux, "/console/memories/"+other.ID+"?peek=1")
-	require.Contains(t, frag, `<p class="peek-desc">`+desc+`</p>`, "a body that says something else keeps the lead")
+	require.Contains(t, frag, `<p class="item-lead">`+desc+`</p>`, "a body that says something else keeps the lead")
 
 	frag = getHTMLBody(t, mux, "/console/memories/"+echo.ID+"?peek=1")
-	require.Contains(t, frag, `<p class="peek-desc">`+desc+`</p>`)
-	require.Contains(t, frag, "No body beyond the description yet.")
+	require.Contains(t, frag, `<p class="item-lead">`+desc+`</p>`)
+	require.Contains(t, frag, "No body beyond the description yet")
 
 	var d memoryDetail
 	getJSON(t, mux, "/console/memories/"+opens.ID+"?format=json", &d)
@@ -89,7 +89,7 @@ func TestLead_ADescriptionTheBodyOpensWithIsPrintedOnce(t *testing.T) {
 	require.NoError(t, err)
 	frag = getHTMLBody(t, mux, "/console/notes/"+n.ID+"?peek=1")
 	require.Equal(t, 1, strings.Count(frag, desc))
-	require.NotContains(t, frag, `class="peek-desc"`)
+	require.NotContains(t, frag, `class="item-lead"`)
 	page := getHTMLBody(t, mux, "/console/notes/"+n.ID)
 	require.NotContains(t, page, `class="item-lead"`)
 	require.Equal(t, 1, strings.Count(page, desc), "the note's page prints it once too")
@@ -144,9 +144,9 @@ func TestLead_TheMemoryPageAndTheReadersPrintItOnce(t *testing.T) {
 	page := getHTMLBody(t, mux, "/console/memories/"+m.ID)
 	require.NotContains(t, page, `class="item-lead"`)
 	require.Equal(t, 1, strings.Count(page, desc))
-	for _, path := range []string{"/console/memories/" + m.ID + "?reader=1", "/console/notes/" + n.ID + "?reader=1"} {
+	for _, path := range []string{"/console/memories/" + m.ID + "?peek=1", "/console/notes/" + n.ID + "?peek=1"} {
 		frag := getHTMLBody(t, mux, path)
-		require.NotContains(t, frag, `class="reader-desc"`, path)
+		require.NotContains(t, frag, `class="item-lead"`, path)
 		require.Equal(t, 1, strings.Count(frag, desc), path)
 	}
 }

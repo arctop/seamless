@@ -56,7 +56,7 @@ type noteRow struct {
 	MoreLabels int        `json:"-"`
 	Cache      bool       `json:"-"`
 	Words      int        `json:"-"`
-	file       string
+	file, hash string     // its file, and the index's content hash (rowPick)
 }
 
 // ScopeLabel names the row's scope as the list's project chip does.
@@ -108,9 +108,11 @@ type notesData struct {
 	TagChips []libLink `json:"-"`
 	Fold     noteFold  `json:"-"`
 	libView  `json:"-"`
-	// Item is a note's own page (itempage_note.go): set, the screen draws it
-	// instead of the list. HTML only.
-	Item *itemPage `json:"-"`
+	// listed, everything and tagCounts are what the Library over both halves
+	// reads of this one, as memoriesData's are.
+	listed     []noteRow
+	everything int
+	tagCounts  map[string]int
 }
 
 // noteView is the Notes list's own state beyond the library's (libQuery),
@@ -160,14 +162,25 @@ func parseNoteView(q url.Values) (noteView, error) {
 	return v, nil
 }
 
-// parseNoteRequest reads the whole Notes state from a request: the library's
-// and the list's own. ok=false means the 400 was already written.
-func (s *Service) parseNoteRequest(w http.ResponseWriter, r *http.Request) (libQuery, noteView, bool) {
-	lq, ok := s.parseLibRequest(w, r, noteSortKeys, false)
-	if !ok {
-		return libQuery{}, noteView{}, false
+// parseNoteState reads the whole state of a list of notes from a query: the
+// library's and the list's own.
+func parseNoteState(q url.Values) (libQuery, noteView, error) {
+	lq, err := parseLibQuery(q, noteSortKeys, false)
+	if err != nil {
+		return libQuery{}, noteView{}, err
 	}
-	v, err := parseNoteView(r.URL.Query())
+	v, err := parseNoteView(q)
+	if err != nil {
+		return libQuery{}, noteView{}, err
+	}
+	lq.Type = libTypeNotes
+	return lq, v, nil
+}
+
+// parseNoteRequest is parseNoteState for a request; ok=false means the 400
+// was already written.
+func (s *Service) parseNoteRequest(w http.ResponseWriter, r *http.Request) (libQuery, noteView, bool) {
+	lq, v, err := parseNoteState(r.URL.Query())
 	if err != nil {
 		s.badRequest(w, r, err.Error())
 		return libQuery{}, noteView{}, false
@@ -203,7 +216,7 @@ func carryNoteValues(q url.Values, v noteView) {
 
 // noteListHref is the list at state lq and v.
 func noteListHref(lq libQuery, v noteView) string {
-	return notesListPath + encodeQS(noteValues(lq, v, false))
+	return lq.base() + encodeQS(noteValues(lq, v, false))
 }
 
 // noteListQS is the query a row of the list carries to its note's own page,
@@ -212,6 +225,7 @@ func noteListHref(lq libQuery, v noteView) string {
 // it came from a list at all (namesNoteList).
 func noteListQS(lq libQuery, v noteView) string {
 	v.Show = 0
+	lq = lq.place()
 	if qs := encodeQS(noteValues(lq, v, false)); qs != "" {
 		return qs
 	}
@@ -378,10 +392,13 @@ func (s *Service) notesPageAt(ctx context.Context, lq libQuery, v noteView, now 
 	count, favs, folded, everything, inPlans, chosen := 0, 0, 0, 0, 0, 0
 	projectCounts, tagCounts := map[string]int{}, map[string]int{}
 	for _, n := range notes {
+		if lq.leavesOut(n.Project, n.ID) {
+			continue
+		}
 		row := noteRow{
 			ID: n.ID, Title: n.Title, Description: n.Description,
 			Project: n.Project, Tags: n.Tags, Model: n.Model, Account: n.Account, Favorite: n.Favorite,
-			Updated: n.Updated, Cache: isAgentCache(n.Tags), file: n.FilePath,
+			Updated: n.Updated, Cache: isAgentCache(n.Tags), file: n.FilePath, hash: n.ContentHash,
 		}
 		// Each control counts what its own choice would show: the other
 		// filters applied, its own left open. A folded working copy counts
@@ -425,11 +442,12 @@ func (s *Service) notesPageAt(ctx context.Context, lq libQuery, v noteView, now 
 		Query: lq.Q, Sort: lq.Sort, Group: lq.Group, Project: lq.Project, Fav: lq.Fav,
 		Tag: v.Tag, Plans: v.Plans,
 	}
+	data.listed, data.everything, data.tagCounts = listed, everything, tagCounts
 	data.List = buildNoteList(listed, lq, v, now)
 
 	// The controls: the library's, each keeping the list's own filters, and
 	// the list's own.
-	data.libView = newLibView(lq, notesListPath, notesListPath, noteSortKeys)
+	data.libView = newLibView(lq, noteSortKeys)
 	if v.Tag != "" || v.Plans {
 		data.Filtered, data.Narrowed = true, true
 	}
@@ -445,12 +463,9 @@ func (s *Service) notesPageAt(ctx context.Context, lq libQuery, v noteView, now 
 		data.Keep = append(data.Keep, libField{Name: name, Value: extra.Get(name)})
 	}
 	sort.Slice(data.Keep, func(i, j int) bool { return data.Keep[i].Name < data.Keep[j].Name })
-	data.Projects, data.ProjectLabel = libProjectMenu(lq, projectCounts, names, notesListPath, "Global inbox")
+	data.Projects, data.ProjectLabel = libProjectMenu(lq, projectCounts, names, "Global inbox")
 	for i := range data.Projects {
 		data.Projects[i].Href = carryNoteView(data.Projects[i].Href, v)
-	}
-	if data.Scope, err = s.projectSwitcher(ctx, data.Projects); err != nil {
-		return notesData{}, err
 	}
 	data.TagChips = noteTagChips(lq, v, everything, inPlans, tagCounts, chosen)
 	fold := v
@@ -474,25 +489,11 @@ func noteTagChips(lq libQuery, v noteView, everything, inPlans int, counts map[s
 		chips = append(chips, libLink{Label: "plan narratives", Href: noteListHref(lq, p), Count: inPlans, On: v.Plans,
 			Title: "Notes that belong to a plan: tagged plan:<slug>"})
 	}
-	tags := make([]string, 0, len(counts))
-	for t := range counts {
-		tags = append(tags, t)
-	}
-	sort.Slice(tags, func(i, j int) bool {
-		if counts[tags[i]] != counts[tags[j]] {
-			return counts[tags[i]] > counts[tags[j]]
-		}
-		return tags[i] < tags[j]
-	})
-	if len(tags) > noteChipLimit {
-		tags = tags[:noteChipLimit]
-	}
-	if v.Tag != "" && !slices.Contains(tags, v.Tag) {
-		tags = append(tags, v.Tag)
+	if v.Tag != "" {
 		counts = maps.Clone(counts)
 		counts[v.Tag] = chosen
 	}
-	for _, t := range tags {
+	for _, t := range topTags(counts, v.Tag) {
 		o := keep
 		o.Tag = t
 		chips = append(chips, libLink{Label: t, Href: noteListHref(lq, o), Count: counts[t], On: v.Tag == t, Value: t})
@@ -570,38 +571,19 @@ func (s *Service) noteWords(path string) int {
 	return len(strings.Fields(full.Body))
 }
 
+// notesList answers the Notes list's JSON at its old address (libraryMoved):
+// every match, unpaged, in its groups.
 func (s *Service) notesList(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
 	lq, v, ok := s.parseNoteRequest(w, r)
 	if !ok {
 		return
 	}
-	data, err := s.notesPage(ctx, lq, v)
+	data, err := s.notesPage(r.Context(), lq, v)
 	if err != nil {
 		s.serverError(w, r, err)
 		return
 	}
-	if !wantsJSON(r) {
-		s.fillNoteRows(ctx, &data.List)
-	}
-	s.render(w, r, "notes", pageData{Title: "Notes", Active: "notes", Data: data})
-}
-
-// noteLibraryPage answers a note's own URL in HTML: the reader fragment
-// (?reader=1), or the note's own page (itempage_note.go), the list's state
-// read from the URL either way. The page reads the note and its context
-// alone, never the list.
-func (s *Service) noteLibraryPage(w http.ResponseWriter, r *http.Request, d noteDetail) {
-	ctx := r.Context()
-	lq, v, ok := s.parseNoteRequest(w, r)
-	if !ok {
-		return
-	}
-	if r.URL.Query().Get("reader") == "1" {
-		s.renderReader(w, r, "notes", "note-reader", s.noteReaderOf(ctx, d, lq))
-		return
-	}
-	s.noteItemPage(w, r, d, lq, v)
+	writeJSON(w, http.StatusOK, data)
 }
 
 // noteMatches reports whether a note row satisfies the ?q text filter (an
@@ -656,23 +638,21 @@ func sortNoteRows(rows []noteRow, sortKey string) {
 	}
 }
 
-// noteReader is the reader pane's view of one note: its detail plus what only
-// the library draws -- its tags as a person reads them, each plan it belongs
-// to linked with the plan's status, and the page state its star returns to.
+// noteReader is one note as its page and the reading panel draw it: its
+// detail, and its tags as a person reads them, each plan it belongs to linked
+// with the plan's status.
 type noteReader struct {
 	noteDetail
 	Tagged noteTags
-	// QS is the library state the star carries back.
-	QS string
 }
 
-// noteReaderOf builds the reader for d under library state lq.
-func (s *Service) noteReaderOf(ctx context.Context, d noteDetail, lq libQuery) *noteReader {
+// noteReaderOf builds the view of d.
+func (s *Service) noteReaderOf(ctx context.Context, d noteDetail) *noteReader {
 	tagged := d.TagView()
 	for i := range tagged.Plans {
 		s.planStatusOf(ctx, d.Project, &tagged.Plans[i])
 	}
-	return &noteReader{noteDetail: d, Tagged: tagged, QS: lq.QS()}
+	return &noteReader{noteDetail: d, Tagged: tagged}
 }
 
 // noteTags is a note's tags as a person reads them: the plans it belongs to
@@ -769,7 +749,8 @@ func planStatusWords(row planRow) (status, tone string) {
 	return planPhaseWords[row.Phase], tone
 }
 
-// notesListPath is the Notes screen's list URL.
+// notesListPath is where a note's own page lives, and the address the Notes
+// list had (memoriesListPath).
 const notesListPath = "/console/notes"
 
 // noteDeletion is the reader's delete control: Offered when Delete is drawn,
@@ -845,7 +826,7 @@ func (s *Service) noteDelete(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	next := r.PostFormValue("next")
-	back := libBack(next, notesListPath)
+	back := libBackTo(next, libraryPath+"?type="+libTypeNotes, libraryPath, notesListPath)
 	idx, ok, err := store.NoteByID(ctx, s.db(ctx), id)
 	if err != nil {
 		s.serverError(w, r, err)
@@ -888,9 +869,9 @@ func (s *Service) noteDelete(w http.ResponseWriter, r *http.Request) {
 	var refusal *libRefusal
 	switch {
 	case errors.As(err, &refusal):
-		self := libBack(next, notesListPath)
-		self.Path = notesListPath + "/" + idx.ID
-		libRefuse(w, r, self, refusal)
+		state := back.Query() // the list's state, on the page the refusal returns to
+		state.Del("type")
+		libRefuse(w, r, &url.URL{Path: notesListPath + "/" + idx.ID, RawQuery: state.Encode()}, refusal)
 		return
 	case errors.Is(err, errNoteMoved), errors.Is(err, fs.ErrNotExist):
 		s.notFound(w, r, "No note with id "+id+".")

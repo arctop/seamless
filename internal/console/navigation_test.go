@@ -139,17 +139,16 @@ func TestBackupsSection_StaysOnTheSharedNoReloadPath(t *testing.T) {
 
 func TestQueryControls_AreWiredAcrossConsole(t *testing.T) {
 	wantMarkers := map[string]int{
-		"sky":       1,
-		"now":       1,
-		"retrieval": 1,
-		"projects":  4,
-		"sessions":  5,
-		"search":    5,
-		"memories":  2,
-		"notes":     2,
-		"plans":     1,
-		"labs":      2,
-
+		"sky":                   1,
+		"now":                   1,
+		"retrieval":             1,
+		"projects":              4,
+		"sessions":              5,
+		"search":                5,
+		"library":               1,
+		"library_shared":        7,
+		"plans":                 1,
+		"labs":                  2,
 		"settings_frame_shared": 1,
 		"diary":                 5,
 	}
@@ -377,27 +376,27 @@ func TestNav_RendersExactlyTheVisibleScreensPerLevel(t *testing.T) {
 	basic := []string{"/console/",
 		"/console/projects", "/console/plans", "/console/tasks",
 		"/console/sessions", "/console/mishaps",
-		"/console/memories", "/console/notes", "/console/sky", "/console/gardener",
+		"/console/library", "/console/sky", "/console/gardener",
 		"/console/settings"}
 	standard := []string{"/console/",
 		"/console/projects", "/console/plans", "/console/tasks",
 		"/console/now", "/console/sessions", "/console/mishaps",
-		"/console/memories", "/console/notes", "/console/sky", "/console/gardener",
+		"/console/library", "/console/sky", "/console/gardener",
 		"/console/settings"}
 	standardResearch := []string{"/console/",
 		"/console/projects", "/console/plans", "/console/tasks",
 		"/console/now", "/console/sessions", "/console/mishaps",
-		"/console/memories", "/console/notes", "/console/sky", "/console/gardener", "/console/labs",
+		"/console/library", "/console/sky", "/console/gardener", "/console/labs",
 		"/console/settings"}
 	advanced := []string{"/console/",
 		"/console/projects", "/console/plans", "/console/tasks",
 		"/console/now", "/console/sessions", "/console/interactions", "/console/mishaps",
-		"/console/memories", "/console/notes", "/console/sky", "/console/gardener",
+		"/console/library", "/console/sky", "/console/gardener",
 		"/console/settings"}
 	advancedResearch := []string{"/console/",
 		"/console/projects", "/console/plans", "/console/tasks",
 		"/console/now", "/console/sessions", "/console/interactions", "/console/mishaps",
-		"/console/memories", "/console/notes", "/console/sky", "/console/gardener",
+		"/console/library", "/console/sky", "/console/gardener",
 		"/console/labs",
 		"/console/settings"}
 
@@ -435,12 +434,16 @@ func TestNav_RendersExactlyTheVisibleScreensPerLevel(t *testing.T) {
 					rows++ // a place's own row: its screens have the chords
 					continue
 				}
+				if strings.HasPrefix(m[1], libraryPath+"?type=") {
+					continue // a view of the row above it: its letter's link
+				}
 				got = append(got, m[1])
-				require.NotEmpty(t, m[2], "every screen's link carries its g-chord: %s", m[1])
+				require.True(t, m[2] != "" || m[1] == "/console/library", "every screen's link carries its g-chord: %s", m[1])
 			}
+			libView, _ := screenByID(libraryScreenID) // its two views' letters are links of the row, not rows
 			require.Equal(t, 4, rows, "Work, Agents, Library and System; Home's row is its screen's")
 			require.Equal(t, tc.want, got, "the sidebar at %s must be exactly the matrix's entries", tc.level)
-			require.Equal(t, strings.Count(nav, "<a ")-strings.Count(nav, "data-jump=")-strings.Count(nav, "data-more"), len(got)+rows,
+			require.Equal(t, strings.Count(nav, "<a ")-strings.Count(nav, "data-jump=")-strings.Count(nav, "data-more")-len(libView.Also), len(got)+rows,
 				"every visible nav link must be a registry entry, but the row that counts what the levels above add")
 
 			lvl, err := parseLevel(tc.level)

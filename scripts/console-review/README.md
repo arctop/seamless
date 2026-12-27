@@ -12,7 +12,7 @@ before it lands.
 ```
 instances.mjs     build, seed and serve the four instances; stop them by process id
 shot.mjs          the browser tool: screenshots, page metrics, visible text, steps
-pages.mjs         the sweep's job list: 64 pages, three modes
+pages.mjs         the sweep's job list: 68 pages, three modes
 sweep.mjs         the whole sweep in one command (make console-review)
 keys-walk.mjs     the keyboard walk: the sidebar's places, then each daily screen, Settings and Labs with keys only, as steps for shot.mjs
 swap-walk.mjs     the swap walk: the instant shell's timings, leaks and edges, as steps for shot.mjs
@@ -40,7 +40,7 @@ node scripts/console-review/sweep.mjs --root /a/folder/outside/the/repo
 ```
 
 It builds `seamlessd` and `demoseed` from this tree, seeds and serves the four
-instances, opens the 64 pages of `pages.mjs` in dark (1440x900), light
+instances, opens the 68 pages of `pages.mjs` in dark (1440x900), light
 (1440x900) and phone (390x844, touch), and stops the instances. Without `OUT`
 it makes a new folder under the system's temporary folder and names it in its
 first line. The whole run took about eight and a half minutes on an Apple
@@ -361,7 +361,7 @@ A review that must cover them needs a daemon with `peer_auth` on, in an
 account layout of its own (`docs-src/guides/peer-auth.md`). This harness does
 not build one; say in the review what was only read in code.
 
-The sweep's 64 pages are the screens and lists, one item page of each main
+The sweep's 68 pages are the screens and lists, one item page of each main
 kind (project, plan, task, session, memory, note), the Settings sections, two
 days of the Diary fixture, and four or five pages each of B and E. Item pages of the
 other kinds (a lock, a held write, a proposal, a family, a lab, a trial, a board

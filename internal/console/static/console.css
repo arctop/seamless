@@ -1734,7 +1734,6 @@ tr:hover .copy-btn, tr:focus-within .copy-btn,
 .peek-kv dt { color: var(--muted); margin: 0; }
 .peek-kv dd { margin: 0; text-align: left; font-variant-numeric: tabular-nums; word-break: break-word; }
 .peek-kv dd.mono { font-family: var(--font-mono); font-size: var(--text-2xs); word-break: break-all; }
-.peek-kv .peek-tags { text-align: left; }
 
 .peek-section { display: flex; flex-direction: column; gap: 8px; }
 .peek-section h3 { font-family: var(--font-display); font-size: var(--text-sm); margin: 0; font-weight: 600; display: flex; align-items: center; gap: 8px; }
@@ -2725,8 +2724,6 @@ a.kind:hover { color: var(--brand); border-color: var(--border-strong); text-dec
 .ract.danger:hover { border-color: var(--danger); color: var(--danger); background: var(--danger-soft); }
 .ract:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
 .reader-title { font-family: var(--font-display); font-size: var(--text-xl); font-weight: 700; letter-spacing: var(--tracking-tight); line-height: 1.18; margin: 0; word-break: break-word; }
-.reader-title.mono-title { font-family: var(--font-mono); font-size: var(--text-xl); font-weight: 500; letter-spacing: 0; }
-.reader-desc { color: var(--muted); font-size: var(--text-md); line-height: 1.55; margin: 8px 0 0; text-wrap: pretty; }
 .reader-facts {
   display: flex; align-items: baseline; gap: 4px 14px; flex-wrap: wrap; margin-top: 12px;
   font-size: var(--text-xs); color: var(--faint); font-variant-numeric: tabular-nums;
@@ -2761,14 +2758,6 @@ a.kind:hover { color: var(--brand); border-color: var(--border-strong); text-dec
 .reader-links .peek-refs li {
   min-height: 38px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2);
 }
-.reader-foot {
-  margin-top: 26px; padding-top: 14px; border-top: 1px solid var(--border);
-  display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
-  font-size: var(--text-xs); color: var(--muted);
-}
-.reader-foot .path { font-family: var(--font-mono); font-size: var(--text-2xs); word-break: break-all; display: inline-flex; align-items: center; min-width: 0; margin-right: auto; }
-.reader-foot form { margin: 0; }
-.reader-foot .link-act { white-space: nowrap; }
 .reader-empty {
   display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
   gap: 6px; color: var(--muted); font-style: italic; min-height: 40vh;
@@ -3973,7 +3962,6 @@ a.ov2-observed:hover { color: var(--brand); }
    reached an agent -- so they lead as chips and everything else recedes to one
    muted line of provenance.
    =========================================================================== */
-.mv2-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 10px; }
 .mv2-fact-hi {
   display: inline-flex; align-items: baseline; gap: 5px; padding: 3px 10px;
   border: 1px solid var(--border); border-radius: var(--radius-pill);
@@ -3983,9 +3971,6 @@ a.ov2-observed:hover { color: var(--brand); }
 .mv2-fact-hi span { font-family: var(--font-sans); font-weight: 400; color: var(--text-muted); }
 .mv2-fact-hi[data-tone="ok"] { background: var(--ok-soft); border-color: transparent; color: var(--ok); }
 .mv2-fact-hi[data-tone="ok"] span { color: var(--ok); }
-.mv2-facts-rest { display: inline-flex; flex-wrap: wrap; gap: 4px 14px; font-size: var(--text-xs); color: var(--faint); }
-.mv2-facts-rest a { color: var(--faint); text-decoration: underline; text-decoration-color: var(--border-strong); }
-.mv2-facts-rest a:hover { color: var(--brand); }
 
 /* Shown instead of echoing the description back as if it were a document. */
 .mv2-nobody {
@@ -4442,7 +4427,6 @@ tbody tr.row-link:hover td:first-child { box-shadow: inset 2px 0 0 var(--brand);
 }
 .reader-sheet > * { position: relative; z-index: 1; }
 .reader-title { font-family: var(--font-serif); font-weight: 560; font-variation-settings: "SOFT" 60, "opsz" 72; letter-spacing: -0.02em; }
-.reader-title.mono-title { font-family: var(--font-mono); font-weight: 500; letter-spacing: -0.01em; }
 .reader-nav {
   border-radius: var(--radius-md); border-color: var(--border);
   background: color-mix(in oklab, var(--surface-solid) 80%, transparent); box-shadow: inset 0 1px 0 var(--sheen), var(--shadow-sm);
@@ -5888,19 +5872,6 @@ a.ms-tile:hover { border-color: color-mix(in oklab, var(--chart-c, var(--ink)) 5
 .lib-none-acts a .ico { width: 12px; height: 12px; }
 .lib-none-acts a:hover { color: var(--brand); border-color: var(--brand); text-decoration: none; }
 
-/* The memory reader: the sessions it surfaced to, the latest inline and the
-   rest behind "all N". */
-.lib-surfaced-to {
-  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-top: 10px;
-  color: var(--faint); font-size: var(--text-xs);
-}
-.lib-surfaced-k { color: var(--muted); font-weight: 600; }
-.lib-surfaced-to a { color: var(--ink-2); }
-.lib-surfaced-to a:hover { color: var(--brand); }
-.lib-surfaced-all[open] { flex-basis: 100%; }
-.lib-surfaced-all > summary { display: inline; cursor: pointer; color: var(--brand); font-weight: 600; list-style: none; }
-.lib-surfaced-all > summary::-webkit-details-marker { display: none; }
-.lib-surfaced-more { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 6px; }
 
 /* Notes: a plan tag links to its plan with the plan's status, and the tags
    software stamps fold behind +N. */
@@ -6476,9 +6447,6 @@ a.item-step:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
 .item-steps .item-step-t { min-width: 0; color: var(--ink-2); overflow-wrap: anywhere; }
 .item-steps li[aria-current="step"] .item-step-t { color: var(--ink); }
 .item-steps .kind { flex: none; }
-@media (min-width: 901px) {
-  .item-page[data-item="note"] .item-side { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; }
-}
 @media (max-width: 900px) {
   .item-main, .item-side { flex-basis: 100%; max-width: none; }
 }
@@ -6657,7 +6625,7 @@ tbody tr.row-link[data-panel-current] td:first-child { box-shadow: inset 2px 0 0
 }
 
 
-/* UX 28: the Memories list (templates/memories.html). One list, full width:
+/* UX 28: the Memories list (templates/library_shared.html). One list, full width:
    across every project a page of the matches, newest first in local-day
    groups; with a project chosen, all of it by kind, each group's heading in
    ink behind the kind's dot, with the kind's one line. A row is one link: the
@@ -7201,7 +7169,7 @@ tbody tr.row-link[data-panel-current] td:first-child { box-shadow: inset 2px 0 0
 .updates-actions form:has(> .src-chip) { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
 
-/* UX 29: the Notes list (templates/notes.html). It is the Memories lis
+/* UX 29: the Notes list (templates/library_shared.html). It is the Memories lis
    (UX 28's .ml-* rows, groups, chips and foot) with a note's row: the title
    in the sans face with its description on one line, each plan chip with
    the plan's status (a span: the row is one link), up to two tags and how
@@ -7777,6 +7745,52 @@ html:not(.js) .brief-preview { display: none; }
 /* The keys by place, in the g hint and in Help: a place starts a line. */
 .chord-place { grid-column-start: 1; font-weight: 600; }
 #keys-goto h4 { margin: 12px 0 6px; color: var(--muted); font-size: var(--text-xs); font-weight: 600; }
+
+/* The Library's list (templates/library_shared.html), on its own screen and in
+   a project's Memories and Notes tabs. A row's box stands over the row's own
+   start, so the row stays one link; the bar that decides the chosen rows
+   shows while one is ticked and follows the list down (page-library.js adds
+   the keys, the count and Merge). */
+.lib-tab > .mv2-bar { padding-top: 0; }
+.ml-pick {
+  display: block; position: relative; z-index: 1; width: 16px; height: 16px; margin: 20px 0 -36px 16px;
+  accent-color: var(--brand); cursor: pointer;
+}
+.ml-pick + .ml-row { padding-left: 46px; }
+.ml-pick:checked + .ml-row, .ml-row[data-panel-current] { background: var(--brand-soft); }
+.ml-row[data-panel-current] { box-shadow: inset 2px 0 0 var(--brand); }
+.lib-bulk { display: none; }
+.lib-decide:has(.ml-pick:checked) .lib-bulk {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; position: sticky; bottom: 12px; z-index: 5;
+  margin-top: 12px; padding: 10px 14px; border: 1px solid var(--border-strong); border-radius: var(--radius-lg);
+  background: var(--surface-solid); box-shadow: var(--shadow-lg);
+}
+.lib-bulk-n { margin-right: 6px; font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.lib-bulk-pair, .lib-bulk-pick { display: inline-flex; align-items: center; gap: 4px; }
+.lib-bulk-pick { margin-left: auto; }
+.lib-bulk [hidden] { display: none; }
+.lib-bulk .kit-select { max-width: 24ch; }
+.lib-bulk :disabled { opacity: 0.5; cursor: not-allowed; }
+@media (max-width: 720px) {
+  .ml-pick { margin: 13px 0 -29px 14px; }
+  .ml-pick + .ml-row { padding-left: 42px; }
+  .lib-bulk-pick { margin-left: 0; }
+}
+
+/* An item in the reading panel: its page's own sheet (item_shared.html), in
+   one column. What waits on an item and what changed from the one it
+   replaced read the same in both. */
+.item-panel { display: block; }
+.item-panel .item-head { margin-top: 0; }
+.item-panel .item-title { flex: 1 1 100%; min-width: 0; margin: 0; font-size: var(--text-xl); line-height: 1.2; overflow-wrap: anywhere; }
+.item-panel .item-title.mono { font-family: var(--font-mono); font-size: var(--text-lg); font-weight: 500; }
+.item-panel .item-lead { font-size: var(--text-base); }
+.item-panel .item-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; margin-top: 18px; }
+.item-panel .item-main, .item-panel .item-side { max-width: none; }
+.item-suggest { margin-top: 18px; }
+.item-diff { margin: 0 0 22px; }
+.item-diff .item-card-hd a { margin-left: auto; }
+.item-diff .held-diff { border: 1px solid var(--border); border-radius: var(--radius-md); font-family: var(--font-mono); font-size: var(--text-xs); line-height: 1.6; }
 
 /* UX 43: Board, Warrants and Families on one kit. The three screens the
    message board, warrants and family fences added are built from the same

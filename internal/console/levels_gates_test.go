@@ -112,7 +112,7 @@ func TestLevelGates_Memories(t *testing.T) {
 	absent(t, list, "sort=reach", "sort=utility", "surfaced=never")
 	present(t, list, "sort=recent", "sort=name", "sort=favorites")
 	present(t, list, `<span class="ml-reach">never reached</span>`)
-	reader := getPeek(t, mux, "/console/memories/"+mem.ID+"?reader=1").Body.String()
+	reader := getPeek(t, mux, "/console/memories/"+mem.ID+"?peek=1").Body.String()
 	absent(t, reader, "<span>asked-for score</span>")
 	present(t, reader, "never<span>reached</span>")
 	rr := getPeek(t, mux, "/console/memories?sort=utility")
@@ -125,7 +125,7 @@ func TestLevelGates_Memories(t *testing.T) {
 	setLevel(t, db, "standard")
 	list = getPeek(t, mux, "/console/memories").Body.String()
 	present(t, list, "sort=reach", "sort=utility", "never reached", "surfaced=never")
-	present(t, getPeek(t, mux, "/console/memories/"+mem.ID+"?reader=1").Body.String(), "<span>asked-for score</span>")
+	present(t, getPeek(t, mux, "/console/memories/"+mem.ID+"?peek=1").Body.String(), "<span>asked-for score</span>")
 }
 
 // Sessions at Basic: search, Status, and Updated stay; Retained and Sort go,

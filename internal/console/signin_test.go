@@ -183,9 +183,9 @@ func (sc *signinConsole) signinSignIn(t *testing.T, b *signinBrowser, a *passkey
 	asserted, err := a.Get(begun["options"], approverOrigin)
 	require.NoError(t, err)
 	rr = sc.do(b, b.request(t, http.MethodPost, "/console/signin/finish", url.Values{
-		"ticket": {signinString(t, begun, "ticket")}, "response": {string(asserted)}, "next": {"/console/memories"}}))
+		"ticket": {signinString(t, begun, "ticket")}, "response": {string(asserted)}, "next": {"/console/library"}}))
 	require.Equal(t, http.StatusOK, rr.Code, rr.Body.String())
-	require.Equal(t, "/console/memories", signinString(t, signinJSON(t, rr), "next"))
+	require.Equal(t, "/console/library", signinString(t, signinJSON(t, rr), "next"))
 	var set *http.Cookie
 	for _, c := range rr.Result().Cookies() {
 		if c.Name == cookieName {
@@ -235,7 +235,7 @@ func TestSignIn_ForgedKeyDerivedCookieRefused(t *testing.T) {
 		b.cookies[cookieName] = forged
 		require.False(t, sc.signedIn(t, b), "a key-derived cookie (proof %v) signs nothing in", signs)
 
-		req := b.request(t, http.MethodGet, "/console/memories", nil)
+		req := b.request(t, http.MethodGet, "/console/library", nil)
 		req.Header.Set("Accept", "application/json")
 		rr := sc.do(nil, req)
 		require.Equal(t, http.StatusUnauthorized, rr.Code)
@@ -577,7 +577,7 @@ func TestSignIn_UnprovenPageChecksThroughTheWorker(t *testing.T) {
 	require.Contains(t, body, `data-next="/console/memories?w=7d"`)
 	require.Equal(t, "no-store", rr.Header().Get("Cache-Control"))
 
-	prefetch := owner.request(t, http.MethodGet, "/console/memories", nil)
+	prefetch := owner.request(t, http.MethodGet, "/console/library", nil)
 	prefetch.Header.Set("Sec-Purpose", "prefetch")
 	rr = sc.do(nil, prefetch)
 	require.Equal(t, http.StatusServiceUnavailable, rr.Code)
@@ -679,7 +679,7 @@ func TestSignIn_LockedProjectsStillNeedAnUnlock(t *testing.T) {
 	owner := &signinBrowser{key: lc.key, cookies: map[string]string{}}
 	cookie := sc.signinSignIn(t, owner, a)
 
-	rr := sc.do(nil, owner.request(t, http.MethodGet, "/console/memories", nil))
+	rr := sc.do(nil, owner.request(t, http.MethodGet, "/console/library", nil))
 	require.Equal(t, http.StatusOK, rr.Code)
 	require.Contains(t, rr.Body.String(), openMarker, "the signed-in browser reads the open project")
 	require.NotContains(t, rr.Body.String(), lockedSecret, "and not the locked one")

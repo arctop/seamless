@@ -129,32 +129,12 @@ func (s *Service) cameFromFor(ctx context.Context, project, from string) (*cameF
 	return v, keep, nil
 }
 
-// applyCameFrom narrows the workspace's Memories and Notes tabs to the items
-// the filter keeps (the inherited memories are other projects': they leave
-// the tab while it is on), and gives the rows of this project their stamps.
-func (s *Service) applyCameFrom(ctx context.Context, data *projectWorkspaceData, keep map[string]map[string]bool) {
+// applyCameFrom gives the rows of the workspace's Memories and Notes tabs
+// their stamps. The lists are narrowed as they are read (fillLibraryTab).
+func (s *Service) applyCameFrom(ctx context.Context, data *projectWorkspaceData, _ map[string]map[string]bool) {
 	if data.CameFrom == nil {
 		return
 	}
-	if keep != nil {
-		data.Memories = slices.DeleteFunc(data.Memories, func(m projMemoryVM) bool { return !keep[core.ItemKindMemory][m.ID] })
-		data.Notes = slices.DeleteFunc(data.Notes, func(n projNoteVM) bool { return !keep[core.ItemKindNote][n.ID] })
-		data.Inherited = nil
-	}
-	memIDs := make([]string, len(data.Memories))
-	for i, m := range data.Memories {
-		memIDs[i] = m.ID
-	}
-	memStamps := s.stampsByID(ctx, core.ItemKindMemory, memIDs)
-	for i := range data.Memories {
-		data.Memories[i].MayContain = core.StampsShown(memStamps[data.Memories[i].ID], data.Slug)
-	}
-	noteIDs := make([]string, len(data.Notes))
-	for i, n := range data.Notes {
-		noteIDs[i] = n.ID
-	}
-	noteStamps := s.stampsByID(ctx, core.ItemKindNote, noteIDs)
-	for i := range data.Notes {
-		data.Notes[i].MayContain = core.StampsShown(noteStamps[data.Notes[i].ID], data.Slug)
-	}
+	s.stampLibrary(ctx, data.Memories, core.ItemKindMemory, data.Slug)
+	s.stampLibrary(ctx, data.Notes, core.ItemKindNote, data.Slug)
 }

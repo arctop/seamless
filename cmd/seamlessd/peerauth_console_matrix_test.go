@@ -181,6 +181,18 @@ func (d *cmDaemon) postTargets(t *testing.T, pendingID string) []struct {
 			if pattern == "/console/memories/{id}/archive" {
 				add("/console/memories/"+it.victimMemID+"/archive", form)
 			}
+			// A decision over selected rows, with the locked memory's own hash: only
+			// the request's handle keeps it out.
+			if pattern == "/console/library/decide" {
+				mem, ok, err := store.MemoryByID(context.Background(), d.db, it.victimMemID)
+				require.NoError(t, err)
+				require.True(t, ok)
+				item := mem.ID + "." + mem.ContentHash[:16]
+				for _, do := range []string{"archive", "star"} {
+					add(pattern, url.Values{"do": {do}, "item": {item}})
+				}
+				add(pattern, url.Values{"do": {"move"}, "project": {"global"}, "item": {item}})
+			}
 			if pattern == "/console/tasks/{id}/release" {
 				add("/console/tasks/"+it.victimTaskID+"/release", form)
 			}
@@ -593,7 +605,7 @@ func TestPeerAuthMatrix_Console(t *testing.T) {
 		require.False(t, seen[cmLegal], "example-legal stays locked: the unlock is per project")
 		for _, target := range []string{
 			"/console/memories/" + d.fin.memID, "/console/notes/" + d.fin.noteID, "/console/tasks/" + d.fin.taskID,
-			"/console/sessions/" + d.fin.sessID, "/console/plans/" + d.fin.capture, "/console/memories?project=" + cmFinance,
+			"/console/sessions/" + d.fin.sessID, "/console/plans/" + d.fin.capture, "/console/library?type=memories&project=" + cmFinance,
 			"/console/projects/" + cmFinance + "?tab=memories",
 		} {
 			status, body, _ := browserA.do(t, http.MethodGet, target, nil, false)

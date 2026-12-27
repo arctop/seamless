@@ -188,16 +188,16 @@ func TestMlPagingKeepsEveryFilter(t *testing.T) {
 	mlMemoryAt(t, mgr, core.KindDecision, "example-web", "web-choice", base)
 
 	// Unfiltered: 50 of 63, a Show 50 more that adds the 13 left.
-	first := getHTMLBody(t, mux, "/console/memories")
+	first := getHTMLBody(t, mux, "/console/library?type=memories")
 	require.Len(t, mlRows(first), memoryPageSize)
 	require.Contains(t, first, `Showing <strong>50</strong> of 63 &middot; Newest first`)
-	require.Contains(t, first, `<a class="ml-more" href="/console/memories?show=100" data-seam-query>Show 13 more</a>`)
+	require.Contains(t, first, `<a class="ml-more" href="/console/library?show=100&amp;type=memories" data-seam-query>Show 13 more</a>`)
 	require.Equal(t, []mlGroup{{Key: "week", Label: "Earlier this week", Note: "63 changed"}}, mlGroups(first),
 		"the group counts every match, the rows past this page too")
 
 	// Filtered: the link keeps every filter and the sort.
 	const qs = "?fav=1&kind=gotcha&q=trap&sort=name"
-	filtered := getHTMLBody(t, mux, "/console/memories"+qs+"&show=20")
+	filtered := getHTMLBody(t, mux, libListURL(libTypeMemories, qs)+"&show=20")
 	require.Len(t, mlRows(filtered), 20)
 	require.Contains(t, filtered, `Showing <strong>20</strong> of 31 &middot; A to Z`)
 	more := regexp.MustCompile(`<a class="ml-more" href="([^"]+)" data-seam-query>Show (\d+) more</a>`).FindStringSubmatch(filtered)
@@ -205,8 +205,8 @@ func TestMlPagingKeepsEveryFilter(t *testing.T) {
 	require.Equal(t, "11", more[2], "the next page holds the 11 left")
 	u, err := url.Parse(html.UnescapeString(more[1]))
 	require.NoError(t, err)
-	require.Equal(t, memoriesListPath, u.Path)
-	require.Equal(t, url.Values{"fav": {"1"}, "kind": {"gotcha"}, "q": {"trap"}, "sort": {"name"}, "show": {"70"}}, u.Query())
+	require.Equal(t, libraryPath, u.Path)
+	require.Equal(t, url.Values{"fav": {"1"}, "kind": {"gotcha"}, "q": {"trap"}, "sort": {"name"}, "show": {"70"}, "type": {"memories"}}, u.Query())
 	all := getHTMLBody(t, mux, u.String())
 	rows := mlRows(all)
 	require.Len(t, rows, 31, "every starred gotcha, A to Z")
@@ -227,12 +227,12 @@ func TestMlPagingKeepsEveryFilter(t *testing.T) {
 	// The row's link keeps the list, not its length; a new choice starts over.
 	require.Equal(t, "/console/memories/"+rows[0]+qs, mlRowHref(t, all, rows[0]))
 	main := libMain(t, all)
-	for _, href := range regexp.MustCompile(`href="(/console/memories\?[^"]*)"`).FindAllStringSubmatch(main, -1) {
+	for _, href := range regexp.MustCompile(`href="(/console/library\?[^&amp;type=memories"]*)"`).FindAllStringSubmatch(main, -1) {
 		require.NotContains(t, href[1], "show=", "%s: a filter, a sort or a project starts at the first rows", href[1])
 	}
 
 	// A project's list is drawn whole: no page, no Show more.
-	whole := getHTMLBody(t, mux, "/console/memories?project=example-ops")
+	whole := getHTMLBody(t, mux, "/console/library?project=example-ops&type=memories")
 	require.Len(t, mlRows(whole), memoryPageSize+12)
 	require.NotContains(t, whole, `class="ml-more"`)
 	require.Contains(t, whole, `62 memories &middot; By kind, then newest first`)
@@ -256,31 +256,31 @@ func TestMlKindChipsCountWhatTheyWouldShow(t *testing.T) {
 	libInject(t, db, "S1", "pay", base, a.ID)
 	require.Equal(t, http.StatusSeeOther, postFavorite(mux, "memory", rule.ID, url.Values{"favorite": {"1"}}).Code)
 
-	chips := mlChips(getHTMLBody(t, mux, "/console/memories"))
+	chips := mlChips(getHTMLBody(t, mux, "/console/library?type=memories"))
 	require.Equal(t, map[string]mlChipRow{
-		"All kinds":  {Href: "/console/memories", Count: "5", On: true},
-		"constraint": {Href: "/console/memories?kind=constraint", Count: "1"},
-		"gotcha":     {Href: "/console/memories?kind=gotcha", Count: "3"},
-		"decision":   {Href: "/console/memories?kind=decision", Count: "1"},
+		"All kinds":  {Href: "/console/library?type=memories", Count: "5", On: true},
+		"constraint": {Href: "/console/library?kind=constraint&type=memories", Count: "1"},
+		"gotcha":     {Href: "/console/library?kind=gotcha&type=memories", Count: "3"},
+		"decision":   {Href: "/console/library?kind=decision&type=memories", Count: "1"},
 	}, chips, "the active memories by kind; the archived runbook is not here")
 
-	chips = mlChips(getHTMLBody(t, mux, "/console/memories?project=pay&kind=gotcha&surfaced=never"))
+	chips = mlChips(getHTMLBody(t, mux, "/console/library?kind=gotcha&project=pay&surfaced=never&type=memories"))
 	require.Equal(t, map[string]mlChipRow{
-		"All kinds":  {Href: "/console/memories?project=pay&surfaced=never", Count: "2"},
-		"constraint": {Href: "/console/memories?kind=constraint&project=pay&surfaced=never", Count: "1"},
-		"gotcha":     {Href: "/console/memories?kind=gotcha&project=pay&surfaced=never", Count: "1", On: true},
+		"All kinds":  {Href: "/console/library?project=pay&surfaced=never&type=memories", Count: "2"},
+		"constraint": {Href: "/console/library?kind=constraint&project=pay&surfaced=never&type=memories", Count: "1"},
+		"gotcha":     {Href: "/console/library?kind=gotcha&project=pay&surfaced=never&type=memories", Count: "1", On: true},
 	}, chips, "in pay, never surfaced: the surfaced gotcha is not counted, and web is not here")
 
-	chips = mlChips(getHTMLBody(t, mux, "/console/memories?kind=stage&q=trap"))
-	require.Equal(t, mlChipRow{Href: "/console/memories?kind=stage&q=trap", Count: "0", On: true}, chips["stage"],
+	chips = mlChips(getHTMLBody(t, mux, "/console/library?kind=stage&q=trap&type=memories"))
+	require.Equal(t, mlChipRow{Href: "/console/library?kind=stage&q=trap&type=memories", Count: "0", On: true}, chips["stage"],
 		"the chosen kind stays listed with nothing in it")
 	require.Equal(t, "3", chips["gotcha"].Count)
 	require.NotContains(t, chips, "constraint", "a kind with nothing to show is left out")
 
-	chips = mlChips(getHTMLBody(t, mux, "/console/memories?status=inactive"))
+	chips = mlChips(getHTMLBody(t, mux, "/console/library?status=inactive&type=memories"))
 	require.Equal(t, map[string]mlChipRow{
-		"All kinds": {Href: "/console/memories?status=inactive", Count: "1", On: true},
-		"runbook":   {Href: "/console/memories?kind=runbook&status=inactive", Count: "1"},
+		"All kinds": {Href: "/console/library?status=inactive&type=memories", Count: "1", On: true},
+		"runbook":   {Href: "/console/library?kind=runbook&status=inactive&type=memories", Count: "1"},
 	}, chips, "the archived list's chips count the archived memories, and keep the status")
 }
 
@@ -300,14 +300,14 @@ func TestMlStatusListsArchivedAndSupersededWithSuccessors(t *testing.T) {
 	require.Equal(t, http.StatusSeeOther, postForm(mux, "/console/memories/"+dropped.ID+"/archive", "").Code)
 	writeMemory(t, mgr, core.KindGotcha, "example-web", "css-cache", "the css cache")
 
-	active := getHTMLBody(t, mux, "/console/memories")
+	active := getHTMLBody(t, mux, "/console/library?type=memories")
 	require.ElementsMatch(t, []string{head.ID, mlMemoryID(t, db, "css-cache")}, mlRows(active), "the active list holds no retired memory")
-	require.Contains(t, active, `<a class="lib-flag ml-status" href="/console/memories?status=inactive" title="Show the memories that were archived or replaced: they no longer reach agents">`)
+	require.Contains(t, active, `<a class="lib-flag" href="/console/library?status=inactive&amp;type=memories" title="Show the memories that were archived or replaced: they no longer reach agents">`)
 	require.Contains(t, active, `2 archived and superseded</a>`)
 
-	page := getHTMLBody(t, mux, "/console/memories?status=inactive")
+	page := getHTMLBody(t, mux, "/console/library?status=inactive&type=memories")
 	require.ElementsMatch(t, []string{old.ID, dropped.ID}, mlRows(page))
-	require.Contains(t, page, `<a class="lib-flag ml-status on" href="/console/memories" title="Show the active memories again">`)
+	require.Contains(t, page, `<a class="lib-flag on" href="/console/library?type=memories" title="Show the active memories again">`)
 	require.Contains(t, page, `<strong>2</strong>archived &amp; superseded`)
 	require.Contains(t, page, `<span class="ml-status">superseded by <span class="ml-successor">dns-ttl-60</span></span>`)
 	require.Contains(t, page, `<span class="ml-status">archived</span>`)
@@ -315,8 +315,8 @@ func TestMlStatusListsArchivedAndSupersededWithSuccessors(t *testing.T) {
 	require.Equal(t, "/console/memories/"+old.ID+"?status=inactive", mlRowHref(t, page, old.ID))
 	main := libMain(t, page)
 	require.Contains(t, main, `<input type="hidden" name="status" value="inactive">`, "typing keeps the status")
-	require.Contains(t, main, `href="/console/memories?sort=name&amp;status=inactive"`, "so does a sort")
-	require.Contains(t, main, `href="/console/memories?fav=1&amp;status=inactive"`, "and Starred")
+	require.Contains(t, main, `href="/console/library?sort=name&amp;status=inactive&amp;type=memories"`, "so does a sort")
+	require.Contains(t, main, `href="/console/library?fav=1&amp;status=inactive&amp;type=memories"`, "and Starred")
 	v := scParse(t, page)
 	for _, r := range append(append([]scRow{v.All}, v.Active...), v.Quiet...) {
 		require.Contains(t, r.Href, "status=inactive", "%s: choosing a project keeps the status", r.Value)
@@ -324,12 +324,12 @@ func TestMlStatusListsArchivedAndSupersededWithSuccessors(t *testing.T) {
 
 	// A project's archived list, by kind, and a filter that matches nothing
 	// says so in the archived words, its search reaching the archived too.
-	byKind := getHTMLBody(t, mux, "/console/memories?status=inactive&project=example-ops")
+	byKind := getHTMLBody(t, mux, "/console/library?project=example-ops&status=inactive&type=memories")
 	require.Equal(t, []string{"gotcha", "decision"}, mlGroupKeys(byKind), "by kind, in core's order")
-	none := libMain(t, getHTMLBody(t, mux, "/console/memories?status=inactive&q=zebra"))
+	none := libMain(t, getHTMLBody(t, mux, "/console/library?q=zebra&status=inactive&type=memories"))
 	require.Contains(t, none, "No archived or superseded memories match &ldquo;zebra&rdquo;.")
 	require.Contains(t, none, `<a href="/console/search?q=zebra&amp;archived=1">`)
-	require.Contains(t, none, `<a href="/console/memories?status=inactive" data-seam-query>`, "Clear keeps the status")
+	require.Contains(t, none, `<a href="/console/library?status=inactive&amp;type=memories" data-seam-query>`, "Clear keeps the status")
 
 	// The memory's page places it among the archived ones, and keeps the
 	// status on its neighbours and its way back.
@@ -339,7 +339,7 @@ func TestMlStatusListsArchivedAndSupersededWithSuccessors(t *testing.T) {
 	require.Equal(t, "/console/memories/"+dropped.ID+"?sort=name&status=inactive", prev)
 	require.Empty(t, next)
 	back := itBackRe.FindStringSubmatch(frame)
-	require.Equal(t, "/console/memories?sort=name&status=inactive", html.UnescapeString(back[1]))
+	require.Equal(t, "/console/library?sort=name&status=inactive&type=memories", html.UnescapeString(back[1]))
 	require.Equal(t, "Archived and superseded memories", back[2])
 }
 
@@ -374,7 +374,7 @@ func TestMlProjectListGroupsByKindAndTheSwitcherKeepsFilters(t *testing.T) {
 	mlMemoryAt(t, mgr, core.KindGotcha, "example-web", "web-gotcha", base.Add(4*time.Minute))
 	shared := mlMemoryAt(t, mgr, core.KindReference, "", "shared-guide", base.Add(5*time.Minute))
 
-	page := getHTMLBody(t, mux, "/console/memories?project=example-pay")
+	page := getHTMLBody(t, mux, "/console/library?project=example-pay&type=memories")
 	require.Equal(t, []string{c.ID, g2.ID, g1.ID, r.ID}, mlRows(page), "constraints first, then gotchas newest first, refuted last")
 	require.Equal(t, []mlGroup{
 		{Key: "constraint", Label: "constraints", Gloss: kindGloss("constraint"), Note: "1"},
@@ -386,24 +386,25 @@ func TestMlProjectListGroupsByKindAndTheSwitcherKeepsFilters(t *testing.T) {
 	require.Contains(t, page, `aria-label="Project: example-pay"`)
 	require.Equal(t, "/console/memories/"+g2.ID+"?project=example-pay", mlRowHref(t, page, g2.ID))
 
-	byName := getHTMLBody(t, mux, "/console/memories?project=example-pay&sort=name")
+	byName := getHTMLBody(t, mux, "/console/library?project=example-pay&sort=name&type=memories")
 	require.Equal(t, []string{c.ID, g2.ID, g1.ID, r.ID}, mlRows(byName), "by name within each kind")
-	global := getHTMLBody(t, mux, "/console/memories?project=global")
+	global := getHTMLBody(t, mux, "/console/library?project=global&type=memories")
 	require.Equal(t, []string{shared.ID}, mlRows(global))
 	require.Contains(t, global, `aria-label="Project: Shared globally"`)
 
 	// Across every project, the row names its project.
-	all := getHTMLBody(t, mux, "/console/memories")
+	all := getHTMLBody(t, mux, "/console/library?type=memories")
 	require.Contains(t, all, `<span class="ml-proj">example-pay</span>`)
 	require.Contains(t, all, `<span class="ml-proj">Shared globally</span>`)
 
 	// The switcher keeps every other filter, the status included, and drops
 	// the page size: a project's list is drawn whole.
 	const qs = "fav=1&kind=gotcha&q=e&show=100&sort=reach&status=inactive&surfaced=never"
-	v := scParse(t, getHTMLBody(t, mux, "/console/memories?"+qs))
+	v := scParse(t, getHTMLBody(t, mux, "/console/library?type=memories&"+qs))
 	want, err := url.ParseQuery(qs)
 	require.NoError(t, err)
 	want.Del("show")
+	want.Set("type", libTypeMemories)
 	rows := append(append([]scRow{v.All}, v.Active...), v.Quiet...)
 	require.NotEmpty(t, rows)
 	for _, row := range rows {
@@ -428,7 +429,7 @@ func TestMlRowsOpenTheirPageInThisList(t *testing.T) {
 	mid := mlMemoryAt(t, mgr, core.KindDecision, "example-web", "web-middle", base.Add(time.Minute))
 	newer := mlMemoryAt(t, mgr, core.KindGotcha, "example-pay", "pay-newer", base.Add(2*time.Minute))
 
-	list := getHTMLBody(t, mux, "/console/memories")
+	list := getHTMLBody(t, mux, "/console/library?type=memories")
 	require.Equal(t, []string{newer.ID, mid.ID, older.ID}, mlRows(list))
 	href := mlRowHref(t, list, mid.ID)
 	require.Equal(t, "/console/memories/"+mid.ID+"?sort=recent", href)
@@ -450,20 +451,20 @@ func TestMlRowsOpenTheirPageInThisList(t *testing.T) {
 func TestMlListOpensNothingByItself(t *testing.T) {
 	_, mgr, mux := newConsoleWithFiles(t)
 	writeMemory(t, mgr, core.KindConstraint, "", "solo-mem", "only memory")
-	page := getHTMLBody(t, mux, "/console/memories?group=project")
+	page := getHTMLBody(t, mux, "/console/library?group=project&type=memories")
 	main := libMain(t, page)
 	for _, gone := range []string{`id="lib-reader"`, `class="lib-layout"`, `class="lib-rail"`, "data-auto-url", "body of solo-mem",
 		`class="lib-group"`, `aria-label="Kind:`, "data-lib-here", "reader-sheet"} {
 		require.NotContains(t, main, gone)
 	}
 	require.Len(t, mlRows(page), 1)
-	require.Contains(t, main, `<form class="search lib-query" method="get" action="/console/memories" data-seam-query>`,
+	require.Contains(t, main, `<form class="search lib-query" method="get" action="/console/library" data-seam-query>`,
 		"the filter is the one / focuses (search.js pageFilter)")
 	require.Contains(t, main, `<input type="hidden" name="group" value="project">`, "an old grouping on the URL is kept, and changes nothing")
 
 	// No memory at all: the page says where they come from.
 	_, _, empty := newConsoleWithFiles(t)
-	require.Contains(t, getHTMLBody(t, empty, "/console/memories"), "No memories yet.")
+	require.Contains(t, getHTMLBody(t, empty, "/console/library?type=memories"), "No memories yet.")
 }
 
 // The list's own parameters are as strict as the library's: a value the page
@@ -479,7 +480,7 @@ func TestMlBadStatusOrShowIs400(t *testing.T) {
 		"show=ten":        `invalid show "ten": a number of rows, 1 or more`,
 		"show=-50":        `invalid show "-50": a number of rows, 1 or more`,
 	} {
-		for _, path := range []string{"/console/memories?", "/console/memories/" + m.ID + "?"} {
+		for _, path := range []string{"/console/library?type=memories&", "/console/memories/" + m.ID + "?"} {
 			rr := getPeek(t, mux, path+query)
 			require.Equal(t, http.StatusBadRequest, rr.Code, path+query)
 			require.Contains(t, html.UnescapeString(rr.Body.String()), want, path+query)
@@ -612,8 +613,8 @@ func TestMlLockedProjectIsAbsent(t *testing.T) {
 	gone := mlMemoryAt(t, mgr, core.KindGotcha, "example-locked", "secret-gone", now.Add(-3*time.Minute))
 	require.Equal(t, http.StatusSeeOther, postForm(open, "/console/memories/"+gone.ID+"/archive", "").Code)
 
-	for _, p := range []string{"/console/memories", "/console/memories?status=inactive", "/console/memories?q=secret",
-		"/console/memories?project=example-locked", "/console/memories?kind=stage", "/console/memories?show=1&sort=name"} {
+	for _, p := range []string{"/console/library?type=memories", "/console/library?status=inactive&type=memories", "/console/library?q=secret&type=memories",
+		"/console/library?project=example-locked&type=memories", "/console/library?kind=stage&type=memories", "/console/library?show=1&sort=name&type=memories"} {
 		body := getHTMLBody(t, locked, p)
 		for _, name := range []string{"secret-trap", "secret-stage", "secret-gone"} {
 			require.NotContains(t, body, name, p)
@@ -626,16 +627,16 @@ func TestMlLockedProjectIsAbsent(t *testing.T) {
 			require.NotContains(t, body, `data-kind="stage"`, "%s: no chip counts the locked stage", p)
 		}
 	}
-	page := getHTMLBody(t, locked, "/console/memories")
+	page := getHTMLBody(t, locked, "/console/library?type=memories")
 	require.Equal(t, "1", mlChips(page)["All kinds"].Count)
 	require.NotContains(t, page, "archived and superseded</a>", "nothing archived this request reads: no toggle")
 	require.Equal(t, 1, scParse(t, page).All.Count)
 
-	openPage := getHTMLBody(t, open, "/console/memories")
+	openPage := getHTMLBody(t, open, "/console/library?type=memories")
 	require.Contains(t, openPage, "secret-trap", "without the lock the list names it: the absence is the view's")
 	require.Equal(t, "3", mlChips(openPage)["All kinds"].Count)
 	require.Contains(t, openPage, "1 archived and superseded</a>")
-	require.Contains(t, getHTMLBody(t, open, "/console/memories?status=inactive"), "secret-gone")
+	require.Contains(t, getHTMLBody(t, open, "/console/library?status=inactive&type=memories"), "secret-gone")
 }
 
 // The rows survive a live refresh: each row and group is keyed by its id, so
@@ -646,7 +647,7 @@ func TestMlRowsAreKeyedForTheLiveMorph(t *testing.T) {
 	now := time.Now().UTC()
 	a := mlMemoryAt(t, mgr, core.KindGotcha, "example-ops", "ops-a", now.Add(-time.Minute))
 	b := mlMemoryAt(t, mgr, core.KindDecision, "example-ops", "ops-b", now.Add(-72*time.Hour))
-	page := getHTMLBody(t, mux, "/console/memories")
+	page := getHTMLBody(t, mux, "/console/library?type=memories")
 	list := page[strings.Index(page, `<section class="ml-list"`):]
 	list = list[:strings.Index(list, `<p class="ml-keys"`)]
 	require.NotContains(t, list, "data-live-skip", "the list is the morph's to patch")
@@ -656,7 +657,7 @@ func TestMlRowsAreKeyedForTheLiveMorph(t *testing.T) {
 	require.Equal(t, len(mlGroups(page)), strings.Count(list, `<section class="ml-group" id="ml-g-`), "every group has its id")
 
 	c := mlMemoryAt(t, mgr, core.KindGotcha, "example-ops", "ops-c", now)
-	after := getHTMLBody(t, mux, "/console/memories")
+	after := getHTMLBody(t, mux, "/console/library?type=memories")
 	require.Equal(t, []string{c.ID, a.ID, b.ID}, mlRows(after), "a memory written elsewhere joins its day group, newest first")
 }
 
@@ -681,7 +682,7 @@ func TestMlListKeys(t *testing.T) {
 	}
 	require.Equal(t, 0, strings.Count(string(libraryJS)+js, "addEventListener('keydown'"), "no key listener of their own: keys.js has the one")
 
-	src, err := templateFS.ReadFile("templates/memories.html")
+	src, err := templateFS.ReadFile("templates/library_shared.html")
 	require.NoError(t, err)
 	page := string(src)
 	require.Contains(t, page, `{{template "project-switcher" .Scope}}`, "p opens the switcher (scope.js)")

@@ -85,7 +85,7 @@ func TestStampConsole_ItemPagesAndSearchShowTheLine(t *testing.T) {
 	require.NoError(t, store.StampWorkItem(ctx, db, core.ItemKindTask, task.ID, task.ProjectSlug, stamps, now))
 
 	for _, path := range []string{
-		"/console/memories/" + mem.ID, "/console/memories/" + mem.ID + "?peek=1", "/console/memories/" + mem.ID + "?reader=1",
+		"/console/memories/" + mem.ID, "/console/memories/" + mem.ID + "?peek=1", "/console/memories/" + mem.ID + "?peek=1",
 		"/console/notes/" + note.ID, "/console/notes/" + note.ID + "?peek=1",
 		"/console/tasks/" + task.ID, "/console/tasks/" + task.ID + "?peek=1",
 		"/console/search?q=ledger",

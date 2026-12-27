@@ -380,7 +380,7 @@ func TestFinderLists_TheSameWordsFindTheSameItems(t *testing.T) {
 	require.Equal(t, 1, notes.Count, "the title holds one word, the body the other")
 	getJSON(t, mux, "/console/notes?format=json&q="+url.QueryEscape("window replay"), &notes)
 	require.Equal(t, 1, notes.Count)
-	page := getHTMLBody(t, mux, "/console/memories?q=stripe+replay")
+	page := getHTMLBody(t, mux, "/console/library?q=stripe+replay&type=memories")
 	require.Contains(t, page, "stripe-webhook-replay-window")
 }
 

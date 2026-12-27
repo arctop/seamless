@@ -153,14 +153,11 @@ var screenEvents = map[string][]eventGroup{
 	"locks": watch(evLocks, evSessions, evTasks),
 	// The messages, their senders, and the task whose gate an ask follows.
 	"board": watch(evBoard, evSessions, evTasks),
-	// Memories, how often each surfaced and to whom, their stars and the
+	// The Library: the memories, how often each surfaced and to whom, and the
+	// notes, the plans some of them are (with their steps), the stars and the
 	// project switcher's, the gardener's changes, the screening verdicts and
-	// the mishap reports that name one.
-	"memories": watch(evMemories, evReads, evInjected, evStars, evGardener, evScreened, evMishaps),
-	// Notes, the plans some of them are (with their steps), their stars and
-	// the project switcher's, the gardener's changes and the screening
-	// verdicts.
-	"notes": watch(evNotes, evPlans, evTasks, evStars, evGardener, evScreened),
+	// the mishap reports that name a memory.
+	libraryScreenID: watch(evMemories, evNotes, evReads, evInjected, evPlans, evTasks, evStars, evGardener, evScreened, evMishaps),
 	// Reach and use: the reads, the corpus they are measured against, the
 	// sessions and what they kept, and the proposals.
 	// The Gardener draws itself.

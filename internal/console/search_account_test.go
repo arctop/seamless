@@ -146,8 +146,8 @@ func TestAccountChips_ProjectWorkspaceTabs(t *testing.T) {
 		{"tasks", `<details class="step`, "</summary>", "account step", "owner step"},
 		{"tasks", `<details class="step`, "</summary>", "account task", "owner task"},
 		{"sessions", `id="ag-`, `<span class="kit-when">`, exampleAccount + ":cc/account01", "cc/owner001"},
-		{"memories", "<tr id=", "</tr>", "account-gotcha", "owner-gotcha"},
-		{"notes", "<tr id=", "</tr>", "Note account-note", "Note owner-note"},
+		{"memories", `<a class="ml-row`, "</a>", "account-gotcha", "owner-gotcha"},
+		{"notes", `<a class="ml-row`, "</a>", "Note account-note", "Note owner-note"},
 	} {
 		t.Run(tc.tab+" "+tc.labeled, func(t *testing.T) {
 			page := getHTMLBody(t, f.mux, "/console/projects/app?tab="+tc.tab)

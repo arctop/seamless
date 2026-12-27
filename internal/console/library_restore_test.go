@@ -130,7 +130,7 @@ func TestLrRestoreBringsAnArchivedMemoryBack(t *testing.T) {
 	require.Contains(t, reader, `action="/console/memories/`+m.ID+`/archive"`)
 	require.NotRegexp(t, lrRestoreForm, reader, "an active memory has nothing to restore")
 
-	rr := lrPost(mux, "/console/memories/"+m.ID+"/archive", url.Values{"next": {"/console/memories"}}, false)
+	rr := lrPost(mux, "/console/memories/"+m.ID+"/archive", url.Values{"next": {"/console/library?type=memories"}}, false)
 	require.Equal(t, http.StatusSeeOther, rr.Code)
 	const qs = "?kind=gotcha&q=pager"
 	page := lrGet(t, mux, "/console/memories/"+m.ID+qs).Body.String()
@@ -180,7 +180,7 @@ func TestLrRestoreBringsAnArchivedMemoryBack(t *testing.T) {
 	require.Equal(t, "/console/memories/"+m.ID, rr.Header().Get("Location"))
 	require.Len(t, lrEvents(t, db, m.ID), 2)
 	// A next that is not this memory's page returns to it.
-	for _, next := range []string{"https://example.com/console/memories/" + m.ID, "/console/memories", "/console/settings"} {
+	for _, next := range []string{"https://example.com/console/memories/" + m.ID, "/console/library?type=memories", "/console/settings"} {
 		rr = lrPost(mux, "/console/memories/"+m.ID+"/restore", url.Values{"next": {next}}, false)
 		require.Equal(t, "/console/memories/"+m.ID, rr.Header().Get("Location"), next)
 	}
@@ -263,16 +263,16 @@ func TestLrNoteDeleteRemovesTheFileAndItsIndexRows(t *testing.T) {
 
 	reader := lrReaderSheet(t, lrGet(t, mux, "/console/notes/"+n.ID+"?q=s").Body.String())
 	require.Contains(t, reader, `<form method="post" action="/console/notes/`+n.ID+`/delete">`)
-	require.Contains(t, reader, `<input type="hidden" name="next" value="/console/notes?q=s">`)
+	require.Contains(t, reader, `<input type="hidden" name="next" value="/console/library?q=s&amp;type=notes">`)
 	require.Contains(t, reader, `data-confirm="Delete Scratch dump for good? Its file and index rows go, and nothing brings it back."`)
 	require.NotContains(t, reader, `name="narrative"`, "a note outside any plan asks nothing more")
 
-	rr := lrPost(mux, "/console/notes/"+n.ID+"/delete", url.Values{"next": {"/console/notes?q=s&error=old"}}, false)
+	rr := lrPost(mux, "/console/notes/"+n.ID+"/delete", url.Values{"next": {"/console/library?error=old&q=s&type=notes"}}, false)
 	require.Equal(t, http.StatusSeeOther, rr.Code)
 	loc, err := url.Parse(rr.Header().Get("Location"))
 	require.NoError(t, err)
-	require.Equal(t, "/console/notes", loc.Path)
-	require.Equal(t, url.Values{"q": {"s"}, "notice": {"Deleted Scratch dump."}}, loc.Query())
+	require.Equal(t, "/console/library", loc.Path)
+	require.Equal(t, url.Values{"q": {"s"}, "type": {"notes"}, "notice": {"Deleted Scratch dump."}}, loc.Query())
 
 	_, err = os.Stat(abs)
 	require.ErrorIs(t, err, os.ErrNotExist, "the file is gone")
@@ -288,7 +288,7 @@ func TestLrNoteDeleteRemovesTheFileAndItsIndexRows(t *testing.T) {
 		lrEvents(t, db, n.ID))
 
 	require.Equal(t, http.StatusNotFound, lrPost(mux, "/console/notes/"+n.ID+"/delete", nil, false).Code, "a second press finds nothing")
-	rr = lrPost(mux, "/console/notes/"+keep.ID+"/delete", url.Values{"next": {"https://example.com/console/notes"}}, true)
+	rr = lrPost(mux, "/console/notes/"+keep.ID+"/delete", url.Values{"next": {"https://example.com/console/library?type=notes"}}, true)
 	require.Equal(t, http.StatusOK, rr.Code)
 	require.Equal(t, map[string]any{"status": "deleted", "id": keep.ID}, lrJSON(t, rr), "the answer notes_delete gives")
 }
@@ -316,7 +316,7 @@ func TestLrNarrativeDeleteNeedsItsConfirmation(t *testing.T) {
 		require.Equal(t, []any{"dns-cutover"}, out["narrativeOf"])
 		require.Contains(t, out["error"], "this is plan:dns-cutover's narrative")
 	}
-	rr := lrPost(mux, "/console/notes/"+narr.ID+"/delete", url.Values{"next": {"/console/notes?q=dns"}}, false)
+	rr := lrPost(mux, "/console/notes/"+narr.ID+"/delete", url.Values{"next": {"/console/library?q=dns&type=notes"}}, false)
 	require.Equal(t, http.StatusSeeOther, rr.Code)
 	loc, err := url.Parse(rr.Header().Get("Location"))
 	require.NoError(t, err)
@@ -494,7 +494,7 @@ func TestLrArchiveWordsAndConfirmsAskInThePage(t *testing.T) {
 	const ask = `data-confirm="Archive cron-drift? It leaves briefings and recall; its history stays readable here, and you can restore it."`
 	pages := map[string]string{}
 	for _, p := range []string{"/console/memories/" + m.ID, "/console/memories/" + m.ID + "?peek=1",
-		"/console/memories/" + gone.ID, "/console/memories/" + gone.ID + "?peek=1", "/console/memories",
+		"/console/memories/" + gone.ID, "/console/memories/" + gone.ID + "?peek=1", "/console/library?type=memories",
 		"/console/notes/" + n.ID, "/console/notes/" + n.ID + "?peek=1"} {
 		rr := lrGet(t, mux, p)
 		require.Equal(t, http.StatusOK, rr.Code, p)
@@ -507,25 +507,24 @@ func TestLrArchiveWordsAndConfirmsAskInThePage(t *testing.T) {
 	require.Contains(t, pages["/console/memories/"+gone.ID+"?peek=1"], `action="/console/memories/`+gone.ID+`/restore"`,
 		"the peek trades archive for restore too")
 	require.Contains(t, pages["/console/notes/"+n.ID+"?peek=1"], `action="/console/notes/`+n.ID+`/delete"`)
-	for _, name := range []string{"memories", "notes", "peek_memory", "peek_note"} {
+	for _, name := range []string{"library", "library_shared", "library_item", "peek_memory", "peek_note"} {
 		src, err := templateFS.ReadFile("templates/" + name + ".html")
 		require.NoError(t, err)
 		require.NotContains(t, string(src), "confirm(", name)
 	}
 }
 
-// Both readers draw the same actions in the same order: Edit in editor, then
-// the one that changes the item's state, in the eyebrow; the star in the
-// title. Both items' own pages do too, the actions beside the title.
+// A memory and a note draw the same actions in the same order, in the panel
+// and on their page: the star in the title, then Edit in editor and the one
+// that changes the item's state beside it.
 func TestLrReadersShareTheActionOrder(t *testing.T) {
 	_, mgr, mux := newConsoleWithFiles(t)
 	m := writeMemory(t, mgr, core.KindGotcha, "example-ops", "disk-alarm", "disk alarm")
 	n := libNote(t, mgr, "example-ops", "disk-notes", "Disk notes", time.Now().UTC(), nil)
-	order := regexp.MustCompile(`(?s)<span class="reader-actions">\s*<a class="ract" href="vscode://file[^"]*"[^>]*>.*?Edit in editor</a>\s*<form method="post" action="/console/(memories|notes)/[0-9A-Z]+/(archive|delete)">.*?</span>.*?<h2 class="reader-title[^"]*">.*?<form class="star-form"`)
-	pageOrder := regexp.MustCompile(`(?s)<h1 class="item-title[^"]*">.*?<form class="star-form".*?</h1>\s*<div class="item-actions">\s*<a class="ract" href="vscode://file[^"]*"[^>]*>.*?Edit in editor</a>\s*<form method="post" action="/console/(memories|notes)/[0-9A-Z]+/(archive|delete)">`)
+	order := regexp.MustCompile(`(?s)<h[12] class="item-title[^"]*">.*?<form class="star-form".*?</h[12]>\s*<div class="item-actions">\s*<a class="ract" href="vscode://file[^"]*"[^>]*>.*?Edit in editor</a>\s*<form method="post" action="/console/(memories|notes)/[0-9A-Z]+/(archive|delete)">`)
 	for _, p := range []string{"/console/memories/" + m.ID, "/console/notes/" + n.ID} {
-		require.Regexp(t, order, lrReaderSheet(t, lrGet(t, mux, p+"?reader=1").Body.String()), p)
-		require.Regexp(t, pageOrder, lrReaderSheet(t, lrGet(t, mux, p).Body.String()), p)
+		require.Regexp(t, order, lrGet(t, mux, p+"?peek=1").Body.String(), p)
+		require.Regexp(t, order, lrReaderSheet(t, lrGet(t, mux, p).Body.String()), p)
 	}
 }
 

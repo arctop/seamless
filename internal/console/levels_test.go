@@ -104,7 +104,15 @@ func TestScreenRegistry_WellFormed(t *testing.T) {
 			require.Empty(t, sc.BadgeKind, "%s has a badge kind and no badge", sc.ID)
 		}
 		if sc.NavRow {
-			require.NotEmpty(t, sc.Key, "nav entry %s needs a g-chord", sc.ID)
+			for _, v := range sc.Also {
+				require.False(t, keys[v.Key], "g-chord %q is bound twice", v.Key)
+				keys[v.Key] = true
+			}
+			if sc.Key == "" {
+				// The Library's list keeps the two letters of what it took in.
+				require.Equal(t, libraryScreenID, sc.ID, "nav entry %s needs a g-chord", sc.ID)
+				continue
+			}
 			require.False(t, keys[sc.Key], "g-chord %q is bound twice", sc.Key)
 			keys[sc.Key] = true
 		} else {
@@ -130,13 +138,21 @@ func TestScreenChords_AreUniqueAcrossEveryScreen(t *testing.T) {
 		every = append(every, screen{ID: sec.ID, Key: sec.Key})
 	}
 	for _, sc := range every {
-		if sc.Key == "" {
-			continue
+		chords := []string{sc.Key}
+		for _, v := range sc.Also {
+			chords = append(chords, v.Key)
 		}
-		prev, dup := owner[sc.Key]
-		require.False(t, dup, "g-chord %q is bound to both %s and %s", sc.Key, prev, sc.ID)
-		owner[sc.Key] = sc.ID
+		for _, key := range chords {
+			if key == "" {
+				continue
+			}
+			prev, dup := owner[key]
+			require.False(t, dup, "g-chord %q is bound to both %s and %s", key, prev, sc.ID)
+			owner[key] = sc.ID
+		}
 	}
+	require.Equal(t, libraryScreenID, owner["m"], "g m opens the memories")
+	require.Equal(t, libraryScreenID, owner["e"], "g e opens the notes")
 	require.Equal(t, "diary", owner["d"])
 	require.Equal(t, "devices", owner["c"])
 	require.Equal(t, "families", owner["z"])
@@ -164,7 +180,7 @@ func TestScreenRegistry_VisibleSetsNest(t *testing.T) {
 		basic = append(basic, sc.ID)
 	}
 	require.Equal(t, []string{"home", "projects", "plans", "tasks", "diary", "sessions", "board", "mishaps",
-		"memories", "notes", "sky", "gardener", "held", "search", "settings"}, basic,
+		"library", "sky", "gardener", "held", "search", "settings"}, basic,
 		"held is a basic screen while write screening is on: whoever turns it on must reach what it holds; "+
 			"the Diary is a basic screen while its feature is on, and so is the Board, whose inbox asks for the owner")
 	require.Len(t, visibleScreens(featuresAll(true), levelAdvanced), len(screenRegistry()))
@@ -230,8 +246,10 @@ func TestScreenForPath(t *testing.T) {
 		"/console/inbox":           "home",
 		"/console/inbox/gates:01A": "home",
 		"/console/sky":             "sky",
-		"/console/memories":        "memories",
-		"/console/memories/01A":    "memories",
+		"/console/library":         "library",
+		"/console/memories":        "library",
+		"/console/memories/01A":    "library",
+		"/console/notes/01A":       "library",
 		"/console/labs/a/b":        "labs",
 		"/console/settings":        "settings",
 		"/console/interactionsX":   "",
@@ -621,7 +639,7 @@ func TestExperienceSection_CardsAreGenerated(t *testing.T) {
 	require.Contains(t, basic, `<span class="badge ok">In use</span>`)
 	require.NotContains(t, basic, `type="submit"`, "the level in use offers no button")
 	require.Contains(t, standard, `<button class="btn small" type="submit">Use Standard</button>`)
-	for _, item := range []string{"Home", "Mishaps", "Projects", "Plans", "Tasks", "Sessions", "Memories", "Notes",
+	for _, item := range []string{"Home", "Mishaps", "Projects", "Plans", "Tasks", "Sessions", "Memories and notes",
 		"Knowledge sky", "Gardener", "Settings", "Search"} {
 		require.Contains(t, basic, ">"+item+"</li>")
 	}
@@ -793,12 +811,12 @@ func TestErrorPage_DestinationsFollowTheLevel(t *testing.T) {
 		return out
 	}
 	// Projects is a Basic screen, so Basic offers it too.
-	require.Equal(t, []string{"/console/", "/console/memories", "/console/sessions", "/console/projects"}, links())
+	require.Equal(t, []string{"/console/", "/console/library", "/console/sessions", "/console/projects"}, links())
 	require.Contains(t, getPeek(t, mux, "/console/no-such-screen").Body.String(),
 		`placeholder="Search memories, notes, tasks, plans, projects, and sessions&hellip;"`)
 
 	setLevel(t, db, "standard")
-	require.Equal(t, []string{"/console/", "/console/memories", "/console/sessions", "/console/projects"}, links())
+	require.Equal(t, []string{"/console/", "/console/library", "/console/sessions", "/console/projects"}, links())
 
 	// A destination the screens on offer lack is skipped for the next one.
 	var ids []string
@@ -806,5 +824,5 @@ func TestErrorPage_DestinationsFollowTheLevel(t *testing.T) {
 		func(sc screen) bool { return sc.ID == "projects" })) {
 		ids = append(ids, sc.ID)
 	}
-	require.Equal(t, []string{"home", "memories", "sessions", "notes"}, ids)
+	require.Equal(t, []string{"home", "library", "sessions"}, ids)
 }

@@ -91,9 +91,9 @@ func TestCameFrom_ProjectPageFilter(t *testing.T) {
 	require.Contains(t, finChip, `<span class="pill">1</span>`, "the orphaned stamp counts nowhere")
 	memories := tabPanel(t, tabPage("tab=memories"), "memories")
 	require.Contains(t, memories, "plain-legal", "unfiltered, every memory")
-	require.Contains(t, between(t, memories, "contract-terms", "<tr", "</tr>"), finLine, "a row shows its stamp")
-	require.NotContains(t, between(t, memories, "plain-legal", "<tr", "</tr>"), "data-may-contain")
-	require.Contains(t, between(t, tabPanel(t, tabPage("tab=notes"), "notes"), "vendor review", "<tr", "</tr>"), finLine)
+	require.Contains(t, between(t, memories, "contract-terms", `<a class="ml-row`, "</a>"), finLine, "a row shows its stamp")
+	require.NotContains(t, between(t, memories, "plain-legal", `<a class="ml-row`, "</a>"), "data-may-contain")
+	require.Contains(t, between(t, tabPanel(t, tabPage("tab=notes"), "notes"), "vendor review", `<a class="ml-row`, "</a>"), finLine)
 	require.Contains(t, tasksPanel, "Off-plan tasks", "unfiltered, the plans and the off-plan tasks")
 
 	// Filtered: each tab lists the items that may contain content from

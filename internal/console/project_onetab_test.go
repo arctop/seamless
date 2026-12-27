@@ -132,12 +132,12 @@ func TestPvWorkspace_TasksTabDrawsNoOtherTabsRows(t *testing.T) {
 	page := getHTMLBody(t, mux, "/console/projects/demo")
 	require.Contains(t, page, "pv step", "the work is on the page")
 	for name, marker := range map[string]string{
-		"memory row":      `href="/console/memories/` + memID + `"`,
-		"note row":        `href="/console/notes/` + noteID + `"`,
+		"memory row":      `href="/console/memories/` + memID,
+		"note row":        `href="/console/notes/` + noteID,
 		"session row":     `href="/console/sessions/` + sessID + `"`,
 		"interaction row": `data-id="` + callID + `"`,
 		"interactions":    `class="ix-row`,
-		"memory table":    `class="mem-name"`,
+		"library list":    `data-ml-list`,
 		"session list":    `<div class="sess">`,
 		"overview panel":  `class="metricbar"`,
 	} {
@@ -149,8 +149,8 @@ func TestPvWorkspace_TasksTabDrawsNoOtherTabsRows(t *testing.T) {
 	require.Equal(t, "1", pvPill(t, page, "Plans &amp; tasks"))
 
 	// Each of those rows is on its own tab.
-	require.Contains(t, getHTMLBody(t, mux, "/console/projects/demo?tab=memories"), `href="/console/memories/`+memID+`"`)
-	require.Contains(t, getHTMLBody(t, mux, "/console/projects/demo?tab=notes"), `href="/console/notes/`+noteID+`"`)
+	require.Contains(t, getHTMLBody(t, mux, "/console/projects/demo?tab=memories"), `href="/console/memories/`+memID+`?project=demo"`)
+	require.Contains(t, getHTMLBody(t, mux, "/console/projects/demo?tab=notes"), `href="/console/notes/`+noteID+`?project=demo"`)
 	require.Contains(t, getHTMLBody(t, mux, "/console/projects/demo?tab=sessions"), `href="/console/sessions/`+sessID+`"`)
 	require.Contains(t, getHTMLBody(t, mux, "/console/projects/demo?tab=interactions"), `data-id="`+callID+`"`)
 }

@@ -430,36 +430,6 @@ type planStepCtx struct {
 // all and links to the Sessions screen filtered to the project.
 const projectSessionsShown = 60
 
-// projMemoryVM is one row on the Memories tab, carrying a rendered lineage cell
-// (provenance session, or a supersession pointer).
-type projMemoryVM struct {
-	ID         string
-	Name       string
-	Kind       string
-	Desc       string
-	Account    string // restricted account that wrote the content ("" = owner)
-	Lineage    template.HTML
-	Injects    int
-	Reads      int
-	Updated    time.Time
-	Superseded bool
-	// MayContain is the memory's provenance stamps (camefrom.go): set on a
-	// project whose items carry any, nil otherwise.
-	MayContain []core.Stamp
-}
-
-// projNoteVM is one row on the Notes tab.
-type projNoteVM struct {
-	ID      string
-	Title   string
-	Desc    string
-	Account string // restricted account that wrote the content ("" = owner)
-	Tags    []string
-	Updated time.Time
-	// MayContain is the note's provenance stamps, as projMemoryVM's.
-	MayContain []core.Stamp
-}
-
 // fillOverviewTab loads the Overview panel: the metric bar's two judged rates,
 // memories-by-kind (project's active memories), this project's injection
 // trend (its own memories, matching the board reach), the Isolation card (its
@@ -1422,83 +1392,35 @@ func (s *Service) fillSessionsTab(ctx context.Context, data *projectWorkspaceDat
 	return nil
 }
 
-// fillMemoriesTab loads the Memories panel: the project's strict memories
-// (active + superseded, with lineage) and, as a separate labeled group, the
-// global/parent memories it inherits -- so the tab count reconciles with the
-// board's strict per-slug count instead of silently disagreeing.
-func (s *Service) fillMemoriesTab(ctx context.Context, data *projectWorkspaceData, slug string) error {
-	strict, err := store.ProjectMemoriesIncludingInvalid(ctx, s.db(ctx), slug)
+// fillLibraryTab loads the Memories or the Notes panel: the Library's list
+// with its scope fixed to the project (libraryTab), its links on this page.
+// The came-from filter narrows it to the items that may hold content from
+// one project, and its links keep that.
+func (s *Service) fillLibraryTab(r *http.Request, data *projectWorkspaceData, kind string) error {
+	fx := libFixed{Project: data.Slug, Path: "/console/projects/" + data.Slug, Tab: kind,
+		Inherits: kind == libTypeMemories && !data.CameFromOn()}
+	if data.CameFromOn() {
+		ids, err := store.CameFromItems(r.Context(), s.db(r.Context()), data.Slug, data.CameFrom.Active)
+		if err != nil {
+			return err
+		}
+		fx.Keep, fx.Only = url.Values{"from": {data.CameFrom.Active}}, map[string]bool{}
+		for _, id := range ids[cameFromTabs[kind]] {
+			fx.Only[id] = true
+		}
+	}
+	v, err := s.libraryTab(r, kind, fx)
 	if err != nil {
 		return err
 	}
-	resolve := s.sourceSessionResolver(ctx)
-	for _, m := range strict {
-		data.Memories = append(data.Memories, s.projMemory(ctx, m, resolve))
+	if data.CameFromOn() {
+		v.From = data.CameFrom.Active
 	}
-	active, err := store.ActiveMemories(ctx, s.db(ctx), slug)
-	if err != nil {
-		return err
+	if kind == libTypeMemories {
+		data.Memories = v
+	} else {
+		data.Notes = v
 	}
-	for _, m := range active {
-		if m.Project == slug {
-			continue // strict rows already shown above
-		}
-		data.Inherited = append(data.Inherited, s.projMemory(ctx, m, resolve))
-	}
-	return nil
-}
-
-// projMemory projects a memory into a Memories-tab row, building its lineage
-// cell (resolve names its source session) and joining its retrieval stats.
-func (s *Service) projMemory(ctx context.Context, m core.Memory, resolve func(string) core.Session) projMemoryVM {
-	vm := projMemoryVM{
-		ID: m.ID, Name: m.Name, Kind: string(m.Kind), Desc: m.Description,
-		Account: m.Account, Updated: m.Updated, Superseded: !m.Active(),
-		Lineage: s.memLineage(ctx, m, resolve),
-	}
-	if stat, ok, err := store.GetRetrievalStat(ctx, s.db(ctx), m.ID); err == nil && ok {
-		vm.Injects, vm.Reads = stat.InjectCount, stat.ReadCount
-	}
-	return vm
-}
-
-// memLineage renders a memory's provenance cell: a supersession pointer when the
-// memory was replaced, else its source session by name (sourceSessionLabel),
-// else nothing.
-func (s *Service) memLineage(ctx context.Context, m core.Memory, resolve func(string) core.Session) template.HTML {
-	if m.SupersededBy != "" {
-		name := m.SupersededBy
-		if by, ok, err := store.MemoryByID(ctx, s.db(ctx), m.SupersededBy); err == nil && ok {
-			name = by.Name
-		}
-		return template.HTML(`<span class="lineage" style="color:var(--pop-strong)">` +
-			string(icon("arrow-right")) + `superseded by ` + template.HTMLEscapeString(name) + `</span>`)
-	}
-	if m.SourceSession != "" {
-		return template.HTML(`<span class="lineage">` + string(icon("git-commit-horizontal")) +
-			`from ` + template.HTMLEscapeString(sourceSessionLabel(resolve, m.SourceSession)) + `</span>`)
-	}
-	return template.HTML(`<span class="lineage faint">none</span>`)
-}
-
-// fillNotesTab loads the Notes panel: the project's notes (a Go-side filter of
-// the note index, newest first).
-func (s *Service) fillNotesTab(ctx context.Context, data *projectWorkspaceData, slug string) error {
-	notes, err := store.ListNotes(ctx, s.db(ctx))
-	if err != nil {
-		return err
-	}
-	for _, n := range notes {
-		if n.Project != slug {
-			continue
-		}
-		data.Notes = append(data.Notes, projNoteVM{
-			ID: n.ID, Title: n.Title, Desc: n.Description, Account: n.Account, Tags: n.Tags, Updated: n.Updated,
-		})
-	}
-	sort.SliceStable(data.Notes, func(i, j int) bool {
-		return data.Notes[i].Updated.After(data.Notes[j].Updated)
-	})
 	return nil
 }
 

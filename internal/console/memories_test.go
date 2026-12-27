@@ -76,7 +76,7 @@ func TestMemoriesPage_GroupsAndArchive(t *testing.T) {
 	require.Equal(t, "seamless", data.Groups[1].Project)
 
 	// HTML renders the memory name.
-	reqH := httptest.NewRequest(http.MethodGet, "/console/memories", nil)
+	reqH := httptest.NewRequest(http.MethodGet, "/console/library?type=memories", nil)
 	reqH.Header.Set("Authorization", "Bearer "+testKey)
 	rrH := do(mux, reqH)
 	require.Equal(t, http.StatusOK, rrH.Code)
@@ -189,14 +189,11 @@ func TestMemoryReader_RanksFactsAndRefusesToEchoTheDescription(t *testing.T) {
 
 	// A memory whose body says something the description does not.
 	full := writeMemory(t, mgr, core.KindGotcha, "seamless", "has-body", "a real description")
-	page := getPeek(t, mux, "/console/memories/"+full.ID+"?reader=1")
+	page := getPeek(t, mux, "/console/memories/"+full.ID+"?peek=1")
 	require.Equal(t, http.StatusOK, page.Code)
 	body := page.Body.String()
-	require.Contains(t, body, `class="mv2-facts"`)
 	require.Contains(t, body, "<span>asked-for score</span>")
 	require.Contains(t, body, "never<span>reached</span>", "a memory that never surfaced says so")
-	require.Contains(t, body, `class="mv2-facts-rest"`)
-	require.NotContains(t, body, `class="reader-facts"`, "the memory reader no longer uses the flat fact row")
 	require.Contains(t, body, "body of has-body")
 	require.NotContains(t, body, "mv2-nobody")
 	// Never surfaced and brand new: the chip states the fact without a verdict.
@@ -214,7 +211,7 @@ func TestMemoryReader_RanksFactsAndRefusesToEchoTheDescription(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	page = getPeek(t, mux, "/console/memories/"+echo.ID+"?reader=1")
+	page = getPeek(t, mux, "/console/memories/"+echo.ID+"?peek=1")
 	require.Equal(t, http.StatusOK, page.Code)
 	body = page.Body.String()
 	require.Contains(t, body, `class="mv2-nobody"`)
@@ -223,7 +220,7 @@ func TestMemoryReader_RanksFactsAndRefusesToEchoTheDescription(t *testing.T) {
 	// Inside the reader sheet the sentence appears once -- as the description,
 	// not again below it wearing a body's clothes. (The rail row shows it too;
 	// that is a different pane answering a different question.)
-	sheet := body[strings.Index(body, `<article class="reader-sheet"`):]
+	sheet := body[strings.Index(body, `<article class="peek-entity item-panel"`):]
 	require.Equal(t, 1, strings.Count(sheet, "Backfill the dedupe store from the outbox after an outage"))
 
 	// The memory's own page says it the same way: the lead once, then why
