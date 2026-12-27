@@ -216,7 +216,7 @@ func contextParams(values url.Values) (scope, project string, err error) {
 // one canonical URL. The query string is carried intact so a focused legacy
 // link remains focused after the redirect.
 func (s *Service) relationsRedirect(w http.ResponseWriter, r *http.Request) {
-	http.Redirect(w, r, withQuery(contextPath, r.URL.RawQuery), http.StatusPermanentRedirect)
+	http.Redirect(w, r, joinQuery(contextPath, r.URL.RawQuery), http.StatusPermanentRedirect)
 }
 
 func contextProjectHref(slug string) string {

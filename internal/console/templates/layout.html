@@ -310,7 +310,7 @@
      that only draws it; a link the event stream sends for its badge
      (sse.go) is no page's and never carries it, and navigation.js takes the
      state from a patch's nav alone (syncNav). */}}
-{{define "nav-link"}}<a href="{{.Href}}"{{with .Key}} data-key="{{.}}"{{end}} data-tip="{{.Label}}" class="{{.LinkClass}}"{{if .Current}} aria-current="page"{{end}}>{{icon .Icon}}<span class="nav-label">{{.Label}}</span>{{if .Shown}}<span class="count" data-badge="{{.BadgeKind}}"{{with .BadgeTitle}} title="{{.}}"{{end}}{{if not .Count}} data-zero{{end}}>{{.Count}}</span>{{end}}</a>{{end}}
+{{define "nav-link"}}<a href="{{.Href}}"{{with .Key}} data-key="{{.}}"{{end}} data-tip="{{.Label}}" class="{{.LinkClass}}"{{if .Current}} aria-current="page"{{end}}>{{icon .Icon}}<span class="nav-label">{{.Label}}</span>{{if .Shown}}<span class="count" data-badge="{{.BadgeKind}}"{{with .BadgeTitle}} title="{{.}}"{{end}}{{if not .Count}} data-zero{{end}}>{{.Count}}</span>{{end}}</a>{{with .Also}}<span hidden>{{range .}}<a href="{{.Href}}" data-key="{{.Key}}" data-tip="{{.Label}}" tabindex="-1">{{icon $.Icon}}</a>{{end}}</span>{{end}}{{end}}
 
 {{/* The patch layout answers the console's own fetches of a page it is
      showing (render.go, patchRequest): the live refresh above and the in-place

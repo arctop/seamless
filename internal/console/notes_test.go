@@ -31,7 +31,7 @@ func libNote(t *testing.T, mgr *files.Manager, project, slug, title string, at t
 
 // A plan:<slug> tag is a link to the plan with the plan's status: a captured
 // plan's own, else its phase from its steps. The tags software stamps fold
-// behind "+N"; the peek links the plan and folds them too.
+// behind "+N", in the panel as on the page.
 func TestLibNotePlanChipLinksToPlanWithStatus(t *testing.T) {
 	db, mgr, mux := newConsoleWithFiles(t)
 	ctx := context.Background()
@@ -39,7 +39,7 @@ func TestLibNotePlanChipLinksToPlanWithStatus(t *testing.T) {
 	capture := libNote(t, mgr, "example-api", "cc-plan-api-rate-limiting", "API rate limiting", now,
 		[]string{"cc-plan", "plan:api-rate-limiting", "plan-status:presented", "created-by:agent", "billing"})
 
-	reader := getPeek(t, mux, "/console/notes/"+capture.ID+"?reader=1").Body.String()
+	reader := getPeek(t, mux, "/console/notes/"+capture.ID+"?peek=1").Body.String()
 	require.Contains(t, reader, `<a class="lib-plan-chip" href="/console/plans/api-rate-limiting?project=example-api"`, "the note's own project's plan")
 	require.Contains(t, reader, `<span class="mono">plan:api-rate-limiting</span> <span class="badge warn">presented</span>`)
 	require.Contains(t, reader, `<span class="badge">billing</span>`, "a tag written for people stays in view")
@@ -60,7 +60,7 @@ func TestLibNotePlanChipLinksToPlanWithStatus(t *testing.T) {
 		task.ProjectSlug, task.PlanSlug, task.CreatedAt, task.UpdatedAt = "example-api", "search-v2", now, now
 		require.NoError(t, store.CreateTask(ctx, db, task))
 	}
-	composed := getPeek(t, mux, "/console/notes/"+narrative.ID+"?reader=1").Body.String()
+	composed := getPeek(t, mux, "/console/notes/"+narrative.ID+"?peek=1").Body.String()
 	require.Contains(t, composed, `href="/console/plans/search-v2?project=example-api" title="Plan: search v2: 1 of 2 steps done">`)
 	require.Contains(t, composed, `<span class="badge accent">in progress</span>`, "a composed plan reads its phase")
 	require.Equal(t, http.StatusOK, getPeek(t, mux, "/console/plans/search-v2").Code)
@@ -68,11 +68,6 @@ func TestLibNotePlanChipLinksToPlanWithStatus(t *testing.T) {
 	page := libMain(t, getHTMLBody(t, mux, "/console/notes/"+capture.ID))
 	require.Contains(t, page, `<span class="badge warn">presented</span>`, "the note's own page shows the plan's status too")
 
-	peek := getPeek(t, mux, "/console/notes/"+capture.ID+"?peek=1").Body.String()
-	require.Contains(t, peek, `<dt>Plan</dt>`)
-	require.Contains(t, peek, `<a class="lib-plan-chip" href="/console/plans/api-rate-limiting?project=example-api">`)
-	require.Contains(t, peek, `>+3</summary>`)
-	require.NotContains(t, peek, `>plan:api-rate-limiting</span> `, "a peek does not look the status up")
 }
 
 // The machine tags are exactly the ones software stamps.
@@ -113,13 +108,13 @@ func TestLibNotesFilters(t *testing.T) {
 
 	const qs = "?fav=1&project=pay"
 	esc := strings.ReplaceAll(qs, "&", "&amp;")
-	main := libMain(t, getHTMLBody(t, mux, "/console/notes"+qs))
+	main := libMain(t, getHTMLBody(t, mux, libListURL(libTypeNotes, qs)))
 	require.Contains(t, main, "<strong>1</strong>of 3 notes")
 	require.Contains(t, main, `aria-label="Project: pay"`)
 	require.Contains(t, main, `id="ml-`+b.ID+`" href="/console/notes/`+b.ID+esc+`" data-peek>`, "a row keeps the state")
 	require.NotContains(t, main, "data-auto-url", "the list opens no note")
 	require.NotContains(t, main, "data-lib-next")
-	require.Contains(t, main, `href="/console/notes?fav=1&amp;project=global">Global inbox<span class="n">1</span>`)
+	require.Contains(t, main, `href="/console/library?fav=1&amp;project=global&amp;type=notes">Global inbox<span class="n">1</span>`)
 
 	rr := postFavorite(mux, "note", b.ID, url.Values{"favorite": {"0"}, "next": {"/console/notes/" + b.ID + qs}})
 	require.Equal(t, http.StatusSeeOther, rr.Code)
@@ -131,7 +126,7 @@ func TestLibNotesFilters(t *testing.T) {
 		"group=tree":  `invalid group "tree"`,
 		"sort=reach":  `invalid sort "reach": valid values are recent, name, favorites`,
 	} {
-		for _, path := range []string{"/console/notes?", "/console/notes/" + b.ID + "?"} {
+		for _, path := range []string{"/console/library?type=notes&", "/console/notes/" + b.ID + "?"} {
 			rr := getPeek(t, mux, path+query)
 			require.Equal(t, http.StatusBadRequest, rr.Code, path+query)
 			require.Contains(t, html.UnescapeString(rr.Body.String()), want, path+query)

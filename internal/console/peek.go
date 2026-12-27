@@ -15,11 +15,12 @@ import (
 	"github.com/arctop/seamless/internal/store"
 )
 
-// The detail handlers here serve a single entity four ways: JSON for the CLI,
-// an HTML fragment for the reading panel (?peek=1), a reader fragment
-// for the library screens' in-place swap (?reader=1), and -- by default -- for
+// The detail handlers here serve a single entity three ways: JSON for the CLI,
+// an HTML fragment for the reading panel (?peek=1), and -- by default -- for
 // a memory, a note and a task, the item's own page (itempage.go: the item
-// alone in one reading frame, a shareable, no-JS URL). Entity references
+// alone in one reading frame, a shareable, no-JS URL). A memory's and a note's
+// fragment is the page's own item-sheet; a task has a reader fragment too
+// (?reader=1). Entity references
 // across the console link to these routes; a plain click on one reads its
 // ?peek=1 fragment in the reading panel (static/panel.js) without a page
 // navigation, or, on the Diary and Interactions, in their detail pane. Each
@@ -81,9 +82,9 @@ type memoryDetail struct {
 	Supersedes   []memoryRef  `json:"supersedes,omitempty"` // reverse: memories this replaced
 	FilePath     string       `json:"filePath"`
 	AbsPath      string       `json:"absPath"`
-	// Level is the console level, for the reader's one gate (the utility
-	// score): the reader also renders standalone as a ?reader=1 fragment, with
-	// no page around it to ask. Presentation only -- never in the JSON.
+	// Level is the console level, for the item's one gate (the utility
+	// score): the panel's fragment has no page around it to ask.
+	// Presentation only -- never in the JSON.
 	Level      level        `json:"-"`
 	EditURL    template.URL `json:"-"`
 	CanArchive bool         `json:"-"`
@@ -209,7 +210,7 @@ func (s *Service) memoryDetail(w http.ResponseWriter, r *http.Request) {
 	// as the Memories list's were (the JSON and the fragments read them as
 	// they are, as they always did).
 	q := r.URL.Query()
-	if !wantsJSON(r) && q.Get("peek") != "1" && q.Get("reader") != "1" {
+	if !wantsJSON(r) && q.Get("peek") != "1" {
 		s.freshRetrievalStats(ctx)
 	}
 	d, err := s.memoryDetailData(ctx, m)
@@ -221,13 +222,27 @@ func (s *Service) memoryDetail(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, d)
 		return
 	}
-	if q.Get("peek") == "1" {
-		s.renderFragment(w, r, "memory", d)
+	compare, err := comparedWith(q, d)
+	if err != nil {
+		s.badRequest(w, r, err.Error())
 		return
 	}
-	// The reader fragment (?reader=1) and the memory's own page read the
-	// library's state from the URL (memories.go).
-	s.memoryLibraryPage(w, r, d)
+	if q.Get("peek") == "1" {
+		page, err := s.memoryItemOf(ctx, d, "", compare, true)
+		if err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		s.renderFragment(w, r, "memory", page)
+		return
+	}
+	// The memory's own page reads the list's state from the URL
+	// (itempage.go), never the list.
+	lq, v, ok := s.parseMemoryRequest(w, r)
+	if !ok {
+		return
+	}
+	s.memoryItemPage(w, r, d, lq, v, compare)
 }
 
 // noteDetail is the payload for a single note's peek/detail.
@@ -312,12 +327,16 @@ func (s *Service) noteDetail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.URL.Query().Get("peek") == "1" {
-		s.renderFragment(w, r, "note", d)
+		s.renderFragment(w, r, "note", s.noteItemOf(ctx, d, "", true))
 		return
 	}
-	// The reader fragment (?reader=1) and the note's own page read the
-	// library's state from the URL (library.go).
-	s.noteLibraryPage(w, r, d)
+	// The note's own page reads the list's state from the URL
+	// (itempage_note.go), never the list.
+	lq, v, ok := s.parseNoteRequest(w, r)
+	if !ok {
+		return
+	}
+	s.noteItemPage(w, r, d, lq, v)
 }
 
 // taskRef is a compact pointer to a related task (a dependency or a dependent).

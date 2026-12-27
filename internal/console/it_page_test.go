@@ -22,6 +22,7 @@ import (
 	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/events"
 	"github.com/arctop/seamless/internal/files"
+	"github.com/arctop/seamless/internal/lifecycle"
 	"github.com/arctop/seamless/internal/store"
 	"github.com/arctop/seamless/internal/store/storetest"
 )
@@ -145,7 +146,7 @@ func TestItMemoryPageHasNoRail(t *testing.T) {
 	require.LessOrEqual(t, named, itemMoreLimit+2, "five more of its kind, and its two neighbours")
 	require.Contains(t, frame, "body of pay-gotcha-3")
 	require.Contains(t, frame, `<h2 class="item-card-hd">More gotchas in example-pay</h2>`)
-	require.Contains(t, frame, `<a class="item-all" href="/console/memories?kind=gotcha&amp;project=example-pay">All 8 gotchas in example-pay`)
+	require.Contains(t, frame, `<a class="item-all" href="/console/library?kind=gotcha&amp;project=example-pay&amp;type=memories">All 8 gotchas in example-pay`)
 	require.Contains(t, frame, `<span class="path" title="`)
 	require.Contains(t, frame, `data-copy="`+pay[3].FilePath+`"`, "the file path copies")
 }
@@ -170,12 +171,12 @@ func TestItPlaceAndCrumbsFollowTheListQuery(t *testing.T) {
 	require.Empty(t, prev)
 	require.Equal(t, "/console/memories/"+mike.ID, next)
 	back := itBackRe.FindStringSubmatch(frame)
-	require.Equal(t, "/console/memories?project=example-pay", html.UnescapeString(back[1]))
+	require.Equal(t, "/console/library?project=example-pay&type=memories", html.UnescapeString(back[1]))
 	require.Equal(t, "example-pay’s memories", back[2])
 	require.Equal(t, [][2]string{
-		{"example-pay", "/console/memories?project=example-pay"},
-		{"Memories", "/console/memories?project=example-pay"},
-		{"gotchas", "/console/memories?kind=gotcha&project=example-pay"},
+		{"example-pay", "/console/library?project=example-pay&type=memories"},
+		{"Memories", "/console/library?project=example-pay&type=memories"},
+		{"gotchas", "/console/library?kind=gotcha&project=example-pay&type=memories"},
 	}, itCrumbs(t, frame))
 
 	// The list sorted by name: zulu is last, and every link keeps the list.
@@ -186,12 +187,12 @@ func TestItPlaceAndCrumbsFollowTheListQuery(t *testing.T) {
 	require.Equal(t, "/console/memories/"+mike.ID+qs, prev)
 	require.Empty(t, next)
 	back = itBackRe.FindStringSubmatch(frame)
-	require.Equal(t, "/console/memories"+qs, html.UnescapeString(back[1]))
+	require.Equal(t, libListURL(libTypeMemories, qs), html.UnescapeString(back[1]))
 	require.Equal(t, "example-pay’s gotchas", back[2])
 	require.Equal(t, [][2]string{
-		{"example-pay", "/console/memories?group=project&project=example-pay&sort=name"},
-		{"Memories", "/console/memories?group=project&project=example-pay&sort=name"},
-		{"gotchas", "/console/memories?group=project&kind=gotcha&project=example-pay&sort=name"},
+		{"example-pay", "/console/library?group=project&project=example-pay&sort=name&type=memories"},
+		{"Memories", "/console/library?group=project&project=example-pay&sort=name&type=memories"},
+		{"gotchas", "/console/library?group=project&kind=gotcha&project=example-pay&sort=name&type=memories"},
 	}, itCrumbs(t, frame), "the crumbs keep the list's sort and grouping")
 	alphaFrame := itFrame(t, getHTMLBody(t, mux, "/console/memories/"+alpha.ID+qs))
 	pos, prev, next = itPlace(t, alphaFrame)
@@ -217,7 +218,7 @@ func TestItPlaceAndCrumbsFollowTheListQuery(t *testing.T) {
 	pos, _, next = itPlace(t, frame)
 	require.Equal(t, "1 of 3 gotchas in example-pay", pos)
 	require.Equal(t, "/console/memories/"+mike.ID, next)
-	require.Equal(t, "/console/memories?project=example-pay", html.UnescapeString(itBackRe.FindStringSubmatch(frame)[1]))
+	require.Equal(t, "/console/library?project=example-pay&type=memories", html.UnescapeString(itBackRe.FindStringSubmatch(frame)[1]))
 
 	// A project this console knows is a crumb to its page; the global scope
 	// is the collection's own word for it.
@@ -226,9 +227,9 @@ func TestItPlaceAndCrumbsFollowTheListQuery(t *testing.T) {
 	shared := libMemory(t, mgr, core.KindReference, "", "shared-guide", base)
 	require.Equal(t, [2]string{"example-pay", "/console/projects/example-pay"}, itCrumbs(t, itFrame(t, getHTMLBody(t, mux, "/console/memories/"+zulu.ID)))[0])
 	require.Equal(t, [][2]string{
-		{"Shared globally", "/console/memories?project=global"},
-		{"Memories", "/console/memories?project=global"},
-		{"references", "/console/memories?kind=reference&project=global"},
+		{"Shared globally", "/console/library?project=global&type=memories"},
+		{"Memories", "/console/library?project=global&type=memories"},
+		{"references", "/console/library?kind=reference&project=global&type=memories"},
 	}, itCrumbs(t, itFrame(t, getHTMLBody(t, mux, "/console/memories/"+shared.ID))))
 
 	// A bad list is still a 400, as it is on the list.
@@ -324,12 +325,12 @@ func TestItNoteHeadingsUnderOnThisPage(t *testing.T) {
 	require.NotRegexp(t, `<h[1-6][^>]*\son[a-z]+=`, frame)
 	require.Contains(t, frame, "<h1>Postmortem</h1>", "the body's h1 is no section")
 
-	reader := getPeek(t, mux, "/console/notes/"+n.ID+"?reader=1").Body.String()
+	reader := getPeek(t, mux, "/console/notes/"+n.ID+"?peek=1").Body.String()
 	require.Contains(t, reader, "<h2>Summary</h2>")
 	require.NotContains(t, reader, `id="doc-`)
 
-	// One heading or none makes no list.
-	short := itNote(t, mgr, "example-ops", "short", "Short", "## Only\n\nx\n", time.Now().UTC())
+	// Two headings or fewer make no list.
+	short := itNote(t, mgr, "example-ops", "short", "Short", "## One\n\nx\n\n## Two\n\ny\n", time.Now().UTC())
 	require.NotContains(t, getHTMLBody(t, mux, "/console/notes/"+short.ID), "On this page")
 }
 
@@ -359,15 +360,14 @@ func itJSON(t *testing.T, raw []byte) map[string]any {
 	return out
 }
 
-// JSON, ?peek=1 and ?reader=1 keep their answers: the same model through the
-// same template as before the item page, and none of the frame in them.
-func TestItJSONPeekReaderKeepTheirAnswers(t *testing.T) {
+// JSON keeps its answer for every kind, and a task's ?peek=1 and ?reader=1
+// keep theirs: the same model through the same template.
+func TestItJSONAndTheTaskFragmentsKeepTheirAnswers(t *testing.T) {
 	db, mgr, svc, mux := itFixture(t, "advanced")
 	ctx := context.Background()
 	m := writeMemory(t, mgr, core.KindGotcha, "example-ops", "pager-loop", "the pager loops")
 	n := itNote(t, mgr, "example-ops", "ops-notes", "Ops notes", "## One\n\nx\n\n## Two\n\ny\n", time.Now().UTC())
 	task := itTask(t, db, "example-ops", "", "page the oncall", core.TaskOpen, time.Now().UTC())
-	const lqs = "&kind=gotcha&sort=name"
 
 	md, ok, err := svc.memoryDetailByID(ctx, m.ID)
 	require.NoError(t, err)
@@ -378,49 +378,103 @@ func TestItJSONPeekReaderKeepTheirAnswers(t *testing.T) {
 	td, ok, err := svc.taskDetailByID(ctx, task.ID)
 	require.NoError(t, err)
 	require.True(t, ok)
-	lq := libQuery{Sort: "name", Kind: "gotcha"}
-	tq := taskQuery{Sort: taskSortNewest, Page: 1}
-	tdNext := td
-	tdNext.Next = tq.listNext(task.ID)
+	for path, model := range map[string]any{
+		"/console/memories/" + m.ID: md, "/console/notes/" + n.ID: nd, "/console/tasks/" + task.ID: td,
+	} {
+		raw, err := json.Marshal(model)
+		require.NoError(t, err)
+		var got map[string]any
+		getJSON(t, mux, path+"?format=json", &got)
+		require.Equal(t, itJSON(t, raw), got, "%s: the JSON is the detail model", path)
+	}
+
+	next := td
+	next.Next = taskQuery{Sort: taskSortNewest, Page: 1}.listNext(task.ID)
+	path := "/console/tasks/" + task.ID
+	peek := getPeek(t, mux, path+"?peek=1").Body.String()
+	require.Equal(t, itRender(t, func(w http.ResponseWriter, r *http.Request) { svc.renderFragment(w, r, "task", td) }), peek)
+	reader := getPeek(t, mux, path+"?reader=1&sort=newest").Body.String()
+	require.Equal(t, itRender(t, func(w http.ResponseWriter, r *http.Request) { svc.renderReader(w, r, "tasks", "task-reader", next) }), reader)
+	for _, frag := range []string{peek, reader} {
+		require.NotContains(t, frag, "item-page")
+		require.NotContains(t, frag, "<html")
+	}
+}
+
+// itPart is the stretch of markup from open to close, both included.
+func itPart(t *testing.T, markup, open, end string) string {
+	t.Helper()
+	i := strings.Index(markup, open)
+	require.NotEqual(t, -1, i, "no %s in %s", open, markup)
+	j := strings.Index(markup[i:], end)
+	require.NotEqual(t, -1, j, "unterminated %s", open)
+	return markup[i : i+j+len(end)]
+}
+
+// itCards are the side column's cards by name, in the page's order.
+func itCards(markup string) (names []string, byName map[string]string) {
+	byName = map[string]string{}
+	for _, m := range regexp.MustCompile(`(?s)<section class="item-card[^"]*" data-item-card="([^"]*)".*?</section>`).FindAllStringSubmatch(markup, -1) {
+		names = append(names, m[1])
+		byName[m[1]] = m[0]
+	}
+	return names, byName
+}
+
+// A memory and a note are drawn by one template in the reading panel and on
+// their own page: the facts, the text, the star, the actions and each card
+// are the same bytes. What the page adds is the way back, where it lives, the
+// outline and more of its kind.
+func TestItThePanelAndThePageAreOneSheet(t *testing.T) {
+	_, mgr, _, mux := itFixture(t, "advanced")
+	ctx := context.Background()
+	old := writeMemory(t, mgr, core.KindGotcha, "example-ops", "pager-loop", "the pager loops")
+	m := writeMemory(t, mgr, core.KindGotcha, "example-ops", "pager-loop-cause", "why the pager loops")
+	writeMemory(t, mgr, core.KindGotcha, "example-ops", "another-gotcha", "one more of its kind")
+	_, err := lifecycle.Supersede(ctx, mgr, old, m, time.Now().UTC())
+	require.NoError(t, err)
+	n := itNote(t, mgr, "example-ops", "ops-notes", "Ops notes", "Read [[pager-loop-cause]] first.\n", time.Now().UTC())
+	itNote(t, mgr, "example-ops", "more-notes", "More notes", "x\n", time.Now().UTC())
 
 	for _, tc := range []struct {
 		path  string
-		model any
-		peek  func(http.ResponseWriter, *http.Request)
-		read  func(http.ResponseWriter, *http.Request)
-		rqs   string
+		cards []string
 	}{
-		{"/console/memories/" + m.ID, md,
-			func(w http.ResponseWriter, r *http.Request) { svc.renderFragment(w, r, "memory", md) },
-			func(w http.ResponseWriter, r *http.Request) {
-				svc.renderReader(w, r, "memories", "memory-reader", svc.memoryReaderOf(ctx, md, lq))
-			}, lqs},
-		{"/console/notes/" + n.ID, nd,
-			func(w http.ResponseWriter, r *http.Request) { svc.renderFragment(w, r, "note", nd) },
-			func(w http.ResponseWriter, r *http.Request) {
-				svc.renderReader(w, r, "notes", "note-reader", svc.noteReaderOf(ctx, nd, libQuery{Sort: "name"}))
-			}, "&sort=name"},
-		{"/console/tasks/" + task.ID, td,
-			func(w http.ResponseWriter, r *http.Request) { svc.renderFragment(w, r, "task", td) },
-			func(w http.ResponseWriter, r *http.Request) { svc.renderReader(w, r, "tasks", "task-reader", tdNext) },
-			"&sort=newest"},
+		{"/console/memories/" + m.ID, []string{"in-use", "replaces", "file", "linked-from"}},
+		{"/console/notes/" + n.ID, []string{"file"}},
 	} {
-		raw, err := json.Marshal(tc.model)
-		require.NoError(t, err)
-		var got map[string]any
-		getJSON(t, mux, tc.path+"?format=json", &got)
-		require.Equal(t, itJSON(t, raw), got, "%s: the JSON is the detail model", tc.path)
-
-		peek := getPeek(t, mux, tc.path+"?peek=1").Body.String()
-		require.Equal(t, itRender(t, tc.peek), peek, "%s: ?peek=1 is the peek fragment", tc.path)
-		reader := getPeek(t, mux, tc.path+"?reader=1"+tc.rqs).Body.String()
-		require.Equal(t, itRender(t, tc.read), reader, "%s: ?reader=1 is the reader fragment", tc.path)
-		for _, frag := range []string{peek, reader} {
-			require.NotContains(t, frag, "item-page")
-			require.NotContains(t, frag, "<html")
+		page := itFrame(t, getHTMLBody(t, mux, tc.path))
+		panel := getPeek(t, mux, tc.path+"?peek=1").Body.String()
+		require.NotContains(t, panel, "<html")
+		for _, part := range [][2]string{
+			{`<form class="star-form"`, `</form>`}, {`<div class="item-facts">`, "</div>\n  </header>"},
+			{`<article class="item-main">`, `</article>`},
+		} {
+			require.Equal(t, itPart(t, page, part[0], part[1]), itPart(t, panel, part[0], part[1]), "%s: %s", tc.path, part[0])
+		}
+		shown, inPanel := itCards(panel)
+		require.Equal(t, tc.cards, shown, tc.path)
+		_, onPage := itCards(page)
+		for _, name := range shown {
+			if name != "replaces" { // the page's Compare loads in place
+				require.Equal(t, onPage[name], inPanel[name], "%s: %s", tc.path, name)
+			}
+		}
+		require.Contains(t, onPage, "more")
+		require.Contains(t, page, `class="item-crumbs"`)
+		for _, pageOnly := range []string{`class="item-crumbs"`, "data-item-back", `data-item-card="more"`, "<h1"} {
+			require.NotContains(t, panel, pageOnly, tc.path)
 		}
 	}
-	require.Contains(t, getPeek(t, mux, "/console/notes/"+n.ID+"?reader=1").Body.String(), "<h2>One</h2>")
+	// Both ask for the one block, so a part added to it is in both.
+	for file, block := range map[string]string{
+		"templates/peek_memory.html": `{{template "item-sheet" .}}`, "templates/peek_note.html": `{{template "item-sheet" .}}`,
+		"templates/item_shared.html": `{{- template "item-sheet" .}}`,
+	} {
+		src, err := templateFS.ReadFile(file)
+		require.NoError(t, err)
+		require.Contains(t, string(src), block, file)
+	}
 }
 
 // Every action on an item's page returns to it: a memory's star, archive
@@ -454,10 +508,10 @@ func TestItActionsReturnToTheItemPage(t *testing.T) {
 	n := itNote(t, mgr, "example-ops", "scratch", "Scratch", "x", time.Now().UTC())
 	frame = itFrame(t, getHTMLBody(t, mux, "/console/notes/"+n.ID))
 	require.Contains(t, frame, `<form method="post" action="/console/notes/`+n.ID+`/delete">`+"\n"+
-		`          <input type="hidden" name="next" value="/console/notes?project=example-ops">`)
-	rr = postForm(mux, "/console/notes/"+n.ID+"/delete", url.Values{"next": {"/console/notes?project=example-ops"}}.Encode())
+		`          <input type="hidden" name="next" value="/console/library?project=example-ops&amp;type=notes">`)
+	rr = postForm(mux, "/console/notes/"+n.ID+"/delete", url.Values{"next": {"/console/library?project=example-ops&type=notes"}}.Encode())
 	require.Equal(t, http.StatusSeeOther, rr.Code)
-	require.Equal(t, "/console/notes?notice=Deleted+Scratch.&project=example-ops", rr.Header().Get("Location"))
+	require.Equal(t, "/console/library?notice=Deleted+Scratch.&project=example-ops&type=notes", rr.Header().Get("Location"))
 }
 
 // The utility score is a Standard-level fact on the page as in the reader.

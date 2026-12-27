@@ -1,0 +1,16 @@
+/* The rules only the Library's own pages use (templates/library.html,
+   library_item.html), linked by them beside console.css. The list itself is a
+   project's Memories and Notes tabs too, and an item is the reading panel's
+   too: their rules are console.css's kit layer (AGENTS.md, "Console
+   stylesheets"). */
+@layer tokens, legacy, kit, screen;
+@layer screen {
+
+/* A memory's page and a note's: one reading column of 68 characters at 16px,
+   and the way through a long text beside it, in sight as it scrolls. */
+.item-page[data-item="memory"] .item-main, .item-page[data-item="note"] .item-main { max-width: 68ch; font-size: var(--text-md); }
+@media (min-width: 901px) {
+  .item-page[data-item="memory"] .item-side:has(> .item-toc), .item-page[data-item="note"] .item-side:has(> .item-toc) { align-self: stretch; }
+  .item-side > .item-toc { position: sticky; top: 16px; z-index: 1; max-height: calc(100vh - 32px); overflow-y: auto; background: var(--surface-solid); }
+}
+}

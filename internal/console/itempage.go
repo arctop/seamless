@@ -8,20 +8,31 @@ package console
 // read goes through the request's handle (s.db), and the item's place is one
 // scoped query (store/itempage.go), never the list it is in.
 //
-// The frame is templates/item_shared.html's item-frame; each page's own
-// template (memories.html, notes.html, tasks.html) fills its kind-specific
-// blocks (item-banner, item-actions, item-facts, item-main, item-side). JSON,
-// ?peek=1 and ?reader=1 answer as they always did (peek.go).
+// The frame is templates/item_shared.html's item-frame around its item-sheet,
+// the item itself; each kind's template fills the sheet's blocks (item-banner,
+// item-actions, item-facts, item-main, item-side): library_item.html for a
+// memory and a note, tasks.html for a task.
+//
+// A memory and a note have one body: the reading panel (?peek=1) draws the
+// same item-sheet from the same itemPage (memoryItemOf, noteItemOf) as the
+// page does, so what one says the other says (plan:console-next S4). The page
+// adds what only a page has: the way back, the place, where it lives, the
+// outline and more of its kind (itemPage.Panel). JSON answers as it always
+// did (peek.go).
 
 import (
 	"context"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/arctop/seamless/internal/core"
+	"github.com/arctop/seamless/internal/lifecycle"
+	"github.com/arctop/seamless/internal/markdown"
 	"github.com/arctop/seamless/internal/store"
 	"github.com/arctop/seamless/internal/validate"
 )
@@ -48,10 +59,55 @@ type itemPage struct {
 	// to it.
 	Crumbs []frameLink
 	// Star is the title's star.
-	Star   itemStar
-	Memory *memoryItem
-	Note   *noteItem
-	Task   *taskItem
+	Star itemStar
+	// Panel is the item in the reading panel, Project the project the panel's
+	// header names.
+	Panel   bool
+	Project string
+	// Suggest is a waiting suggestion about it (suggest.go).
+	Suggest *suggestion
+	// Links are the items whose text names it (store.LinksTo), and LinksMore
+	// says there are more than itemLinksLimit.
+	Links     []itemRef
+	LinksMore bool
+	// Outline is the body's section headings on the item's own page, whose
+	// body carries their ids; the panel's has none, since the page behind it
+	// may be the same item's.
+	Outline []markdown.Heading
+	Memory  *memoryItem
+	Note    *noteItem
+	Task    *taskItem
+}
+
+// itemRef is one item that names the page's: its page, its title and its
+// kind in words.
+type itemRef struct {
+	Href, Title, Kind string
+	Mono              bool
+}
+
+// itemLinksLimit is how many items Linked from lists.
+const itemLinksLimit = 8
+
+// fillLinks reads what names the item: one statement (store.LinksTo). A failed
+// read costs the card, never the page.
+func (s *Service) fillLinks(ctx context.Context, page *itemPage, project, name string) {
+	links, err := store.LinksTo(ctx, s.db(ctx), page.ID, project, name, itemLinksLimit+1)
+	if err != nil {
+		s.logger.Warn("console: items linked from", "id", page.ID, "error", err)
+		return
+	}
+	if len(links) > itemLinksLimit {
+		links, page.LinksMore = links[:itemLinksLimit], true
+	}
+	for _, l := range links {
+		page.Links = append(page.Links, itemRef{Href: itemLinkBase[l.Kind] + l.ID, Title: l.Title, Kind: l.Kind, Mono: l.Kind == core.ItemKindMemory})
+	}
+}
+
+// itemLinkBase is where each kind store.LinksTo names has its pages.
+var itemLinkBase = map[string]string{
+	core.ItemKindMemory: memoriesListPath + "/", core.ItemKindNote: notesListPath + "/", core.ItemKindTask: "/console/tasks/",
 }
 
 // frameLink is one link the frame draws: the way back, a crumb, a neighbour.
@@ -106,14 +162,14 @@ func scopeParam(project string) string {
 	return project
 }
 
-// listHref is a collection's list URL scoped to project, with kind when one
-// is given, and the presentation (sort, grouping) of keep.
-func listHref(path, project, kind string, keep libQuery) string {
-	q := libQuery{Sort: keep.Sort, Group: keep.Group, Project: scopeParam(project), Kind: kind}
+// listHref is a half of the Library (libTypes) scoped to project, with kind
+// when one is given, and the presentation (sort, grouping) of keep.
+func listHref(half, project, kind string, keep libQuery) string {
+	q := libQuery{Type: half, Sort: keep.Sort, Group: keep.Group, Project: scopeParam(project), Kind: kind}
 	if q.Sort == "" {
 		q.Sort = libDefaultSort
 	}
-	return q.href(path)
+	return q.href()
 }
 
 // projectCrumb is the crumb for an item's project: the project's own page
@@ -183,6 +239,29 @@ type memoryItem struct {
 	Triggers    []memoryTriggerFact
 	RuleMatches int
 	Confirm     *memoryConfirmOffer
+
+	// Replaced are the memories this one replaced, each with the way to
+	// compare the two; Compare is that comparison when the address asks for
+	// it (?compare=<id>).
+	Replaced []memoryReplaced
+	Compare  *memoryCompare
+}
+
+// memoryReplaced is a memory this one replaced; Compare is this memory's
+// address with the two compared, "" while a body cannot be read.
+type memoryReplaced struct {
+	memoryRef
+	Href, Compare string
+}
+
+// memoryCompare is what changed between a memory and one it replaced, by
+// line (lineDiff). Same says their texts are the same; Close is the address
+// without the comparison.
+type memoryCompare struct {
+	With  memoryRef
+	Rows  []heldDiffLine
+	Same  bool
+	Close string
 }
 
 // memoryNoun is what a list of n memories of kind calls them.
@@ -205,10 +284,113 @@ func nounOf(n int, one, many string) string {
 	return many
 }
 
+// memoryItemOf is a memory as its page and the panel draw it. qs is the list
+// its links keep ("" for none), compare a memory it replaced to compare it
+// with ("" for none).
+func (s *Service) memoryItemOf(ctx context.Context, d memoryDetail, qs, compare string, panel bool) (*itemPage, error) {
+	self := memoriesListPath + "/" + d.ID
+	var outline []markdown.Heading
+	if d.BodyLoaded && !panel {
+		d.Body, outline = markdown.RenderOutline(d.BodyText, s.wikiResolver(ctx, d.Project))
+	}
+	page := &itemPage{Outline: outline,
+		Kind: "memory", ID: d.ID, Title: d.Name, Mono: true, Lead: d.Lead(), Panel: panel, Project: d.Project,
+		Star: itemStar{Action: "/console/favorites/memory/" + d.ID, Next: self + qs, On: d.Favorite, Noun: "memory"},
+	}
+	page.Suggest = s.suggestionsFor(ctx, []string{d.ID})[d.ID].At(self + qs)
+	s.fillLinks(ctx, page, d.Project, d.Name)
+	item := &memoryItem{memoryReader: &memoryReader{memoryDetail: d, SurfacedTo: s.surfacedToOf(ctx, d.ID), QS: qs}}
+	for _, ref := range d.Supersedes {
+		r := memoryReplaced{memoryRef: ref, Href: memoriesListPath + "/" + ref.ID + qs}
+		if d.BodyLoaded {
+			r.Compare = withQuery(self+qs, "compare", ref.ID)
+		}
+		item.Replaced = append(item.Replaced, r)
+		if compare != "" && compare == ref.ID {
+			c, err := s.compareMemory(ctx, d, ref)
+			if err != nil {
+				return nil, err
+			}
+			c.Close = self + qs
+			item.Compare = c
+		}
+	}
+	// The In use card's mishap line. A count that fails costs the line, never
+	// the page, as the card's surfaced sessions do (surfacedToOf).
+	if n, err := store.CountMishapsNaming(ctx, s.db(ctx), d.ID); err != nil {
+		s.logger.Warn("console: memory mishap reports", "id", d.ID, "error", err)
+	} else {
+		item.MishapReports = n
+	}
+	s.fillToolRules(ctx, item, d)
+	page.Memory = item
+	return page, nil
+}
+
+// withQuery is href with one more parameter.
+func withQuery(href, name, value string) string {
+	sep := "?"
+	if strings.Contains(href, "?") {
+		sep = "&"
+	}
+	return href + sep + name + "=" + url.QueryEscape(value)
+}
+
+// compareMemory is what changed between d and ref, which it replaced: the two
+// bodies by line, the retired one without the line that says what replaced it.
+func (s *Service) compareMemory(ctx context.Context, d memoryDetail, ref memoryRef) (*memoryCompare, error) {
+	old, ok, err := store.MemoryByID(ctx, s.db(ctx), ref.ID)
+	if err != nil {
+		return nil, err
+	}
+	if !ok || s.cfg.Files == nil {
+		return nil, fmt.Errorf("console: compare with %s: %w", ref.ID, fs.ErrNotExist)
+	}
+	full, err := s.cfg.Files.Store().ReadMemory(old.FilePath)
+	if err != nil {
+		return nil, err
+	}
+	out := &memoryCompare{With: ref}
+	trimmed := func(body string) []string { return splitLines(strings.TrimSpace(body)) }
+	before, after := trimmed(lifecycle.WithoutTombstone(full.Body, d.ID)), trimmed(d.BodyText)
+	rows := lineDiff(before, after)
+	if !diffChanged(rows) {
+		out.Same = true
+		return out, nil
+	}
+	for _, r := range foldUnchanged(rows, diffContext) {
+		if len(out.Rows) == heldDiffMaxRows {
+			out.Rows = append(out.Rows, heldDiffLine{Op: "cut"})
+			break
+		}
+		switch r.Op {
+		case diffFold:
+			out.Rows = append(out.Rows, heldDiffLine{Op: "fold", Folded: r.Folded})
+		case diffDel:
+			out.Rows = append(out.Rows, heldDiffLine{Op: "del", Text: before[r.Old]})
+		case diffAdd:
+			out.Rows = append(out.Rows, heldDiffLine{Op: "add", Text: after[r.New]})
+		default:
+			out.Rows = append(out.Rows, heldDiffLine{Op: "same", Text: after[r.New]})
+		}
+	}
+	return out, nil
+}
+
+// comparedWith reads ?compare= against what d replaced: any other id is an
+// error naming what it takes.
+func comparedWith(q url.Values, d memoryDetail) (string, error) {
+	id := q.Get("compare")
+	if id == "" || slices.ContainsFunc(d.Supersedes, func(r memoryRef) bool { return r.ID == id }) {
+		return id, nil
+	}
+	return "", fmt.Errorf("invalid compare %q: the id of a memory this one replaced", id)
+}
+
 // memoryItemPage answers a memory's own URL in HTML: the item page, its
 // place in the list the URL names (lq and v; listed when it names one,
 // namesMemoryList), else in its project and kind.
-func (s *Service) memoryItemPage(w http.ResponseWriter, r *http.Request, d memoryDetail, lq libQuery, v memoryView) {
+func (s *Service) memoryItemPage(w http.ResponseWriter, r *http.Request, d memoryDetail, lq libQuery, v memoryView, compare string) {
 	ctx := r.Context()
 	listed := namesMemoryList(r.URL.Query())
 	// qs is the list's state every link of the page keeps: the place's
@@ -218,13 +400,11 @@ func (s *Service) memoryItemPage(w http.ResponseWriter, r *http.Request, d memor
 	if listed {
 		qs = memoryListQS(lq, v)
 	}
-	sel := s.memoryReaderOf(ctx, d, lq)
-	sel.QS = qs
 	active := d.Status == "active"
-	page := &itemPage{
-		Kind: "memory", ID: d.ID, Title: d.Name, Mono: true, Lead: d.Lead(),
-		Star: itemStar{Action: "/console/favorites/memory/" + d.ID, Next: memoriesListPath + "/" + d.ID + qs,
-			On: d.Favorite, Noun: "memory"},
+	page, err := s.memoryItemOf(ctx, d, qs, compare, false)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
 	}
 
 	// The place: in the list the URL names, when it holds the memory; else in
@@ -256,18 +436,19 @@ func (s *Service) memoryItemPage(w http.ResponseWriter, r *http.Request, d memor
 	}
 
 	// The way back and the crumbs.
-	scoped := listHref(memoriesListPath, d.Project, "", lq)
-	page.Back = frameLink{Label: memoryBackLabel(d.Project), Href: listHref(memoriesListPath, d.Project, "", libQuery{})}
+	scoped := listHref(libTypeMemories, d.Project, "", lq)
+	page.Back = frameLink{Label: memoryBackLabel(d.Project), Href: listHref(libTypeMemories, d.Project, "", libQuery{})}
 	if listed {
 		page.Back = frameLink{Label: memoryListBack(lq, v), Href: memoryListHref(lq, memoryView{Inactive: v.Inactive})}
 	}
 	page.Crumbs = []frameLink{
 		s.projectCrumb(ctx, d.Project, scoped, "Shared globally"),
 		{Label: "Memories", Href: scoped},
-		{Label: memoryNoun(d.Kind, 2), Href: listHref(memoriesListPath, d.Project, d.Kind, lq), Accent: true},
+		{Label: memoryNoun(d.Kind, 2), Href: listHref(libTypeMemories, d.Project, d.Kind, lq), Accent: true},
 	}
 
-	item := &memoryItem{memoryReader: sel, MoreTitle: "More " + memoryNoun(d.Kind, 2) + scopeWords(d.Project, true, "shared globally")}
+	item := page.Memory
+	item.MoreTitle = "More " + memoryNoun(d.Kind, 2) + scopeWords(d.Project, true, "shared globally")
 	more, total, err := store.MemoriesOfKind(ctx, s.db(ctx), d.Project, d.Kind, d.ID, itemMoreLimit)
 	if err != nil {
 		s.serverError(w, r, err)
@@ -279,19 +460,9 @@ func (s *Service) memoryItemPage(w http.ResponseWriter, r *http.Request, d memor
 	item.MoreTotal = total
 	item.MoreAll = frameLink{
 		Label: fmt.Sprintf("All %d %s%s", total, memoryNoun(d.Kind, total), scopeWords(d.Project, true, "shared globally")),
-		Href:  listHref(memoriesListPath, d.Project, d.Kind, libQuery{}),
+		Href:  listHref(libTypeMemories, d.Project, d.Kind, libQuery{}),
 	}
-	// The In use card's mishap line. A count that fails costs the line, never
-	// the page, as the card's surfaced sessions do (surfacedToOf).
-	if n, err := store.CountMishapsNaming(ctx, s.db(ctx), d.ID); err != nil {
-		s.logger.Warn("console: memory mishap reports", "id", d.ID, "error", err)
-	} else {
-		item.MishapReports = n
-	}
-
-	s.fillToolRules(ctx, item, d)
-	page.Memory = item
-	s.render(w, r, "memories", pageData{Title: "Memory " + d.Name, Active: "memories", Data: memoriesData{Item: page}})
+	s.render(w, r, "library", pageData{Title: "Memory " + d.Name, Active: libraryScreenID, Data: libraryData{Item: page}})
 }
 
 // memoryPlaceList is the Memories list lq names, as a place query reads it:

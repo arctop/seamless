@@ -18,16 +18,17 @@ import (
 
 // --- notes ------------------------------------------------------------------
 
-// noteItem is a note's own page: the reader's view (the detail, its tags as
-// a person reads them, the list query its star carries), its body with an id
-// on each section heading and those headings as Outline, the plans it is
-// part of with their progress, and other notes in its project.
+// noteItem is a note as its page and the panel draw it: the detail, its tags
+// as a person reads them, the plans it is part of with their progress, and on
+// its page other notes in its project.
 type noteItem struct {
 	*noteReader
-	Outline []markdown.Heading
-	PartOf  []itemPlanPart
+	PartOf []itemPlanPart
 	// Minutes is the reading time, at itemReadingPace words a minute.
 	Minutes int
+	// DeleteNext is where a delete lands: the way back, since the note it
+	// deleted has no page left.
+	DeleteNext string
 	// More is up to itemMoreLimit other notes in its project, newest first;
 	// MoreTitle heads them and MoreAll links to all MoreTotal of them.
 	More      []noteRef
@@ -45,6 +46,31 @@ type noteRef struct {
 // itemReadingPace is the words a minute a reading time assumes.
 const itemReadingPace = 230
 
+// noteItemOf is a note as its page and the panel draw it. qs is the list its
+// star returns to.
+func (s *Service) noteItemOf(ctx context.Context, d noteDetail, qs string, panel bool) *itemPage {
+	self := notesListPath + "/" + d.ID
+	page := &itemPage{
+		Kind: "note", ID: d.ID, Title: d.Title, Lead: d.Lead(), Panel: panel, Project: d.Project,
+		Star: itemStar{Action: "/console/favorites/note/" + d.ID, Next: self + qs, On: d.Favorite, Noun: "note"},
+	}
+	page.Suggest = s.suggestionsFor(ctx, []string{d.ID})[d.ID].At(self + qs)
+	s.fillLinks(ctx, page, d.Project, "")
+	item := &noteItem{DeleteNext: libraryPath + "?type=" + libTypeNotes}
+	if d.BodyLoaded && !panel {
+		d.Body, page.Outline = markdown.RenderOutline(d.BodyText, s.wikiResolver(ctx, d.Project))
+	}
+	item.noteReader = s.noteReaderOf(ctx, d)
+	if d.Words > 0 {
+		item.Minutes = max(1, int(math.Round(float64(d.Words)/itemReadingPace)))
+	}
+	for _, p := range item.Tagged.Plans {
+		item.PartOf = append(item.PartOf, s.planPartOf(ctx, d.Project, p.Slug))
+	}
+	page.Note = item
+	return page
+}
+
 // noteItemPage answers a note's own URL in HTML: the item page, its place in
 // the list the URL names (lq and v; listed when it names one,
 // namesNoteList), else in its project.
@@ -57,18 +83,7 @@ func (s *Service) noteItemPage(w http.ResponseWriter, r *http.Request, d noteDet
 	if listed {
 		qs = noteListQS(lq, v)
 	}
-	// The body again, with an id on each section heading for On this page;
-	// the reader's and the peek's copies keep the body Render gives them.
-	var outline []markdown.Heading
-	if d.BodyLoaded {
-		d.Body, outline = markdown.RenderOutline(d.BodyText, s.wikiResolver(ctx, d.Project))
-	}
-	sel := s.noteReaderOf(ctx, d, lq)
-	page := &itemPage{
-		Kind: "note", ID: d.ID, Title: d.Title, Lead: d.Lead(),
-		Star: itemStar{Action: "/console/favorites/note/" + d.ID, Next: notesListPath + "/" + d.ID + qs,
-			On: d.Favorite, Noun: "note"},
-	}
+	page := s.noteItemOf(ctx, d, qs, false)
 	if listed {
 		l := notePlaceList(lq, v)
 		place, found, err := store.NotePlace(ctx, s.db(ctx), l, d.ID)
@@ -101,24 +116,15 @@ func (s *Service) noteItemPage(w http.ResponseWriter, r *http.Request, d noteDet
 			page.Place = placeOf(place, func(n int) string { return noteListWords(l, n) }, notesListPath, oqs)
 		}
 	}
-	scoped := listHref(notesListPath, d.Project, "", lq)
-	page.Back = frameLink{Label: noteBackLabel(d.Project), Href: listHref(notesListPath, d.Project, "", libQuery{})}
+	scoped := listHref(libTypeNotes, d.Project, "", lq)
+	page.Back = frameLink{Label: noteBackLabel(d.Project), Href: listHref(libTypeNotes, d.Project, "", libQuery{})}
 	if listed {
 		page.Back = frameLink{Label: noteListBack(lq), Href: noteListHref(lq, noteView{Tag: v.Tag, Plans: v.Plans, Caches: v.Caches})}
 	}
 	page.Crumbs = []frameLink{s.projectCrumb(ctx, d.Project, scoped, "Global inbox"), {Label: "Notes", Href: scoped}}
-	// Delete returns to the way back (note-delete posts the Notes list with
-	// the reader's QS), since the note it deleted has no page left.
-	sel.QS = strings.TrimPrefix(page.Back.Href, notesListPath)
-
-	item := &noteItem{noteReader: sel, Outline: outline,
-		MoreTitle: "More" + scopeWords(d.Project, true, "in the global inbox")}
-	if d.Words > 0 {
-		item.Minutes = max(1, int(math.Round(float64(d.Words)/itemReadingPace)))
-	}
-	for _, p := range sel.Tagged.Plans {
-		item.PartOf = append(item.PartOf, s.planPartOf(ctx, d.Project, p.Slug))
-	}
+	item := page.Note
+	item.DeleteNext = page.Back.Href
+	item.MoreTitle = "More" + scopeWords(d.Project, true, "in the global inbox")
 	// The other notes the project's list draws: its working copies stay
 	// folded here as there.
 	more, total, err := store.NotesOfProject(ctx, s.db(ctx), d.Project, d.ID, plans.TagAgent, itemMoreLimit)
@@ -132,10 +138,9 @@ func (s *Service) noteItemPage(w http.ResponseWriter, r *http.Request, d noteDet
 	item.MoreTotal = total
 	item.MoreAll = frameLink{
 		Label: fmt.Sprintf("All %d %s%s", total, nounOf(total, "note", "notes"), scopeWords(d.Project, true, "in the global inbox")),
-		Href:  listHref(notesListPath, d.Project, "", libQuery{}),
+		Href:  listHref(libTypeNotes, d.Project, "", libQuery{}),
 	}
-	page.Note = item
-	s.render(w, r, "notes", pageData{Title: "Note " + d.Title, Active: "notes", Data: notesData{Item: page}})
+	s.render(w, r, "library", pageData{Title: "Note " + d.Title, Active: libraryScreenID, Data: libraryData{Item: page}})
 }
 
 // notePlaceList is the Notes list lq and v name, as a place query reads it:

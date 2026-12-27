@@ -37,10 +37,10 @@ func TestMarkdownImage_AgentTextDrawsNoImage(t *testing.T) {
 	for _, path := range []string{
 		"/console/memories/" + m.ID,
 		"/console/memories/" + m.ID + "?peek=1",
-		"/console/memories/" + m.ID + "?reader=1",
+		"/console/memories/" + m.ID + "?peek=1",
 		"/console/notes/" + n.ID,
 		"/console/notes/" + n.ID + "?peek=1",
-		"/console/notes/" + n.ID + "?reader=1",
+		"/console/notes/" + n.ID + "?peek=1",
 	} {
 		page := getPage(t, mux, path)
 		require.NotContains(t, strings.ToLower(page), "<img", path)

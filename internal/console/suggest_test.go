@@ -93,7 +93,7 @@ func TestSuggest_OnItsSubject(t *testing.T) {
 	// The partial: Apply and Dismiss on the proposal's own routes, naming
 	// the page to come back to; nil draws nothing.
 	back := "/console/memories/" + mem.ID + "#item-banner"
-	html := sgDraw(t, f, "memories", sg.At(back))
+	html := sgDraw(t, f, "library", sg.At(back))
 	require.Empty(t, sg.Return, "At leaves the shared suggestion as it was")
 	require.Contains(t, html, `id="sg-`+archive.ID+`" data-suggestion="`+archive.ID+`"`)
 	require.Contains(t, html, "<strong>Suggested: Archive memory.</strong> It is a stage whose Status line reads done")
@@ -103,10 +103,10 @@ func TestSuggest_OnItsSubject(t *testing.T) {
 	require.Contains(t, html, `>Apply</button>`)
 	require.Contains(t, html, `formaction="/console/gardener/`+archive.ID+`/dismiss">Dismiss</button>`)
 	require.Empty(t, strings.TrimSpace(sgDraw(t, f, "tasks", nil)), "no suggestion, no markup")
-	for _, page := range []string{"plans", "tasks", "memories", "projectdetail", "notes"} {
+	for _, page := range []string{"plans", "tasks", "library", "projectdetail"} {
 		require.NotNil(t, f.svc.pages[page].Lookup("suggest-on"), "%s can draw the partial", page)
 	}
-	mergeHTML := sgDraw(t, f, "memories", got[keep.ID].At(back))
+	mergeHTML := sgDraw(t, f, "library", got[keep.ID].At(back))
 	require.NotContains(t, mergeHTML, ">Apply</button>")
 	require.Contains(t, mergeHTML, ">Dismiss</button>")
 

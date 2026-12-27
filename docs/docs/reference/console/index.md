@@ -35,6 +35,8 @@ nothing, and their rows say so.
 | Restore a memory | `POST /console/memories/{id}/restore` | Routes through `lifecycle.Restore`, under the file's lock: an archived memory, or a superseded one that nothing active replaced, comes back into briefings, recall and the indexes, and the line its retirement added to the body comes off. Refused (409), with nothing written, while a memory that replaced it is still active (the answer names that memory when you can read it), and while [Held writes](#held) holds it: with write screening on, its file is quarantined or the review flagged it, and, whenever the held queue is served, an agent's change to it waits there. An active memory is left as it is. Records `memory.written` with `restored`. Returns to the memory's own page `next=` names, its filters kept. |
 | Confirm a memory's content | `POST /console/held/memories/{id}/confirm` | Only with [write screening](#held) on: **Confirm this content** on a memory's own page, offered while [tool-time rules](#optional-features) are on too for an active memory with a refuse trigger whose content you have not confirmed. `digest=` the fingerprint of the content the page showed. Under the file's lock, stamps the memory owner-confirmed as it reads now (`owner_confirmations.via` `page`) and marks it safe, as **Mark safe** does, so its refuse triggers refuse; records `corpus.confirmed` with `via: page`. Refused (409, nothing recorded) when the memory changed after the page showed it, is no longer active, or is quarantined as changed outside Seamless (**Accept** on Held writes confirms that). Refused from an agent's process and from a paired device. Returns to the memory's own page `next=` names. |
 | Delete a note | `POST /console/notes/{id}/delete` | What `notes_delete` does, under the file's lock: the note's file and its index rows go for good, and `note.written` records it with `deleted`. A plan's narrative (the note a `plan:<slug>` composition leads with) also needs `narrative=<slug>` for each plan it narrates, the box beside **Delete**; without it the delete is refused (409), since a form posts on its first press without script. Refused too while [Held writes](#held) holds the note: its file is quarantined, or an agent's change to it waits there. Returns to the Notes list `next=` names, its filters kept. |
+| Decide several rows of the Library | `POST /console/library/decide` | One decision over the rows [selected](#library-select): `do=` `archive`, `restore`, `star`, `unstar`, `move` (with `project=`, a slug or `global`), `kind` (with `kind=`) or `merge` (with `keep=`, the id of the memory that stays), and an `item=` for each row, its id and the start of its content's hash as the list wrote them (up to 200). Under every file's lock it reads each one again, and lands on all of them or on none: a row that changed since the list was drawn, a note among memories to archive, a name already taken in the project a move goes to, an [isolation fence](https://thereisnospoon.org/docs/concepts/project-isolation/) in the way, or [Held writes](#held) holding one refuses it whole (409), naming the row and the reason. A merge is supersession: each of the others is marked replaced by the one that stays, which gains their provenance stamps and is not rewritten otherwise. Records the event each change always records (`memory.archived`, `memory.moved`, `memory.superseded`, `memory.written`, `note.written`, `favorite.changed`) with `by: console`. |
+| Undo it | `POST /console/library/undo` | What the notice's **Undo** posts: the opposite decision over the same rows, with the hashes the decision left. One that changed since refuses the Undo whole, and everything stays as it is. A row a move carried into a confidential project goes back across the fence only while the event log says that move was its last. |
 | Force-release a task claim | `POST /console/tasks/{id}/release` | The owner override, **Release claim** on a task in progress, which asks in the page first wherever it is offered, since a release cannot be taken back: takes the task's claim from whoever holds it, live or lapsed, and tells the holder, or reopens a task marked in progress with no claim at all, so any agent may claim it. Records `task.transition` with `released` and `by: console`. A task no longer in progress has nothing to release: the page says so (a JSON caller gets 409). Not reachable from the agent MCP tools. |
 | Mark a task done, drop it, or reopen it | `POST /console/tasks/{id}/status` | **Mark done**, **Drop** (which asks in the page first) or **Reopen** on a task: `to=done`, `dropped` or `open`, through the update `tasks_update status=` makes, so a closed task unblocks the tasks that depend on it, and the last step of a plan closed as done settles the plan as an agent's close does. Records `task.transition` with `by: console`. Refused, naming the holder, while a live claim holds the task: release the claim first. Reopen is for a done or dropped task (one in progress reopens through **Release claim**); a move to the status the task has writes nothing. |
 | Mark a gate as handled | `POST /console/tasks/{id}/gate/clear` | **Mark as handled** on a task whose own gate is open, with an optional one-line `note=`: clears the gate as `tasks_update gate_clear` does, recording the owner as who cleared it and the note. A step's gate clears, and the step goes ahead once nothing else blocks it; a gate closes as done, which unblocks the tasks waiting on it. Records `task.transition` with `gate: cleared` and `by: console`. Refused (409) on a task with no gate, and refused while a live claim holds a gate (a step's gate clears over its holder's claim, which stays), from an agent's process on the peer_auth socket, and from a paired device. `mark=` names the question you answered: every form posts the one it shows, and a script reads it from the task (`gate.mark` with `?format=json`). When the gate asks something else by then, or waits on somebody else, nothing is stored and the answer (409) says what the task waits for now; a `note=` without a mark is refused the same way, and **Mark as handled** alone needs none. A gate already handled writes nothing: a second press says so, and an answer that comes after another one is refused (409), saying it was not stored. |
@@ -407,8 +409,7 @@ is a place while that [optional feature](#optional-features) is on.
 |  | [Board](#board) | `g` `j` | Basic | the message board is on |
 |  | [Interactions](#interactions) | `g` `i` | Advanced | |
 |  | [Mishaps](#mishaps) | `g` `f` | Basic | |
-| **Library** | [Memories](#memories) | `g` `m` | Basic | |
-|  | [Notes](#notes) | `g` `e` | Basic | |
+| **Library** | [Memories and notes](#memories-and-notes) | no key | Basic | `g` `m` opens it at the memories, `g` `e` at the notes |
 |  | [Knowledge sky](#knowledge-sky) | `g` `q` | Basic | |
 |  | [Review](#gardener) | `g` `g` | Basic | |
 |  | [Held writes](#held) | `g` `h` | Basic | write screening is on, or restricted accounts are configured |
@@ -597,8 +598,8 @@ without closing the palette.
 ### Keyboard
 
 One key means one thing on every screen. Lists share their row keys: Home,
-Now, Tasks, Plans, a project's Plans & tasks, the Diary, and the Memories and
-Notes lists.
+Now, Tasks, Plans, a project's Plans & tasks, the Diary, and the Library with
+its lists of memories and notes.
 
 | Keys | Does |
 |---|---|
@@ -614,6 +615,7 @@ Notes lists.
 | `c` | Copy the id of the row in focus (a task's whole id, a plan's `plan:` tag); with no row in focus, the task the reading panel shows, else the task whose own page is open. See [the id chip](#tasks) |
 | `a` | The row's decision: **Mark as handled**, **Mark done**, **Approve**. On a gate the key first puts the caret in the answer, and Enter sends it. A gate with no question, and any other decision that cannot be taken back, asks in the page first; press `a` again, or Enter, to confirm |
 | `x` | **Drop** the row's task. It asks first |
+| `x`, `.` | In the [Library](#library-select): select the row in focus, or take it out again / go to the decisions over the selected rows. `Shift`-click selects from the last row you ticked to this one, and `Esc` clears the selection |
 | `r` | **Release** the row's claim. It asks first |
 | `s` | Star or unstar the row (a plan card) |
 | `z` | Press the button of the notice while it shows: **Undo**, **Try again**, **Copy again** |
@@ -803,8 +805,7 @@ What each level shows, generated from the console's own registries:
 | **Board** - while the message_board feature is on | shown | shown | shown |
 | **Interactions** | - | - | shown |
 | **Mishaps** | shown | shown | shown |
-| **Memories** | shown | shown | shown |
-| **Notes** | shown | shown | shown |
+| **Memories and notes** | shown | shown | shown |
 | **Knowledge sky** | shown | shown | shown |
 | **Review** | shown | shown | shown |
 | **Held writes** - while the screening feature is on | shown | shown | shown |
@@ -841,9 +842,9 @@ What each level shows, generated from the console's own registries:
 | **Sessions: the Kept filter** | - | shown | shown |
 | **Sessions: the Sort menu** | - | shown | shown |
 | **Sessions: a session's review signals** | - | shown | shown |
-| **Memories: the Reach and Asked for sorts** | - | shown | shown |
-| **Memories: the Never reached filter** | - | shown | shown |
-| **Memories: the asked-for score in the reader** | - | shown | shown |
+| **Memories and notes: the Reach and Asked for sorts** | - | shown | shown |
+| **Memories and notes: the Never reached filter** | - | shown | shown |
+| **Memories and notes: the asked-for score on a memory's page** | - | shown | shown |
 | **Knowledge sky: the observation window** | - | shown | shown |
 | **Knowledge sky: the vitals** | - | shown | shown |
 | **Knowledge sky: the memories that reached agents most** | - | shown | shown |
@@ -2425,10 +2426,12 @@ Every item reads the same way:
     memory, **Reached agents** opens with how many have ("named in 3 mishap
     reports", the Mishaps page's count for it), with no band and no change,
     and opens those reports;
-  - a note: **On this page** (its h2 and h3 headings as links, once there are
-    two), the plans it is **part of** with their progress, more notes in its
-    project (its working copies left out, as on the list), and its file path.
-    Beside the body, this column stays in view while a long note scrolls;
+  - a note: the plans it is **part of** with their progress, more notes in its
+    project (its working copies left out, as on the list), and its file path;
+  - a memory and a note alike: **On this page**, its h2 and h3 headings as
+    links once there are three, which stays in view while a long text
+    scrolls; and **Linked from**, up to eight active memories, notes and tasks
+    whose text names this one: by its id, or for a memory as `[[its-name]]`;
   - a task: its plan as a small card with every step and this one marked,
     what it depends on and what it blocks. Its history and earlier versions
     follow the body;
@@ -2449,17 +2452,74 @@ confirms it. This is for a memory with nothing held for it - one changed
 before those changes were held. It confirms the memory as the page shows it,
 and refuses if it changed since.
 
+Beside each memory it replaces, **Compare** shows what changed in the text,
+line by line, above the body (`?compare=<id>`). A suggestion the
+background passes have waiting on a memory in [Review](#gardener) is on its page too, to decide
+there.
+
+The [reading panel](#read-in-place) draws a memory and a note with the same
+template as this page, so neither says more than the other. What only the page
+has is its place in the list, where it lives, the outline, and more of its
+kind.
+
 An archived or superseded memory keeps its banner and **Restore** at the top
 of the page, and a note [Held writes](#held) keeps says so there. A locked project's
 item answers as it always did, and its items are absent from every other
-item's place. `?format=json`, `?peek=1` and `?reader=1` answer as before.
+item's place. `?format=json` answers the item's record, and `?peek=1` the
+panel's sheet.
 
-## Memories
+## Memories and notes {#memories-and-notes}
 
-`/console/memories`, `/console/memories/{id}`
+`/console/library`, `/console/library?type=memories`, `/console/library?type=notes`
 
-One list, full width, with no rail and no reader: a memory's link opens [its
-own page](#item-page). With **All projects** in scope the list is every match,
+What your agents keep, in one list: memories, the short knowledge they carry
+from one session to the next, and notes, the longer write-ups. The switch at
+the head reads **All**, **Memories** and **Notes**, and keeps the text, the
+project, the star and the tag as you change it. `g` `m` opens the memories and
+`g` `e` the notes, and so do their old addresses, `/console/memories` and
+`/console/notes`: they lead here with every parameter kept. Their
+`?format=json` answers stay at those addresses, as `seam` reads them.
+
+**All** lists the active memories and the notes together, newest first by day,
+with chips for the tags most of them carry. The text filter reads the words of
+both in any order, each one as a part of a name, a description, a tag or the
+project, or as a word of the text. A filter that only one type has (a kind, the
+archived memories, the working copies) shows that type.
+
+A project's **Memories** and **Notes** tabs are the same list with the project
+as its scope. The Memories tab ends with the first global memories, which that
+project's agents get too, under **Inherited**.
+
+### Select rows and decide them together {#library-select}
+
+A row starts with a box. Tick it, press `x` on the row in focus, or
+`Shift`-click a second row to take every row between. While anything is
+selected a bar at the foot of the list says how many and offers what can be
+decided about all of them:
+
+| Decision | Does |
+|---|---|
+| **Archive** | The memories leave briefings and recall. On the archived memories, **Restore** instead |
+| **Star**, **Unstar** | Pins them into briefings and boosts recall, or stops |
+| **Move** | To the project you choose, or to the global scope. Refused across an [isolation fence](https://thereisnospoon.org/docs/concepts/project-isolation/), with the reason, for a name already taken there, and for a note that is part of a plan |
+| **Change kind** | The memories get the kind you choose |
+| **Merge into it** | With two memories or more selected: the one you name (**Keep ...**) stays as it is and replaces the others |
+
+A selection with a note in it offers what a note can take: the star and the
+move. Each is one decision over the rows you saw. If one of them changed since
+the list was drawn, nothing happens to any of them, and the message says which.
+The notice carries one **Undo** that takes the whole decision back. A row an
+agent changes while it is selected leaves the selection, and the console says
+so.
+
+Without script the boxes and the bar still work, except **Merge**, whose choice
+the page's script fills.
+
+### Memories {#memories}
+
+`/console/library?type=memories`, `/console/memories/{id}`
+
+One list, full width: a memory's link opens [its own page](#item-page). With **All projects** in scope the list is every match,
 newest first, in local-day groups: **Today**, **Yesterday**, **Earlier this
 week** (the seven days up to today), **Earlier this month** and **Older**,
 each heading saying how many matches it holds. Days are counted in the
@@ -2552,12 +2612,11 @@ memory in place (`Shift+Enter` opens its page), `/` focuses the filter and `p` o
 written while the page is open joins its group as the page refreshes in place,
 without a reload, and the row in focus keeps the ring.
 
-## Notes
+### Notes {#notes}
 
-`/console/notes`, `/console/notes/{id}`
+`/console/library?type=notes`, `/console/notes/{id}`
 
-One list, full width, in the [Memories](#memories) list's shape, with no rail
-and no reader: a note's link opens [its own page](#item-page). The list is
+One list, full width, in the [Memories](#memories) list's shape: a note's link opens [its own page](#item-page). The list is
 every match, newest first, in local-day groups (**Today**, **Yesterday**,
 **Earlier this week**, **Earlier this month** and **Older**), each heading
 saying how many matches it holds, across every project or, with a project
@@ -2597,7 +2656,7 @@ keep that; **fold them** folds them again. A plan's page and its card on
 The whole state is in the URL: `?sort=`, `?project=` (a slug, or `global`),
 `?fav=1`, `?q=`, `?tag=`, `?plans=1`, `?caches=1` and `?show=`. A value the
 screen cannot read is a 400 naming the values it takes. `?group=project`,
-from the rail before, is still read and kept on links, and changes nothing.
+from an older list, is still read and kept on links, and changes nothing.
 Each row's link carries the list's state (`?sort=recent` on the default
 list), so the note's page places it in this list and its `k` / `j` walk it.
 `?format=json` answers every match of the filters, unpaged, in project

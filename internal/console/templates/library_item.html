@@ -1,0 +1,244 @@
+{{/* A memory and a note as they are read, in the reading panel (?peek=1,
+     peek_memory.html, peek_note.html) and on their own page (library.html):
+     the blocks item_shared.html's item-sheet asks for, one source for both
+     (itempage.go's memoryItem, itempage_note.go's noteItem). $.Panel is the
+     panel, where what belongs to a page alone (the outline, more of the kind)
+     is left out. Every action returns to the item's page; Delete returns to
+     the way back, since the note it deleted has no page left. */}}
+{{define "item-banner"}}{{if .Memory}}{{template "memory-status-banner" .Memory}}{{else}}{{template "note-banner" .}}{{end}}{{end}}
+{{define "item-actions"}}{{if .Memory}}{{template "memory-actions" .}}{{else}}{{template "note-actions" .}}{{end}}{{end}}
+{{define "item-facts"}}{{if .Memory}}{{template "memory-facts" .}}{{else}}{{template "note-facts" .}}{{end}}{{end}}
+{{define "item-main"}}{{if .Memory}}{{template "memory-main" .}}{{else}}{{template "note-main" .}}{{end}}{{end}}
+{{define "item-side"}}
+      {{- if gt (len .Outline) 2}}
+      <section class="item-card item-toc" data-item-card="outline">
+        <h2 class="item-card-hd">On this page</h2>
+        <ol class="item-toc-list">
+          {{- range .Outline}}
+          <li class="item-toc-h{{.Level}}"><a href="#{{.ID}}">{{.Text}}</a></li>
+          {{- end}}
+        </ol>
+      </section>
+      {{- end}}
+      {{- if .Memory}}{{template "memory-side" .}}{{else}}{{template "note-side" .}}{{end}}
+      {{- if .Links}}
+      <section class="item-card" data-item-card="linked-from">
+        <h2 class="item-card-hd">Linked from</h2>
+        <ul class="item-list">
+          {{- range .Links}}
+          <li><a href="{{.Href}}"{{if .Mono}} class="mono"{{end}}>{{shownTitle .Title}}</a> <span class="faint">{{.Kind}}</span></li>
+          {{- end}}
+        </ul>
+        {{- if .LinksMore}}<p class="item-card-sub">and more</p>{{end}}
+      </section>
+      {{- end}}
+{{- end}}
+
+{{define "memory-surfaced-session"}}{{if .ID}}<a class="mono" href="/console/sessions/{{.ID}}" title="Reached this session {{.Times}}&times;, last {{ts .Last}}">{{.Name}}</a>{{else}}<span class="faint" title="Reached an agent {{.Times}}&times; outside any session, last {{ts .Last}}">no session</span>{{end}}{{end}}
+
+{{/* The inactive banner of the reader and of the memory's own page: what it
+     is, what replaced it, and Restore while it can be restored. */}}
+{{define "memory-status-banner"}}{{if ne .Status "active"}}
+  <aside class="reader-status-banner {{if eq .Status "superseded"}}warn{{else}}muted{{end}}" role="note">
+    {{icon "archive"}}
+    <div><strong>This memory is {{.Status}}.</strong>
+      {{- with .Restore.Live}} It is historical; continue with <a href="/console/memories/{{.ID}}{{$.QS}}">{{.Name}}</a>, the active memory that replaced it. It can be restored once that one is no longer active.
+      {{- else}}{{if .ReplacedByID}} <a href="/console/memories/{{.ReplacedByID}}{{.QS}}">{{.ReplacedBy}}</a> replaced it and is no longer active either.{{end}} It no longer reaches agents: briefings and recall leave it out, and its history stays readable here.{{end}}
+      {{- with .Restore.Blocked}} <span class="reader-status-held">{{.}}{{if $.Restore.ToHeld}} <a href="/console/held">Open Held writes</a>{{end}}</span>{{end}}</div>
+    {{if .Restore.Offered}}
+    <form class="reader-status-act" method="post" action="/console/memories/{{.ID}}/restore">
+      <input type="hidden" name="next" value="/console/memories/{{.ID}}{{.QS}}">
+      <button class="ract" type="submit" title="Bring it back into briefings and recall">{{icon "undo-2"}}Restore</button>
+    </form>
+    {{end}}
+  </aside>
+  {{end}}{{end}}
+
+{{/* How long since the memory last surfaced, toned by the staleness horizon
+     (surfacedStaleness), in the reader and on the memory's page. */}}
+{{define "memory-surfaced-chip"}}<span class="mv2-fact-hi"{{if .SurfacedTone}} data-tone="{{.SurfacedTone}}"{{end}} title="{{if .LastInjected}}Last entered agent context {{ts .LastInjected}}{{else}}Has never entered an agent context{{end}}">{{if .LastInjected}}{{.SurfacedAge}}<span>since reached</span>{{else}}never<span>reached</span>{{end}}</span>{{end}}
+
+{{/* The utility score, a Standard-level fact (screens.go's surface "the
+     utility score in the reader"), in the reader and on the memory's page. */}}
+{{define "memory-utility"}}{{if $.Level.AtLeast "standard"}}<span class="mv2-fact-hi" title="How much agents asked for this memory lately, as a score in [0,1) that fades with time: recall hits, prompt matches, explicit reads. Feeds briefing ordering and recall ranking.{{with .UtilityParts}} Breakdown: read {{printf "%.1f" .Read}} &middot; recall {{printf "%.1f" .Recall}} &middot; prompt {{printf "%.1f" .Prompt}}{{end}}">{{printf "%.2f" .Utility}}<span>asked-for score</span></span>{{end}}{{end}}
+
+{{define "memory-actions"}}{{with .Memory}}{{$m := .}}
+        <a class="ract" href="{{.EditURL}}" title="Open {{.AbsPath}}">{{icon "pencil"}}Edit in editor</a>
+        {{- with .Confirm}}
+        <form method="post" action="/console/held/memories/{{$m.ID}}/confirm">
+          <input type="hidden" name="digest" value="{{.Digest}}">
+          <input type="hidden" name="next" value="/console/memories/{{$m.ID}}{{$m.QS}}">
+          <button class="ract" type="submit" title="Its refuse trigger warns until you confirm its content: confirming records this content as yours, and any later change lapses it" data-confirm="Confirm {{$m.Name}} as it reads on this page, its triggers included? Its refuse triggers then refuse the commands they match, until anything in it changes." data-confirm-label="Confirm it">{{icon "shield-check"}}Confirm this content</button>
+        </form>
+        {{- end}}
+        {{- if .CanArchive}}
+        <form method="post" action="/console/memories/{{.ID}}/archive">
+          <input type="hidden" name="next" value="/console/memories/{{.ID}}{{.QS}}">
+          <button class="ract danger" type="submit" data-confirm="Archive {{.Name}}? It leaves briefings and recall; its history stays readable here, and you can restore it." data-confirm-label="Archive it">{{icon "archive"}}Archive</button>
+        </form>
+        {{- end}}
+{{end}}{{end}}
+
+{{define "memory-facts"}}{{with .Memory}}
+      {{memKind .Kind}}
+      <span class="badge{{if eq .Status "active"}} ok{{end}}">{{.Status}}</span>
+      {{- with agentPill .Harness .Model}} {{.}}{{end}}
+      {{- with .Account}} <span class="kind faint" data-account="{{.}}" title="Written by a restricted local account (peer_auth.restricted)">written by account {{.}}</span>{{end}}
+      {{- with .MayContain}} <span class="kind faint" data-may-contain title="Provenance stamp: the agent that wrote this held content from these confidential or sealed projects. It names projects and approvals, never content.">{{mayContain .}}</span>{{end}}
+      {{- range .Tags}} <span class="badge">{{.}}</span>{{end}}
+      {{- range .Triggers}} <span class="kind faint mono" data-trigger{{if .Skipped}} data-trigger-skipped title="Skipped: {{.Skipped}}"{{else if .Message}} data-trigger-message title="Tool-time rule: a Bash command this pattern matches shows the agent this line (warn), or is refused (refuse, on a memory the owner confirmed): {{.Message}}"{{else}} title="Tool-time rule: a Bash command this pattern matches shows the agent this memory (warn), or is refused (refuse, on a memory the owner confirmed)"{{end}}>{{.Label}}</span>{{end}}
+      {{- if .Source}}
+      <span class="item-fact item-source">written in {{if .SourceID}}<a href="/console/sessions/{{.SourceID}}">{{.Source}}</a>{{else}}<span>{{.Source}}</span>{{end}}</span>{{end}}
+      <span class="item-fact">updated {{agoTime .Updated}}</span>
+      <span class="item-fact">created {{agoTime .Created}}</span>
+{{end}}{{end}}
+
+{{define "memory-main"}}{{with .Memory}}
+      {{- with .Compare}}
+      <section class="item-diff" id="compare" aria-label="Compared with {{.With.Name}}">
+        <h2 class="item-card-hd">Compared with {{.With.Name}}, which it replaced <a href="{{.Close}}"{{if not $.Panel}} data-seam-query{{end}}>Close</a></h2>
+        {{- if .Same}}
+        <p class="item-card-sub">The text is the same: only the name, the description or the tags changed.</p>
+        {{- else}}
+        <div class="held-diff" role="group" aria-label="Line changes">{{range .Rows}}{{if eq .Op "fold"}}<span class="held-diff-fold">{{.Folded}} unchanged lines</span>{{else if eq .Op "cut"}}<span class="held-diff-fold">The rest of the change is not shown.</span>{{else}}<span class="held-diff-line" data-op="{{.Op}}"><span class="held-diff-sign">{{if eq .Op "del"}}&minus;{{else if eq .Op "add"}}+{{else}}&nbsp;{{end}}</span>{{.Text}}</span>{{end}}{{end}}</div>
+        {{- end}}
+      </section>
+      {{- end}}
+      {{- if not .BodyLoaded}}<div class="peek-note">Body unavailable</div>
+      {{- else if .BodyIsEcho}}
+      <div class="mv2-nobody">
+        {{icon "file-text"}}
+        <span>No body beyond the description yet: captured mid-session.{{if .SourceID}} <a href="/console/sessions/{{.SourceID}}">Open source session {{.Source}}</a> for the full context, or{{end}} <a href="{{.EditURL}}" title="{{.AbsPath}}">edit in editor</a> to expand it.</span>
+      </div>
+      {{- else}}<div class="prose doc">{{.Body}}</div>{{end}}
+{{end}}{{end}}
+
+{{define "memory-side"}}{{with .Memory}}{{$m := .}}
+      <section class="item-card" data-item-card="in-use">
+        <h2 class="item-card-hd">Reached agents</h2>
+        {{- if .MishapReports}}
+        <p class="item-card-sub item-in-use-mishaps" data-in-use="mishaps"><a href="/console/mishaps?tab=reports&amp;q={{.Name}}" title="The mishap reports that named this memory by its exact name: one many reports name is not preventing its mishap">named in {{.MishapReports}} mishap {{if eq .MishapReports 1}}report{{else}}reports{{end}}</a></p>
+        {{- end}}
+        <div class="item-stats">
+          {{- if .Injects}}
+          <span class="item-stat"><strong>{{.Injects}}&times;</strong>{{term "reached" "reached agents"}}</span>
+          {{- end}}
+          {{template "memory-surfaced-chip" .}}
+          {{template "memory-utility" .}}
+        </div>
+        <p class="item-card-sub"><span title="Explicit memory_read lookups. Near-zero by design: a briefing already carries the body (counted under reached), so agents rarely read a memory again that they already have.">read {{.Reads}}&times;</span>{{if .LastInjected}} &middot; last reached {{agoTime .LastInjected}}{{end}}</p>
+        {{- if .RuleMatches}}
+        <p class="item-card-sub" data-rule-matches><span title="How many times one of this memory's triggers matched an agent's Bash command (rule.matched events)">matched {{.RuleMatches}} {{if eq .RuleMatches 1}}time{{else}}times{{end}}</span></p>
+        {{- end}}
+        {{- with .SurfacedTo}}
+        <div class="item-sessions" id="surfaced-to">
+          {{range .Latest}}{{template "memory-surfaced-session" .}} {{end}}
+          {{- if .More}}<details class="item-sessions-more"><summary>+ {{len .More}} more</summary>{{range .More}}{{template "memory-surfaced-session" .}} {{end}}</details>{{end}}
+          {{- if .Earlier}} <span class="faint">and {{.Earlier}} earlier</span>{{end}}
+        </div>
+        {{- end}}
+      </section>
+      {{- if .ReplacedByID}}
+      <section class="item-card" data-item-card="replaced-by">
+        <h2 class="item-card-hd">Replaced by</h2>
+        <a class="mono" href="/console/memories/{{.ReplacedByID}}{{.QS}}">{{.ReplacedBy}}</a>
+      </section>
+      {{- end}}
+      {{- with .Replaced}}
+      <section class="item-card" data-item-card="replaces">
+        <h2 class="item-card-hd">Replaces</h2>
+        <ul class="item-list">
+          {{- range .}}
+          <li><a class="mono" href="{{.Href}}">{{.Name}}</a> {{memKind .Kind}}{{with .Compare}} <a class="item-compare" href="{{.}}"{{if not $.Panel}} data-seam-query{{end}} title="What changed from the one it replaced, line by line">Compare</a>{{end}}</li>
+          {{- end}}
+        </ul>
+      </section>
+      {{- end}}
+      {{- with .More}}
+      <section class="item-card" data-item-card="more">
+        <h2 class="item-card-hd">{{$m.MoreTitle}}</h2>
+        <ul class="item-list">
+          {{- range .}}
+          <li><a class="mono" href="/console/memories/{{.ID}}">{{.Name}}</a></li>
+          {{- end}}
+        </ul>
+        <a class="item-all" href="{{$m.MoreAll.Href}}">{{$m.MoreAll.Label}}{{icon "arrow-right"}}</a>
+      </section>
+      {{- end}}
+      <section class="item-card item-path" data-item-card="file">
+        <span class="path" title="{{.AbsPath}}">{{.FilePath}}</span>{{copyBtn .FilePath}}
+      </section>
+{{end}}{{end}}
+
+{{/* A note's tags as a person reads them (noteTags): each plan it belongs to
+     as a link with the plan's status, the tags written for people, and the
+     ones software stamps folded behind "+N". */}}
+{{define "note-tags"}}{{range .Plans}}<a class="lib-plan-chip" href="{{.Href}}"{{with .Title}} title="{{shownTitle .}}"{{end}}>{{icon "map"}}<span class="mono">plan:{{.Slug}}</span>{{if .Status}} <span class="badge {{.Tone}}">{{.Status}}</span>{{end}}</a>{{end}}{{range .Tags}}<span class="badge">{{.}}</span>{{end}}{{with .Machine}}<details class="lib-tag-fold"><summary class="badge" title="Tags agents and hooks add for software">+{{len .}}</summary>{{range .}}<span class="badge faint">{{.}}</span>{{end}}</details>{{end}}{{end}}
+
+{{/* A note's Delete (noteDelete): asked in the page first. A plan's narrative
+     says so in the question and needs its box ticked as well, since without
+     script the form posts on the first press. */}}
+{{define "note-delete"}}<form method="post" action="/console/notes/{{.ID}}/delete">
+          <input type="hidden" name="next" value="{{.DeleteNext}}">
+          {{range .Delete.Narrative}}<label class="ract-check" title="This note is plan:{{.}}'s narrative: agents that pick up the plan read it first. Tick to delete it anyway."><input type="checkbox" name="narrative" value="{{.}}" required>Delete the narrative of plan:{{.}}</label>{{end}}
+          <button class="ract danger" type="submit" data-confirm="Delete {{shownTitle .Title}} for good? Its file and index rows go, and nothing brings it back.{{range .Delete.Narrative}} This is plan:{{.}}'s narrative.{{end}}" data-confirm-label="Delete it">{{icon "trash-2"}}Delete</button>
+        </form>{{end}}
+
+{{define "note-banner"}}{{with .Note}}{{with .Delete.Blocked}}
+  <aside class="reader-status-banner muted item-banner" role="note">
+    {{icon "info"}}
+    <div><strong>Held writes keeps this note.</strong> {{.}} <a href="/console/held">Open Held writes</a></div>
+  </aside>
+{{- end}}{{end}}{{end}}
+
+{{define "note-actions"}}{{with .Note}}
+        <a class="ract" href="{{.EditURL}}" title="Open {{.AbsPath}}">{{icon "pencil"}}Edit in editor</a>
+        {{- if .Delete.Offered}}
+        {{template "note-delete" .}}
+        {{- end}}
+{{end}}{{end}}
+
+{{define "note-facts"}}{{with .Note}}
+      {{template "note-tags" .Tagged}}
+      {{- with agentPill "" .Model}} {{.}}{{end}}
+      {{- with .Account}} <span class="kind faint" data-account="{{.}}" title="Written by a restricted local account (peer_auth.restricted)">written by account {{.}}</span>{{end}}
+      {{- with .MayContain}} <span class="kind faint" data-may-contain title="Provenance stamp: the agent that wrote this held content from these confidential or sealed projects. It names projects and approvals, never content.">{{mayContain .}}</span>{{end}}
+      <span class="item-fact">updated {{agoTime .Updated}}</span>
+      <span class="item-fact">created {{agoTime .Created}}</span>
+      {{- if .Words}}
+      <span class="item-fact">{{.Words}} words &middot; about {{.Minutes}} minute{{if ne .Minutes 1}}s{{end}}</span>{{end}}
+      {{- if .SourceURL}}
+      <a class="item-fact" href="{{.SourceURL}}" rel="noopener noreferrer" target="_blank">{{icon "link"}}source</a>{{end}}
+{{end}}{{end}}
+
+{{define "note-main"}}{{with .Note}}
+      {{- if .BodyLoaded}}<div class="prose doc">{{.Body}}</div>{{else}}<div class="peek-note">Body unavailable</div>{{end}}
+{{end}}{{end}}
+
+{{define "note-side"}}{{with .Note}}{{$n := .}}
+      {{- range .PartOf}}
+      <section class="item-card" data-item-card="part-of" data-plan="{{.Slug}}">
+        <h2 class="item-card-hd">Part of</h2>
+        <a class="item-card-title" href="{{.Href}}">{{shownTitle .Title}}</a>
+        <p class="item-card-sub">{{if .Total}}{{.Done}}/{{.Total}} steps done{{else}}no steps yet{{end}}{{if not .Moved.IsZero}} &middot; moved {{agoTime .Moved}}{{end}}{{if .Status}} <span class="badge {{.Tone}}">{{.Status}}</span>{{end}}</p>
+        {{- if .Total}}
+        <div class="item-bar" aria-hidden="true"><span class="done" style="width:{{.Pct}}%"></span></div>
+        {{- end}}
+      </section>
+      {{- end}}
+      {{- with .More}}
+      <section class="item-card" data-item-card="more">
+        <h2 class="item-card-hd">{{$n.MoreTitle}}</h2>
+        <ul class="item-list">
+          {{- range .}}
+          <li><a href="/console/notes/{{.ID}}">{{shownTitle .Title}}</a></li>
+          {{- end}}
+        </ul>
+        <a class="item-all" href="{{$n.MoreAll.Href}}">{{$n.MoreAll.Label}}{{icon "arrow-right"}}</a>
+      </section>
+      {{- end}}
+      <section class="item-card item-path" data-item-card="file">
+        <span class="path" title="{{.AbsPath}}">{{.FilePath}}</span>{{copyBtn .FilePath}}
+      </section>
+{{end}}{{end}}
+

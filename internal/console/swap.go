@@ -45,6 +45,7 @@ var swapPages = map[string]bool{
 	"projectdetail": true,
 	"diary":         true,
 	"gardener":      true, // Review
+	"library":       true, // the list, a memory's page and a note's
 }
 
 // swapPath is an address a link may be swapped to, and the optional feature
@@ -64,6 +65,7 @@ var swapPaths = []swapPath{
 	{Path: "/console/tasks"}, {Path: "/console/tasks/*"},
 	{Path: "/console/projects"}, {Path: "/console/projects/*"},
 	{Path: "/console/diary", Feature: features.Diary},
+	{Path: libraryPath}, {Path: memoriesListPath + "/*"}, {Path: notesListPath + "/*"},
 	{Path: "/console/sessions"}, {Path: "/console/sessions/*"},
 	{Path: "/console/gardener"}, {Path: "/console/gardener/*"},
 }

@@ -87,32 +87,32 @@ func TestNlTagChipsLeaveMachineTagsOut(t *testing.T) {
 	libNote(t, mgr, "example-api", "survey", "Survey", at, []string{"research", "meeting", "created-by:gardener"})
 	libNote(t, mgr, "example-api", "retro", "Retro", at, []string{"retro"})
 
-	chips := nlChips(t, getHTMLBody(t, mux, "/console/notes"))
+	chips := nlChips(t, getHTMLBody(t, mux, "/console/library?type=notes"))
 	for _, machine := range []string{"cc-plan", "plan-status", "created-by", "plan:api-limits", "agent-cache"} {
 		require.NotContains(t, chips, machine, "a tag software stamps is no chip")
 	}
-	nlHasChip(t, chips, "/console/notes", "Everything", 3)
-	nlHasChip(t, chips, "/console/notes?plans=1", "plan narratives", 1)
-	nlHasChip(t, chips, "/console/notes?tag=research", "research", 2)
-	nlHasChip(t, chips, "/console/notes?tag=meeting", "meeting", 1)
-	nlHasChip(t, chips, "/console/notes?tag=retro", "retro", 1)
+	nlHasChip(t, chips, "/console/library?type=notes", "Everything", 3)
+	nlHasChip(t, chips, "/console/library?plans=1&type=notes", "plan narratives", 1)
+	nlHasChip(t, chips, "/console/library?tag=research&type=notes", "research", 2)
+	nlHasChip(t, chips, "/console/library?tag=meeting&type=notes", "meeting", 1)
+	nlHasChip(t, chips, "/console/library?tag=retro&type=notes", "retro", 1)
 	research, meeting, retro := nlChipAt(chips, "research"), nlChipAt(chips, "meeting"), nlChipAt(chips, "retro")
 	require.True(t, research > 0 && research < meeting && meeting < retro, "most notes first, then A to Z:\n%s", chips)
-	require.Contains(t, chips, `<a class="ml-chip on" href="/console/notes" aria-current="true">Everything`)
+	require.Contains(t, chips, `<a class="ml-chip on" href="/console/library?type=notes" aria-current="true">Everything`)
 
 	// A chip is a filter: on, counted in the header, cleared by Clear, and
 	// the others keep counting what choosing them would show.
-	page := getHTMLBody(t, mux, "/console/notes?tag=research")
+	page := getHTMLBody(t, mux, "/console/library?tag=research&type=notes")
 	require.Len(t, nlRows(page), 2)
 	require.Contains(t, page, "<strong>2</strong>of 3 notes")
-	require.Contains(t, page, `class="lib-clear" href="/console/notes"`)
+	require.Contains(t, page, `class="lib-clear" href="/console/library?type=notes"`)
 	chips = nlChips(t, page)
-	require.Contains(t, chips, `<a class="ml-chip on" href="/console/notes?tag=research" aria-current="true">research`)
-	nlHasChip(t, chips, "/console/notes?tag=retro", "retro", 1)
+	require.Contains(t, chips, `<a class="ml-chip on" href="/console/library?tag=research&amp;type=notes" aria-current="true">research`)
+	nlHasChip(t, chips, "/console/library?tag=retro&type=notes", "retro", 1)
 
 	// A tag the chips do not offer can still be asked for; it stays listed.
-	asked := nlChips(t, getHTMLBody(t, mux, "/console/notes?tag=created-by:gardener"))
-	require.Contains(t, asked, `<a class="ml-chip on" href="/console/notes?tag=created-by%3Agardener" aria-current="true">created-by:gardener<span class="n">1</span>`)
+	asked := nlChips(t, getHTMLBody(t, mux, "/console/library?tag=created-by:gardener&type=notes"))
+	require.Contains(t, asked, `<a class="ml-chip on" href="/console/library?tag=created-by%3Agardener&amp;type=notes" aria-current="true">created-by:gardener<span class="n">1</span>`)
 
 	// Past noteChipLimit tags, the ones most notes carry stay.
 	for i := range noteChipLimit + 2 {
@@ -122,9 +122,9 @@ func TestNlTagChipsLeaveMachineTagsOut(t *testing.T) {
 		}
 		libNote(t, mgr, "", fmt.Sprintf("many-%d", i), fmt.Sprintf("Many %d", i), at, tags)
 	}
-	chips = nlChips(t, getHTMLBody(t, mux, "/console/notes"))
+	chips = nlChips(t, getHTMLBody(t, mux, "/console/library?type=notes"))
 	require.Equal(t, noteChipLimit+2, strings.Count(chips, `class="ml-chip`), "Everything, plan narratives and %d tags", noteChipLimit)
-	nlHasChip(t, chips, "/console/notes?tag=common", "common", noteChipLimit)
+	nlHasChip(t, chips, "/console/library?tag=common&type=notes", "common", noteChipLimit)
 }
 
 // "plan narratives" counts and lists the notes tagged plan:<slug>, a
@@ -137,15 +137,15 @@ func TestNlPlanNarrativesCountsPlanNotes(t *testing.T) {
 	libNote(t, mgr, "example-ops", "cc-agent-1", "Planning subagent", at.Add(2*time.Minute), []string{"agent-cache", "plan:dns-cutover"})
 	libNote(t, mgr, "example-ops", "loose", "Loose note", at, []string{"plan:", "research"})
 
-	chips := nlChips(t, getHTMLBody(t, mux, "/console/notes"))
-	nlHasChip(t, chips, "/console/notes?plans=1", "plan narratives", 2)
-	page := getHTMLBody(t, mux, "/console/notes?plans=1")
+	chips := nlChips(t, getHTMLBody(t, mux, "/console/library?type=notes"))
+	nlHasChip(t, chips, "/console/library?plans=1&type=notes", "plan narratives", 2)
+	page := getHTMLBody(t, mux, "/console/library?plans=1&type=notes")
 	require.Equal(t, []string{b.ID, a.ID}, nlRows(page))
-	require.Contains(t, nlChips(t, page), `<a class="ml-chip on" href="/console/notes?plans=1" title=`)
+	require.Contains(t, nlChips(t, page), `<a class="ml-chip on" href="/console/library?plans=1&amp;type=notes" title=`)
 
-	shown := getHTMLBody(t, mux, "/console/notes?caches=1&plans=1")
+	shown := getHTMLBody(t, mux, "/console/library?caches=1&plans=1&type=notes")
 	require.Len(t, nlRows(shown), 3)
-	nlHasChip(t, nlChips(t, shown), "/console/notes?caches=1&plans=1", "plan narratives", 3)
+	nlHasChip(t, nlChips(t, shown), "/console/library?caches=1&plans=1&type=notes", "plan narratives", 3)
 
 	var d notesData
 	getJSON(t, mux, "/console/notes?format=json&plans=1", &d)
@@ -164,28 +164,28 @@ func TestNlWorkingCopiesFoldedByDefault(t *testing.T) {
 	c1 := libNote(t, mgr, "example-ops", "cc-agent-1", "Planning subagent one", at.Add(time.Minute), []string{"agent-cache", "plan:dns-cutover", "agent:scout"})
 	c2 := libNote(t, mgr, "example-web", "cc-agent-2", "Planning subagent two", at.Add(2*time.Minute), []string{"agent-cache"})
 
-	page := getHTMLBody(t, mux, "/console/notes")
+	page := getHTMLBody(t, mux, "/console/library?type=notes")
 	require.Equal(t, []string{plan.ID}, nlRows(page))
-	require.Contains(t, page, "<strong>1</strong>note\n")
+	require.Contains(t, page, "<strong>1</strong>note</span>")
 	chips := nlChips(t, page)
-	require.Contains(t, chips, `<span class="nl-fold" data-nl-fold>2 agent working copies folded &middot; <a href="/console/notes?caches=1"`)
+	require.Contains(t, chips, `<span class="nl-fold" data-nl-fold>2 agent working copies folded &middot; <a href="/console/library?caches=1&amp;type=notes"`)
 	require.NotContains(t, chips, "agent:scout", "a folded copy's tags are no chips")
-	nlHasChip(t, chips, "/console/notes", "Everything", 1)
+	nlHasChip(t, chips, "/console/library?type=notes", "Everything", 1)
 
-	shown := getHTMLBody(t, mux, "/console/notes?caches=1")
+	shown := getHTMLBody(t, mux, "/console/library?caches=1&type=notes")
 	require.Equal(t, []string{c2.ID, c1.ID, plan.ID}, nlRows(shown))
 	require.Contains(t, nlRow(t, shown, c1.ID), `<span class="nl-copy"`)
 	require.NotContains(t, nlRow(t, shown, plan.ID), `<span class="nl-copy"`)
-	require.Contains(t, nlChips(t, shown), `2 agent working copies shown &middot; <a href="/console/notes"`)
-	nlHasChip(t, nlChips(t, shown), "/console/notes?caches=1&tag=agent%3Ascout", "agent:scout", 1)
+	require.Contains(t, nlChips(t, shown), `2 agent working copies shown &middot; <a href="/console/library?type=notes"`)
+	nlHasChip(t, nlChips(t, shown), "/console/library?caches=1&tag=agent%3Ascout&type=notes", "agent:scout", 1)
 	main := libMain(t, shown)
 	require.Contains(t, main, `<input type="hidden" name="caches" value="1">`, "typing keeps them shown")
-	require.Contains(t, main, `href="/console/notes?caches=1&amp;sort=name" title="A to Z">Name</a>`, "so does a sort")
-	require.Contains(t, main, `href="/console/notes?caches=1&amp;fav=1"`, "and Starred")
+	require.Contains(t, main, `href="/console/library?caches=1&amp;sort=name&amp;type=notes" title="A to Z">Name</a>`, "so does a sort")
+	require.Contains(t, main, `href="/console/library?caches=1&amp;fav=1&amp;type=notes"`, "and Starred")
 	require.Contains(t, main, `id="ml-`+c1.ID+`" href="/console/notes/`+c1.ID+`?caches=1" data-peek>`, "and a row's page")
 
 	// Filtered to one project, the line counts that project's copies.
-	ops := nlChips(t, getHTMLBody(t, mux, "/console/notes?project=example-ops"))
+	ops := nlChips(t, getHTMLBody(t, mux, "/console/library?project=example-ops&type=notes"))
 	require.Contains(t, ops, "1 agent working copy folded")
 
 	// A copy's own page places it among its project's notes with the copies
@@ -199,9 +199,9 @@ func TestNlWorkingCopiesFoldedByDefault(t *testing.T) {
 	// Nothing but copies: the list says so, and shows them on request.
 	_, mgr2, mux2 := newConsoleWithFiles(t)
 	libNote(t, mgr2, "", "cc-agent-3", "Only a copy", at, []string{"agent-cache"})
-	only := libMain(t, getHTMLBody(t, mux2, "/console/notes"))
+	only := libMain(t, getHTMLBody(t, mux2, "/console/library?type=notes"))
 	require.Contains(t, only, "Every note here is an agent working copy, folded away.")
-	require.Contains(t, only, `<a href="/console/notes?caches=1" data-seam-query>Show them</a>`)
+	require.Contains(t, only, `<a href="/console/library?caches=1&amp;type=notes" data-seam-query>Show them</a>`)
 }
 
 // A row: the title, the description, each plan chip with the plan's status,
@@ -225,7 +225,7 @@ func TestNlRowShowsPlanStatusTagsWordsAndAge(t *testing.T) {
 		require.NoError(t, store.CreateTask(ctx, db, task))
 	}
 
-	page := getHTMLBody(t, mux, "/console/notes")
+	page := getHTMLBody(t, mux, "/console/library?type=notes")
 	row := nlRow(t, page, long.ID)
 	require.Contains(t, row, `href="/console/notes/`+long.ID+`?sort=recent" data-peek>`, "the default list names itself, so the page knows its place")
 	require.Contains(t, row, `<span class="nl-title">Webhook postmortem</span><span class="ml-desc">The timeline.</span>`)
@@ -243,7 +243,7 @@ func TestNlRowShowsPlanStatusTagsWordsAndAge(t *testing.T) {
 	require.Contains(t, capRow, `<span class="mono">plan:api-rate-limiting</span> <span class="badge warn">presented</span>`)
 	require.Contains(t, capRow, `<span class="nl-when">5 words &middot; `)
 
-	one := getHTMLBody(t, mux, "/console/notes?project=example-api")
+	one := getHTMLBody(t, mux, "/console/library?project=example-api&type=notes")
 	require.NotContains(t, nlRow(t, one, long.ID), "ml-proj", "one project's rows name no project")
 	require.Contains(t, one, `<a class="ml-row nl-row" id="ml-`+capture.ID+`" href="/console/notes/`+capture.ID+`?project=example-api" data-peek>`)
 }
@@ -259,13 +259,13 @@ func TestNlDayGroupsAndPages(t *testing.T) {
 	for i := range notePageSize + 10 {
 		libNote(t, mgr, "example-ops", fmt.Sprintf("old-%02d", i), fmt.Sprintf("Old %02d", i), now.AddDate(0, -3, 0).Add(time.Duration(i)*time.Minute).UTC(), nil)
 	}
-	page := libMain(t, getHTMLBody(t, mux, "/console/notes"))
+	page := libMain(t, getHTMLBody(t, mux, "/console/library?type=notes"))
 	require.Len(t, nlRows(page), notePageSize)
 	require.Contains(t, page, `<h2 id="ml-gh-today">Today</h2><span class="ml-note">1 changed</span>`)
 	require.Contains(t, page, `<h2 id="ml-gh-older">Older</h2><span class="ml-note">60 changed</span>`, "a group counts its rows past the page")
 	require.Contains(t, page, "Showing <strong>50</strong> of 61 &middot; Newest first")
-	require.Contains(t, page, `<a class="ml-more" href="/console/notes?show=100" data-seam-query>Show the other 11</a>`)
-	all := libMain(t, getHTMLBody(t, mux, "/console/notes?show=100"))
+	require.Contains(t, page, `<a class="ml-more" href="/console/library?show=100&amp;type=notes" data-seam-query>Show the other 11</a>`)
+	all := libMain(t, getHTMLBody(t, mux, "/console/library?show=100&type=notes"))
 	require.Len(t, nlRows(all), notePageSize+11)
 	require.NotContains(t, all, `class="ml-more"`)
 	require.Contains(t, all, "61 notes &middot; Newest first")
@@ -273,8 +273,8 @@ func TestNlDayGroupsAndPages(t *testing.T) {
 	for i := range notePageSize {
 		libNote(t, mgr, "", fmt.Sprintf("more-%02d", i), fmt.Sprintf("More %02d", i), now.AddDate(0, -4, 0).UTC(), nil)
 	}
-	require.Contains(t, getHTMLBody(t, mux, "/console/notes"), `href="/console/notes?show=100" data-seam-query>Show 50 more</a>`)
-	byName := libMain(t, getHTMLBody(t, mux, "/console/notes?sort=name&project=example-ops&show=100"))
+	require.Contains(t, getHTMLBody(t, mux, "/console/library?type=notes"), `href="/console/library?show=100&amp;type=notes" data-seam-query>Show 50 more</a>`)
+	byName := libMain(t, getHTMLBody(t, mux, "/console/library?project=example-ops&show=100&sort=name&type=notes"))
 	require.Contains(t, byName, `<h2 id="ml-gh-all">A to Z</h2><span class="ml-note">61</span>`)
 	require.Equal(t, "Fresh", strings.TrimSpace(html.UnescapeString(regexp.MustCompile(`<span class="nl-title">([^<]+)</span>`).FindAllStringSubmatch(byName, -1)[0][1])))
 	require.NotContains(t, byName, "ml-proj")
@@ -289,7 +289,7 @@ func TestNlItemPageFollowsTheChip(t *testing.T) {
 	libNote(t, mgr, "example-ops", "b", "Between", at.Add(time.Minute), []string{"meeting"})
 	c := libNote(t, mgr, "example-web", "c", "Gamma", at.Add(2*time.Minute), []string{"research"})
 
-	list := getHTMLBody(t, mux, "/console/notes?tag=research")
+	list := getHTMLBody(t, mux, "/console/library?tag=research&type=notes")
 	require.Equal(t, []string{c.ID, a.ID}, nlRows(list))
 	href := regexp.MustCompile(`href="([^"]+)"`).FindStringSubmatch(nlRow(t, list, c.ID))
 	require.NotNil(t, href)
@@ -299,7 +299,7 @@ func TestNlItemPageFollowsTheChip(t *testing.T) {
 	require.Equal(t, "1 of 2 notes tagged research", pos)
 	require.Empty(t, prev)
 	require.Equal(t, "/console/notes/"+a.ID+"?tag=research", next)
-	require.Contains(t, frame, `href="/console/notes?tag=research"`, "the way back is the chip's list")
+	require.Contains(t, frame, `href="/console/library?tag=research&amp;type=notes"`, "the way back is the chip's list")
 
 	plansPage := itFrame(t, getHTMLBody(t, mux, "/console/notes/"+a.ID+"?plans=1"))
 	require.Contains(t, plansPage, "2 of 2 notes in example-ops", "a list that does not hold it falls back to its project's")
@@ -317,7 +317,7 @@ func TestNlBadViewValuesAre400(t *testing.T) {
 		"show=0":     `invalid show "0": a number of rows, 1 or more`,
 		"show=many":  `invalid show "many"`,
 	} {
-		for _, path := range []string{"/console/notes?", "/console/notes/" + n.ID + "?", "/console/notes/" + n.ID + "?reader=1&"} {
+		for _, path := range []string{"/console/library?type=notes&", "/console/notes/" + n.ID + "?"} {
 			rr := getPeek(t, mux, path+query)
 			require.Equal(t, http.StatusBadRequest, rr.Code, path+query)
 			require.Contains(t, html.UnescapeString(rr.Body.String()), want, path+query)
@@ -495,7 +495,7 @@ func TestNlLockedProjectIsAbsent(t *testing.T) {
 		ProjectSlug: "example-locked", PlanSlug: "shared-plan", CreatedAt: at, UpdatedAt: at}))
 
 	locked, unlocked := console(view), console(db)
-	for _, p := range []string{"/console/notes", "/console/notes?tag=research", "/console/notes?caches=1",
+	for _, p := range []string{"/console/library?type=notes", "/console/library?tag=research&type=notes", "/console/library?caches=1&type=notes",
 		"/console/notes?plans=1", "/console/notes?q=secret", "/console/notes?format=json", "/console/notes?format=json&caches=1"} {
 		rr := getPeek(t, locked, p)
 		require.Equal(t, http.StatusOK, rr.Code, p)
@@ -503,15 +503,15 @@ func TestNlLockedProjectIsAbsent(t *testing.T) {
 			require.NotContains(t, rr.Body.String(), gone, "%s names the locked project's %s", p, gone)
 		}
 	}
-	page := getHTMLBody(t, locked, "/console/notes?caches=1")
+	page := getHTMLBody(t, locked, "/console/library?caches=1&type=notes")
 	require.Equal(t, []string{open.ID}, nlRows(page))
 	chips := nlChips(t, page)
-	nlHasChip(t, chips, "/console/notes?caches=1&tag=research", "research", 1)
+	nlHasChip(t, chips, "/console/library?caches=1&tag=research&type=notes", "research", 1)
 	require.Contains(t, chips, "0 agent working copies shown")
 
-	all := getHTMLBody(t, unlocked, "/console/notes?caches=1")
+	all := getHTMLBody(t, unlocked, "/console/library?caches=1&type=notes")
 	require.Equal(t, []string{cache.ID, hidden.ID, open.ID}, nlRows(all), "without the lock the list holds them: the absence is the view's")
-	nlHasChip(t, nlChips(t, all), "/console/notes?caches=1&tag=research", "research", 2)
+	nlHasChip(t, nlChips(t, all), "/console/library?caches=1&tag=research&type=notes", "research", 2)
 }
 
 // The project switcher, Starred and Clear keep the chip and the fold, and
@@ -524,15 +524,15 @@ func TestNlControlsKeepTheView(t *testing.T) {
 	libNote(t, mgr, "example-web", "c", "Gamma", at, nil)
 	require.Equal(t, http.StatusSeeOther, postFavorite(mux, "note", a.ID, url.Values{"favorite": {"1"}}).Code)
 
-	main := libMain(t, getHTMLBody(t, mux, "/console/notes?tag=research&caches=1&q=a"))
-	require.Contains(t, main, `href="/console/notes?caches=1&amp;fav=1&amp;q=a&amp;tag=research"`, "Starred keeps them")
+	main := libMain(t, getHTMLBody(t, mux, "/console/library?caches=1&q=a&tag=research&type=notes"))
+	require.Contains(t, main, `href="/console/library?caches=1&amp;fav=1&amp;q=a&amp;tag=research&amp;type=notes"`, "Starred keeps them")
 	require.Contains(t, main, `Starred<span class="n">1</span>`)
-	require.Contains(t, main, `class="lib-clear" href="/console/notes?caches=1"`, "Clear drops the chip, keeps the fold")
+	require.Contains(t, main, `class="lib-clear" href="/console/library?caches=1&amp;type=notes"`, "Clear drops the chip, keeps the fold")
 	for _, keep := range []string{`name="caches" value="1"`, `name="tag" value="research"`} {
 		require.Contains(t, main, `<input type="hidden" `+keep+`>`, "typing keeps them")
 	}
-	require.Contains(t, main, `href="/console/notes?caches=1&amp;project=example-web&amp;q=a&amp;tag=research"`, "a project keeps them")
-	require.Contains(t, main, `href="/console/notes?caches=1&amp;q=a&amp;sort=favorites&amp;tag=research">Starred</a>`, "a sort keeps them")
+	require.Contains(t, main, `href="/console/library?caches=1&amp;project=example-web&amp;q=a&amp;tag=research&amp;type=notes"`, "a project keeps them")
+	require.Contains(t, main, `href="/console/library?caches=1&amp;q=a&amp;sort=favorites&amp;tag=research&amp;type=notes">Starred</a>`, "a sort keeps them")
 }
 
 // A plan chip's status is the plan its link opens: the slug in the note's
@@ -547,8 +547,8 @@ func TestNlPlanChipIsTheNotesProjectsPlan(t *testing.T) {
 	a := libNote(t, mgr, "example-ops", "shared-narrative", "Shared narrative", at, []string{"plan:shared"})
 
 	want := `<span class="mono">plan:shared</span> <span class="badge ">ready</span>`
-	require.Contains(t, nlRow(t, getHTMLBody(t, mux, "/console/notes"), a.ID), want)
-	for _, path := range []string{"/console/notes/" + a.ID, "/console/notes/" + a.ID + "?reader=1"} {
+	require.Contains(t, nlRow(t, getHTMLBody(t, mux, "/console/library?type=notes"), a.ID), want)
+	for _, path := range []string{"/console/notes/" + a.ID, "/console/notes/" + a.ID + "?peek=1"} {
 		body := getPeek(t, mux, path).Body.String()
 		require.Contains(t, body, `href="/console/plans/shared?project=example-ops"`, path)
 		require.Contains(t, body, want, path)

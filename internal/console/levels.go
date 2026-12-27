@@ -140,7 +140,7 @@ func screenForPath(reg []screen, path string) (screen, bool) {
 	var best screen
 	found := false
 	for _, sc := range reg {
-		match := path == sc.Href || sc.holdsItem(path)
+		match := path == sc.Href || slices.Contains(sc.Took, path) || sc.holdsItem(path)
 		if match && (!found || len(sc.Href) > len(best.Href)) {
 			best, found = sc, true
 		}
@@ -152,6 +152,9 @@ func screenForPath(reg []screen, path string) (screen, bool) {
 // where its items live: a page of the screen that is not the screen itself.
 func (sc screen) holdsItem(path string) bool {
 	below := func(at string) bool { return strings.HasPrefix(path, strings.TrimSuffix(at, "/")+"/") }
+	if slices.ContainsFunc(sc.Took, below) {
+		return true
+	}
 	return sc.Items != "" && (path == sc.Items || below(sc.Items)) || sc.Href != homePath && below(sc.Href)
 }
 

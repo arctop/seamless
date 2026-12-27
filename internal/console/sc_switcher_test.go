@@ -152,7 +152,7 @@ func scParse(t *testing.T, body string) scView {
 // saying how many. Recent is the browser's: drawn empty, for scope.js.
 func scOrderMostActiveFirst(t *testing.T, mux *http.ServeMux, db *sql.DB, fx demokit.ReviewFixture) {
 	ctx := context.Background()
-	body := scGet(t, mux, "/console/memories")
+	body := scGet(t, mux, "/console/library?type=memories")
 	v := scParse(t, body)
 	var page memoriesData
 	getJSON(t, mux, "/console/memories?format=json", &page)
@@ -309,7 +309,7 @@ func TestScLockedProjectHasNoCount(t *testing.T) {
 	require.NoError(t, store.SetProjectFavorite(ctx, lc.db, lockedSlug, true))
 	require.NoError(t, store.SetProjectFavorite(ctx, lc.db, openSlug, true))
 
-	for _, path := range []string{"/console/memories", "/console/notes", "/console/memories?project=" + lockedSlug} {
+	for _, path := range []string{"/console/library?type=memories", "/console/library?type=notes", "/console/library?type=memories&project=" + lockedSlug} {
 		code, body := lc.get(t, path, "")
 		require.Equal(t, http.StatusOK, code, path)
 		require.NotContains(t, body, lockedSecret, path)
@@ -335,7 +335,7 @@ func TestScLockedProjectHasNoCount(t *testing.T) {
 			require.True(t, lock.On)
 			continue
 		}
-		if !strings.HasPrefix(path, "/console/memories") {
+		if !strings.HasPrefix(path, "/console/library?type=memories") {
 			continue
 		}
 		var open *scRow
@@ -354,7 +354,7 @@ func TestScLockedProjectHasNoCount(t *testing.T) {
 // <a href>, the field hidden until scope.js shows it, the quiet projects
 // listed under their heading, and nothing to submit.
 func scNoScriptMarkupIsAListOfLinks(t *testing.T, mux *http.ServeMux) {
-	v := scParse(t, scGet(t, mux, "/console/memories"))
+	v := scParse(t, scGet(t, mux, "/console/library?type=memories"))
 	m := v.Markup
 	require.True(t, strings.HasPrefix(m, `<details class="menu scope" data-scope data-scope-current="">`))
 	require.Contains(t, m, `<summary class="menu-btn scope-btn" aria-label="Project: All projects" aria-keyshortcuts="p"`)
@@ -370,7 +370,7 @@ func scNoScriptMarkupIsAListOfLinks(t *testing.T, mux *http.ServeMux) {
 	require.NotEmpty(t, v.Quiet, "the quiet projects are links too, for a page with no field")
 	for _, r := range append(append([]scRow{v.All}, v.Active...), v.Quiet...) {
 		require.True(t, r.Query, "%s patches the view in place", r.Value)
-		require.True(t, strings.HasPrefix(r.Href, "/console/memories"), r.Href)
+		require.True(t, strings.HasPrefix(r.Href, "/console/library?"), r.Href)
 	}
 }
 
@@ -379,9 +379,9 @@ func scNoScriptMarkupIsAListOfLinks(t *testing.T, mux *http.ServeMux) {
 // stay.
 func scChoosingKeepsTheOtherFilters(t *testing.T, mux *http.ServeMux) {
 	for _, tc := range []struct{ list, query string }{
-		{"/console/memories", "group=project&kind=gotcha&q=e&sort=reach"},
-		{"/console/notes", "group=project&q=e&sort=name"},
-		{"/console/notes", "project=global&q=e"},
+		{"/console/library", "group=project&kind=gotcha&q=e&sort=reach&type=memories"},
+		{"/console/library", "group=project&q=e&sort=name&type=notes"},
+		{"/console/library", "project=global&q=e&type=notes"},
 	} {
 		want, err := url.ParseQuery(tc.query)
 		require.NoError(t, err)
@@ -404,7 +404,7 @@ func scChoosingKeepsTheOtherFilters(t *testing.T, mux *http.ServeMux) {
 			require.Equal(t, keep, got, "%s keeps every other filter", r.Href)
 		}
 	}
-	v := scParse(t, scGet(t, mux, "/console/notes?project=global"))
+	v := scParse(t, scGet(t, mux, "/console/library?project=global&type=notes"))
 	require.Equal(t, "Global inbox", v.Label, "Notes names the global scope its own way")
 	require.Equal(t, "global", v.Current)
 }
@@ -445,7 +445,7 @@ func TestScScriptFiltersInThePage(t *testing.T) {
 // g p is Plans: the chord's second key is read from the nav, and Plans
 // carries p. With the hint up, scope.js leaves p to the shell (above).
 func scGPStaysPlans(t *testing.T, mux *http.ServeMux) {
-	body := scGet(t, mux, "/console/memories")
+	body := scGet(t, mux, "/console/library?type=memories")
 	require.Regexp(t, `<a href="/console/plans" data-key="p"`, body)
 	var raw json.RawMessage
 	getJSON(t, mux, "/console/memories?format=json", &raw)

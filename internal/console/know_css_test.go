@@ -64,13 +64,13 @@ func TestKnowCSS_TheRulesThisStepRestsOn(t *testing.T) {
 	for _, want := range []string{
 		// The Gardener's rail head no longer lets rows read through it.
 		".gardener-page .rail-group-hd { background: var(--paper); -webkit-backdrop-filter: none; backdrop-filter: none; }",
-		// A note's context column, with its outline, stays beside the text.
-		`.item-page[data-item="note"] .item-side { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; }`,
 		// No dead weight is a quiet panel, not a green one.
 		".retrieval-deadweight-panel.quiet { border-color: var(--border); }",
 	} {
 		require.Contains(t, css, want)
 	}
+	// The outline of a memory or a note stays beside the text as it scrolls.
+	require.Contains(t, knStatic(t, "screen-library.css"), `.item-side > .item-toc { position: sticky; top: 16px;`)
 	require.NotContains(t, css, ".retrieval-deadweight-panel.healthy")
 	require.False(t, strings.Contains(css, ".gardener-ask-off a"), "the ask line has no link to style")
 }

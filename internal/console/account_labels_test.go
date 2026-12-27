@@ -110,9 +110,9 @@ func TestAccountChips_LabelAccountItemsAndLeaveOwnerItemsAlone(t *testing.T) {
 	for _, tc := range []struct {
 		name, labeled, owner string
 	}{
-		{"memory reader", "/console/memories/" + ids.memory + "?reader=1", "/console/memories/" + ids.ownerMemory + "?reader=1"},
+		{"memory reader", "/console/memories/" + ids.memory + "?peek=1", "/console/memories/" + ids.ownerMemory + "?peek=1"},
 		{"memory peek", "/console/memories/" + ids.memory + "?peek=1", "/console/memories/" + ids.ownerMemory + "?peek=1"},
-		{"note reader", "/console/notes/" + ids.note + "?reader=1", "/console/notes/" + ids.ownerNote + "?reader=1"},
+		{"note reader", "/console/notes/" + ids.note + "?peek=1", "/console/notes/" + ids.ownerNote + "?peek=1"},
 		{"note peek", "/console/notes/" + ids.note + "?peek=1", "/console/notes/" + ids.ownerNote + "?peek=1"},
 		{"task reader", "/console/tasks/" + ids.task + "?reader=1", "/console/tasks/" + ids.ownerTask + "?reader=1"},
 		{"task peek", "/console/tasks/" + ids.task + "?peek=1", "/console/tasks/" + ids.ownerTask + "?peek=1"},

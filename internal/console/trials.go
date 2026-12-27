@@ -146,7 +146,7 @@ func (s *Service) trialsPage(ctx context.Context, lab, outcome string) (trialsDa
 // for JSON, and the Labs screen with the same filters for a browser.
 func (s *Service) trialsList(w http.ResponseWriter, r *http.Request) {
 	if !wantsJSON(r) {
-		http.Redirect(w, r, withQuery(labsPath, r.URL.RawQuery), http.StatusFound)
+		http.Redirect(w, r, joinQuery(labsPath, r.URL.RawQuery), http.StatusFound)
 		return
 	}
 	q := r.URL.Query()

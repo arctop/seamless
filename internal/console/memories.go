@@ -27,7 +27,9 @@ import (
 // starred rows first.
 var memorySortKeys = []string{"recent", "name", "reach", "utility", "favorites"}
 
-// memoriesListPath is the Memories screen's list URL.
+// memoriesListPath is where a memory's own page lives, and the address the
+// Memories list had: it answers JSON, and leads to the Library
+// (library_list.go).
 const memoriesListPath = "/console/memories"
 
 // memoryPageSize is how many rows the Memories list draws at a time across
@@ -61,6 +63,7 @@ type memoryRow struct {
 	LastInjected *time.Time   `json:"lastInjected,omitempty"`
 	AbsPath      string       `json:"absPath"`
 	EditURL      template.URL `json:"-"` // vscode://file link; template.URL so it survives sanitization
+	hash         string       // the index's content hash (rowPick)
 }
 
 // ScopeLabel names the row's scope as the list's project chip does.
@@ -120,9 +123,14 @@ type memoriesData struct {
 	StatusLink libLink   `json:"-"`
 	StaleLink  libLink   `json:"-"` // the Going stale toggle (memoryView.Stale)
 	libView    `json:"-"`
-	// Item is a memory's own page (itempage.go): set, the screen draws it
-	// instead of the list. HTML only.
-	Item *itemPage `json:"-"`
+	// listed are the rows of the list's own status, before any page is cut;
+	// everything and tagCounts are what the Library's tag chips over both
+	// halves count (allTagChips). inherited are the global memories a
+	// project's tab lists after its own.
+	listed     []memoryRow
+	inherited  []memoryRow
+	everything int
+	tagCounts  map[string]int
 }
 
 // memoryView is the Memories list's own state beyond the library's
@@ -136,6 +144,8 @@ type memoryView struct {
 	// Stale keeps only the memories going stale (?stale=1): the Knowledge
 	// sky's filter, carried to the list (skyCuts.stale is the predicate).
 	Stale bool
+	// Tag keeps only the memories with that tag (?tag=).
+	Tag string
 }
 
 // size is how many rows the list across every project draws.
@@ -149,7 +159,7 @@ func (v memoryView) size() int {
 // parseMemoryView reads the list's own state from its URL. A value it cannot
 // read is an error naming what it takes, as parseLibQuery's are.
 func parseMemoryView(q url.Values) (memoryView, error) {
-	var v memoryView
+	v := memoryView{Tag: strings.TrimSpace(q.Get("tag"))}
 	switch st := q.Get("status"); st {
 	case "":
 	case "inactive":
@@ -174,14 +184,25 @@ func parseMemoryView(q url.Values) (memoryView, error) {
 	return v, nil
 }
 
-// parseMemoryRequest reads the whole Memories state from a request: the
-// library's and the list's own. ok=false means the 400 was already written.
-func (s *Service) parseMemoryRequest(w http.ResponseWriter, r *http.Request) (libQuery, memoryView, bool) {
-	lq, ok := s.parseLibRequest(w, r, memorySortKeys, true)
-	if !ok {
-		return libQuery{}, memoryView{}, false
+// parseMemoryState reads the whole state of a list of memories from a query:
+// the library's and the list's own.
+func parseMemoryState(q url.Values, sortKeys []string) (libQuery, memoryView, error) {
+	lq, err := parseLibQuery(q, sortKeys, true)
+	if err != nil {
+		return libQuery{}, memoryView{}, err
 	}
-	v, err := parseMemoryView(r.URL.Query())
+	v, err := parseMemoryView(q)
+	if err != nil {
+		return libQuery{}, memoryView{}, err
+	}
+	lq.Type = libTypeMemories
+	return lq, v, nil
+}
+
+// parseMemoryRequest is parseMemoryState for a request; ok=false means the
+// 400 was already written.
+func (s *Service) parseMemoryRequest(w http.ResponseWriter, r *http.Request) (libQuery, memoryView, bool) {
+	lq, v, err := parseMemoryState(r.URL.Query(), memorySortKeys)
 	if err != nil {
 		s.badRequest(w, r, err.Error())
 		return libQuery{}, memoryView{}, false
@@ -202,12 +223,15 @@ func memoryValues(lq libQuery, v memoryView, forceSort bool) url.Values {
 	if v.Stale {
 		q.Set("stale", "1")
 	}
+	if v.Tag != "" {
+		q.Set("tag", v.Tag)
+	}
 	return q
 }
 
 // memoryListHref is the list at state lq and v.
 func memoryListHref(lq libQuery, v memoryView) string {
-	return memoriesListPath + encodeQS(memoryValues(lq, v, false))
+	return lq.base() + encodeQS(memoryValues(lq, v, false))
 }
 
 // memoryListQS is the query a row of the list carries to its memory's own
@@ -215,14 +239,15 @@ func memoryListHref(lq libQuery, v memoryView) string {
 // state without its page size, and on the default list its sort, so the
 // page knows it came from a list at all (namesMemoryList).
 func memoryListQS(lq libQuery, v memoryView) string {
-	// A going-stale list's rows name no list: the place query
-	// (store.MemoryPlace) does not know that filter, and a place that walked
+	// A going-stale or a tag's list's rows name no list: the place query
+	// (store.MemoryPlace) does not know those filters, and a place that walked
 	// another list than the one left would be wrong. Such a memory's page
 	// places it in its project and kind.
-	if v.Stale {
+	if v.Stale || v.Tag != "" {
 		return ""
 	}
 	v.Show = 0
+	lq = lq.place()
 	if qs := encodeQS(memoryValues(lq, v, false)); qs != "" {
 		return qs
 	}
@@ -251,7 +276,7 @@ func namesMemoryList(q url.Values) bool {
 // memories going stale stays among them. The page size is not kept: a
 // new choice starts at the first rows.
 func carryStatus(href string, v memoryView) string {
-	if !v.Inactive && !v.Stale {
+	if !v.Inactive && !v.Stale && v.Tag == "" {
 		return href
 	}
 	u, err := url.Parse(href)
@@ -264,6 +289,9 @@ func carryStatus(href string, v memoryView) string {
 	}
 	if v.Stale {
 		q.Set("stale", "1")
+	}
+	if v.Tag != "" {
+		q.Set("tag", v.Tag)
 	}
 	u.RawQuery = q.Encode()
 	return u.String()
@@ -414,6 +442,32 @@ func (s *Service) memoriesPage(ctx context.Context, lq libQuery, v memoryView) (
 	return s.memoriesPageAt(ctx, lq, v, time.Now())
 }
 
+// memorySources is sourceSessionResolver with the sessions mems name by id read
+// at once: the list resolves a source for every match, and at the owner's
+// scale each was a statement of its own (902 of the page's 918).
+func (s *Service) memorySources(ctx context.Context, mems []core.Memory) func(string) core.Session {
+	one := s.sourceSessionResolver(ctx)
+	asked := map[string]bool{}
+	var ids []string
+	for _, m := range mems {
+		if src := m.SourceSession; !asked[src] && store.LooksLikeSessionULID(src) {
+			asked[src] = true
+			ids = append(ids, src)
+		}
+	}
+	known, err := store.SessionsByIDs(ctx, s.db(ctx), ids)
+	if err != nil {
+		s.logger.Warn("console: memory source sessions", "error", err)
+		return one
+	}
+	return func(src string) core.Session {
+		if asked[src] {
+			return known[src] // zero for a session that is gone, as one answers
+		}
+		return one(src)
+	}
+}
+
 // memoriesPageAt assembles the Memories screen at now (the day groups'
 // clock): the JSON answer's every match, and the page's list and controls.
 // Every read goes through the request's handle, so a locked project's
@@ -446,18 +500,31 @@ func (s *Service) memoriesPageAt(ctx context.Context, lq libQuery, v memoryView,
 	// inactive rows collected separately. Every filter applies to both sets.
 	// The controls count the list's own status: what choosing them would
 	// show here.
-	resolve := s.sourceSessionResolver(ctx)
+	resolve := s.memorySources(ctx, mems)
 	active := map[string]map[string][]memoryRow{}
-	var flat, inactive []memoryRow
-	total, retired, favs, nevers := 0, 0, 0, 0
-	kindCounts, projectCounts := map[string]int{}, map[string]int{}
+	var flat, inactive, inherited []memoryRow
+	total, retired, favs, nevers, everything := 0, 0, 0, 0, 0
+	kindCounts, projectCounts, tagCounts := map[string]int{}, map[string]int{}, map[string]int{}
 	// The going-stale filter is the sky's predicate, on the stats this loop
 	// already holds. It narrows every count as the text filter does, so it
 	// rides on text; stales counts what choosing it would show.
 	cuts, stales := skyCutoffs(now, s.staleDays()), 0
 	for _, m := range mems {
 		st := stats[m.ID]
+		if lq.leavesOut(m.Project, m.ID) {
+			if m.Project == "" && m.Active() && lq.fixed.Inherits {
+				inherited = append(inherited, toMemoryRow(m, st, nameByID, s.cfg.DataDir))
+			}
+			continue
+		}
 		worded := memoryMatches(m, filter, names[m.Project])
+		if tagged := worded && lq.inScope(m.Project) && (!lq.Fav || m.Favorite); tagged && m.Active() != v.Inactive {
+			everything++
+			for _, t := range slices.Compact(slices.Sorted(slices.Values(splitNoteTags(m.Project, m.Tags).Tags))) {
+				tagCounts[t]++
+			}
+		}
+		worded = worded && (v.Tag == "" || slices.Contains(m.Tags, v.Tag))
 		quiet := cuts.stale(m.Updated, st.LastInjectedAt, st.LastReadAt)
 		text := worded && (!v.Stale || quiet)
 		kind := lq.Kind == "" || string(m.Kind) == lq.Kind
@@ -523,11 +590,12 @@ func (s *Service) memoriesPageAt(ctx context.Context, lq libQuery, v memoryView,
 	if v.Inactive {
 		listed = slices.Clone(inactive)
 	}
+	data.listed, data.inherited, data.everything, data.tagCounts = listed, inherited, everything, tagCounts
 	data.List = buildMemoryList(listed, lq, v, now)
 
 	// The controls: the library's, each keeping the list's status, and the
 	// list's own.
-	data.libView = newLibView(lq, memoriesListPath, memoriesListPath, memorySortKeys)
+	data.libView = newLibView(lq, memorySortKeys)
 	for key, href := range data.Sorts {
 		data.Sorts[key] = carryStatus(href, v)
 	}
@@ -535,8 +603,13 @@ func (s *Service) memoriesPageAt(ctx context.Context, lq libQuery, v memoryView,
 	data.FavLink.Count = favs
 	data.ClearHref = carryStatus(data.ClearHref, memoryView{Inactive: v.Inactive})
 	if v.Stale {
-		data.Filtered, data.Narrowed = true, true
 		data.Keep = append(data.Keep, libField{Name: "stale", Value: "1"})
+	}
+	if v.Tag != "" {
+		data.Keep = append(data.Keep, libField{Name: "tag", Value: v.Tag})
+	}
+	if v.Stale || v.Tag != "" {
+		data.Filtered, data.Narrowed = true, true
 		sort.Slice(data.Keep, func(i, j int) bool { return data.Keep[i].Name < data.Keep[j].Name })
 	}
 	if v.Inactive {
@@ -546,12 +619,9 @@ func (s *Service) memoriesPageAt(ctx context.Context, lq libQuery, v memoryView,
 			data.SearchHref += "&archived=1"
 		}
 	}
-	data.Projects, data.ProjectLabel = libProjectMenu(lq, projectCounts, names, memoriesListPath, "Shared globally")
+	data.Projects, data.ProjectLabel = libProjectMenu(lq, projectCounts, names, "Shared globally")
 	for i := range data.Projects {
 		data.Projects[i].Href = carryStatus(data.Projects[i].Href, v)
-	}
-	if data.Scope, err = s.projectSwitcher(ctx, data.Projects); err != nil {
-		return memoriesData{}, err
 	}
 	data.KindChips = memoryKindChips(lq, v, kindCounts)
 	never := lq
@@ -559,11 +629,11 @@ func (s *Service) memoriesPageAt(ctx context.Context, lq libQuery, v memoryView,
 	if lq.Surfaced == "" {
 		never.Surfaced = "never"
 	}
-	data.NeverLink = libLink{Label: "Never reached", Href: memoryListHref(never, memoryView{Inactive: v.Inactive, Stale: v.Stale}),
+	data.NeverLink = libLink{Label: "Never reached", Href: memoryListHref(never, memoryView{Inactive: v.Inactive, Stale: v.Stale, Tag: v.Tag}),
 		Count: nevers, On: lq.Surfaced != ""}
-	data.StatusLink = libLink{Label: "archived and superseded", Href: memoryListHref(lq, memoryView{Inactive: !v.Inactive, Stale: v.Stale}),
+	data.StatusLink = libLink{Label: "archived and superseded", Href: memoryListHref(lq, memoryView{Inactive: !v.Inactive, Stale: v.Stale, Tag: v.Tag}),
 		Count: len(inactive), On: v.Inactive}
-	data.StaleLink = libLink{Label: "Going stale", Href: memoryListHref(lq, memoryView{Inactive: v.Inactive, Stale: !v.Stale}),
+	data.StaleLink = libLink{Label: "Going stale", Href: memoryListHref(lq, memoryView{Inactive: v.Inactive, Stale: !v.Stale, Tag: v.Tag}),
 		Title: fmt.Sprintf("not updated, not read and reaching no agent for %d days", s.staleDays()),
 		Count: stales, On: v.Stale}
 	return data, nil
@@ -580,7 +650,7 @@ func memoryKindChips(lq libQuery, v memoryView, counts map[string]int) []libLink
 	for _, c := range counts {
 		n += c
 	}
-	keep := memoryView{Inactive: v.Inactive, Stale: v.Stale}
+	keep := memoryView{Inactive: v.Inactive, Stale: v.Stale, Tag: v.Tag}
 	chips := []libLink{{Label: "All kinds", Href: memoryListHref(all, keep), Count: n, On: lq.Kind == ""}}
 	for _, k := range core.MemoryKinds {
 		kind := string(k)
@@ -595,35 +665,19 @@ func memoryKindChips(lq libQuery, v memoryView, counts map[string]int) []libLink
 	return chips
 }
 
+// memoriesList answers the Memories list's JSON at its old address
+// (libraryMoved): every match, unpaged, in its groups.
 func (s *Service) memoriesList(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
 	lq, v, ok := s.parseMemoryRequest(w, r)
 	if !ok {
 		return
 	}
-	data, err := s.memoriesPage(ctx, lq, v)
+	data, err := s.memoriesPage(r.Context(), lq, v)
 	if err != nil {
 		s.serverError(w, r, err)
 		return
 	}
-	s.render(w, r, "memories", pageData{Title: "Memories", Active: "memories", Data: data})
-}
-
-// memoryLibraryPage answers a memory's own URL in HTML: the reader fragment
-// (?reader=1), or the memory's own page (itempage.go), the list's state read
-// from the URL either way. The page reads the memory and its context alone,
-// never the list.
-func (s *Service) memoryLibraryPage(w http.ResponseWriter, r *http.Request, d memoryDetail) {
-	ctx := r.Context()
-	lq, v, ok := s.parseMemoryRequest(w, r)
-	if !ok {
-		return
-	}
-	if r.URL.Query().Get("reader") == "1" {
-		s.renderReader(w, r, "memories", "memory-reader", s.memoryReaderOf(ctx, d, lq))
-		return
-	}
-	s.memoryItemPage(w, r, d, lq, v)
+	writeJSON(w, http.StatusOK, data)
 }
 
 // memoryMatches reports whether a memory satisfies the ?q text filter (an
@@ -656,7 +710,7 @@ func toMemoryRow(m core.Memory, stat store.RetrievalStat, nameByID map[string]st
 		ReplacedBy: nameByID[m.SupersededBy], ReplacedByID: m.SupersededBy,
 		Injects: stat.InjectCount, Reads: stat.ReadCount, Utility: stat.Utility,
 		LastInjected: stat.LastInjectedAt,
-		AbsPath:      abs, EditURL: edit,
+		AbsPath:      abs, EditURL: edit, hash: m.ContentHash,
 	}
 }
 
@@ -739,22 +793,17 @@ func sortMemoryRows(rows []memoryRow, sortKey string) {
 	}
 }
 
-// memoryReader is the reader pane's view of one memory: its detail plus what
-// only the library draws -- the sessions it surfaced to, and the page state
-// its star, its archive and its supersession links carry back.
+// memoryReader is one memory as its page and the reading panel draw it: its
+// detail, the sessions it surfaced to, and the page state its star, its
+// archive and its supersession links carry back.
 type memoryReader struct {
 	memoryDetail
 	SurfacedTo *surfacedTo
-	// QS is the library state (?q=&sort=&...) the reader's links carry.
+	// QS is the library state (?q=&sort=&...) its links carry.
 	QS string
 }
 
-// memoryReaderOf builds the reader for d under library state lq.
-func (s *Service) memoryReaderOf(ctx context.Context, d memoryDetail, lq libQuery) *memoryReader {
-	return &memoryReader{memoryDetail: d, SurfacedTo: s.surfacedToOf(ctx, d.ID), QS: lq.QS()}
-}
-
-// The reader names the latest sessions a memory surfaced to, and lists more
+// A memory's page names the latest sessions a memory surfaced to, and lists more
 // on request, up to surfacedToListed; past that it says how many are older.
 const (
 	surfacedToLatest = 5
@@ -879,31 +928,34 @@ func (s *Service) memoryArchive(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, withNotice(back, "Archived "+updated.Name+"."), http.StatusSeeOther)
 }
 
-// archiveBack is where an archive of memory id returns: next when it is the
-// Memories list or that memory's own page (plan:console-ux-pass UX 26, which
-// then shows it archived, with Restore), with the library state either
-// carries; else the plain list. Any other page is not where the owner
-// archived from.
+// archiveBack is where an archive of memory id returns: next when it is a
+// list of memories or that memory's own page (plan:console-ux-pass UX 26,
+// which then shows it archived, with Restore), with the state either carries;
+// else the plain list. Any other page is not where the owner archived from.
 func archiveBack(next, id string) *url.URL {
-	if u, err := url.Parse(next); err == nil && id != "" && u.Path == memoriesListPath+"/"+id {
-		return libBack(next, u.Path)
-	}
-	return libBack(next, memoriesListPath)
+	return libBackTo(next, libraryPath+"?type="+libTypeMemories, libraryPath, memoriesListPath, memoriesListPath+"/"+id)
 }
 
-// libBack is next when its path is exactly path (a same-origin URL with no
-// host, scheme or user), its query kept minus the one-shot flash; else path
-// alone. Every library write returns through it, so a form can name its way
-// back with the library state and never leave the page it belongs to.
-func libBack(next, path string) *url.URL {
+// libBack is libBackTo for the one page path.
+func libBack(next, path string) *url.URL { return libBackTo(next, path, path) }
+
+// libBackTo is next when its path is one of paths (a same-origin URL with no
+// host, scheme or user), its query kept minus the one-shot flash; else def.
+// Every library write returns through it, so a form can name its way back with
+// the library state and never leave the page it belongs to.
+func libBackTo(next, def string, paths ...string) *url.URL {
 	u, err := url.Parse(next)
-	if err != nil || u.Path != path || u.Host != "" || u.Scheme != "" || u.User != nil {
-		return &url.URL{Path: path}
+	if err != nil || !slices.Contains(paths, u.Path) || u.Host != "" || u.Scheme != "" || u.User != nil {
+		out := &url.URL{Path: def}
+		if path, query, ok := strings.Cut(def, "?"); ok {
+			out = &url.URL{Path: path, RawQuery: query}
+		}
+		return out
 	}
 	v := u.Query()
 	v.Del("notice")
 	v.Del("error")
-	return &url.URL{Path: path, RawQuery: v.Encode()}
+	return &url.URL{Path: u.Path, RawQuery: v.Encode()}
 }
 
 // libRefusal is a library write refused for a reason the owner can act on:

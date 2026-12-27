@@ -1,0 +1,172 @@
+{{/* The one list of memories and notes (library_list.go's libraryView): its
+     count, its controls, and its rows with the decisions over the ones chosen.
+     The Library draws the three (library.html); a project's Memories and Notes
+     tabs draw library-tab, the same list with its scope fixed. */}}
+{{define "library-tab"}}{{if .Bad}}
+<div class="empty" role="status">This address filters the list by something it does not know: {{.Bad}}. <a href="{{.ClearHref}}">Show every one</a></div>
+{{else}}<div class="lib-page lib-tab" data-library="{{.Type}}">
+  <div class="mv2-bar">{{template "library-count" .}}{{template "library-controls" .}}</div>
+  {{template "library-list" .}}
+</div>
+{{end}}{{end}}
+
+{{define "library-count"}}
+  <span class="mv2-count" aria-label="{{.Count}}{{if .Filtered}} of {{.Total}}{{end}} {{.Noun}}{{if .Filtered}} match{{end}}"><strong>{{.Count}}</strong>{{if .Filtered}}of {{.Total}} {{end}}{{.Noun}}</span>
+  {{if .Filtered}}<a class="lib-clear" href="{{.ClearHref}}" data-seam-query title="Show every one again">{{icon "x"}}Clear</a>{{end}}
+{{end}}
+
+{{define "library-controls"}}
+  <form class="search lib-query" method="get" action="{{.Base}}" data-seam-query>
+    {{icon "search"}}
+    <input name="q" aria-label="Filter by the words of the name, description, kind, tags, project, or text" placeholder="Filter by name, tag or text" value="{{.Query}}">
+    {{range .Keep}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
+    <kbd class="ml-slash" aria-hidden="true">/</kbd>
+  </form>
+  <button type="button" class="mv2-filter-toggle" data-filters-toggle aria-expanded="false" aria-controls="mv2-controls">{{icon "sliders"}}<span>Filters</span></button>
+  <span class="mv2-spacer"></span>
+  <div class="mv2-controls" id="mv2-controls">
+  {{if not .Fixed}}{{template "project-switcher" .Scope}}{{end}}
+  <div class="lib-flags" data-seam-query>
+    {{- range .Flags}}{{if or (not .Standard) ($.Level.AtLeast "standard")}}
+    <a class="lib-flag{{if .On}} on{{end}}" href="{{.Href}}"{{with .Title}} title="{{.}}"{{end}}>{{icon .Icon}}{{if .Lone}}{{.Count}} {{.Label}}{{else}}{{.Label}}{{with .Count}}<span class="n">{{.}}</span>{{end}}{{end}}</a>
+    {{- end}}{{end}}
+  </div>
+  <details class="menu sort-menu">
+    <summary class="menu-btn" aria-label="Sort: {{sortLabel .Sort}}">{{icon "arrow-up-down"}}<span class="menu-k">Sort</span><strong>{{sortLabel .Sort}}</strong>{{icon "chevron-down"}}</summary>
+    <div class="menu-list" data-seam-query>
+      <a class="{{if eq .Sort "recent"}}on{{end}}" href="{{index .Sorts "recent"}}">Recent</a>
+      <a class="{{if eq .Sort "name"}}on{{end}}" href="{{index .Sorts "name"}}" title="A to Z">Name</a>
+      {{- if and (index .Sorts "reach") ($.Level.AtLeast "standard")}}
+      <a class="{{if eq .Sort "reach"}}on{{end}}" href="{{index .Sorts "reach"}}" title="How often each memory reached an agent">Reach</a>
+      <a class="{{if eq .Sort "utility"}}on{{end}}" href="{{index .Sorts "utility"}}" title="How much agents asked for each memory lately: recall hits, prompt matches, explicit reads">Asked for</a>
+      {{- end}}
+      <a class="{{if eq .Sort "favorites"}}on{{end}}" href="{{index .Sorts "favorites"}}">Starred</a>
+    </div>
+  </details>
+  </div>
+{{end}}
+
+{{/* The rows. A row's box belongs to the form at the list's foot, the
+     decision over the chosen rows (library_decide.go), and carries the row's
+     id and the hash of what this page read of it. The form's bar shows while
+     a box is ticked (CSS :has, so it works without script); the rows stand
+     outside it, since a form keeps its clicks from the reading panel.
+     static/page-library.js adds x, shift-click, the count and Merge. */}}
+{{define "library-list"}}
+{{$acts := .Acts}}
+<nav class="ml-kinds nl-chips" aria-label="{{if eq .Type "memories"}}Kind{{else}}Tags{{end}}" data-seam-query>
+  {{- range .Chips}}
+  <a class="ml-chip{{if .On}} on{{end}}" href="{{.Href}}"{{with .Title}} title="{{.}}"{{end}}{{if .On}} aria-current="true"{{end}}>{{if and .Value (eq $.Type "memories")}}<i class="kdot" data-kind="{{.Value}}"></i>{{end}}{{.Label}}<span class="n">{{.Count}}</span></a>
+  {{- end}}
+  {{- with .Fold}}{{if or .N .On}}
+  <span class="nl-fold" data-nl-fold>{{.N}} agent working cop{{if eq .N 1}}y{{else}}ies{{end}} {{if .On}}shown{{else}}folded{{end}} &middot; <a href="{{.Href}}" title="{{if .On}}Fold the cached runs of planning subagents away again{{else}}List the cached runs of planning subagents among the notes{{end}}">{{if .On}}fold them{{else}}show them{{end}}</a></span>
+  {{- end}}{{end}}
+</nav>
+<div class="lib-decide">
+<section class="ml-list" id="ml-list" aria-label="{{if .Inactive}}Archived and superseded memories{{else if eq .Type "memories"}}Memories{{else if eq .Type "notes"}}Notes{{else}}Memories and notes{{end}}" data-ml-list>
+  {{- range .List.Groups}}
+  <section class="ml-group" id="ml-g-{{.Key}}" aria-labelledby="ml-gh-{{.Key}}"{{with .Kind}} data-memory-kind="{{.}}"{{end}}>
+    <header class="ml-group-hd"><h2 id="ml-gh-{{.Key}}">{{.Label}}</h2>{{with .Gloss}}<p class="ml-gloss">{{.}}</p>{{end}}<span class="ml-note">{{with .All}}<a href="{{.}}">{{end}}{{.Note}}{{if .All}} in all</a>{{end}}</span></header>
+    {{- range .Rows}}{{template "library-row" .}}{{end}}
+  </section>
+  {{- else}}
+  <div class="ml-none lib-none">
+    {{- if .Filtered}}
+    <p>{{if .Query}}No {{if .Inactive}}archived or superseded {{end}}{{if eq .Type "notes"}}notes{{else if .Type}}memories{{else}}memories or notes{{end}} match &ldquo;{{.Query}}&rdquo;{{if .Narrowed}} with these filters{{end}}.{{else}}No {{if .Inactive}}archived or superseded {{end}}{{if eq .Type "notes"}}notes{{else if .Type}}memories{{else}}memories or notes{{end}} match these filters.{{end}}</p>
+    <p class="lib-none-acts"><a href="{{.ClearHref}}" data-seam-query>{{icon "x"}}Clear</a>{{with .SearchHref}}<a href="{{.}}">{{icon "search"}}Search everything for &ldquo;{{$.Query}}&rdquo;</a>{{end}}</p>
+    {{- else if .Inactive}}
+    <p>No memory has been archived or replaced.</p>
+    {{- else if .Fold.N}}
+    <p>Every note here is an agent working copy, folded away.</p>
+    <p class="lib-none-acts"><a href="{{.Fold.Href}}" data-seam-query>Show them</a></p>
+    {{- else if .Fixed}}
+    <p>No {{.Type}} in {{.Fixed}}{{with .From}} may contain content from {{.}}{{else}} yet{{end}}.</p>
+    {{- else}}
+    <p>No active memories: every memory here was archived or replaced.</p>
+    {{- end}}
+  </div>
+  {{- end}}
+  {{- with .List}}{{if .Groups}}
+  <footer class="ml-foot" id="ml-foot">
+    <span>{{if .More}}Showing <strong>{{.Shown}}</strong> of {{.Total}}{{else}}{{.Total}} {{.Noun}}{{end}} &middot; {{.Order}}</span>
+    {{- with .More}}
+    <a class="ml-more" href="{{.}}" data-seam-query>{{if $.List.Rest}}Show the other {{$.List.MoreN}}{{else}}Show {{$.List.MoreN}} more{{end}}</a>
+    {{- end}}
+  </footer>
+  {{- end}}{{end}}
+</section>
+{{- if and .Acts.On .List.Groups}}{{template "library-acts" .Acts}}{{end}}
+</div>
+<p class="ml-keys" aria-hidden="true"><span><kbd>j</kbd> <kbd>k</kbd> move</span><span><kbd>Enter</kbd> reads it here</span>{{if .Acts.On}}<span><kbd>x</kbd> selects</span><span><kbd>.</kbd> decides</span>{{end}}<span><kbd>/</kbd> filters</span>{{if not .Fixed}}<span><kbd>p</kbd> picks a project</span>{{end}}</p>
+{{end}}
+
+{{define "library-row"}}
+    {{with .Pick}}<input class="ml-pick" type="checkbox" name="item" form="lib-decide" value="{{.}}" aria-label="Select {{shownTitle $.Title}}"{{if $.Note}} data-note{{end}}>{{end}}
+    {{- if .Note}}
+    <a class="ml-row nl-row{{if .Cache}} nl-cache{{end}}" id="ml-{{.ID}}" href="{{.Href}}" data-peek>
+      <span class="ml-main"><span class="nl-title">{{if .Favorite}}<span class="ml-star" title="Starred">{{icon "star"}}</span>{{end}}{{shownTitle .Title}}</span>{{with .Desc}}<span class="ml-desc">{{.}}</span>{{end}}</span>
+      {{- range .Plans}}
+      <span class="lib-plan-chip"{{with .Title}} title="{{shownTitle .}}"{{end}}>{{icon "map"}}<span class="mono">plan:{{.Slug}}</span>{{if .Status}} <span class="badge {{.Tone}}">{{.Status}}</span>{{end}}</span>
+      {{- end}}
+      {{- range .Labels}}
+      <span class="badge">{{.}}</span>
+      {{- end}}
+      {{- with .MoreLabels}}
+      <span class="nl-more" title="{{.}} more tag{{if ne . 1}}s{{end}} on its page">+{{.}}</span>
+      {{- end}}
+      {{- if .Cache}}
+      <span class="nl-copy" title="A planning subagent's cached run">working copy</span>
+      {{- end}}
+    {{- else}}
+    <a class="ml-row{{if ne .Status "active"}} ml-gone{{end}}" id="ml-{{.ID}}" href="{{.Href}}" data-peek data-memory-kind="{{.Kind}}">
+      {{memKind .Kind}}
+      <span class="ml-main"><span class="ml-name">{{if .Favorite}}<span class="ml-star" title="Starred">{{icon "star"}}</span>{{end}}{{.Title}}</span>{{with .Desc}}<span class="ml-desc">{{.}}</span>{{end}}</span>
+      {{- if ne .Status "active"}}
+      <span class="ml-status">{{.Status}}{{with .By}} by <span class="ml-successor">{{.}}</span>{{end}}</span>
+      {{- end}}
+    {{- end}}
+      {{- with .Account}}
+      <span class="kind faint" data-account="{{.}}" title="Written by a restricted local account (peer_auth.restricted)">written by account {{.}}</span>
+      {{- end}}
+      {{- with .MayContain}}
+      <span class="kind faint" data-may-contain title="Provenance stamp: the agent that wrote this held content from these confidential or sealed projects. It names projects and approvals, never content.">{{mayContain .}}</span>
+      {{- end}}
+      {{- with .Scope}}
+      <span class="ml-proj">{{.}}</span>
+      {{- end}}
+      {{- if .Note}}
+      <span class="nl-when">{{with .Words}}{{.}} &middot; {{end}}{{agoTime .When}}</span>
+      {{- else}}
+      <span class="ml-when">{{agoTime .When}}</span>
+      <span class="ml-reach">{{if .Injects}}reached {{.Injects}}&times;{{else}}never reached{{end}}</span>
+      {{- end}}
+    </a>
+{{- end}}
+
+{{/* What can be decided about the chosen rows. Each button is one decision
+     over all of them, undone by one Undo. Only a memory is archived, has a
+     kind or is merged: the script turns those off while a note is chosen, and
+     the server refuses them either way. */}}
+{{define "library-acts"}}
+<form class="lib-bulk" id="lib-decide" method="post" action="/console/library/decide" aria-label="Decide the selected rows">
+  {{- /* The default button: Enter in a box decides nothing. */}}
+  <button type="submit" disabled hidden></button>
+  <input type="hidden" name="next" value="{{.Next}}">
+  <strong class="lib-bulk-n" data-bulk-n aria-live="polite">Selected</strong>
+  {{- if .Restore}}
+  <button class="btn small" type="submit" name="do" value="restore">{{icon "undo-2"}}Restore</button>
+  {{- else}}
+  {{- if .Memories}}
+  <button class="btn small" type="submit" name="do" value="archive" data-bulk-memory title="They leave briefings and recall. Undo brings them back.">{{icon "archive"}}Archive</button>
+  {{- end}}
+  <button class="btn small" type="submit" name="do" value="star">{{icon "star"}}Star</button>
+  <button class="btn small" type="submit" name="do" value="unstar">Unstar</button>
+  <span class="lib-bulk-pair"><select class="kit-select" name="project" aria-label="Project to move them to">{{range .Projects}}<option{{if ne .Value .Label}} value="{{.Value}}"{{end}}>{{.Label}}</option>{{end}}</select><button class="btn small" type="submit" name="do" value="move">Move</button></span>
+  {{- if .Memories}}
+  <span class="lib-bulk-pair"><select class="kit-select" name="kind" aria-label="Kind to give them" data-bulk-memory>{{range .Kinds}}<option>{{.}}</option>{{end}}</select><button class="btn small" type="submit" name="do" value="kind" data-bulk-memory>Change kind</button></span>
+  <span class="lib-bulk-pair" data-bulk-merge hidden><select class="kit-select" name="keep" aria-label="The memory that stays"></select><button class="btn small" type="submit" name="do" value="merge" title="The one you name stays as it is. It replaces the others, which leave briefings and recall.">Merge into it</button></span>
+  {{- end}}
+  {{- end}}
+  <span class="lib-bulk-pick" hidden data-bulk-pick><button class="btn small" type="button" data-bulk-all>Select all shown</button><button class="btn small" type="button" data-bulk-none>Clear</button></span>
+</form>
+{{end}}

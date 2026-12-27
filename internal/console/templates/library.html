@@ -1,0 +1,24 @@
+{{define "styles"}}<link rel="stylesheet" href="{{static "screen-library.css"}}">{{end}}
+{{define "content"}}
+{{- with .Data.Item}}{{template "item-frame" .}}{{else}}
+{{- with .Data.View}}
+{{- /* The Library (library_list.go): memories and notes in one list, a type
+     switch at its head. templates/library_shared.html draws the controls and
+     the rows, here and in a project's Memories and Notes tabs. */}}
+<div class="lib-page" data-library="{{or .Type "all"}}">
+<header class="mv2-bar">
+  <h1>{{icon "folder-open"}}Library</h1>{{about "library"}}
+  <nav class="seg lib-types" aria-label="Type" data-seam-query>
+    {{- range .Types}}
+    <a href="{{.Href}}"{{if .On}} class="on" aria-current="true"{{end}}>{{.Label}}</a>
+    {{- end}}
+  </nav>
+  {{template "library-count" .}}
+  {{template "library-controls" .}}
+</header>
+{{if .Any}}{{template "library-list" .}}{{else}}{{template "empty" (emptyFor (or .Type "memories"))}}{{end}}
+</div><!-- .lib-page -->
+{{end}}
+{{- end}}
+{{end}}
+{{define "scripts"}}{{if not .Data.Item}}<script src="{{static "page-library.js"}}"></script>{{end}}{{end}}

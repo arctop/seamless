@@ -18,8 +18,8 @@ import (
 // was ts's UTC stamp is now agoTime (an age) or timeAs (any other text), a
 // <time data-clock="title"> whose UTC title shell.js swaps for local time.
 
-// swTimeTemplates are the templates this sweep converted (memories.html and
-// notes.html are the item page's, tasks' the task screens').
+// swTimeTemplates are the templates this sweep converted (the Library's draw
+// their times in library_item.html, tasks' are the task screens').
 var swTimeTemplates = []string{
 	"gardener", "held", "home_shared", "inbox", "labs", "mishaps", "peek_memory", "peek_note", "peek_project",
 	"peek_session", "peek_trial", "retrieval", "session", "sessions", "settings", "settings_backups", "sky",

@@ -43,6 +43,11 @@ export const PAGES = [
   // stay in the sweep: each must still open its page.
   { name: 'families', on: 'A', url: '/console/families' },
   { name: 'access', on: 'A', url: '/console/access' },
+  { name: 'library', on: 'A', url: '/console/library' },
+  { name: 'library-memories', on: 'A', url: '/console/library?type=memories' },
+  { name: 'library-notes', on: 'A', url: '/console/library?type=notes' },
+  { name: 'project-memories', on: 'A', url: '/console/projects/example-ops?tab=memories' },
+  // The two addresses the Library took in lead to it.
   { name: 'memories', on: 'A', url: '/console/memories' },
   { name: 'memories-project', on: 'A', url: '/console/memories?project=example-ops' },
   // The scale seed names one memory page and one note page to measure.

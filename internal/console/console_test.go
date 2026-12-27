@@ -89,9 +89,20 @@ func getJSON(t *testing.T, mux *http.ServeMux, path string, v any) {
 	require.NoError(t, json.Unmarshal(rr.Body.Bytes(), v))
 }
 
+// do answers req. A GET the Library took in (/console/memories,
+// /console/notes) is followed to its list, as a browser follows it; the
+// redirect itself is TestLibrary_TheOldAddressesLeadToTheList's.
 func do(mux *http.ServeMux, req *http.Request) *httptest.ResponseRecorder {
 	rr := httptest.NewRecorder()
 	mux.ServeHTTP(rr, req)
+	to := rr.Header().Get("Location")
+	if req.Method != http.MethodGet || rr.Code != http.StatusSeeOther || !strings.HasPrefix(to, libraryPath+"?") {
+		return rr
+	}
+	next := httptest.NewRequest(http.MethodGet, to, nil)
+	next.Header = req.Header
+	rr = httptest.NewRecorder()
+	mux.ServeHTTP(rr, next.WithContext(req.Context()))
 	return rr
 }
 

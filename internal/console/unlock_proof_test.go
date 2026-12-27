@@ -94,20 +94,20 @@ func TestLockedConsole_UnprovenPrefetchRefused(t *testing.T) {
 	cookie := lc.unlockByTerminal(t)
 
 	lc.unsigned = true
-	req := lc.browser(http.MethodGet, "/console/memories", cookie, nil)
+	req := lc.browser(http.MethodGet, "/console/library", cookie, nil)
 	req.Header.Set("Sec-Purpose", "prefetch")
 	rr := lc.do(req)
 	require.Equal(t, http.StatusServiceUnavailable, rr.Code)
 	require.Equal(t, "no-store", rr.Header().Get("Cache-Control"))
 
 	// Without an unlock cookie there is nothing to prove: prefetched as before.
-	req = lc.browser(http.MethodGet, "/console/memories", "", nil)
+	req = lc.browser(http.MethodGet, "/console/library", "", nil)
 	req.Header.Set("Sec-Purpose", "prefetch")
 	require.Equal(t, http.StatusOK, lc.do(req).Code)
 
 	// With the proof, prefetched as before.
 	lc.unsigned = false
-	req = lc.browser(http.MethodGet, "/console/memories", cookie, nil)
+	req = lc.browser(http.MethodGet, "/console/library", cookie, nil)
 	req.Header.Set("Sec-Purpose", "prefetch")
 	require.Equal(t, http.StatusOK, lc.do(req).Code)
 }

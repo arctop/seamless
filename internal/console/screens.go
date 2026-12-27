@@ -38,9 +38,15 @@ type screen struct {
 	// Items is where items of the screen live beside Href: Home's, whose own
 	// address every console path begins with, and the trials of Labs.
 	Items string
+	// Took are the addresses of screens this one took in: they lead here, and
+	// their items are its items.
+	Took []string
 	// Key is the g-chord (g then Key) that opens the screen. Every letter is
 	// taken, so a screen may have none (Search).
 	Key string
+	// Also are the screen's own views with a letter and a search scope of
+	// their own: the screens it took in keep what they had.
+	Also []screenView
 	// Min is the lowest level whose sidebar shows the screen. A screen is
 	// reachable by URL at every level regardless.
 	Min level
@@ -71,6 +77,14 @@ type screen struct {
 	// offered wherever the screen is visible (see searchScopesFor).
 	Scope string
 }
+
+// screenView is one view of a screen: its g-chord (g then Key), the name and
+// the address it opens, and the search scope it answers for.
+type screenView struct{ Key, Label, Href, Scope string }
+
+// libraryScreenID is the Library's list (library_list.go), which took in the
+// Memories and the Notes screens.
+const libraryScreenID = "library"
 
 // badgeKind is what a sidebar number means (plan:console-ux-pass UX 13,
 // plan:console-next H1). A number that never asks for anything trains the
@@ -162,14 +176,18 @@ var screens = []screen{
 		Purpose: "The messages agents' sessions send each other, to one session or a channel, drawn as conversations. You are its reader: what waits on you is a gate on a task, never a message.",
 		Doc:     "reference/console#board", Words: []string{"Session", "live", "Gate"},
 		Min: levelBasic, Feature: features.MessageBoard, NavRow: true},
-	{ID: "memories", Label: "Memories", Icon: "database", Href: "/console/memories", Key: "m",
-		Purpose: "What agents carry from one session to the next: constraints, decisions, runbooks and context.",
-		Doc:     "reference/console#memories", Words: []string{"Memory", "Kind", "reached", "asked for", "Supersede", "Archive"},
-		Min: levelBasic, NavRow: true, Scope: "memories"},
-	{ID: "notes", Label: "Notes", Icon: "file-text", Href: "/console/notes", Key: "e",
-		Purpose: "Long-form work kept for later: research, meeting context, plans and other artifacts.",
-		Doc:     "reference/console#notes", Words: []string{"Note", "Memory", "Plan"},
-		Min: levelBasic, NavRow: true, Scope: "notes"},
+	// The one list of what agents keep. It took in the Memories and the Notes
+	// screens: their addresses lead to it with the type set, their pages are
+	// its pages, and their letters open it at each type.
+	{ID: libraryScreenID, Label: "Memories and notes", Icon: "database", Href: libraryPath,
+		Took: []string{memoriesListPath, notesListPath},
+		Also: []screenView{
+			{Key: "m", Label: "Memories", Href: libraryPath + "?type=" + libTypeMemories, Scope: "memories"},
+			{Key: "e", Label: "Notes", Href: libraryPath + "?type=" + libTypeNotes, Scope: "notes"},
+		},
+		Purpose: "What agents keep: memories, which they carry from one session to the next, and notes, the longer write-ups. Select rows to archive, star, move or merge them together.",
+		Doc:     "reference/console#memories-and-notes", Words: []string{"Memory", "Note", "Kind", "reached", "asked for", "Supersede", "Archive"},
+		Min: levelBasic, NavRow: true},
 	// The Knowledge sky (sky_page.go): the vitals and the star chart. Basic,
 	// because the chart was on the first screen at every level; the vitals
 	// are gated in the page (surfaces).
@@ -310,12 +328,19 @@ func (sc screen) visibleAt(feats config.Features, lvl level) bool {
 	return lvl >= sc.Min
 }
 
-// scopeScreen returns the screen that owns a search scope; found is false for
-// "all" (every screen's) and for an unknown scope.
+// scopeScreen returns the screen that owns a search scope, under the name of
+// its view where the scope is one's (screen.Also); found is false for "all"
+// (every screen's) and for an unknown scope.
 func scopeScreen(scope string) (screen, bool) {
 	for _, sc := range screens {
 		if sc.Scope != "" && sc.Scope == scope {
 			return sc, true
+		}
+		for _, v := range sc.Also {
+			if v.Scope == scope {
+				sc.Label = v.Label
+				return sc, true
+			}
 		}
 	}
 	return screen{}, false
@@ -365,9 +390,9 @@ var surfaces = []surface{
 	{Where: "Sessions", Template: "sessions.html", Label: "the Kept filter", Min: levelStandard},
 	{Where: "Sessions", Template: "sessions.html", Label: "the Sort menu", Min: levelStandard},
 	{Where: "Sessions", Template: "session.html", Label: "a session's review signals", Min: levelStandard},
-	{Where: "Memories", Template: "memories.html", Label: "the Reach and Asked for sorts", Min: levelStandard},
-	{Where: "Memories", Template: "memories.html", Label: "the Never reached filter", Min: levelStandard},
-	{Where: "Memories", Template: "memories.html", Label: "the asked-for score in the reader", Min: levelStandard},
+	{Where: "Memories and notes", Template: "library_shared.html", Label: "the Reach and Asked for sorts", Min: levelStandard},
+	{Where: "Memories and notes", Template: "library_shared.html", Label: "the Never reached filter", Min: levelStandard},
+	{Where: "Memories and notes", Template: "library_item.html", Label: "the asked-for score on a memory's page", Min: levelStandard},
 	{Where: "Knowledge sky", Template: "sky.html", Label: "the observation window", Min: levelStandard},
 	{Where: "Knowledge sky", Template: "sky.html", Label: "the vitals", Min: levelStandard},
 	{Where: "Knowledge sky", Template: "sky.html", Label: "the memories that reached agents most", Min: levelStandard},

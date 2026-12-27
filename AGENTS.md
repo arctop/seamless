@@ -2968,6 +2968,25 @@ scope (`SeamKeys.scope`, below), so one Esc closes only the innermost thing. A n
 kind gets a decision in panel.js's `ITEM` (`TestPnReadsTheItemKindsOnly`),
 and its fragment's root names its project in `data-panel-project`.
 
+Memories and notes are one list (`library_list.go`, `/console/library`), and
+`templates/library_shared.html` is the one place its controls and rows are
+drawn: for the screen, and with `libFixed` for a project's two tabs. The old
+list addresses answer JSON as they did and lead there (`libraryMoved`). One
+memory and one note are drawn by one template each (`library_item.html`, in
+item_shared.html's `item-sheet`), in the panel and on their own page: `$.Panel`
+leaves out what only a page has, and nothing else tells the two apart
+(`TestItThePanelAndThePageAreOneSheet`).
+
+A decision over selected rows is one decision (`library_decide.go`). A row's
+box posts the item's id and the hash of what the page drew; the files are
+locked together (`files.Manager.MutatePaths`), every item is read
+again under the lock, and one that changed, one the decision does not fit or
+one a project's isolation holds refuses all of them with its reason, before
+anything is written. A write that fails puts back the ones before it. A new
+decision over many rows is a case there with its inverse, never a loop of
+posts. An Undo that would take something out of an isolated project is
+allowed only for the move the event log records.
+
 Help comes from the registries and the binary (`help.go`). A screen's
 registry entry carries its `Purpose` (at most two sentences, the first of
 which stands alone), its `Doc` (`"reference/console#mishaps"`, its section of

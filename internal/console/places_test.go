@@ -37,7 +37,7 @@ var plMap = []struct {
 	{"work", []string{"projects", "plans", "tasks", "locks"}},
 	{"diary", []string{"diary"}},
 	{"agents", []string{"now", "sessions", "board", "interactions", "mishaps"}},
-	{"library", []string{"memories", "notes", "sky", "gardener", "held", "labs", "search"}},
+	{"library", []string{"library", "sky", "gardener", "held", "labs", "search"}},
 	{"system", []string{"settings", "access", "warrants"}},
 }
 
@@ -265,7 +265,7 @@ func TestPlaces_LevelsOnlyRemove(t *testing.T) {
 	require.Equal(t, "/console/sessions", href(read("basic", config.Features{}), "agents"), "Now is a Standard screen")
 	require.Equal(t, "/console/now", href(all, "agents"))
 	require.Equal(t, "/console/projects", href(all, "work"))
-	require.Equal(t, "/console/memories", href(all, "library"))
+	require.Equal(t, "/console/library", href(all, "library"))
 	require.Equal(t, "/console/settings", href(all, "system"))
 }
 
@@ -286,9 +286,9 @@ func TestPlaces_TheSidebarFits(t *testing.T) {
 		lvl  level
 		want map[string]int
 	}{
-		{levelBasic, map[string]int{homeScreenID: 6, "projects": 9, "sessions": 9, "memories": 11, "settings": 9}},
-		{levelStandard, map[string]int{homeScreenID: 6, "projects": 10, "sessions": 10, "memories": 12, "settings": 9}},
-		{levelAdvanced, map[string]int{homeScreenID: 6, "projects": 10, "sessions": 11, "memories": 12, "settings": 9}},
+		{levelBasic, map[string]int{homeScreenID: 6, "projects": 9, "sessions": 9, libraryScreenID: 10, "settings": 9}},
+		{levelStandard, map[string]int{homeScreenID: 6, "projects": 10, "sessions": 10, libraryScreenID: 11, "settings": 9}},
+		{levelAdvanced, map[string]int{homeScreenID: 6, "projects": 10, "sessions": 11, libraryScreenID: 11, "settings": 9}},
 	} {
 		// Every screen some deployment has, at this level.
 		var most []screen
@@ -339,7 +339,7 @@ func TestPlaces_EachDeploymentsScreens(t *testing.T) {
 		// A locked project: Access requests (Approvers is a section of
 		// Settings, TestSettingsFrame_OnlyWhatTheDeploymentHas).
 		lc := signinNewLockedConsole(t, func(cfg *Config) { cfg.Level = lvl })
-		status, page := lc.get(t, "/console/memories", "")
+		status, page := lc.get(t, "/console/library", "")
 		require.Equal(t, http.StatusOK, status)
 		links := plNav(t, sbNav(t, page))
 		at := slices.IndexFunc(links, func(l plLink) bool { return l.Label == only[0] })
@@ -392,7 +392,9 @@ func TestPlaces_TheUpgradeSaysWhereTheScreensWent(t *testing.T) {
 		p := places[slices.IndexFunc(places, func(p placeDef) bool { return p.ID == part.place })]
 		require.True(t, strings.HasSuffix(part.screens, " in "+p.Label))
 		for _, label := range regexp.MustCompile(`, | and `).Split(strings.TrimSuffix(strings.TrimSuffix(part.screens, " in "+p.Label), " are"), -1) {
-			at := slices.IndexFunc(knownScreens(), func(sc screen) bool { return sc.Label == label })
+			at := slices.IndexFunc(knownScreens(), func(sc screen) bool {
+				return sc.Label == label || slices.ContainsFunc(sc.Also, func(v screenView) bool { return v.Label == label })
+			})
 			require.GreaterOrEqual(t, at, 0, label)
 			got, _ := screenPlace(knownScreens()[at].ID)
 			require.Equal(t, part.place, got.ID, label)

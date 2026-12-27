@@ -96,10 +96,8 @@ type projectWorkspaceData struct {
 	Sessions     []agentRow
 	SessionTally store.ProjectSessionTally // the project's sessions by state, the tab's header
 
-	Memories  []projMemoryVM
-	Inherited []projMemoryVM // global/parent memories a strict project count excludes
-
-	Notes []projNoteVM
+	Memories *libraryView // the Library's list with its scope fixed (library_list.go)
+	Notes    *libraryView
 
 	Interactions []interactionRow
 	IxVolumeJSON string // compact JSON of the project's volume buckets, for IX.renderVolume
@@ -398,9 +396,9 @@ func (s *Service) fillProjectTab(r *http.Request, data *projectWorkspaceData, ta
 	case "sessions":
 		return s.fillSessionsTab(ctx, data, slug)
 	case "memories":
-		return s.fillMemoriesTab(ctx, data, slug)
+		return s.fillLibraryTab(r, data, libTypeMemories)
 	case "notes":
-		return s.fillNotesTab(ctx, data, slug)
+		return s.fillLibraryTab(r, data, libTypeNotes)
 	case "interactions":
 		return s.fillInteractionsTab(ctx, data, slug)
 	case "context":

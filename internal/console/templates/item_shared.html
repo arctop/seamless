@@ -9,8 +9,10 @@
      names; browser Back is left alone), the item's place in that list with
      previous and next (k and j, static/library.js), where it lives, the title
      with copy and star, the lead and the facts line, then one reading column
-     beside a context column that stacks under it on a narrow screen. Each
-     page that draws it defines the blocks its kind fills: item-banner (what
+     beside a context column that stacks under it on a narrow screen. All but
+     the first two is item-sheet, the item itself, which the reading panel
+     draws too (a memory and a note: library_item.html). Each page that
+     draws it defines the blocks its kind fills: item-banner (what
      the page says first), item-actions, item-facts, item-main (the body
      column) and item-side (the context column). The star is drawn when it
      names its route (Action): a plan with no narrative note has nothing to
@@ -35,13 +37,20 @@
     </nav>
     {{- end}}
   </div>
+  {{- template "item-sheet" .}}
+</div>
+{{end}}
+
+{{define "item-sheet"}}
   {{- template "item-banner" .}}
   <header class="item-head">
+    {{- if .Crumbs}}
     <nav class="item-crumbs" aria-label="Where this lives">
       {{- range $i, $c := .Crumbs}}{{if $i}}<span class="item-crumb-sep" aria-hidden="true">&rsaquo;</span>{{end}}<a href="{{.Href}}"{{if .Mono}} class="mono"{{else if .Accent}} class="item-crumb-kind"{{end}}>{{.Label}}</a>{{end -}}
     </nav>
+    {{- end}}
     <div class="item-titlerow">
-      <h1 class="item-title{{if .Mono}} mono{{end}}">{{shownTitle .Title}}{{copyBtn .Title}}
+      {{if .Panel}}<h2 class="item-title{{if .Mono}} mono{{end}}">{{else}}<h1 class="item-title{{if .Mono}} mono{{end}}">{{end}}{{shownTitle .Title}}{{copyBtn .Title}}
         {{- with .Star}}{{if .Action}}
         <form class="star-form" method="post" action="{{.Action}}">
           <input type="hidden" name="favorite" value="{{if .On}}0{{else}}1{{end}}">
@@ -49,7 +58,7 @@
           <button class="star{{if .On}} on{{end}}" type="submit" aria-pressed="{{if .On}}true{{else}}false{{end}}" title="{{if .On}}Unstar{{else}}Star{{end}} this {{.Noun}}">{{icon "star"}}</button>
         </form>{{end}}
         {{- end}}
-      </h1>
+      {{if .Panel}}</h2>{{else}}</h1>{{end}}
       <div class="item-actions">{{template "item-actions" .}}</div>
     </div>
     {{- with .Lead}}
@@ -57,9 +66,11 @@
     {{- end}}
     <div class="item-facts">{{template "item-facts" .}}</div>
   </header>
+  {{- with .Suggest}}
+  <div class="item-suggest">{{template "suggest-on" .}}</div>
+  {{- end}}
   <div class="item-cols">
     <article class="item-main">{{template "item-main" .}}</article>
     <aside class="item-side" aria-label="About this {{.Kind}}">{{template "item-side" .}}</aside>
   </div>
-</div>
 {{end}}

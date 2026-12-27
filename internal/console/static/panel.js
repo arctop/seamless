@@ -130,12 +130,14 @@
   function listFrom(opener, href) {
     var main = document.querySelector('.main');
     if (!opener || !main || !main.contains(opener)) return [href];
+    // The Library's list holds memories and notes: its rows, both kinds.
+    var lib = opener.matches('a.ml-row') && opener.closest('[data-ml-list]');
     var row = opener.closest('.row-link[data-href]');
-    var rows = !!row && hrefOf(row) === href;
+    var rows = !!lib || (!!row && hrefOf(row) === href);
     var kind = kindOf(href);
     var seen = {};
     var out = [];
-    main.querySelectorAll(rows ? '.row-link[data-href]' : 'a[href], .row-link[data-href]').forEach(function (el) {
+    (lib || main).querySelectorAll(lib ? 'a.ml-row' : rows ? '.row-link[data-href]' : 'a[href], .row-link[data-href]').forEach(function (el) {
       if (el.closest(INPLACE + ', ' + FULL) || !shown(el)) return;
       var h = hrefOf(el);
       if (!h || seen[h] || (!rows && kindOf(h) !== kind)) return;
@@ -175,7 +177,7 @@
     if (!isOpen()) return;
     // The guide is no row's item, whatever row had the focus.
     var el = kindOf(current) === 'help' ? null : opener();
-    var row = el && el.closest ? el.closest('.row-link') : null;
+    var row = el && el.closest ? el.closest('.row-link, a.ml-row') : null;
     if (row) row.setAttribute('data-panel-current', '');
   }
   function focusTarget(el) {

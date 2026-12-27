@@ -198,38 +198,13 @@
 
 {{if eq .ActiveTab "memories"}}
 <div class="tabpanel on" data-panel="memories" id="tabpanel-memories" role="tabpanel" aria-labelledby="tab-memories">{{with .CameFrom}}{{template "came-from" (.Bar "memories")}}{{end}}
-  <div class="table-wrap">
-    <table>
-      <thead><tr><th>Name</th><th>Kind</th><th>Lineage</th><th class="num">Reached</th><th class="num">Read</th><th>Updated</th></tr></thead>
-      <tbody>
-        {{range .Memories}}
-        <tr id="{{.ID}}" class="row-link" data-href="/console/memories/{{.ID}}"><td class="mem-name"><a href="/console/memories/{{.ID}}"><strong>{{.Name}}</strong></a>{{with .Account}} <span class="kind faint" data-account="{{.}}" title="Written by a restricted local account (peer_auth.restricted)">written by account {{.}}</span>{{end}}{{with .MayContain}} <span class="kind faint" data-may-contain title="Provenance stamp: the agent that wrote this held content from these confidential or sealed projects. It names projects and approvals, never content.">{{mayContain .}}</span>{{end}}{{if .Desc}}<div class="desc">{{.Desc}}</div>{{end}}</td><td>{{memKind .Kind}}</td><td>{{.Lineage}}</td><td class="num">{{.Injects}}</td><td class="num">{{.Reads}}</td><td class="muted">{{ago .Updated}}</td></tr>
-        {{else}}<tr><td colspan="6"><div class="empty">No memories in {{.Slug}}{{with .CameFrom}}{{with .Active}} may contain content from {{.}}{{end}}{{end}}</div></td></tr>{{end}}
-        {{if .Inherited}}
-        <tr class="subhead-row"><td colspan="6">Inherited: counted in parent/global scope, not {{.Slug}}</td></tr>
-        {{range .Inherited}}
-        <tr id="{{.ID}}" class="row-link" data-href="/console/memories/{{.ID}}"><td class="mem-name"><a href="/console/memories/{{.ID}}"><strong>{{.Name}}</strong></a>{{with .Account}} <span class="kind faint" data-account="{{.}}" title="Written by a restricted local account (peer_auth.restricted)">written by account {{.}}</span>{{end}}{{if .Desc}}<div class="desc">{{.Desc}}</div>{{end}}</td><td>{{memKind .Kind}}</td><td>{{.Lineage}}</td><td class="num">{{.Injects}}</td><td class="num">{{.Reads}}</td><td class="muted">{{ago .Updated}}</td></tr>
-        {{end}}
-        {{end}}
-      </tbody>
-    </table>
-  </div>
+  {{with .Memories}}{{template "library-tab" .}}{{end}}
 </div>
 {{end}}
 
 {{if eq .ActiveTab "notes"}}
 <div class="tabpanel on" data-panel="notes" id="tabpanel-notes" role="tabpanel" aria-labelledby="tab-notes">{{with .CameFrom}}{{template "came-from" (.Bar "notes")}}{{end}}
-  <div class="table-wrap">
-    <table>
-      <thead><tr><th>Title</th><th>Tags</th><th>Updated</th></tr></thead>
-      <tbody>
-        {{range .Notes}}
-        <tr id="{{.ID}}" class="row-link" data-href="/console/notes/{{.ID}}"><td class="mem-name"><a href="/console/notes/{{.ID}}"><strong>{{shownTitle .Title}}</strong></a>{{with .Account}} <span class="kind faint" data-account="{{.}}" title="Written by a restricted local account (peer_auth.restricted)">written by account {{.}}</span>{{end}}{{with .MayContain}} <span class="kind faint" data-may-contain title="Provenance stamp: the agent that wrote this held content from these confidential or sealed projects. It names projects and approvals, never content.">{{mayContain .}}</span>{{end}}{{if .Desc}}<div class="desc">{{.Desc}}</div>{{end}}</td><td><div style="display:flex;gap:6px;flex-wrap:wrap">{{range .Tags}}<span class="badge">{{.}}</span>{{end}}</div></td><td class="muted">{{ago .Updated}}</td></tr>
-        {{else}}<tr><td colspan="3"><div class="empty">No notes in {{.Slug}}{{with .CameFrom}}{{with .Active}} may contain content from {{.}}{{end}}{{end}}</div></td></tr>
-        {{end}}
-      </tbody>
-    </table>
-  </div>
+  {{with .Notes}}{{template "library-tab" .}}{{end}}
 </div>
 {{end}}
 
@@ -363,5 +338,6 @@
 
 {{define "scripts"}}
 {{template "plan-steps-js"}}
+<script src="{{static "page-library.js"}}"></script>
 <script src="{{static "page-projectdetail.js"}}"></script>
 {{end}}

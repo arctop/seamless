@@ -187,7 +187,7 @@ func keysRegistered(t *testing.T) []string {
 // writes no row, fill walks the whole list, every key has a label, and the
 // reference page names every key the scripts register.
 func TestKeys_TheSheetIsTheRegistry(t *testing.T) {
-	want := []string{"/", "?", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowUp", "End", "Enter", "Escape", "Home",
+	want := []string{".", "/", "?", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowUp", "End", "Enter", "Escape", "Home",
 		"Mod+k", "Shift+Enter", "[", `\`, "]", "a", "c", "g", "j", "k", "n", "o", "p", "r", "s", "t", "x", "z"}
 	slices.Sort(want)
 	require.Equal(t, want, keysRegistered(t), "the keys the scripts register; a new one is added here and to the reference page")
@@ -409,7 +409,7 @@ func TestKeys_ScriptsAreServedAndLoadFirst(t *testing.T) {
 		if name == "keys.js" || !strings.Contains(src, "SeamKeys") {
 			continue
 		}
-		require.Contains(t, []string{"rows.js", "search.js", "library.js", "scope.js", "navigation.js", "shell.js", "panel.js", "diary.js", "sky.js", "orrery.js", "page-layout.js", "help.js", "inbox.js"}, name,
+		require.Contains(t, []string{"rows.js", "search.js", "library.js", "scope.js", "navigation.js", "shell.js", "panel.js", "diary.js", "sky.js", "orrery.js", "page-layout.js", "page-library.js", "help.js", "inbox.js"}, name,
 			"a script that registers keys loads after keys.js: a page's own script does, shell.js loads Help's, and the layout's are listed above")
 	}
 	// The layout's own script (page-layout.js, read here in its place) comes last.

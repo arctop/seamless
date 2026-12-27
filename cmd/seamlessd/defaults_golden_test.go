@@ -850,6 +850,7 @@ func dgConsolePages(t *testing.T, d *dgDaemon) []string {
 		"/console/projects/" + dgOpenA,
 		"/console/projects/" + dgConf,
 		"/console/projects/" + dgSealed,
+		"/console/library",
 		"/console/memories",
 		"/console/notes",
 		"/console/tasks",
@@ -1120,6 +1121,8 @@ func dgCorpus(t *testing.T, dir string) map[string]string {
 //   - MCP session names (sess/<last eight ULID characters, lowercased>) become
 //     <sess:N> the same way.
 //   - RFC 3339 timestamps become <time>, and bare dates <date>: wall-clock.
+//   - a Library row's box, <id>.<the first 16 of its hash>, keeps the id and
+//     becomes <id:N>.<hash-start>.
 //   - 64-hex digests become <hash:N>: content hashes of files whose
 //     frontmatter carries ids and timestamps.
 //   - The data dir (whole, and shortened as the console shows it), the
@@ -1169,6 +1172,7 @@ var (
 	dgTimeRe     = regexp.MustCompile(`\b\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?`)
 	dgDateRe     = regexp.MustCompile(`\b\d{4}-\d{2}-\d{2}\b`)
 	dgHashRe     = regexp.MustCompile(`\b[0-9a-f]{64}\b`)
+	dgPickRe     = regexp.MustCompile(`(<id:\d+>)\.[0-9a-f]{16}\b`)
 	dgAgeRe      = regexp.MustCompile(`\bjust now\b|\b\d+(?:\.\d+)?\s?(?:s|m|h|d|sec|secs|min|mins|seconds?|minutes?|hours?|days?) ago\b`)
 	dgHourRe     = regexp.MustCompile(`\b(?:[01]\d|2[0-3]):00\b`)
 )
@@ -1269,6 +1273,7 @@ func (n *dgNormalizer) str(s string) string {
 	s = dgSessRe.ReplaceAllStringFunc(s, func(m string) string { return dgMapped(n.sess, "sess", m) })
 	s = dgTimeRe.ReplaceAllString(s, "<time>")
 	s = dgDateRe.ReplaceAllString(s, "<date>")
+	s = dgPickRe.ReplaceAllString(s, "$1.<hash-start>")
 	s = dgHashRe.ReplaceAllStringFunc(s, func(m string) string { return dgMapped(n.hashes, "hash", m) })
 	s = dgAgeRe.ReplaceAllString(s, "<age>")
 	s = dgHourRe.ReplaceAllString(s, "<hh>:00")

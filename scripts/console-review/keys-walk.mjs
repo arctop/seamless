@@ -159,7 +159,7 @@ function jobs(out) {
         // The letter of a screen in a closed place.
         { keys: 'g m', after: 2000 },
         { eval: INIT }, { eval: PLACES },
-        check('Places: g m opens Memories, and Library is the open place', 'location.pathname === "/console/memories" && P.open() === "Library" && P.current() === "Memories"', 'location.pathname + " " + P.open()'),
+        check('Places: g m opens the Library on Memories, and Library is the open place', 'location.pathname + location.search === "/console/library?type=memories" && P.open() === "Library" && P.current() === "Memories and notes"', 'location.pathname + location.search + " " + P.open() + ": " + P.current()'),
         check('Places: the longest list fits too', 'P.fits()', 'document.querySelectorAll("nav.nav a[data-tip]").length + " links"'),
         shot('places-library'),
         // A place's row, by Enter: a page of its own, with no script's state.
@@ -329,6 +329,58 @@ function jobs(out) {
         check('A project: s stars the focused plan', 'document.getElementById(W.s.pl).querySelector("button[data-row-key=s]").getAttribute("aria-pressed") !== W.s.star', 'W.toast()'),
         { key: 's', after: 2000 },
         check('A project: s again takes it back', 'document.getElementById(W.s.pl).querySelector("button[data-row-key=s]").getAttribute("aria-pressed") === W.s.star'),
+      ],
+    },
+    {
+      // The Library: memories and notes in one list, rows selected with x and
+      // a shift-click, one decision over them and one Undo.
+      url: '/console/library', name: 'library', steps: [
+        { eval: INIT },
+        { eval: `(() => { const L = window.L = {
+          boxes: () => [...document.querySelectorAll('.lib-decide .ml-pick')],
+          on: () => L.boxes().filter((b) => b.checked).length,
+          said: () => document.querySelector('[data-bulk-n]').textContent,
+          bar: () => { const b = document.getElementById('lib-decide'); return !!b && b.checkVisibility() && b.getBoundingClientRect().bottom <= innerHeight; },
+          total: () => +document.querySelector('.mv2-count strong').textContent,
+          title: () => document.querySelector('.panel-title, #read-panel h2').textContent.trim(),
+          row: (i) => document.querySelectorAll('.lib-decide a.ml-row')[i],
+          shift: (i) => { const r = L.row(i).getBoundingClientRect(); return L.row(i).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, shiftKey: true, detail: 1, clientX: r.x + 40, clientY: r.y + 8 })); } };
+          return 'library: ' + L.boxes().length + ' rows with a box, ' + L.total() + ' in all'; })()` },
+        ...move('Library'),
+        ...readBack('Library', 'panel'),
+        // The panel steps through the list's rows, both kinds: from a memory to the note after it, or the other way.
+        { eval: `(() => { const r = [...document.querySelectorAll('.lib-decide a.ml-row')]; const i = r.findIndex((a, n) => n && a.matches('.nl-row') !== r[n - 1].matches('.nl-row')); W.s.next = i > 0 ? r[i].id : ''; if (i > 0) r[i - 1].focus(); return W.ok('Library: a memory and a note stand side by side', i > 0, W.s.next); })()` },
+        { key: 'Enter', after: 1200 }, { key: 'j', after: 1200 },
+        check('Library: j in the panel reads the next row, of the other kind', 'document.getElementById(W.s.next).hasAttribute("data-panel-current") && SeamKeys.top() === "panel"', 'document.querySelector("[data-panel-current]") && document.querySelector("[data-panel-current]").id'),
+        shot('library-panel'),
+        { key: 'Escape', after: 900 }, { key: 'Home', after: 300 },
+        check('Library: no bar while nothing is selected', '!L.bar()'),
+        { key: 'x', after: 300 },
+        check('Library: x selects the row, and the bar says so', 'L.on() === 1 && L.said() === "1 selected" && L.bar() && W.rid() === W.s.r1', 'L.said()'),
+        { eval: '"a shift-click on the fourth row was " + (L.shift(3) ? "NOT " : "") + "taken"' }, { wait: 300 },
+        check('Library: shift-click selects the rows between', 'L.on() === 4 && L.said() === "4 selected" && location.pathname === "/console/library"', 'L.said()'),
+        shot('library-selected'),
+        { key: 'Escape', after: 300 },
+        check('Library: Esc clears the selection, the focus still on a row', 'L.on() === 0 && !L.bar() && !!W.row()', 'W.rid()'),
+        // Memories alone: archive thirty, and take it back.
+        { keys: 'g m', after: 2000 },
+        { eval: '(window.L && window.W ? "" : "(a load) ") + location.search' },
+        stash('n', 'L.total()'),
+        { keys: 'j x', after: 300 }, stash('first', 'W.rid()'),
+        { eval: '(L.shift(29), "a shift-click on the thirtieth row")' }, { wait: 300 },
+        check('Library: thirty memories are selected, and Merge asks which one stays', 'L.on() === 30 && document.querySelectorAll("[data-bulk-merge] option").length === 30 && document.querySelector("[data-bulk-merge]").checkVisibility()', 'L.said()'),
+        // A live refresh draws the boxes anew: the selection is put back.
+        { eval: '(fetch(location.href, { headers: { "X-Seam-Partial": "1", "X-Seam-Live": "1" } }).then(r => r.text()).then(t => { W.s.patched = SeamConsole.patchPage(new DOMParser().parseFromString(t, "text/html"), "live"); }), "a live refresh asked for")', after: 2500 },
+        check('Library: a live refresh keeps the selection', 'W.s.patched && L.on() === 30 && L.said() === "30 selected"', 'L.said()'),
+        shot('library-thirty'),
+        { key: '.', after: 300 },
+        check('Library: . goes to the decisions', 'W.ae().value === "archive" && W.ae().closest("#lib-decide")', 'W.ae().textContent.trim()'),
+        { key: 'Enter', after: 3500 },
+        check('Library: Archive is one decision over the thirty, with one Undo', '/^Archived 30 memories/.test(W.toast()) && W.undo() && L.total() === W.s.n - 30 && !document.getElementById(W.s.first) && L.on() === 0', 'W.toast() + " | " + L.total() + " of " + W.s.n'),
+        check('Library: the focus is on a row again', '!!W.row()', 'W.rid() + " " + W.ae().tagName'),
+        shot('library-archived'),
+        { key: 'z', after: 2000 },
+        check('Library: z brings all thirty back', '/^Restored 30 memories/.test(W.toast()) && L.total() === W.s.n', 'W.toast() + " | " + L.total()'),
       ],
     },
     {
