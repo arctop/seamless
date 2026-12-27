@@ -42,9 +42,12 @@ client verifies these signatures and never reproduces them.
    An item's `v` is the number 1, a request's facts' the string `"1"`.
 3. **Hash the bytes it was handed,** never a copy it wrote again. An answer's own `hash` field is no evidence.
 4. **Match the facts to the item:** the facts' `id` is the item's `thing`, and their `project` the item's.
-5. **Draw what is signed from the parsed bytes alone.** Text is as stored, but for an item's lines marked `words`. Draw control and
-   format characters so that they are seen, and never let one turn the reading direction round. `cut` says there is more than is shown,
-   `altered` that hidden characters were dropped. A line with a `sum` and neither mark differs from the stored text too.
+5. **Draw what is signed from the parsed bytes alone.** Text is as stored, but for an item's lines marked `words`: a reason, a session, a
+   folder, a repository, a model and a program are what an agent wrote or chose. Draw each such value as one isolated left-to-right run,
+   and draw a mark in place of every character that shows nothing or steers: control and format characters, line and paragraph
+   separators, everything Unicode calls default-ignorable (fillers, joiners, variation selectors) and U+2800. A line break is a mark too,
+   but in a block that is labeled as somebody's words. `cut` says there is more than is shown, `altered` that control and format
+   characters were dropped, and of no other kind. A line with a `sum` and neither mark differs from the stored text too.
 6. **Build the message itself:** the tag, one zero byte, and the object with its members in the order of their names. Only `"`, `\` and
    the characters below U+0020 are escaped (`\b \t \n \f \r`, else `\u00xx` in lowercase). Values are strings, lists of strings and
    objects. No member is left out.
@@ -68,6 +71,8 @@ Frozen under `"v":"1"`. Every value is a string, a list or an object.
 - `locked` is `yes` when a grant or a move opens the project's lock as well. A lock's own request (`request`, `refresh`) says `no`: it is
   nothing but the lock.
 - An item's `access` line is what the agent asked for, on a grant alone. Draw the access an approval opens from the facts.
+- A move is for good. With `locked` `no` there is no duration to choose: say so, and sign `session`; the server refuses any other. With
+  `locked` `yes` the duration is the opened lock's alone, and the move itself is for good all the same.
 
 The signed values use the same forms: `through` is a time, `release` and `in_place` are flags.
 

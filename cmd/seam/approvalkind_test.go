@@ -221,4 +221,6 @@ func TestApprove_ATabRequestSaysThatItWrites(t *testing.T) {
 	out := rig.out.String()
 	require.Contains(t, out, "  Kind            a grant to one agent tab of a restricted account, reading and writing\n")
 	require.NotContains(t, out, "read-only grant")
+	require.Contains(t, out, "  For             one agent tab of the restricted account _example_talker\n")
+	require.NotContains(t, out, "sessions working in")
 }

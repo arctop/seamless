@@ -1,6 +1,7 @@
 package push
 
 import (
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -68,6 +69,9 @@ func TestRegistrationCheck_Endpoint(t *testing.T) {
 		{KindUnifiedPush, "file:///etc/hosts", ErrEndpoint},
 		{KindUnifiedPush, "https://user:pass@push.example.net/up", ErrEndpoint},
 		{KindUnifiedPush, "https://@push.example.net/up", ErrEndpoint},
+		{KindUnifiedPush, "https://push.example.net@push.example.net/up", ErrEndpoint},
+		{KindUnifiedPush, "https://push.example.net:pass@push.example.net/up", ErrEndpoint},
+		{KindFCM, "https://fcm.googleapis.com:pass@fcm.googleapis.com/wp/abc", ErrEndpoint},
 		{KindUnifiedPush, "https://push.example.net/up#f", ErrEndpoint},
 		{KindUnifiedPush, "https://push.example.net/up#", ErrEndpoint},
 		{KindUnifiedPush, "https://push.example.net:/up", ErrEndpoint},
@@ -144,7 +148,10 @@ func TestSubscription_PrintsNoSecret(t *testing.T) {
 	sub := Subscription{ID: "01REG", Device: "01PHONE", Registration: r, Cursor: "01CURSOR"}
 	var log strings.Builder
 	slog.New(slog.NewTextHandler(&log, nil)).Info("a line", "sub", sub, "reg", r)
-	slog.New(slog.NewJSONHandler(&log, nil)).Info("a line", "sub", sub, "reg", r)
+	slog.New(slog.NewJSONHandler(&log, nil)).Info("a line", "sub", sub, "reg", r, "subs", []Subscription{sub}, "held", struct{ Sub Subscription }{sub})
+	encoded, err := json.Marshal([]any{sub, r, &sub, []Registration{r}})
+	require.NoError(t, err)
+	log.Write(encoded)
 	for _, printed := range []string{fmt.Sprint(sub), fmt.Sprintf("%v %+v %#v %s", sub, sub, sub, sub), fmt.Sprintf("%v %+v %#v %q", r, r, r, r), log.String()} {
 		require.Contains(t, printed, "push.example.lan:8443")
 		for _, secret := range []string{"SECRET", r.P256dh, r.Auth} {

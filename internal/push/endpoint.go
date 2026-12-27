@@ -3,6 +3,7 @@ package push
 import (
 	"context"
 	"crypto/ecdh"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -122,7 +123,7 @@ func parseEndpoint(kind, endpoint string, hosts Hosts) (*url.URL, error) {
 	// url.Parse's own error quotes what it was given. The prefix leaves no
 	// other way to write the scheme and the host: no user before it, no
 	// percent escape in it.
-	if err != nil || !strings.HasPrefix(endpoint, "https://"+u.Host) || strings.Contains(endpoint, "#") || !validHost(u.Hostname()) {
+	if err != nil || u.User != nil || !strings.HasPrefix(endpoint, "https://"+u.Host) || strings.Contains(endpoint, "#") || !validHost(u.Hostname()) {
 		return nil, ErrEndpoint
 	}
 	port := u.Port()
@@ -244,6 +245,26 @@ func (r Registration) Host() string {
 // String is the subscription without the secrets of its registration.
 func (s Subscription) String() string {
 	return fmt.Sprintf("push registration %s of phone %s (%s, %s)", s.ID, s.Device, s.Kind, s.Host())
+}
+
+// MarshalJSON says no more than String does: encoding/json, and slog's JSON
+// handler over a list or a struct that holds one, reach neither String nor
+// LogValue. The Store reads and writes the fields themselves, never this.
+func (r Registration) MarshalJSON() ([]byte, error) {
+	return json.Marshal(struct {
+		Kind string `json:"kind"`
+		Host string `json:"host"`
+	}{r.Kind, r.Host()})
+}
+
+// MarshalJSON says no more than String does.
+func (s Subscription) MarshalJSON() ([]byte, error) {
+	return json.Marshal(struct {
+		ID     string `json:"id"`
+		Device string `json:"device"`
+		Kind   string `json:"kind"`
+		Host   string `json:"host"`
+	}{s.ID, s.Device, s.Kind, s.Host()})
 }
 
 // GoString and LogValue say no more than String does.

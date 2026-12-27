@@ -457,6 +457,22 @@ func TestSeal_BytesThatAreNoUTF8(t *testing.T) {
 	require.NotEqual(t, value("a \xff"), value("a \xfe"))
 }
 
+// An item that has no canonical form all the same (here a fact named with
+// bytes that are no UTF-8, which only this server's own code could do) has no
+// hash, and with no bytes to draw or sign its decisions are no phone's.
+func TestSeal_AnItemWithoutAFormIsNoPhones(t *testing.T) {
+	it := nmByID(t, nmItems(t, nmRows(), Tier{}, nmNow), "gates:01GATE")
+	it.Evidence[0].Name = "bad \xff name"
+	require.Error(t, it.Seal())
+	require.Empty(t, it.Hash)
+	require.NotEmpty(t, it.Decisions)
+	for _, d := range it.Decisions {
+		require.Equal(t, PhonePage, d.Phone, d.Name)
+		require.Nil(t, d.Params, d.Name)
+		require.Nil(t, d.Bind, d.Name)
+	}
+}
+
 // The decisions and the proof each takes today, kind by kind and tier by
 // tier. The console's tests pin each row to its route (needs_proof_test.go).
 func TestDecisionsFor_TheProofTable(t *testing.T) {

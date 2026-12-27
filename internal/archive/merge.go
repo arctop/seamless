@@ -185,6 +185,16 @@ var mergeTables = []string{
 	"mishap_ratings", "mishap_analyses", "mishap_actions",
 }
 
+// leftBehind is, for a table the row pass copies, which of the archive's rows
+// stay behind, as a condition on the row's own columns. need.began and
+// need.ended (internal/notify) are what began and stopped waiting on the
+// exporting machine's owner: a consumer here would be told of items that are
+// not here, one wait of an item both machines have could count twice, and a
+// phone's cursor points into one machine's log alone.
+var leftBehind = map[string]string{
+	"events": fmt.Sprintf(`kind IN ('%s', '%s')`, core.EventNeedBegan, core.EventNeedEnded),
+}
+
 // ledgerTable is the usage ledger, runTable the sessions' run time, and
 // revisionsTable the tasks' earlier bodies: the tables the row pass copies only
 // with the parent rows it inserts itself (riders).
@@ -872,15 +882,20 @@ func nameCollisions(ctx context.Context, conn *sql.Conn, table, column string) (
 // insertSelect builds the copy statement for one table. The column list is
 // written out on both sides rather than using `SELECT *`, so the copy is by
 // NAME: a column that a migration appended in a different position still lands
-// in the right place.
+// in the right place. Rows the merge leaves behind (leftBehind) are not
+// selected.
 func insertSelect(table string, cols []string) string {
 	quoted := make([]string, len(cols))
 	for i, c := range cols {
 		quoted[i] = quoteIdent(c)
 	}
 	list := strings.Join(quoted, ", ")
-	return fmt.Sprintf(`INSERT OR IGNORE INTO main.%[1]s (%[2]s) SELECT %[2]s FROM src.%[1]s`,
+	q := fmt.Sprintf(`INSERT OR IGNORE INTO main.%[1]s (%[2]s) SELECT %[2]s FROM src.%[1]s`,
 		quoteIdent(table), list)
+	if left := leftBehind[table]; left != "" {
+		q += ` WHERE NOT (` + left + `)`
+	}
+	return q
 }
 
 // riderInsertSelect is a rider's copy statement: insertSelect's, kept to the
@@ -1101,14 +1116,22 @@ func primaryKeyColumns(ctx context.Context, conn *sql.Conn, table string) ([]str
 }
 
 // predictInserts counts the src rows that would survive INSERT OR IGNORE: the
-// ones colliding with no uniqueness constraint in the destination. It is the
+// ones colliding with no uniqueness constraint in the destination, without the
+// ones left behind (leftBehind). It is the
 // dry run's whole answer for a table, and it is written as NOT EXISTS per key
 // set rather than as a count of ids so that a row dropped for a duplicate
 // session name is predicted as dropped, exactly as the real pass would.
 func predictInserts(ctx context.Context, conn *sql.Conn, table string, keys [][]string) (int, error) {
 	q := fmt.Sprintf(`SELECT COUNT(*) FROM src.%s s`, quoteIdent(table))
+	var conds []string
+	if left := leftBehind[table]; left != "" {
+		conds = append(conds, "NOT ("+left+")")
+	}
 	if cond := insertableCond(table, keys); cond != "" {
-		q += " WHERE " + cond
+		conds = append(conds, cond)
+	}
+	if len(conds) > 0 {
+		q += " WHERE " + strings.Join(conds, " AND ")
 	}
 	var n int
 	if err := conn.QueryRowContext(ctx, q).Scan(&n); err != nil {
