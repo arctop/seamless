@@ -213,7 +213,19 @@ func dialWith(ctx context.Context, cfg config.Config) (*mcpclient.Client, config
 
 // callTool invokes a tool and returns its decoded JSON result.
 func callTool(ctx context.Context, cli *mcpclient.Client, name string, args map[string]any) (map[string]any, error) {
-	out, _, err := callToolNotices(ctx, cli, name, args)
+	out, _, err := callToolNotices(ctx, cli, name, args, nil)
+	return out, err
+}
+
+// taskRowsMetaKey is the _meta key by which a command asks tasks_list and
+// tasks_ready for tasks without their bodies (internal/mcp's TaskRowsMetaKey;
+// call_catalog_test holds the two equal).
+const taskRowsMetaKey = "seamless/task_rows"
+
+// callTaskRows is callTool for a command that prints no body: a plan's bodies
+// can be megabytes.
+func callTaskRows(ctx context.Context, cli *mcpclient.Client, name string, args map[string]any) (map[string]any, error) {
+	out, _, err := callToolNotices(ctx, cli, name, args, map[string]any{taskRowsMetaKey: true})
 	return out, err
 }
 
@@ -245,8 +257,8 @@ type pendingCounts struct {
 // callToolNotices is callTool that also returns what the daemon says waits
 // for the session it credited the call to: zeros when it says nothing, and
 // from a daemon that predates the counts.
-func callToolNotices(ctx context.Context, cli *mcpclient.Client, name string, args map[string]any) (map[string]any, pendingCounts, error) {
-	res, text, err := callToolResult(ctx, cli, name, args)
+func callToolNotices(ctx context.Context, cli *mcpclient.Client, name string, args, meta map[string]any) (map[string]any, pendingCounts, error) {
+	res, text, err := callToolMeta(ctx, cli, name, args, meta)
 	if err != nil {
 		return nil, pendingCounts{}, err
 	}

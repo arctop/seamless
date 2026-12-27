@@ -402,8 +402,8 @@ that serves the same kind of monitor.
 
 `retrieval.injected` - the record of which memories a briefing, a prompt
 recall or a recall answer gave which session - is never pruned: the retention
-pass only ever removes transport events (`tool.call`, `hook.prompt`,
-`recall.miss`, `hook.error`). So when a memory turns out poisoned, the
+pass only ever removes transport events (`tool.call`, `tool.repeated`,
+`hook.prompt`, `recall.miss`, `hook.error`) and lock renewals. So when a memory turns out poisoned, the
 sessions it reached are on record back to its first injection. The Held
 screen shows them beside each flagged or quarantined memory.
 

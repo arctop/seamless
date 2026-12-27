@@ -31,6 +31,9 @@ func TestSnTallyBySession_CountsPastTheTimelineLimit(t *testing.T) {
 		{Kind: core.EventToolCall, SessionID: sess, Payload: map[string]any{"is_error": false}},
 		{Kind: core.EventToolCall, SessionID: sess, Payload: map[string]any{"is_error": "true"}},
 		{Kind: core.EventMemoryRead, SessionID: sess, Payload: map[string]any{"is_error": true}},
+		{Kind: core.EventToolRepeated, SessionID: sess, Payload: map[string]any{"tool": "tasks_list", "repeats": 118}},
+		{Kind: core.EventToolRepeated, SessionID: sess, Payload: map[string]any{"tool": "board_read", "repeats": 2}},
+		{Kind: core.EventToolRepeated, SessionID: other, Payload: map[string]any{"repeats": 5}},
 	} {
 		_, err := rec.Record(ctx, e)
 		require.NoError(t, err)
@@ -41,8 +44,9 @@ func TestSnTallyBySession_CountsPastTheTimelineLimit(t *testing.T) {
 	require.Len(t, first, 5, "the timeline's read stops at its limit")
 	tally, err := rec.TallyBySession(ctx, sess)
 	require.NoError(t, err)
-	require.Equal(t, SessionTally{Events: 11, FailedCalls: 1,
-		ByKind: map[core.EventKind]int{core.EventToolCall: 10, core.EventMemoryRead: 1}}, tally, "the tally does not")
+	require.Equal(t, SessionTally{Events: 13, FailedCalls: 1, RepeatedCalls: 120,
+		ByKind: map[core.EventKind]int{core.EventToolCall: 10, core.EventMemoryRead: 1, core.EventToolRepeated: 2}}, tally, "the tally does not")
+	require.Equal(t, 130, tally.ToolCalls(), "a repeat is a call the session made")
 	all, err := rec.BySession(ctx, sess, 50)
 	require.NoError(t, err)
 	var added SessionTally

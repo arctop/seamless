@@ -65,7 +65,7 @@ func runTaskList(ctx context.Context, e *env, o *taskListOpts, _ []string) error
 	if *o.asJSON {
 		return printToolJSON(ctx, e, cli, "tasks_list", args)
 	}
-	out, err := callTool(ctx, cli, "tasks_list", args)
+	out, err := callTaskRows(ctx, cli, "tasks_list", args)
 	if err != nil {
 		return err
 	}

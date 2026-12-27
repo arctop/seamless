@@ -698,7 +698,7 @@ func runServe(args []string) error {
 		Transcripts: transcriptCopies, Jobs: jobs,
 		APIKey: cfg.MCP.APIKey, Version: buildVersion(), LocalHost: config.Hostname(),
 		SocketURL:           retiredKeySocketURL(cfg),
-		ToolEventMaxChars:   cfg.Budgets.ToolEventMaxChars,
+		ToolEventMaxChars:   cfg.Budgets.EventMaxChars(),
 		CaptureAllowedPorts: cfg.Capture.AllowedPorts, Logger: logger,
 		// Commit records: off, session_end and tasks_update are registered
 		// without their commits argument.
@@ -749,7 +749,7 @@ func runServe(args []string) error {
 	}
 	hooksH := hooks.NewHandler(hooks.Config{
 		DB: db, Retrieve: ret, Events: rec, Files: mgr,
-		APIKey: cfg.MCP.APIKey, MaxEventChars: cfg.Budgets.ToolEventMaxChars,
+		APIKey: cfg.MCP.APIKey, MaxEventChars: cfg.Budgets.EventMaxChars(),
 		PlanCapture: cfg.PlanCapture, LocalHost: config.Hostname(), Logger: logger,
 		Features: cfg.Features, Screening: screen, RevokeSessionLeases: revokeLeases, Approvals: hookApprovals,
 		ReadGrants: cfg.Isolation.Requests, Transcripts: transcriptCopies, Jobs: jobs,
@@ -766,6 +766,8 @@ func runServe(args []string) error {
 	// closes, as a transcript copy does.
 	// So does an event write a hook left running past its deadline.
 	defer hooksH.WaitFor(10 * time.Second)
+	// And the repeated calls counted since their last line are written.
+	defer mcpSrv.FlushRepeats()
 	// The console reads through a read-only handle of its own, so no page holds
 	// the connection the writes need: one on which locked projects do not
 	// exist, when there are any (store.OpenView); its writes go to the main

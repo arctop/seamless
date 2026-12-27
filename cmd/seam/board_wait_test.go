@@ -51,7 +51,7 @@ func bwdDaemon(t *testing.T, feats config.Features) (*sql.DB, config.Config) {
 		Retrieve: retrieve.New(db, nil, config.Budgets{MaxBriefingTokens: 1500, RecallBudgetTokens: 1000}, nil),
 	})
 	mux := http.NewServeMux()
-	mux.Handle("/api/mcp", srv.Handler())
+	mux.Handle("/api/mcp", twdCounted(db, srv.Handler()))
 	ts := httptest.NewServer(mux)
 	t.Cleanup(ts.Close)
 

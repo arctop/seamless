@@ -107,11 +107,10 @@ var twDefaultUntil = []string{twDone, twDropped, twGated, twReleased, twLapsed, 
 const (
 	twDefaultTimeout     = 4 * time.Hour
 	twDefaultStartWithin = 15 * time.Minute
-	// twDefaultInterval paces the polls. Each is a tool call the daemon logs
-	// whole -- a tool.call event holding the task's answer, measured at its
-	// JSON plus about 175 bytes -- and a heartbeat that keeps the waiting
-	// session live. 30s holds one waiting hour to 120 events (about 520 KB for
-	// a task with a 4 KB body) where 10s would log 360 (1.6 MB).
+	// twDefaultInterval paces the polls. Each is a tool call and a heartbeat
+	// that keeps the waiting session live. It asks for the task without its body
+	// (taskRowsMetaKey), and the daemon counts the ones answered as the last was
+	// instead of logging them.
 	twDefaultInterval = 30 * time.Second
 
 	// twExitTimeout is a wait that ran out its --timeout: timeout(1)'s code,

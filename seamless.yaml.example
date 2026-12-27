@@ -105,9 +105,9 @@ budgets:
   # env: SEAMLESS_RECALL_BUDGET_TOKENS
   recall_budget_tokens: 1000
   # Per-field cap (in runes) on captured Interactions transport events (tool-call
-  # args/result, hook prompt, session findings). 0 = unlimited: content is stored
-  # in full and the tool-event retention prune is the growth control. Set a
-  # positive value only as an opt-in guard against pathological payloads.
+  # args/result, hook prompt, session findings). 0 = the default, 20000: what a
+  # tool answers is a copy of what Seamless keeps elsewhere, and listing a large
+  # plan answers megabytes. -1 = no cap, every field stored in full.
   # env: SEAMLESS_TOOL_EVENT_MAX_CHARS
   tool_event_max_chars: 0
 
@@ -416,8 +416,9 @@ gardener:
   # env: SEAMLESS_GARDENER_STALENESS_DAYS
   staleness_days: 90
   # Age (days) beyond which transport-level Interactions events (tool.call,
-  # hook.prompt) are pruned, and so are claim notices delivered that long ago.
-  # 0 disables the prune. Domain events and pending notices are never pruned.
+  # tool.repeated, hook.prompt) are pruned, and so are claim notices delivered
+  # and lock renewals recorded that long ago. 0 disables the prune. Other domain
+  # events and pending notices are never pruned.
   # env: SEAMLESS_TOOL_EVENT_RETENTION_DAYS
   tool_event_retention_days: 30
   # Days after which a captured Claude Code plan still in draft/presented is

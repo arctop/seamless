@@ -576,7 +576,10 @@ holder and its waiters that server's sessions.</li>
 <li><code>events</code> - the append-only log behind telemetry, the console feed, and
 retrieval stats. A <code>rule.matched</code> event (tool-time rules) names the memory,
 the tool, the trigger's mode and the outcome, never the command, and is kept
-like the rest: only the transport events are pruned.</li>
+like the rest: only the transport events and lock renewals are pruned
+(<code>gardener.tool_event_retention_days</code>). A tool call that repeats its caller's
+last one and is answered the same is <a href="../../reference/console/#repeated-calls">counted, not
+logged</a>.</li>
 <li><code>retrieval_stats</code> - inject/read counters plus the per-memory time-decayed
 utility score with its per-signal demand breakdown, rebuilt from events.</li>
 <li><code>projects</code> - slugs, parent topology, retirement.</li>

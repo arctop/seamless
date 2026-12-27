@@ -28,7 +28,10 @@ func TestDefaults(t *testing.T) {
 	require.Equal(t, 3072, d.LLM.OpenAI.EmbeddingDims)
 	require.Equal(t, 1500, d.Budgets.MaxBriefingTokens)
 	require.Equal(t, 1000, d.Budgets.RecallBudgetTokens)
-	require.Equal(t, 0, d.Budgets.ToolEventMaxChars) // 0 = unlimited
+	require.Equal(t, 0, d.Budgets.ToolEventMaxChars) // 0 = the default cap
+	require.Equal(t, DefaultToolEventMaxChars, d.Budgets.EventMaxChars())
+	require.Equal(t, 0, Budgets{ToolEventMaxChars: -1}.EventMaxChars(), "-1 is no cap")
+	require.Equal(t, 4096, Budgets{ToolEventMaxChars: 4096}.EventMaxChars())
 	require.True(t, d.Gardener.Enabled)
 	require.Equal(t, 60, d.Gardener.IntervalMinutes)
 	require.Equal(t, 0.88, d.Gardener.DedupThreshold)
@@ -633,7 +636,8 @@ func TestValidate(t *testing.T) {
 		{"zero-briefing-budget", func(c *Config) { c.Budgets.MaxBriefingTokens = 0 }, true},
 		{"negative-recall-budget", func(c *Config) { c.Budgets.RecallBudgetTokens = -1 }, true},
 		{"zero-tool-event-cap-ok", func(c *Config) { c.Budgets.ToolEventMaxChars = 0 }, false},
-		{"negative-tool-event-cap", func(c *Config) { c.Budgets.ToolEventMaxChars = -1 }, true},
+		{"no-tool-event-cap-ok", func(c *Config) { c.Budgets.ToolEventMaxChars = -1 }, false},
+		{"negative-tool-event-cap", func(c *Config) { c.Budgets.ToolEventMaxChars = -2 }, true},
 		{"zero-tool-event-retention-ok", func(c *Config) { c.Gardener.ToolEventRetentionDays = 0 }, false},
 		{"negative-tool-event-retention", func(c *Config) { c.Gardener.ToolEventRetentionDays = -1 }, true},
 		{"zero-stale-plan-days-ok", func(c *Config) { c.Gardener.StalePlanDays = 0 }, false},

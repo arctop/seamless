@@ -766,8 +766,8 @@ that serves the same kind of monitor.</p>
 <h2 id="forensics">Forensics</h2>
 <p><code>retrieval.injected</code> - the record of which memories a briefing, a prompt
 recall or a recall answer gave which session - is never pruned: the retention
-pass only ever removes transport events (<code>tool.call</code>, <code>hook.prompt</code>,
-<code>recall.miss</code>, <code>hook.error</code>). So when a memory turns out poisoned, the
+pass only ever removes transport events (<code>tool.call</code>, <code>tool.repeated</code>,
+<code>hook.prompt</code>, <code>recall.miss</code>, <code>hook.error</code>) and lock renewals. So when a memory turns out poisoned, the
 sessions it reached are on record back to its first injection. The Held
 screen shows them beside each flagged or quarantined memory.</p>
 <h2 id="events">Events</h2>

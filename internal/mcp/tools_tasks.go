@@ -430,6 +430,31 @@ const (
 	notDependsOnKey     = "not_depends_on"
 )
 
+// TaskRowsMetaKey is the _meta key by which the seam CLI asks tasks_list and
+// tasks_ready for tasks without their bodies: `seam task wait` asks every 30
+// seconds whether a task moved, and a listing prints titles. It is _meta and not
+// an argument for LockRunMetaKey's reasons: no agent passes one, and a daemon
+// that predates it ignores it and answers whole.
+const TaskRowsMetaKey = "seamless/task_rows"
+
+// taskRows takes the bodies out of the tasks a call that asked for rows is
+// answered with.
+func taskRows(req mcp.CallToolRequest, groups ...any) {
+	if req.Params.Meta == nil {
+		return
+	}
+	if rows, _ := req.Params.Meta.AdditionalFields[TaskRowsMetaKey].(bool); !rows {
+		return
+	}
+	for _, g := range groups {
+		if tasks, ok := g.([]map[string]any); ok {
+			for _, t := range tasks {
+				delete(t, "body")
+			}
+		}
+	}
+}
+
 func tasksReadyTool() mcp.Tool {
 	return mcp.NewTool("tasks_ready", hintRead(),
 		mcp.WithDescription("List the actionable (ready) tasks for a project -- open tasks with no unfinished blocker and no open gate -- oldest first, plus the blocked tasks with their still-open blockers. Work that waits on people is listed apart, without bodies (tasks_list id=<id> loads one), and only when there is some: gated holds the steps whose own gate is open or that an open gate blocks, and gates the tasks of kind gate, ordered by who must act -- the people's queue. agent=true answers ready alone, with the other groups' sizes under omitted; who=<who> answers only the gates and gated tasks waiting on that person. By default plan-step tasks are excluded; pass plan=<slug> to list that plan's steps instead."),
@@ -466,6 +491,7 @@ func (s *Server) handleTasksReady(ctx context.Context, req mcp.CallToolRequest) 
 	if err != nil {
 		return errResult("tasks_ready", err)
 	}
+	taskRows(req, out["ready"], out["blocked"])
 	return jsonResult(out)
 }
 
@@ -583,6 +609,7 @@ func (s *Server) handleTasksList(ctx context.Context, req mcp.CallToolRequest) (
 			}
 			out[0][bodyRevisionsParam] = list
 		}
+		taskRows(req, out)
 		return jsonResult(map[string]any{"project": task.ProjectSlug, "tasks": out})
 	}
 	if revisions {
@@ -623,6 +650,7 @@ func (s *Server) handleTasksList(ctx context.Context, req mcp.CallToolRequest) (
 	if err != nil {
 		return errResult("tasks_list", err)
 	}
+	taskRows(req, out)
 	return jsonResult(map[string]any{"project": project, "tasks": out})
 }
 

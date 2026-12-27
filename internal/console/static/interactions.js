@@ -66,7 +66,7 @@
   }
 
   function evtIcon(kind) {
-    if (kind === 'tool.call') return 'terminal';
+    if (/^tool\./.test(kind)) return 'terminal';
     if (kind === 'retrieval.injected') return 'brain';
     if (kind === 'hook.prompt') return 'search';
     if (kind === 'subagent.captured') return 'git-fork';
@@ -649,7 +649,7 @@
   // volCategory and the live feed's local cat), so the .ix-seg segments and the
   // histogram bars agree.
   function catOf(kind) {
-    if (kind === 'tool.call') return 'tool';
+    if (/^tool\./.test(kind)) return 'tool';
     if (kind === 'retrieval.injected') return 'inject';
     if (kind === 'rule.matched') return 'inject';
     if (kind === 'hook.prompt') return 'prompt';

@@ -553,6 +553,7 @@ var eventLabels = map[string]string{
 	"retrieval.injected":         "Reached an agent",
 	"gardener.action":            "Gardener",
 	"tool.call":                  "Tool call",
+	"tool.repeated":              "Tool call, repeated",
 	"hook.prompt":                "Unmatched prompt",
 	"recall.miss":                "Search miss",
 	"hook.error":                 "Hook error",
@@ -612,7 +613,7 @@ func evtLabel(kind string) string {
 // Mirrors the JS icon map in interactions.js. Unknown kinds get the activity mark.
 func evtIcon(kind string) string {
 	switch {
-	case kind == "tool.call":
+	case kind == "tool.call", kind == "tool.repeated":
 		return "terminal"
 	case kind == "retrieval.injected":
 		return "brain"

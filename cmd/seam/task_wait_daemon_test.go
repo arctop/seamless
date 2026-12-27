@@ -4,12 +4,16 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
+	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -55,7 +59,7 @@ func twdDaemon(t *testing.T) (*sql.DB, config.Config) {
 		Retrieve: retrieve.New(db, nil, config.Budgets{MaxBriefingTokens: 1500, RecallBudgetTokens: 1000}, nil),
 	})
 	mux := http.NewServeMux()
-	mux.Handle("/api/mcp", srv.Handler())
+	mux.Handle("/api/mcp", twdCounted(db, srv.Handler()))
 	ts := httptest.NewServer(mux)
 	t.Cleanup(ts.Close)
 
@@ -94,14 +98,60 @@ func twdWait(cfg config.Config, args ...string) <-chan [3]string {
 	return done
 }
 
-// twdToolCalls counts the tool.call events the daemon logged for tool.
+// twdAnswered counts the tool calls a test's daemon has answered, by its
+// database and the tool: the event log counts a wait's repeats instead of
+// logging each (internal/mcp's repeats.go).
+var twdAnswered sync.Map // twdCall -> *atomic.Int64
+
+type twdCall struct {
+	db   *sql.DB
+	tool string
+}
+
+// twdRows, after a tool's name, counts its calls that asked for tasks without
+// their bodies.
+const twdRows = " rows"
+
+func twdCount(db *sql.DB, name string) {
+	n, _ := twdAnswered.LoadOrStore(twdCall{db, name}, new(atomic.Int64))
+	n.(*atomic.Int64).Add(1)
+}
+
+// twdCounted serves h and counts the tool calls it answers for db.
+func twdCounted(db *sql.DB, h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, err := io.ReadAll(r.Body)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		r.Body = io.NopCloser(bytes.NewReader(body))
+		h.ServeHTTP(w, r)
+		var call struct {
+			Method string `json:"method"`
+			Params struct {
+				Name string         `json:"name"`
+				Meta map[string]any `json:"_meta"`
+			} `json:"params"`
+		}
+		if json.Unmarshal(body, &call) == nil && call.Method == "tools/call" {
+			name := call.Params.Name
+			if call.Params.Meta[taskRowsMetaKey] == true {
+				twdCount(db, name+twdRows)
+			}
+			twdCount(db, name)
+		}
+	})
+}
+
+// twdToolCalls is how many calls of tool the daemon has answered.
 func twdToolCalls(t *testing.T, db *sql.DB, tool string) int {
 	t.Helper()
-	var n int
-	require.NoError(t, db.QueryRowContext(context.Background(),
-		`SELECT COUNT(*) FROM events WHERE kind = ? AND json_extract(payload, '$.tool') = ?`,
-		string(core.EventToolCall), tool).Scan(&n))
-	return n
+	n, ok := twdAnswered.Load(twdCall{db, tool})
+	if !ok {
+		return 0
+	}
+	return int(n.(*atomic.Int64).Load())
 }
 
 // A task outside the fence that waits on a fenced one becomes ready when the
@@ -223,4 +273,31 @@ func TestTaskWait_StatesAgainstTheDaemon(t *testing.T) {
 	_, err = store.UpdateTask(ctx, db, id, store.TaskPatch{Status: &finished}, sess.ID, time.Now().UTC())
 	require.NoError(t, err)
 	settle(ch, "done")
+}
+
+// A wait reads where its task stands and a listing prints titles: neither asks
+// for a body, which can be the largest thing the daemon keeps. --json prints
+// the tool's own answer, so it asks for all of it.
+func TestTaskCommands_AskForNoBodyTheyDoNotPrint(t *testing.T) {
+	db, cfg := twdDaemon(t)
+	now := time.Now().UTC()
+	require.NoError(t, store.CreateTask(context.Background(), db, core.Task{ID: "01KTWD0000000000000000DNE1", ProjectSlug: twdOpen,
+		Title: "a done step", Status: core.TaskDone, CreatedAt: now, UpdatedAt: now}))
+	for _, c := range []struct {
+		tool string
+		rows int
+		args []string
+	}{
+		{"tasks_list", 1, []string{"task", "list", "--project", twdOpen}},
+		{"tasks_list", 1, []string{"task", "wait", "01KTWD0000000000000000DNE1", "--timeout", "1m"}},
+		{"tasks_ready", 1, []string{"ready", "--project", twdOpen}},
+		{"tasks_list", 0, []string{"task", "list", "--project", twdOpen, "--json"}},
+		{"tasks_ready", 0, []string{"ready", "--project", twdOpen, "--json"}},
+	} {
+		calls, rows := twdToolCalls(t, db, c.tool), twdToolCalls(t, db, c.tool+twdRows)
+		r := <-bwdRun(cfg, c.args...)
+		require.Equal(t, "0", r[0], "%v: %s", c.args, r[2])
+		require.Equal(t, calls+1, twdToolCalls(t, db, c.tool), "%v", c.args)
+		require.Equal(t, rows+c.rows, twdToolCalls(t, db, c.tool+twdRows), "%v", c.args)
+	}
 }

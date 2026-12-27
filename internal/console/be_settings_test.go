@@ -341,11 +341,13 @@ func TestBeEngine_RecallSubLineAndStorageChips(t *testing.T) {
 	require.Contains(t, sec, `<span class="badge compact quiet eng-chip">briefing `)
 	require.Contains(t, sec, `<span class="badge compact quiet eng-chip">recall `)
 	require.Contains(t, sec, `aria-label="About storage"`)
-	require.Contains(t, sec, "Tool events are kept in full.")
+	require.Contains(t, sec, "A tool event keeps 20,000 characters of each field.", "the default cap")
 
 	d := settingsData{Budgets: config.Budgets{ToolEventMaxChars: 4000}, Database: databasePanel{Path: "/data/seam.db"}}
 	require.Contains(t, d.StorageHint(), "the database (/data/seam.db), which holds")
 	require.Contains(t, d.StorageHint(), "A tool event keeps 4,000 characters of each field.")
+	d.Budgets.ToolEventMaxChars = -1
+	require.Contains(t, d.StorageHint(), "Tool events are kept in full.")
 }
 
 // The vectors line groups its digits, as the rest of the section does.

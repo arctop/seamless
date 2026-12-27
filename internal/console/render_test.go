@@ -75,7 +75,7 @@ func TestEvtLabel_HumanNames(t *testing.T) {
 		core.EventMemorySuperseded, core.EventMemoryArchived, core.EventMemoryMoved, core.EventRepoMoved,
 		core.EventFavoriteChanged, core.EventNoteWritten, core.EventNoteRead, core.EventTrialRecorded,
 		core.EventMemoryFirstReuse, core.EventProjectStage, core.EventRecordBroken, core.EventTaskTransition,
-		core.EventInjected, core.EventGardenerAction, core.EventToolCall, core.EventHookPrompt,
+		core.EventInjected, core.EventGardenerAction, core.EventToolCall, core.EventToolRepeated, core.EventHookPrompt,
 		core.EventRecallMiss, core.EventHookError, core.EventAgentMishap, core.EventPlanCaptured,
 		core.EventPlanPresented, core.EventPlanApproved, core.EventPlanShipped, core.EventSubagentCaptured,
 		core.EventProjectIsolationChanged, eventFeaturesChanged, eventLevelChanged,

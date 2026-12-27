@@ -701,6 +701,7 @@ func (s *Server) boardVisibleMessage(ctx context.Context, sessionID, id string) 
 
 func (s *Server) handleBoardRead(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	const tool = boardReadToolName
+	onlyReads(ctx) // a take that hands out a message answers with it, so it repeats nothing
 	channel, id, sinceRaw := argString(req, "channel"), argString(req, "id"), argString(req, "since")
 	sent := argBool(req, "sent", false)
 	limit := argInt(req, "limit", boardDefaultReadLimit)

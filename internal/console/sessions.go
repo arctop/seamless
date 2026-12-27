@@ -775,7 +775,7 @@ func (s *Service) sessionDetail(w http.ResponseWriter, r *http.Request) {
 		Duration: sessionDuration(sess, now), Findings: sess.Findings, Timeline: timeline,
 		Interactions: interactions,
 		Strip:        buildSessionTimeline(interactions),
-		ToolCalls:    tally.ByKind[core.EventToolCall],
+		ToolCalls:    tally.ToolCalls(),
 		Reads:        tally.ByKind[core.EventMemoryRead], Writes: tally.ByKind[core.EventMemoryWritten],
 		Injected: len(injected), ReadBack: readBack, ByKind: sortedKinds(tally.ByKind),
 		Events: tally.Events, TimelineLatest: latest,

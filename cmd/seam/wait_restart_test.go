@@ -60,9 +60,9 @@ func wrdDaemon(t *testing.T, old bool) (*sql.DB, config.Config, func()) {
 	var cur atomic.Value
 	cur.Store(serve())
 	mux := http.NewServeMux()
-	mux.Handle("/api/mcp", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	mux.Handle("/api/mcp", twdCounted(db, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		cur.Load().(http.Handler).ServeHTTP(w, r)
-	}))
+	})))
 	ts := httptest.NewServer(mux)
 	t.Cleanup(ts.Close)
 

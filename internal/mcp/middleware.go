@@ -102,8 +102,8 @@ func argumentsMap(req mcp.CallToolRequest) (map[string]any, bool) {
 	}
 }
 
-// logMiddleware records one tool.call event per invocation for the console's
-// Interactions feed: the tool name, its (truncated) arguments, the (truncated)
+// logMiddleware records one tool.call event per invocation, repeats apart
+// (repeats.go), for the console's Interactions feed: the tool name, its (truncated) arguments, the (truncated)
 // result text or error, and the wall-clock duration. It runs INNER of
 // authMiddleware -- registered after it in New(), and mcp-go applies middlewares
 // in reverse registration order -- so an unauthorized call is rejected before it
@@ -214,6 +214,11 @@ func (s *Server) logMiddleware(next mcpserver.ToolHandlerFunc) mcpserver.ToolHan
 				payload["withheld"] = true
 			}
 		}
+		// A repeat of the caller's last same call is counted, not logged.
+		kept, _ := payload["args"].(map[string]any)
+		if err == nil && s.repeated(ctx, req, result, sessionID, project, kept, durMS) {
+			return result, err
+		}
 		s.record(ctx, core.EventToolCall, sessionID, project, "", payload)
 		return result, err
 	}
@@ -237,6 +242,11 @@ type attributionSlot struct {
 	// withheld keeps the call's arguments, result and error text out of its
 	// tool.call event (withholdCallText).
 	withheld bool
+	// reads is a call of a tool that may write which wrote nothing its answer
+	// does not say (onlyReads), and stands says where a call that changed
+	// nothing left things (stillStands): repeats.go counts the repeats of both.
+	reads  bool
+	stands string
 	// clearance is the clearance the call ran with (noteCallClearance): the
 	// conversation's judged grants, label and flows. The zero value, for a
 	// call no clearance was judged for, clears everything. judged reports

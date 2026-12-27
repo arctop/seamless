@@ -59,7 +59,7 @@ func runReady(ctx context.Context, e *env, o *readyOpts, _ []string) error {
 	if *o.asJSON {
 		return printToolJSON(ctx, e, cli, "tasks_ready", args)
 	}
-	out, err := callTool(ctx, cli, "tasks_ready", args)
+	out, err := callTaskRows(ctx, cli, "tasks_ready", args)
 	if err != nil {
 		return err
 	}

@@ -169,7 +169,7 @@
         // Seam, the sky's activity level) over this one stream -- never a second
         // EventSource.
         document.dispatchEvent(new CustomEvent('seam:event', { detail: d }));
-        if ((k === 'tool.call' || k === 'hook.prompt') && !window.SEAM_LIVE_ALL_KINDS) return;
+        if (/^(tool\.|hook\.prompt$)/.test(k) && !window.SEAM_LIVE_ALL_KINDS) return;
         // Momentum payoff moment: one quiet toast line, only while the console
         // happens to be open. The event's summary already carries the copy.
         if (k === 'memory.first_reuse' && d.summary) tell({ text: d.summary });

@@ -104,7 +104,10 @@ cmd/seamlessd, cmd/seam, cmd/seambench, cmd/demoseed, cmd/docsgen
   agent waits on joins it without need: a bulk delete goes in batches
   (`events.pruneBatch`), a write that would change nothing is not made
   (`heartbeatDue`, `SetSessionModel`, `lqStillWaits` for a waiting lock ask),
-  and a hook writes its records behind its answer (`Handler.recordBehind`).
+  a hook writes its records behind its answer (`Handler.recordBehind`), and a
+  tool call answered as the caller's last same one was is counted and not logged
+  (`internal/mcp/repeats.go`: a read by its `hintRead`, or a call whose handler
+  marks it, `onlyReads` or `stillStands`; never an error, never a write).
   `internal/store/writer_line_test.go` and `internal/hooks/writer_line_test.go`
   hold the writer to prove it.
 - A live caller (per request, per assembly, per pass) reads the optional
@@ -1724,7 +1727,7 @@ URLs and no feature state.
   never a short session.
 - **Evidence is the agent's own work:** ledger rows, credited events, or a
   start or end on the day. A flag is not evidence (the owner may flag long
-  after), and the transport events (tool.call, hook.prompt,
+  after), and the transport events (tool.call, tool.repeated, hook.prompt,
   retrieval.injected) are left out on purpose.
 - **Shipping is derived** from the tasks per (project, slug), never from the
   momentum `plan.shipped` event, which exists only for plans whose last step

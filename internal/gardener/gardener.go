@@ -476,20 +476,25 @@ func (s *Service) propose(ctx context.Context) (PassResult, error) {
 }
 
 // pruneToolEvents deletes transport-level Interactions events (tool.call,
-// hook.prompt, recall.miss, hook.error) older than the retention window,
-// keeping the event log bounded. Domain events are never touched. A
-// non-positive retention or nil recorder disables it. Best-effort: a failure
+// tool.repeated, hook.prompt, recall.miss, hook.error) and lock renewals
+// (events.PruneLockRenewals) older than the retention window, keeping the event
+// log bounded. Every other domain event is left alone. A non-positive retention or nil recorder disables it. Best-effort: a failure
 // is logged, not returned.
 func (s *Service) pruneToolEvents(ctx context.Context) {
 	if s.events == nil || s.cfg.ToolEventRetentionDays <= 0 {
 		return
 	}
 	cutoff := s.now().UTC().AddDate(0, 0, -s.cfg.ToolEventRetentionDays)
-	n, err := s.events.PruneKinds(ctx, []core.EventKind{core.EventToolCall, core.EventHookPrompt, core.EventRecallMiss, core.EventHookError}, cutoff)
+	n, err := s.events.PruneKinds(ctx, []core.EventKind{core.EventToolCall, core.EventToolRepeated, core.EventHookPrompt, core.EventRecallMiss, core.EventHookError}, cutoff)
 	if err != nil {
 		s.logger.Warn("gardener: prune tool events", "error", err)
 		return
 	}
+	renewals, err := s.events.PruneLockRenewals(ctx, cutoff)
+	if err != nil {
+		s.logger.Warn("gardener: prune lock renewals", "error", err)
+	}
+	n += renewals
 	if n > 0 {
 		s.logger.Info("gardener pruned tool events", "deleted", n, "older_than_days", s.cfg.ToolEventRetentionDays)
 	}

@@ -701,23 +701,42 @@ func (r *Recorder) PruneKinds(ctx context.Context, kinds []core.EventKind, befor
 	if ph == "" || before.IsZero() {
 		return 0, nil
 	}
-	args = append(args, core.FormatTime(before), pruneBatch)
+	return r.pruneWhere(ctx, "events.PruneKinds", `kind IN (`+ph+`) AND ts < ?`, append(args, core.FormatTime(before))...)
+}
+
+// pruneWhere deletes the events where matches, pruneBatch at a time.
+func (r *Recorder) pruneWhere(ctx context.Context, op, where string, args ...any) (int64, error) {
+	args = append(args, pruneBatch)
 	var total int64
 	for {
 		res, err := r.db.ExecContext(ctx, `DELETE FROM events WHERE rowid IN (
-			SELECT rowid FROM events WHERE kind IN (`+ph+`) AND ts < ? LIMIT ?)`, args...)
+			SELECT rowid FROM events WHERE `+where+` LIMIT ?)`, args...)
 		if err != nil {
-			return total, fmt.Errorf("events.PruneKinds: %w", err)
+			return total, fmt.Errorf("%s: %w", op, err)
 		}
 		n, err := res.RowsAffected()
 		if err != nil {
-			return total, fmt.Errorf("events.PruneKinds: rows affected: %w", err)
+			return total, fmt.Errorf("%s: rows affected: %w", op, err)
 		}
 		total += n
 		if n < pruneBatch {
 			return total, nil
 		}
 	}
+}
+
+// PruneLockRenewals deletes the repo lock events recorded strictly before cutoff
+// that say only that a holder renewed its lease, and returns how many. Who took a
+// lock, who waited and who let it go stays, as every domain event does; a lease
+// that was renewed says nothing once it has ended, and there are three renewals
+// to every hold.
+func (r *Recorder) PruneLockRenewals(ctx context.Context, before time.Time) (int64, error) {
+	if before.IsZero() {
+		return 0, nil
+	}
+	return r.pruneWhere(ctx, "events.PruneLockRenewals",
+		`kind = ? AND ts < ? AND json_valid(payload) AND json_extract(payload, '$.action') = ?`,
+		string(core.EventRepoLockChanged), core.FormatTime(before), core.RepoLockActionHeartbeat)
 }
 
 // scanEvents drains an events query into core.Event values.

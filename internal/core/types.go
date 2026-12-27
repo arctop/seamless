@@ -863,11 +863,12 @@ const (
 	EventTaskTransition   EventKind = "task.transition"            // a task changed (payload: to; from, the status before, on every tasks_update; plus created, claimed_by/reclaimed/prior_holder, released, commits_recorded, removed_depends_on, kind (a task made a gate or a step) or gate (set, cleared or removed) as the call set them; receipt and reference for a moved conversation's receipt (isolation.requests))
 	EventInjected         EventKind = "retrieval.injected"
 	EventGardenerAction   EventKind = "gardener.action"
-	EventToolCall         EventKind = "tool.call"    // MCP tool invocation, logged live by the middleware (also the shape used by import)
-	EventHookPrompt       EventKind = "hook.prompt"  // a UserPromptSubmit that matched no memory (recall miss)
-	EventRecallMiss       EventKind = "recall.miss"  // a recall tool call that returned zero hits (payload: query, scope, limit, source; RecallFiledAway when filed away from the project it searched)
-	EventHookError        EventKind = "hook.error"   // a hook-stage failure swallowed fail-open (payload: stage, error, client)
-	EventAgentMishap      EventKind = "agent.mishap" // a mishap the agent self-reported at session_end (payload: description, plus type when the entry opened with one (core.ParseMishapEntry), attribution when that prefix named who the report is about in parentheses, and item_ids of the memories the text names)
+	EventToolCall         EventKind = "tool.call"     // MCP tool invocation, logged live by the middleware (also the shape used by import)
+	EventToolRepeated     EventKind = "tool.repeated" // the repeats of a tool.call: one caller asking the same thing and answered the same (payload: tool, args, repeats, since, until, duration_ms -- the slowest); written when the answer changes, when the asking stops, and every 10 minutes in between
+	EventHookPrompt       EventKind = "hook.prompt"   // a UserPromptSubmit that matched no memory (recall miss)
+	EventRecallMiss       EventKind = "recall.miss"   // a recall tool call that returned zero hits (payload: query, scope, limit, source; RecallFiledAway when filed away from the project it searched)
+	EventHookError        EventKind = "hook.error"    // a hook-stage failure swallowed fail-open (payload: stage, error, client)
+	EventAgentMishap      EventKind = "agent.mishap"  // a mishap the agent self-reported at session_end (payload: description, plus type when the entry opened with one (core.ParseMishapEntry), attribution when that prefix named who the report is about in parentheses, and item_ids of the memories the text names)
 
 	// The session flag (session_update / session_end verdict) and the
 	// transcript copy it keeps (internal/transcripts).

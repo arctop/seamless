@@ -175,3 +175,29 @@ func TestHookFailuresSince_CountsCallsNotSteps(t *testing.T) {
 	require.True(t, at.Add(3*time.Second).Equal(f.LatestAt), "the skip is not the latest failure")
 	require.NotEmpty(t, f.LatestID)
 }
+
+// The head of a queue takes a lock whose holder never released it at its first
+// ask after the lease ran out, not when its own place is due for a refresh.
+func TestLockWait_TheHeadTakesALapsedLockAtItsNextAsk(t *testing.T) {
+	for _, host := range []bool{false, true} {
+		db := openTestDB(t)
+		ctx := context.Background()
+		now := time.Now().UTC()
+		id := wlLock(t, db, host, now)
+		a, b := core.RepoLockActor{Session: "01S1"}, core.RepoLockActor{Session: "01S2"}
+		for _, s := range []core.Session{wlSession(t, "01S1", "ext-1", now), wlSession(t, "01S2", "ext-2", now)} {
+			require.NoError(t, CreateSession(ctx, db, s))
+		}
+		_, err := AcquireRepoLockAs(ctx, db, id, a, 10*time.Second, now, true)
+		require.NoError(t, err)
+		got, err := AcquireRepoLockAs(ctx, db, id, b, time.Minute, now.Add(7*time.Second), true)
+		require.NoError(t, err)
+		require.True(t, got.Queued)
+		got, err = AcquireRepoLockAs(ctx, db, id, b, time.Minute, now.Add(9*time.Second), true)
+		require.NoError(t, err)
+		require.True(t, got.Queued, "the lease is live")
+		got, err = AcquireRepoLockAs(ctx, db, id, b, time.Minute, now.Add(11*time.Second), true)
+		require.NoError(t, err)
+		require.False(t, got.Queued, "host lock: %v", host)
+	}
+}
