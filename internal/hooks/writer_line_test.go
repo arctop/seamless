@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -89,6 +90,36 @@ func TestPromptAndStop_AHeldWriterDoesNotHoldTheAnswer(t *testing.T) {
 	require.Equal(t, 1, injected, "and so did the prompt's record")
 	require.Len(t, eventsOfKind(t, events.NewRecorder(h.db), core.EventHookPrompt), 1, "and that of the prompt that matched nothing")
 	require.Empty(t, heHookErrors(t, h.db, since), "nothing failed")
+}
+
+// lateCtx has time left when it is first asked and none after that, as a
+// hook's does that runs out during a look-up.
+type lateCtx struct {
+	context.Context
+	asked atomic.Bool
+}
+
+func (c *lateCtx) Err() error {
+	if c.asked.Swap(true) {
+		return context.DeadlineExceeded
+	}
+	return nil
+}
+
+// A look-up the hook had no time for, or whose time ran out under it, is made
+// again by the write behind the answer: what it found may be nothing.
+func TestEventRefFor_ASpentLookupIsMadeAgain(t *testing.T) {
+	h, _, call := wlRig(t)
+	call("session-start", map[string]any{"session_id": "wl-late", "cwd": "/work/demo", "source": "startup"})
+	h.Wait()
+	sess := requireAmbientSession(t, h.db, ClientClaudeCode, "wl-late")
+	spent, cancel := context.WithCancel(context.Background())
+	cancel()
+	for name, ctx := range map[string]context.Context{"no time left": spent, "ran out": &lateCtx{Context: spent}} {
+		id, project, _ := h.eventRefFor(ctx, ClientClaudeCode, "wl-late")(context.Background())
+		require.Equal(t, sess.ID, id, name)
+		require.Equal(t, "demo", project, name)
+	}
 }
 
 // The errors of one hook call name it, so a reader counts the call and not the

@@ -136,13 +136,13 @@ func TestRepeats_FlushedAsTheServerStops(t *testing.T) {
 		r.ok(acct, "tasks_ready", nil)
 	}
 	require.Empty(t, eventsOf(t, r.db, core.EventToolRepeated))
-	r.srv.FlushRepeats()
+	stop := r.srv.KeepRepeats()
+	require.Empty(t, eventsOf(t, r.db, core.EventToolRepeated))
+	stop()
 	repeated := eventsOf(t, r.db, core.EventToolRepeated)
 	require.Len(t, repeated, 1)
 	require.EqualValues(t, 2, repeated[0]["repeats"])
 	require.Equal(t, wkAcct, repeated[0]["account"])
-	r.srv.FlushRepeats()
-	require.Len(t, eventsOf(t, r.db, core.EventToolRepeated), 1, "once")
 }
 
 // A call that asks for task rows is answered without their bodies, one task or
@@ -186,4 +186,32 @@ func TestRepeats_AnotherAccountsCallIsItsOwn(t *testing.T) {
 		}
 	}
 	require.Equal(t, map[any]int{nil: 1, wkAcct: 1}, accounts)
+}
+
+// A landing step that may change the queue is logged each time, also when it is
+// answered as the last one was; only asking how the queue stands is counted.
+func TestRepeats_ALandingStepIsLoggedEachTime(t *testing.T) {
+	ctx := context.Background()
+	url, db := newServer(t)
+	seedAgentAmbient(t, ctx, db, "cc/rp-land", "demo", "/work/demo", "100.1")
+	cli := dialAgent(t, ctx, url, "100.1")
+	id := lqLock(t, callJSON(t, ctx, cli, "locks_declare", lkCheckout(nil))["lock"])["id"].(string)
+	logged := func(action string) (n int) {
+		for _, e := range toolCallEvents(t, db) {
+			if args, _ := e.Payload["args"].(map[string]any); e.Payload["tool"] == "locks_land" && args["action"] == action {
+				n++
+			}
+		}
+		return n
+	}
+	submit := map[string]any{"action": "submit", "id": id, "ref": "refs/heads/land/a", "tip": llSHA("a"), "base": llSHA("0")}
+	callJSON(t, ctx, cli, "locks_land", submit)
+	again := callJSON(t, ctx, cli, "locks_land", submit)
+	require.Equal(t, true, again["resubmitted"])
+	require.Equal(t, again, callJSON(t, ctx, cli, "locks_land", submit), "the same call, answered the same")
+	require.Equal(t, 3, logged("submit"))
+	for range 3 {
+		callJSON(t, ctx, cli, "locks_land", map[string]any{"action": "show", "id": id})
+	}
+	require.Equal(t, 1, logged("show"))
 }

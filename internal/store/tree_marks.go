@@ -232,7 +232,7 @@ func Unmarked(ctx context.Context, db *sql.DB, account string, processes, projec
 		args = append(args, p)
 	}
 	marked := map[string]bool{}
-	if err := eachRow(ctx, walkHandle(db), `SELECT project, COUNT(DISTINCT process) FROM tree_marks
+	if err := eachRow(ctx, readHandle(db), `SELECT project, COUNT(DISTINCT process) FROM tree_marks
 		WHERE account = ? AND process IN (`+placeholders(len(procs))+`) AND project IN (`+placeholders(len(want))+`)
 		GROUP BY project`, args, func(rows *sql.Rows) error {
 		var project string
