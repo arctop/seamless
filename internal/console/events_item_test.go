@@ -197,6 +197,27 @@ func TestNwEventSubject_EachKindResolves(t *testing.T) {
 	require.Contains(t, body, "Nothing more was recorded")
 }
 
+// An event whose payload fields only the Advanced level draws says that more
+// was recorded, and never the opposite.
+func TestEventPage_SaysWhenALevelHidesItsFields(t *testing.T) {
+	db, _, mux := newConsoleWithFiles(t)
+	id := nwRecord(t, db, core.Event{Kind: core.EventRecallMiss, ProjectSlug: "demo",
+		Payload: map[string]any{"source": "hook", "zz_shape": "round"}})
+	for _, tc := range []struct {
+		level  string
+		hidden bool
+	}{{"standard", true}, {"advanced", false}} {
+		t.Run(tc.level, func(t *testing.T) {
+			setLevel(t, db, tc.level)
+			body, d := nwEventPage(t, mux, id)
+			require.NotEmpty(t, d.Fields)
+			require.Equal(t, tc.hidden, strings.Contains(body, "More was recorded"))
+			require.Equal(t, tc.hidden, strings.Contains(body, "Advanced level shows"))
+			require.Equal(t, !tc.hidden, strings.Contains(body, "zz_shape"))
+		})
+	}
+}
+
 // An event's item in a locked project is neither resolved nor named. The
 // event view already hides an event about a locked item, so its page is a
 // plain miss; and resolution itself reads through the request's handle, so

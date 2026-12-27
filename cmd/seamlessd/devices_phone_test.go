@@ -426,7 +426,7 @@ func TestDevicesPhone_ShowsThePhoneAsksAndPairs(t *testing.T) {
 	for _, typed := range []string{"n\n", "\n", "maybe\n", "yes please\n", "Y E S\n"} {
 		said, err = r.run(code, typed, true)
 		require.NoError(t, err, typed)
-		require.Contains(t, said, "Not paired. Nothing changed.", typed)
+		require.Contains(t, said, "Not paired. Nothing changed, and the phone waits on until ", typed)
 	}
 	said, err = r.run(code, "", true)
 	require.Error(t, err, "no answer at all")

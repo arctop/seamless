@@ -79,7 +79,7 @@
     {{if not (or .Trace.Request .Trace.Response .Items .Subjects)}}
     <section class="card event-empty-card">
       <span>{{icon (evtIcon .Event.Kind)}}</span>
-      <div><strong>Nothing more was recorded</strong><p>The details beside this are the whole event.</p></div>
+      {{if .FieldsHidden}}<div><strong>More was recorded</strong><p>The Advanced level shows this event's fields.</p></div>{{else}}<div><strong>Nothing more was recorded</strong><p>The details beside this are the whole event.</p></div>{{end}}
     </section>
     {{end}}
   </div>
