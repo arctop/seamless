@@ -41,8 +41,15 @@ data class Pairing(
     val waiting: Boolean get() = credential.isEmpty()
 }
 
-/** A pairing that ended here before the server could be told. What is kept is what it takes to tell it. */
-data class Leaving(val reach: Reach, val device: String, val keys: String)
+/**
+ * A pairing that ended here before the server could be told. What is kept is what it takes to tell it, and what ends
+ * the telling: a server that never answers is not asked for ever, with a fresh signature each time.
+ *
+ * @param since when the pairing ended here, in seconds of the phone's clock; 0 in a record written before there was
+ * one, which the next start stamps.
+ * @param tries how often the transport key signed for this server since, without the server taking the news.
+ */
+data class Leaving(val reach: Reach, val device: String, val keys: String, val since: Long = 0, val tries: Int = 0)
 
 /** All of it. */
 data class Record(
@@ -107,6 +114,9 @@ class RecordFile(private val directory: File) {
     internal companion object {
         const val NAME = "pairing.json"
 
+        /** The record's version. 2 gave a leaving entry its end (`since`, `tries`); a record of version 1 is still read. */
+        const val VERSION = "2"
+
         private fun text(value: String): Json = Json.Text(value)
 
         private fun flag(value: Boolean): Json = text(if (value) "yes" else "no")
@@ -116,7 +126,7 @@ class RecordFile(private val directory: File) {
 
         fun encode(record: Record): ByteArray {
             val members = LinkedHashMap<String, Json>()
-            members["v"] = text("1")
+            members["v"] = text(VERSION)
             record.pairing?.let {
                 members["pairing"] = Json.Obj(
                     reach(it.reach) + mapOf(
@@ -126,7 +136,14 @@ class RecordFile(private val directory: File) {
                 )
             }
             members["leaving"] = Json.Arr(
-                record.leaving.map { Json.Obj(reach(it.reach) + mapOf("device" to text(it.device), "keys" to text(it.keys))) },
+                record.leaving.map {
+                    Json.Obj(
+                        reach(it.reach) + mapOf(
+                            "device" to text(it.device), "keys" to text(it.keys),
+                            "since" to text(it.since.toString()), "tries" to text(it.tries.toString()),
+                        ),
+                    )
+                },
             )
             members["ended"] = text(record.ended?.name.orEmpty())
             members["renewed"] = flag(record.renewed)
@@ -159,7 +176,11 @@ class RecordFile(private val directory: File) {
         /** Reads a record strictly: every member there, none besides, each of its form. Anything else throws. */
         fun decode(bytes: ByteArray): Record {
             val all = members(Json.parse(bytes), setOf("v", "leaving", "ended", "renewed"), setOf("pairing"))
-            require(string(all, "v") == "1") { "a record of another version" }
+            // Version 1 had no end for a leaving entry: its entries are read without one, and get theirs at the next
+            // start. Version 2 has both members, always.
+            val version = string(all, "v")
+            require(version == VERSION || version == "1") { "a record of another version" }
+            val end = if (version == VERSION) setOf("since", "tries") else emptySet()
             val pairing = all["pairing"]?.let { value ->
                 val one = members(value, REACH + setOf("device", "name", "keys", "code", "credential"))
                 Pairing(
@@ -168,8 +189,12 @@ class RecordFile(private val directory: File) {
                 )
             }
             val leaving = (all.getValue("leaving") as Json.Arr).values.map { value ->
-                val one = members(value, REACH + setOf("device", "keys"))
-                Leaving(reach(one), id(string(one, "device")), keys(string(one, "keys")))
+                val one = members(value, REACH + setOf("device", "keys") + end)
+                Leaving(
+                    reach(one), id(string(one, "device")), keys(string(one, "keys")),
+                    since = if (end.isEmpty()) 0 else count(string(one, "since")),
+                    tries = if (end.isEmpty()) 0 else count(string(one, "tries")).toInt(),
+                )
             }
             val ended = string(all, "ended").let { name -> if (name.isEmpty()) null else Ended.valueOf(name) }
             return Record(pairing, leaving, ended, yes(all, "renewed"))
@@ -195,6 +220,12 @@ class RecordFile(private val directory: File) {
             val url = string(members, "url")
             Origin.parse(url)
             return Reach(url, yes(members, "pinned"), Leaf.parse(string(members, "leaf")))
+        }
+
+        /** A count or a time in seconds: digits alone, as [Long.toString] writes them, and no more than a time takes. */
+        private fun count(text: String): Long {
+            require(text.length in 1..12 && text.all { it in '0'..'9' } && (text == "0" || text[0] != '0')) { "not a count" }
+            return text.toLong().also { require(it <= Int.MAX_VALUE) { "not a count" } }
         }
 
         private fun id(text: String): String = text.also { require(DEVICE.matches(it)) { "not a device id" } }

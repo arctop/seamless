@@ -1,6 +1,7 @@
 package com.arctop.seamless.phone.rig
 
 import com.arctop.seamless.phone.core.PublicKey
+import com.arctop.seamless.phone.core.Signing
 import com.arctop.seamless.phone.keys.Health
 import com.arctop.seamless.phone.keys.KeyRefused
 import com.arctop.seamless.phone.keys.Made
@@ -55,17 +56,21 @@ class FakeVault : Vault {
         return sign(transport[id] ?: throw IllegalStateException("no transport key"), message)
     }
 
+    /** The words of every prompt, as the system would have drawn them. */
+    val said = java.util.concurrent.CopyOnWriteArrayList<Pair<String, String>>()
+
     override fun health(id: String): Health = when {
         transport[id] == null || approver[id] == null -> Health.Missing
         ended -> Health.Ended
         else -> Health.Alive
     }
 
-    override suspend fun signApprover(id: String, message: ByteArray, title: String, text: String): Signed {
+    override suspend fun signApprover(id: String, what: Signing): Signed {
         val keys = approver[id] ?: return Signed.KeyEnded
         if (ended) return Signed.KeyEnded
         prompts.incrementAndGet()
-        return touch ?: Signed.Signature(sign(keys, message))
+        said += what.title to what.text
+        return touch ?: Signed.Signature(sign(keys, what.message()))
     }
 
     override fun deleteApprover(id: String) {

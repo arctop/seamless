@@ -162,6 +162,7 @@ class VectorsTest {
                 name = case.members.text("name"),
             )
             assertArrayEquals(case.name, case.message, built.bytes())
+            assertArrayEquals(case.name, case.message, built.signing().message())
         }
         for (case in signed("session")) {
             val built = SessionMessage(
@@ -181,6 +182,7 @@ class VectorsTest {
                 challenge = case.members.bytes("challenge"),
             )
             assertArrayEquals(case.name, case.message, built.bytes())
+            assertArrayEquals(case.name, case.message, built.signing().message())
         }
     }
 
@@ -212,6 +214,14 @@ class VectorsTest {
             )
             assertArrayEquals(case.name, case.message, sign(bind))
             seen += shown.first().kind to decision
+            // What the approver key is handed is that message and no other, under words with nothing hidden in them.
+            val handed = choice.signing(
+                Ticket(case.members.text("ticket"), case.members.bytes("challenge"), bind),
+                device = case.members.text("device"),
+                credential = case.members.text("credential"),
+            )
+            assertArrayEquals(case.name, case.message, handed.message())
+            assertTrue(case.name, handed.title.isNotEmpty() && (handed.title + handed.text).codePoints().noneMatch(::hides))
 
             // An answer that says otherwise about anything the phone knows, or leaves it out, is not signed.
             val row = checkNotNull(Decisions.row(shown.first().kind, decision))

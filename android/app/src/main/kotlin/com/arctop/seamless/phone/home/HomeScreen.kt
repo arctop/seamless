@@ -45,6 +45,7 @@ import com.arctop.seamless.phone.R
 import com.arctop.seamless.phone.api.Queue
 import com.arctop.seamless.phone.api.Row as Waiting
 import com.arctop.seamless.phone.api.Why
+import com.arctop.seamless.phone.core.iso
 import com.arctop.seamless.phone.decide.Phase
 import com.arctop.seamless.phone.decide.Step
 import com.arctop.seamless.phone.decide.Stop
@@ -65,7 +66,6 @@ import com.arctop.seamless.phone.ui.Space
 import com.arctop.seamless.phone.ui.Spread
 import com.arctop.seamless.phone.ui.Tone
 import com.arctop.seamless.phone.ui.Type
-import com.arctop.seamless.phone.ui.iso
 import kotlinx.coroutines.launch
 
 /**

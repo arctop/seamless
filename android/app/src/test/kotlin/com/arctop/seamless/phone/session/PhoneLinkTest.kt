@@ -18,6 +18,7 @@ import com.arctop.seamless.phone.rig.FakeVault
 import com.arctop.seamless.phone.rig.Identity
 import com.arctop.seamless.phone.rig.TestServer
 import com.arctop.seamless.phone.rig.TestTrust
+import com.arctop.seamless.phone.rig.signing
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -53,6 +54,9 @@ class PhoneLinkTest {
     private val open = mutableListOf<TestServer>()
     private var mono = 0L
 
+    /** The phone's clock, in seconds. */
+    private var wall = 1_800_000_000L
+
     @After
     fun close() {
         open.forEach { it.close() }
@@ -68,7 +72,7 @@ class PhoneLinkTest {
         trust: SystemTrust = TestTrust(listOf(authority.certificate)),
     ): PhoneLink {
         val connector = Connector(trust, Limits(connect = 2000, handshake = 5000, idle = 5000, total = 10_000)) { listOf(InetAddress.getLoopbackAddress()) }
-        return PhoneLink(vault, connector, RecordFile(directory), About("app.test", "1.0"), scope) { mono }
+        return PhoneLink(vault, connector, RecordFile(directory), About("app.test", "1.0"), scope, { wall }) { mono }
             .also { runBlocking { it.start().join() } }
     }
 
@@ -76,7 +80,7 @@ class PhoneLinkTest {
 
     /** Pairs [link] with [server], says yes in the "terminal", and returns the device. */
     private fun pair(link: PhoneLink, server: TestServer): String = runBlocking {
-        assertNull(link.pair(code(server), "phone-one", "Pair", "Sign"))
+        assertNull(link.pair(code(server), "phone-one"))
         val device = api.rows.keys.single()
         api.approve(device)
         assertNull(link.look())
@@ -90,7 +94,7 @@ class PhoneLinkTest {
         val server = server()
         val link = link()
         assertEquals(Standing.NotPaired(), link.standing.value)
-        assertNull(link.pair(code(server), "phone-one", "Pair", "Sign"))
+        assertNull(link.pair(code(server), "phone-one"))
         val device = api.rows.keys.single()
         val row = api.rows.getValue(device)
         // What the phone shows is computed from its own keys, and is what the server computes from what it got.
@@ -219,7 +223,7 @@ class PhoneLinkTest {
         assertEquals(Standing.NotPaired(Ended.Revoked), link.standing.value)
         assertTrue("both keys are gone", vault.ids().isEmpty())
         assertEquals(Standing.NotPaired(Ended.Revoked), link().standing.value)
-        assertEquals(Signed.Cancelled, link.sign(ByteArray(3), "t", "x"))
+        assertEquals(Signed.Cancelled, link.sign(signing()))
     }
 
     @Test
@@ -249,7 +253,7 @@ class PhoneLinkTest {
         // Here, at once: nothing is shown and nothing can be signed, whatever the network does.
         assertEquals(Standing.NotPaired(Ended.KeyEnded), link.standing.value)
         assertEquals(NoReply.Why.NotPaired, why { link.get("needs") }.why)
-        assertEquals(Signed.Cancelled, link.sign(ByteArray(3), "t", "x"))
+        assertEquals(Signed.Cancelled, link.sign(signing()))
         assertTrue("the transport key is kept, to tell the server", vault.hasTransport(id))
         assertNull("the approver key is not", vault.keys(id))
         assertEquals("active", api.rows.getValue(device).status)
@@ -276,7 +280,7 @@ class PhoneLinkTest {
         assertEquals(Standing.NotPaired(), second.standing.value)
         assertEquals(Trouble.KeysMissing, second.trouble.value)
         assertEquals(NoReply.Why.NotPaired, why { second.get("needs") }.why)
-        assertEquals(Signed.Cancelled, second.sign(ByteArray(3), "t", "x"))
+        assertEquals(Signed.Cancelled, second.sign(signing()))
         assertEquals("it never spoke to the server", came, server.connections.get())
         // The record, and keys of its own under the same name: the server knows another key.
         val third = folder.newFolder("third")
@@ -303,7 +307,7 @@ class PhoneLinkTest {
         assertEquals(Trouble.Unreadable, link.trouble.value)
         assertEquals("the file is as it was", broken, file.readText())
         assertEquals("the keys are as they were", keys, vault.ids())
-        assertEquals(Failure.Unreadable, link.pair(code(server), "phone-two", "Pair", "Sign"))
+        assertEquals(Failure.Unreadable, link.pair(code(server), "phone-two"))
         assertEquals(NoReply.Why.NotPaired, why { link.get("needs") }.why)
         // The owner's word sets both aside.
         link.forget()
@@ -328,18 +332,19 @@ class PhoneLinkTest {
         val server = server()
         val link = link()
         val device = pair(link, server)
-        val message = "what was shown".toByteArray()
-        val signed = link.sign(message, "Approve", "words") as Signed.Signature
+        val what = signing()
+        val message = what.message()
+        val signed = link.sign(what) as Signed.Signature
         val key = KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(api.rows.getValue(device).approver.spki))
         assertTrue(Signature.getInstance("SHA256withECDSA").run { initVerify(key); update(message); verify(signed.bytes) })
         assertEquals(2, vault.prompts.get())
         vault.touch = Signed.Cancelled
-        assertEquals(Signed.Cancelled, link.sign(message, "Approve", "words"))
+        assertEquals(Signed.Cancelled, link.sign(what))
         vault.touch = Signed.LockedOut
-        assertEquals(Signed.LockedOut, link.sign(message, "Approve", "words"))
+        assertEquals(Signed.LockedOut, link.sign(what))
         assertTrue("neither unpairs the phone", link.standing.value is Standing.Paired)
         vault.ended = true
-        assertEquals(Signed.KeyEnded, link.sign(message, "Approve", "words"))
+        assertEquals(Signed.KeyEnded, link.sign(what))
         assertEquals(Standing.NotPaired(Ended.KeyEnded), link.standing.value)
     }
 
@@ -347,22 +352,22 @@ class PhoneLinkTest {
     fun aPairingThatCannotGoOnSendsNothingAndLeavesNoKey() = runBlocking {
         val server = server()
         val link = link()
-        assertEquals(Failure.Name, link.pair(code(server), "Phone One", "Pair", "Sign"))
+        assertEquals(Failure.Name, link.pair(code(server), "Phone One"))
         assertEquals(0, server.connections.get())
         // The server shows another certificate than the code names.
         val other = server()
         val wrong = PairingText.parse("seamless-pair:1?url=https%3A%2F%2Fserver.test%3A${server.port}&leaf=${other.leaf}")
-        assertEquals(Failure.OtherCertificate, link.pair(wrong, "phone-one", "Pair", "Sign"))
+        assertEquals(Failure.OtherCertificate, link.pair(wrong, "phone-one"))
         assertEquals(0, vault.prompts.get())
         // A key outside the secure hardware.
         vault.software = true
-        assertEquals(Failure.Hardware, link.pair(code(server), "phone-one", "Pair", "Sign"))
+        assertEquals(Failure.Hardware, link.pair(code(server), "phone-one"))
         vault.software = false
         // The touch is turned away.
         vault.touch = Signed.Cancelled
-        assertEquals(Failure.Cancelled, link.pair(code(server), "phone-one", "Pair", "Sign"))
+        assertEquals(Failure.Cancelled, link.pair(code(server), "phone-one"))
         vault.touch = Signed.LockedOut
-        assertEquals(Failure.LockedOut, link.pair(code(server), "phone-one", "Pair", "Sign"))
+        assertEquals(Failure.LockedOut, link.pair(code(server), "phone-one"))
         assertEquals("the server was asked for no pairing", 0, api.pairs.get())
         assertTrue("only which versions it speaks", server.requests.all { it.method == "GET" && it.path.endsWith("/hello") })
         assertTrue(vault.ids().isEmpty())
@@ -370,12 +375,12 @@ class PhoneLinkTest {
         // A server that no longer speaks this app's version of its API: no key is made for it.
         vault.touch = null
         val newer = TestServer(Certs.server(null, listOf("x")), null, { TestServer.respond(200, """{"versions":[2,3],"ending":[]}""") }).also { open += it }
-        assertEquals(Failure.Version, link.pair(code(newer), "phone-one", "Pair", "Sign"))
+        assertEquals(Failure.Version, link.pair(code(newer), "phone-one"))
         assertEquals("hello", newer.requests.single().path.substringAfterLast('/'))
         assertTrue(vault.ids().isEmpty())
         // A server that pairs no phone.
         val plain = TestServer(Certs.server(null, listOf("x")), null, { TestServer.respond(404, "{}") }).also { open += it }
-        assertEquals(Failure.NoPhones, link.pair(code(plain), "phone-one", "Pair", "Sign"))
+        assertEquals(Failure.NoPhones, link.pair(code(plain), "phone-one"))
         assertTrue(vault.ids().isEmpty())
     }
 
@@ -384,7 +389,7 @@ class PhoneLinkTest {
         val server = server()
         for (word in listOf("denied", "expired", "gone")) {
             val link = link()
-            assertNull(link.pair(code(server), "phone-one", "Pair", "Sign"))
+            assertNull(link.pair(code(server), "phone-one"))
             val device = (link.standing.value as Standing.Waiting).let { api.rows.keys.single() }
             if (word == "gone") api.rows.remove(device) else api.rows.getValue(device).status = word
             assertNull(link.look())
@@ -394,7 +399,7 @@ class PhoneLinkTest {
         }
         // Given up on the phone: the name was taken, say, which only the terminal tells.
         val link = link()
-        assertNull(link.pair(code(server), "phone-one", "Pair", "Sign"))
+        assertNull(link.pair(code(server), "phone-one"))
         link.forget()
         assertEquals(Standing.NotPaired(), link.standing.value)
         assertTrue(vault.ids().isEmpty())
@@ -437,6 +442,105 @@ class PhoneLinkTest {
         link.unpair()
         assertEquals(Standing.NotPaired(Ended.Unpaired), link.standing.value)
         assertEquals("revoked", api.rows.getValue(device).status)
+        assertTrue(vault.ids().isEmpty())
+    }
+
+    @Test
+    fun aScanAgainLeavesThePairingWholeUntilTheNewCertificateStands() = runBlocking {
+        val server = server()
+        val link = link()
+        val device = pair(link, server)
+        assertEquals(200, link.get("needs").status)
+        val keys = vault.ids()
+        val old = server.leaf
+        // Another certificate at the same address, with a code of its own, and behind it somebody who says that this
+        // phone is revoked. One word from there is not the end of the pairing.
+        server.identity = Certs.server(null, listOf("whatever"))
+        api.revoke(device)
+        assertEquals(Failure.NotKnown, link.rescan(code(server)))
+        val record = (RecordFile(folder.root).read() as Read.Whole).record
+        assertEquals("held to the certificate it was held to", old, record.pairing!!.reach.leaf)
+        assertEquals(device, record.pairing!!.device)
+        assertTrue(record.leaving.isEmpty())
+        assertEquals("both keys stay", keys, vault.ids())
+        assertTrue(link.standing.value is Standing.Paired)
+        // And nothing of that server's stays: the next request goes to the old certificate or nowhere.
+        val seen = api.bearers.size
+        assertEquals(NoReply.Why.Certificate, why { link.get("needs") }.why)
+        assertEquals("no token went to the other certificate", seen, api.bearers.size)
+    }
+
+    private fun leaving(): List<Leaving> = (RecordFile(folder.root).read() as Read.Whole).record.leaving
+
+    @Test
+    fun thePairingIsSignedUnderWordsThatNameThePhoneAsTheMessageDoes() {
+        pair(link(), server())
+        assertEquals(listOf("Pair this phone" to "Sign the pairing as phone-one with this phone's approver key."), vault.said.toList())
+    }
+
+    @Test
+    fun aServerThatNeverTakesTheNewsGetsFiveSignaturesAndThenTheKeyGoes() = runBlocking {
+        val server = server()
+        val link = link()
+        pair(link, server)
+        api.deaf = true
+        val before = api.opens.get()
+        link.unpair()
+        assertEquals("told once, at once", before + 1, api.opens.get())
+        assertEquals(listOf(1), leaving().map { it.tries })
+        assertEquals("the transport key waits for the next try", 1, vault.ids().size)
+        // Every start asks again, with a fresh signature: four more times, and no sixth.
+        repeat(3) { link() }
+        assertEquals(listOf(4), leaving().map { it.tries })
+        assertEquals(1, vault.ids().size)
+        link()
+        assertEquals(before + 5, api.opens.get())
+        assertTrue("the entry is dropped", leaving().isEmpty())
+        assertTrue("and its key deleted", vault.ids().isEmpty())
+        link()
+        assertEquals("nothing is asked after that", before + 5, api.opens.get())
+    }
+
+    @Test
+    fun aServerThatIsNotReachedUsesNoTryAndIsLetGoAfterAWeek() = runBlocking {
+        val server = server()
+        val link = link()
+        pair(link, server)
+        val ended = wall
+        server.close()
+        link.unpair()
+        assertEquals(listOf(ended to 0), leaving().map { it.since to it.tries })
+        // Days of starts with no server there: no signature was made, so none of them was a try.
+        repeat(8) {
+            wall += 20 * 60 * 60
+            link()
+        }
+        assertEquals(listOf(ended to 0), leaving().map { it.since to it.tries })
+        assertEquals(1, vault.ids().size)
+        wall = ended + 7 * 24 * 60 * 60
+        link()
+        assertTrue("a week after the end the entry is dropped", leaving().isEmpty())
+        assertTrue("and its key deleted", vault.ids().isEmpty())
+    }
+
+    @Test
+    fun aClockSetBackBuysNoTimeAndAnEntryWithoutADateGetsOne() = runBlocking {
+        val server = server()
+        val link = link()
+        pair(link, server)
+        server.close()
+        link.unpair()
+        // A record of the version before: the entry has no date. The next start gives it one.
+        val file = RecordFile(folder.root)
+        val record = (file.read() as Read.Whole).record
+        file.write(record.copy(leaving = record.leaving.map { it.copy(since = 0) }))
+        wall += 100
+        link()
+        assertEquals(listOf(wall), leaving().map { it.since })
+        // The clock goes back by more than a day: the date says nothing any more, and the end comes now.
+        wall -= 2 * 24 * 60 * 60
+        link()
+        assertTrue(leaving().isEmpty())
         assertTrue(vault.ids().isEmpty())
     }
 

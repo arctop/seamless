@@ -1,13 +1,16 @@
 package com.arctop.seamless.phone.pair
 
+import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import com.arctop.seamless.phone.Installed
 import com.arctop.seamless.phone.R
 import com.arctop.seamless.phone.link.Ended
 import com.arctop.seamless.phone.link.Server
@@ -29,7 +32,10 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36])
 class PairFlowTest {
-    @get:Rule
+    @get:Rule(order = 0)
+    internal val installed = Installed()
+
+    @get:Rule(order = 1)
     val rule = createAndroidComposeRule<PairActivity>()
 
     private class Asked : Pairer {
@@ -43,7 +49,7 @@ class PairFlowTest {
 
         override fun validName(name: String) = name.isNotEmpty() && name == fitName(name)
 
-        override suspend fun pair(code: PairingText, name: String, title: String, text: String): Failure? {
+        override suspend fun pair(code: PairingText, name: String): Failure? {
             paired = code.origin.url to name
             return answer
         }
@@ -84,6 +90,45 @@ class PairFlowTest {
             rule.mainClock.advanceTimeByFrame()
         }
         throw AssertionError("what the press started never finished")
+    }
+
+    @Test
+    fun thePairingScreensKeepOtherAppsWindowsOffAsTheMainScreenDoes() {
+        val window = rule.activity.window
+        assertTrue("out of screenshots", window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0)
+        assertTrue("no touch through another window", window.decorView.filterTouchesWhenObscured)
+        // setHideOverlayWindows leaves its mark in the window's private flags, which the platform names but keeps hidden.
+        val params = WindowManager.LayoutParams::class.java
+        val hide = params.getField("SYSTEM_FLAG_HIDE_NON_SYSTEM_OVERLAY_WINDOWS").getInt(null)
+        assertTrue("no other app's window over it", params.getField("privateFlags").getInt(window.attributes) and hide != 0)
+    }
+
+    @Test
+    fun aPairedPhoneScansTheCodeAgainFromWhereThisPhoneLeads() {
+        val server = Server("https://seamless.example.test:8443", "01PH0NE0000000000000000000", "01CRED", "AAAA-BBBB-CCCC-DDDD", "phone-one", true)
+        asked.standing.value = Standing.Paired(server)
+        show()
+        rule.onNodeWithTag("line").assertDoesNotExist()
+        rule.onNodeWithTag("scan-again").performScrollTo().performClick()
+        rule.waitForIdle()
+        // The scan is not the way out of the pairing: while it is open there is no press that unpairs.
+        rule.onNodeWithTag("unpair").assertDoesNotExist()
+        rule.onNodeWithText(words(R.string.again_text).format(server.url)).assertExists()
+        // A server that does not know this phone: the screen says so and the form stays.
+        asked.answer = Failure.NotKnown
+        rule.onNodeWithTag("line").performTextReplacement(line)
+        rule.onNodeWithTag("continue").performScrollTo().performClick()
+        until { asked.rescanned != null }
+        assertEquals("ab".repeat(32), asked.rescanned)
+        rule.onNodeWithText(words(R.string.fail_not_known)).assertExists()
+        rule.onNodeWithTag("line").assertExists()
+        // One that does: back to the paired screen.
+        asked.answer = null
+        asked.rescanned = null
+        rule.onNodeWithTag("continue").performScrollTo().performClick()
+        until { asked.rescanned != null && rule.onAllNodesWithTag("done").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("line").assertDoesNotExist()
+        assertTrue(!asked.unpaired && !asked.forgotten)
     }
 
     @Test

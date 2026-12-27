@@ -388,8 +388,10 @@ the terminal step.
 ### Unpair from the phone {#unpair}
 
 The app can unpair its own phone, which ends the same things as **Revoke**. It
-takes no touch. When the server cannot be reached at that moment, the approver
-key is gone from the phone all the same, and the server is told later.
+takes no touch, but it asks once more before it does. When the server cannot be
+reached at that moment, the approver key is gone from the phone all the same,
+and the phone goes on trying to tell the server for up to a week. Until then the
+Devices page still lists the phone: revoke it there if you are unsure.
 
 ### Resets and restores {#resets}
 

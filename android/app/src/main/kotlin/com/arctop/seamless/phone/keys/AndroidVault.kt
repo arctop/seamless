@@ -8,6 +8,7 @@ import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import android.security.keystore.StrongBoxUnavailableException
 import com.arctop.seamless.phone.core.PublicKey
+import com.arctop.seamless.phone.core.Signing
 import com.arctop.seamless.phone.link.Signed
 import java.security.InvalidAlgorithmParameterException
 import java.security.KeyFactory
@@ -158,9 +159,9 @@ internal class AndroidVault(
         }
     }
 
-    override suspend fun signApprover(id: String, message: ByteArray, title: String, text: String): Signed {
+    override suspend fun signApprover(id: String, what: Signing): Signed {
         val key = private(approver(id)) ?: return Signed.KeyEnded
-        return touch.sign(key, message, title, text)
+        return touch.sign(key, what.message(), what.title, what.text)
     }
 
     override fun deleteApprover(id: String) {

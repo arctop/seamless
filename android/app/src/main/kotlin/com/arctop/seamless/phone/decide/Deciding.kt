@@ -8,18 +8,17 @@ import com.arctop.seamless.phone.api.Refusal
 import com.arctop.seamless.phone.api.Row
 import com.arctop.seamless.phone.api.Why
 import com.arctop.seamless.phone.core.Choice
-import com.arctop.seamless.phone.core.Decisions
 import com.arctop.seamless.phone.core.Entry
 import com.arctop.seamless.phone.core.Hash
 import com.arctop.seamless.phone.core.Item
 import com.arctop.seamless.phone.core.Json
 import com.arctop.seamless.phone.core.Refused
 import com.arctop.seamless.phone.core.UnlockMessage
+import com.arctop.seamless.phone.core.Wording
 import com.arctop.seamless.phone.home.Shelf
 import com.arctop.seamless.phone.link.Approver
 import com.arctop.seamless.phone.link.Server
 import com.arctop.seamless.phone.link.Signed
-import com.arctop.seamless.phone.ui.reveal
 
 /**
  * What stands on the screen now, by its hash. A decision is taken only for what stands here: a screen puts an item up
@@ -120,41 +119,6 @@ class Ask(
     /** The entries the screen drew, for a decision on the review. */
     val entries: List<Entry> = emptyList(),
 )
-
-/** The words of the system's prompt. */
-data class Prompt(val title: String, val text: String)
-
-/**
- * The words of the prompt for a decision. They are made from the item's kind, its project and title, the request's
- * facts and the owner's own choices; never from anybody's own words (a reason, a question, a body), which could be
- * written to say anything.
- */
-fun promptOf(ask: Ask): Prompt {
-    val row = ask.rows.first()
-    val item = row.item
-    val facts = row.facts
-    // The system draws these words its own way: handed values are written out here, and stand in no run of their own.
-    fun plain(text: String) = reveal(text).text
-    val label = Words.act(item.kind, ask.decision).let { if (Decisions.row(item.kind, ask.decision) == null) plain(ask.decision) else it }
-    fun param(name: String) = (ask.params[name] as? Json.Text)?.value.orEmpty()
-    return when {
-        facts != null && ask.decision == "approve" -> Prompt(
-            "Approve: " + Words.asks(facts, ::plain),
-            listOf(Words.access(param("access"), ::plain), Words.duration(param("duration"), ::plain), plain(facts.session))
-                .filter { it.isNotEmpty() }.joinToString(", "),
-        )
-        facts != null -> Prompt("$label: " + Words.asks(facts, ::plain), plain(facts.session))
-        ask.rows.size > 1 -> Prompt("Approve ${ask.rows.size} proposed tasks", plain(item.project))
-        item.kind == "proposals" -> {
-            val count = (ask.params["entries"] as? Json.Arr)?.values?.size ?: 0
-            Prompt("$label $count ${if (count == 1) "proposal" else "proposals"}", "The review of proposals")
-        }
-        else -> Prompt(
-            label,
-            listOf(Words.kinds[item.kind] ?: plain(item.kind), plain(item.project), plain(item.title)).filter { it.isNotEmpty() }.joinToString(", "),
-        )
-    }
-}
 
 /** What differs between a sheet that was read and the same item's sheet now, in the names of the screen. */
 fun changes(old: Sheet, new: Sheet): List<String> {
@@ -282,15 +246,15 @@ class Decider(
         }
         // The ids are this phone's own. An answer that names others is not signed for.
         if (begun.device != server.device || begun.credential != server.credential) return Phase.Stopped(Stop.OtherPhone)
-        val message = try {
-            choice.message(begun.ticket, server.device, server.credential)
+        // The bytes and the prompt's words together, from the choice that was checked: nothing else can be signed.
+        val signing = try {
+            choice.signing(begun.ticket, server.device, server.credential)
         } catch (e: Refused) {
             return Phase.Stopped(Stop.AnswerDiffers, e.message.orEmpty())
         }
         if (!onStage(ask)) return Phase.Stopped(Stop.NotShown)
         phase = Phase.Working(Step.Touch)
-        val prompt = promptOf(ask)
-        val signature = when (val signed = approver.sign(message, prompt.title, prompt.text)) {
+        val signature = when (val signed = approver.sign(signing)) {
             is Signed.Signature -> signed.bytes
             Signed.Cancelled -> return Phase.Stopped(Stop.Cancelled)
             Signed.LockedOut -> return Phase.Stopped(Stop.LockedOut)
@@ -311,7 +275,7 @@ class Decider(
             }
         }
         if (items.none { it.kind == "proposals" }) shelf.remove(items.map { it.id })
-        return Phase.Done(Words.act(items.first().kind, ask.decision), done.result)
+        return Phase.Done(Wording.act(items.first().kind, ask.decision), done.result)
     }
 
     private suspend fun refused(ask: Ask, e: Refusal): Phase = when (e.why) {
@@ -409,9 +373,9 @@ class Unlocker(
         // otherwise is not signed for.
         if (begun.device != server.device || begun.credential != server.credential) return Phase.Stopped(Stop.OtherPhone)
         if (begun.project != name || begun.challenge.isEmpty() || begun.unlock.isEmpty()) return Phase.Stopped(Stop.AnswerDiffers)
-        val message = UnlockMessage(server.device, server.credential, name, begun.unlock, begun.challenge).bytes()
+        val message = UnlockMessage(server.device, server.credential, name, begun.unlock, begun.challenge)
         phase = Phase.Working(Step.Touch)
-        val signature = when (val signed = approver.sign(message, "Open " + reveal(name).text, "On this phone, until it locks again.")) {
+        val signature = when (val signed = approver.sign(message.signing())) {
             is Signed.Signature -> signed.bytes
             Signed.Cancelled -> return Phase.Stopped(Stop.Cancelled)
             Signed.LockedOut -> return Phase.Stopped(Stop.LockedOut)

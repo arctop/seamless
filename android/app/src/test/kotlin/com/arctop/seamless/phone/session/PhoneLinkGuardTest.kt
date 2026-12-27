@@ -1,5 +1,6 @@
 package com.arctop.seamless.phone.session
 
+import com.arctop.seamless.phone.core.Signing
 import com.arctop.seamless.phone.keys.Health
 import com.arctop.seamless.phone.keys.Vault
 import com.arctop.seamless.phone.link.NoReply
@@ -14,6 +15,7 @@ import com.arctop.seamless.phone.rig.FakeApi
 import com.arctop.seamless.phone.rig.FakeVault
 import com.arctop.seamless.phone.rig.TestServer
 import com.arctop.seamless.phone.rig.TestTrust
+import com.arctop.seamless.phone.rig.signing
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -74,13 +76,13 @@ class PhoneLinkGuardTest {
 
         override fun ids(): Set<String> = if (noIds) throw ProviderException("the keystore gave no answer") else keys.ids()
 
-        override suspend fun signApprover(id: String, message: ByteArray, title: String, text: String): Signed {
-            val wait = hold ?: return keys.signApprover(id, message, title, text)
+        override suspend fun signApprover(id: String, what: Signing): Signed {
+            val wait = hold ?: return keys.signApprover(id, what)
             most.accumulateAndGet(up.incrementAndGet(), ::maxOf)
-            handed += message
+            handed += what.message()
             wait.await()
             up.decrementAndGet()
-            return keys.signApprover(id, message, title, text)
+            return keys.signApprover(id, what)
         }
     }
 
@@ -98,7 +100,7 @@ class PhoneLinkGuardTest {
         val link = link()
         val code = PairingText.parse("seamless-pair:1?url=https%3A%2F%2Fserver.test%3A${server.port}&leaf=${server.leaf}")
         return runBlocking {
-            assertNull(link.pair(code, "phone-one", "Pair", "Sign"))
+            assertNull(link.pair(code, "phone-one"))
             val device = api.rows.keys.single()
             api.approve(device)
             assertNull(link.look())
@@ -132,7 +134,7 @@ class PhoneLinkGuardTest {
         assertEquals(Trouble.NoKeystore, link.trouble.value)
         assertEquals(Standing.NotPaired(), link.standing.value)
         assertTrue("no request goes out before the key was looked at", !served(link))
-        assertEquals(Signed.Cancelled, runBlocking { link.sign("a decision".toByteArray(), "t", "x") })
+        assertEquals(Signed.Cancelled, runBlocking { link.sign(signing()) })
         assertEquals("and no prompt came up", prompts, keys.prompts.get())
         // Nothing was deleted: the next return looks again, and the pairing is what it was.
         odd.noHealth = false
@@ -151,7 +153,7 @@ class PhoneLinkGuardTest {
         assertEquals(Trouble.NoKeystore, again.trouble.value)
         assertEquals(Standing.NotPaired(), again.standing.value)
         assertTrue(!served(again))
-        assertEquals(Signed.Cancelled, runBlocking { again.sign("a decision".toByteArray(), "t", "x") })
+        assertEquals(Signed.Cancelled, runBlocking { again.sign(signing()) })
         assertEquals(prompts, keys.prompts.get())
         assertThrows(NoReply::class.java) { runBlocking { again.post("decide", "{}".toByteArray()) } }
     }
@@ -162,16 +164,17 @@ class PhoneLinkGuardTest {
         val hold = CompletableDeferred<Unit>()
         odd.hold = hold
         runBlocking {
-            val one = scope.async { link.sign("one".toByteArray(), "t", "x") }
+            val first = signing("example-one")
+            val one = scope.async { link.sign(first) }
             until { odd.up.get() == 1 }
-            assertEquals("the second gets no prompt", Signed.Cancelled, withTimeout(5000) { link.sign("two".toByteArray(), "t", "x") })
+            assertEquals("the second gets no prompt", Signed.Cancelled, withTimeout(5000) { link.sign(signing()) })
             assertEquals(1, odd.most.get())
             hold.complete(Unit)
             val signed = one.await() as Signed.Signature
-            assertTrue(verifies(device, "one".toByteArray(), signed.bytes))
+            assertTrue(verifies(device, first.message(), signed.bytes))
             // And the next one, alone again, is taken.
             odd.hold = null
-            assertTrue(link.sign("three".toByteArray(), "t", "x") is Signed.Signature)
+            assertTrue(link.sign(signing()) is Signed.Signature)
         }
     }
 
@@ -180,15 +183,17 @@ class PhoneLinkGuardTest {
         val (link, device) = paired()
         val hold = CompletableDeferred<Unit>()
         odd.hold = hold
-        val shown = "approve read for 1h".toByteArray()
-        val message = shown.copyOf()
+        val what = signing("example-ops")
+        val shown = what.message()
         runBlocking {
-            val signing = scope.async { link.sign(message, "t", "x") }
+            val touch = scope.async { link.sign(what) }
             until { odd.handed.size == 1 }
-            "approve read-write 8h".toByteArray().copyInto(message, 0, 0, message.size)
+            // Whoever holds the bytes may write over them: every reader has a copy of its own, and so has the key.
+            what.message().fill(0)
+            odd.handed.single().fill(0)
             hold.complete(Unit)
-            val signed = signing.await() as Signed.Signature
-            assertTrue("what was handed over is what was signed", verifies(device, shown, signed.bytes))
+            val signed = touch.await() as Signed.Signature
+            assertTrue("what :core made is what was signed", verifies(device, shown, signed.bytes))
         }
     }
 

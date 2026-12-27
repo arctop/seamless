@@ -1,5 +1,6 @@
 package com.arctop.seamless.phone.link
 
+import com.arctop.seamless.phone.core.Signing
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -99,8 +100,11 @@ sealed interface Signed {
 
 /** The approver key. One call is one prompt is one signature. */
 interface Approver {
-    /** [message] is the exact bytes of a decision or an unlock (:core built them); [title] and [text] are the prompt's words. */
-    suspend fun sign(message: ByteArray, title: String, text: String): Signed
+    /**
+     * Signs what :core made of a decision, an unlock or the pairing, under the words :core wrote from the same
+     * values. Nothing else can be handed to the key: there are no bytes and no words of a caller's here.
+     */
+    suspend fun sign(what: Signing): Signed
 
     /** The approver key's fingerprint, as the server's terminal shows it too; null on a phone without one. */
     val fingerprint: String?

@@ -14,8 +14,6 @@
     <string name="scan_type_instead">Type the line instead</string>
     <string name="pair_working">Checking the server, then making this phone\'s two keys. Android asks for your fingerprint once, to sign the pairing.</string>
     <string name="pair_bad_line">That is not a pairing line. Copy the whole line from the server: it starts with seamless-pair:1?url= and ends with 64 hex digits.</string>
-    <string name="pair_touch_title">Pair this phone</string>
-    <string name="pair_touch_text">Sign the pairing as %1$s with this phone\'s approver key.</string>
 
     <string name="wait_title">Finish on the server</string>
     <string name="wait_text">In a terminal on the server, run seamlessd devices phone. It shows the lines below. Say yes there only if all of them match.</string>
@@ -31,6 +29,9 @@
     <string name="paired_title">Paired</string>
     <string name="paired_text">This phone is paired with %1$s as %2$s.</string>
     <string name="paired_done">Done</string>
+    <string name="again_title">Scan the server\'s code again</string>
+    <string name="again_text">For when %1$s shows another certificate than the one this phone holds. This phone stays paired as it is, with its keys, until the server at the certificate of the new line has shown that it knows this phone. Type or paste the server\'s pairing line.</string>
+    <string name="again_back">Back</string>
     <string name="paired_unpair">Unpair this phone</string>
     <string name="unpair_sure">Unpair this phone? It stops working with the server at once. Pairing it again takes the step in a terminal on the server.</string>
     <string name="unpair_yes">Unpair</string>

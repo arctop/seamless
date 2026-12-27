@@ -123,6 +123,44 @@ class Choice(
         )
     }
 
+    /**
+     * What the approver key signs for this decision, once the answer agrees with what was shown: the bytes of
+     * [message], under words this same choice writes. There is no other way from a decision to the key.
+     */
+    fun signing(answer: Ticket, device: String, credential: String): Signing {
+        val (title, text) = words()
+        return Signing(message(answer, device, credential), title, text)
+    }
+
+    /**
+     * The words of the prompt. They are made from the item's kind, its project and title, the request's facts and the
+     * owner's own choices; never from anybody's own words (a reason, a question, a body), which could be written to
+     * say anything. The system draws them its own way: handed values are written out, and stand in no run of their own.
+     */
+    private fun words(): Pair<String, String> {
+        fun plain(text: String) = reveal(text).text
+        fun param(name: String) = (params[name] as? Json.Text)?.value.orEmpty()
+        val label = Wording.act(item.kind, decision, ::plain)
+        return when {
+            facts != null && decision == "approve" -> Pair(
+                "Approve: " + Wording.asks(facts, ::plain),
+                listOf(Wording.access(param("access"), ::plain), Wording.duration(param("duration"), ::plain), plain(facts.session))
+                    .filter { it.isNotEmpty() }.joinToString(", "),
+            )
+            facts != null -> Pair("$label: " + Wording.asks(facts, ::plain), plain(facts.session))
+            items.size > 1 -> Pair("Approve ${items.size} proposed tasks", plain(item.project))
+            item.kind == "proposals" -> {
+                val count = (params["entries"] as? Json.Arr)?.values?.size ?: 0
+                Pair("$label $count ${if (count == 1) "proposal" else "proposals"}", "The review of proposals")
+            }
+            else -> Pair(
+                label,
+                listOf(Wording.kinds[item.kind] ?: plain(item.kind), plain(item.project), plain(item.title))
+                    .filter { it.isNotEmpty() }.joinToString(", "),
+            )
+        }
+    }
+
     /** What the server alone knows is held to its form, and a device's key to the fingerprint on the screen. */
     private fun checkStated(name: String, value: String) {
         when (name) {

@@ -2,6 +2,7 @@ package com.arctop.seamless.phone
 
 import android.content.Intent
 import com.arctop.seamless.phone.core.Base64Url
+import com.arctop.seamless.phone.core.Signing
 import com.arctop.seamless.phone.demo.DemoData
 import com.arctop.seamless.phone.home.Place
 import com.arctop.seamless.phone.home.Tab
@@ -27,8 +28,8 @@ internal class DemoApprover(private val answer: String) : Approver {
     val asked = mutableListOf<Pair<String, String>>()
     override val fingerprint: String = "5F8V-P324-N2BW-62KT"
 
-    override suspend fun sign(message: ByteArray, title: String, text: String): Signed {
-        asked += title to text
+    override suspend fun sign(what: Signing): Signed {
+        asked += what.title to what.text
         if (answer == "touch") awaitCancellation()
         delay(400)
         return when (answer) {

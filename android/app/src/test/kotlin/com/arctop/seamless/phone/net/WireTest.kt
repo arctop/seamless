@@ -7,6 +7,8 @@ import com.arctop.seamless.phone.rig.TestServer
 import com.arctop.seamless.phone.rig.TestServer.Companion.chunked
 import com.arctop.seamless.phone.rig.TestServer.Companion.respond
 import com.arctop.seamless.phone.rig.TestTrust
+import java.security.KeyStore
+import java.security.KeyStoreException
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -117,6 +119,44 @@ class WireTest {
         val lax = TestTrust(listOf(authority.certificate), listOf(added.certificate), trustsAdded = true)
         assertEquals(CertificateRefused.Fault.UserAuthority, fault { connector(lax).connect(origin(server), Trust.System) })
         assertTrue(server.requests.isEmpty())
+    }
+
+    @Test
+    fun systemModeRefusesAnAuthorityThePhonesStoreDoesNotKnow() {
+        // The platform vouches, and nothing says the authority was added: but the store does not say that it came
+        // with the system either, and only that opens system mode.
+        val stranger = Certs.authority("Known to nobody")
+        val server = server(Certs.server(stranger, listOf("server.test")))
+        val trust = TestTrust(listOf(authority.certificate), strangers = listOf(stranger.certificate))
+        assertEquals(CertificateRefused.Fault.UserAuthority, fault { connector(trust).connect(origin(server), Trust.System) })
+        assertTrue(server.requests.isEmpty())
+        // The same server is paired with all the same, pinned to its certificate: scanned, it is not system mode.
+        connector(trust).connect(origin(server), Trust.Scanned(server.leaf)).use { assertFalse(it.system) }
+    }
+
+    @Test
+    fun theStoreOfAuthoritiesPassesOnlyWhatItHoldsUnderAnAliasOfTheSystems() {
+        val shipped = Certs.authority("Came with the system").certificate
+        val added = Certs.authority("Added by a person").certificate
+        val absent = Certs.authority("Not in the store").certificate
+        val store = KeyStore.getInstance(KeyStore.getDefaultType()).apply {
+            load(null)
+            setCertificateEntry("system:01234567.0", shipped)
+            setCertificateEntry("user:89abcdef.0", added)
+        }
+        val authorities = Authorities { store }
+        assertTrue(authorities.shipped(shipped))
+        assertFalse("added on the phone", authorities.shipped(added))
+        assertFalse("the store does not hold it", authorities.shipped(absent))
+        // An alias of another form is no word of the system's.
+        val renamed = KeyStore.getInstance(KeyStore.getDefaultType()).apply {
+            load(null)
+            setCertificateEntry("01234567.0", shipped)
+        }
+        assertFalse(Authorities { renamed }.shipped(shipped))
+        // A store that cannot be opened, or that throws, is a no and never an exception.
+        assertFalse(Authorities { throw KeyStoreException("AndroidCAStore not found") }.shipped(shipped))
+        assertFalse(Authorities { KeyStore.getInstance(KeyStore.getDefaultType()) }.shipped(shipped))
     }
 
     @Test

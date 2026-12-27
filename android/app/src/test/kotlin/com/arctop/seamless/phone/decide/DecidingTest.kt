@@ -10,6 +10,7 @@ import com.arctop.seamless.phone.core.Decisions
 import com.arctop.seamless.phone.core.Facts
 import com.arctop.seamless.phone.core.Item
 import com.arctop.seamless.phone.core.Json
+import com.arctop.seamless.phone.core.Signing
 import com.arctop.seamless.phone.home.Desk
 import com.arctop.seamless.phone.link.Approver
 import com.arctop.seamless.phone.link.Signed
@@ -283,7 +284,7 @@ class DecidingTest {
             }
             assertTrue(case.name, asked.title.isNotBlank())
             // Nothing that hides or turns the line is in the system's prompt.
-            assertTrue(case.name, (asked.title + asked.text).none { com.arctop.seamless.phone.ui.hides(it.code) })
+            assertTrue(case.name, (asked.title + asked.text).none { com.arctop.seamless.phone.core.hides(it.code) })
         }
     }
 
@@ -396,7 +397,7 @@ class DecidingTest {
         val approver = object : Approver {
             override val fingerprint: String = Vectors.approverKey.approverFingerprint.text
 
-            override suspend fun sign(message: ByteArray, title: String, text: String): Signed {
+            override suspend fun sign(what: Signing): Signed {
                 asked++
                 hold.await()
                 return Signed.Cancelled

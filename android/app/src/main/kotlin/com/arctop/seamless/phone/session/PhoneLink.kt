@@ -2,6 +2,7 @@ package com.arctop.seamless.phone.session
 
 import com.arctop.seamless.phone.core.Base64Url
 import com.arctop.seamless.phone.core.PairingMessage
+import com.arctop.seamless.phone.core.Signing
 import com.arctop.seamless.phone.keys.Health
 import com.arctop.seamless.phone.keys.KeyRefused
 import com.arctop.seamless.phone.keys.NoBiometric
@@ -32,6 +33,7 @@ import com.arctop.seamless.phone.net.body
 import com.arctop.seamless.phone.pair.Failure
 import com.arctop.seamless.phone.pair.Pairer
 import com.arctop.seamless.phone.pair.PairingText
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -64,12 +66,24 @@ class PhoneLink internal constructor(
     private val disk: RecordFile,
     private val about: About,
     private val scope: CoroutineScope,
+    /** The phone's clock, in seconds. It dates the end of a pairing here and nothing else ([farewell]). */
+    private val wall: () -> Long = { System.currentTimeMillis() / 1000 },
     mono: () -> Long,
 ) : Link, Approver, Upkeep, Pairer {
     private val gate = Mutex()
     private val leaving = Mutex()
     private val prompting = Mutex()
-    private val sessions = Sessions(connector, vault::signTransport, mono)
+
+    /** How often each pairing's transport key signed in this process: what tells a try that a server got from one it did not. */
+    private val signs = ConcurrentHashMap<String, Int>()
+    private val sessions = Sessions(
+        connector,
+        { id, message ->
+            signs.merge(id, 1, Int::plus)
+            vault.signTransport(id, message)
+        },
+        mono,
+    )
 
     @Volatile
     private var record = Record()
@@ -231,7 +245,7 @@ class PhoneLink internal constructor(
         val pairing = record.pairing ?: return
         sessions.drop()
         if (tell && !pairing.waiting) {
-            val all = record.leaving + Leaving(pairing.reach, pairing.device, pairing.keys)
+            val all = record.leaving + Leaving(pairing.reach, pairing.device, pairing.keys, since = wall())
             val kept = all.takeLast(MOST_LEAVING)
             blocking {
                 vault.deleteApprover(pairing.keys)
@@ -247,12 +261,18 @@ class PhoneLink internal constructor(
 
     /**
      * Tells each server this phone left that it did (`device/revoke`, which the transport key can still ask), then
-     * deletes that key. A server that cannot be reached is asked again at the next start and the next return.
+     * deletes that key. A server that cannot be reached is asked again at the next start and the next return, but not
+     * for ever: [LEAVING_SECONDS] after the pairing ended here, or once the key signed [LEAVING_TRIES] times for a
+     * server that did not take the news, the key is deleted and the entry dropped, told or not. Such a phone stays
+     * listed on its server until the owner revokes it there; its keys are gone all the same.
      */
     private suspend fun farewell() {
         if (!leaving.tryLock()) return
         try {
-            for (one in record.leaving) {
+            for (listed in record.leaving) {
+                // The try is written down before anything is asked: an app that is ended in the middle has used it.
+                val one = gate.withLock { counted(listed.keys) } ?: continue
+                val before = signs[one.keys] ?: 0
                 val told = try {
                     blocking { stop ->
                         val token = sessions.open(one.reach, one.device, one.keys, stop)
@@ -271,16 +291,48 @@ class PhoneLink internal constructor(
                 } catch (_: Exception) {
                     false
                 }
-                if (told) {
-                    gate.withLock {
-                        blocking { vault.delete(one.keys) }
-                        save(record.copy(leaving = record.leaving - one))
+                val signed = (signs[one.keys] ?: 0) != before
+                gate.withLock {
+                    when {
+                        told || (signed && one.tries >= LEAVING_TRIES) -> forgotten(one.keys)
+                        // Nothing was signed: no server was reached, and that was no try. The date ends those.
+                        !signed -> leavingAs(one.keys) { it.copy(tries = it.tries - 1) }
                     }
                 }
             }
         } finally {
             leaving.unlock()
         }
+    }
+
+    /**
+     * Counts one try for the entry of [keys] and answers it as it now stands; or ends it, when its time or its tries
+     * are over, and answers null: then nothing is asked. The caller holds the gate.
+     */
+    private suspend fun counted(keys: String): Leaving? {
+        val one = record.leaving.find { it.keys == keys } ?: return null
+        val now = wall()
+        // An entry of a record that had no date yet gets this one.
+        val since = if (one.since == 0L) now else one.since
+        // A date more than a day ahead of the clock says nothing about how long ago it was: the clock was set back,
+        // and a clock set back must not buy more time.
+        if (one.tries >= LEAVING_TRIES || now - since >= LEAVING_SECONDS || since - now > DAY) {
+            forgotten(keys)
+            return null
+        }
+        return one.copy(since = since, tries = one.tries + 1).also { next -> leavingAs(keys) { next } }
+    }
+
+    /** The caller holds the gate. */
+    private suspend fun leavingAs(keys: String, change: (Leaving) -> Leaving) {
+        save(record.copy(leaving = record.leaving.map { if (it.keys == keys) change(it) else it }))
+    }
+
+    /** The end of a leaving entry: its key is deleted, and it is dropped. The caller holds the gate. */
+    private suspend fun forgotten(keys: String) {
+        blocking { vault.delete(keys) }
+        save(record.copy(leaving = record.leaving.filterNot { it.keys == keys }))
+        signs.remove(keys)
     }
 
     // -----------------------------------------------------------------------------------------------------------------
@@ -465,21 +517,22 @@ class PhoneLink internal constructor(
     // -----------------------------------------------------------------------------------------------------------------
     // Approver.
 
-    override suspend fun sign(message: ByteArray, title: String, text: String): Signed {
+    override suspend fun sign(what: Signing): Signed {
         // One prompt at a time. A second one would take the first one's place on the screen, under a finger that is
         // already on its way: it is turned away, and its caller asks again.
         if (!prompting.tryLock()) return Signed.Cancelled
         try {
-            // The bytes as they are now. Whatever the caller does with its array while the prompt is up signs nothing.
-            return signOne(message.copyOf(), title, text)
+            // What :core made, and nothing of the caller's: the bytes are its own copy, and the words are written
+            // from the values in them.
+            return signOne(what)
         } finally {
             prompting.unlock()
         }
     }
 
-    private suspend fun signOne(message: ByteArray, title: String, text: String): Signed {
+    private suspend fun signOne(what: Signing): Signed {
         val pairing = gate.withLock { record.pairing?.takeUnless { it.waiting || unlooked() } } ?: return Signed.Cancelled
-        val signed = vault.signApprover(pairing.keys, message, title, text)
+        val signed = vault.signApprover(pairing.keys, what)
         if (signed is Signed.Signature) return signed
         // No signature: the key may be why. It is looked at now, and a key that ended unpairs the phone.
         var ended = false
@@ -502,7 +555,7 @@ class PhoneLink internal constructor(
             label.all { it in 'a'..'z' || it in '0'..'9' || it == '-' || it == '_' }
     }
 
-    override suspend fun pair(code: PairingText, name: String, title: String, text: String): Failure? = gate.withLock {
+    override suspend fun pair(code: PairingText, name: String): Failure? = gate.withLock {
         if (troubles.value == Trouble.Unreadable || troubles.value == Trouble.NoKeystore) return Failure.Unreadable
         if (record.pairing != null) return Failure.Paired
         if (!validName(name)) return Failure.Name
@@ -523,9 +576,10 @@ class PhoneLink internal constructor(
                 }
             }
             val made = blocking { vault.make(id) }
-            val message = PairingMessage(made.transport, made.approver, seen.leaf, name).bytes()
-            val byTransport = blocking { vault.signTransport(id, message) }
-            val byApprover = when (val touched = vault.signApprover(id, message, title, text)) {
+            // One message for both keys. The approver key's prompt says the name that is in it (:core writes both).
+            val message = PairingMessage(made.transport, made.approver, seen.leaf, name)
+            val byTransport = blocking { vault.signTransport(id, message.bytes()) }
+            val byApprover = when (val touched = vault.signApprover(id, message.signing())) {
                 is Signed.Signature -> touched.bytes
                 Signed.LockedOut -> throw Stopped(Failure.LockedOut)
                 else -> throw Stopped(Failure.Cancelled)
@@ -642,6 +696,9 @@ class PhoneLink internal constructor(
     override suspend fun rescan(code: PairingText): Failure? = gate.withLock {
         val pairing = record.pairing?.takeUnless { it.waiting } ?: return Failure.NotPaired
         if (code.origin.url != pairing.reach.url) return Failure.OtherServer
+        // Until the server at the scanned certificate has shown that it knows this phone, the pairing stays whole:
+        // the record, both keys and the certificate it is held to. Nothing that server says before that ends it.
+        var stood = false
         try {
             val seen = blocking { stop -> connector.connect(code.origin, Trust.Scanned(code.leaf), stop).use { Seen(it.leaf, it.system) } }
             val reach = Reach(pairing.reach.url, !seen.system, seen.leaf)
@@ -650,22 +707,23 @@ class PhoneLink internal constructor(
             sessions.drop()
             blocking { stop -> known(pairing, reach, sessions.open(reach, pairing.device, pairing.keys, stop), stop) }
             save(record.copy(pairing = pairing.copy(reach = reach), renewed = false))
+            stood = true
             state.value = Standing.Paired(server(record.pairing!!))
             troubles.value = null
             null
         } catch (e: CancellationException) {
             throw e
         } catch (e: SessionRefused) {
-            if (e.word in setOf("revoked", "denied", "expired")) {
-                end(Ended.Revoked, tell = false)
-                Failure.NotPaired
-            } else {
-                failure(e)
-            }
+            // "Revoked" from a server that has proved nothing yet is one word of anybody's who shows that
+            // certificate: it does not unpair this phone. The server the phone is held to says it, or the owner does.
+            if (e.word in setOf("revoked", "denied", "expired")) Failure.NotKnown else failure(e)
         } catch (_: Disowned) {
             Failure.NotKnown
         } catch (e: Exception) {
             failure(e)
+        } finally {
+            // A session that was opened at a certificate the phone is not held to is not kept.
+            if (!stood) sessions.drop()
         }
     }
 
@@ -700,6 +758,14 @@ class PhoneLink internal constructor(
 
     private companion object {
         const val MOST_LEAVING = 4
+
+        private const val DAY = 24 * 60 * 60L
+
+        /** How long a server this phone left is still told so: a week from the end of the pairing here. */
+        const val LEAVING_SECONDS = 7 * DAY
+
+        /** How often the transport key signs for a server that does not take the news, at most. */
+        const val LEAVING_TRIES = 5
 
         /** The version of the owner API this app speaks, as hello writes it. */
         const val VERSION = "1"

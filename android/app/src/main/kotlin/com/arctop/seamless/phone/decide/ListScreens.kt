@@ -30,12 +30,12 @@ import com.arctop.seamless.phone.R
 import com.arctop.seamless.phone.api.Row as Waiting
 import com.arctop.seamless.phone.core.Decisions
 import com.arctop.seamless.phone.core.Json
+import com.arctop.seamless.phone.core.iso
 import com.arctop.seamless.phone.home.Desk
 import com.arctop.seamless.phone.ui.Chip
 import com.arctop.seamless.phone.ui.Foreign
 import com.arctop.seamless.phone.ui.Hairline
 import com.arctop.seamless.phone.ui.Label
-import com.arctop.seamless.phone.ui.iso
 import com.arctop.seamless.phone.ui.Heading
 import com.arctop.seamless.phone.ui.LocalPalette
 import com.arctop.seamless.phone.ui.Notice

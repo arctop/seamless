@@ -88,10 +88,10 @@ interface Pairer {
 
     /**
      * Pairs with the server [code] names, as [name]: checks its certificate, makes both keys, signs with both (the
-     * approver key's signature takes a touch, under [title] and [text]) and asks. Null when the phone now waits
-     * ([Standing.Waiting]) for the step in a terminal on the server.
+     * approver key's signature takes a touch, under a prompt :core words from the pairing itself) and asks. Null when
+     * the phone now waits ([Standing.Waiting]) for the step in a terminal on the server.
      */
-    suspend fun pair(code: PairingText, name: String, title: String, text: String): Failure?
+    suspend fun pair(code: PairingText, name: String): Failure?
 
     /** Asks the server once whether the waiting pairing was approved. Null when it could ask. */
     suspend fun look(): Failure?

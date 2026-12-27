@@ -1,6 +1,7 @@
 package com.arctop.seamless.phone.keys
 
 import com.arctop.seamless.phone.core.PublicKey
+import com.arctop.seamless.phone.core.Signing
 import com.arctop.seamless.phone.link.Signed
 
 // The two keys of a pairing, as the rest of the app sees them. On a phone they live in Android's keystore
@@ -48,8 +49,8 @@ interface Vault {
     /** Asked with no prompt and no signature. */
     fun health(id: String): Health
 
-    /** One prompt, one signature by the approver key over SHA-256 of [message], ASN.1. */
-    suspend fun signApprover(id: String, message: ByteArray, title: String, text: String): Signed
+    /** One prompt under [what]'s words, one signature by the approver key over SHA-256 of its message, ASN.1. */
+    suspend fun signApprover(id: String, what: Signing): Signed
 
     /** The approver key alone goes: what is left can still tell the server that this phone leaves. */
     fun deleteApprover(id: String)

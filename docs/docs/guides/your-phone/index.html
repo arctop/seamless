@@ -642,8 +642,10 @@ nothing. Adding a second finger of your own costs the same: one pairing, with
 the terminal step.</p>
 <h3 id="unpair">Unpair from the phone</h3>
 <p>The app can unpair its own phone, which ends the same things as <strong>Revoke</strong>. It
-takes no touch. When the server cannot be reached at that moment, the approver
-key is gone from the phone all the same, and the server is told later.</p>
+takes no touch, but it asks once more before it does. When the server cannot be
+reached at that moment, the approver key is gone from the phone all the same,
+and the phone goes on trying to tell the server for up to a week. Until then the
+Devices page still lists the phone: revoke it there if you are unsure.</p>
 <h3 id="resets">Resets and restores</h3>
 <ul>
 <li><code>seamlessd approvers reset --yes</code> removes every approver credential, and
