@@ -614,16 +614,21 @@ func (s *Service) accessList(w http.ResponseWriter, r *http.Request) {
 	s.render(w, r, "access", pageData{Title: "Access requests", Active: "access", Data: d})
 }
 
-// approverCreds is every enrolled approver by its store id: the names the
-// open list says an approval or an unlock was made with. Approver
+// approverCreds is every enrolled approver by its store id, the paired
+// phones' keys among them (store.ApproverCredentials leaves those out): the
+// names a page says an approval or an unlock was made with. Approver
 // credentials are about no project (a table no handle hides).
 func (s *Service) approverCreds(ctx context.Context) (map[string]store.ApproverCredential, error) {
 	creds, err := store.ApproverCredentials(ctx, s.db(ctx), "")
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[string]store.ApproverCredential, len(creds))
-	for _, c := range creds {
+	phones, err := store.PhoneApprovers(ctx, s.db(ctx))
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]store.ApproverCredential, len(creds)+len(phones))
+	for _, c := range append(creds, phones...) {
 		out[c.ID] = c
 	}
 	return out, nil
@@ -734,7 +739,8 @@ const (
 )
 
 // axHowApproved words what decided an approval, for the open list's sub line:
-// "from a terminal", "with the passkey <name>", "with Touch ID (<name>)".
+// "from a terminal", "with the passkey <name>", "with Touch ID (<name>)",
+// "with the phone <name>".
 func axHowApproved(decidedBy string, creds map[string]store.ApproverCredential) string {
 	switch decidedBy {
 	case "":
@@ -754,6 +760,10 @@ func axHowApproved(decidedBy string, creds map[string]store.ApproverCredential) 
 		return "with Touch ID (" + c.Name + ")"
 	case c.Kind == store.ApproverTouchID:
 		return "with Touch ID"
+	case c.Kind == store.ApproverPhone && c.Name != "":
+		return "with the phone " + c.Name
+	case c.Kind == store.ApproverPhone:
+		return "with a paired phone"
 	case c.Name != "":
 		return "with the passkey " + c.Name
 	}

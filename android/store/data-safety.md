@@ -73,6 +73,7 @@ first version is expected to add, with the words for them, once the code that ne
 | Permission | Reason to write down |
 |---|---|
 | `android.permission.INTERNET` | Talks to the owner's server, and to nothing else |
+| `android.permission.ACCESS_LOCAL_NETWORK` | Reaches the owner's server when it is on the network the phone is on (Android 17 and later). Asked for at pairing |
 | `android.permission.USE_BIOMETRIC` | The fingerprint for each decision, and to open the app |
 | `android.permission.HIDE_OVERLAY_WINDOWS` | Keeps other apps' windows off its screens (Android 12 and later). Nobody is asked |
 | `android.permission.CAMERA` | Scans the pairing code on the server's screen. Asked for at that moment |

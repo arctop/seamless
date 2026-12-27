@@ -100,6 +100,8 @@ class AppLock internal constructor(
                 // No pairing: the next one starts shut, and with the lock on. A pairing that ended says why; a phone
                 // whose keystore gives no answer for now says nothing, and may be the same paired phone in a moment.
                 shut()
+                // The next pairing's prompt shows by itself too, though the app never went out of view.
+                asked = false
                 if ((standing as? Standing.NotPaired)?.why != null) turnedOn()
             }
         }

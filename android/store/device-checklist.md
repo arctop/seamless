@@ -28,10 +28,10 @@ rows there. A row whose feature is not in the release is struck out, together wi
 
 | Row | Do | What must be seen |
 |---|---|---|
-| P1 | Open the console's Devices page and scan its code with the app; `seamlessd devices phone` on the server | The app asks for the camera now, not earlier, and shows a name, a code and two fingerprints |
+| P1 | Open the console's Devices page and scan its code with the app; `seamlessd devices phone` on the server | The app asks for the camera now, not earlier. On Android 17 and later it also asks to reach the network the phone is on. Then it shows a name, a code and two fingerprints |
 | P2 | Look at the console's Home and at Devices meanwhile | Home shows nothing. Devices shows a waiting phone, the command and Deny, and no way to approve it |
 | P3 | Compare the two fingerprints with the terminal's, answer `y` | They are equal. The phone asked for a finger once to pair, and asks once more to open the app. The app shows Home |
-| P4 | Pair again, and answer `N`; and once more, and let 10 minutes pass | The phone says it was refused, or that the time is over, and stays "Not paired" |
+| P4 | Pair again, and answer `N`; then deny it on the Devices page; and once more, and let 10 minutes pass | After `N` the terminal says until when the phone waits, and the phone waits on. After Deny it says it was refused. After 10 minutes it says that the time is over. It stays "Not paired" |
 | P5 | Scan a code with a letter of `leaf` changed | The app refuses before it sends its keys: the certificate is not the one in the code |
 | P6 | Pair a second phone under the first one's name | The terminal refuses, names the first phone, and says the two ways on. The first phone still works |
 
@@ -53,7 +53,7 @@ gardener proposal.
 | Row | Do | What must be seen |
 |---|---|---|
 | D1 | Compare Home with the console's Home | The same things, the same order, the same number |
-| D2 | Open the access request, read it, approve it | Everything it asks for is there before the button. An agent's own words are marked as its own. Warnings come first. Nothing is chosen beforehand where there is a choice. One finger, one decision. The console shows it approved, with the phone's name |
+| D2 | Open the access request, read it, approve it | Everything it asks for is there before the button. An agent's own words are marked as its own. Warnings come first. The access is never chosen beforehand; the time starts at "This session". One finger, one decision. The console shows it approved, with the phone's name |
 | D3 | Deny another one | "Not now" weighs as much as Approve. It asks for a finger too. The agent is told |
 | D4 | Decide one of every other kind | Each names what will happen before the finger. Each shows on the console with the phone's name |
 | D5 | Open the warrant | It can be read, with its hash in groups. Signing opens the server's own page in the browser. The app has no button that signs it |

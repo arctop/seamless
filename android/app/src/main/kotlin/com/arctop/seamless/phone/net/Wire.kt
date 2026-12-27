@@ -54,7 +54,12 @@ class Malformed(message: String) : IOException(message)
 /** An answer larger than the caller takes. Nothing of it is handed on. */
 class TooLarge : IOException("the answer is larger than this app takes")
 
-/** A way to end a blocked connection from outside, for a caller that went away. */
+/**
+ * A way to end a blocked connection from outside, for a caller that went away.
+ *
+ * Whoever calls [stop] is often the main thread: the app left the screen, or a screen was closed. Closing TLS writes to
+ * the network, which Android ends the app for on that thread, so the closing is done on one that may wait.
+ */
 class Stop {
     private var stopped = false
     private var held: Closeable? = null
@@ -71,7 +76,7 @@ class Stop {
     @Synchronized
     fun stop() {
         stopped = true
-        held?.let(::quietly)
+        held?.let { threads.execute { quietly(it) } }
     }
 }
 

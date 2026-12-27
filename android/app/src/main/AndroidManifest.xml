@@ -5,6 +5,10 @@
 
     <!-- The server, over TLS alone (the network security config, and the judge in net/Trust.kt). -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- From Android 17 on, an app that targets it reaches no address on the network the phone is on without this, and
+         a server at home is one: every connection would time out. Asked for when you pair, and before a new code of the
+         server is taken; a server reached over a VPN or the internet does without. Earlier versions do not know it. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <!-- Android's own prompt for a fingerprint or a face, which releases the approver key for one signature. A normal
          permission: nobody is asked. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />

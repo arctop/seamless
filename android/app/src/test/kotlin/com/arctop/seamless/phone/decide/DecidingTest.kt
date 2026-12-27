@@ -176,7 +176,7 @@ class DecidingTest {
         // The shelf holds the item as it is now, and says that its list is behind.
         assertEquals(now.hash, bench.desk.shelf.row(row.item.id)!!.item.hash)
         assertFalse(bench.desk.shelf.fresh)
-        assertTrue(stopWords(phase.why, phase.detail).contains("Nothing was signed"))
+        assertTrue(stopWords(phase.why, phase.detail).contains("Nothing was decided"))
     }
 
     @Test

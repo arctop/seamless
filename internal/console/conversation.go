@@ -415,14 +415,11 @@ func (s *Service) convDecider(ctx context.Context, rec store.ConversationRecord)
 	for _, g := range rec.Grants {
 		check(g.DecidedBy)
 	}
-	creds := map[string]store.ApproverCredential{}
+	var creds map[string]store.ApproverCredential
 	if need {
-		all, err := store.ApproverCredentials(ctx, s.db(ctx), "")
-		if err != nil {
+		var err error
+		if creds, err = s.approverCreds(ctx); err != nil {
 			return nil, err
-		}
-		for _, c := range all {
-			creds[c.ID] = c
 		}
 	}
 	return func(by string) string {
@@ -444,6 +441,8 @@ func (s *Service) convDecider(ctx context.Context, rec store.ConversationRecord)
 			return "a passkey or key since removed"
 		case c.Kind == store.ApproverTouchID:
 			return "Touch ID key " + c.Name
+		case c.Kind == store.ApproverPhone:
+			return "phone " + c.Name
 		default:
 			return "passkey " + c.Name
 		}

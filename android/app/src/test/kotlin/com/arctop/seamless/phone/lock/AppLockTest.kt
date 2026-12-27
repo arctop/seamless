@@ -163,6 +163,10 @@ class AppLockTest {
         assertFalse("nothing to hide", lock.closed())
         server.standing.value = again(server)
         assertTrue(lock.closed())
+        lock.greet("Open", "")
+        assertEquals("the prompt shows by itself for this pairing too", 2, door.asked.size)
+        door.say(Knock.Opened)
+        assertFalse(lock.closed())
     }
 
     // ---- leaving

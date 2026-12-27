@@ -434,11 +434,11 @@ fun cannotWords(reason: String): String = when (reason) {
 fun stopWords(stop: Stop, detail: String = "", until: String = ""): String = when (stop) {
     Stop.NotShown -> "This screen no longer shows what would have been signed. Nothing was signed."
     Stop.NotOffered -> "This app does not sign that. Nothing was signed."
-    Stop.Changed -> "It changed since you read it: $detail. It is shown as it is now. Nothing was signed: read it again."
+    Stop.Changed -> "It changed since you read it: $detail. It is shown as it is now. Nothing was decided: read it again."
     Stop.Gone -> if (detail == LOCKED) {
-        "Its project is locked again on this phone. Nothing was signed. Open the project to see what waits in it."
+        "Its project is locked again on this phone. Nothing was decided. Open the project to see what waits in it."
     } else {
-        "This no longer waits. It was decided somewhere else, or withdrawn. Nothing was signed here."
+        "This no longer waits. It was decided somewhere else, or withdrawn. Nothing was decided here."
     }
     Stop.Paused -> "This phone's decisions are paused${if (until.isEmpty()) "" else " until $until"}: too many signatures failed. " +
         "Reading goes on, and the desk decides as always."
@@ -456,8 +456,8 @@ fun stopWords(stop: Stop, detail: String = "", until: String = ""): String = whe
     Stop.Ticket -> "The server's ticket ran out twice. Nothing was decided. Try again."
     Stop.Unknown -> "The connection dropped after you signed. It is not known whether the decision arrived: the list is read again."
     Stop.Cannot -> "You signed it, and the server will not carry it out as things stand: $detail Nothing was written, and it still waits."
-    Stop.Limit -> "The server takes no more requests from this phone for a moment. Nothing was signed. Try again shortly."
-    Stop.NotPaired -> "This phone is not paired any more. Nothing was signed."
-    Stop.Certificate -> "The server's certificate changed. Nothing was signed. Scan the server's code again."
+    Stop.Limit -> "The server takes no more requests from this phone for a moment. Nothing was decided. Try again shortly."
+    Stop.NotPaired -> "This phone is not paired any more. Nothing was decided."
+    Stop.Certificate -> "The server's certificate changed. Nothing was decided. Scan the server's code again."
     Stop.Other -> "The server refused, and did not say why in words this app knows. Nothing was decided."
 }

@@ -479,7 +479,7 @@ func (s *Service) homeQueueWith(r *http.Request, pick func([]needs.Item) string)
 // goes: an age is no part of it beyond the instant the wait began.
 func homeRows(items []needs.Item) []homeRow {
 	var waiting, loose []homeRow
-	for _, it := range items {
+	for _, it := range homeOrder(items) {
 		k := homeKinds[it.Kind]
 		row := homeRow{
 			ID: it.ID, Dom: homeDom(it.ID), Href: homeItemHref(it.ID), Kind: it.Kind, Label: homeLabel(it), Icon: k.Icon,
@@ -495,12 +495,9 @@ func homeRows(items []needs.Item) []homeRow {
 	return append(homeLaneOrder(waiting), homeLaneOrder(loose)...)
 }
 
-// homeLaneOrder puts one lane's rows in the order the rail draws them. A
-// lane it leaves flat names no group.
+// homeLaneOrder puts one lane's rows, which come oldest first (homeOrder), in
+// the order the rail draws them. A lane it leaves flat names no group.
 func homeLaneOrder(rows []homeRow) []homeRow {
-	slices.SortStableFunc(rows, func(a, b homeRow) int {
-		return cmp.Or(a.Since.Compare(b.Since), cmp.Compare(a.ID, b.ID))
-	})
 	if len(rows) <= homeGroupOver {
 		for i := range rows {
 			rows[i].Group, rows[i].In = "", ""
@@ -538,6 +535,28 @@ func homeGroups(lane string, rows []homeRow) []homeGroup {
 
 // homeNoProject heads the rows of a long lane that are in no project.
 const homeNoProject = "No project"
+
+// homeOrder is items in Home's order: the Waiting lane, then Loose ends, each
+// with what has waited longest first, then the reviews of Housekeeping. The
+// rail and the paired phone's list (PhoneItems) both read it here; the rail
+// alone then puts a long lane by project (homeLaneOrder), since the phone
+// draws no project heads.
+func homeOrder(items []needs.Item) []needs.Item {
+	lane := func(it needs.Item) int {
+		switch homeKinds[it.Kind].Lane {
+		case homeLaneWaiting:
+			return 0
+		case homeLaneLoose:
+			return 1
+		}
+		return 2
+	}
+	out := slices.Clone(items)
+	slices.SortStableFunc(out, func(a, b needs.Item) int {
+		return cmp.Or(cmp.Compare(lane(a), lane(b)), a.Since.Compare(b.Since), cmp.Compare(a.ID, b.ID))
+	})
+	return out
+}
 
 // homeTitle names an item on its row.
 func homeTitle(it needs.Item) string {
