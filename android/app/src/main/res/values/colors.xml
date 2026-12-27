@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The console's tokens by their own names, daylight here and night in values-night: the [data-theme] blocks at the
+     top of internal/console/static/console.css. A color that changes there changes here by hand. -->
+<resources>
+    <color name="paper">#f4f2ec</color>
+    <color name="surface">#fffdf8</color>
+    <color name="border_strong">#3828265a</color>
+    <color name="ink">#15162a</color>
+    <color name="ink_2">#383a52</color>
+    <color name="muted">#4a4d66</color>
+    <color name="brand">#4448d8</color>
+</resources>

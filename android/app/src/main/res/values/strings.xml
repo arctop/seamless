@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app's own name is no string here: it is the owner's to choose (seamless.phone.name in gradle.properties). -->
+<resources>
+    <string name="not_paired_title">Not paired</string>
+    <string name="not_paired_text">This phone is not paired with a Seamless server. It shows nothing and decides nothing until it is.</string>
+</resources>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TLS alone, and the system's authorities alone: one that a person or a device administrator added is not trusted.
+     A server the owner pinned by scanning its code is judged by its own certificate, in code (step B2). -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The window before the first frame: the page's own color, so that neither theme starts with a flash. -->
+<resources>
+    <style name="Theme.Phone" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/paper</item>
+    </style>
+</resources>

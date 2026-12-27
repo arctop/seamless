@@ -2924,7 +2924,9 @@ page's. A phone draws what it signs from bytes it hashes itself: `Item.Sealed`
 into `CanonicalFacts` under a new version of its form. `digestOf` stays the
 digest every other proof binds. The vectors a phone is tested against are
 generated from this code (`internal/phonemsg/testdata/vectors`, its README has
-the command), and phones in use hold the forms they state.
+the command), and phones in use hold the forms they state. The phone app's
+`android/core` tests read those same files, so a changed form and a new vector
+file both fail them until the app reads it.
 
 That something began to wait is told outside the page by `internal/notify`
 alone, to a consumer that resumes from the last id it saw; its package comment

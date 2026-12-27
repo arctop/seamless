@@ -1,0 +1,73 @@
+[versions]
+agp = "9.4.0"
+# The Android plugin's own resource tool: the version that `agp` asks for, and it moves with it.
+aapt2 = "9.4.0-15978811"
+kotlin = "2.2.21"
+compose-bom = "2026.05.01"
+activity = "1.13.0"
+# Below the libraries this app asks for: what they bring, held to one version each (the constraints in app/).
+annotation = "1.10.0"
+core = "1.19.0"
+coroutines = "1.11.0"
+lifecycle = "2.10.0"
+savedstate = "1.4.0"
+startup = "1.2.0"
+tracing = "1.2.0"
+material3 = "1.4.0"
+navigation = "2.9.8"
+biometric = "1.1.0"
+
+junit = "4.13.2"
+robolectric = "4.16.1"
+androidx-test-core = "1.5.0"
+androidx-test-junit = "1.1.5"
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+
+[libraries]
+aapt2 = { module = "com.android.tools.build:aapt2", version.ref = "aapt2" }
+compose-bom = { module = "androidx.compose:compose-bom", version.ref = "compose-bom" }
+compose-foundation = { module = "androidx.compose.foundation:foundation" }
+compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
+activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity" }
+annotation = { module = "androidx.annotation:annotation", version.ref = "annotation" }
+core = { module = "androidx.core:core", version.ref = "core" }
+core-ktx = { module = "androidx.core:core-ktx", version.ref = "core" }
+coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
+coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
+lifecycle-process = { module = "androidx.lifecycle:lifecycle-process", version.ref = "lifecycle" }
+lifecycle-runtime = { module = "androidx.lifecycle:lifecycle-runtime", version.ref = "lifecycle" }
+lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
+lifecycle-runtime-ktx = { module = "androidx.lifecycle:lifecycle-runtime-ktx", version.ref = "lifecycle" }
+lifecycle-viewmodel-ktx = { module = "androidx.lifecycle:lifecycle-viewmodel-ktx", version.ref = "lifecycle" }
+lifecycle-viewmodel-savedstate = { module = "androidx.lifecycle:lifecycle-viewmodel-savedstate", version.ref = "lifecycle" }
+savedstate = { module = "androidx.savedstate:savedstate", version.ref = "savedstate" }
+startup = { module = "androidx.startup:startup-runtime", version.ref = "startup" }
+tracing = { module = "androidx.tracing:tracing", version.ref = "tracing" }
+
+# In use by nothing yet. A library that is wanted goes into app/build.gradle.kts, and its checksums into
+# verification-metadata.xml (README.md).
+compose-material3 = { module = "androidx.compose.material3:material3", version.ref = "material3" }
+navigation-compose = { module = "androidx.navigation:navigation-compose", version.ref = "navigation" }
+biometric = { module = "androidx.biometric:biometric", version.ref = "biometric" }
+
+junit = { module = "junit:junit", version.ref = "junit" }
+robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
+androidx-test-core = { module = "androidx.test:core", version.ref = "androidx-test-core" }
+androidx-test-junit = { module = "androidx.test.ext:junit", version.ref = "androidx-test-junit" }
+# What the test libraries bring in more than one version, held to one each.
+androidx-test-monitor = { module = "androidx.test:monitor", version = "1.8.0" }
+androidx-test-storage = { module = "androidx.test.services:storage", version = "1.4.2" }
+espresso-idling = { module = "androidx.test.espresso:espresso-idling-resource", version = "3.7.0" }
+jsr305 = { module = "com.google.code.findbugs:jsr305", version = "3.0.2" }
+
+[bundles]
+held-app = [
+    "annotation", "core", "core-ktx", "coroutines-android", "coroutines-core", "lifecycle-process", "lifecycle-runtime",
+    "lifecycle-runtime-compose", "lifecycle-runtime-ktx", "lifecycle-viewmodel-ktx", "lifecycle-viewmodel-savedstate",
+    "savedstate", "startup", "tracing",
+]
+held-tests = ["androidx-test-monitor", "androidx-test-storage", "espresso-idling", "jsr305"]
+screen-tests = ["junit", "robolectric", "androidx-test-core", "androidx-test-junit", "compose-ui-test-junit4"]

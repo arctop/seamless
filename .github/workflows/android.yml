@@ -1,0 +1,75 @@
+name: Android
+
+# The phone app (android/, Kotlin): both builds in debug, the tests of what a
+# phone does with bytes, the screens' tests, and lint. It runs on a change
+# under android/, to the vectors its tests read, or to this file, and on
+# nothing else: ci.yml builds nothing of the app, and this builds nothing of Go.
+#
+# A path filter needs its own workflow and cannot hold in a merge group, so
+# this is no check to require: a pull request without a change here never
+# reports it. The queue lands a change on the pull request's own run, and the
+# push to main runs it once more on what landed.
+on:
+  push:
+    branches: [main]
+    paths:
+      - android/**
+      - internal/phonemsg/testdata/**
+      - .github/workflows/android.yml
+  pull_request:
+    paths:
+      - android/**
+      - internal/phonemsg/testdata/**
+      - .github/workflows/android.yml
+
+permissions:
+  contents: read
+
+# As in ci.yml: a new push supersedes a pull request's run, and a push to main
+# is never cancelled.
+concurrency:
+  group: android-${{ github.event_name == 'push' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    # Two minutes on a workstation with everything fetched. A run fetches the
+    # platform and every library first, and this caps a hung step.
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      # Pinned to the full commit SHA ci.yml uses. No credentials stay behind:
+      # the steps below run the build's plugins.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The one binary in android/, which no diff shows. This is the jar inside
+      # Gradle 9.6.0's own distribution; a change of Gradle changes the line.
+      - name: the wrapper is the one that was looked at
+        run: |
+          echo "497c8c2a7e5031f6aa847f88104aa80a93532ec32ee17bdb8d1d2f67a194a9c7  gradle/wrapper/gradle-wrapper.jar" | sha256sum --check
+
+      # The runner image brings the JDKs and the SDK's manager, so neither
+      # needs an action. The image accepted the SDK's license.
+      - name: JDK 21 and the Android platform
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.0" "build-tools;36.0.0"
+
+      # Every library and plugin is held to its checksum in
+      # gradle/verification-metadata.xml, from the first download on. No cache:
+      # this runs seldom, and its libraries would take the room of main's Go
+      # caches (see the top of `jobs` in ci.yml).
+      #
+      # An assembled build has passed checkManifest and checkLibraries.
+      - name: build, test and lint
+        run: >-
+          ./gradlew --no-daemon --console=plain --continue
+          :core:test
+          :app:testPlayDebugUnitTest :app:testFreeDebugUnitTest
+          assemblePlayDebug assembleFreeDebug
+          :app:lintPlayDebug :app:lintFreeDebug

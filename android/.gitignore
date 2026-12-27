@@ -1,0 +1,12 @@
+# What Gradle and Android Studio write.
+.gradle/
+.kotlin/
+build/
+local.properties
+*.apk
+*.aab
+
+# A signing key never lives in this repository.
+*.jks
+*.keystore
+*.p12
