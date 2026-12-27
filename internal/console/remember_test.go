@@ -171,6 +171,55 @@ func TestRemember_EachHandleHasItsOwn(t *testing.T) {
 	require.Equal(t, 1, projects(opened))
 }
 
+// The move that matters most is the one the request's handle hides: into a
+// project it may not read. A figure read before it is read again, though no
+// read through that handle can see that anything moved.
+func TestRemember_AMoveTheHandleHidesIsNoticed(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "seam.db")
+	db, err := store.Open(path)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	view, err := store.OpenView(path, []string{"example-vault"})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = view.Close() })
+	rec := events.NewRecorder(db)
+	svc, err := New(Config{DB: view, WriteDB: db, Events: rec.ReadingFrom(view), APIKey: testKey, Remember: true})
+	require.NoError(t, err)
+	var n atomic.Int64
+	ask := func() int64 {
+		v, err := remember(ctx, svc, "figure", counted(&n))
+		require.NoError(t, err)
+		return v
+	}
+	require.EqualValues(t, 1, ask())
+	require.EqualValues(t, 1, ask())
+	_, err = rec.Record(ctx, core.Event{Kind: core.EventMemoryMoved, ProjectSlug: "example-vault"})
+	require.NoError(t, err)
+	seen, err := store.LastMoveStamp(ctx, view)
+	require.NoError(t, err)
+	require.Equal(t, "//", seen, "the handle itself shows no move")
+	require.EqualValues(t, 2, ask())
+}
+
+// Every owner's POST ages the figures, through the routes as they are
+// registered; reading a page does not.
+func TestRemember_ThePostRoutesAgeTheFigures(t *testing.T) {
+	svc, _ := rememberService(t)
+	mux := http.NewServeMux()
+	svc.Register(mux)
+	age := func() int {
+		svc.memory.mu.Lock()
+		defer svc.memory.mu.Unlock()
+		return svc.memory.age
+	}
+	require.Equal(t, http.StatusOK, getPeek(t, mux, "/console/settings").Code)
+	require.Zero(t, age())
+	rr := postForm(mux, "/console/settings/level", "level=advanced")
+	require.Less(t, rr.Code, http.StatusBadRequest, rr.Body.String())
+	require.Equal(t, 1, age())
+}
+
 // A search is an agent's own words. They are gone from the next page once
 // their session has moved into a project the request may not read.
 func TestAskedAndMissing_AMovedSessionsWordsAreNotRemembered(t *testing.T) {

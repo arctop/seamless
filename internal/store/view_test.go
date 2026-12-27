@@ -421,3 +421,41 @@ func TestOpenViews_PoolByHiddenSet(t *testing.T) {
 	_, err = views.For(nil)
 	require.ErrorIs(t, err, ErrViewsClosed)
 }
+
+// An event about a gardener proposal is shown as its proposal is: gone with
+// one that names something hidden, wherever in its payload, and there with
+// one that does not. The event itself names no project.
+func TestOpenView_AnEventAboutAProposalFollowsIt(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "seam.db")
+	db, err := Open(path)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	seedViewFixture(t, db)
+	ctx, ts := context.Background(), core.FormatTime(time.Now().UTC())
+	for name, payload := range map[string]map[string]any{
+		"shown":  {"id": "m-shown", "project": "example-ops"},
+		"hidden": {"id": "m-hidden"},
+		"nested": {"keep": map[string]any{"id": "m-shown"}, "drop": []any{map[string]any{"id": "m-hidden"}}},
+	} {
+		p, err := CreateProposal(ctx, db, ProposalRekind, payload)
+		require.NoError(t, err)
+		_, err = db.ExecContext(ctx, `INSERT INTO events (id, ts, kind, item_id, payload) VALUES (?,?,'gardener.proposal',?,'{}')`, "about-"+name, ts, p.ID)
+		require.NoError(t, err)
+	}
+	_, err = db.ExecContext(ctx, `INSERT INTO events (id, ts, kind, item_id, payload) VALUES ('about-none',?,'gardener.proposal','no-such-proposal','{}')`, ts)
+	require.NoError(t, err)
+	about := func(h *sql.DB) (out []string) {
+		require.NoError(t, eachRow(ctx, h, `SELECT id FROM events WHERE id LIKE 'about-%' ORDER BY id`, nil, func(rows *sql.Rows) error {
+			var id string
+			err := rows.Scan(&id)
+			out = append(out, id)
+			return err
+		}))
+		return out
+	}
+	view, err := OpenView(path, []string{"example-finance"})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = view.Close() })
+	require.Equal(t, []string{"about-hidden", "about-nested", "about-none", "about-shown"}, about(db))
+	require.Equal(t, []string{"about-none", "about-shown"}, about(view))
+}
