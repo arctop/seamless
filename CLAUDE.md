@@ -83,6 +83,9 @@ internal/devices/  device pairing on a networked server (migration 042): one-tim
                    codes, relays' client certificates and per-device keys, the TCP
                    edge that matches them (devices.Bearer: the one bearer check),
                    and the client-side Pair the relay and setup call
+internal/phonemsg/ the four messages a paired phone signs (pairing, session,
+                   decision, unlock), each its own tag over a jcs object: the
+                   one place their bytes are made. A leaf over jcs
 internal/relay/    the relay on a client computer (macOS, Linux): the local socket agents
                    dial, the kernel's uid and process chain per request, forwarding over the
                    paired client certificate with the server's certificate pinned; its layout
