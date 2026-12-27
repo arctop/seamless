@@ -299,7 +299,7 @@ func (s *Service) memoryItemOf(ctx context.Context, d memoryDetail, qs, compare 
 	}
 	page.Suggest = s.suggestionsFor(ctx, []string{d.ID})[d.ID].At(self + qs)
 	s.fillLinks(ctx, page, d.Project, d.Name)
-	item := &memoryItem{memoryReader: &memoryReader{memoryDetail: d, SurfacedTo: s.surfacedToOf(ctx, d.ID), QS: qs}}
+	item := &memoryItem{memoryReader: &memoryReader{memoryDetail: d, QS: qs}}
 	for _, ref := range d.Supersedes {
 		r := memoryReplaced{memoryRef: ref, Href: memoriesListPath + "/" + ref.ID + qs}
 		if d.BodyLoaded {
@@ -542,8 +542,9 @@ type itemPlanPart struct {
 
 // itemPlanCard is a task's plan as its page's mini card: the narrative's
 // title (the slug without one), the steps done of all and the rest counted
-// by their words, a bar, and every step, this one marked: the closed ones in
+// by their words, a bar, and its steps, this one marked: the closed ones in
 // the order they closed, then the rest in the plan card's order (groupSteps).
+// The card draws the ones around this step (Near).
 type itemPlanCard struct {
 	Slug, Title, Href string
 	Done, Total       int
@@ -551,6 +552,32 @@ type itemPlanCard struct {
 	Counts            []planCountVM
 	Steps             []itemPlanStep
 	current           int // this step's index in Steps, -1 when absent
+}
+
+// planCardNear and planCardBefore bound what the mini card draws: that many
+// steps, that many of them before this one where the plan has them.
+const (
+	planCardNear   = 8
+	planCardBefore = 2
+)
+
+// itemPlanNear is the part of the plan the mini card draws, and how many
+// steps stand before and after it.
+type itemPlanNear struct {
+	Steps         []itemPlanStep
+	Before, After int
+}
+
+// Near is the plan around this step: the two before it, itself, and what
+// comes after. A plan within a step or two of the bound is drawn whole.
+func (c *itemPlanCard) Near() itemPlanNear {
+	n := len(c.Steps)
+	if n <= planCardNear+planCardBefore {
+		return itemPlanNear{Steps: c.Steps}
+	}
+	from := min(max(c.current-planCardBefore, 0), n-planCardNear)
+	to := from + planCardNear
+	return itemPlanNear{Steps: c.Steps[from:to], Before: from, After: n - to}
 }
 
 // itemPlanStep is one step on the mini card.

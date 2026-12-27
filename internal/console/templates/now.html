@@ -9,19 +9,17 @@
        queries `.topbar .live`). The pulse is fleet-wide by design. */}}
   <header class="now-titlebar topbar">
     <h1>{{icon "radar"}}Now</h1>{{about "now"}}
-    <span class="live now-title-live"><span class="live-dot"></span>{{.AgentsLive}} agent{{if ne .AgentsLive 1}}s{{end}} live</span>
+    <span class="live now-title-live"><span class="live-dot"></span>live</span>
     <span class="now-title-spacer"></span>
     {{with .Arcade}}{{if .Hot.Count}}<span class="now-hot{{if .Hot.Hot}} on{{end}}" title="{{.Hot.Count}} events recorded in the last ten minutes">{{icon "flame"}}{{.Hot.Count}} in 10m</span>{{end}}{{end}}
     <span class="now-pulse" title="Fleet-wide event volume, all kinds, last hour">{{sparkLine .Pulse}}<strong>{{compactNum .EventsHour}}</strong>events/h</span>
   </header>
 
   {{with .Arcade}}
-  <section class="now-tape" aria-label="Day tape">
-    <span class="now-tape-label">{{icon "zap"}}Today</span>
+  <section class="now-tape" aria-label="Today against a day of the last week">
+    <span class="now-tape-label">Today</span>
     {{range .Tape}}
-    <span class="now-tape-cell{{if .Tone}} {{.Tone}}{{end}}" id="tape-{{.Key}}" title="trailing week: {{.Avg}} per day">
-      <strong>{{.N}}</strong><span>{{.Label}}</span><small>avg {{.Avg}}/day</small>
-    </span>
+    <span class="now-tape-cell{{if .Tone}} {{.Tone}}{{end}}" id="tape-{{.Key}}" title="{{.Avg}} on a day of the last week"><strong>{{.N}}</strong> {{.Label}}</span>
     {{end}}
   </section>
   {{end}}
@@ -35,28 +33,10 @@
   </nav>
   {{end}}
 
-  <section class="now-zone" aria-label="Agents on duty">
-    <header class="now-zone-head">
-      <h2>On duty<strong>{{.AgentsLive}}</strong></h2>
-      <span class="now-zone-note">{{term "live"}} now, with {{.InFlight}} task{{if ne .InFlight 1}}s{{end}} in flight</span>
-      <a href="/console/sessions">All sessions {{icon "arrow-right"}}</a>
-    </header>
-    {{/* The card of who works now, a row an agent (agent_shared.html): its
-         claims stand under it, and a claim it let lapse beside the ones it
-         holds, in the words of Loose ends, which answers its gate. */}}
-    {{if .Agents}}
-    <div class="kit-sec is-list"><div class="kit-group" data-rows>
-      {{range .Agents}}{{template "agent-row" (.Row $back)}}{{end}}
-    </div></div>
-    {{else}}
-    <div class="now-empty">{{icon "radar"}}<span>All quiet: no agent is live. One appears here the moment it starts working.</span></div>
-    {{end}}
-  </section>
-
   {{if .Loose}}
   <section class="now-zone" aria-label="Loose ends">
     <header class="now-zone-head">
-      <h2>Loose ends<strong>{{len .Loose}}</strong></h2>
+      <h2>Loose ends <strong>{{len .Loose}}</strong></h2>
       <span class="now-zone-note">in flight, but no live agent is carrying it</span>
     </header>
     <div class="now-loose-list" data-rows>
@@ -91,47 +71,39 @@
   </section>
   {{end}}
 
-  {{if .Plans}}
-  <section class="now-zone" aria-label="Plans moved in 24h">
+  <section class="now-zone" aria-label="Agents on duty">
     <header class="now-zone-head">
-      <h2>Plans moved in 24h<strong>{{.Moving}}</strong></h2>
-      <span class="now-zone-note">every open plan, freshest first; dimmed ones have not moved in 24h</span>
-      <span class="now-rail-nav" hidden>
-        <button type="button" class="now-rail-btn" data-now-prev aria-label="Scroll to earlier plans">{{icon "chevron-left"}}</button>
-        <button type="button" class="now-rail-btn" data-now-next aria-label="Scroll to later plans">{{icon "chevron-right"}}</button>
-      </span>
-      <a href="/console/plans">All plans {{icon "arrow-right"}}</a>
+      <h2>On duty<strong>{{.AgentsLive}}</strong></h2>
+      <span class="now-zone-note">{{term "live"}} now, with {{.InFlight}} task{{if ne .InFlight 1}}s{{end}} in flight</span>
+      <a href="/console/sessions">All sessions {{icon "arrow-right"}}</a>
     </header>
-    <div class="now-plans" data-now-rail>
-      {{range .Plans}}
-      <a class="now-plan{{if not .Moving}} resting{{end}}" id="pl-{{.Project}}-{{.Slug}}" href="{{.Href}}">
-        <span class="now-plan-top"><span class="mono nm" title="plan:{{.Slug}}">plan:{{.Slug}}</span><span class="now-plan-proj">{{.Project}}</span></span>
-        <span class="now-bar"><i class="done" style="width:{{.DonePct}}%"></i><i class="doing" style="width:{{.DoingPct}}%"></i></span>
-        <span class="now-plan-meta">{{.Done}}/{{.Total}} done{{if .InFlight}} &middot; {{.InFlight}} in flight{{end}}{{if .Claimable}} &middot; <b>{{.Claimable}} ready</b>{{end}} &middot; {{timeAs .Last (printf "moved %s" (agoPhrase .Last))}}</span>
-      </a>
-      {{end}}
-    </div>
+    {{/* The card of who works now, a row an agent (agent_shared.html): its
+         claims stand under it, and a claim it let lapse beside the ones it
+         holds, in the words of Loose ends, which answers its gate. */}}
+    {{if .Agents}}
+    <div class="kit-sec is-list"><div class="kit-group" data-rows>
+      {{range .Agents}}{{template "agent-row" (.Row $back)}}{{end}}
+    </div></div>
+    {{else}}
+    <div class="now-empty">{{icon "radar"}}<span>All quiet: no agent is live. One appears here the moment it starts working.</span></div>
+    {{end}}
   </section>
-  {{end}}
 
   <div class="now-grid">
     <section class="now-zone" aria-label="Up next">
       <header class="now-zone-head">
-        <h2>Up next<strong>{{len .UpNext}}</strong></h2>
+        <h2{{if .UpNext}} title="{{readyOrder}}"{{end}}>Up next<strong>{{len .UpNext}}</strong></h2>
         <span class="now-zone-note">claimable this instant, {{if eq .Scope "global"}}in the global scope{{else if .Scope}}in {{.Scope}}{{else}}any project{{end}}</span>
         <a href="/console/tasks">All tasks {{icon "arrow-right"}}</a>
-        {{if .UpNext}}<span class="now-zone-note">{{readyOrder}}</span>{{end}}
       </header>
       {{if .UpNext}}
       <div class="now-ready-list" data-rows>
         {{range .UpNext}}
         <div class="now-ready" data-row tabindex="-1" id="up-{{.ID}}" data-work-row>
-          <span class="dot"></span>
-          <a class="t" href="/console/tasks/{{.ID}}">{{shownTitle .Title}}</a>
-          <span class="now-chip proj" title="{{.Project}}">{{.Project}}</span>
-          {{if and .PlanSlug (not .LastStep)}}<span class="now-chip plan" title="plan:{{.PlanSlug}}">plan:{{.PlanSlug}}</span>{{end}}
-          {{workWhy .Work}}
-          <span class="now-ready-end">{{agoTime .Created}}{{template "work-id" .Work}}</span>
+          <span class="wk-dot" data-trk="r"></span>
+          <span class="now-line"><a class="t" href="/console/tasks/{{.ID}}">{{shownTitle .Title}}</a>
+          <span class="now-sub">{{.Project}}{{if and .PlanSlug (not .LastStep)}} &middot; plan:{{.PlanSlug}}{{end}}{{with workWhy .Work}} &middot; {{.}}{{end}} &middot; {{timeAs .Created (printf "made %s" (agoPhrase .Created))}}</span></span>
+          {{template "work-id" .Work}}
         </div>
         {{end}}
       </div>
@@ -141,42 +113,58 @@
       {{end}}
     </section>
 
-    <aside class="now-rail-col">
-      {{with .Arcade}}
-      <section class="now-zone now-records" aria-label="Personal records">
-        <header class="now-zone-head"><h2>{{icon "trophy"}}Records</h2></header>
-        <ul class="now-record-list">
-          {{range .Records}}
-          <li class="now-record{{if .Today}} today{{end}}" id="rec-{{.Key}}">
-            <strong>{{.N}}</strong>
-            <span class="l">{{.Label}}</span>
-            {{if .Day}}<small>{{if .Today}}set today{{else if .Seen}}<span title="The most seen when the records began on {{.Day}}: beat it for a record.">counted since {{.Day}}</span>{{else}}{{.Day}}{{end}}</small>{{else}}<small>unset, so today could be the day</small>{{end}}
-          </li>
-          {{end}}
-        </ul>
-        {{if .Moments}}
-        <div class="now-moments">
-          {{range .Moments}}<span class="now-moment" id="mo-{{.ID}}" data-moment="{{.ID}}">{{icon "zap"}}{{.Copy}}</span>{{end}}
-        </div>
+    {{if .Plans}}
+    <section class="now-zone" aria-label="Plans moved in 24h">
+      <header class="now-zone-head">
+        <h2>Plans moved in 24h<strong>{{.Moving}}</strong></h2>
+        <a href="/console/plans">All plans {{icon "arrow-right"}}</a>
+      </header>
+      <div class="now-plans">
+        {{range $i, $p := .Plans}}{{if lt $i 12}}{{with $p}}
+        <a class="now-plan{{if not .Moving}} resting{{end}}" id="pl-{{.Project}}-{{.Slug}}" href="{{.Href}}"{{if not .Moving}} title="Not moved in 24h"{{end}}>
+          <span class="now-plan-top"><span class="nm" title="plan:{{.Slug}}">{{.Slug}}</span><span class="now-sub">{{.Project}}{{if .InFlight}} &middot; {{.InFlight}} in flight{{end}}{{if .Claimable}} &middot; {{.Claimable}} ready{{end}} &middot; {{timeAs .Last (printf "moved %s" (agoPhrase .Last))}}</span></span>
+          <span class="now-bar"><i class="done" style="width:{{.DonePct}}%"></i><i class="doing" style="width:{{.DoingPct}}%"></i></span>
+          <span class="now-plan-n">{{.Done}} of {{.Total}}</span>
+        </a>
+        {{end}}{{end}}{{end}}
+      </div>
+    </section>
+    {{end}}
+    <section class="now-zone" aria-label="The wire">
+      <header class="now-zone-head"><h2>The wire</h2><a href="/console/interactions">Interactions{{with aboveLevel "/console/interactions" $.Level}} ({{.}}){{end}} {{icon "arrow-right"}}</a></header>
+      {{if .Wire}}
+      <div class="now-wire">
+        {{range .Wire}}
+        <a id="{{.ID}}" class="now-evt{{if glint .Kind}} mom-glint{{end}}" data-sev="{{evtSev .Kind}}" href="/console/events/{{.ID}}">
+          {{agoTime .When}}
+          <span class="kindchip" title="{{.Kind}}">{{icon (evtIcon .Kind)}}{{evtLabel .Kind}}</span>
+          {{if or .Times (ne (evtLabel .Kind) (capitalize .Summary))}}<p title="{{.Summary}}">{{.Summary}}{{template "feed-times" .}}</p>{{end}}
+          <span class="scope">{{if .Project}}{{.Project}}{{else}}global{{end}}</span>
+        </a>
         {{end}}
-      </section>
+      </div>
+      {{else}}<div class="now-empty">{{icon "activity"}}<span>Nothing on the wire yet.</span></div>{{end}}
+    </section>
+    {{with .Arcade}}
+    <section class="now-zone now-records" aria-label="Personal records">
+      <header class="now-zone-head"><h2>{{icon "trophy"}}Records</h2></header>
+      <ul class="now-record-list">
+        {{range .Records}}
+        <li class="now-record{{if .Today}} today{{end}}" id="rec-{{.Key}}">
+          <strong>{{.N}}</strong>
+          <span class="l">{{.Label}}</span>
+          {{if .Day}}<small>{{if .Today}}set today{{else if .Seen}}<span title="The most seen when the records began on {{.Day}}: beat it for a record.">counted since {{.Day}}</span>{{else}}{{.Day}}{{end}}</small>{{else}}<small>unset, so today could be the day</small>{{end}}
+        </li>
+        {{end}}
+      </ul>
+      {{if .Moments}}
+      <div class="now-moments">
+        {{range $i, $m := .Moments}}<span class="now-moment" id="mo-{{$m.ID}}" data-moment="{{$m.ID}}"{{if ge $i 3}} hidden{{end}}>{{icon "zap"}}{{$m.Copy}}</span>{{end}}
+        {{if gt (len .Moments) 3}}<span class="now-sub">and {{sub (len .Moments) 3}} more today</span>{{end}}
+      </div>
       {{end}}
-      <section class="now-zone" aria-label="The wire">
-        <header class="now-zone-head"><h2>The wire</h2><a href="/console/interactions">Interactions{{with aboveLevel "/console/interactions" $.Level}} ({{.}}){{end}} {{icon "arrow-right"}}</a></header>
-        {{if .Wire}}
-        <div class="now-wire">
-          {{range .Wire}}
-          <a id="{{.ID}}" class="now-evt{{if glint .Kind}} mom-glint{{end}}" data-sev="{{evtSev .Kind}}" href="/console/events/{{.ID}}">
-            {{agoTime .When}}
-            <span class="kindchip" title="{{.Kind}}">{{icon (evtIcon .Kind)}}{{evtLabel .Kind}}</span>
-            <p title="{{.Summary}}">{{.Summary}}{{template "feed-times" .}}</p>
-            <span class="scope">{{if .Project}}{{.Project}}{{else}}global{{end}}</span>
-          </a>
-          {{end}}
-        </div>
-        {{else}}<div class="now-empty">{{icon "activity"}}<span>Nothing on the wire yet.</span></div>{{end}}
-      </section>
-    </aside>
+    </section>
+    {{end}}
   </div>
 
 </div><!-- .now-page -->

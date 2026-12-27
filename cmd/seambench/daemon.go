@@ -82,7 +82,7 @@ func execServe(binary string) serveFunc {
 		stop := func() {
 			stopping.Store(true)
 			cancel()
-			<-waited
+			<-waited //nolint:errcheck // stopped on purpose: how it exited is no news
 			_ = logFile.Close()
 		}
 

@@ -286,14 +286,16 @@ func (s *Service) backupsPart() systemPart {
 	}
 	switch {
 	case st.Stopped:
-		p.State = partWarn
 		p.Hero = systemStat{Value: "Stopped", Label: "the backup service stopped after an internal error"}
+		p.needs("The backup service stopped after an internal error, so no automatic backup is being made.", "Open Backups", p.Href)
 	case st.Alert(time.Now()) || st.Failures > 0:
-		p.State = partWarn
 		p.Hero.Label = countOf(st.Failures, "automatic backup failed", "automatic backups failed in a row")
+		why := p.Hero.Label + ": the newest backup is older than it should be."
 		if st.Failures == 0 {
 			p.Hero.Label = "automatic backups are overdue"
+			why = "Automatic backups are overdue: none was made when one was due."
 		}
+		p.needs(why, "Open Backups", p.Href)
 	case !set.Auto:
 		p.State = partOff
 		p.Hero = systemStat{Value: "Off", Label: "automatic backups are off"}

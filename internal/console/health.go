@@ -16,6 +16,11 @@ type healthFact struct {
 	Title string
 	// Tone is "ok", "warn", or "" (neutral).
 	Tone string
+	// Part is the part of the server the fact speaks of where an upkeep line
+	// of Home may speak of it too ("backups"), and Trouble that the part is
+	// in trouble rather than due: Home says a thing once (homeSaidOnce).
+	Part    string
+	Trouble bool
 }
 
 // healthFacts builds the strip from the store's facts: which agent clients are working with this
@@ -93,7 +98,7 @@ func (s *Service) backupFact(now time.Time) (healthFact, bool) {
 		return healthFact{}, false
 	}
 	st := s.cfg.Backups.Status()
-	f := healthFact{Icon: "archive", Href: backupsSectionHref, Tone: "warn"}
+	f := healthFact{Icon: "archive", Href: backupsSectionHref, Tone: "warn", Part: "backups"}
 	switch {
 	case st.LastBackup == nil:
 		if st.Running != nil {

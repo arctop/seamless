@@ -1,14 +1,20 @@
+{{define "styles"}}<link rel="stylesheet" href="{{static "screen-work.css"}}">{{end}}
 {{define "content"}}
 {{- with .Data.Item}}{{template "item-frame" .}}{{else}}
 {{with .Data}}
-{{- /* The Loose tasks lens of the Work board: under the frame the three
-     lenses share (work-frame, task_shared.html), one list, full width: what
-     waits on the owner first, then the rest by state, each row with the one
-     action it needs. The list holds the tasks outside a plan; a plan's steps
-     are read in the Plans lens, and a search finds a step too, with its plan
-     on the row. A row's title opens the task (read in place, or its own
-     page), the list's query on its link; its action returns to the row,
-     wherever its new group puts it. */}}
+{{- /* Tasks: one list, full width, read like a table. What waits on the
+     owner first, then the rest by state; every row has the same columns in
+     the same places (its state mark and title, what holds it or what it
+     unblocks, where it belongs, how long it has stood, its id to copy, the
+     one action it needs). A long group draws its first rows and says how
+     many more there are; "show them" fetches the rest (?show=<group>).
+
+     The list holds the tasks outside a plan; "With plan steps" puts every
+     plan's steps beside them, each with its plan, and a search finds a step
+     too. A row's title opens the task (read in place, or its own page), the
+     list's query on its link; its action returns to the row, wherever its
+     new group puts it. A question is answered behind Answer, which opens
+     the field: no row shows a field the owner did not reach for. */}}
 {{$v := .View}}
 {{$c := .Counts}}
 {{$d := .}}
@@ -16,10 +22,11 @@
 <header class="mv2-bar">
   <h1>{{icon "list-checks"}}Tasks</h1>{{about "tasks"}}
   <span class="mv2-count" aria-label="{{$c.Open}} open tasks">
-    <strong>{{$c.Open}}</strong>open{{if .ClosedTotal}}<small>{{.ClosedTotal}} closed</small>{{end}}
+    <strong>{{digits $c.Open}}</strong>open{{if .ClosedTotal}}<small>{{digits .ClosedTotal}} closed</small>{{end}}
   </span>
-  {{- if $v.Filtered}}
-  <a class="lib-clear" href="{{$v.ClearHref}}" data-seam-query title="Back to the default list: every project's tasks outside a plan">{{icon "x"}}Clear</a>{{end}}
+  <div class="seg wk-lens" data-seam-query aria-label="Which tasks">
+    {{range $v.Lenses}}<a class="{{if .On}}on{{end}}" href="{{.Href}}"{{if .On}} aria-current="true"{{end}} title="{{.Title}}" data-task-lens>{{.Label}}</a>{{end}}
+  </div>
   <form class="search lib-query" method="get" action="/console/tasks" data-seam-query>
     {{icon "search"}}
     <input name="q" aria-label="Filter tasks by title, description, or id" placeholder="Filter by title, description, or id" value="{{$v.Query.Q}}">
@@ -42,15 +49,20 @@
   </details>
   </div>
 </header>
-{{template "work-frame" .Work}}
 
 {{with .List}}{{if .Groups}}
+<div class="wk-statebar">
 <nav class="lib-summary-pills" aria-label="Jump to a group">
   {{- range .Groups}}
-  <a{{with .PillClass}} class="{{.}}"{{end}} href="#tl-g-{{.Key}}" data-pill="{{.Key}}" title="{{.Gloss}}">{{if eq .Key "inprogress"}}<span class="live-dot"></span>{{end}}{{.Total}} {{.Pill}}</a>
+  <a{{with .PillClass}} class="{{.}}"{{end}} href="#tl-g-{{.Key}}" data-pill="{{.Key}}" title="{{.Gloss}}">{{if eq .Key "inprogress"}}<span class="live-dot"></span>{{end}}{{digits .Total}} {{.Pill}}</a>
   {{- end}}
+  <span class="ml-keys" aria-hidden="true"><span><kbd>j</kbd> <kbd>k</kbd> move</span><span><kbd>Enter</kbd> reads</span><span><kbd>a</kbd> answers, or marks done</span><span><kbd>c</kbd> copies the id</span><span><kbd>x</kbd> drops</span></span>
 </nav>
+{{- if $v.Filtered}}
+<a class="lib-clear" href="{{$v.ClearHref}}" data-seam-query title="Back to the default list: every project's tasks outside a plan">{{icon "x"}}Clear</a>{{end}}
+</div>
 <section class="kit-sec is-list tl-list" id="tl-list" aria-label="Tasks" data-ml-list data-rows>
+  <div class="tk-cols" aria-hidden="true"><span>Task</span><span>What holds it</span><span>Unblocks</span><span>Where</span><span class="is-end">In its state</span><span class="is-end">Id</span><span></span></div>
   {{- range .Groups}}
   {{- if .Fold}}
   <details class="kit-group" id="tl-g-{{.Key}}" data-group="{{.Key}}"{{if .Open}} open{{end}}>
@@ -59,11 +71,14 @@
   </details>
   {{- else}}
   <section class="kit-group" id="tl-g-{{.Key}}" data-group="{{.Key}}" aria-labelledby="tl-gh-{{.Key}}">
-    <header class="kit-head is-group"><h2 id="tl-gh-{{.Key}}">{{.Label}}</h2><p class="kit-gloss">{{.Gloss}}</p><span class="kit-count">{{.Total}}</span></header>
+    <header class="kit-head is-group"><h2 id="tl-gh-{{.Key}}">{{.Label}}</h2><p class="kit-gloss">{{.Gloss}}{{if .Stale}} &middot; <span data-stale-count>{{.Stale}} untouched for a month or more</span>{{end}}</p><span class="kit-count">{{if .More}}{{len .Rows}} of {{end}}{{.Total}}</span></header>
     {{- range .Rows}}{{template "task-row" ($.Since.Task .)}}{{else}}
     <p class="kit-empty">Nothing ready to pick up{{if $v.Filtered}} here{{end}}.</p>{{end}}
     {{- if .More}}
-    <p class="kit-foot"><span>{{.More}} more ready &middot; <a href="{{.MoreHref}}" data-seam-query data-ready-more>show them</a></span></p>{{end}}
+    <p class="kit-foot tk-more"><span>{{.More}} {{.MoreWord}} &middot; <a href="{{.MoreHref}}" data-seam-query data-group-more{{if eq .Key "ready"}} data-ready-more{{end}}>show them</a></span></p>
+    {{- else if .LessHref}}
+    <p class="kit-foot tk-more"><span>All {{digits .Total}} shown &middot; <a href="{{.LessHref}}" data-seam-query data-group-less>show the first ones only</a></span></p>
+    {{- end}}
   </section>
   {{- end}}
   {{- end}}
@@ -71,14 +86,13 @@
     <span>{{if eq $v.Query.Sort "newest"}}Newest first{{else}}Oldest first, as agents claim{{end}}{{if and $v.Query.ClosedAll (gt $d.ClosedPages 1)}} &middot; closed, page {{$d.ClosedPage}} of {{$d.ClosedPages}}{{end}}</span>
     {{- if or $v.ClosedAllHref $v.ClosedNewer $v.ClosedOlder}}
     <span class="kit-end" data-seam-query data-closed-pager>
-      {{- with $v.ClosedAllHref}}<a class="kit-btn is-32" href="{{.}}">All {{$d.ClosedTotal}} closed tasks{{icon "chevron-right"}}</a>{{end}}
+      {{- with $v.ClosedAllHref}}<a class="kit-btn is-32" href="{{.}}">All {{digits $d.ClosedTotal}} closed tasks{{icon "chevron-right"}}</a>{{end}}
       {{- with $v.ClosedNewer}}<a class="kit-btn is-32" href="{{.}}" rel="prev">{{icon "chevron-left"}}Newer</a>{{end}}
       {{- with $v.ClosedOlder}}<a class="kit-btn is-32" href="{{.}}" rel="next">Older{{icon "chevron-right"}}</a>{{end}}
     </span>
     {{- end}}
   </footer>
 </section>
-<p class="ml-keys" aria-hidden="true"><span><kbd>j</kbd> <kbd>k</kbd> move</span><span><kbd>Enter</kbd> reads the task</span><span><kbd>a</kbd> decides</span><span><kbd>c</kbd> copies its whole id</span><span><kbd>/</kbd> filters</span><span><kbd>p</kbd> picks a project</span></p>
 {{- else}}{{template "tasks-none" $d}}{{end}}{{else}}{{template "tasks-none" $d}}{{end}}
 </div><!-- .lib-page -->
 {{end}}
@@ -94,72 +108,113 @@
   <p class="lib-none-acts"><a href="{{$v.ClearHref}}" data-seam-query>{{icon "x"}}Clear</a>{{with $v.SearchHref}}<a href="{{.}}">{{icon "search"}}Search everything for &ldquo;{{$v.Query.Q}}&rdquo;</a>{{end}}</p>
 </div></div>
 {{- else if $v.StepsOnly}}
-<div class="empty dotgrid"><span class="empty-ico">{{icon "list-checks"}}</span><div>Every task is a plan step: this lens shows the tasks outside a plan. <a href="/console/plans" data-steps-in-plans>Read them in Plans</a></div></div>
+<div class="empty dotgrid"><span class="empty-ico">{{icon "list-checks"}}</span><div>Every task is a plan step: this list shows the tasks outside a plan. <a href="/console/tasks?steps=1" data-seam-query data-steps-in-tasks>Show the plan steps too</a>, or <a href="/console/plans" data-steps-in-plans>read them in Plans</a>.</div></div>
 {{- else}}
 {{template "empty" (emptyFor "tasks")}}
 {{- end}}
 {{- end}}
 
-{{/* task-row is one row of the list (a taskListRow): the state mark, the
-     title with the line that says what holds the task, the id chip every
-     list draws (work-id), the project, the plan chip of a plan step, the one
-     action the row needs, and under them its own open gate as a question,
-     with the owner's answer (work-gate; a gate that asks nothing keeps the
-     one-click Mark as handled as the row's action). The row is no link itself, so its
-     action's form stands beside the title's link: a click on the row's blank
-     space reads the task in place (.row-link, layout.html), j, k and Enter
-     move through the titles (library.js, a[data-list-row]), and c copies the
-     focused row's id (data-work-row, shell.js). */}}
+{{/* task-row is one row of the list (a taskListRow), its cells in the same
+     places on every row: the state mark; the title; the line that says what
+     holds the task; what closing it unblocks, on a task that unblocks
+     anything (the stylesheet gives every cell its column, so a row needs no
+     empty one); where it belongs (its project,
+     then its plan when it is a step, as plain words; a task a restricted
+     account wrote carries that account's mark at the end, never in their
+     way); how long it has stood in its state; the id chip every list draws
+     (work-id); and the one action it needs, always in the last column, with
+     Drop beside Mark done on a task nothing holds.
+
+     A row of Needs you has one shape, two lines: its title, and under it
+     what it waits for, with the question its agent asks beside that, under
+     What holds it, when the gate asks one (work-gate, the row's last
+     element: the stylesheet places its parts). Its action stands in the
+     last column like any other: Mark as handled on a gate that asks nothing,
+     Answer on one that asks a question, which opens the field under the row.
+
+     The row is no link itself, so its action's form stands beside the
+     title's link: a click on the row's blank space reads the task in place
+     (.row-link, layout.html), j, k and Enter move through the titles
+     (a[data-list-row]), c copies the focused row's id (data-work-row), a
+     takes the row's decision and x drops it (rows.js). */}}
 {{define "task-row"}}{{$w := .Work}}
-    <div class="kit-row is-list row-link" id="tl-{{.ID}}" data-href="{{.Href}}" data-mark="{{.Mark}}"{{with .Need}} data-need="{{.}}"{{end}} data-row data-work-row>
+    <div class="kit-row is-list row-link" id="tl-{{.ID}}" data-href="{{.Href}}" data-mark="{{.Mark}}"{{with .Need}} data-need="{{.}}"{{end}}{{if .Untouched}} data-stale{{end}} data-row data-work-row>
+      {{- /* No space between the cells: a list's rows are most of its page. */ -}}
       <span class="kit-mark" aria-hidden="true"></span>
+      {{- /**/ -}}
       <span class="kit-main">
+        {{- /**/ -}}
         <a class="kit-title" id="tl-a-{{.ID}}" href="{{.Href}}" data-peek data-list-row>{{if .Favorite}}<span class="ml-star" title="Starred">{{icon "star"}}</span>{{end}}{{shownTitle .Title}}</a>
-        <span class="kit-sub"{{with .Tone}} data-tone="{{.}}"{{end}} data-word="{{.Word.Key}}">{{template "task-row-line" .}}</span>
+        {{- with .SinceNew}}<span class="kit-chip is-brand is-fill" data-since-new title="{{.}}">new</span>{{end}}
+        {{- with .Suggest}}<a class="kit-chip is-plain" href="/console/tasks/{{$.ID}}#sg-{{.ID}}" data-suggest-mark="{{.ID}}" title="Suggested: {{.Title}}. Open the task to decide it.">suggestion</a>{{end}}
+      {{- /**/ -}}
       </span>
-      {{- with .SinceNew}}<span class="kit-chip is-brand is-fill" data-since-new title="{{.}}">new</span>{{end}}
-      {{- with .Suggest}}<a class="kit-chip is-plain" href="/console/tasks/{{$.ID}}#sg-{{.ID}}" data-suggest-mark="{{.ID}}" title="Suggested: {{.Title}}. Open the task to decide it.">suggestion</a>{{end}}
-      {{template "work-id" $w}}
-      <span class="ml-proj">{{if .Project}}{{.Project}}{{else}}global{{end}}</span>
-      {{- with .Plan}}
-      <a class="kit-tag" href="{{$.PlanHref}}" data-plan="{{.}}" title="A step of this plan: open the plan on Plans">plan:{{.}}</a>
-      {{- end}}
-      {{- with .Account}}
-      <span class="kind faint" data-account="{{.}}" title="Written by a restricted local account (peer_auth.restricted)">written by account {{.}}</span>
-      {{- end}}
+      {{- /**/ -}}
+      <span class="kit-sub tk-line"{{with .Tone}} data-tone="{{.}}"{{end}} data-word="{{.Word.Key}}">{{template "task-row-line" .}}</span>
+      {{- /**/ -}}
+      {{- if .Unblocks}}<span class="tk-next" data-unblocks title="unblocks {{.UnblocksTitle}}">unblocks {{.Unblocks}}</span>{{end -}}
+      <span class="tk-where"><span class="tk-proj">{{if .Project}}{{.Project}}{{else}}global{{end}}</span>
+        {{- with .Plan}}<a class="tk-plan" href="{{$.PlanHref}}" data-plan="{{.}}" title="A step of plan:{{.}}: open the plan on Plans">{{.}}</a>{{end}}
+        {{- template "acct-mark" .Account}}</span>
+      {{- /**/ -}}
+      <span class="tk-age">{{template "task-row-age" .}}</span>
+      {{- template "work-id" $w -}}
       <span class="kit-end">{{if and $w.Ask $w.Ask.Aside}}{{template "work-gate-form" $w}}{{else}}{{template "task-row-act" .}}{{end}}</span>
-      {{- template "work-gate" $w}}
+      {{- template "work-gate" $w -}}
     </div>
 {{- end}}
 
 {{/* task-row-line says what holds the row's task, in the task words: the
      owner's gate and what it holds, a lapsed claim and whose it was, a start
-     no claim holds, a live claim's holder and its lease, how long a task has
-     been ready or untouched, its first blocker, who it waits on, when it
-     closed. */}}
+     no claim holds, a live claim's holder and its lease, its first blocker,
+     who it waits on. A ready task and a closed one say nothing here: their
+     time stands in the age column. */}}
 {{define "task-row-line"}}
-{{- if eq .Need "gate"}}{{if .Kind}}gate &middot; {{end}}{{with .Gate}}waits on you: {{.What}}{{end}}{{if .ClaimLive}}{{with .Holder}} &middot; claimed by {{.Name}}{{end}}{{else if .LeaseLapsed}}{{with .Holder}} &middot; claim lapsed, was {{.Name}}{{end}}{{end}}{{if .Holds}} &middot; holds {{.Holds}} task{{if ne .Holds 1}}s{{end}}{{end}}
-{{- else if eq .Need "lapsed"}}{{with .LeaseExpiry}}{{timeAs . (print "claim lapsed " (agoPhrase .))}}{{else}}claim lapsed{{end}}{{with .Holder}} &middot; was {{.Name}}{{end}}
-{{- else if eq .Need "claimless"}}in progress, but nobody has claimed it{{with .Since}} &middot; {{timeAs . (print "started " (agoPhrase .))}}{{end}}
-{{- else if eq .Mark "proposed"}}<a href="/console/tasks/{{.ID}}#proposals" data-approve-link>waits for your approval</a>{{with .InState}} &middot; {{.}}{{end}}
-{{- else if eq .Mark "live"}}{{with .Holder}}{{.Name}}{{end}}{{with .LeaseLeft}} &middot; {{timeAs $.LeaseExpiry (print "lease " .)}}{{end}}{{with .Since}} &middot; {{timeAs . (print "started " (agoPhrase .))}}{{end}}
-{{- else if eq .Mark "ready"}}{{if .Untouched}}{{timeAs .Updated (print "untouched " (ago .Updated))}}{{else}}{{.InState}}{{end}}
+{{- if eq .Need "gate"}}{{if .Kind}}gate &middot; {{end}}{{with .Gate}}waits on you: {{.What}}{{end}}{{if .ClaimLive}}{{with .Holder}} &middot; claimed by {{agentHandle .Name}}{{end}}{{else if .LeaseLapsed}}{{with .Holder}} &middot; claim lapsed, was {{agentHandle .Name}}{{end}}{{end}}{{if .Holds}} &middot; holds {{.Holds}} task{{if ne .Holds 1}}s{{end}}{{end}}
+{{- else if eq .Need "lapsed"}}claim lapsed{{with .Holder}} &middot; was {{agentHandle .Name}}{{end}}
+{{- else if eq .Need "claimless"}}in progress, but nobody has claimed it
+{{- else if eq .Mark "proposed"}}<a href="/console/tasks/{{.ID}}#proposals" data-approve-link>waits for your approval</a>
+{{- else if eq .Mark "live"}}{{with .Holder}}{{agentHandle .Name}}{{end}}{{with .LeaseLeft}} &middot; {{timeAs $.LeaseExpiry (print "lease " .)}}{{end}}
 {{- else if eq .Mark "blocked"}}{{with .FirstBlocker}}blocked by <a href="/console/tasks/{{.ID}}" data-first-blocker="{{.ID}}">{{shownTitle .Title}}</a>{{if $.MoreBlockers}} (+{{$.MoreBlockers}}){{end}}{{end}}{{range .LockedIn}}{{if $.FirstBlocker}} &middot; {{end}}<span data-locked-blocker="{{.}}" title="Unlock {{.}} in the console to see the task">{{icon "lock"}} a task in locked project {{.}} blocks this one</span>{{end}}
 {{- else if eq .Mark "waiting"}}{{if .Kind}}gate &middot; {{end}}{{if and .Gate .Gate.Open}}<span data-gate-who="{{.Gate.Who}}">waits on {{.Gate.Who}}: {{.Gate.What}}</span>{{else}}{{with .WaitsOn}}waits on {{joinAnd .}}{{end}}{{with .FirstBlocker}} &middot; after <a href="/console/tasks/{{.ID}}" data-first-blocker="{{.ID}}">{{shownTitle .Title}}</a>{{end}}{{end}}{{if .Holds}} &middot; holds {{.Holds}} task{{if ne .Holds 1}}s{{end}}{{end}}{{range .LockedIn}} &middot; <span data-locked-blocker="{{.}}" title="Unlock {{.}} in the console to see the task">{{icon "lock"}} a task in locked project {{.}} blocks this one</span>{{end}}
-{{- else}}{{with .Closed}}{{timeAs . (print $.Word.Text " " (agoPhrase .))}}{{else}}{{.Word.Text}}{{end}}
+{{- end}}
+{{- end}}
+
+{{/* task-row-age is how long the row's task has stood in its state, in the
+     task words: when a claim lapsed, when a start nobody claimed began, how
+     long a task has been ready, blocked or waiting, or untouched, and when
+     it closed. */}}
+{{define "task-row-age"}}
+{{- if eq .Need "lapsed"}}{{with .LeaseExpiry}}{{timeAs . (print "lapsed " (agoPhrase .))}}{{end}}
+{{- else if and (eq .Mark "ready") .Untouched}}{{timeAs .Updated (print "untouched " (ago .Updated))}}
+{{- else if .Closed}}{{timeAs .Closed (print .Word.Text " " (agoPhrase .Closed))}}
+{{- else}}{{.InState}}
 {{- end}}
 {{- end}}
 
 {{/* task-row-act is the row's one action (taskListRow.Act), posted to the
      route the task's own page posts it to, back to the row (Next). Mark as
      handled is not drawn here: with a question it stands under the row,
-     beside the owner's answer (work-gate); on a gate that asks nothing it is
-     the one-click action in this place (work-gate-form, the row's Aside). */}}
+     behind Answer (work-gate); on a gate that asks nothing it is the
+     action in this place, asked once (work-gate-form, the row's Aside). A
+     task nothing holds offers Drop beside Mark done (Drop): the two a sweep
+     of stale work needs, a on one and x on the other. Drop asks first; Mark
+     done is taken back from the notice. */}}
 {{define "task-row-act"}}
-{{- if eq .Act "release"}}{{template "task-act-release" .}}
-{{- else if eq .Act "done"}}{{template "task-act-done" .}}
+{{- if eq .Act "release"}}{{template "task-row-release" .}}
+{{- else if eq .Act "done"}}{{template "task-act-done" .}}{{if .Drop}}{{template "task-act-drop" .}}{{end}}
 {{- end}}
 {{- end}}
+
+{{/* task-row-release is Release claim on a row whose claim lapsed. The row
+     showed a claim that had run out, and the form says so (LooseField, the
+     field Home's loose ends post): a claim an agent has taken again since
+     stays with that agent, and the owner is told. The task's own page,
+     where the holder is named, keeps the owner's override. */}}
+{{define "task-row-release"}}<form method="post" action="/console/tasks/{{.ID}}/release">
+    {{- template "task-next" .}}<input type="hidden" name="{{.LooseField}}" value="1">
+    <button class="ract danger" data-row-key="r" aria-keyshortcuts="r" type="submit" data-task-act="release" data-confirm="Release the claim on this task? It reopens for any agent to claim." data-confirm-label="Release it" title="Takes the claim that lapsed off the task: one an agent has taken again since stays">{{icon "undo-2"}}Release claim</button>
+  </form>{{end}}
 
 {{define "task-reader"}}
 <article class="reader-sheet" data-work-row>
@@ -263,14 +318,18 @@
       {{- with .Plan}}
       <section class="item-card item-plan" data-item-card="plan" data-plan="{{.Slug}}">
         <h2 class="item-card-hd">The plan</h2>
-        <a class="item-card-title" href="{{.Href}}">{{shownTitle .Title}}</a>
-        <p class="item-card-sub" data-plan-summary>{{.Done}}/{{.Total}} done{{range .Counts}} &middot; <span data-count="{{.Key}}">{{.Text}}</span>{{end}}</p>
+        <a class="item-card-title" href="{{.Href}}">{{planTitle .Slug .Title}}</a>
+        <p class="item-card-sub" data-plan-summary>{{.Done}} of {{.Total}} closed{{range .Counts}} &middot; <span data-count="{{.Key}}">{{.Text}}</span>{{end}}</p>
         <div class="item-bar" aria-hidden="true"><span class="done" style="width:{{.DonePct}}%"></span><span class="doing" style="width:{{.DoingPct}}%"></span></div>
-        <ol class="item-steps">
+        {{- with .Near}}
+        {{if .Before}}<p class="item-steps-off">{{.Before}} before these</p>{{end}}
+        <ol class="item-steps"{{if .Before}} start="{{add .Before 1}}"{{end}}>
           {{- range .Steps}}
           <li{{if .Current}} aria-current="step"{{end}}>{{if .Current}}<span class="item-step-t">{{shownTitle .Title}}</span>{{else}}<a class="item-step-t" href="/console/tasks/{{.ID}}">{{shownTitle .Title}}</a>{{end}}{{taskChip .Word}}</li>
           {{- end}}
         </ol>
+        {{if .After}}<p class="item-steps-off">{{.After}} after them</p>{{end}}
+        {{- end}}
         <a class="item-all" href="{{.Href}}">Open the plan{{icon "arrow-right"}}</a>
       </section>
       {{- end}}
@@ -299,6 +358,8 @@
       {{- end}}
 {{end}}{{end}}
 
-{{/* A proposed task's page approves it with a passkey under peer_auth
-     (proposals-js, proposals_shared.html). */}}
-{{define "scripts"}}{{with .Data.Item}}{{with .Task}}{{if .Approval}}{{template "proposals-js"}}{{end}}{{end}}{{end}}{{end}}
+{{/* The list's rows open a question's answer with a (page-plan-steps.js, the
+     script every list of tasks and steps shares). A proposed task's page
+     approves it with a passkey under peer_auth (proposals-js,
+     proposals_shared.html). */}}
+{{define "scripts"}}{{if not .Data.Item}}<script src="{{static "page-library.js"}}"></script>{{end}}<script src="{{static "page-plan-steps.js"}}"></script>{{with .Data.Item}}{{with .Task}}{{if .Approval}}{{template "proposals-js"}}{{end}}{{end}}{{end}}{{end}}

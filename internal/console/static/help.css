@@ -47,7 +47,7 @@
   .help-parts { margin-top: 16px; }
   .help-parts ul { columns: 2 220px; column-gap: 24px; }
   .help-parts li { padding: 4px 0; break-inside: avoid; font-size: var(--text-sm); }
-  .help-page { max-width: 1120px; }
+  .help-page { max-width: var(--content-read); }
   .help-doc { max-width: 74ch; min-width: 0; }
   .help-page.has-contents { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 0 40px; align-items: start; }
   .help-page.has-contents > .mv2-bar { grid-column: 1 / -1; }

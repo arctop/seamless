@@ -820,7 +820,7 @@
           .then(function (landed) {
             if (landed === null) return;
             document.dispatchEvent(new CustomEvent('seam:submitted', {
-              detail: { form: null, ok: landed === true && !outcome.error, error: outcome.error || '' }
+              detail: { form: null, ok: landed === true && !outcome.error, error: outcome.error || '', undone: !away }
             }));
           });
       }
@@ -877,14 +877,21 @@
     var event = unsaid.shift();
     flash(event.text, 'ok', event.href && location.pathname !== event.href ? event : null, event);
   }
+  var undoing = null; // the Undo the toast shows
+  var earlier = null; // the one before it, offered once this one is undone
   function flash(message, tone, action, event) {
     var toast = document.getElementById('live-toast');
     // The Undo a decision's answer named goes with the notice that follows it.
     if (!event) {
       if (!action && tone !== 'error') action = offered;
-      offered = null;
+      if (!action && tone !== 'error' && earlier) action = { label: 'Undo the one before', run: earlier.run, before: earlier.before };
+      offered = earlier = null;
     }
     if (!toast) return;
+    // A decision made while the last one's Undo still shows keeps it: undoing
+    // this one offers that one next.
+    if (action && action.label === 'Undo' && undoing && !toast.hidden && toast.querySelector('.toast-action')) action.before = undoing;
+    undoing = action && /^Undo/.test(action.label || '') ? action : null;
     if (saying && !toast.hidden && Date.now() - saying.at < TOAST_MS) unsaid.unshift(saying.event);
     saying = event ? { event: event, at: Date.now() } : null;
     toast.textContent = message;
@@ -904,6 +911,7 @@
       button.textContent = action.label;
       button.addEventListener('click', function () {
         dropToast(toast);
+        earlier = action.before || null;
         action.run();
       });
       toast.appendChild(document.createTextNode(' '));
@@ -944,6 +952,13 @@
     else main.removeAttribute('aria-busy');
   }
 
+  // goingTo lights the sidebar's link to the screen being opened at once.
+  function goingTo(target) {
+    document.querySelectorAll('.sidebar .nav a[href]').forEach(function (a) {
+      a.classList.toggle('going', !!target && a.pathname === target.pathname);
+    });
+  }
+
   function canonicalURL(doc, fallback) {
     var auto = doc.querySelector('.main .lib-layout[data-auto-url]');
     var raw = auto && auto.getAttribute('data-auto-url');
@@ -953,6 +968,13 @@
 
   function load(rawURL, options) {
     options = options || {};
+    // Asked for while the page is still being read, it waits for the end of
+    // it: only then is it known which scripts are the page's own (sounded).
+    if (document.readyState === 'loading') {
+      return new Promise(function (done) {
+        document.addEventListener('DOMContentLoaded', function () { done(load(rawURL, options)); });
+      });
+    }
     var target;
     try { target = new URL(rawURL, location.href); }
     catch (e) { flash('Could not open that view.', 'error'); return Promise.resolve(false); }
@@ -1583,6 +1605,7 @@
     inflight = { controller: controller, mutation: false };
     var seq = ++requestSeq;
     setBusy(true);
+    goingTo(target);
     return (takeWarm(address(target.href)) || fetchPatch(address(target.href), controller.signal)).then(function (got) {
       if (seq !== requestSeq) return false;
       var finalURL = new URL(got.url || target.href, location.href);
@@ -1635,6 +1658,7 @@
       if (seq !== requestSeq) return;
       inflight = null;
       setBusy(false);
+      goingTo(null);
     });
   }
   // plainly is the navigation a link makes without this script: the whole

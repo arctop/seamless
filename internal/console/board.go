@@ -85,6 +85,9 @@ type bdOption struct {
 	Label    string `json:"label"`
 	Count    int    `json:"count"`
 	Selected bool   `json:"selected,omitempty"`
+	// Href is the page with this choice made and every other filter kept:
+	// a choice of the sender or the account menu is a link.
+	Href string `json:"-"`
 }
 
 // bdChannel is one channel as the page lists it.
@@ -145,6 +148,10 @@ type bdPageData struct {
 	Senders       []bdOption `json:"-"`
 	Accounts      []bdOption `json:"-"`
 	Types         []bdOption `json:"-"`
+	// AnySender and AnyAccount are the page with that one filter dropped;
+	// SenderLabel and AccountLabel name the choice in force on its menu.
+	AnySender, AnyAccount     string `json:"-"`
+	SenderLabel, AccountLabel string `json:"-"`
 	// Narrowed is a type, sender or account filter set; Clear drops those
 	// and keeps the conversation picked.
 	Narrowed bool   `json:"-"`
@@ -202,6 +209,18 @@ func (f bdFilter) query(before int64) string {
 		return boardPath
 	}
 	return boardPath + "?" + v.Encode()
+}
+
+// bdFilterWith is the page under f with one of its sender or account filters
+// set to value ("" drops it), from the newest message again.
+func bdFilterWith(f bdFilter, field, value string) string {
+	switch field {
+	case "sender":
+		f.Sender = value
+	case "account":
+		f.Account = value
+	}
+	return f.query(0)
 }
 
 // bdNames resolves sessions and channels through this request's handle, each
@@ -361,7 +380,10 @@ func (s *Service) bdData(ctx context.Context, f bdFilter) (bdPageData, error) {
 	for _, t := range senders {
 		d.Total += t.Posts
 		d.Senders = append(d.Senders, bdOption{Value: t.Session, Label: sessionLabel(names.session(t.Session)),
-			Count: t.Posts, Selected: t.Session == f.Sender})
+			Count: t.Posts, Selected: t.Session == f.Sender, Href: bdFilterWith(f, "sender", t.Session)})
+		if t.Session == f.Sender {
+			d.SenderLabel = agentHandle(d.Senders[len(d.Senders)-1].Label)
+		}
 		key := t.Account
 		if key == "" {
 			key = store.BoardOwnerAccountFilter
@@ -373,8 +395,13 @@ func (s *Service) bdData(ctx context.Context, f bdFilter) (bdPageData, error) {
 		if key == store.BoardOwnerAccountFilter {
 			label = "your own account"
 		}
-		d.Accounts = append(d.Accounts, bdOption{Value: key, Label: label, Count: accounts[key], Selected: key == f.Account})
+		d.Accounts = append(d.Accounts, bdOption{Value: key, Label: label, Count: accounts[key], Selected: key == f.Account,
+			Href: bdFilterWith(f, "account", key)})
+		if key == f.Account {
+			d.AccountLabel = label
+		}
 	}
+	d.AnySender, d.AnyAccount = bdFilterWith(f, "sender", ""), bdFilterWith(f, "account", "")
 	tallies, err := store.BoardChannelTallies(ctx, db)
 	if err != nil {
 		return bdPageData{}, err

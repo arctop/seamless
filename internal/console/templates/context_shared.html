@@ -6,30 +6,30 @@
 <section class="context-rule-grid" aria-label="Effective briefing flow rules">
   <article class="context-rule active">
     <span class="context-rule-icon global">{{icon "database"}}</span>
-    <div><span class="context-rule-label">Global memory</span><strong>{{.Rules.GlobalMemories}} active</strong><small>eligible in {{.Rules.GlobalTargets}} known project{{if ne .Rules.GlobalTargets 1}}s{{end}}</small></div>
+    <div><span class="context-rule-label">Global memories</span><strong>{{.Rules.GlobalMemories}}</strong><small>every project&rsquo;s agents can receive them</small></div>
     <span class="context-rule-state on">always on</span>
   </article>
   <article class="context-rule{{if .Rules.ParentEnabled}} active{{end}}">
     <span class="context-rule-icon parent">{{icon "git-branch"}}</span>
-    <div><span class="context-rule-label">Parent memory</span><strong>{{.Rules.ParentLinks}} configured</strong><small>registry-wide shared-parent links at SessionStart</small></div>
-    <span class="context-rule-state {{if .Rules.ParentEnabled}}on{{else}}off{{end}}">{{if .Rules.ParentEnabled}}enabled{{else}}disabled{{end}}</span>
+    <div><span class="context-rule-label">A parent&rsquo;s memories</span><strong>{{.Rules.ParentLinks}} project{{if ne .Rules.ParentLinks 1}}s{{end}}</strong><small>with a parent, whose memories they receive too</small></div>
+    <span class="context-rule-state {{if .Rules.ParentEnabled}}on{{else}}off{{end}}">{{if .Rules.ParentEnabled}}on{{else}}off{{end}}</span>
   </article>
   <article class="context-rule{{if .Rules.SiblingFindings}} active{{end}}">
     <span class="context-rule-icon family">{{icon "share-2"}}</span>
-    <div><span class="context-rule-label">Sibling findings</span><strong>{{.Rules.SiblingFindings}} per briefing</strong><small>recent findings across configured families</small></div>
-    <span class="context-rule-state {{if .Rules.SiblingFindings}}on{{else}}off{{end}}">{{if .Rules.SiblingFindings}}enabled{{else}}disabled{{end}}</span>
+    <div><span class="context-rule-label">Sibling findings</span><strong>{{.Rules.SiblingFindings}} a briefing</strong><small>what a family&rsquo;s other projects found last</small></div>
+    <span class="context-rule-state {{if .Rules.SiblingFindings}}on{{else}}off{{end}}">{{if .Rules.SiblingFindings}}on{{else}}off{{end}}</span>
   </article>
   <article class="context-rule{{if .Rules.SiblingMemories}} active{{end}}">
     <span class="context-rule-icon sibling">{{icon "brain"}}</span>
-    <div><span class="context-rule-label">Sibling memories</span><strong>{{if .Rules.SiblingMemories}}opted in{{else}}not shared{{end}}</strong><small>non-constraint, non-stage memories only</small></div>
-    <span class="context-rule-state {{if .Rules.SiblingMemories}}on{{else}}off{{end}}">{{if .Rules.SiblingMemories}}enabled{{else}}disabled{{end}}</span>
+    <div><span class="context-rule-label">Sibling memories</span><strong>{{if .Rules.SiblingMemories}}shared{{else}}not shared{{end}}</strong><small>constraints and stages never cross</small></div>
+    <span class="context-rule-state {{if .Rules.SiblingMemories}}on{{else}}off{{end}}">{{if .Rules.SiblingMemories}}on{{else}}off{{end}}</span>
   </article>
 </section>
 
 <section class="context-section" aria-labelledby="context-scopes-title">
   <header class="context-section-head">
-    <div><span class="context-section-kicker">Briefing paths</span><h2 id="context-scopes-title">What {{.Project}} receives and shares</h2></div>
-    <span class="context-section-note">Active memories are eligibility pools; age and token-budget trims still apply.</span>
+    <div><h2 id="context-scopes-title">What {{.Project}} receives and shares</h2></div>
+    <span class="context-section-note">What a briefing can draw on. Its size limit still decides what fits.</span>
   </header>
   <div class="context-scope-grid">
     {{range .Projects}}
@@ -59,7 +59,7 @@
           {{end}}
         </section>
         <section class="context-flow-column">
-          <h3>{{icon "share-2"}} Publishes / shares</h3>
+          <h3>{{icon "share-2"}} Shares</h3>
           {{if .Outgoing}}
           {{range .Outgoing}}
           <div class="context-flow {{.Kind}}{{if not .Enabled}} disabled{{end}}">
@@ -68,7 +68,7 @@
             <span class="context-flow-state">{{if .Enabled}}on{{else}}off{{end}}</span>
           </div>
           {{end}}
-          {{else}}<div class="context-flow-empty">No outgoing context edges.</div>{{end}}
+          {{else}}<div class="context-flow-empty">Nothing leaves this project.</div>{{end}}
         </section>
       </div>
       {{if .Warnings}}<div class="context-warnings">{{range .Warnings}}<span>{{icon "triangle-alert"}}{{.}}</span>{{end}}</div>{{end}}
@@ -80,8 +80,8 @@
 {{if .Families}}
 <section class="context-section" aria-labelledby="context-families-title">
   <header class="context-section-head">
-    <div><span class="context-section-kicker">Peer crossover</span><h2 id="context-families-title">Briefing families</h2></div>
-    <span class="context-section-note">Families are bidirectional; parent inheritance remains a separate one-way edge.</span>
+    <div><h2 id="context-families-title">Its families</h2></div>
+    <span class="context-section-note">A family&rsquo;s projects share both ways. A parent only gives.</span>
   </header>
   <div class="context-family-grid">
     {{range .Families}}
@@ -104,8 +104,8 @@
 {{if .Lineages}}
 <section class="context-section" aria-labelledby="context-lineage-title">
   <header class="context-section-head">
-    <div><span class="context-section-kicker">Historical movement</span><h2 id="context-lineage-title">Split lineage</h2></div>
-    <span class="context-section-note">Built from the append-only memory-move log, not inferred from current ownership.</span>
+    <div><h2 id="context-lineage-title">Where its memories went</h2></div>
+    <span class="context-section-note">Every move that was recorded when the project was split.</span>
   </header>
   <div class="context-lineage-list">
     {{range .Lineages}}

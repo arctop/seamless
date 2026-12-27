@@ -95,6 +95,7 @@ func toInteractionRow(e core.Event, sessOf func(string) core.Session) interactio
 	switch e.Kind {
 	case core.EventToolCall:
 		row.Label = payloadStr(p, "tool")
+		row.Summary = toolSubject(p["args"])
 		row.Request = prettyArgs(p["args"])
 		if r := payloadStr(p, "result"); r != "" {
 			row.Response = r
@@ -109,9 +110,9 @@ func toInteractionRow(e core.Event, sessOf func(string) core.Session) interactio
 		row.Request = payloadStr(p, "prompt")
 		row.Response = payloadStr(p, "content")
 	case core.EventSessionStarted:
-		row.Label = "session"
+		row.Label, row.Summary = "session", row.SessionName
 	case core.EventSessionEnded:
-		row.Label = "session"
+		row.Label, row.Summary = "session", row.SessionName
 		row.Response = payloadStr(p, "findings")
 	case core.EventPlanCaptured, core.EventPlanApproved:
 		row.Label = payloadStr(p, "basename")
@@ -124,6 +125,22 @@ func toInteractionRow(e core.Event, sessOf func(string) core.Session) interactio
 		row.Response = payloadStr(p, "content")
 	}
 	return row
+}
+
+// toolSubjectRunes is how much of a call's subject its row shows.
+const toolSubjectRunes = 160
+
+// toolSubject is what a tool call was about, for the row that names the tool
+// already: the first of its arguments that says it (a memory's name, a task's
+// title, the words searched for), on one line. "" where none does.
+func toolSubject(v any) string {
+	args, _ := v.(map[string]any)
+	for _, k := range []string{"title", "name", "query", "slug", "plan", "url", "channel", "to", "id", "lab", "project"} {
+		if s := payloadStr(args, k); strings.TrimSpace(s) != "" {
+			return bdOneLine(s, toolSubjectRunes)
+		}
+	}
+	return ""
 }
 
 // prettyArgs renders a tool.call's args map as indented JSON, or "" when absent.

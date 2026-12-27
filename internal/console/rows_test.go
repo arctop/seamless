@@ -110,18 +110,19 @@ func rowsAsk(page, id string) string {
 	return page[at : at+end]
 }
 
-// rowsAnswerRe reads a row's Mark as handled form: its route, where it
+// rowsAnswerRe reads a row's gate form (Send answer under a question, Mark as
+// handled where the gate asks nothing): its route, where it
 // returns, the question it answers (store.GateMark), its field (a gate that asks nothing has none) and its button's
 // hint.
-var rowsAnswerRe = regexp.MustCompile(`(?s)<form class="gate-handle work-gate-form" method="post" action="([^"]+)" data-gate-answer>\s*<input type="hidden" name="next" value="([^"]+)">\s*<input type="hidden" name="mark" value="([0-9a-f]{12})">\s*(<input class="gate-handle-note" id="gate-answer-[0-9A-Z]{26}-[0-9a-f]{12}" type="text" name="note" maxlength="2000" autocomplete="off" data-live-skip placeholder="[^"]+" aria-label="[^"]+">)?\s*<button class="ract" data-row-key="a" aria-keyshortcuts="a" type="submit" data-task-act="handle" title="([^"]+)">.*?Mark as handled</button>\s*</form>`)
+var rowsAnswerRe = regexp.MustCompile(`(?s)<form class="gate-handle work-gate-form" method="post" action="([^"]+)" data-gate-answer>\s*<input type="hidden" name="next" value="([^"]+)">\s*<input type="hidden" name="mark" value="([0-9a-f]{12})">\s*(<input class="gate-handle-note" id="gate-answer-[0-9A-Z]{26}-[0-9a-f]{12}" type="text" name="note" maxlength="2000" autocomplete="off" data-live-skip placeholder="[^"]+" aria-label="[^"]+">)?\s*<button class="ract" data-row-key="a" aria-keyshortcuts="a" type="submit" data-task-act="handle" data-confirm="[^"]+" data-confirm-label="(?:Yes, handled|Send it empty)" data-confirm-unless="note" title="([^"]+)">.*?(?:Mark as handled|Send answer)</button>\s*</form>`)
 
-// rowsAnswer is the Mark as handled form in markup (a gate block, or a row
+// rowsAnswer is the gate form in markup (a gate block, or a row
 // of the Tasks list): its action, its next (unescaped), its field's markup,
 // "" for the one-click action, and the button's hint.
 func rowsAnswer(t *testing.T, markup string) (action, next, field, hint string) {
 	t.Helper()
 	m := rowsAnswerRe.FindStringSubmatch(markup)
-	require.NotNil(t, m, "no Mark as handled form in %q", markup)
+	require.NotNil(t, m, "no gate form in %q", markup)
 	return m[1], html.UnescapeString(m[2]), m[4], html.UnescapeString(m[5])
 }
 
@@ -129,7 +130,7 @@ func rowsAnswer(t *testing.T, markup string) (action, next, field, hint string) 
 func rowsMark(t *testing.T, markup string) string {
 	t.Helper()
 	m := rowsAnswerRe.FindStringSubmatch(markup)
-	require.NotNil(t, m, "no Mark as handled form in %q", markup)
+	require.NotNil(t, m, "no gate form in %q", markup)
 	return m[3]
 }
 
@@ -167,6 +168,15 @@ func rowsPlaces() map[string]string {
 	}
 }
 
+// rowsDrawn is the address that draws each place's rows. They are in the
+// place's own page everywhere but on the Plans board, whose cards fetch
+// their steps when they are opened: there it is the opened card.
+func rowsDrawn() map[string]string {
+	out := rowsPlaces()
+	out["plans"] = planHref(rowsProject, rowsPlan) + "&steps=1&next=" + url.QueryEscape(out["plans"])
+	return out
+}
+
 // The id is the same chip in every place a task is listed: the last 8
 // characters shown, the whole id copied, what holds the task named for the
 // copied mark, and the row marked as the one c acts on.
@@ -187,7 +197,7 @@ func TestRowsChip_EveryPlaceDrawsTheOneChip(t *testing.T) {
 	for id, claim := range offPlan {
 		want["tasks"][id], want["project"][id] = claim, claim
 	}
-	for place, path := range rowsPlaces() {
+	for place, path := range rowsDrawn() {
 		page := getHTMLBody(t, f.mux, path)
 		got := rowsChips(t, page)
 		require.Equal(t, want[place], got, "%s: every task row carries the chip, with what holds its task", place)
@@ -207,7 +217,7 @@ func TestRowsChip_EveryPlaceDrawsTheOneChip(t *testing.T) {
 	}
 	ids := map[string]string{"tasks": f.ready, "plans": f.gate, "now": f.held}
 	for place, pattern := range rowOf {
-		page := getHTMLBody(t, f.mux, rowsPlaces()[place])
+		page := getHTMLBody(t, f.mux, rowsDrawn()[place])
 		require.Contains(t, page, strings.ReplaceAll(strings.ReplaceAll(pattern, "%[1]s", ids[place]), "%s", ids[place]), place)
 	}
 	tasks := getHTMLBody(t, f.mux, rowsPlaces()["tasks"])
@@ -298,7 +308,7 @@ func TestRowsAskOf_OffersWhatTheRouteTakes(t *testing.T) {
 func TestRowsGate_TheQuestionAndTheAnswerWhereAGateIsListed(t *testing.T) {
 	f := rowsSeed(t)
 	pages := map[string]string{}
-	for place, path := range rowsPlaces() {
+	for place, path := range rowsDrawn() {
 		pages[place] = getHTMLBody(t, f.mux, path)
 	}
 	type gate struct {
@@ -363,7 +373,7 @@ func TestRowsGate_TheQuestionAndTheAnswerWhereAGateIsListed(t *testing.T) {
 	// The row's own words say who and what where the block does not lead.
 	require.Contains(t, tlRow(t, pages["tasks"], f.gate), "waits on you: approve the maintenance window")
 	require.Contains(t, tlRow(t, pages["tasks"], f.other), `waits on reviewer:dana: review the diff`)
-	require.Contains(t, pages["project"], `title="waits on owner: choose the deploy color"`)
+	require.Contains(t, pages["project"], `title="waits on you: choose the deploy color"`)
 	// A step that only waits behind a gate shows no question of its own.
 	for place, page := range pages {
 		require.Empty(t, rowsAsk(page, f.behind), place)
@@ -396,7 +406,7 @@ func TestRowsGate_AnAnswerFromEachPlaceIsTheGatesNote(t *testing.T) {
 		{"now", f.held, "Green"},
 		{"now", f.loose, "Keep them until March"},
 	} {
-		path := rowsPlaces()[tc.place]
+		path := rowsDrawn()[tc.place]
 		ask := rowsAsk(getHTMLBody(t, f.mux, path), tc.id)
 		require.NotEmpty(t, ask, "%s %s", tc.place, tc.id)
 		action, next, field, _ := rowsAnswer(t, ask)
@@ -427,7 +437,7 @@ func TestRowsGate_AnAnswerFromEachPlaceIsTheGatesNote(t *testing.T) {
 		require.Equal(t, "console", last.Payload["by"], tc.place)
 		require.Empty(t, last.Session, "%s: a console action names no session", tc.place)
 
-		back, err := url.Parse(path)
+		back, err := url.Parse(rowsPlaces()[tc.place])
 		require.NoError(t, err)
 		require.Equal(t, back.Path, landing.Path, "%s: the page the owner answered from", tc.place)
 		require.Empty(t, landing.Fragment, "%s: no row to jump to: the page stays where it was read", tc.place)
@@ -505,7 +515,7 @@ func TestRowsTasks_AHeldStepsGateIsAnsweredInNeedsYou(t *testing.T) {
 // field's id names its task, so a typed answer never carries to another.
 func TestRowsLive_RowsAreKeyedAndTypedTextIsKept(t *testing.T) {
 	f := rowsSeed(t)
-	for place, path := range rowsPlaces() {
+	for place, path := range rowsDrawn() {
 		page := getHTMLBody(t, f.mux, path)
 		for _, m := range regexp.MustCompile(`<(div|li|tr)\b[^>]*\bdata-work-row>`).FindAllString(page, -1) {
 			require.Regexp(t, ` id="[a-z-]*[0-9A-Z]{26}"`, m, "%s: a work row is keyed by its task", place)
@@ -523,8 +533,10 @@ func TestRowsLive_RowsAreKeyedAndTypedTextIsKept(t *testing.T) {
 			require.False(t, seen[m[1]], "%s: one answer field per task on a page", place)
 			seen[m[1]] = true
 		}
-		require.Equal(t, strings.Count(page, `class="copy-btn id-chip"`), strings.Count(page, `<span class="id-trail" data-live-skip hidden></span>`)-strings.Count(page, `item-copy-id`),
-			"%s: every chip has its mark's place beside it, which the morph leaves alone", place)
+		chips := regexp.MustCompile(`class="copy-btn id-chip" data-copy="[0-9A-Z]{26}" data-work-id `).FindAllString(page, -1)
+		require.NotEmpty(t, chips, place)
+		require.Len(t, chips, strings.Count(page, `<span class="id-trail" data-live-skip hidden></span>`)-strings.Count(page, `item-copy-id`),
+			"%s: every task's chip has its mark's place beside it, which the morph leaves alone", place)
 	}
 }
 
@@ -610,7 +622,7 @@ func TestRowsScript_OneKeyOneHandlerNoServerWrite(t *testing.T) {
 	require.NoError(t, err)
 	src := cspInlined(t, string(layout))
 	require.Contains(t, src, "if (rows && rows.holds(btn)) return;")
-	require.Contains(t, src, "var done = function () { flash(btn); if (rows) rows.copied(btn); };")
+	require.Contains(t, src, "copy(btn.getAttribute('data-copy'), function () { flash(btn); if (rows) rows.copied(btn); });")
 	require.Contains(t, shell, "label: 'Copy the id of the row in focus, or of the task shown',", "the ? sheet's row")
 	require.Contains(t, src, "btn.setAttribute('aria-label', btn.seamCopyLabel || 'Copy');", "a chip gets its own label back after the flash")
 }

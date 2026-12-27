@@ -75,6 +75,8 @@ func TestKeys_OneListenerReadsThePageKeys(t *testing.T) {
 		"orrery.js": {"canvas.addEventListener('keydown', function (e) {"},
 		// A family form's filter field: Enter must not submit it half chosen.
 		"page-families.js": {"form.addEventListener('keydown', function (e) {\n      if (e.key === 'Enter' && e.target.matches('[data-family-filter]')) e.preventDefault();"},
+		// A plan's track: the arrows walk its cells, Enter opens the step.
+		"page-track.js": {"life.on(document, 'keydown', function (e) {\n    var track = e.target && e.target.matches && e.target.matches(TRACK) ? e.target : null;\n    if (!track || e.metaKey || e.ctrlKey || e.altKey) return;"},
 		// A project's tab bar: the tablist's arrows.
 		"page-projectdetail.js": {"life.on(document, 'keydown', function (e) {\n    var tab = e.target.closest ? e.target.closest('#tabs [role=\"tab\"]') : null;\n    if (!tab || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;"},
 		// Help's tablist: its arrows.
@@ -97,7 +99,7 @@ func TestKeys_OneListenerReadsThePageKeys(t *testing.T) {
 			require.Equal(t, 1, strings.Count(src, head), "%s keeps exactly this listener: %q", name, head)
 		}
 	}
-	require.Equal(t, 13, total, "one registry listener and twelve widget listeners (there were 24, 13 of them page-level)")
+	require.Equal(t, 14, total, "one registry listener and thirteen widget listeners (there were 24, 13 of them page-level)")
 	for name, src := range sources {
 		require.NotContains(t, src, "addEventListener('keyup'", name)
 		require.NotContains(t, src, "addEventListener('keypress'", name)
@@ -145,7 +147,7 @@ func TestKeys_OneGuard(t *testing.T) {
 		}
 	}
 	slices.Sort(typed)
-	require.Equal(t, []string{"inbox.js", "library.js", "search.js"}, typed, "Esc out of Home's answer, Esc out of the page's filter, and Cmd-K")
+	require.Equal(t, []string{"inbox.js", "library.js", "rows.js", "search.js"}, typed, "Esc out of Home's answer, of the page's filter and of a row's or the panel's answer, and Cmd-K")
 }
 
 // keysCall finds the keys a script registers: register({ key: ... }) and the
@@ -187,8 +189,8 @@ func keysRegistered(t *testing.T) []string {
 // writes no row, fill walks the whole list, every key has a label, and the
 // reference page names every key the scripts register.
 func TestKeys_TheSheetIsTheRegistry(t *testing.T) {
-	want := []string{".", "/", "?", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowUp", "End", "Enter", "Escape", "Home",
-		"Mod+k", "Shift+Enter", "[", `\`, "]", "a", "c", "g", "j", "k", "n", "o", "p", "r", "s", "t", "x", "z"}
+	want := []string{".", "/", "2", "3", "4", "5", "?", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowUp", "End", "Enter", "Escape", "Home",
+		"Mod+k", "Shift+Enter", "C", "[", `\`, "]", "a", "c", "g", "h", "j", "k", "l", "n", "o", "p", "r", "s", "t", "x", "z"}
 	slices.Sort(want)
 	require.Equal(t, want, keysRegistered(t), "the keys the scripts register; a new one is added here and to the reference page")
 
@@ -271,7 +273,8 @@ func TestKeys_ADecisionKeyPressesTheRowsOwnButton(t *testing.T) {
 	lvInOrder(t, button, "var row = here();", "if (!row) return null;",
 		`row.querySelectorAll('button[data-row-key="' + key + '"]')`,
 		"if (!b.disabled && b.form && rowAt(b) === row && shown(b)) return b;")
-	press := lvBody(t, rows, "function press(key) {")
+	require.Contains(t, rows, "function press(key) { return pressed(button(key)); }", "a row's key and the shown task's press a button one way")
+	press := lvBody(t, rows, "function pressed(b) {")
 	lvInOrder(t, press, "if (!b) return false;",
 		"if (Date.now() < restUntil || (main && main.getAttribute('aria-busy') === 'true')) return;",
 		"if (b.form.requestSubmit) b.form.requestSubmit(b);")
@@ -348,7 +351,7 @@ func TestKeys_RowsAreMarkedOnTheDailyScreens(t *testing.T) {
 				require.Contains(t, m[2], ` data-href="/console/tasks/`+id[1]+`"`, "%s: a step's row names the task Enter reads", place)
 			case strings.Contains(m[2], `class="kit-row is-list row-link"`): // a task row: on its title link
 				require.Contains(t, main, `id="tl-a-`+strings.TrimPrefix(id[1], "tl-")+`"`, place)
-			case strings.Contains(m[2], `class="kit-row is-list agent-row row-link"`): // an agent's row: the same
+			case strings.Contains(m[2], `class="kit-row is-list agent-row row-link`): // an agent's row: the same
 				require.Contains(t, main, `<a class="kit-title" href="/console/sessions/`+strings.TrimPrefix(id[1], "ag-")+`" data-peek data-list-row`, place)
 			default:
 				require.Contains(t, m[2], ` tabindex="-1"`, "%s: the row takes the focus itself: %s", place, m[0])
@@ -409,7 +412,7 @@ func TestKeys_ScriptsAreServedAndLoadFirst(t *testing.T) {
 		if name == "keys.js" || !strings.Contains(src, "SeamKeys") {
 			continue
 		}
-		require.Contains(t, []string{"rows.js", "search.js", "library.js", "scope.js", "navigation.js", "shell.js", "panel.js", "diary.js", "sky.js", "orrery.js", "page-layout.js", "page-library.js", "help.js", "inbox.js"}, name,
+		require.Contains(t, []string{"rows.js", "search.js", "library.js", "scope.js", "navigation.js", "shell.js", "panel.js", "diary.js", "sky.js", "orrery.js", "page-layout.js", "page-library.js", "page-plan-steps.js", "help.js", "inbox.js"}, name,
 			"a script that registers keys loads after keys.js: a page's own script does, shell.js loads Help's, and the layout's are listed above")
 	}
 	// The layout's own script (page-layout.js, read here in its place) comes last.

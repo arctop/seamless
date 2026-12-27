@@ -79,7 +79,8 @@ func TestHomeFrame_IsTheSamePageAtEveryLevel(t *testing.T) {
 			require.Contains(t, health, "last briefing delivered")
 			require.Contains(t, health, "version 0.5.2&#43;abc1234", "html/template escapes the build suffix plus")
 
-			lvInOrder(t, body, `<h1 id="home-title">`, `data-home-id="gates:`+gate, `data-home-brief=`, `id="home-health"`)
+			lvInOrder(t, body, `<h1 id="home-title">`, `id="home-card" data-row data-blocking tabindex="-1" data-home-id="gates:`+gate,
+				`data-home-moved=`, `id="home-crew"`, `id="home-health"`)
 			for _, gone := range homeAnalytics {
 				require.NotContains(t, body, gone, "drawn on a screen of its own")
 			}
@@ -117,8 +118,10 @@ func TestHomeFrame_IsThePagesAlone(t *testing.T) {
 	c := ndNew(t, "standard", ndAllOn)
 	s := ndFixture(t, c)
 	require.NotContains(t, rawJSONString(t, c.mux, homePath+"?format=json"), "Health")
-	item := getHTMLBody(t, c.mux, homeItemHref("gates:"+s.gateID))
-	require.Contains(t, item, `id="home-health"`)
+	require.Contains(t, getHTMLBody(t, c.mux, homePath), `id="home-health"`)
+	for _, queue := range []string{homeItemsPath, homeItemHref("gates:" + s.gateID)} {
+		require.NotContains(t, getHTMLBody(t, c.mux, queue), `id="home-health"`, "%s: the frame is Home's, and the queue is the list alone", queue)
+	}
 	fragment := getHTMLBody(t, c.mux, homeItemHref("gates:"+s.gateID)+"?reader=1")
 	require.NotContains(t, fragment, "home-health", "the reader's fragment is the pane alone")
 }

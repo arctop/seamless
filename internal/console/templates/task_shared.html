@@ -12,13 +12,23 @@
      chip beside it. */}}
 {{define "work-id"}}<span class="work-id"><button type="button" class="copy-btn id-chip" data-copy="{{.ID}}" data-work-id data-claim="{{.Claim}}" data-work-title="{{shownTitle .Title}}" title="Copies the whole id" aria-label="Copy the whole id of {{shownTitle .Title}}"><span class="mono">{{shortID .ID}}</span></button><span class="id-trail" data-live-skip hidden></span></span>{{end}}
 
+{{/* acct-mark is the mark of a restricted local account on a row with no
+     room for its words (a row of the Tasks list, a line of a plan's card):
+     a small icon that says them on hover, around the one chip every row
+     draws (data-account), which the stylesheet keeps out of sight and a
+     screen reader still reads. Nothing for a task the owner's account wrote. */}}
+{{define "acct-mark"}}{{with .}}<span class="tk-acct" title="Written by account {{.}}, a restricted local account">{{icon "users"}}<span class="kind faint" data-account="{{.}}" title="Written by a restricted local account (peer_auth.restricted)">written by account {{.}}</span></span>{{end}}{{end}}
+
 {{/* work-gate is a task's own open gate under its row (a workRow's Ask): the
      question its agent asks, in the agent's words, as a quotation; when the
      task is ready; and -- while the row takes it -- the owner's answer beside
      Mark as handled (work-gate-form). Who and what lead the block where the
      row's own words do not say them (Lead). A row that draws the one-click
      action itself (Aside: the Tasks list's action column) draws no form
-     here. */}}
+     here. A row of a list (Fold: a plan's step, a task of the Tasks list)
+     keeps the answer's field behind Answer, which opens it: a list shows no
+     field the owner did not reach for. The fold is keyed by the task and by
+     what its gate asks, as the field is. */}}
 {{define "work-gate"}}{{with .Ask}}{{if .Shown}}
 <div class="work-gate" id="ask-{{$.ID}}" data-gate-ask="{{$.ID}}"{{if .Owner}} data-gate-owner{{end}}>
   {{- if .Lead}}
@@ -31,7 +41,14 @@
   <p class="work-gate-ready" data-gate-ready>Ready when: {{.}}</p>
   {{- end}}
   {{- if and .Answer (not .Aside)}}
+  {{- if and .Fold .Decision}}
+  <details class="work-answer" id="ans-{{$.ID}}-{{.Mark}}" data-answer>
+    <summary>{{icon "reply"}}Answer</summary>
+    {{template "work-gate-form" $}}
+  </details>
+  {{- else}}
   {{template "work-gate-form" $}}
+  {{- end}}
   {{- end}}
 </div>
 {{- end}}{{end}}{{end}}
@@ -53,8 +70,14 @@
     {{- if .Decision}}
     <input class="gate-handle-note" id="gate-answer-{{$.ID}}-{{.Mark}}" type="text" name="note" maxlength="2000" autocomplete="off" data-live-skip{{template "gate-note-words" .Decision}}>
     {{- end}}
-    <button class="ract" data-row-key="a" aria-keyshortcuts="a" type="submit" data-task-act="handle" title="{{template "gate-handle-title" .}}">{{icon "check"}}Mark as handled</button>
+    {{template "gate-handle-btn" .}}
   </form>{{end}}{{end}}
+
+{{/* gate-handle-btn sends the owner's answer to a gate's question, or says that
+     what the gate asked for is done: Send answer, Mark as handled, the same
+     two words Home's card uses (inbox.go). With no words typed it asks
+     first: the agent reads an empty note, and nothing takes that back. */}}
+{{define "gate-handle-btn"}}<button class="ract" data-row-key="a" aria-keyshortcuts="a" type="submit" data-task-act="handle" data-confirm="{{if .Decision}}Send no answer? The agent reads an empty note, and the console cannot take this back.{{else}}The agent gets no note, and the console cannot take this back.{{end}}" data-confirm-label="{{if .Decision}}Send it empty{{else}}Yes, handled{{end}}" data-confirm-unless="note" title="{{template "gate-handle-title" .}}">{{icon "check"}}{{if .Decision}}Send answer{{else}}Mark as handled{{end}}</button>{{end}}
 
 {{/* gate-note-words are the words on the field that takes the gate's note,
      called with the gate's decision: an answer to the question the agent
@@ -72,9 +95,9 @@
      owner's answer to its question, or a note when it asks none. */}}
 {{define "task-gate"}}{{with .Gate}}
   <section class="reader-links" data-gate="{{if .Open}}open{{else}}cleared{{end}}">
-    <h3>{{if .Open}}Waits on {{.Who}}{{else}}Gate cleared{{end}}</h3>
+    <h3>{{if .Open}}Waits on {{whoWaits .Who}}{{else}}Gate cleared{{end}}</h3>
     <dl class="peek-kv">
-      <dt>Who</dt><dd>{{.Who}}</dd>
+      {{if not .Open}}<dt>Who</dt><dd>{{.Who}}</dd>{{end}}
       <dt>What</dt><dd>{{.What}}</dd>
       {{with .Decision}}<dt>Decision</dt><dd>{{.}}</dd>{{end}}
       {{with .ReadyWhen}}<dt>Ready when</dt><dd>{{.}}</dd>{{end}}
@@ -89,7 +112,7 @@
       {{- template "task-next" $}}
       <input type="hidden" name="mark" value="{{.Mark}}">
       <input class="gate-handle-note" id="gate-note-{{$.ID}}-{{.Mark}}" type="text" name="note" maxlength="2000" autocomplete="off" data-live-skip{{template "gate-note-words" .Decision}}>
-      <button class="ract" data-row-key="a" aria-keyshortcuts="a" type="submit" data-task-act="handle" title="{{if .Decision}}The gate is cleared with your answer as its note, and what waits on it goes ahead once nothing else blocks it{{else if eq $.Kind "gate"}}The gate is done: the tasks waiting on it go ahead{{else}}The gate is cleared: the step goes ahead once nothing else blocks it{{end}}">{{icon "check"}}Mark as handled</button>
+      {{template "gate-handle-btn" .}}
     </form>
     {{- end}}
   </section>
@@ -131,6 +154,13 @@
 {{define "task-act-done"}}<form method="post" action="/console/tasks/{{.ID}}/status">
     {{- template "task-next" .}}<input type="hidden" name="to" value="done">
     <button class="ract" data-row-key="a" aria-keyshortcuts="a" type="submit" data-task-act="done" title="Close the task as done: the tasks waiting on it go ahead">{{icon "check"}}Mark done</button>
+  </form>{{end}}
+
+{{/* task-act-drop is Drop on a row of the Tasks list: the task closes
+     without being done. It asks first, as the task's own page does. */}}
+{{define "task-act-drop"}}<form method="post" action="/console/tasks/{{.ID}}/status">
+    {{- template "task-next" .}}<input type="hidden" name="to" value="dropped">
+    <button class="ract danger tk-drop" data-row-key="x" aria-keyshortcuts="x" type="submit" data-task-act="drop" data-confirm="Drop this task? It closes without being done, and the tasks waiting on it go ahead." data-confirm-label="Drop it" title="Drop: close the task without doing it">{{icon "archive"}}<span class="sr-only">Drop</span></button>
   </form>{{end}}
 
 {{define "task-act-release"}}<form method="post" action="/console/tasks/{{.ID}}/release">
@@ -175,14 +205,14 @@
 {{define "task-ref-gate"}}{{if and .Kind .Gate}}{{if .Gate.Open}} <span class="muted" data-gate-who="{{.Gate.Who}}">gate &middot; waits on {{.Gate.Who}}: {{.Gate.What}}</span>{{end}}{{end}}{{end}}
 
 {{/* task-wait offers, while the task offers it (Actions.WaitOn: open or in
-     progress, no live claim, its own gate not open), Waits on someone: who
+     progress, no live claim, its own gate not open), Set a gate: who
      must act and what must happen, with the optional decision and ready-when
      lines, posted to the gate set. It is folded until opened; each field keeps
      what the owner typed through a live refresh (data-live-skip), keyed by
      the task so it never carries to another. */}}
 {{define "task-wait"}}{{if .Actions.WaitOn}}
   <details class="reader-links task-wait" data-task-wait>
-    <summary>{{icon "clock"}}Waits on someone</summary>
+    <summary>{{icon "clock"}}Set a gate</summary>
     <p class="muted">Say who must act and what must happen: the task leaves the ready queue for the people's, until its gate is marked as handled.</p>
     <form class="task-wait-form" method="post" action="/console/tasks/{{.ID}}/gate">
       {{- template "task-next" .}}
@@ -209,60 +239,4 @@
     </ol>{{if $.HistoryMore}}
     <p class="muted">Older history is not shown.</p>{{end}}
   </section>
-{{end}}{{end}}
-
-{{/* work-frame is what the Work board draws above its rows on Plans, Tasks
-     and a project's Plans & tasks tab (a workFrame, plans_work.go): the
-     lenses, each a link that keeps the scope, then the rows that wait on the
-     owner in the scope, from the model Home draws. A row leads to its item
-     on Home; a gate's answer, a lapsed claim's release and a plan's approval
-     are forms on the row, to the route Home posts to, in Home's words, back
-     to this page at the row. */}}
-{{define "work-frame"}}{{with .}}
-<nav class="work-lens" aria-label="{{if .Tab}}This project on the Work board{{else}}Lens{{end}}">
-  {{- if .Tab}}<span class="muted">On the board</span>{{end}}
-  <div class="seg">
-    {{- range .Lenses}}<a{{if .On}} class="on" aria-current="page"{{end}} href="{{.Href}}" data-lens="{{.Key}}" title="{{.Title}}">{{.Label}}</a>{{end -}}
-  </div>
-</nav>
-{{- if .Waits}}
-<section class="kit-sec is-list work-waits" id="work-waits" aria-label="Waits on you" data-rows>
-  <div class="kit-group" data-group="waits">
-    <header class="kit-head is-group"><h2>Waits on you</h2><p class="kit-gloss">{{if .Scoped}}In {{.Project}}, from{{else}}From{{end}} Home's queue: answer here, or open the item to read what it rests on.</p><span class="kit-count">{{len .Waits}}</span></header>
-    {{- range .Waits}}{{$w := .}}
-    <div class="kit-row is-list" id="{{.Dom}}" data-row tabindex="-1" data-work-wait="{{.Kind}}"{{if .Blocking}} data-blocking{{end}} data-mark="{{.Mark}}">
-      <span class="kit-mark" aria-hidden="true"></span>
-      <span class="kit-main">
-        <a class="kit-title" href="{{.Href}}">{{.Title}}</a>
-        <span class="kit-sub">{{.Label}}{{with .Sub}} &middot; {{.}}{{end}}{{if not .Since.IsZero}} &middot; {{timeAs .Since (print "waits since " (agoPhrase .Since))}}{{end}}</span>
-      </span>
-      <span class="kit-end">
-        {{- range .Decisions}}{{if not .Answer}}
-        <form method="post" action="{{.Post}}">
-          {{- range .Fields}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
-          <button class="ract" type="submit" data-row-key="{{.Key}}" aria-keyshortcuts="{{.Key}}"{{with .Title}} title="{{.}}"{{end}}{{if .Confirm}} data-confirm="{{.Confirm}}" data-confirm-label="{{.ConfirmLabel}}"{{end}}>{{icon .Icon}}{{.Label}}</button>
-        </form>
-        {{- end}}{{end}}
-        {{- if not .Decisions}}<a class="link-act" href="{{.Href}}" data-work-open>Read and decide{{icon "arrow-right"}}</a>{{end}}
-      </span>
-      {{- range .Decisions}}{{$d := .}}{{with .Answer}}
-      <div class="work-wait-ask" id="{{$w.Dom}}-ask">
-        {{- with $w.What}}
-        <span class="work-gate-lead" data-gate-what>{{icon "flag"}}waits on you: {{.}}</span>
-        {{- end}}
-        {{- with $w.Question}}
-        <q class="work-gate-q" data-gate-decision>{{.}}</q>
-        {{- end}}
-        <form class="gate-handle work-gate-form" method="post" action="{{$d.Post}}" data-gate-answer>
-          {{- range $d.Fields}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
-          <input class="gate-handle-note work-wait-note" id="ww-note-{{$w.Dom}}-{{.Mark}}" type="text" name="{{.Name}}" maxlength="{{.Max}}" autocomplete="off" data-live-skip placeholder="{{.Placeholder}}" aria-label="{{.Label}}">
-          <button class="ract" type="submit" data-row-key="{{$d.Key}}" aria-keyshortcuts="{{$d.Key}}" title="{{$d.Title}}"{{with $d.EmptyConfirm}} data-confirm="{{.}}" data-empty-confirm="{{.}}" data-confirm-label="{{$d.ConfirmLabel}}"{{end}}>{{icon $d.Icon}}{{$d.Label}}</button>
-        </form>
-      </div>
-      {{- end}}{{end}}
-    </div>
-    {{- end}}
-  </div>
-</section>
-{{- end}}
 {{end}}{{end}}

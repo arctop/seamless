@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -107,8 +108,8 @@ func TestBkDefaultListIsOffPlan_StepsAreReadInPlans(t *testing.T) {
 	require.NotContains(t, page, "plan step behind the gate")
 	require.Equal(t, []string{gate}, tlGroupIDs(page, "needs"), "the plan's gate on the owner needs the owner")
 	require.Contains(t, tlRow(t, page, gate), `data-plan="ship-plan"`)
-	require.NotContains(t, page, "data-task-steps", "the list has no switch for plan steps: they are read in the Plans lens")
-	require.Contains(t, page, `<a href="/console/plans" data-lens="plans"`, "which is one press away")
+	require.Contains(t, page, `<a class="" href="/console/tasks?steps=1" title="Every plan&#39;s steps beside them, each with its plan" data-task-lens>With plan steps</a>`,
+		"the plan steps are one press away, beside the loose tasks")
 
 	data = bkPage(t, mux, "/console/tasks?format=json&steps=1")
 	require.Equal(t, []string{"loose task", "plan step one"}, bkTitles(data.Ready))
@@ -116,10 +117,10 @@ func TestBkDefaultListIsOffPlan_StepsAreReadInPlans(t *testing.T) {
 	require.Equal(t, taskCounts{Open: 4, Ready: 2, Waiting: 2}, data.Counts, "the counts follow the toggle")
 	page = getHTMLBody(t, mux, "/console/tasks?steps=1")
 	row := tlRowNamed(t, page, "plan step one")
-	require.Contains(t, row, `<a class="kit-tag" href="/console/plans?project=example-ops#plan-example-ops:ship-plan" data-plan="ship-plan" title="A step of this plan: open the plan on Plans">plan:ship-plan</a>`,
-		"a step says which plan it is in and leads there")
-	require.NotContains(t, page, "data-task-steps")
-	require.Contains(t, page, `>1 needs you</a>`, "the gate")
+	require.Contains(t, row, `<span class="tk-where"><span class="tk-proj">example-ops</span><a class="tk-plan" href="/console/plans?project=example-ops#plan-example-ops:ship-plan" data-plan="ship-plan" title="A step of plan:ship-plan: open the plan on Plans">ship-plan</a></span>`,
+		"a step says where it is in plain words, its project and then its plan, and leads to the plan")
+	require.Contains(t, page, `<a class="on" href="/console/tasks?steps=1" aria-current="true" title="Every plan&#39;s steps beside them, each with its plan" data-task-lens>With plan steps</a>`)
+	require.Contains(t, page, `>1 task needs you</a>`, "the gate")
 	require.Contains(t, page, `>1 blocked</a>`, "the step it holds")
 	require.Contains(t, page, `href="/console/tasks/`+data.Ready[1].ID+`?steps=1"`, "each row keeps the state")
 
@@ -154,6 +155,8 @@ func TestBkFiltersNarrow(t *testing.T) {
 		{"?plan=docs-plan", []string{"docs step"}, nil},
 		{"?plan=plan:docs-plan", []string{"docs step"}, nil},
 		{"?q=widget", []string{"Build the widget", "write the docs"}, nil},
+		{"?q=docs+step", []string{"docs step"}, nil},
+		{"?q=docs+step&steps=0", nil, nil},
 		{"?q=WIDGET&project=example-docs", nil, nil},
 		{"?q=" + widget, []string{"Build the widget"}, nil},
 		{"?q=" + widget[len(widget)-8:], []string{"Build the widget"}, nil},
@@ -178,6 +181,19 @@ func TestBkFiltersNarrow(t *testing.T) {
 	require.Contains(t, page, `class="lib-clear" href="/console/tasks"`)
 	require.Contains(t, page, `<input type="hidden" name="project" value="example-docs">`, "typing keeps the project")
 
+	// A search finds plan steps, and the switch says so; its other side keeps
+	// the search to the loose tasks. Without a search that side is the list
+	// itself, at its own address.
+	lens := func(path string) string {
+		return ppBlock(t, getHTMLBody(t, mux, path), `aria-label="Which tasks"`, "</div>")
+	}
+	found := lens("/console/tasks?q=docs")
+	require.Contains(t, found, `<a class="" href="/console/tasks?q=docs&amp;steps=0"`)
+	require.Contains(t, found, `<a class="on" href="/console/tasks?q=docs&amp;steps=1" aria-current="true"`)
+	loose := lens("/console/tasks?q=docs&steps=0")
+	require.Contains(t, loose, `<a class="on" href="/console/tasks?q=docs&amp;steps=0" aria-current="true"`)
+	require.Contains(t, lens("/console/tasks?steps=0"), `<a class="on" href="/console/tasks" aria-current="true"`)
+
 	short := getHTMLBody(t, mux, "/console/tasks?q="+widget[len(widget)-8:])
 	require.Contains(t, short, `id="tl-`+widget+`"`, "a pasted short id finds its task")
 	require.Contains(t, tlRow(t, short, widget), `href="/console/tasks/`+widget+`?q=`+widget[len(widget)-8:]+`"`)
@@ -194,7 +210,7 @@ func TestBkStrictParameters(t *testing.T) {
 	db, mux := newConsole(t)
 	id := bkTask(t, db, "example-ops", "p", "a step", nil)
 	for _, tc := range []struct{ path, says string }{
-		{"?steps=yes", `invalid steps "yes": valid values are 1 (or omit)`},
+		{"?steps=yes", `invalid steps "yes": valid values are 1 and 0 (or omit)`},
 		{"?closed=some", `invalid closed "some": valid values are all (or omit)`},
 		{"?sort=recent", `invalid sort "recent": valid values are oldest, newest`},
 		{"?page=2", `invalid page "2": page pages through the closed tasks, with closed=all`},
@@ -242,7 +258,8 @@ func TestBkClosedTasksPagePast25(t *testing.T) {
 	require.Equal(t, 30, data.ClosedRecent)
 	page := getHTMLBody(t, mux, "/console/tasks")
 	require.Contains(t, page, `<a class="kit-btn is-32" href="/console/tasks?closed=all#tl-g-closed">All 30 closed tasks`)
-	require.Contains(t, tlGroup(page, "closed"), `<span class="kit-count">25 of 30</span>`)
+	require.Contains(t, tlGroup(page, "closed"), fmt.Sprintf(`<span class="kit-count">%d of 30</span>`, closedFoldShown), "the fold draws the last few; the foot leads to all of them")
+	require.Len(t, tlGroupIDs(page, "closed"), closedFoldShown)
 	require.Contains(t, page, `<details class="kit-group" id="tl-g-closed" data-group="closed">`, "folded")
 
 	data = bkPage(t, mux, "/console/tasks?format=json&closed=all&page=2")
@@ -302,15 +319,16 @@ func TestBkRowsSayWhereEachTaskStands(t *testing.T) {
 	row := tlRow(t, page, held)
 	require.Contains(t, row, `cc/bk-holder &middot; <time `)
 	require.Contains(t, row, `>lease 2h left</time>`)
-	require.Contains(t, row, `>started 2h ago</time>`, "in progress since its first claim, the heartbeat continuing it")
+	require.Regexp(t, `<span class="tk-age"><time [^>]*>in progress 2h</time></span>`, row, "in progress since its first claim, the heartbeat continuing it")
 	require.Equal(t, []string{held}, tlGroupIDs(page, "inprogress"))
 
 	row = tlRow(t, page, lapsed)
 	require.Contains(t, row, `data-word="claim-lapsed"`)
 	require.Contains(t, row, `data-tone="danger"`)
-	require.Contains(t, row, `>claim lapsed 59m ago</time> &middot; was cc/bk-holder`)
+	require.Contains(t, row, `data-word="claim-lapsed">claim lapsed &middot; was cc/bk-holder</span>`)
+	require.Regexp(t, `<span class="tk-age"><time [^>]*>lapsed 59m ago</time></span>`, row)
 	require.Equal(t, []string{lapsed}, tlGroupIDs(page, "needs"), "no live claim holds it: not in progress")
-	require.Contains(t, page, `>1 needs you</a>`)
+	require.Contains(t, page, `>1 task needs you</a>`)
 	require.Contains(t, page, `<span class="live-dot"></span>1 in progress</a>`, "in progress counts the live claim alone")
 
 	row = tlRowNamed(t, page, "bk blocked twice")

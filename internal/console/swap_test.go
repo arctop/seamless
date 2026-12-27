@@ -193,7 +193,7 @@ func TestSwap_OptedInPagesLinkOnlyScriptsWithALife(t *testing.T) {
 	require.Equal(t, []string{"page-now.js"}, always)
 	require.Equal(t, []string{"page-now-arcade.js"}, sometimes)
 	always, _ = swapLinkedScripts(t, "projectdetail")
-	require.Equal(t, []string{"page-plan-steps.js", "page-library.js", "page-projectdetail.js"}, always)
+	require.Equal(t, []string{"page-plan-steps.js", "page-track.js", "page-library.js", "page-projectdetail.js"}, always)
 }
 
 // A script with a life holds nothing bare: every listener, timer, observer,
@@ -255,7 +255,7 @@ func TestSwap_ServedPagesSayWhatMayBeSwapped(t *testing.T) {
 	named := func(page string) string { return `<meta name="seamless-page" content="` + page + `">` }
 
 	// Every listed address that needs no item draws an opted-in page.
-	want := map[string]string{homePath: "inbox", "/console/now": "now", "/console/plans": "plans", "/console/tasks": "tasks",
+	want := map[string]string{homePath: "inbox", homeItemsPath: "inbox", "/console/now": "now", "/console/plans": "plans", "/console/tasks": "tasks",
 		"/console/projects": "projects", "/console/diary": "diary", "/console/sessions": "sessions",
 		homeItemsPath + "/*": "inbox", "/console/plans/*": "plans", "/console/tasks/*": "tasks",
 		"/console/projects/*": "projectdetail", "/console/sessions/*": "session",
@@ -341,7 +341,7 @@ func TestSwap_TheListsFollowTheFiles(t *testing.T) {
 	// An optional feature's screen is named only while the feature is on.
 	require.NotContains(t, pageData{}.SwapPaths(), "/console/diary")
 	require.Contains(t, pageData{Features: config.Features{Diary: true}}.SwapPaths(), " /console/diary ")
-	require.True(t, strings.HasPrefix(pageData{}.SwapPaths(), homePath+" "+homeItemsPath+"/* /console/now "))
+	require.True(t, strings.HasPrefix(pageData{}.SwapPaths(), homePath+" "+homeItemsPath+" "+homeItemsPath+"/* /console/now "))
 	require.Empty(t, pageData{Page: "settings"}.Swap())
 	require.Equal(t, "now", pageData{Page: "now"}.Swap())
 }

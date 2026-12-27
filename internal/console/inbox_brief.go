@@ -2,12 +2,16 @@ package console
 
 // Home with nothing selected: the owner's briefing (plan:console-next, I3).
 //
-// The pane tells, in at most six sentences and one line more, what moved
-// since the owner last pressed Caught up, what waits on them and for how
-// long, what stalled, and who works now. internal/diary composes every
-// sentence from the record (diary.Briefing); this file hands it the facts,
-// each from the model that already says it elsewhere, so the pane agrees with
-// the screens around it:
+// The pane shows what moved since the owner last pressed Caught up, what has
+// waited on them longest, what stalled, and who works now. It is drawn, not
+// told: the plans that moved are Home's own rows (a bar with the part the
+// span added, the count, the latest step: homeMovedRows), what waits longest
+// is three rows that open in the pane, a stalled plan is a row with where it
+// stands, and only what has no shape of its own is a line of words.
+// internal/diary composes those lines, and the sentences a JSON caller is
+// answered (diary.Briefing); this file hands it the facts, each from the
+// model that already says it elsewhere, so the pane agrees with the screens
+// around it:
 //
 //   - what moved, from the one since view (since.go): the same read as a
 //     plan's "since you caught up" line, over the same span;
@@ -25,7 +29,13 @@ package console
 // see is absent. A read that fails costs its part, never the page.
 
 import (
+	"cmp"
+	"context"
+	"database/sql"
 	"net/http"
+	"slices"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/arctop/seamless/internal/diary"
@@ -34,9 +44,17 @@ import (
 	"github.com/arctop/seamless/internal/store"
 )
 
-// homeReadyShown is how many of the tasks that can start now the briefing
-// lists; the rest are counted, and all of them are on Tasks.
-const homeReadyShown = 5
+const (
+	// homeReadyShown is how many of the tasks that can start now the briefing
+	// lists; the rest are counted, and all of them are on Tasks.
+	homeReadyShown = 5
+	// homeBriefMoved is how many plans that moved the briefing draws,
+	// homeBriefWaits how many of the things that waited longest, and
+	// homeBriefStalled how many plans that stalled.
+	homeBriefMoved   = 5
+	homeBriefWaits   = 3
+	homeBriefStalled = 3
+)
 
 // homeBrief is the pane.
 type homeBrief struct {
@@ -55,9 +73,22 @@ type homeBrief struct {
 	// Unread says what moved could not be read: the pane says so and tells
 	// the rest.
 	Unread bool
-	Says   []homeSays
-	// More counts the plans the sentences have no room for.
+	// Says is the briefing as sentences, and More the line that counts the
+	// plans they have no room for: what a JSON caller reads. The pane draws
+	// the parts below instead, from the same facts.
+	Says []homeSays
 	More *homeSays
+	// Moved is the plans that moved, as Home's rows; Waits what has waited on
+	// the owner longest, the longest first, with WaitsMore the rest of what
+	// waits; Stalled the plans that stopped moving in the span, with
+	// StalledMore the rest of them; Lines the sentences that have no row: what
+	// moved outside plans, or what else was recorded, and who works now.
+	Moved       homeMoved       `json:"-"`
+	Waits       []homeBriefWait `json:"-"`
+	WaitsMore   int             `json:"-"`
+	Stalled     []homeMovedPlan `json:"-"`
+	StalledMore int             `json:"-"`
+	Lines       []homeSays      `json:"-"`
 	// Ready is what an agent could claim this instant, in Now's order, and
 	// ReadyN how many there are in all. ReadyRead is false when neither read.
 	Ready     []nowReadyVM
@@ -76,12 +107,22 @@ type homeSays struct {
 	Pieces          []homePiece
 }
 
+// homeBriefWait is one thing that has waited on the owner, as the briefing
+// draws it: what it is, where, and since when. Its link opens it in the pane.
+type homeBriefWait struct {
+	Dom, Href    string
+	Icon, Label  string
+	Title, Where string
+	Since        time.Time
+}
+
 // homePiece is a run of a sentence: words, a link, or an age whose hover
-// tells the moment.
+// tells the moment. Strong marks a figure (Home's greeting).
 type homePiece struct {
 	Text, Href string
 	At         *time.Time
 	Mono       bool
+	Strong     bool `json:"-"`
 }
 
 // homeYesterday is yesterday as the Diary counts it.
@@ -103,6 +144,10 @@ func (s *Service) homeBriefing(r *http.Request, q homeRead, since *sinceView) *h
 	ctx := r.Context()
 	now := since.now
 	from, kind := since.span()
+	// Read side by side: none needs another, and all are waited for below.
+	workRead := soonErr(func() (nowData, error) { return s.nowWork(ctx, now, "") })
+	rollupsRead := soonErr(func() ([]store.ProjectPlan, error) { return store.AllPlanRollups(ctx, s.db(ctx)) })
+	yesterdayRead := soon(func() *homeYesterday { return s.homeYesterdayLine(r, now) })
 	b := &homeBrief{Span: kind, Home: homePath, Shown: since.Shown()}
 	if at := since.At(); !at.IsZero() {
 		b.At, b.Ago, b.Days = at, agoPhraseAt(at, now), diary.SpanDays(at, now, time.Local)
@@ -121,7 +166,8 @@ func (s *Service) homeBriefing(r *http.Request, q homeRead, since *sinceView) *h
 	}
 	news.Waits, news.Loose = homeWaits(q.items)
 
-	work, err := s.nowWork(ctx, now, "")
+	work, err := workRead()
+	rollups, rollupsErr := rollupsRead()
 	if err != nil {
 		s.logger.Warn("console: home: the work in motion", "error", err)
 	} else {
@@ -130,8 +176,8 @@ func (s *Service) homeBriefing(r *http.Request, q homeRead, since *sinceView) *h
 		b.ReadyMore = b.ReadyN - len(b.Ready)
 		crew, claimed := homeCrew(work)
 		news.Crew = &crew
-		if rollups, err := store.AllPlanRollups(ctx, s.db(ctx)); err != nil {
-			s.logger.Warn("console: home: how the plans stand", "error", err)
+		if rollupsErr != nil {
+			s.logger.Warn("console: home: how the plans stand", "error", rollupsErr)
 		} else {
 			news.Plans = homeStands(rollups, claimed, now)
 		}
@@ -146,7 +192,18 @@ func (s *Service) homeBriefing(r *http.Request, q homeRead, since *sinceView) *h
 		more := homeSentence(*brief.More, now, q.offer)
 		b.More = &more
 	}
-	b.Yesterday = s.homeYesterdayLine(r, now)
+	// What the pane draws. The lines are the sentences that are about no one
+	// plan and no one item, which diary.Briefing always has room for.
+	b.Moved = homeMovedRows(since, moved, ok, q.offer, homeBriefMoved)
+	b.Waits, b.WaitsMore = homeBriefWaitsOf(q.items)
+	b.Stalled, b.StalledMore = homeBriefStalledOf(news, q.offer)
+	for _, said := range b.Says {
+		switch said.About {
+		case diary.SaysOutside, diary.SaysOther, diary.SaysAgents:
+			b.Lines = append(b.Lines, said)
+		}
+	}
+	b.Yesterday = yesterdayRead()
 	if !since.recorded && b.Quiet && len(b.Ready) == 0 {
 		b.First = homeRest()
 	}
@@ -171,6 +228,64 @@ func homeWaits(items []needs.Item) (waits []diary.Waiting, loose []diary.LooseEn
 		waits = append(waits, diary.Waiting{ID: it.ID, What: what, Project: it.Project, Plan: plan, Since: it.Since})
 	}
 	return waits, loose
+}
+
+// homeBriefWaitsOf is what has waited on the owner longest, the longest
+// first: the Waiting lane's items (homeWaits' own rule), whether a badge
+// counts them or not. more is how many others wait.
+func homeBriefWaitsOf(items []needs.Item) (rows []homeBriefWait, more int) {
+	var waits []needs.Item
+	for _, it := range items {
+		if homeKinds[it.Kind].Lane != homeLaneLoose {
+			waits = append(waits, it)
+		}
+	}
+	slices.SortStableFunc(waits, func(a, b needs.Item) int { return cmp.Or(a.Since.Compare(b.Since), cmp.Compare(a.ID, b.ID)) })
+	for _, it := range waits[:few(homeBriefWaits, len(waits))] {
+		k := homeKinds[it.Kind]
+		rows = append(rows, homeBriefWait{Dom: "hb-w-" + strings.TrimPrefix(homeDom(it.ID), "hq-"), Href: homeItemHref(it.ID),
+			Icon: k.Icon, Label: k.Label, Title: homeTitle(it), Where: homeWhere(it), Since: it.Since})
+	}
+	return rows, len(waits) - len(rows)
+}
+
+// homeBriefStalledOf is the plans that began to count as stalled in the span
+// and did nothing else in it, the latest first: the plans diary.Briefing
+// tells as stalled (a plan that moved, or that waits on the owner, is said
+// where that is said). Each is a row of Home's own kind, with where the plan
+// stands and since when nothing has moved.
+func homeBriefStalledOf(news diary.News, offer linkOffer) (rows []homeMovedPlan, more int) {
+	busy := map[store.PlanRef]bool{}
+	for _, c := range news.Moved.Plans {
+		busy[store.PlanRef{Project: c.Project, Slug: c.Slug}] = true
+	}
+	for _, w := range news.Waits {
+		if w.Plan != "" {
+			busy[store.PlanRef{Project: w.Project, Slug: w.Plan}] = true
+		}
+	}
+	var stalled []diary.PlanStands
+	for _, st := range news.Plans {
+		if st.StalledAt.IsZero() || st.StalledAt.Before(news.Moved.From) || busy[st.Plan] {
+			continue
+		}
+		stalled = append(stalled, st)
+	}
+	slices.SortStableFunc(stalled, func(a, b diary.PlanStands) int {
+		return cmp.Or(b.StalledAt.Compare(a.StalledAt), cmp.Compare(a.Plan.Project, b.Plan.Project), cmp.Compare(a.Plan.Slug, b.Plan.Slug))
+	})
+	for _, st := range stalled[:few(homeBriefStalled, len(stalled))] {
+		row := homeMovedPlan{Dom: "hb-s-" + planAnchor(st.Plan.Project, st.Plan.Slug), Project: st.Plan.Project, Slug: st.Plan.Slug,
+			Closed: st.Steps.Closed, Total: st.Steps.Total, At: st.Last, Stalled: true}
+		if href := planHref(st.Plan.Project, st.Plan.Slug); offer.offers(href) {
+			row.Href = href
+		}
+		if st.Steps.Total > 0 {
+			row.Before = homePct(st.Steps.Closed, st.Steps.Total)
+		}
+		rows = append(rows, row)
+	}
+	return rows, len(stalled) - len(rows)
 }
 
 // homeCrew is who works now, and how many steps of each plan a live claim
@@ -274,14 +389,22 @@ func (s *Service) homeYesterdayLine(r *http.Request, now time.Time) *homeYesterd
 		return nil
 	}
 	day := dyMidnight(now).AddDate(0, 0, -1)
-	entry, err := diary.Day(ctx, s.db(ctx), day)
+	trials := features.Enabled(feats, features.Research)
+	line, err := remember(ctx, s, "yesterday "+day.Format(time.DateOnly)+" trials "+strconv.FormatBool(trials),
+		func(ctx context.Context, db *sql.DB) (homeYesterday, error) {
+			entry, err := diary.Day(ctx, db, day)
+			if err != nil {
+				return homeYesterday{}, err
+			}
+			if !trials {
+				withoutTrials(&entry)
+			}
+			return homeYesterday{Day: day.Format("Mon Jan 2"), Href: diaryHref(day, dyMonthStart(day)),
+				Quiet: entry.Character.Word == diary.WordQuiet, Figures: diaryTook(entry)}, nil
+		})
 	if err != nil {
 		s.logger.Warn("console: home: yesterday", "error", err)
 		return nil
 	}
-	if !features.Enabled(feats, features.Research) {
-		withoutTrials(&entry)
-	}
-	return &homeYesterday{Day: day.Format("Mon Jan 2"), Href: diaryHref(day, dyMonthStart(day)),
-		Quiet: entry.Character.Word == diary.WordQuiet, Figures: diaryTook(entry)}
+	return &line
 }

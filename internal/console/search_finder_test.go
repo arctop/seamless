@@ -93,6 +93,7 @@ func sfBoth(t *testing.T, mux *http.ServeMux, q string, check func(t *testing.T,
 
 // "deploy": at the base every memory whose name holds the word came first,
 // newest first, each badged "Identifier match", under "Best matches first".
+// The order is now said by the Sort menu alone.
 func TestFinderSearch_NameHitsWearNoBadgeAndRankByRelevance(t *testing.T) {
 	db, mux := newConsole(t)
 	now := time.Now().UTC()
@@ -117,7 +118,8 @@ func TestFinderSearch_NameHitsWearNoBadgeAndRankByRelevance(t *testing.T) {
 	page := getHTMLBody(t, mux, "/console/search?q=deploy")
 	require.NotContains(t, page, "search-identifier-match")
 	require.NotContains(t, page, "Identifier match")
-	require.Contains(t, page, "Best matches first")
+	require.Contains(t, page, `<summary class="menu-btn" aria-label="Sort: Relevance">`, "the order is said once, by the control that changes it")
+	require.NotContains(t, page, "Best matches first")
 
 	// A reference still is one: the whole name, badged and first.
 	data := sfSearch(t, mux, "release-checklist", "")
@@ -574,6 +576,7 @@ func TestFinderSearchJS_MirrorsFiltersLinesAndSuggestions(t *testing.T) {
 	for _, want := range []string{
 		"remote.filters", "'cmdk-note'", "data.suggestions", "'Did you mean'",
 		"r.kind === 'session' && r.snippetHtml && r.description", "if (!row.keep) close();",
+		"'Best match'", "window.SeamConsole.copy(id",
 	} {
 		require.Contains(t, string(js), want)
 	}

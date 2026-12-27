@@ -1,11 +1,12 @@
+{{define "styles"}}<link rel="stylesheet" href="{{static "screen-agents.css"}}">{{end}}
 {{define "content"}}
 {{with .Data}}
 {{$filter := .Filter}}{{$sort := .Sort}}{{$query := .Query}}{{$day := .Day}}{{$retained := .Retained}}{{$verdict := .Verdict}}{{$w := .WindowParam}}{{$project := .Project}}
 <div class="ops-page" data-ops="sessions">
-<header class="mv2-bar">
+<header class="mv2-bar is-two ss-bar">
   <h1>{{icon "terminal"}}Sessions</h1>{{about "sessions"}}
   <span class="mv2-count" aria-label="{{.Total}} sessions, {{.Active}} live">
-    <strong>{{.Total}}</strong>recorded<small>{{.Active}} {{term "live"}}{{if .Idle}} &middot; {{.Idle}} {{term "idle"}}{{end}} &middot; {{if .Day}}{{.DayLabel}}{{else}}{{.WindowLabel}}{{end}} view</small>
+    <strong>{{digits .Total}}</strong>recorded
   </span>{{with .Project}}
   <span class="lib-active-filter" data-project-filter="{{.}}">{{icon "folder-tree"}}<span>Project <strong class="mono">{{.}}</strong></span><a href="/console/sessions?status={{$filter}}{{with $w}}&amp;w={{.}}{{end}}&amp;sort={{$sort}}&amp;q={{$query}}&amp;day={{$day}}&amp;retained={{$retained}}{{with $verdict}}&amp;verdict={{.}}{{end}}" data-seam-query>Clear</a></span>{{end}}
   <form class="search lib-query" method="get" action="/console/sessions" data-seam-query>
@@ -72,6 +73,22 @@
   </div>
 </header>
 
+{{- /* Over the list: what this view holds, as one number and its states
+     in a bar, and beside it the capture calendar, whose days focus the list.
+     The number is the view's own, so the list has no count line of its own,
+     and the page says how many are live and how many idle here, once, each
+     word with its meaning a click away. */}}
+<div class="ss-top{{if not .Calendar}} is-bare{{end}}">
+<section class="ss-view" aria-label="This view">
+  <p class="ss-view-n"><strong>{{if and .Capped (not .AllHref)}}Newest {{len .Sessions}} of {{.Matched}}{{else}}{{digits .Matched}}{{end}}</strong> <span>{{.Counted}}</span></p>
+  {{if .Groups}}
+  <div class="ss-mix" aria-hidden="true">{{range .Groups}}{{if .Count}}<i data-state="{{.State}}" style="flex-grow:{{.Count}}"></i>{{end}}{{end}}</div>
+  <ul class="ss-states">{{range .Groups}}{{if .Count}}{{if or (eq .State "live") (eq .State "idle")}}<li data-state="{{.State}}"><b>{{digits .Count}}</b> {{term (print .State)}}</li>{{else}}<li data-state="{{.State}}" title="{{.Gloss}}"><b>{{digits .Count}}</b> {{.State}}</li>{{end}}{{end}}{{end}}</ul>
+  {{end}}
+  {{- with .DiaryHref}}
+  <p class="ss-view-sub"><a class="dy-open-chip" href="{{.}}" title="This day's page in the Diary">{{icon "book-open"}}Open in Diary</a></p>
+  {{- end}}
+</section>
 {{if .Calendar}}
 <section class="mom-cal" aria-label="Capture calendar">
   <header class="mom-cal-head">
@@ -86,13 +103,9 @@
   <div class="mom-cal-scroll" data-scroll-end>{{.Calendar}}</div>
 </section>
 {{end}}
+</div>
 
 <section class="ops-stage sessions-stage" aria-label="Session map">
-  <header class="ops-stage-head">
-    <div class="ops-stage-title">
-      <strong>{{if .Capped}}Newest {{len .Sessions}} of {{.Matched}} runs{{else}}{{len .Sessions}} run{{if ne (len .Sessions) 1}}s{{end}}{{end}} {{if .Day}}on {{.DayLabel}}{{else}}in this view{{end}}</strong>{{with .DiaryHref}}<a class="dy-open-chip" href="{{.}}" title="This day's page in the Diary">{{icon "book-open"}}Open in Diary</a>{{end}}
-    </div>
-  </header>
 <div class="kit-sec is-list" data-rows>
 {{/* One group a state, and one row an agent (agent_shared.html): a session
      still open but not live has the word idle, and is counted apart from the
@@ -101,6 +114,7 @@
 <section class="kit-group" data-group="{{.State}}">
   <header class="kit-head is-group"><h2>{{.Title}}</h2><p class="kit-gloss">{{.Gloss}}</p>{{template "kit-count" .Count}}</header>
   {{range .Rows}}{{template "agent-row" .}}{{end}}
+  {{with .More}}<p class="kit-foot" data-seam-query><a href="{{$.Data.AllHref}}">Show {{.}} more</a></p>{{end}}
 </section>
 {{end}}
 {{if not .Sessions}}
@@ -122,7 +136,7 @@
 {{end}}
 {{/* A capped list says so: the newest of how many, and that the search and
      the filters reach the rest (they are the query's, not the page's). */ -}}
-{{if .Capped}}
+{{if and .Capped (not .AllHref)}}
 <div class="widen" role="note" data-capped>
   {{icon "history"}}
   <span>The newest {{len .Sessions}} of {{.Matched}} sessions {{if .Day}}on {{.DayLabel}}{{else}}in this view{{end}} are listed. The search and the filters look through all {{.Matched}}.</span>

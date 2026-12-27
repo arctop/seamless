@@ -220,6 +220,10 @@ func TestColorRoles_EveryStatusWordHasOneRole(t *testing.T) {
 func TestColorRoles_EverySummaryPillHasARole(t *testing.T) {
 	table := crTable(t)
 	keys := []string{taskGroupNeeds, taskGroupInProgress, taskGroupReady, taskGroupBlocked, taskGroupWaiting, taskGroupClosed}
+	// The Plans page draws a pill for each of its groups, from the groups.
+	for _, g := range planGroupDefs {
+		keys = append(keys, g.Pill)
+	}
 	pills := regexp.MustCompile(`(?s)class="lib-summary-pills[^"]*".*?</(?:div|nav)>`)
 	found := 0
 	require.NoError(t, fs.WalkDir(templateFS, "templates", func(path string, d fs.DirEntry, err error) error {
@@ -242,7 +246,7 @@ func TestColorRoles_EverySummaryPillHasARole(t *testing.T) {
 		}
 		return nil
 	}))
-	require.Greater(t, found, 5, "the pills were found")
+	require.Greater(t, found, 2, "the pills were found: Tasks' and Plans' groups, each drawn in a loop, and Plans' shipped")
 	for _, key := range keys {
 		require.NotEmpty(t, crRoleOf(table, `[data-pill="`+key+`"]`), "the summary pill %q has no color role: add it to STATUS ROLES in static/console.css", key)
 	}
@@ -273,50 +277,63 @@ func TestColorRoles_TheTableIsTheOnlyPlace(t *testing.T) {
 // color of something the owner has nothing to do about, which is how it stopped
 // meaning anything (plan:console-next, G9).
 var crAmber = map[string]string{
-	".home-say[data-says=\"waits\"]":                "a sentence of the briefing about what waits on the owner",
-	".agent-ask.is-yours":                           "an agent's status that needs the owner, and whose gate is still open",
-	".home-ask":                                     "the question the open item asks the owner",
-	".home-new":                                     "what came to wait on the owner while Home's rail was held",
-	".work-gate[data":                               "an owner's gate, over the task",
-	".step:has(":                                    "a step whose word is amber: its ring follows",
-	".step.proposed":                                "a step held for the owner's approval",
-	".kit-chip.is-wait":                             "the kit's chip for a thing that waits on the owner",
-	".kit-notice.is-attention":                      "the kit's notice of what the owner must attend to",
-	".kit-row[data-mark=\"gate\"]":                  "a task row's owner's gate",
-	".kit-row[data-mark=\"proposed\"]":              "a task held for the owner's approval",
-	".kit-row.is-list .kit-sub[data-tone=\"warn\"]": "a task row's line about an owner's gate",
-	".ov-health-fact":                               "a health fact with something for the owner to do: an update, a backup",
-	".project-meta-warn":                            "what a project needs from the owner",
-	".project-group-signals":                        "the same, on a group",
-	".project-row.attention":                        "a project that needs the owner",
-	".lib-active-filter.project-attn":               "the filter that lists those projects",
-	".context-":                                     "a mapping the owner must repair",
-	".workspace-":                                   "a checkout or a parent only the owner can map",
-	".registry-status.referenced":                   "a project named somewhere but never registered: the owner's to do",
-	".is-dirty":                                     "settings changed and not saved",
-	".iso-confirm":                                  "a change of level the owner must confirm",
+	".home-wait":                                         "a line of the briefing's list of what has waited on the owner longest: its mark and its age",
+	".agent-ask.is-yours":                                "an agent's status that needs the owner, and whose gate is still open",
+	".home-ask":                                          "the question the open item asks the owner",
+	".home-new":                                          "what came to wait on the owner while Home's rail was held",
+	".home-whys li[data-tone=\"wait\"]":                  "the open card's reason: an agent waits on the owner's answer right now",
+	".home-peek-why[data-tone=\"wait\"]":                 "the same reason on a card under the open one",
+	".item-main > .reader-links[data-gate":               "the gate a task's own page asks the owner to answer",
+	".work-gate[data":                                    "an owner's gate, over the task",
+	".step .step-why .edge[data-gate-who":                "an owner's gate, on the line under its step",
+	".kit-chip.is-wait":                                  "the kit's chip for a thing that waits on the owner",
+	".kit-notice.is-attention":                           "the kit's notice of what the owner must attend to",
+	".kit-row[data-mark=\"gate\"]":                       "a task row's owner's gate",
+	".kit-row[data-mark=\"proposed\"]":                   "a task held for the owner's approval",
+	".kit-row.is-list .kit-sub[data-tone=\"warn\"]":      "a task row's line about an owner's gate",
+	".ov-health-fact":                                    "a health fact with something for the owner to do: an update, a backup",
+	".project-meta-warn":                                 "what a project needs from the owner",
+	".project-group-signals":                             "the same, on a group",
+	".project-row.attention":                             "a project that needs the owner",
+	".project-mix rect[data-mix=\"yours\"]":              "the part of a project's open tasks that waits on the owner",
+	".lib-active-filter.project-attn":                    "the filter that lists those projects",
+	".context-":                                          "a mapping the owner must repair",
+	".workspace-":                                        "a checkout or a parent only the owner can map",
+	".registry-status.referenced":                        "a project named somewhere but never registered: the owner's to do",
+	".is-dirty":                                          "settings changed and not saved",
+	".iso-confirm":                                       "a change of level the owner must confirm",
+	".tl-list .kit-row[data-mark=\"gate\"]":              "a gate that waits on the owner, on Tasks",
+	".tl-list .kit-row[data-mark=\"proposed\"]":          "a proposed task that waits for the owner's approval",
+	".wk-wait-row[data-mark=\"gate\"]":                   "one of the things a project waits on the owner for",
+	".trk-w":                                             "a step that waits on the owner, as a cell of its plan's track",
+	".mix-w":                                             "the steps that wait on the owner, as their share of the bar of every step",
+	".wk-dot[data-trk=\"w\"]":                            "the same state as a mark: a step, a legend, a line of a card",
+	".wk-wait":                                           "what a plan or a project waits on the owner for: the card's one line, its count, the list on a project's tab and the panel on a plan's page",
 	".retrieval-memory-copy > span a.retrieval-proposal": "a gardener proposal waiting for the owner",
-	".mishap-review": "a mishap analysis the owner has not read",
-	".ms-due.warn":   "an impact review the owner has not run",
-	".ms-new":        "a mishap the owner has not read",
-	".ms-row.is-new": "a mishap the owner has not read",
-	".held-lockdown": "writes stay held until the owner lifts the lockdown",
-	".update-alert":  "an update the owner decides",
-	".up-":           "an update the owner decides",
-	".bk-":           "a backup the owner must look at",
-	".eng-":          "a setting that waits for the owner's restart",
-	".sys-":          "a part of the server that needs the owner",
-	".orr-label":     "the same part in the System map",
-	".pv-page":       "the owner's gates in the privacy plan",
-	".pv-mk.gate":    "an owner's gate in the privacy plan",
-	".pv-step":       "a privacy step still to do",
-	".ax-":           "a warning on an access request the owner decides",
-	".ap-notice":     "an approver the owner must enroll",
-	".door-notice":   "what the owner must do before the lock opens",
-	".wr-":           "a warning on a warrant the owner is asked to sign",
-	".fam-preview":   "a family change the owner is asked to confirm",
-	".fam-lines":     "what that change would release",
-	".fam-proposals": "family changes proposed to the owner",
+	".mishap-review":                                     "a mishap analysis the owner has not read",
+	".ms-due.warn":                                       "an impact review the owner has not run",
+	".ms-new":                                            "a mishap the owner has not read",
+	".ms-row.is-new":                                     "a mishap the owner has not read",
+	".held-lockdown":                                     "writes stay held until the owner lifts the lockdown",
+	".rv-held":                                           "a write held until the owner releases or discards it, at the head of Review",
+	".rv-lockdown":                                       "the lockdown the owner lifts, as its line on Review",
+	".lk-requests":                                       "a lock a restricted account declared, which nobody holds until the owner approves it",
+	".update-alert":                                      "an update the owner decides",
+	".up-":                                               "an update the owner decides",
+	".bk-":                                               "a backup the owner must look at",
+	".eng-":                                              "a setting that waits for the owner's restart",
+	".sys-":                                              "a part of the server that needs the owner",
+	".orr-label":                                         "the same part in the System map",
+	".pv-page":                                           "the owner's gates in the privacy plan",
+	".pv-mk.gate":                                        "an owner's gate in the privacy plan",
+	".pv-step":                                           "a privacy step still to do",
+	".ax-":                                               "a warning on an access request the owner decides",
+	".ap-notice":                                         "an approver the owner must enroll",
+	".door-notice":                                       "what the owner must do before the lock opens",
+	".wr-":                                               "a warning on a warrant the owner is asked to sign",
+	".fam-preview":                                       "a family change the owner is asked to confirm",
+	".fam-lines":                                         "what that change would release",
+	".fam-proposals":                                     "family changes proposed to the owner",
 }
 
 // crCoral is the same for coral: a count the owner acts on.
@@ -383,8 +400,8 @@ func TestColorRoles_AGatesAmberReachesTheStepBehindIt(t *testing.T) {
 	word := func(id string) taskWord {
 		return wordFor(factsOf(all[id], func(id string) (core.Task, bool) { b, ok := all[id]; return b, ok }, 0, now))
 	}
-	require.Equal(t, []string{"waiting on owner", "warn"}, []string{word("g").Text, word("g").Tone})
-	require.Equal(t, []string{"waiting on owner", "warn"}, []string{word("n").Text, word("n").Tone})
+	require.Equal(t, []string{"waiting on you", "warn"}, []string{word("g").Text, word("g").Tone})
+	require.Equal(t, []string{"waiting on you", "warn"}, []string{word("n").Text, word("n").Tone})
 	require.Equal(t, []string{"blocked", ""}, []string{word("l").Text, word("l").Tone})
 
 	gate.Gate.Who = "reviewer:dana"

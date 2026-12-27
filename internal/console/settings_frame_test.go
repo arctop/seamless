@@ -399,7 +399,7 @@ func TestPartsInTrouble_AreWhatSystemMarks(t *testing.T) {
 			_, err := svc.cfg.Events.Record(context.Background(), core.Event{Kind: core.EventHookError, Payload: map[string]any{"error": "x"}})
 			require.NoError(t, err)
 			return mux, svc
-		}, []string{"hooks"}, []string{"1 hook error in the last day"}},
+		}, []string{"hooks"}, []string{"1 hook call failed in the last 24 hours"}},
 		{"screening holds a write", func(t *testing.T) (*http.ServeMux, *Service) {
 			mux, svc := sfService(t, Config{Features: config.Features{Screening: true}})
 			sfHold(t, svc)
@@ -421,6 +421,10 @@ func TestPartsInTrouble_AreWhatSystemMarks(t *testing.T) {
 			for _, p := range svc.systemData(ctx, now).Parts {
 				if p.State == partWarn {
 					marked = append(marked, p.ID)
+					require.NotEmpty(t, p.Why, "%s is never marked without its reason", p.ID)
+					require.NotNil(t, p.Fix, p.ID)
+					require.NotEmpty(t, p.Fix.Label, p.ID)
+					require.Regexp(t, `^(#part-|/console/)`, p.Fix.Href, "%s: and a link that mends or explains it", p.ID)
 				}
 			}
 			require.ElementsMatch(t, tc.want, marked, "the section draws the same parts as needing attention")
@@ -444,12 +448,12 @@ func TestPartFacts_NameTheLevelOfAHiddenSection(t *testing.T) {
 	_, err := svc.cfg.Events.Record(context.Background(), core.Event{Kind: core.EventHookError, Payload: map[string]any{"error": "x"}})
 	require.NoError(t, err)
 	home := getPeek(t, mux, "/console/").Body.String()
-	require.Contains(t, home, "1 hook error in the last day (Standard)")
+	require.Contains(t, home, "1 hook call failed in the last 24 hours (Standard)")
 	require.Contains(t, home, `href="/console/settings?s=system#part-hooks"`)
 	setLevel(t, svc.cfg.DB, "standard")
 	home = getPeek(t, mux, "/console/").Body.String()
-	require.Contains(t, home, "1 hook error in the last day")
-	require.NotContains(t, home, "in the last day (Standard)")
+	require.Contains(t, home, "1 hook call failed in the last 24 hours")
+	require.NotContains(t, home, "in the last 24 hours (Standard)")
 	require.Contains(t, getPeek(t, mux, "/console/settings?s=system").Body.String(), `id="part-hooks"`, "the link lands on the part's row")
-	require.Contains(t, ssRow(t, getPeek(t, mux, "/console/settings").Body.String(), "system"), "Needs attention")
+	require.Contains(t, ssRow(t, getPeek(t, mux, "/console/settings").Body.String(), "system"), "Needs you")
 }

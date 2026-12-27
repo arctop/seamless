@@ -435,7 +435,7 @@ func TestReview_HeadReaderAndBadge(t *testing.T) {
 
 	head := page[strings.Index(page, `<header class="mv2-bar rv-bar">`):]
 	head = head[:strings.Index(head, "</header>")]
-	require.Contains(t, head, `<strong>1</strong>waiting`)
+	require.Contains(t, head, `<strong>1</strong>waits on you`)
 	require.Contains(t, head, `id="gardener-contract"`)
 	require.NotContains(t, head, "data-seam-query", "no filter rows in the head")
 	require.NotContains(t, page, `class="gardener-tools"`)

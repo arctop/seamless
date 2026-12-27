@@ -22,7 +22,7 @@
       </div>
       {{if .Description}}<div class="desc">{{.Description}}</div>{{end}}
       {{- with .Summary}}
-      <div class="project-row-work" id="project-summary" data-project-summary>{{range .Needs}}<span class="project-state {{.Tone}}" data-need="{{.Key}}" title="{{.Hint}}">{{.Text}}</span>{{end}}{{if .Work}}{{range $i, $b := .Work}}{{if $i}}<span class="project-row-dot" aria-hidden="true">&middot;</span>{{end}}<span data-word="{{$b.Key}}" title="{{$b.Hint}}">{{$b.Text}}</span>{{end}}{{else}}<span class="project-row-idle">No open work</span>{{end}}</div>
+      <div class="project-row-work" id="project-summary" data-project-summary>{{if not (and (eq $.Data.ActiveTab "tasks") $.Data.Waits.Shown)}}{{range .Needs}}<span class="project-state {{.Tone}}" data-need="{{.Key}}" title="{{.Hint}}">{{.Text}}</span>{{end}}{{end}}{{if .Work}}{{range $i, $b := .Work}}{{if $i}}<span class="project-row-dot" aria-hidden="true">&middot;</span>{{end}}<span data-word="{{$b.Key}}" title="{{$b.Hint}}">{{$b.Text}}</span>{{end}}{{else}}<span class="project-row-idle">No open work</span>{{end}}</div>
       {{- end}}
     </div>
   </div>
@@ -51,27 +51,36 @@
      which a morph would otherwise keep whole). */}}
 {{if eq .ActiveTab "overview"}}
 <div class="tabpanel on" data-panel="overview" id="tabpanel-overview" role="tabpanel" aria-labelledby="tab-overview">
-  <div class="metricbar">
-    <div class="m"><div class="k">Active memories</div><div class="v">{{.Metrics.Memories}}</div></div>
-    <div class="m"><div class="k">Sessions</div><div class="v">{{.Metrics.Sessions}}{{if .Metrics.Live}} <small>&middot; {{.Metrics.Live}} live</small>{{end}}</div></div>
-    <div class="m"><div class="k">Open tasks</div><div class="v">{{.Metrics.OpenTasks}}{{if .Metrics.Blocked}} <small>&middot; {{.Metrics.Blocked}} blocked</small>{{end}}{{if .Metrics.Waiting}} <small>&middot; {{.Metrics.Waiting}} waiting on people</small>{{end}}</div></div>
-    <div class="m"><div class="k">Reach</div><div class="v brand judged-row">{{if .Metrics.HasReach}}{{.Metrics.ReachRate}}%{{else}}n/a{{end}}{{deltaChip .Metrics.ReachDelta}}</div><div class="judged-band" title="{{.Metrics.PriorLabel}}">{{bandLine .Metrics.ReachBand}}{{if .Metrics.HasReach}} <a href="/console/gardener#ledger">what was passed over</a>{{end}}</div></div>
-    <div class="m"><div class="k">Coverage</div><div class="v ok judged-row">{{if .Metrics.HasCoverage}}{{.Metrics.Coverage}}%{{else}}n/a{{end}}{{deltaChip .Metrics.CoverageDelta}}</div><div class="judged-band" title="{{.Metrics.PriorLabel}}">{{bandLine .Metrics.CoverageBand}}</div></div>
-  </div>
   <div class="two">
-    <div class="card">
-      <h2>Retrieval trend <span class="h2-meta">{{.TrendWin}}</span></h2>
+    <div class="card pj-reach">
+      <h2>Memories that reached agents <span class="h2-meta">{{.TrendWin}}</span></h2>
+      <p class="pj-figs" title="{{.Metrics.PriorLabel}}"><span class="judged-row"><strong>{{if .Metrics.HasReach}}{{.Metrics.ReachRate}}%{{else}}n/a{{end}}</strong> {{term "reach" "reach"}}{{deltaChip .Metrics.ReachDelta}}</span><span class="judged-row"><strong>{{if .Metrics.HasCoverage}}{{.Metrics.Coverage}}%{{else}}n/a{{end}}</strong> of sessions got one{{deltaChip .Metrics.CoverageDelta}}</span></p>
       {{if .Trend}}{{areaChart .Trend}}{{else}}<div class="empty">No memory reached an agent in this window</div>{{end}}
+      {{with bandLine .Metrics.ReachBand}}<p class="judged-band">{{.}}</p>{{end}}{{if .Metrics.HasReach}}<p class="judged-band"><a href="/console/gardener#ledger">See what was passed over</a></p>{{end}}
     </div>
-    <div class="card">
+    <div class="card pj-kinds">
       <h2>Memories by kind <span class="h2-meta">{{.Metrics.Memories}}</span></h2>
-      {{if .MemByKind}}{{kindLegend .MemByKind}}{{else}}<div class="empty">No memories yet</div>{{end}}
+      {{if .MemByKind}}{{kindLegend (printf "/console/projects/%s?tab=memories&kind=" .Slug) .MemByKind}}{{else}}<div class="empty">No memories yet</div>{{end}}
     </div>
   </div>
+
+  <div class="section pj-sect">
+    <div class="card">
+      <h2>Recent activity</h2>
+      {{if .Recent}}
+      <ul class="pj-acts">
+        {{- range .Recent}}
+        <li id="{{.ID}}" class="row-link" data-href="/console/events/{{.ID}}"><a href="/console/events/{{.ID}}" title="{{.Kind}}">{{icon (evtIcon .Kind)}}{{evtLabel .Kind}}</a><span class="pj-act-says">{{if ne (evtLabel .Kind) (capitalize .Summary)}}{{.Summary}}{{end}}{{template "feed-times" .}}</span><span class="pj-act-at">{{agoTime .When}}</span></li>
+        {{- end}}
+      </ul>
+      {{else}}<div class="empty">No recent activity for {{.Slug}}</div>{{end}}
+    </div>
+  </div>
+
   <!-- Isolation: per-project single-object state belongs on the project page
        (the star-form precedent), not the global Settings screen. Loosening
        applies on click; tightening lands the confirm panel above the control. -->
-  <div class="section" style="margin-top:16px">
+  <div class="section pj-sect">
     <div class="card iso-card" id="isolation">
       <h2>Isolation <span class="h2-meta">{{.Isolation}}</span></h2>
       {{if .IsolationConfirm}}{{template "isolation-confirm" .IsolationConfirm}}{{end}}
@@ -106,33 +115,19 @@
       {{- end}}{{- end}}
     </div>
   </div>
-
-  <div class="section" style="margin-top:16px">
-    <div class="card">
-      <h2>Recent activity</h2>
-      {{if .Recent}}
-      <div class="table-wrap">
-      <table>
-        <thead><tr><th>When</th><th>Event</th><th>Detail</th></tr></thead>
-        <tbody>
-          {{range .Recent}}
-          <tr id="{{.ID}}" class="row-link" data-href="/console/events/{{.ID}}"><td class="muted">{{ago .When}}</td><td><a href="/console/events/{{.ID}}"><span class="kind {{evtTone .Kind}}" title="{{.Kind}}">{{evtLabel .Kind}}</span></a></td><td>{{.Summary}}{{template "feed-times" .}}</td></tr>
-          {{end}}
-        </tbody>
-      </table>
-      </div>
-      {{else}}<div class="empty">No recent activity for {{.Slug}}</div>{{end}}
-    </div>
-  </div>
 </div>
 {{end}}
 
-{{/* Plans & tasks. Each plan is a live card (plan-card, in
-     templates/plan_shared.html with the step row): its head, the last few
-     transitions, and step rows that expand IN PLACE into a lazily fetched
-     task dossier. The dossier container carries data-live-skip so an SSE
-     morph never clobbers the client-owned fragment inside it. A captured plan
-     with no steps yet is a card too, with its status and Approve. */}}
+{{/* Plans & tasks. Each plan is a card (plan-line, in
+     templates/plan_shared.html with the step row): its head, its track, what
+     can be done with it now, and behind its fold the last few transitions and
+     the step rows, which expand IN PLACE into a lazily fetched task dossier.
+     The dossier container carries data-live-skip so an SSE morph never
+     clobbers the client-owned fragment inside it. A captured plan with no
+     steps yet is a card too, with its status and Approve. What waits on the
+     owner in the project comes first, three rows of it and the rest behind
+     one line (project-waits), so the plans stay in view: each row leads to
+     its item on Home, where it is answered. */}}
 {{if eq .ActiveTab "tasks"}}
 <div class="tabpanel on" data-panel="tasks" id="tabpanel-tasks" role="tabpanel" aria-labelledby="tab-tasks" data-rows>{{with .CameFrom}}{{template "came-from" (.Bar "tasks")}}{{end}}
   {{$proj := .Slug}}
@@ -144,7 +139,10 @@
        plan's card under it (an h3, plan_shared.html), then Off-plan tasks
        and its groups. The page used to have its h1 and nothing below it. */}}
   {{- template "project-since" ($.Since.Project .Slug)}}
-  {{if .CameFromOn}}{{template "came-from-tasks" .}}{{else}}{{template "work-frame" .Work}}{{if .Plans}}<h2 class="sr-only">Plans</h2>{{end}}{{range .Plans}}{{template "plan-line" .}}
+  {{if .CameFromOn}}{{template "came-from-tasks" .}}{{else}}{{template "project-waits" .Waits}}{{if .Plans}}<h2 class="sr-only">Plans</h2>
+  <div class="wk-grid">
+  {{range .Plans}}{{template "plan-line" .}}{{end}}
+  </div>
   {{else}}<div class="empty">No active plans in {{.Slug}}</div>{{end}}
 
   {{if .DonePlans}}
@@ -335,6 +333,30 @@
   {{end}}
 </div>
 {{end}}
+
+{{/* project-waits is what waits on the owner in the project (a
+     projectWaitsVM): the first rows, oldest first, then the rest behind one
+     line that opens them. A row is the item as Home names it, and a link to
+     it there: the tab draws no form. */}}
+{{define "project-waits"}}{{if .Shown}}
+  <section class="wk-wait-list" id="work-waits" aria-labelledby="work-waits-h">
+    <header class="wk-wait-hd"><h2 id="work-waits-h">Waits on you</h2><span class="n" data-waits-total>{{.Total}}</span><a href="{{(index .Shown 0).Href}}" data-no-panel data-waits-home title="Opens the first of them in the queue">Answer on Home</a></header>
+    <ul>
+      {{- range .Shown}}{{template "project-wait" .}}{{end}}
+    </ul>
+    {{- if .More}}
+    <details class="wk-wait-more" id="work-waits-more">
+      <summary>{{len .More}} more</summary>
+      <ul>
+        {{- range .More}}{{template "project-wait" .}}{{end}}
+      </ul>
+    </details>
+    {{- end}}
+  </section>
+{{end}}{{end}}
+{{define "project-wait"}}
+      <li class="wk-wait-row" id="{{.Dom}}" data-row tabindex="-1" data-work-wait="{{.Kind}}" data-mark="{{.Mark}}"><span class="kit-mark" aria-hidden="true"></span><a href="{{.Href}}" data-no-panel>{{.Title}}</a><span class="wk-wait-sub">{{.Label}}{{with .Sub}} &middot; {{.}}{{end}}</span><span class="wk-wait-at">{{if not .Since.IsZero}}{{agoTime .Since}}{{end}}</span></li>
+{{- end}}
 
 {{define "scripts"}}
 {{template "plan-steps-js"}}

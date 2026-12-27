@@ -45,7 +45,9 @@ func (s *Service) taskItemPage(w http.ResponseWriter, r *http.Request, t core.Ta
 		Star: itemStar{Action: "/console/favorites/task/" + d.ID, Next: self, On: d.Favorite, Noun: "task"},
 	}
 	item := &taskItem{taskDetail: &d}
-	item.Suggest = s.suggestionsFor(ctx, []string{d.ID})[d.ID].At(self)
+	if !core.TaskStatus(d.Status).Closed() { // a closed task is settled, whatever was suggested before
+		item.Suggest = s.suggestionsFor(ctx, []string{d.ID})[d.ID].At(self)
+	}
 	if t.PlanSlug != "" {
 		card, err := s.taskPlanCard(ctx, t, now)
 		if err != nil {

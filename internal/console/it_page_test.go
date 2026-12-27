@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -80,7 +81,7 @@ func itFrame(t *testing.T, body string) string {
 var (
 	itPosRe   = regexp.MustCompile(`<span class="item-pos" data-item-pos>([^<]*)</span>`)
 	itStepRe  = regexp.MustCompile(`<a class="item-step" href="([^"]*)" rel="(prev|next)" data-item-step="(?:prev|next)" data-seam-query`)
-	itBackRe  = regexp.MustCompile(`<a class="item-back" href="([^"]*)" data-item-back>.*?<span[^>]*>([^<]*)</span></a>`)
+	itBackRe  = regexp.MustCompile(`<a class="item-back[^"]*" href="([^"]*)" data-item-back[^>]*>.*?<span[^>]*>([^<]*)</span></a>`)
 	itCrumbRe = regexp.MustCompile(`<nav class="item-crumbs" aria-label="Where this lives">(.*?)</nav>`)
 	itHrefRe  = regexp.MustCompile(`<a href="([^"]*)"[^>]*>([^<]*)</a>`)
 )
@@ -266,7 +267,7 @@ func TestItStepLinksPointAtTheNeighbours(t *testing.T) {
 	require.Equal(t, "/console/tasks/"+third.ID, next)
 	card := frame[strings.Index(frame, `data-item-card="plan"`):]
 	require.Regexp(t, `(?s)schema</a><span[^>]*>done</span>.*<li aria-current="step"><span class="item-step-t">dispatcher</span>.*load test</a><span[^>]*>blocked</span>`, card)
-	require.Contains(t, card, `<p class="item-card-sub" data-plan-summary>1/3 done &middot; <span data-count="ready">1 ready</span> &middot; <span data-count="blocked">1 blocked</span></p>`)
+	require.Contains(t, card, `<p class="item-card-sub" data-plan-summary>1 of 3 closed &middot; <span data-count="ready">1 ready</span> &middot; <span data-count="blocked">1 blocked</span></p>`)
 
 	// Outside a plan: its project's tasks, oldest first.
 	a := itTask(t, db, "example-ops", "", "ops a", core.TaskOpen, base)
@@ -287,6 +288,32 @@ func TestItStepLinksPointAtTheNeighbours(t *testing.T) {
 	require.Contains(t, js, "itemStep('j', 'next',")
 	require.Contains(t, js, "itemStep('k', 'prev',")
 	require.Contains(t, js, "run: function () { link().click(); }", "a held key does not repeat: the key has no repeat (keys.js)")
+}
+
+// The mini card draws the plan around the page's step, not all of a long one,
+// and says how much of it stands before and after.
+func TestItPlanCardShowsTheStepsAroundThisOne(t *testing.T) {
+	card := itemPlanCard{}
+	for i := range 40 {
+		card.Steps = append(card.Steps, itemPlanStep{ID: strconv.Itoa(i)})
+	}
+	near := func(current int) (first, last string, before, after int) {
+		card.current = current
+		n := card.Near()
+		require.Len(t, n.Steps, planCardNear)
+		return n.Steps[0].ID, n.Steps[len(n.Steps)-1].ID, n.Before, n.After
+	}
+	for _, tc := range []struct {
+		current, before, after int
+		first, last            string
+	}{{20, 18, 14, "18", "25"}, {0, 0, 32, "0", "7"}, {1, 0, 32, "0", "7"}, {39, 32, 0, "32", "39"}, {-1, 0, 32, "0", "7"}} {
+		first, last, before, after := near(tc.current)
+		require.Equal(t, tc.first, first, "at %d", tc.current)
+		require.Equal(t, tc.last, last, "at %d", tc.current)
+		require.Equal(t, []int{tc.before, tc.after}, []int{before, after}, "at %d", tc.current)
+	}
+	card.Steps = card.Steps[:planCardNear+planCardBefore]
+	require.Equal(t, itemPlanNear{Steps: card.Steps}, card.Near(), "a short plan is drawn whole")
 }
 
 // A task's page leads with its whole id and Copy id: the owner hands a task
@@ -440,8 +467,8 @@ func TestItThePanelAndThePageAreOneSheet(t *testing.T) {
 		path  string
 		cards []string
 	}{
-		{"/console/memories/" + m.ID, []string{"in-use", "replaces", "file", "linked-from"}},
-		{"/console/notes/" + n.ID, []string{"file"}},
+		{"/console/memories/" + m.ID, []string{"about", "in-use", "replaces", "file", "linked-from"}},
+		{"/console/notes/" + n.ID, []string{"about", "file"}},
 	} {
 		page := itFrame(t, getHTMLBody(t, mux, tc.path))
 		panel := getPeek(t, mux, tc.path+"?peek=1").Body.String()

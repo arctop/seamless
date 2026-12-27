@@ -313,7 +313,7 @@ func (s *Service) withChrome(ctx context.Context, pd pageData) pageData {
 	lvl := s.consoleLevel(ctx)
 	pd.Level, pd.LevelOverridden = lvl.Level, lvl.Overridden
 	pd.Screens = s.offeredScreens(ctx, pd.Features, pd.Level)
-	pd.Nav = s.navCounts(ctx, pd.Features)
+	pd.Nav = navOf(ctx, func() navCounts { return s.navCounts(ctx, pd.Features) })
 	pd.NavPlaces = navPlacesOf(pd.Screens, pd.Active, pd.Nav)
 	pd.VisibleScopes = strings.Join(slices.DeleteFunc(searchScopesFor(pd.Features, pd.Level),
 		func(scope string) bool { return scope == "all" }), " ")
@@ -398,6 +398,8 @@ var funcs = template.FuncMap{
 	"taskTone":       taskTone,
 	"taskBadge":      taskBadge,
 	"taskChip":       taskChip,
+	"stepTrack":      stepTrack,
+	"workMixBar":     workMixBar,
 	"agoTime":        agoTime,
 	"timeAs":         timeAs,
 	"planTone":       planTone,
@@ -420,6 +422,9 @@ var funcs = template.FuncMap{
 	"stackedBar":     stackedBar,
 	"coverageTrend":  coverageTrend,
 	"evtLabel":       evtLabel,
+	"agentHandle":    agentHandle,
+	"whoWaits":       whoWaits,
+	"planTitle":      planTitleText,
 	"about":          pageAbout,
 	// guide is a page or a section of the guide, in the console (help.go);
 	// aboveLevel names the level of a screen or a Settings section this one
@@ -833,9 +838,15 @@ func (s *Service) renderReader(w http.ResponseWriter, r *http.Request, page, blo
 		s.serverError(w, r, fmt.Errorf("console: no such page %q", page))
 		return
 	}
+	s.renderBlock(w, r, tmpl, block, data)
+}
+
+// renderBlock writes one block of a template as a standalone HTML fragment: a
+// reader, or a part of a page that is fetched when its fold opens.
+func (s *Service) renderBlock(w http.ResponseWriter, r *http.Request, tmpl *template.Template, block string, data any) {
 	var buf bytes.Buffer
 	if err := tmpl.ExecuteTemplate(&buf, block, data); err != nil {
-		s.serverError(w, r, fmt.Errorf("console: render reader %s: %w", block, err))
+		s.serverError(w, r, fmt.Errorf("console: render %s: %w", block, err))
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -906,6 +917,7 @@ func (s *Service) render(w http.ResponseWriter, r *http.Request, page string, pd
 	}
 	// Two hints with the same words get ids of their own (kit.go).
 	_, _ = w.Write(uniqueHintIDs(buf.Bytes()))
+	s.warmBehind(r)
 }
 
 // The console's own fetches of a page it is showing -- the live refresh in

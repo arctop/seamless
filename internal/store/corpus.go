@@ -394,12 +394,12 @@ func InjectedSessions(ctx context.Context, db *sql.DB, itemID string, limit int)
 			COUNT(*), MIN(x.ts), MAX(x.ts)
 		FROM (
 			SELECT e.id, e.session_id, e.ts FROM events e
-			WHERE e.kind = ? AND (e.item_id = ? OR EXISTS (
+			WHERE e.kind = ? AND (e.item_id = ? OR instr(e.payload, ?) > 0 AND EXISTS (
 				SELECT 1 FROM json_each(CASE WHEN json_valid(e.payload) THEN e.payload ELSE '{}' END, '$.item_ids') j
 				WHERE j.value = ?))
 		) x LEFT JOIN sessions s ON s.id = x.session_id
 		GROUP BY x.session_id ORDER BY MAX(x.ts) DESC LIMIT ?`,
-		[]any{string(core.EventInjected), itemID, itemID, limit}, func(rows *sql.Rows) error {
+		[]any{string(core.EventInjected), itemID, spelledInJSON(itemID), itemID, limit}, func(rows *sql.Rows) error {
 			var r InjectedSession
 			var first, last string
 			if err := rows.Scan(&r.SessionID, &r.Name, &r.Project, &r.Times, &first, &last); err != nil {
@@ -419,6 +419,19 @@ func InjectedSessions(ctx context.Context, db *sql.DB, itemID string, limit int)
 		return nil, fmt.Errorf("store.InjectedSessions: %w", err)
 	}
 	return out, nil
+}
+
+// spelledInJSON is what a JSON document that holds the string id must contain,
+// for a query to look for before it parses one: id itself when every encoder
+// writes it as it is, as it does a ULID, else "", which every text contains.
+// A read of one item's events parses the few payloads that name it, not all.
+func spelledInJSON(id string) string {
+	for _, r := range id {
+		if (r < '0' || r > '9') && (r < 'A' || r > 'Z') && (r < 'a' || r > 'z') && r != '-' && r != '_' {
+			return ""
+		}
+	}
+	return id
 }
 
 func requireOneRow(res sql.Result, op string) error {

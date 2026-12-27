@@ -18,14 +18,34 @@
    message is an action bubble in its verb's tone. The rail stacks over the
    chat, scrolling sideways, on a narrow window. */
 .bd-page { display: grid; gap: 18px; min-width: 0; }
+
+/* The head says what is going on in one line; what is new since the owner
+   last looked shows beside it when there is any (board.js). */
+.bd-bar { margin-bottom: 0; }
+.bd-story { flex: 1 1 22rem; min-width: 0; margin: 0; color: var(--muted); font-size: var(--text-sm); line-height: 1.45; text-wrap: pretty; }
+.bd-story strong { color: var(--ink-2); font-weight: 600; }
+.bd-new { display: inline-flex; align-items: baseline; gap: 5px; padding: 3px 10px; border-radius: var(--radius-pill); background: var(--brand-soft); color: var(--brand); font-size: var(--text-xs); font-weight: 600; white-space: nowrap; }
+.bd-new[hidden] { display: none; }
+.bd-now { display: inline-flex; align-items: center; gap: 5px; font-size: var(--text-xs); font-weight: 600; white-space: nowrap; }
+.bd-now .ico { width: 13px; height: 13px; }
+/* A typed message's fields are one press away, on a mark that shows when its
+   row is reached for, and always where no pointer hovers. */
+.bd-act-body { position: relative; padding-right: 32px; }
+.bd-act .bd-raw:not([open]) { position: absolute; top: 5px; right: 5px; }
+@media (hover: hover) {
+  .bd-act .bd-raw:not([open]) summary { opacity: 0; transition: opacity var(--dur-fast) var(--ease-out); }
+  .bd-act:is(:hover, :focus-within) .bd-raw summary { opacity: 1; }
+}
+/* The chat takes the height the window has. */
+.bd-scroll { max-height: max(360px, calc(100vh - 262px)); }
 }
 @layer legacy {
 .bd-ix { --bd-c: var(--bd-ix); }
 .bd-k0 { --bd-edge: solid; }
 .bd-ink { color: color-mix(in oklab, var(--bd-c, var(--ink)) 74%, var(--ink)); }
 .bd-eyebrow {
-  display: flex; align-items: center; gap: 7px; margin: 0; color: var(--muted); font-size: var(--text-2xs);
-  font-weight: 600; letter-spacing: var(--tracking-wide); text-transform: uppercase;
+  display: flex; align-items: center; gap: 7px; margin: 0; color: var(--muted); font-size: var(--text-xs);
+  font-weight: 600;
 }
 .bd-eyebrow .ico { width: 13px; height: 13px; color: var(--brand); }
 .bd-eyebrow-note { margin-left: 4px; color: var(--faint); font-weight: 400; letter-spacing: 0; text-transform: none; }
@@ -58,40 +78,10 @@ a.bd-name:hover { text-decoration: underline; text-underline-offset: 2px; }
 .bd-avatar.is-sm.bd-k1 { background: repeating-linear-gradient(135deg, var(--bd-a) 0 2.5px, var(--bd-deep) 2.5px 5px); }
 .bd-avatar.is-sm.bd-k2 { box-shadow: inset 0 0 0 1.75px var(--bd-a), 0 0 0 1.5px var(--surface-solid); }
 
-/* The glance: the story in a sentence or three, the tiles, who is doing what. */
-.bd-glance {
-  position: relative; display: grid; gap: 16px; padding: 18px 20px 20px; overflow: hidden;
-  border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm);
-  background:
-    radial-gradient(120% 140% at 0% 0%, color-mix(in oklab, var(--brand) 10%, transparent), transparent 55%),
-    radial-gradient(90% 120% at 100% 0%, color-mix(in oklab, var(--flow) 8%, transparent), transparent 60%),
-    var(--surface-solid);
-}
-.bd-glance-top { display: grid; gap: 6px; }
-.bd-story { max-width: 88ch; margin: 0; color: var(--ink-2); font-family: var(--font-display); font-size: var(--text-lg); line-height: 1.45; }
-.bd-story strong { color: var(--ink); font-weight: 600; }
-.bd-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
-.bd-tiles > li { display: contents; }
-.bd-tile, .bd-tiles > li.bd-tile {
-  display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; align-items: center; gap: 0 10px;
-  padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-md);
-  background: color-mix(in oklab, var(--surface-2) 70%, transparent); color: var(--muted);
-}
-.bd-tiles > li.bd-tile[hidden] { display: none; }
-.bd-tile-ico {
-  display: grid; grid-row: 1 / span 2; place-items: center; width: 34px; height: 34px; border-radius: 10px;
-  background: color-mix(in oklab, var(--ink) 5%, transparent); color: var(--faint);
-}
-.bd-tile-ico .ico { width: 17px; height: 17px; }
-.bd-tile strong { color: var(--ink-2); font-size: var(--text-xl); line-height: 1.1; }
-.bd-tile > span:last-child { font-size: var(--text-xs); }
-.bd-tile.is-lit { border-color: color-mix(in oklab, var(--bd-t) 30%, var(--border)); background: color-mix(in oklab, var(--bd-t) 7%, var(--surface-solid)); }
-.bd-tile.is-lit .bd-tile-ico { background: color-mix(in oklab, var(--bd-t) 16%, transparent); color: var(--bd-t); }
-.bd-tile.is-lit strong { color: var(--bd-t); }
 .bd-target { color: var(--ink); font-weight: 600; }
 a.bd-target { color: var(--brand); }
 .bd-reason { color: var(--muted); }
-.bd-reason::before { content: "\2014\00a0"; color: var(--faint); }
+.bd-reason::before { content: "\00b7\00a0"; color: var(--faint); }
 .bd-extra { color: var(--muted); }
 
 /* What became of a status that needed the owner, under it: information in
@@ -183,8 +173,12 @@ a.bd-target { color: var(--brand); }
 }
 }
 @layer screen {
-.board-filters .kit-filter { flex: 1 1 140px; max-width: 220px; }
-.board-filters .kit-select { width: 100%; }
+/* Who and which account: the kit's menu, a choice a link. */
+.board-filters { align-items: center; }
+.bd-menu .menu-list { left: 0; right: auto; max-height: min(60vh, 440px); overflow-y: auto; background: var(--surface-solid); transform-origin: top left; }
+.bd-menu .menu-list a { white-space: nowrap; }
+.bd-menu .menu-list small { margin-left: auto; padding-left: 14px; color: var(--faint); font-size: var(--text-xs); font-variant-numeric: tabular-nums; font-weight: 400; }
+.bd-menu .menu-btn strong { max-width: 22ch; overflow: hidden; text-overflow: ellipsis; }
 }
 @layer legacy {
 .board-filters .board-clear { min-height: 32px; margin-left: auto; }
@@ -210,7 +204,7 @@ a.bd-target { color: var(--brand); }
 .bd-earlier a:hover { border-color: var(--border-strong); color: var(--brand); text-decoration: none; }
 .bd-earlier .ico { width: 13px; height: 13px; }
 .bd-thread { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; }
-.bd-day, .bd-unseen-rule { display: flex; align-items: center; gap: 12px; margin: 16px 0 8px; color: var(--faint); font-size: var(--text-2xs); font-weight: 600; letter-spacing: var(--tracking-wide); text-transform: uppercase; }
+.bd-day, .bd-unseen-rule { display: flex; align-items: center; gap: 12px; margin: 16px 0 8px; color: var(--faint); font-size: var(--text-xs); font-weight: 600; }
 .bd-day::before, .bd-day::after, .bd-unseen-rule::before, .bd-unseen-rule::after { content: ""; flex: 1; height: 1px; background: var(--border); }
 .bd-day span { padding: 3px 10px; border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--surface-solid); }
 .bd-unseen-rule { color: var(--brand); }
@@ -275,12 +269,11 @@ a.bd-ref:hover { border-color: color-mix(in oklab, var(--brand) 40%, var(--borde
 .bd-to { font-family: var(--font-mono); font-size: var(--text-xs); font-weight: 500; }
 .bd-act-line .bd-time { margin-left: auto; }
 .bd-raw { font-size: var(--text-2xs); }
-.bd-raw summary {
-  width: max-content; padding: 0 6px; border: 1px solid var(--border); border-radius: var(--radius-pill);
-  color: var(--faint); font-family: var(--font-mono); cursor: pointer; list-style: none;
-}
+.bd-raw summary { display: grid; place-items: center; width: 22px; height: 22px; border-radius: var(--radius-xs); color: var(--faint); cursor: pointer; list-style: none; }
+.bd-raw summary .ico { width: 14px; height: 14px; }
 .bd-raw summary::-webkit-details-marker { display: none; }
-.bd-raw summary:hover, .bd-raw[open] summary { border-color: color-mix(in oklab, var(--brand) 40%, var(--border)); color: var(--brand); }
+.bd-raw summary:hover, .bd-raw[open] summary { background: var(--brand-soft); color: var(--brand); }
+.bd-raw summary:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
 .bd-act-line .bd-raw[open] { flex-basis: 100%; order: 1; }
 .bd-act-line .bd-raw[open] summary { margin-left: auto; }
 .board-fields { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 0; }
@@ -310,9 +303,6 @@ a.bd-ref:hover { border-color: color-mix(in oklab, var(--brand) 40%, var(--borde
 .bd-jump[hidden] { display: none; }
 
 @media (max-width: 720px) {
-  .bd-glance { padding: 14px; }
-  .bd-story { font-size: var(--text-md); }
-  .bd-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .bd-scroll { max-height: 70vh; padding-inline: 10px; }
   .bd-msg, .bd-act { grid-template-columns: 30px minmax(0, 1fr); gap: 0 8px; }
   .bd-avatar { width: 28px; height: 28px; font-size: var(--text-xs); }
@@ -321,9 +311,6 @@ a.bd-ref:hover { border-color: color-mix(in oklab, var(--brand) 40%, var(--borde
 }
 }
 @layer screen {
-@media (max-width: 720px) {
-  .board-filters .kit-filter { max-width: none; }
-}
 }
 @layer legacy {
 @media (prefers-reduced-motion: reduce) {

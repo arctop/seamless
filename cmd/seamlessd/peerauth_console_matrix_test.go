@@ -934,7 +934,7 @@ func TestPeerAuthMatrix_ConsoleGardenerRun(t *testing.T) {
 	}
 	_, body, _ := browserA.do(t, http.MethodGet, "/console/gardener", nil, false)
 	require.Contains(t, body, "Last pass just now")
-	require.Contains(t, body, "dedup skipped: no embeddings")
+	require.Contains(t, body, "Not checked: duplicates (no embeddings)")
 
 	var bys []string
 	rows, err := d.db.QueryContext(ctx, `SELECT json_extract(payload, '$.by') FROM events

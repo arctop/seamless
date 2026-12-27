@@ -13,10 +13,14 @@ import (
 )
 
 // pwWaits is a plan's page's Waits on you line, and whether every link in it
-// that names a place on the page has one.
+// that names a place on the page has one; "" when the head draws none.
 func pwWaits(t *testing.T, page string) string {
 	t.Helper()
-	line := ppBlock(t, ppBlock(t, page, "data-plan-head>", "</dl>"), `data-plan-line="waits"`, "</dd>")
+	head := ppBlock(t, page, "data-plan-head>", "</dl>")
+	if !strings.Contains(head, `data-plan-line="waits"`) {
+		return ""
+	}
+	line := ppBlock(t, head, `data-plan-line="waits"`, "</dd>")
 	require.NotContains(t, line, "<form", "the head draws no form")
 	for _, m := range strings.Split(line, `href="#`)[1:] {
 		id := m[:strings.Index(m, `"`)]
@@ -28,7 +32,7 @@ func pwWaits(t *testing.T, page string) string {
 
 // Waits on you is everything a plan waits on the owner for, each with a link
 // to where it is acted on, and the board puts a plan under Needs you exactly
-// when that line is not Nothing: a captured plan to approve, a draft too, a
+// when it is drawn: a captured plan to approve, a draft too, a
 // step proposed for approval, a claim nobody live carries, a claimless start,
 // a gate that names the owner, also one outside the plan or under a live
 // claim. A gate on somebody else is none of the owner's, whatever its plan.
@@ -87,12 +91,12 @@ func TestPlanWaits_TheHeadAndTheBoardSayTheSame(t *testing.T) {
 			return step(t, c, "asks", func(k *core.Task) {
 				k.Status, k.ClaimedBy, k.LeaseExpiresAt, k.Gate = core.TaskInProgress, "01LIVE", &live, gate("owner")
 			})
-		}, `<q>Saturday or Sunday?</q></a> <span class="muted">holds 1 step</span></p>`, planStateNeeds},
+		}, `<q>Saturday or Sunday?</q></a> <span class="muted">asks &middot; holds 1 step</span></p>`, planStateNeeds},
 		{"a gate on the owner outside the plan", func(t *testing.T, c *ndConsole) string {
 			g := ndTask(t, c.db, core.Task{ProjectSlug: project, Title: "outside", Kind: core.TaskKindGate, Gate: gate("owner")})
 			step(t, c, "behind it", func(k *core.Task) { k.DependsOn = []string{g} })
 			return "/console/tasks/" + g
-		}, `<q>Saturday or Sunday?</q></a> <span class="muted">holds 1 step</span></p>`, planStateNeeds},
+		}, `<q>Saturday or Sunday?</q></a> <span class="muted">outside &middot; holds 1 step</span></p>`, planStateNeeds},
 		{"a gate on hardware", func(t *testing.T, c *ndConsole) string {
 			g := step(t, c, "board arrives", func(k *core.Task) { k.Kind, k.Gate = core.TaskKindGate, gate("hardware") })
 			step(t, c, "behind it", func(k *core.Task) { k.DependsOn = []string{g} })
@@ -124,10 +128,9 @@ func TestPlanWaits_TheHeadAndTheBoardSayTheSame(t *testing.T) {
 			page := getHTMLBody(t, c.mux, "/console/plans/"+slug+"?project="+project)
 			line := pwWaits(t, page)
 			if target == "" {
-				require.Contains(t, line, "<dd>Nothing.")
-				require.NotContains(t, line, "<a ")
+				require.Empty(t, line)
 			} else {
-				require.NotContains(t, line, "Nothing.")
+				require.NotEmpty(t, line)
 				if !strings.HasPrefix(target, "/") {
 					target = "#" + target
 				}
@@ -183,8 +186,9 @@ func TestPlanHolds_TheAnswerTheHeadAndTheRowAgree(t *testing.T) {
 		{"Your answer holds 2 steps here and 1 outside the plan.", "holds 2 steps here and 1 outside the plan</span>", "holds 3 tasks"},
 	} {
 		page = getHTMLBody(t, mux, path)
-		require.Contains(t, ppBlock(t, page, "data-plan-answer>", "</p>"), tc.answer)
-		require.Contains(t, pwWaits(t, page), `<q>A or B?</q></a> <span class="muted">`+tc.holds)
+		require.Contains(t, getJSON2(t, mux, path+"&format=json"), tc.answer, "the whole answer, for a reader with no list beside it")
+		require.NotContains(t, ppBlock(t, page, "data-plan-answer=\"beside\">", "</p>"), "Your answer", "the panel beside it says what waits")
+		require.Contains(t, pwWaits(t, page), `<q>A or B?</q></a> <span class="muted">approve &middot; `+tc.holds)
 		for _, where := range []string{path, "/console/projects/example-ops?tab=tasks"} {
 			require.Contains(t, opRow(t, getHTMLBody(t, mux, where), gate), tc.holds, where)
 		}
@@ -194,19 +198,22 @@ func TestPlanHolds_TheAnswerTheHeadAndTheRowAgree(t *testing.T) {
 	require.NotContains(t, opRow(t, page, gate), "second gate", "nor does the row's tooltip name it")
 }
 
-// A stamp too old to count from is a stamp: the page says when the owner last
-// caught up, not that they never did, and how to have it counted again.
-func TestPlanPage_AnOldStampIsNotNoStamp(t *testing.T) {
+// Since you caught up is drawn when something of the plan moved since: with no
+// stamp, one too old to count from, or nothing moved, the head has no panel
+// that says so.
+func TestPlanPage_SinceIsDrawnOnlyWhenSomethingMoved(t *testing.T) {
 	db, mux := newConsole(t)
-	pvbStep(t, db, "example-ops", "storage", "measure", time.Now().UTC(), nil)
-	since := func() string {
-		return ppBlock(t, getHTMLBody(t, mux, "/console/plans/storage?project=example-ops"), `data-plan-line="since"`, "</dd>")
+	step := pvbStep(t, db, "example-ops", "storage", "measure", time.Now().UTC().Add(-time.Hour), nil)
+	pvbStep(t, db, "example-ops", "storage", "migrate", time.Now().UTC().Add(-time.Hour), nil)
+	head := func() string {
+		return ppBlock(t, getHTMLBody(t, mux, "/console/plans/storage?project=example-ops"), "data-plan-head>", "</dl>")
 	}
-	require.Contains(t, since(), "Not counted yet: press Caught up on Home")
+	const since = `data-plan-line="since"`
+	require.NotContains(t, head(), since)
 	snSetStamp(t, db, time.Now().UTC().Add(-100*24*time.Hour))
-	line := since()
-	require.NotContains(t, line, "Not counted yet")
-	require.Regexp(t, `<dd>You last caught up <time [^>]*>[^<]+ ago</time>, too long ago to count from: press Caught up on Home, and this line says what moves after it\.`, line)
-	snSetStamp(t, db, time.Now().UTC().Add(time.Second))
-	require.Contains(t, since(), "Nothing moved. You caught up ")
+	require.NotContains(t, head(), since)
+	snSetStamp(t, db, time.Now().UTC().Add(-time.Minute))
+	require.NotContains(t, head(), since)
+	snMove(t, db, step, "example-ops", time.Now().UTC(), map[string]any{"to": "done"}, core.TaskDone)
+	require.Contains(t, head(), since)
 }

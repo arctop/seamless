@@ -1,31 +1,475 @@
 @layer tokens, legacy, kit, screen;
 @layer screen {
-/* A plan as one line that opens in place (plan_shared.html's plan-line), on
-   Plans and a project's Plans & tasks tab. The board's frame is the kit's. */
-.plan-line { margin-bottom: 3px; }
-.plan-line-sum { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 4px 14px; cursor: pointer; list-style: none; }
-.plan-line-sum::-webkit-details-marker { display: none; }
-.plan-line-sum::after { content: "+"; flex: none; color: var(--faint); }
-.plan-fold[open] > .plan-line-sum::after { content: "\2212"; }
-.plan-fold[open] > .plan-line-sum { border-bottom: 1px solid var(--border); background: var(--surface-2); }
-.plan-line-sum:hover { background: var(--surface-2); }
-.plan-line-sum:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
-.plan-line-sum > .ico { flex: none; width: 14px; height: 14px; color: var(--muted); }
-.plan-line-sum > .kit-title { flex: 0 1 auto; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-sm); font-weight: 600; }
-.plan-line-sum > .kit-title a { color: var(--ink); }
-.plan-line-sum > .kit-tag, .plan-line-sum > .kit-chip { flex: none; }
-.plan-line-bar { flex: none; width: 72px; margin-left: auto; }
-.plan-line-sum > .kit-sub { flex: none; color: var(--muted); font-size: var(--text-xs); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.plan-noteonly .plan-line-sum > .kit-sub { margin-left: auto; }
-.plan-line-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 14px; border-bottom: 1px solid var(--border); font-size: var(--text-xs); }
+/* The work screens: Plans (the board and a plan's page), Tasks, and a
+   project's Plans & tasks tab. */
+@media (min-width: 1081px) { .mv2-bar:has(.wk-lens) .search { flex-basis: 170px; } }
+/* A task's own page opens this form from its title row. */
+.js .item-page .task-wait:not([open]) { display: none; }
+.item-page[data-item="plan"] { max-width: none; }
+.item-page[data-item="plan"] .item-main { max-width: none; }
+.item-page[data-item="plan"] .plan-page-narrative { max-width: 76ch; }
+
+/* ---- The step track (work_track.go's stepTrack) ---------------------------
+   One svg whatever the number of steps: a cell is a dash of a stroked line,
+   one path a state. The colors are the status roles': done green, in
+   progress indigo, a claim nobody carries red, what waits on the owner amber,
+   and the rest neutral, where what is ready is lit and what waits is dim
+   (--trk-dropped, --trk-ready, --trk-others and --trk-blocked: mixed once,
+   among the root's tokens in console.css). */
+.trk { position: relative; display: block; min-width: 0; border-radius: var(--radius-xs); }
+.trk-svg { display: block; width: 100%; shape-rendering: crispEdges; }
+.trk[data-src] { cursor: pointer; }
+.trk:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+.trk-d { stroke: var(--role-good-mark); }
+.trk-x { stroke: var(--trk-dropped); }
+.trk-l { stroke: var(--role-active); }
+.trk-o { stroke: var(--role-broken); }
+.trk-w { stroke: var(--role-wait-mark); }
+.trk-r { stroke: var(--trk-ready); }
+.trk-p { stroke: var(--trk-others); }
+.trk-b { stroke: var(--trk-blocked); }
+/* The cell under the pointer or the arrow keys, and what it is (page-track.js
+   draws both, one of each for the page). */
+.trk-cur { position: absolute; z-index: 1; box-sizing: border-box; border: 2px solid var(--ink); border-radius: 2px; pointer-events: none; }
+.trk-tip {
+  position: absolute; z-index: 5; bottom: calc(100% + 6px); display: flex; align-items: baseline; gap: 10px; max-width: min(56ch, 100%); padding: 5px 9px;
+  border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface-solid); box-shadow: var(--shadow-md);
+  color: var(--ink); font-size: var(--text-xs); line-height: 1.4; white-space: nowrap; pointer-events: none;
+}
+.trk-tip b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.trk-tip span { flex: none; color: var(--muted); }
+
+/* A step that closed while the page was open (page-track.js): its cell
+   lights and settles into the green under it, and the figure ticks. */
+.trk-won { position: absolute; z-index: 1; border-radius: 2px; background: var(--ink); pointer-events: none; animation: trk-won 800ms var(--ease-out) both; }
+@keyframes trk-won { from { opacity: 1; transform: scaleY(1.9); } to { opacity: 0; transform: none; } }
+:is(.wk-plan-num b, .wk-cock-fig strong)[data-ticked] { display: inline-block; animation: count-tick 240ms var(--ease-spring); }
+
+/* The same states as a share of a bar (workMixBar); as a mark they are the
+   kit's .wk-dot. */
+.wk-mix { display: block; width: 100%; height: 12px; border-radius: var(--radius-xs); overflow: hidden; }
+.mix-d { fill: var(--role-good-mark); }
+.mix-x { fill: var(--trk-dropped); }
+.mix-l { fill: var(--role-active); }
+.mix-o { fill: var(--role-broken); }
+.mix-w { fill: var(--role-wait-mark); }
+.mix-r { fill: var(--trk-ready); }
+.mix-p { fill: var(--trk-others); }
+.mix-b { fill: var(--trk-blocked); }
+.wk-legend { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 10px 0 0; padding: 0; list-style: none; color: var(--muted); font-size: var(--text-xs); }
+.wk-legend li { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.wk-legend b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* ---- Plans: where the open plans stand (plan-sum) --------------------------
+   The page's one large figure, the bar of every step by state, and what
+   closed and shipped lately. */
+.wk-sum {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, auto); align-items: center; gap: 16px 40px;
+  margin: 2px 0 14px; padding: 16px 24px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface);
+}
+.wk-sum-fig, .wk-cock-fig { display: flex; align-items: center; gap: 14px; margin: 0; }
+.wk-sum-fig strong, .wk-cock-fig strong {
+  font-family: var(--font-serif); font-size: var(--text-4xl); font-weight: 560; line-height: 1; letter-spacing: -0.02em;
+  color: var(--ink); font-variant-numeric: tabular-nums;
+}
+.wk-sum-fig span, .wk-cock-fig span { display: flex; flex-direction: column; gap: 2px; color: var(--ink-2); font-size: var(--text-md); line-height: 1.3; }
+.wk-sum-fig small, .wk-cock-fig small { color: var(--faint); font-size: var(--text-xs); }
+.wk-sum-side { display: flex; flex-direction: column; gap: 5px; max-width: 46ch; margin: 0; padding: 2px 0 2px 28px; border-left: 1px solid var(--border); list-style: none; color: var(--muted); font-size: var(--text-sm); }
+.wk-sum-side b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.wk-sum-side .mom-shipped { font-size: inherit; color: inherit; }
+/* No plan is open: the summary is only what shipped, on one line. */
+.wk-sum.is-shipped { display: block; }
+.wk-sum.is-shipped > .wk-sum-side { flex-direction: row; flex-wrap: wrap; gap: 4px 22px; max-width: none; padding: 0; border-left: 0; }
+.wk-sum-ship { display: flex; align-items: baseline; gap: 7px; min-width: 0; }
+.wk-sum-ship .ico { flex: none; align-self: center; width: 13px; height: 13px; color: var(--role-good); }
+.wk-sum-ship a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); }
+.wk-sum-ship span { flex: none; color: var(--faint); font-size: var(--text-xs); white-space: nowrap; }
+
+/* The lenses in the bar, and the state pills as filters: the one that is on
+   is filled, and a press on it shows every state again. */
+.wk-lens a { white-space: nowrap; }
+.wk-statebar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 6px; }
+/* A card's line keeps its words: the toast says what was copied. */
+.wk-now .id-trail { display: none; }
+/* An open card lists every step under its foot, so the few it says ahead go. */
+.wk-plan:has(> .plan-fold[open]) .wk-now > :not([data-now="next-more"]) { display: none; }
+.wk-plan:has(> .plan-fold[open]) .wk-now-more > span { display: none; }
+.wk-plan:has(> .plan-fold[open]) .wk-now-more { padding-left: 8px; }
+.wk-plan:has(> .plan-fold[open]) .wk-now-more > .copy-btn { margin-left: 0; }
+.wk-statebar > .lib-summary-pills { flex: 1 1 auto; }
+.wk-statebar + .tl-list { margin-top: 12px; }
+.wk-states a[data-state] { cursor: pointer; }
+.wk-states a.on { border-color: currentColor; box-shadow: inset 0 0 0 1px currentColor; }
+.wk-states:has(a.on) a[data-state]:not(.on) { opacity: 0.62; }
+.wk-states:has(a.on) a[data-state]:not(.on):hover { opacity: 1; }
+
+/* ---- A plan's card (plan_shared.html's plan-line) --------------------------
+   Its head with the honest figure, its track, one quiet line, what can be
+   done with it now, and the fold that opens its other steps. Two columns of
+   them where the window is wide; an opened card takes the whole row, so its
+   steps stand in their columns, and the cards after it close up the room it
+   left. */
+.wk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 540px), 1fr)); grid-auto-flow: dense; align-items: stretch; gap: 14px; }
+.plan-group .wk-grid { margin-bottom: 10px; }
+.plan-card.wk-plan {
+  display: flex; flex-direction: column; min-width: 0; margin: 0; border-color: var(--border); border-radius: var(--radius-lg);
+  background: var(--surface); scroll-margin-block: 16px;
+}
+.wk-plan:has(> .plan-fold[open]) { grid-column: 1 / -1; }
+.wk-plan:hover { border-color: var(--border-strong); }
+.wk-plan:focus-visible { outline: none; border-color: var(--brand); box-shadow: var(--shadow-focus); }
+.wk-plan-hd { display: flex; align-items: baseline; gap: 6px 10px; min-width: 0; padding: 14px 18px 9px; }
+.wk-plan-hd .kit-title { flex: 0 1 auto; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-md); font-weight: 600; line-height: 1.3; }
+.wk-plan-hd .kit-title a { color: var(--ink); }
+.wk-plan-hd .kit-title a:hover { color: var(--brand); text-decoration: none; }
+.wk-plan-hd > .kit-chip { align-self: center; }
+.wk-plan-num { flex: none; margin-left: auto; padding-left: 8px; color: var(--muted); font-size: var(--text-sm); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wk-plan-num b { margin-right: 1px; color: var(--ink); font-family: var(--font-serif); font-size: var(--text-xl); font-weight: 560; line-height: 1; }
+.wk-plan-week { margin-right: 12px; color: var(--role-good); font-size: var(--text-xs); font-weight: 600; }
+.wk-plan > .trk { margin: 0 18px; }
+.wk-plan-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; min-width: 0; margin: 0; padding: 8px 18px 10px; color: var(--faint); font-size: var(--text-xs); }
+.wk-plan-meta > * { display: inline-flex; align-items: center; gap: 5px; min-width: 0; white-space: nowrap; }
+.wk-plan-meta a { color: var(--muted); }
+.wk-plan-meta a:hover { color: var(--brand); }
+.wk-plan-meta .ico { flex: none; width: 12px; height: 12px; }
+.wk-plan-meta .id-chip.copy-btn { max-width: 100%; overflow: hidden; padding-inline: 0; border-color: transparent; background: none; color: var(--muted); }
+.wk-plan-meta .id-chip.copy-btn:hover { color: var(--ink); }
+.wk-plan > .plan-since { margin: 0 18px 8px; padding: 0; border: 0; }
+.wk-plan > .plan-answer { padding: 0 18px 14px; border: 0; }
+.wk-plan > .plan-line-acts { margin-top: auto; border-top: 1px solid var(--border); border-bottom: 0; }
+
+/* The rest of a group, after its cards: an index of lines, a plan a line,
+   in as many columns as fit. */
+.wk-idx { margin: 0 0 12px; padding: 10px 6px 8px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+.wk-idx-hd { display: flex; align-items: baseline; gap: 12px; margin: 0 12px 6px; color: var(--faint); font-size: var(--text-xs); }
+.wk-idx-hd a { font-weight: 600; }
+.wk-idx > ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 540px), 1fr)); gap: 0 14px; margin: 0; padding: 0; list-style: none; }
+.wk-idx-row { display: grid; grid-template-columns: minmax(0, 1fr) auto 40px 68px minmax(0, 13ch) 28px; align-items: center; gap: 10px; min-height: 30px; padding: 2px 12px; border-radius: var(--radius-sm); font-size: var(--text-xs); color: var(--muted); }
+.wk-idx-row:hover { background: var(--role-plain-soft); }
+.wk-idx-row:focus-visible { outline: none; background: var(--brand-soft); }
+.wk-idx-t { grid-column: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); font-size: var(--text-sm); font-weight: 600; }
+.wk-idx-t:hover { color: var(--brand); text-decoration: none; }
+.wk-idx-row > .kit-chip, .wk-wait-n { grid-column: 2; }
+.wk-idx-row > .kit-chip + .wk-wait-n { display: none; }
+.wk-wait-n { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border: 1px solid var(--role-wait-line); border-radius: var(--radius-pill); color: var(--role-wait); font-weight: 600; font-variant-numeric: tabular-nums; }
+.wk-idx-bar { grid-column: 3; position: relative; height: 4px; border-radius: 2px; background: var(--trk-blocked); overflow: hidden; }
+.wk-idx-bar::before { content: ""; position: absolute; inset: 0 auto 0 0; width: calc(var(--d) + var(--l)); background: var(--role-active); }
+.wk-idx-bar::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--d); background: var(--role-good-mark); }
+.wk-idx-n { grid-column: 4; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wk-idx-n b { color: var(--ink-2); font-weight: 600; }
+.wk-idx-p { grid-column: 5; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wk-idx-at { grid-column: 6; text-align: right; color: var(--faint); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* What can be done with the plan now: a row a step, its state as a dot. */
+.wk-now { display: flex; flex-direction: column; gap: 1px; margin: 0; padding: 0 10px 8px; list-style: none; }
+.wk-now-row {
+  display: grid; grid-template-columns: 9px minmax(0, 1fr) fit-content(21ch) auto; align-items: center; gap: 10px; min-height: 30px; padding: 2px 8px;
+  border-radius: var(--radius-sm); cursor: pointer;
+}
+.wk-now-row:hover { background: var(--role-plain-soft); }
+.wk-now-row:focus-visible, .wk-now-row[data-panel-current] { outline: none; background: var(--brand-soft); }
+.wk-now-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); font-size: var(--text-sm); }
+.wk-now-t:hover { color: var(--brand); text-decoration: none; }
+.wk-now-sub { display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; overflow: hidden; color: var(--muted); font-size: var(--text-xs); white-space: nowrap; }
+.wk-now-sub a { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: inherit; }
+.wk-now-sub > .lease { flex: none; }
+.wk-now-sub.is-broken { color: var(--role-broken); font-weight: 600; }
+.wk-now-row .work-id { flex-wrap: nowrap; }
+.wk-now-more { padding: 3px 8px 3px 27px; color: var(--faint); font-size: var(--text-xs); }
+.wk-now-more .copy-btn { font-family: inherit; }
+.wk-now-more > span + .copy-btn { margin-left: 10px; }
+.done-plan-proj { color: var(--muted); font-family: inherit; font-size: var(--text-xs); }
+.plan-shipped .done-plan > a.done-plan-proj { font-family: inherit; font-weight: 400; }
+.plan-shipped > .kit-foot { border-top: 1px solid var(--border); }
+.wk-now-note { padding: 4px 8px 2px 27px; color: var(--muted); font-size: var(--text-xs); }
+/* What waits on the owner: one quiet amber line, a link to where it is
+   answered. Its count is amber; the first of them follows in plain ink. */
+.wk-wait-line { display: flex; align-items: center; gap: 6px 12px; min-width: 0; padding: 2px 8px; }
+.wk-waits { display: flex; flex: 1 1 0; align-items: center; gap: 9px; min-width: 0; min-height: 28px; color: var(--ink-2); font-size: var(--text-sm); }
+.wk-waits:hover { text-decoration: none; }
+.wk-waits:hover .wk-waits-lead { color: var(--ink); }
+.wk-waits > .ico { flex: none; width: 9px; height: 12px; color: var(--role-wait); }
+.wk-waits > b { flex: none; color: var(--role-wait); font-weight: 600; white-space: nowrap; }
+.wk-waits-lead { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.wk-waits:focus-visible { outline: none; box-shadow: var(--shadow-focus); border-radius: var(--radius-xs); }
+.wk-wait-line > .plan-approve { flex: none; margin: 0; }
+
+/* A project's tab: what waits on the owner there, three rows and the rest
+   behind one line, each a link to its item on Home. */
+.wk-wait-list { margin: 0 0 16px; padding: 12px 8px 8px; border: 1px solid var(--role-wait-line); border-radius: var(--radius-lg); background: var(--surface); }
+.wk-wait-hd { display: flex; align-items: baseline; gap: 8px; margin: 0 10px 6px; color: var(--role-wait); font-size: var(--text-sm); font-weight: 700; }
+.wk-wait-hd h2 { margin: 0; color: inherit; font: inherit; }
+.wk-wait-hd .n { font-size: var(--text-xs); font-weight: 600; font-variant-numeric: tabular-nums; }
+.wk-wait-hd a { margin-left: auto; font-size: var(--text-xs); font-weight: 600; }
+.wk-wait-list ul { margin: 0; padding: 0; list-style: none; }
+.wk-wait-row { display: grid; grid-template-columns: 12px minmax(0, 5fr) minmax(0, 3fr) 48px; align-items: center; gap: 12px; min-height: 32px; padding: 2px 10px; border-radius: var(--radius-sm); }
+.wk-wait-row:hover { background: var(--role-plain-soft); }
+.wk-wait-row:focus-visible { outline: none; background: var(--brand-soft); }
+.wk-wait-row > a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); font-size: var(--text-sm); font-weight: 600; }
+.wk-wait-row > a:hover { color: var(--brand); text-decoration: none; }
+.wk-wait-sub { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: var(--text-xs); }
+.wk-wait-at { color: var(--faint); font-size: var(--text-xs); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.wk-wait-more > summary { display: inline-flex; align-items: center; gap: 8px; min-height: 28px; margin: 2px 10px 0 34px; color: var(--ink-2); font-size: var(--text-xs); font-weight: 600; cursor: pointer; list-style: none; }
+.wk-wait-more > summary::-webkit-details-marker { display: none; }
+.wk-wait-more > summary::after { content: ""; width: 5px; height: 5px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-2px) rotate(45deg); opacity: 0.7; }
+.wk-wait-more[open] > summary::after { transform: translateY(1px) rotate(-135deg); }
+.wk-wait-more > summary:focus-visible { outline: none; box-shadow: var(--shadow-focus); border-radius: var(--radius-xs); }
+
+/* The card's foot: what the plan says of itself, and the fold of its steps. */
+.wk-plan > .plan-fold { margin-top: auto; }
+.wk-plan-ft { display: flex; align-items: baseline; gap: 16px; padding: 10px 18px; border-top: 1px solid var(--border); color: var(--muted); cursor: pointer; list-style: none; }
+.wk-plan-ft::-webkit-details-marker { display: none; }
+.wk-plan-ft:hover { background: var(--role-plain-soft); }
+.wk-plan-ft:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+.wk-plan-ft > .plan-answer { flex: 1 1 0; min-width: 0; padding: 0; border: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: var(--text-xs); }
+.wk-plan-ft > .plan-answer b { color: var(--ink-2); font-weight: 600; }
+.plan-fold[open] > .wk-plan-ft > .plan-answer { white-space: normal; }
+.wk-fold-lbl { flex: none; display: inline-flex; align-items: center; gap: 7px; color: var(--ink-2); font-size: var(--text-xs); font-weight: 600; white-space: nowrap; }
+.wk-fold-lbl::after { content: ""; width: 5px; height: 5px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-2px) rotate(45deg); opacity: 0.7; }
+.plan-fold[open] > .wk-plan-ft { background: var(--surface-2); }
+.plan-fold[open] > .wk-plan-ft .wk-fold-lbl::after { transform: translateY(1px) rotate(-135deg); }
+.plan-line-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 8px 18px; border-bottom: 1px solid var(--border); font-size: var(--text-xs); }
 .plan-line-acts form { display: inline-flex; margin: 0; }
+.plan-line-body { border-top: 1px solid var(--border); }
 .plan-line-body > .kit-foot { border-bottom: 1px solid var(--border); }
-.plan-lazy-box:not([data-loaded="1"]) { padding: 10px 14px; font-size: var(--text-xs); }
+.plan-lazy-box:not([data-loaded="1"]) { padding: 10px 18px; color: var(--muted); font-size: var(--text-xs); }
 .plan-lazy-box.dossier-error { color: var(--role-broken); }
+/* ---- A plan's steps (plan-card-steps, plan-step) --------------------------
+   One line a step, as the Tasks list draws a task: its state as a mark, its
+   title, what it unblocks, its id; and under the title, only when something
+   holds it, what. A step that asks the owner keeps its decision at the end
+   of its own line. A project's off-plan tasks are the same rows. */
+:is(.plan-col, .offplan-card) { container-type: inline-size; min-width: 0; }
+.plan-col + .plan-col { border-top: 1px solid var(--border); }
+:is(.plan-col, .offplan-card) .step-item { position: relative; border-bottom: 1px solid var(--border); }
+:is(.plan-col, .offplan-card) .step-item:last-child, :is(.plan-col, .offplan-card) .step { border-bottom: 0; }
+:is(.plan-col, .offplan-card) .step-row { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto auto; align-items: center; gap: 1px 12px; min-height: 44px; padding: 7px 14px; box-sizing: border-box; }
+:is(.plan-col, .offplan-card) .step .t { grid-area: 1 / 2; overflow-wrap: anywhere; line-height: 1.4; }
+:is(.plan-col, .offplan-card) .step .step-why { grid-area: 2 / 2 / auto / -1; gap: 2px 14px; margin: 0; font-size: var(--text-xs); }
+:is(.plan-col, .offplan-card) .step .step-why:empty { display: none; }
+:is(.plan-col, .offplan-card) .step .step-end { grid-area: 1 / 4; flex-wrap: nowrap; gap: 10px; margin: 0; }
+:is(.plan-col, .offplan-card) .step-row > .kind { grid-area: 1 / 3; align-self: center; padding: 0; border: 0; background: none; font-size: var(--text-xs); }
+:is(.plan-col, .offplan-card) .step .meta .edge { max-width: 100%; padding: 0; border: 0; background: none; font-size: var(--text-xs); font-weight: 400; }
+.step .step-why .edge[data-gate-who="owner"] { color: var(--role-wait); }
+/* What the line under it, or what it unblocks, already says. */
+:is(.plan-col, .offplan-card) .step.blocked:has(.step-why > .edge) > .step-row > .kind, :is(.plan-col, .offplan-card) .step.ready:has([data-unblocks]) > .step-row > .kind { display: none; }
+/* One slot for the actions, as wide in every row of a group that has one, so
+   the ids stand in one column. */
+:is(.plan-col, .offplan-group):has(.work-answer) .step-row { padding-right: 116px; }
+:is(.plan-col, .offplan-group):has(.work-gate > .work-gate-form) .step-row { padding-right: 172px; }
+:is(.plan-col, .offplan-card) .step + .work-gate { padding: 0 14px 0 40px; border: 0; }
+:is(.plan-col, .offplan-card) .step + .work-gate:has(> :is(.work-gate-q, .work-gate-ready, .work-gate-lead, .work-answer[open])) { padding-bottom: 9px; }
+:is(.plan-col, .offplan-card) .step + .work-gate > .work-gate-q { margin-top: -4px; color: var(--ink-2); font-size: var(--text-sm); font-weight: 400; }
+:is(.plan-col, .offplan-card) .step + .work-gate > .work-gate-form, :is(.plan-col, .offplan-card) .work-answer > summary { position: absolute; top: 8px; right: 12px; margin: 0; }
+:is(.plan-col, .offplan-card) .work-answer > summary { min-height: 28px; border-radius: var(--radius-sm); }
+:is(.plan-col, .offplan-card) .step-alert { padding-left: 40px; }
+/* A narrow column gives the title its whole line, and the rest the next. */
+@container (max-width: 600px) {
+  :is(.plan-col, .offplan-card) .step-row { grid-template-columns: 14px minmax(0, 1fr); gap: 3px 12px; }
+  :is(.plan-col, .offplan-card) .step .t, :is(.plan-col, .offplan-card) .step .step-why { grid-column: 2; }
+  :is(.plan-col, .offplan-card) .step .step-end { grid-area: 3 / 2; justify-self: start; }
+  :is(.plan-col, .offplan-card) .step-row > .kind { display: none; }
+  :is(.plan-col, .offplan-group):has(.work-answer) .step-row, :is(.plan-col, .offplan-group):has(.work-gate > .work-gate-form) .step-row { padding-right: 14px; }
+  :is(.plan-col, .offplan-card) .work-answer > summary { top: auto; bottom: 7px; }
+  :is(.plan-col, .offplan-card) .step + .work-gate > .work-gate-form { position: static; margin: 0 0 10px; }
+  :is(.plan-col, .offplan-card) .step + .work-gate:has(> .work-gate-q) { min-height: 36px; padding-right: 112px; }
+  :is(.plan-col, .offplan-card) .step + .work-gate:has(> .work-answer[open]) { padding: 0 14px 42px 40px; }
+}
+/* A row lit because the row under the pointer waits on it, or it on that row. */
+.step.is-before > .step-row { box-shadow: inset 3px 0 0 var(--role-active); background: var(--role-active-soft); }
+.step.is-after > .step-row { box-shadow: inset 3px 0 0 var(--trk-ready); background: var(--role-plain-soft); }
+
+/* ---- A question's answer, behind Answer (task_shared.html's work-gate) ---- */
+.work-answer { min-width: 0; }
+.work-answer > summary {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 24px; padding: 1px 10px; border: 1px solid var(--border-strong); border-radius: var(--radius-pill);
+  background: var(--surface); color: var(--ink); font-family: var(--font-sans); font-size: var(--text-xs); font-weight: 600; cursor: pointer; list-style: none; white-space: nowrap;
+}
+.work-answer > summary::-webkit-details-marker { display: none; }
+.work-answer > summary .ico { width: 12px; height: 12px; }
+.work-answer > summary:hover { border-color: var(--brand); color: var(--brand); }
+.work-answer > summary:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+.work-answer[open] > summary { border-color: var(--brand); color: var(--brand); }
+.work-answer > .work-gate-form { margin-top: 8px; }
+
+/* ---- A plan's own page: the cockpit ---------------------------------------
+   Where the plan stands (the large figure, the large track, its legend), the
+   head's four panels, then the steps in their columns. */
+.wk-cock { display: flex; flex-direction: column; gap: 14px; padding: 20px 24px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+.wk-cock .wk-legend { margin-top: 0; }
+.plan-page .plan-lines { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 12px; border: 0; }
+.plan-page .plan-lines > div { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
+.plan-page .plan-lines > div + div { border-top: 1px solid var(--border); }
+.plan-page .plan-lines dt { display: flex; align-items: baseline; gap: 6px; color: var(--ink); font-size: var(--text-sm); font-weight: 600; }
+.plan-page .plan-lines dt .n { color: var(--muted); }
+.plan-page .plan-lines dd { display: flex; flex-direction: column; gap: 6px; }
+.wk-wait-box .wk-wait-more > summary { margin: 0; }
+.wk-wait-box .wk-wait-more[open] > summary { margin-bottom: 6px; }
+.wk-wait-box .wk-wait-more > p + p { margin-top: 6px; }
+.wk-wait-box.is-wait { border-color: var(--role-wait-line); }
+.wk-wait-box.is-wait dt { color: var(--role-wait); }
+/* A plan with no note beside it is one column. */
+.item-page[data-item="plan"] .item-side { max-width: 340px; }
+.item-page[data-item="plan"] .item-side:not(:has(> .item-card)) { display: none; }
+.plan-page .plan-ledger .who:not(.owner) { display: none; }
+/* Now has the width, Next and Then stand beside it, one over the other, and
+   Done is a line under them all: what can be acted on is read first. */
+.plan-page .plan-cols { display: grid; grid-template-columns: minmax(0, 1fr); border-top: 0; }
+@media (min-width: 1200px) {
+  .plan-page .plan-cols:has(> [data-col="now"]):has(> :is([data-col="next"], [data-col="then"])) { grid-template-columns: minmax(0, 9fr) minmax(0, 5fr); }
+  .plan-page .plan-cols:has(> :is([data-col="next"], [data-col="then"])) > [data-col="now"] { grid-row: 1 / span 3; border-right: 1px solid var(--border); }
+  .plan-page .plan-cols:has(> [data-col="now"]) > :is([data-col="next"], [data-col="then"]) { grid-column: 2; }
+  .plan-page .plan-cols:has(> [data-col="now"]) > [data-col="done"] { grid-column: 1 / -1; border-top: 1px solid var(--border); }
+}
+.plan-page .plan-page-card { border-color: var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+
+/* ---- Tasks: one list, read like a table ------------------------------------
+   Every row has the same cells in the same places: the mark, the title,
+   what holds it, what it unblocks, where it belongs, its time in state, its
+   id, its action. The mark of an id that was copied stands under the row
+   over its whole width. */
+.tk-cols, .tl-list .kit-row.is-list {
+  display: grid; grid-template-columns: 12px minmax(0, 7fr) minmax(0, 5fr) 92px minmax(0, 4fr) 118px 96px 142px;
+  align-items: center; column-gap: 16px; row-gap: 0;
+}
+.tk-cols { padding: 7px 16px 6px; border-bottom: 1px solid var(--border); background: var(--surface-solid); color: var(--faint); font-size: var(--text-xs); font-weight: 600; }
+.tk-cols > :nth-child(1) { grid-column: 2; }
+.tk-cols > .is-end { text-align: right; }
+.tl-list .kit-row.is-list { position: relative; min-height: 40px; padding: 5px 16px; }
+.tl-list .kit-row > .kit-mark { grid-column: 1; grid-row: 1; margin: 0; }
+/* The mark is the square a plan's track draws the task as (.wk-dot). */
+:is(.tl-list .kit-row, .wk-wait-row) > .kit-mark { margin: 0; border: 0; border-radius: 2px; background: var(--trk-ready); }
+.tl-list .kit-row[data-mark="gate"] > .kit-mark, .tl-list .kit-row[data-mark="proposed"] > .kit-mark, .wk-wait-row[data-mark="gate"] > .kit-mark { background: var(--role-wait-mark); }
+.tl-list .kit-row[data-mark="live"] > .kit-mark { background: var(--role-active); }
+.tl-list .kit-row:is([data-mark="lapsed"], [data-mark="claimless"]) > .kit-mark { background: var(--role-broken); }
+.tl-list .kit-row[data-mark="waiting"] > .kit-mark { background: var(--trk-others); }
+.tl-list .kit-row[data-mark="blocked"] > .kit-mark { background: var(--trk-blocked); }
+.tl-list .kit-row[data-mark="done"] > .kit-mark { background: var(--role-good-mark); }
+.tl-list .kit-row[data-mark="dropped"] > .kit-mark { background: var(--trk-dropped); }
+.tl-list .kit-row.is-list > .kit-main { grid-column: 2; grid-row: 1; flex-direction: row; align-items: center; gap: 8px; min-width: 0; }
+.tl-list .kit-row .kit-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-sm); font-weight: 600; }
+.tl-list .kit-row > .tk-line { grid-column: 3; grid-row: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-xs); }
+.tl-list .kit-row > .tk-next { grid-column: 4; grid-row: 1; color: var(--ink-2); font-size: var(--text-xs); white-space: nowrap; }
+/* Where: the project, then the plan, in plain words. Only the plan is cut;
+   the mark of a restricted account keeps its own place at the end. */
+.tl-list .kit-row > .tk-where { grid-column: 5; grid-row: 1; display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--muted); font-size: var(--text-xs); white-space: nowrap; }
+.tk-proj { flex: 0 1 auto; min-width: 5ch; overflow: hidden; text-overflow: ellipsis; color: var(--ink-2); }
+.tk-plan { flex: 0 9999 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
+.tk-plan::before { content: "/"; margin-right: 6px; color: var(--faint); }
+.tk-plan:hover { color: var(--brand); text-decoration: none; }
+.tk-acct { flex: none; display: inline-flex; margin-left: 2px; color: var(--faint); cursor: help; }
+.tk-acct > .ico { width: 13px; height: 13px; }
+.wk-now-sub > .tk-acct { margin: 0 6px 0 0; vertical-align: -2px; }
+.tk-acct > .kind { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.tl-list .kit-row > .tk-age { grid-column: 6; grid-row: 1; color: var(--faint); font-size: var(--text-xs); font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+.tl-list .kit-row[data-stale] > .tk-age { color: var(--ink-2); font-weight: 600; }
+.tl-list .kit-row > .work-id { display: contents; }
+.tl-list .kit-row > .work-id > .id-chip { grid-column: 7; grid-row: 1; justify-self: end; }
+.tl-list .kit-row > .work-id > .id-trail { grid-column: 2 / -1; grid-row: 3; padding-bottom: 4px; font-weight: 400; }
+.tl-list .kit-row.is-list > .kit-end { grid-column: 8; grid-row: 1; justify-content: flex-end; gap: 4px; min-width: 0; }
+.tl-list .kit-row.is-list > .kit-end .ract { white-space: nowrap; }
+.tl-list .kit-row .tk-drop { padding-inline: 7px; }
+/* Closing a task is a step of a sweep, not the row's news: the button waits
+   without its frame until the row is pointed at or in focus. */
+@media (hover: hover) { .tl-list .kit-row:not(:hover, :focus-within) .ract[data-task-act="done"] { border-color: transparent; background: none; color: var(--muted); } }
+.tl-list .kit-row .tk-drop:not([data-armed]) { border-color: transparent; background: none; color: var(--faint); }
+.tl-list .kit-row:hover .tk-drop:not([data-armed]), .tl-list .kit-row:focus-within .tk-drop:not([data-armed]) { color: var(--danger); }
+/* What a gate asks, on one line under the row: who and what where the
+   row's own line does not say them, the question, when it is ready. */
+.tl-list .kit-row > .work-gate { grid-column: 2 / 6; grid-row: 2; flex-direction: row; align-items: baseline; gap: 0 12px; margin: 0 0 5px; }
+.tl-list .kit-row > .work-gate > p, .tl-list .kit-row .work-gate-q { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl-list .kit-row .work-gate-q { font-size: var(--text-xs); font-weight: 400; color: var(--ink-2); }
+/* A row of Needs you: the title over what it waits for, and beside that,
+   under What holds it, the question: one shape whatever the gate asks.
+   Answer stands where every row's action does and stays there when it
+   opens the field under the two lines. */
+.tl-list .kit-row.is-list[data-need] { padding-block: 7px; }
+.tl-list .kit-row.is-list[data-need] > .kit-main { grid-column: 2 / 4; min-height: 28px; }
+.tl-list .kit-row[data-need] > .tk-line { grid-column: 2; grid-row: 2; }
+.tl-list .kit-row[data-need] > .work-gate { display: contents; }
+.tl-list .kit-row[data-need] > .work-gate > .work-gate-q { grid-column: 3 / 6; grid-row: 2; justify-self: start; max-width: 100%; }
+.tl-list .kit-row[data-need] > .work-gate > .work-gate-lead { grid-column: 3 / 6; grid-row: 2; }
+.tl-list .kit-row[data-need] > .work-gate > .work-gate-lead + .work-gate-q { grid-column: 4 / 6; }
+.tl-list .kit-row[data-need] > .work-gate > .work-gate-ready { grid-column: 6 / -1; grid-row: 2; text-align: right; }
+.tl-list .kit-row[data-need] > .work-gate > .work-answer { grid-column: 2 / 6; grid-row: 3; }
+.tl-list .kit-row[data-need] > .work-gate > .work-answer > summary { position: absolute; top: 7px; right: 16px; min-height: 28px; padding-inline: 12px; border-radius: var(--radius-sm); }
+.tl-list .kit-row[data-need] > .work-gate > .work-answer[open] { padding: 8px 0 3px; }
+.tl-list .kit-row[data-need] > .work-gate > .work-answer > .work-gate-form { margin: 0; }
+.tl-list .kit-row[data-need]:has(.work-answer[open]) .work-gate-q { white-space: normal; color: var(--ink); }
+/* Its two lines leave where it belongs room for both names: the project,
+   then its plan under it, whole. The question keeps clear of the plan. */
+@media (min-width: 861px) {
+  .tl-list .kit-row.is-list:has(> .tk-line:empty) > .kit-main { grid-column: 2 / 4; } /* nothing holds it: the title has the room */
+  .tl-list .kit-row[data-need]:not(:has(.work-gate-q)) > .tk-line { grid-column: 2 / span 2; } /* no question beside it */
+  .tl-list .kit-row[data-need] > .tk-where { grid-row: 1 / span 2; display: grid; grid-template-rows: subgrid; grid-template-columns: minmax(0, max-content) max-content minmax(0, 1fr); gap: 0 6px; }
+  .tl-list .kit-row[data-need] > .tk-where > .tk-proj { grid-column: 1; grid-row: 1; }
+  .tl-list .kit-row[data-need] > .tk-where > .tk-acct { grid-column: 2; grid-row: 1; }
+  .tl-list .kit-row[data-need] > .tk-where > .tk-plan { grid-column: 1 / -1; grid-row: 2; }
+  .tl-list .kit-row[data-need] > .tk-where > .tk-plan::before { content: none; }
+  .tl-list .kit-row[data-need]:has(.tk-plan) > .work-gate > :is(.work-gate-q, .work-gate-lead) { grid-column-end: 5; }
+}
+.tk-more { padding: 8px 16px 9px 44px; border-top: 0; background: none; font-size: var(--text-xs); }
+.kit-group > .tk-more { border-top: 0; }
+.tl-list .kit-head.is-group h2 { font-size: var(--text-sm); }
+/* On a plan's steps the answer's fold sits under the question, at its left. */
+.step + .work-gate > .work-answer { align-self: flex-start; }
+.step + .work-gate > .work-answer[open] { align-self: stretch; }
+
+@media (max-width: 1180px) {
+  .wk-sum { grid-template-columns: auto minmax(0, 1fr); }
+  .wk-sum-side { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; gap: 4px 22px; max-width: none; padding: 12px 0 0; border-top: 1px solid var(--border); border-left: 0; }
+  .tk-cols, .tl-list .kit-row.is-list { grid-template-columns: 12px minmax(0, 6fr) minmax(0, 4fr) 80px minmax(0, 4fr) 108px 92px 138px; column-gap: 12px; }
+}
 @media (max-width: 860px) {
-  .plan-line-sum { flex-wrap: wrap; }
-  .plan-line-sum > .kit-title { flex: 1 1 60%; white-space: normal; }
-  .plan-line-bar { margin-left: 0; }
-  .plan-line-sum > .kit-sub { flex: 1 1 100%; white-space: normal; }
+  .wk-sum { grid-template-columns: minmax(0, 1fr); padding: 16px; }
+  .wk-sum-fig strong, .wk-cock-fig strong { font-size: var(--text-3xl); }
+  .wk-cock { padding: 16px; }
+  .wk-plan-hd { flex-wrap: wrap; padding-inline: 14px; }
+  .wk-plan-hd .kit-title { flex: 1 1 100%; white-space: normal; }
+  .wk-plan-num { order: 1; margin-left: 0; padding-left: 0; }
+  .wk-plan-hd > :not(.kit-title, .wk-plan-num) { order: 2; }
+  .wk-plan > .trk { margin-inline: 14px; }
+  .wk-plan-meta, .wk-plan-ft, .plan-line-acts { padding-inline: 14px; }
+  .wk-now { padding-inline: 6px; }
+  .wk-now-row { grid-template-columns: 9px minmax(0, 1fr) auto; row-gap: 0; padding-block: 5px; }
+  .wk-now-row > .wk-now-sub { grid-column: 2; grid-row: 2; justify-content: flex-start; max-width: none; }
+  .wk-now-t { white-space: normal; }
+  .wk-now-row > .work-id { grid-column: 3; grid-row: 1 / span 2; }
+  .wk-plan-ft { flex-wrap: wrap; gap: 4px 12px; }
+  .wk-plan-ft > .plan-answer { flex-basis: 100%; white-space: normal; }
+  /* The list's cells stack: the title and its id on the first line, then
+     what holds it, then where it belongs and its time, then what its gate
+     asks beside the answer, or its action. */
+  .tk-cols { display: none; }
+  .tl-list .kit-row.is-list, .tl-list .kit-row.is-list[data-need] { grid-template-columns: 12px minmax(0, 1fr) auto; column-gap: 10px; padding: 9px 14px; }
+  .tl-list .kit-row .kit-title { white-space: normal; }
+  .tl-list .kit-row.is-list > .kit-main, .tl-list .kit-row.is-list[data-need] > .kit-main { grid-column: 2; }
+  .tl-list .kit-row > .work-id > .id-chip { grid-column: 3; grid-row: 1; }
+  .tl-list .kit-row > .tk-line, .tl-list .kit-row[data-need] > .tk-line { grid-column: 2 / -1; grid-row: 2; white-space: normal; }
+  .tl-list .kit-row > .tk-line:empty { display: none; }
+  .tl-list .kit-row > .work-gate, .tl-list .kit-row[data-need] > .work-gate { display: flex; grid-column: 2 / -1; grid-row: 5; flex-wrap: wrap; }
+  .tl-list .kit-row > .work-gate > p, .tl-list .kit-row .work-gate-q { white-space: normal; }
+  .tl-list .kit-row[data-need] > .work-gate > .work-gate-q { flex-basis: 100%; }
+  .tl-list .kit-row[data-need] > .work-gate > .work-answer > summary { position: static; }
+  .tl-list .kit-row[data-need] > .work-gate > .work-answer, .tl-list .kit-row[data-need] > .work-gate > .work-answer[open] { flex: 1 1 100%; padding: 4px 0 0; }
+  .tl-list .kit-row > .tk-where { grid-column: 2; grid-row: 3; }
+  .tl-list .kit-row > .tk-age { grid-column: 3; grid-row: 3; }
+  .tl-list .kit-row > .tk-next { grid-column: 2 / -1; grid-row: 4; }
+  .tl-list .kit-row.is-list > .kit-end { grid-column: 2 / -1; grid-row: 6; justify-content: flex-start; margin-left: 0; }
+  .tl-list .kit-row.is-list > .kit-end:empty { display: none; }
+  .tl-list .kit-row.is-list > .kit-end:not(:empty) { margin-top: 6px; }
+  .tl-list .kit-head.is-group > .kit-gloss { order: 1; flex: 1 1 100%; } /* the count stays beside the name */
+  .tl-list .kit-row > .work-id > .id-trail { grid-row: 7; }
+  .tk-more { padding-left: 36px; }
+  .wk-idx > ul { row-gap: 4px; }
+  .wk-idx-row { grid-template-columns: minmax(0, 1fr) auto 32px; gap: 3px 10px; padding-block: 6px; }
+  .wk-idx-t { white-space: normal; overflow-wrap: anywhere; }
+  .wk-idx-at { grid-column: 3; grid-row: 1; }
+  .wk-idx-p { grid-column: 1; grid-row: 2; }
+  .wk-idx-n { grid-column: 2 / -1; grid-row: 2; }
+  .wk-idx-bar { grid-column: 1 / -1; grid-row: 3; }
+  .wk-wait-row { grid-template-columns: 12px minmax(0, 1fr) auto; row-gap: 0; padding-block: 6px; }
+  .wk-wait-row > a { white-space: normal; }
+  .wk-wait-sub { grid-column: 2; grid-row: 2; }
 }
 }

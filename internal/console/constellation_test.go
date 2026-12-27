@@ -117,7 +117,7 @@ func TestBuildSky_RingsFollowTheConsoleThresholds(t *testing.T) {
 					require.NotContains(t, st, `data-s="1"`, c.name)
 				}
 			}
-			require.Contains(t, starTag(t, svg, mems[0].ID), `class="st warm"`, "today's stars twinkle")
+			require.Contains(t, starTag(t, svg, mems[0].ID), `class="st" style="transform:translate(`, "its ring is its place: a star of today is marked no other way")
 			freshTag := starTag(t, svg, fresh.ID)
 			require.Contains(t, freshTag, `class="st fav new"`, "a star, and new today")
 			require.NotContains(t, freshTag, "data-t=", "never surfaced carries no time")
@@ -225,7 +225,8 @@ func TestBuildSky_DrawsEveryMemory(t *testing.T) {
 	require.NotContains(t, svg, "NaN")
 	require.NotContains(t, svg, "Inf")
 
-	pos := regexp.MustCompile(`data-x="([-\d.]+)" data-y="([-\d.]+)"`)
+	pos := regexp.MustCompile(`style="transform:translate\(([-\d.]+)px,([-\d.]+)px\)"`)
+	require.Len(t, pos.FindAllStringSubmatch(svg, -1), 1500, "every star says where it is, once")
 	for _, m := range pos.FindAllStringSubmatch(svg, -1) {
 		x, _ := strconv.ParseFloat(m[1], 64)
 		y, _ := strconv.ParseFloat(m[2], 64)
@@ -254,8 +255,57 @@ func TestBuildSky_Deterministic(t *testing.T) {
 	require.Equal(t, one.SVG, two.SVG)
 	require.Equal(t, 20, one.Total)
 	require.Len(t, one.Scopes, 3)
-	require.Contains(t, starTag(t, string(one.SVG), mems[0].ID), `class="st hi warm"`,
-		"the most-pulled, freshly surfaced memory wears a halo and twinkles")
+	require.Contains(t, starTag(t, string(one.SVG), mems[0].ID), `class="st hi"`, "the most-pulled memory wears a halo")
+	require.Equal(t, 1, strings.Count(string(one.SVG), `<circle class="halo" r="`), "and it alone")
+}
+
+// A halo marks the few stars agents pull most: from skyHaloAt up, the most
+// pulled first, and skyHaloMost at most. A halo on every star of a busy sky
+// said nothing. Its fill is the stylesheet's, by kind, and no star carries
+// anything that moves at rest.
+func TestBuildSky_AHaloMarksTheFewMostPulled(t *testing.T) {
+	now := time.Now()
+	var mems []core.Memory
+	stats := map[string]store.RetrievalStat{}
+	for i := range 200 {
+		id := mustID(t)
+		mems = append(mems, core.Memory{ID: id, Kind: core.KindGotcha, Name: "m" + strconv.Itoa(i), Project: "p"})
+		u := 0.5
+		switch {
+		case i < 30:
+			u = 1
+		case i < 130:
+			u = 0.8
+		}
+		stats[id] = store.RetrievalStat{LastInjectedAt: &now, Utility: u}
+	}
+	sky := buildSky(mems, stats, now, stDefaultStaleDays)
+	require.NotNil(t, sky)
+	svg := string(sky.SVG)
+	require.Equal(t, skyHaloMost, strings.Count(svg, `<circle class="halo" r="`))
+	require.Equal(t, skyHaloMost, strings.Count(svg, `class="st hi"`))
+	for i, m := range mems {
+		switch tag := starTag(t, svg, m.ID); {
+		case i < 30:
+			require.Contains(t, tag, `class="st hi"`, "the most pulled wear one first")
+		case i >= 130:
+			require.Contains(t, tag, `class="st" `, "under the line, none")
+		}
+	}
+	require.Equal(t, svg, string(buildSky(mems, stats, now, stDefaultStaleDays).SVG), "equally pulled stars are chosen the same way each time")
+
+	require.NotContains(t, svg, "--d:", "no star carries a delay: none moves at rest")
+	require.NotContains(t, svg, "url(#sky-h-", "a halo's fill is named once, in the stylesheet")
+	css := string(staticFiles["screen-sky.css"].body)
+	require.Contains(t, css, `.st .halo { fill: url(#sky-h-`+string(core.KindRefuted)+`); }`, "a kind the console does not know borrows one")
+	for _, k := range core.MemoryKinds {
+		require.Contains(t, svg, `<radialGradient id="sky-h-`+string(k)+`">`)
+		if k != core.KindRefuted {
+			require.Contains(t, css, `.st[data-k="`+string(k)+`"] .halo { fill: url(#sky-h-`+string(k)+`); }`)
+		}
+	}
+	require.NotContains(t, string(staticFiles["console.css"].body), "sky-twinkle")
+	require.NotContains(t, string(staticFiles["sky.js"].body), "animation")
 }
 
 // A star keeps its slot while its scope and ring hold: a newly written memory

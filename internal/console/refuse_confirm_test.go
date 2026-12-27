@@ -57,7 +57,7 @@ func TestRefuseHold_HeldEntryShowsTheTriggersChange(t *testing.T) {
 	require.NoError(t, err)
 
 	card := stHeldCard(t, getPeek(t, f.mux, "/console/held").Body.String(), h.ID)
-	require.Contains(t, card, `<li class="held-reason" data-family="rule"><code>trigger.refuse</code>`)
+	require.Contains(t, card, `<li class="held-reason" data-family="rule" data-code="trigger.refuse" title="trigger.refuse">`)
 	require.Contains(t, card, screening.Describe(screening.ReasonRefuseTrigger))
 	var data heldPageData
 	getJSON(t, f.mux, "/console/held?format=json", &data)

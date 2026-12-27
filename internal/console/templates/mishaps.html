@@ -32,7 +32,7 @@
 {{if ne .Tab "insights"}}{{with .Review}}{{if .New}}
 <section class="mishap-review" id="mishap-review" data-review-new="{{.New}}" aria-label="Your review">
   <span class="mishap-review-ico">{{icon "inbox"}}</span>
-  <p><strong>{{.New}}</strong> new {{if eq .New 1}}report{{else}}reports{{end}} {{with .At}}since the last one you marked reviewed, from {{timeAs . (agoPhrase .)}}{{else}}not reviewed yet{{end}}.</p>
+  <p>{{if and (not .At) (eq .New $.Data.Total)}}You have not marked any of them reviewed yet.{{else}}<strong>{{digits .New}}</strong> new {{if eq .New 1}}report{{else}}reports{{end}} {{with .At}}since the last one you marked reviewed, from {{timeAs . (agoPhrase .)}}{{else}}not reviewed yet{{end}}.{{end}}</p>
   <form method="post" action="/console/mishaps/reviewed">
     <input type="hidden" name="through" value="{{.Through}}">
     <input type="hidden" name="return" value="{{.Return}}">
@@ -100,7 +100,7 @@
       {{with .Types}}<span class="ms-tile-sub">{{joinAnd .}}</span>{{end}}
     </a>{{end}}
   </nav>
-  {{range .Levels}}{{with .Ask}}<p class="ms-ask">{{icon "sparkles"}}<span><strong>{{digits (sub $d.Total $d.Rated)}}</strong> of {{digits $d.Total}} reports are not rated yet.</span> <a href="{{.}}" data-seam-query>Rate them with the impact review {{icon "arrow-right"}}</a></p>{{end}}{{end}}
+  {{range .Levels}}{{with .Ask}}<p class="ms-ask">{{icon "sparkles"}}<span><strong>{{digits (sub $d.Total $d.Rated)}}</strong> not rated yet.</span> <a href="{{.}}" data-seam-query>Rate them with the impact review {{icon "arrow-right"}}</a></p>{{end}}{{end}}
 </section>
 {{end}}
 
@@ -141,7 +141,7 @@
   <ol class="ms-mem-list">
     {{range .Memories}}{{template "ms-mem-row" .}}{{end}}
   </ol>
-  {{with .Rest}}<details class="ms-more"><summary>{{plural (len .) "more memory" "more memories"}}</summary><ol class="ms-mem-list">{{range .}}{{template "ms-mem-row" .}}{{end}}</ol></details>{{end}}
+  {{with .Rest}}<details class="ms-more"><summary>{{plural (len .) "more memory" "more memories"}}</summary><ol class="ms-mem-list is-lines">{{range .}}{{template "ms-mem-line" .}}{{end}}</ol></details>{{end}}
   {{else}}
   <p class="ms-empty-line">No report here named a memory. A report that names the memory it violated, by its exact name, is counted here.</p>
   {{end}}
@@ -168,6 +168,12 @@
 </li>
 {{end}}
 
+{{/* ms-mem-line is a memory behind the toggle, on one line: the long tail
+     is most of the list, and every row of it repeated the icon and two
+     tooltips the first rows already explain. */}}
+{{define "ms-mem-line"}}<li class="ms-mem{{with .Verdict}} is-{{.}}{{end}}">{{if .Missing}}<span class="ms-mem-name" title="This memory is no longer in the index">{{shortID .ID}}</span>{{else}}<a class="ms-mem-name" href="/console/memories/{{.ID}}" data-peek>{{.Name}}</a>{{end}}{{with .VerdictLabel}}<span class="ms-verdict">{{.}}</span>{{end}}<span class="ms-mem-figs">{{if .ReportsHref}}<a href="{{.ReportsHref}}" data-seam-query>{{plural .Count "report" "reports"}}</a>{{else}}{{plural .Count "report" "reports"}}{{end}}<span>reached agents <strong>{{digits .Surfaced}}</strong>&times;</span></span></li>
+{{end}}
+
 {{/* ===================================================================
      Reports: the filter bar, the compact list, the pager.
      =================================================================== */}}
@@ -175,7 +181,7 @@
 {{- $d := . -}}
 <section class="ms-card ms-reports" aria-labelledby="ms-list-h">
   <header class="ms-card-head">
-    <div><h2 id="ms-list-h">{{if .Filtered}}{{.ShownLabel}} match{{if eq .Shown 1}}es{{end}}{{else}}{{.ShownLabel}}{{end}}</h2>
+    <div><h2 id="ms-list-h">{{if .Filtered}}{{.ShownLabel}} match{{if eq .Shown 1}}es{{end}}{{else}}Every report{{end}}</h2>
     <p class="ms-gloss">newest first, {{.WindowLabel}}{{if .Rated}}; {{.RatedShare}} rated{{end}}</p></div>
   </header>
   {{with .Filters}}
@@ -210,8 +216,8 @@
     <li class="ms-row{{if .New}} is-new{{end}}" id="{{.ID}}">
       <details>
         <summary>
-          <span class="ms-impact{{with .Rating}} {{.Tone}}{{else}} is-none{{end}}" title="{{with .Rating}}{{.Label}} impact: {{.Why}}{{else}}Not rated yet{{end}}">{{with .Rating}}<i class="chart-swatch" aria-hidden="true"></i>{{.Label}}{{else}}not rated{{end}}</span>
-          <span class="ms-type" title="{{with .Hazard}}{{capitalize .}} hazard. {{end}}{{.Meaning}}">{{if .Type}}<i class="chart-swatch {{.HazardTone}}" aria-hidden="true"></i>{{.Type}}{{else}}untyped{{end}}</span>
+          <span class="ms-impact{{with .Rating}} {{.Tone}}{{else}} is-none{{end}}" title="{{with .Rating}}{{.Label}} impact: {{.Why}}{{else}}Not rated yet{{end}}">{{with .Rating}}<i class="chart-swatch" aria-hidden="true"></i>{{.Label}}{{else}}<span class="sr-only">not rated</span>{{end}}</span>
+          <span class="ms-type" title="{{with .Hazard}}{{capitalize .}} hazard. {{end}}{{.Meaning}}">{{if .Type}}<i class="chart-swatch {{.HazardTone}}" aria-hidden="true"></i>{{.Type}}{{else}}<span class="sr-only">untyped</span>{{end}}</span>
           <span class="ms-text">{{if .New}}<span class="ms-new">new</span>{{end}}{{if .Text}}{{codeSpans .Text}}{{else}}(no text){{end}}</span>
           <span class="ms-proj">{{if .Project}}{{.Project}}{{else}}global{{end}}</span>
           <span class="ms-when">{{agoTime .When}}</span>

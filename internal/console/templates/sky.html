@@ -18,7 +18,6 @@
     <nav class="ov2-window-tabs" aria-label="Observation window" data-seam-query>
       {{range .Windows}}<a class="{{if .Active}}active{{end}}"{{if .Active}} aria-current="page"{{end}} href="?w={{.Key}}">{{.Label}}</a>{{end}}
     </nav>
-    {{if .Links "/console/sessions"}}<a class="ov2-observed" href="/console/sessions?w={{.Window}}" title="The sessions with activity in this window, as Sessions lists them"><strong>{{.SessInWindow}}</strong>session{{if ne .SessInWindow 1}}s{{end}}</a>{{else}}<span class="ov2-observed"><strong>{{.SessInWindow}}</strong>session{{if ne .SessInWindow 1}}s{{end}}</span>{{end}}
     {{end}}
   </header>
   {{template "vitals-line" .VitalsLine}}
@@ -111,7 +110,7 @@
   <section class="ov2-panel sky-panel" id="sky" aria-label="Every memory" data-live-v="{{.Version}}"{{with .Base}} data-live-base="{{.}}"{{end}}>
     <header class="ov2-panel-head">
       <h2>Every memory</h2>
-      <span class="sky-sub">{{.Total}} active, each placed by when it last reached an agent</span>
+      <span class="sky-sub">{{digits .Total}} active, each placed by when it last reached an agent</span>
       <a href="/console/memories">Memories {{icon "arrow-right"}}</a>
       <button type="button" class="sky-fold" data-sky-fold aria-expanded="true" aria-controls="sky-body" title="Fold the sky away or show it; this browser remembers">{{icon "chevron-down"}}<span class="sky-fold-hide">Fold</span><span class="sky-fold-show">Show</span></button>
     </header>
@@ -134,13 +133,13 @@
               <i class="sky-swatch" data-b="{{.Band}}"></i>
               <span class="sky-band-l">{{.Label}}</span>
               <span class="sky-bar"><i data-b="{{.Band}}" style="width:{{.W}}%"></i></span>
-              <b>{{.N}}</b>
+              <b>{{digits .N}}</b>
             </button>
             {{end}}
           </div>
           {{if .Stale}}
           <button type="button" class="sky-stale" data-sky-stale aria-pressed="false">
-            {{icon "timer"}}<span><strong>{{.Stale}}</strong> going stale</span><small>not updated, not read and reached no agent in {{.StaleDays}} days</small>
+            {{icon "timer"}}<span><strong>{{digits .Stale}}</strong> going stale</span><small>not updated, not read and reached no agent in {{.StaleDays}} days</small>
           </button>
           {{end}}
           <h3 class="sky-eyebrow">Projects <span>{{len .Scopes}}</span></h3>
@@ -148,8 +147,7 @@
             {{range .Scopes}}
             <button type="button" class="sky-scope" data-sky-scope="{{.Slug}}" data-name="{{.Name}}"{{with .Href}} data-href="{{.}}"{{end}} aria-pressed="false">
               <span class="sky-scope-name">{{.Name}}</span>
-              <b>{{.N}}</b>
-              <span class="sky-mix" aria-hidden="true">{{range .Segs}}<i data-b="{{.Band}}" style="width:{{.W}}%"></i>{{end}}</span>
+              <b>{{digits .N}}</b>
             </button>
             {{end}}
           </div>
@@ -160,7 +158,7 @@
     <footer class="sky-legend">
       {{if .KeepKinds}}<div class="sky-kinds" id="sky-kinds" data-live-keep></div>{{else}}
       <div class="sky-kinds" id="sky-kinds" role="group" aria-label="Show only these kinds">
-        {{range .Kinds}}<button type="button" class="sky-kind" data-sky-kind="{{.Kind}}" aria-pressed="false"><i class="kdot" data-kind="{{.Kind}}"></i>{{.Kind}}<b>{{.N}}</b></button>{{end}}
+        {{range .Kinds}}<button type="button" class="sky-kind" data-sky-kind="{{.Kind}}" aria-pressed="false"><i class="kdot" data-kind="{{.Kind}}"></i>{{.Kind}}<b>{{digits .N}}</b></button>{{end}}
       </div>{{end}}
       {{/* The key and the icons never change while the daemon runs, so an
            answer drawn against a held chart keeps them as they are. */}}

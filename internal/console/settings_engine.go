@@ -76,8 +76,8 @@ func (r utilityProjectRow) Counts() string {
 	if r.RecentEvents == 0 && r.AgeDays == 0 {
 		return "no use yet"
 	}
-	return "asked for " + plural(r.RecentEvents, "time", "times") + " · " +
-		plural(r.RecentMemories, "memory", "memories") + " · " + plural(r.AgeDays, "day", "days")
+	return "asked for " + pluralDigits(r.RecentEvents, "time", "times") + " · " +
+		pluralDigits(r.RecentMemories, "memory", "memories") + " · " + plural(r.AgeDays, "day", "days")
 }
 
 // Why is the row's sub line before any time note: the force, or what the

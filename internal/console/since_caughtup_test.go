@@ -49,7 +49,7 @@ func snMove(t *testing.T, db *sql.DB, task, project string, at time.Time, payloa
 // snBriefSpan is which span Home's briefing tells ("caught-up", "long",
 // "never" or "too-old"), "" on a page with no briefing.
 func snBriefSpan(body string) string {
-	m := regexp.MustCompile(`data-home-brief="([^"]*)"`).FindStringSubmatch(body)
+	m := regexp.MustCompile(`data-home-moved="([^"]*)"`).FindStringSubmatch(body)
 	if m == nil {
 		return ""
 	}

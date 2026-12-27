@@ -126,7 +126,7 @@ func TestFF6Proposals_PlanPageAndTaskPage(t *testing.T) {
 	require.Contains(t, page, `data-word="proposed"`)
 	require.Contains(t, page, "Approve selected")
 	require.Contains(t, page, `id="proposals-form"`)
-	require.Contains(t, page, "2 proposed", "the plan's counts say how many wait")
+	require.Contains(t, page, `data-proposals="2"`, "the approval panel says how many wait")
 	require.Contains(t, page, `class="step proposed`, "the steps are marked proposed in the plan's timeline")
 
 	taskPage := getHTMLBody(t, mux, "/console/tasks/"+f.loose)

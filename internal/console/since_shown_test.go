@@ -138,7 +138,18 @@ func TestSince_EveryPageSaysWhatTheWholeSpanSays(t *testing.T) {
 	require.Len(t, whole.Plans, 4)
 	require.Len(t, whole.Tasks, 10)
 
-	home := hbOf(t, getHTMLBody(t, mux, homePath))
+	home := hbOf(t, getHTMLBody(t, mux, homeItemsPath))
+	var answer homeData
+	getJSON(t, mux, homeItemsPath, &answer)
+	require.NotNil(t, answer.Brief)
+	var sentences []string
+	for _, said := range answer.Brief.Says {
+		var b strings.Builder
+		for _, piece := range said.Pieces {
+			b.WriteString(piece.Text)
+		}
+		sentences = append(sentences, b.String())
+	}
 	board := getHTMLBody(t, mux, "/console/plans?w=all")
 	ops := getHTMLBody(t, mux, "/console/plans?w=all&project=example-ops")
 	require.Contains(t, board, "<span>4 plans moved since you caught up")
@@ -154,9 +165,15 @@ func TestSince_EveryPageSaysWhatTheWholeSpanSays(t *testing.T) {
 		now := fmt.Sprintf(", %d of %d now", p.End.Closed, p.End.Total)
 		require.Contains(t, p.Line, now)
 		told := strings.Replace(p.Line, now, fmt.Sprintf(", %d of %d to %d of %d", p.Start.Closed, p.Start.Total, p.End.Closed, p.End.Total), 1)
-		at := slices.IndexFunc(home.Says, func(s hbSaid) bool { return s.Href == planHref(p.Project, p.Slug) })
+		// The briefing draws the plan as a row of the same read: where it
+		// stands, and the steps the span closed.
+		at := slices.IndexFunc(home.Moved, func(r hbRow) bool { return r.Href == planHref(p.Project, p.Slug) })
 		require.GreaterOrEqual(t, at, 0, "Home tells of %s in %s", p.Slug, p.Project)
-		require.Contains(t, strings.ToLower(home.Says[at].Text), strings.ToLower(told))
+		require.Contains(t, home.Moved[at].Text, fmt.Sprintf("+%d %d of %d", p.End.Closed-p.Start.Closed, p.End.Closed, p.End.Total))
+		// And says it in the span's words to a JSON caller.
+		said := slices.IndexFunc(sentences, func(text string) bool { return strings.HasPrefix(text, "plan:"+p.Slug+" in "+p.Project) })
+		require.GreaterOrEqual(t, said, 0, "the briefing's sentences tell of %s in %s", p.Slug, p.Project)
+		require.Contains(t, strings.ToLower(sentences[said]), strings.ToLower(told))
 	}
 	require.Contains(t, home.texts(), "Outside a plan: 2 tasks claimed.")
 	tab := getHTMLBody(t, mux, "/console/projects/example-ops?tab=tasks")

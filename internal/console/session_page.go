@@ -25,7 +25,7 @@ const (
 	sessionAskedMax = 4000
 	// sessionGivenMax is how many of the items that reached a session its page
 	// names.
-	sessionGivenMax = 12
+	sessionGivenMax = 6
 )
 
 // sessGivenVM is a memory or a note that reached the agent: put in its

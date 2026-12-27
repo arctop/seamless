@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/arctop/seamless/internal/core"
+	"github.com/arctop/seamless/internal/needs"
 	"github.com/arctop/seamless/internal/plans"
 	"github.com/arctop/seamless/internal/store"
 )
@@ -314,11 +315,14 @@ func TestProjectWorkspace_LapsedClaimOffersIntervention(t *testing.T) {
 	require.Contains(t, strip, `data-claim-strip="claim-lapsed"`, "the intervention cue")
 	require.Contains(t, strip, "<b>claim lapsed</b>", "worded in the task vocabulary")
 	require.Contains(t, body, `action="/console/tasks/`+id+`/release"`, "the inline release form")
-	// The claim is released in two places of the tab, each back to its own
-	// row: first among what waits on the owner, and on the step's strip.
-	first := between(t, body, `action="/console/tasks/`+id+`/release"`, "<form", "</form>")
-	require.Contains(t, first, `name="next" value="/console/projects/seamless?tab=tasks#ww-claims-lapsed-`+id+`"`,
-		"the row that waits comes first, and its release returns to it")
+	// The claim is released in one place of the tab, on the step's strip.
+	// Among what waits on the owner it is a row that leads to its item on
+	// Home, and the plan's card names the step nobody carries.
+	require.Equal(t, 1, strings.Count(body, `action="/console/tasks/`+id+`/release"`))
+	_, _, waits := wkTabWaits(t, body)
+	require.Contains(t, waits, `id="ww-claims-lapsed-`+id+`" data-row tabindex="-1" data-work-wait="`+needs.Lapsed+`" data-mark="lapsed">`)
+	require.Contains(t, waits, `<a href="`+homeItemHref(needs.ItemID(needs.Lapsed, id))+`" data-no-panel>stranded step</a>`)
+	require.Contains(t, body, `<li class="wk-now-row" id="now-`+id+`" data-row tabindex="-1" data-work-row data-now="loose"><span class="wk-dot" data-trk="o"></span>`)
 	release := between(t, body[strings.Index(body, `<div class="step-alert"`):], `action="/console/tasks/`+id+`/release"`, "<form", "</form>")
 	require.Contains(t, release, `name="next" value="/console/projects/seamless?tab=tasks#`+id+`"`,
 		"releasing returns to this workspace at the row, not the tasks library")
@@ -479,10 +483,10 @@ func TestRwProjectTab_StepRowsWordsAndCopy(t *testing.T) {
 		Status: core.TaskOpen, CreatedAt: now, UpdatedAt: now}))
 
 	body := getHTMLBody(t, mux, "/console/projects/demo?tab=tasks")
-	require.Contains(t, body, `<h3 class="kit-title"><a class="mono" href="/console/plans/rw-plan?project=demo">rw-plan</a></h3>`,
+	require.Contains(t, body, `<h3 class="kit-title"><a href="/console/plans/rw-plan?project=demo" data-no-panel>rw-plan</a></h3>`,
 		"a plan with no narrative note is titled by its slug")
-	require.Contains(t, body, `plan:rw-plan<button type="button" class="copy-btn" data-copy="plan:rw-plan"`,
-		"the plan head copies plan:<slug>")
+	require.Contains(t, body, `<button type="button" class="copy-btn id-chip" data-copy="plan:rw-plan" title="Copies the plan's tag, the form an agent takes"><span>copy tag</span></button>`,
+		"the plan's card copies plan:<slug>, and says its name once")
 	step := func(id string) string {
 		at := strings.Index(body, `<details class="step `)
 		require.GreaterOrEqual(t, at, 0)
@@ -524,4 +528,14 @@ func TestRwProjectTab_StepRowsWordsAndCopy(t *testing.T) {
 	panel := tabPanel(t, body, "tasks")
 	require.NotContains(t, panel, ">in_progress<")
 	require.NotContains(t, panel, ">open</span>", "no step or task prints its stored status")
+}
+
+// A row that waits, on its project's own page, leaves out the project Home
+// opens its line with.
+func TestWithoutProject(t *testing.T) {
+	for sub, want := range map[string]string{
+		"example-ops · plan:rollout": "plan:rollout", "example-ops": "", "": "", "plan:rollout": "plan:rollout", "example-ops-2 · x": "example-ops-2 · x",
+	} {
+		require.Equal(t, want, withoutProject(sub, "example-ops"), sub)
+	}
 }

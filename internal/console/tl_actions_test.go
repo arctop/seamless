@@ -87,8 +87,8 @@ func TestTlRowActionsPostAndReturnToTheRow(t *testing.T) {
 		from, landsIn string
 		confirm       bool
 	}{
-		{gate, "handle", "/gate/clear", "needs", "closed", false},
-		{ownGate, "handle", "/gate/clear", "needs", "ready", false},
+		{gate, "handle", "/gate/clear", "needs", "closed", true},
+		{ownGate, "handle", "/gate/clear", "needs", "ready", true},
 		{lapsedTask, "release", "/release", "needs", "ready", true},
 		{claimless, "done", "/status", "needs", "closed", false},
 		{ready, "done", "/status", "ready", "closed", false},

@@ -3,6 +3,7 @@ package console
 import (
 	"context"
 	"errors"
+	"fmt"
 	"html/template"
 	"net/http"
 	"slices"
@@ -204,6 +205,14 @@ func (s *Service) memoryDetail(w http.ResponseWriter, r *http.Request) {
 	}
 	if !ok {
 		s.notFound(w, r, "No memory with id "+id+".")
+		return
+	}
+	if part := r.URL.Query().Get("part"); part != "" {
+		if part != memorySessionsPart {
+			s.badRequest(w, r, fmt.Sprintf("invalid part %q: valid values are %s (or omit)", part, memorySessionsPart))
+			return
+		}
+		s.renderBlock(w, r, s.fragments["memory"], "memory-sessions", s.surfacedToOf(ctx, id))
 		return
 	}
 	// The memory's own page shows how it is in use: its numbers are as fresh

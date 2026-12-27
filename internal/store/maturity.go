@@ -158,6 +158,16 @@ func EvaluateProjectStages(ctx context.Context, db *sql.DB, rows []ProjectBoardR
 // EvaluateProjectStagesWith is EvaluateProjectStages reading through db and
 // writing the latch document through cacheDB (see CaptureStreakWith).
 func EvaluateProjectStagesWith(ctx context.Context, db, cacheDB *sql.DB, rows []ProjectBoardRow, now time.Time) (map[string]ProjectStageInfo, []StageCrossing, error) {
+	events, err := EventCountByProject(ctx, db)
+	if err != nil {
+		return nil, nil, err
+	}
+	return EvaluateProjectStagesOver(ctx, db, cacheDB, rows, events, now)
+}
+
+// EvaluateProjectStagesOver is EvaluateProjectStagesWith over event counts the
+// caller already has (EventCountByProject, which reads the whole log).
+func EvaluateProjectStagesOver(ctx context.Context, db, cacheDB *sql.DB, rows []ProjectBoardRow, events map[string]int, now time.Time) (map[string]ProjectStageInfo, []StageCrossing, error) {
 	doc, err := loadProjectStages(ctx, db)
 	if err != nil {
 		return nil, nil, err
@@ -166,11 +176,6 @@ func EvaluateProjectStagesWith(ctx context.Context, db, cacheDB *sql.DB, rows []
 	if err != nil {
 		return nil, nil, err
 	}
-	events, err := eventCountByProject(ctx, db)
-	if err != nil {
-		return nil, nil, err
-	}
-
 	out := make(map[string]ProjectStageInfo, len(rows))
 	var crossings []StageCrossing
 	changed := false
@@ -264,11 +269,11 @@ func projectCreatedAt(ctx context.Context, db *sql.DB) (map[string]time.Time, er
 	return out, nil
 }
 
-// eventCountByProject counts all events per project slug -- the volume input.
-func eventCountByProject(ctx context.Context, db *sql.DB) (map[string]int, error) {
+// EventCountByProject counts all events per project slug -- the volume input.
+func EventCountByProject(ctx context.Context, db *sql.DB) (map[string]int, error) {
 	rows, err := db.QueryContext(ctx, `SELECT project_slug, COUNT(*) FROM events GROUP BY project_slug`)
 	if err != nil {
-		return nil, fmt.Errorf("store.eventCountByProject: %w", err)
+		return nil, fmt.Errorf("store.EventCountByProject: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
 	out := map[string]int{}
@@ -276,12 +281,12 @@ func eventCountByProject(ctx context.Context, db *sql.DB) (map[string]int, error
 		var slug string
 		var n int
 		if err := rows.Scan(&slug, &n); err != nil {
-			return nil, fmt.Errorf("store.eventCountByProject: scan: %w", err)
+			return nil, fmt.Errorf("store.EventCountByProject: scan: %w", err)
 		}
 		out[slug] = n
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("store.eventCountByProject: %w", err)
+		return nil, fmt.Errorf("store.EventCountByProject: %w", err)
 	}
 	return out, nil
 }

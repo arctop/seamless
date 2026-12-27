@@ -688,31 +688,69 @@ func TestNdLockedProjectIsAbsent(t *testing.T) {
 	require.Equal(t, 2, d.Count)
 }
 
-// The health line warns while there is no backup or the newest is older
-// than a week, links Settings > Backups, and says nothing while they are
-// current.
-func TestNdHealth_WarnsOnMissingOrOldBackups(t *testing.T) {
+// Home says the backup once. While none was made, or the newest is older
+// than a week, the upkeep line under For when there is time says it and
+// leads to Settings > Backups, and the health line does not say it again.
+// While backups are in trouble the health line says so, and the upkeep line
+// does not. While they are current neither says anything. The queue's
+// Housekeeping lane keeps its line throughout.
+func TestNdHealth_SaysTheBackupOnce(t *testing.T) {
 	c := ndNew(t, "basic", config.Features{})
-	fact := func() string {
+	health := regexp.MustCompile(`<a class="ov-health-fact" data-tone="warn" href="/console/settings\?s=backups"[^>]*>.*?<span>([^<]*)</span>`)
+	upkeep := regexp.MustCompile(`<a class="home-tend-line" id="[^"]+" href="/console/settings\?s=backups"[^>]*>.*?<span>([^<]*)</span>`)
+	said := func() (line, fact string) {
 		body := getHTMLBody(t, c.mux, "/console/")
-		m := regexp.MustCompile(`<a class="ov-health-fact" data-tone="warn" href="/console/settings\?s=backups"[^>]*>.*?<span>([^<]*)</span>`).FindStringSubmatch(body)
-		if m == nil {
-			return ""
+		if m := upkeep.FindStringSubmatch(body); m != nil {
+			line = m[1]
 		}
-		return m[1]
+		if m := health.FindStringSubmatch(body); m != nil {
+			fact = m[1]
+		}
+		return line, fact
 	}
-	require.Empty(t, fact(), "a backup an hour old is current")
+	line, fact := said()
+	require.Empty(t, line+fact, "a backup an hour old is current")
+
+	// While the getting-started path stands in for the page no upkeep line is
+	// drawn, so the health line is the one place left to say it.
 	c.backups.status = backup.Status{}
-	require.Equal(t, "no backup yet", fact())
+	line, fact = said()
+	require.Empty(t, line)
+	require.Equal(t, "no backup yet", fact)
+
+	require.NoError(t, store.MarkConsoleWelcomed(context.Background(), c.db))
+	line, fact = said()
+	require.Equal(t, "No backup yet", line)
+	require.Empty(t, fact, "said once")
+
 	c.backups.status = backup.Status{LastBackup: &backup.Record{At: time.Now().Add(-9 * 24 * time.Hour)}}
-	require.Equal(t, "newest backup 9d old", fact())
+	line, fact = said()
+	require.Equal(t, "The newest backup is 9 days old", line)
+	require.Empty(t, fact, "said once")
 	card := ndLine(t, ndRead(t, c.mux), needBackups)
 	require.Equal(t, "The newest backup is 9 days old", card.Title)
+
 	c.backups.status = backup.Status{Settings: backup.Settings{Auto: true, Every: time.Hour}, Failures: 2,
 		FailingSince: time.Now().Add(-3 * time.Hour), LastBackup: &backup.Record{At: time.Now().Add(-4 * time.Hour)}}
+	line, fact = said()
+	require.Equal(t, "backups are failing", fact, "trouble is the health line's to say")
+	require.Empty(t, line, "and is not upkeep for when there is time")
 	card = ndLine(t, ndRead(t, c.mux), needBackups)
 	require.Equal(t, "Automatic backups are failing", card.Title)
 	require.Equal(t, "danger", card.Sev)
+
+	// The rule itself: with no upkeep line drawn the health line keeps its fact.
+	due := []healthFact{{Text: "no backup yet", Part: "backups"}, {Text: "version 1"}}
+	rows, facts := homeSaidOnce(nil, due)
+	require.Empty(t, rows)
+	require.Equal(t, due, facts)
+	rows, facts = homeSaidOnce([]homeRow{{Kind: needBackups}, {Kind: needMishaps}}, due)
+	require.Len(t, rows, 2)
+	require.Equal(t, []healthFact{{Text: "version 1"}}, facts)
+	rows, facts = homeSaidOnce([]homeRow{{Kind: needBackups}, {Kind: needMishaps}},
+		[]healthFact{{Text: "backups stopped", Part: "backups", Trouble: true}, {Text: "newest backup 9d old", Part: "backups"}})
+	require.Equal(t, []homeRow{{Kind: needMishaps}}, rows)
+	require.Equal(t, []healthFact{{Text: "backups stopped", Part: "backups", Trouble: true}}, facts)
 }
 
 // ownerNext keeps a next on the console, carries the flash, drops a stale

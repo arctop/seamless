@@ -1,0 +1,16 @@
+/* Repo locks' own rules (templates/locks.html): the kit's sections and rows,
+   and what a lock's row adds to them. */
+@layer tokens, legacy, kit, screen;
+@layer screen {
+.lk-page { max-width: var(--content-read); }
+.lk-row { align-items: flex-start; }
+.lk-row[aria-current="true"] { background: var(--brand-soft); box-shadow: inset 3px 0 0 var(--brand); }
+.lk-row .kit-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.lk-row .kit-title strong { font-family: var(--font-mono); font-size: var(--text-sm); font-weight: 500; }
+.lk-row .kit-end { align-self: center; }
+.lk-row .lock-holds { margin: 4px 0 0; padding: 0 0 0 14px; color: var(--muted); font-size: var(--text-xs); }
+/* A declaration waits on the owner: its section wears the amber hairline. */
+.lk-requests { border-color: var(--role-wait-line); }
+.lk-requests > .kit-head h2, .lk-requests > .kit-head h2 > .ico { color: var(--role-wait); }
+.lk-requests .kit-row { padding-block: 16px; }
+}

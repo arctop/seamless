@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// Home's walk (/console/): the queue decided with keys only, and the
-// live refresh under it. A batch of steps for shot.mjs, as keys-walk.mjs is:
-// real key presses, and after each a check read from the page.
+// Home's walk: the deck on /console/, then the whole queue on
+// /console/inbox decided with keys only, and the live refresh under it. A
+// batch of steps for shot.mjs, as keys-walk.mjs is: real key presses, and
+// after each a check read from the page.
 //
 //   node scripts/console-review/home-walk.mjs --instances /abs/root/instances.json --out /abs/folder
 //
@@ -10,9 +11,13 @@
 // The browser is shot.mjs's: SEAMLESS_REVIEW_CHROME, see README.md.
 //
 // What it does, in order, on A:
-//   1. captures the screen at 1440, 720 and phone width, and refuses a
+//   1. captures Home at 1440, 720 and phone width, and refuses a
 //      sideways scroll;
-//   2. the briefing: Home opens on it with no row selected, j opens a row,
+//   1a. the deck: one card, Not now sets a
+//      card aside in the address and posts nothing, a whole load of the
+//      bare address keeps it aside, Bring them back returns it, and a card
+//      under the open one opens instead;
+//   2. the briefing: the queue opens on it with no row selected, j opens a row,
 //      Esc and the browser's Back return to it, and no key decides on it;
 //   3. the live refresh: aims at a row, half-types an answer, then has one
 //      item decided elsewhere and two arrive (real posts to the console's own
@@ -35,6 +40,7 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const HOME = '/console/'; // the bare address: inbox.go's homePath
+const QUEUE = '/console/inbox'; // the whole queue: inbox.go's homeItemsPath
 
 function args(argv) {
   const out = {};
@@ -51,16 +57,20 @@ const INIT = `(() => {
   const W = window.W = { s: {}, keys: 0, typed: 0, done: [] };
   W.ae = () => document.activeElement;
   W.rail = () => document.getElementById('home-rail');
-  W.rows = () => [...W.rail().querySelectorAll('a.rail-item[data-home-id]')];
+  W.rows = () => (W.rail() ? [...W.rail().querySelectorAll('a.rail-item[data-home-id]')] : []);
   W.ids = () => W.rows().map((a) => a.getAttribute('data-home-id') + (a.classList.contains('is-gone') ? '(gone)' : '')).join(' ');
   W.blocking = () => W.rows().filter((a) => a.hasAttribute('data-blocking') && !a.classList.contains('is-gone'));
   W.pane = () => { const s = document.querySelector('#lib-reader [data-home-item]'); return s ? s.getAttribute('data-home-item') : ''; };
   W.aimed = () => { const a = W.ae(); return !!a && a.matches('a.rail-item.selected') && a.getAttribute('data-home-id') === W.pane(); };
-  W.brief = () => !!document.querySelector('#lib-reader [data-home-brief]') && !W.pane() && !document.querySelector('#home-rail .rail-item.selected') && !!document.querySelector('#home-rest[aria-current="page"]') && location.pathname === '${HOME}';
+  W.brief = () => !!document.querySelector('#lib-reader [data-home-brief]') && !W.pane() && !document.querySelector('#home-rail .rail-item.selected') && !!document.querySelector('#home-rest[aria-current="page"]') && location.pathname === '${QUEUE}';
   W.top = () => Math.round(W.ae().getBoundingClientRect().top);
   // The aimed row's place once it stands: the same for ten frames (a busy computer draws a transition late).
   W.still = () => new Promise((done) => { let last = NaN, n = 0; const t = setInterval(() => { const y = W.top(); n = y === last ? n + 1 : 0; last = y; if (n >= 10) { clearInterval(t); done('stands at ' + y); } }, 50); });
-  W.head = () => { const m = document.querySelector('.mv2-count strong'); return m ? Number(m.textContent) : 0; };
+  W.head = () => { const m = document.querySelector('.home-count strong'); return m ? Number(m.textContent) : 0; };
+  // The deck (Home): the open card, the cards under it, and what is set aside.
+  W.card = () => { const c = document.getElementById('home-card'); return c ? c.getAttribute('data-home-id') : ''; };
+  W.peeks = () => [...document.querySelectorAll('#home-deck a[data-home-peek]')];
+  W.later = () => new URLSearchParams(location.search).get('later') || '';
   W.line = () => { const l = document.querySelector('[data-home-new]'); return l && !l.hidden ? l.firstChild.textContent : ''; };
   W.answer = () => document.querySelector('#lib-reader input[data-home-answer]');
   W.armed = () => !!document.querySelector('#lib-reader button[data-armed]');
@@ -152,17 +162,51 @@ function jobs(out) {
   return [
     { url: HOME, name: 'home-1440', out: path.join(out, 'home-1440.png'), full: path.join(out, 'home-1440-full.png'), metrics: path.join(out, 'home-1440.json'), steps: [{ eval: INIT }, noSideways('1440')] },
     { url: HOME, name: 'home-light', theme: 'light', out: path.join(out, 'home-1440-light.png'), steps: [{ eval: INIT }] },
-    { url: HOME, name: 'home-720', w: 720, h: 900, out: path.join(out, 'home-720.png'), full: path.join(out, 'home-720-full.png'), steps: [{ eval: INIT }, noSideways('720'),
+    { url: HOME, name: 'home-720', w: 720, h: 900, out: path.join(out, 'home-720.png'), full: path.join(out, 'home-720-full.png'), steps: [{ eval: INIT }, noSideways('720')] },
+    { url: QUEUE, name: 'queue-720', w: 720, h: 900, out: path.join(out, 'queue-720.png'), steps: [{ eval: INIT }, noSideways('queue at 720'),
       check('720: the rail and the pane stack', 'document.getElementById("lib-reader").getBoundingClientRect().top >= document.querySelector(".lib-rail").getBoundingClientRect().bottom - 1') ] },
     { url: HOME, name: 'home-phone', mobile: true, out: path.join(out, 'home-phone.png'), full: path.join(out, 'home-phone-full.png'), metrics: path.join(out, 'home-phone.json'), steps: [{ eval: INIT }, noSideways('phone')] },
     { url: HOME, on: 'E', name: 'home-empty', out: path.join(out, 'home-empty.png'), steps: [
       { eval: `(document.querySelector('[data-empty="home"]') ? 'ok   ' : 'FAIL ') + 'an empty queue is a state of its own -- ' + document.querySelector('.main').innerText.replace(/\\s+/g, ' ').slice(0, 120)` } ] },
     {
-      url: HOME, name: 'home-briefing', out: path.join(out, 'home-item.png'), steps: [
+      url: HOME, name: 'home-deck', out: path.join(out, 'home-deck.png'), steps: [
         { eval: INIT },
         stash('posts', '(W.s.n = 0, document.addEventListener("submit", () => { W.s.n++; }, true), 0)'),
-        check('briefing: Home opens on it, with no row selected', 'W.brief()', 'document.getElementById("home-brief-title").textContent.trim()'),
-        check('briefing: at most six sentences, one link each', 'document.querySelectorAll(".home-say").length <= 6 && [...document.querySelectorAll(".home-say")].every((s) => s.querySelectorAll("a").length === 1)', 'document.querySelectorAll(".home-say").length + " sentences"'),
+        stash('first', 'W.card()'), stash('second', 'W.peeks()[0].getAttribute("data-home-id")'),
+        check('deck: one card is open, and the count beside it is the sidebar\'s', '!!W.card() && document.querySelectorAll("#home-deck [data-home-item]").length === 1 && String(W.head()) === document.querySelector(".sidebar [data-badge=queue]").textContent.trim()', 'W.card() + ", " + W.head()'),
+        check('deck: at most four cards wait under it', 'W.peeks().length <= 4', 'W.peeks().length'),
+        { key: 'l', after: 1200 },
+        check('deck: l sets the card aside: the address carries it, the next card is open, nothing is posted', 'W.later() === W.s.first && W.card() === W.s.second && W.s.n === 0', 'location.search'),
+        check('deck: and the focus is on the card that took its place', 'W.ae().id === "home-card"', 'W.ae().tagName + "#" + W.ae().id'),
+        // A whole load of the bare address: the script asks for what this tab
+        // set aside once the document is read, and goes on hearing after it.
+        { eval: 'sessionStorage.setItem("walk-deck", W.s.first + " " + W.s.second), "the two cards\' names, kept over the load"' },
+        { goto: HOME }, { wait: 1500 }, { eval: INIT },
+        stash('first', 'sessionStorage.getItem("walk-deck").split(" ")[0]'), stash('second', 'sessionStorage.getItem("walk-deck").split(" ")[1]'),
+        stash('posts', '(W.s.n = 0, document.addEventListener("submit", () => { W.s.n++; }, true), 0)'),
+        check('deck: Home\'s bare address keeps what this tab set aside', 'W.card() === W.s.second && W.later() === W.s.first', 'location.search'),
+        { eval: 'document.getElementById("home-card").focus(), "focus on the card"' },
+        { key: 'l', after: 1200 },
+        check('deck: and l still sets a card aside after it', 'W.later() === W.s.first + "," + W.s.second && W.card() !== W.s.second && W.s.n === 0', 'location.search'),
+        { eval: 'document.querySelector("[data-home-back]").click(), "a press on Bring them back"' }, { wait: 1200 },
+        check('deck: Bring them back returns them', 'W.card() === W.s.first && !W.later() && !sessionStorage.getItem("seamless-home-later")', 'location.search'),
+        stash('third', 'W.peeks()[1].getAttribute("data-home-id")'),
+        { key: 'j', after: 300 }, { key: 'j', after: 300 },
+        stash('posts', '(W.s.n = 0, 0)'),
+        { keys: 'a x' },
+        check('deck: a and x on a card under the open one decide nothing', 'W.s.n === 0 && !document.querySelector("#home-card button[data-armed]") && W.card() === W.s.first'),
+        { key: 'Enter', after: 1200 },
+        check('deck: Enter opens that card instead', 'W.card() === W.s.third && new URLSearchParams(location.search).get("card") === W.s.third', 'location.search'),
+      ],
+    },
+    {
+      url: QUEUE, name: 'home-briefing', out: path.join(out, 'home-item.png'), steps: [
+        { eval: INIT },
+        stash('posts', '(W.s.n = 0, document.addEventListener("submit", () => { W.s.n++; }, true), 0)'),
+        check('briefing: the queue opens on it, with no row selected', 'W.brief()', 'document.getElementById("home-brief-title").textContent.trim()'),
+        check('briefing: at most five plans that moved, three items that wait and three plans that stalled, one link each',
+          'document.querySelectorAll("#hb-moved .home-plan").length <= 5 && document.querySelectorAll(".home-wait").length <= 3 && document.querySelectorAll("#hb-stalled .home-plan").length <= 3 && [...document.querySelectorAll("#home-brief .home-plan, .home-wait, .home-say")].every((s) => s.querySelectorAll("a").length === 1)',
+          'document.querySelectorAll("#home-brief .home-plan").length + " plans, " + document.querySelectorAll(".home-wait").length + " that wait, " + document.querySelectorAll(".home-say").length + " lines"'),
         { keys: 'a x' },
         check('briefing: a and x decide nothing on it', 'W.s.n === 0 && !W.armed() && W.brief()'),
         { key: 'j', after: 900 },
@@ -188,14 +232,14 @@ function jobs(out) {
         { key: 'Escape', after: 600 },
         check('briefing: Esc closes the panel, and the briefing is still there', '!SeamPanel.isOpen() && W.brief()'),
         // A g-chord's landing asks for the first row that waits (rows.js).
-        { eval: 'sessionStorage.setItem("seamless-land", "1"), "a g-chord\'s mark"' }, { goto: HOME }, { eval: INIT },
+        { eval: 'sessionStorage.setItem("seamless-land", "1"), "a g-chord\'s mark"' }, { goto: QUEUE }, { eval: INIT },
         check('briefing: a g-chord lands on it, not on a row', 'W.brief() && W.ae().id === "home-brief-title"', 'W.ae().tagName + "#" + W.ae().id'),
         { key: 'j', after: 900 },
         check('briefing: and j opens the first row', 'W.aimed() && W.ae() === W.rows()[0]', 'W.pane()'),
       ],
     },
     {
-      url: HOME, name: 'home-live', steps: [
+      url: QUEUE, name: 'home-live', steps: [
         { eval: INIT },
         { key: 'j', after: 900 }, stash('at', 'W.pane()'), stash('order', 'W.ids()'),
         check('live: j aims at the first row', 'W.aimed()', 'W.pane()'),
@@ -231,14 +275,14 @@ function jobs(out) {
         { eval: 'document.querySelector("nav a[href=\\"/console/projects\\"]").focus(), "focus in the sidebar, on Work"' },
         stash('posts', '(W.s.n = 0, document.addEventListener("submit", () => { W.s.n++; }, true), 0)'),
         { keys: 'a x' },
-        check('refusal: a and x with the focus in the sidebar decide nothing', 'W.s.n === 0 && !W.armed() && SeamKeys.top() === "page" && /^\\/console\\/(inbox\\/.+)?$/.test(location.pathname)', 'SeamKeys.top()'),
+        check('refusal: a and x with the focus in the sidebar decide nothing', 'W.s.n === 0 && !W.armed() && SeamKeys.top() === "page" && /^\\/console\\/inbox(\\/.+)?$/.test(location.pathname)', 'SeamKeys.top()'),
         // A row that is not the one read: the key waits for its pane.
         { eval: '(W.rows()[3].focus(), W.ok("refusal: a row that just took the focus is not yet the one read", !W.aimed()))' },
         { key: 'a', after: 50 },
         check('refusal: a pressed before the pane arrives decides nothing', 'W.s.n === 0 && !W.armed()'),
       ],
     },
-    { url: HOME, name: 'home-walk', steps: walk },
+    { url: QUEUE, name: 'home-walk', steps: walk },
   ];
 }
 

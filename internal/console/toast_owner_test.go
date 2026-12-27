@@ -48,7 +48,7 @@ func TestToastOwner_AnEventWaitsItsTurn(t *testing.T) {
 	lvInOrder(t, lvBody(t, js, "function dropToast(toast) {"),
 		"if (toast.classList.contains('show')) return;", "toast.hidden = true;", "sayNext();")
 	lvInOrder(t, lvBody(t, js, "function flash(message, tone, action, event) {"),
-		"if (!event) {", "if (!action && tone !== 'error') action = offered;", "offered = null;", "}",
+		"if (!event) {", "if (!action && tone !== 'error') action = offered;", "offered = earlier = null;", "}",
 		"if (saying && !toast.hidden && Date.now() - saying.at < TOAST_MS) unsaid.unshift(saying.event);",
 		"toast.textContent = message;")
 	require.Contains(t, js, "    tell: tell,\n")

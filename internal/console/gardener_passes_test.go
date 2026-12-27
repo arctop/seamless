@@ -38,7 +38,7 @@ func TestGardenerPasses_TheRequestedCountSaysWhoFiled(t *testing.T) {
 	found := file("pa-found", nil)
 
 	page := getPeek(t, f.mux, "/console/gardener").Body.String()
-	require.Contains(t, page, `<strong>3</strong>waiting`)
+	require.Contains(t, page, `<strong>3</strong>wait on you`)
 	require.Contains(t, rvGroup(t, page, reasonFiled), "1 filed by an agent</h2>")
 	require.Contains(t, rvGroup(t, page, reasonFiled), `id="ri-`+agents.ID+`"`, "what an agent filed is a group of its own")
 	require.Contains(t, rvGroup(t, page, reasonBefore), `id="ri-`+asked.ID+`"`, "what the owner once asked for in words is from before")

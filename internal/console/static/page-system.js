@@ -10,6 +10,7 @@
   var stage = document.getElementById('sys-stage');
   if (!stage) return;
   var only = '', asked = false;
+  var unfolded = new WeakSet();  // the folds the off filter opened, to close again with it
   function sync() {
     var b = document.getElementById('sys-3d');
     if (b) { b.hidden = false; b.setAttribute('aria-pressed', stage.hidden ? 'false' : 'true'); }
@@ -23,7 +24,22 @@
         if (!li.hidden) shown++;
       });
       ring.hidden = !shown;
+      // The fold of the off parts: open while only those show, away while
+      // another state does, and as the owner left it otherwise.
+      var offs = ring.querySelector('.sys-offs');
+      if (!offs) return;
+      offs.hidden = !!only && only !== 'off';
+      if (only === 'off' && !offs.open) { offs.open = true; unfolded.add(offs); }
+      else if (only !== 'off' && unfolded.has(offs)) { offs.open = false; unfolded.delete(offs); }
     });
+  }
+  // A link to a part opens what holds it: its row, and the fold around an
+  // off part. Browsers that reveal a target's details do the same.
+  function reveal() {
+    var part = document.getElementById(location.hash.slice(1));
+    if (!part || !part.closest('.sys-index')) return;
+    for (var d = part.closest('details'); d; d = d.parentElement.closest('details')) d.open = true;
+    part.scrollIntoView({ block: 'nearest' });
   }
   function failed() {
     stage.classList.add('no-gl');
@@ -55,10 +71,12 @@
     sync();
   });
   document.addEventListener('seam:content-updated', sync);
+  window.addEventListener('hashchange', reveal);
   sync();
   ask();
   /* A link from before the list was the page names a part alone (#database):
      the scene picks it, and without the scene it is the part's row. */
   var want = location.hash.slice(1);
   if (stage.hidden && document.getElementById('part-' + want)) location.replace('#part-' + want);
+  else reveal();
 })();

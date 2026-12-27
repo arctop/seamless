@@ -44,9 +44,8 @@ import (
 
 // viewTables shadows each project-scoped table. %[1]s is the hidden-slug set,
 // %[2]s the hidden sessions, %[3]s the hidden items (every memory, note, task,
-// trial and session id in a hidden project), %[4]s the hidden gardener
-// proposals. Each is a subquery, so the views track rows written after the
-// connection opened.
+// trial and session id in a hidden project). Each is a subquery, so the views
+// track rows written after the connection opened.
 var viewTables = []struct {
 	name  string
 	where string
@@ -66,7 +65,12 @@ var viewTables = []struct {
 	// memory is still about that memory, and the gardener's own events (recorded
 	// for no caller, with the proposal's key in the payload -- a memory-wanted
 	// key embeds the query an agent missed on) are about their proposal.
-	{"events", "project_slug NOT IN %[1]s AND session_id NOT IN %[2]s AND item_id NOT IN %[3]s AND item_id NOT IN %[4]s"},
+	// The proposal is looked up by the event's own item, one row by its key:
+	// a set of every hidden proposal would decode the payload of each proposal
+	// ever filed again for every statement that reads an event (2026-12-27:
+	// most of a page's time on a server with a long history).
+	{"events", "project_slug NOT IN %[1]s AND session_id NOT IN %[2]s AND item_id NOT IN %[3]s AND NOT EXISTS (" +
+		"SELECT 1 FROM main.gardener_proposals AS about WHERE about.id = main.events.item_id AND NOT (" + payloadVisible + "))"},
 	{"embeddings", "item_id NOT IN %[3]s"},
 	{"retrieval_stats", "item_id NOT IN %[3]s"},
 	{"repo_map", "slug NOT IN %[1]s"},
@@ -261,10 +265,9 @@ var viewExempt = map[string]string{
 }
 
 const (
-	hiddenSlugsSQL     = `(SELECT slug FROM temp.peer_hidden_slugs)`
-	hiddenSessionsSQL  = `(SELECT id FROM main.sessions WHERE project_slug IN (SELECT slug FROM temp.peer_hidden_slugs) AND id IS NOT NULL)`
-	hiddenItemsSQL     = `(SELECT id FROM temp.peer_hidden_items)`
-	hiddenProposalsSQL = `(SELECT id FROM temp.peer_hidden_proposals)`
+	hiddenSlugsSQL    = `(SELECT slug FROM temp.peer_hidden_slugs)`
+	hiddenSessionsSQL = `(SELECT id FROM main.sessions WHERE project_slug IN (SELECT slug FROM temp.peer_hidden_slugs) AND id IS NOT NULL)`
+	hiddenItemsSQL    = `(SELECT id FROM temp.peer_hidden_items)`
 )
 
 // viewSetup returns the statements that build one connection's shadow schema.
@@ -282,12 +285,8 @@ func viewSetup(hidden []string) []string {
 		UNION ALL SELECT id FROM main.tasks WHERE project_slug IN `+in+` AND id IS NOT NULL
 		UNION ALL SELECT id FROM main.trials WHERE project_slug IN `+in+` AND id IS NOT NULL
 		UNION ALL SELECT id FROM main.sessions WHERE project_slug IN `+in+` AND id IS NOT NULL`)
-	// The proposals the gardener_proposals view hides, by id, for the events
-	// about them. The complement of the same predicate, over the same rows.
-	stmts = append(stmts, `CREATE TEMP VIEW peer_hidden_proposals AS SELECT id FROM main.gardener_proposals WHERE NOT (`+
-		fmt.Sprintf(payloadVisible, hiddenSlugsSQL, hiddenSessionsSQL, hiddenItemsSQL)+`) AND id IS NOT NULL`)
 	for _, t := range viewTables {
-		where := fmt.Sprintf(t.where, hiddenSlugsSQL, hiddenSessionsSQL, hiddenItemsSQL, hiddenProposalsSQL)
+		where := fmt.Sprintf(t.where, hiddenSlugsSQL, hiddenSessionsSQL, hiddenItemsSQL)
 		stmts = append(stmts, `CREATE TEMP VIEW `+t.name+` AS SELECT * FROM main.`+t.name+` WHERE `+where)
 	}
 	return stmts
@@ -340,6 +339,19 @@ func OpenView(dbPath string, hidden []string) (*sql.DB, error) {
 	db, err := openView(dbPath, hidden)
 	if err != nil {
 		return nil, fmt.Errorf("store.OpenView: %w", err)
+	}
+	return db, nil
+}
+
+// OpenReads opens a read-only handle on the existing database at dbPath that
+// hides nothing: what the console reads through when no project is locked, so
+// a page never holds the one connection every write waits for, and its reads
+// run side by side (the read pool beside the writer, hookread.go, is the
+// hooks'). Close it before the writer, as a view.
+func OpenReads(dbPath string) (*sql.DB, error) {
+	db, err := openView(dbPath, nil)
+	if err != nil {
+		return nil, fmt.Errorf("store.OpenReads: %w", err)
 	}
 	return db, nil
 }

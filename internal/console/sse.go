@@ -447,7 +447,7 @@ func (s *Service) sse(w http.ResponseWriter, r *http.Request) {
 // owner's own queue, read unfiltered through Config.Approvals, project
 // included. Every other kind of such an event is still dropped.
 func (s *Service) liveEventVisible(ctx context.Context, e core.Event) bool {
-	if s.cfg.WriteDB == nil {
+	if !s.filtered() {
 		return true
 	}
 	if !access.Visible(ctx, e.ProjectSlug) || !s.leaseStillLive(ctx, e.ProjectSlug) {

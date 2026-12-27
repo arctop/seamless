@@ -372,27 +372,51 @@ func (r *Recorder) LatestBySession(ctx context.Context, sessionID string, kinds 
 	return scanEvents(rows)
 }
 
+// byKindSQL reads the events of several kinds in time order as the kind index
+// holds them: the first limit rows of each kind, merged. One IN list over the
+// kinds sorts every row they have before it takes the first page, which on a
+// long log is most of the log (2026-12-27: 1.5 s for the newest 200). cols are
+// the columns read, id and ts among them; bound holds the further conditions,
+// each opening with AND, their arguments in args; newest first unless oldest.
+func byKindSQL(cols string, kinds []core.EventKind, bound string, args []any, oldest bool, limit int) (string, []any) {
+	order := ` ORDER BY ts DESC, id DESC LIMIT ?`
+	if oldest {
+		order = ` ORDER BY ts ASC, id ASC LIMIT ?`
+	}
+	var (
+		parts []string
+		all   []any
+	)
+	for _, k := range kinds {
+		parts = append(parts, `SELECT * FROM (SELECT `+cols+` FROM events WHERE kind = ?`+bound+order+`)`)
+		all = append(append(append(all, string(k)), args...), limit)
+	}
+	if len(parts) == 1 {
+		return parts[0], all
+	}
+	return `SELECT * FROM (` + strings.Join(parts, ` UNION ALL `) + `)` + order, append(all, limit)
+}
+
+// eventCols are the columns scanEvents reads, in its order.
+const eventCols = `id, ts, kind, session_id, project_slug, item_id, payload`
+
 // ByKinds returns events of any of the given kinds, newest first, strictly older
 // than the compound (beforeTS, beforeID) cursor when it is set -- so a caller can
 // page backwards through the Interactions feed without missing or repeating rows
 // across a ts tie (ids are ULIDs, lexically ordered like ts). An empty kinds
 // slice returns nil; a non-positive limit defaults to 200.
 func (r *Recorder) ByKinds(ctx context.Context, kinds []core.EventKind, beforeTS, beforeID string, limit int) ([]core.Event, error) {
-	ph, args := kindArgs(kinds)
-	if ph == "" {
+	if len(kinds) == 0 {
 		return nil, nil
 	}
 	if limit <= 0 {
 		limit = 200
 	}
-	q := `SELECT id, ts, kind, session_id, project_slug, item_id, payload
-	      FROM events WHERE kind IN (` + ph + `)`
+	bound, args := "", []any(nil)
 	if beforeTS != "" {
-		q += ` AND (ts < ? OR (ts = ? AND id < ?))`
-		args = append(args, beforeTS, beforeTS, beforeID)
+		bound, args = ` AND ts <= ? AND (ts < ? OR id < ?)`, []any{beforeTS, beforeTS, beforeID}
 	}
-	q += ` ORDER BY ts DESC, id DESC LIMIT ?`
-	args = append(args, limit)
+	q, args := byKindSQL(eventCols, kinds, bound, args, false, limit)
 	rows, err := r.rdb().QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, fmt.Errorf("events.ByKinds: %w", err)
@@ -407,25 +431,21 @@ func (r *Recorder) ByKinds(ctx context.Context, kinds []core.EventKind, beforeTS
 // SQL avoids reading an unbounded tail only to discard it in the console layer.
 // An empty kinds slice returns nil; a non-positive limit defaults to 200.
 func (r *Recorder) ByKindsAfter(ctx context.Context, kinds []core.EventKind, afterTS, beforeTS, beforeID string, limit int) ([]core.Event, error) {
-	ph, args := kindArgs(kinds)
-	if ph == "" {
+	if len(kinds) == 0 {
 		return nil, nil
 	}
 	if limit <= 0 {
 		limit = 200
 	}
-	q := `SELECT id, ts, kind, session_id, project_slug, item_id, payload
-	      FROM events WHERE kind IN (` + ph + `)`
+	bound, args := "", []any(nil)
 	if afterTS != "" {
-		q += ` AND ts >= ?`
-		args = append(args, afterTS)
+		bound, args = ` AND ts >= ?`, []any{afterTS}
 	}
 	if beforeTS != "" {
-		q += ` AND (ts < ? OR (ts = ? AND id < ?))`
+		bound += ` AND ts <= ? AND (ts < ? OR id < ?)`
 		args = append(args, beforeTS, beforeTS, beforeID)
 	}
-	q += ` ORDER BY ts DESC, id DESC LIMIT ?`
-	args = append(args, limit)
+	q, args := byKindSQL(eventCols, kinds, bound, args, false, limit)
 	rows, err := r.rdb().QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, fmt.Errorf("events.ByKindsAfter: %w", err)
@@ -438,21 +458,17 @@ func (r *Recorder) ByKindsAfter(ctx context.Context, kinds []core.EventKind, aft
 // runs after a reconnect to recover rows it missed. An empty kinds slice returns
 // nil; a non-positive limit defaults to 200.
 func (r *Recorder) ByKindsSince(ctx context.Context, kinds []core.EventKind, sinceTS, sinceID string, limit int) ([]core.Event, error) {
-	ph, args := kindArgs(kinds)
-	if ph == "" {
+	if len(kinds) == 0 {
 		return nil, nil
 	}
 	if limit <= 0 {
 		limit = 200
 	}
-	q := `SELECT id, ts, kind, session_id, project_slug, item_id, payload
-	      FROM events WHERE kind IN (` + ph + `)`
+	bound, args := "", []any(nil)
 	if sinceTS != "" {
-		q += ` AND (ts > ? OR (ts = ? AND id > ?))`
-		args = append(args, sinceTS, sinceTS, sinceID)
+		bound, args = ` AND ts >= ? AND (ts > ? OR id > ?)`, []any{sinceTS, sinceTS, sinceID}
 	}
-	q += ` ORDER BY ts ASC, id ASC LIMIT ?`
-	args = append(args, limit)
+	q, args := byKindSQL(eventCols, kinds, bound, args, true, limit)
 	rows, err := r.rdb().QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, fmt.Errorf("events.ByKindsSince: %w", err)
@@ -569,21 +585,18 @@ type KindTick struct {
 // An empty sinceTS spans all history (bounded by limit); an empty kinds slice or
 // non-positive limit returns nil.
 func (r *Recorder) KindTimeline(ctx context.Context, kinds []core.EventKind, project, sinceTS string, limit int) ([]KindTick, error) {
-	ph, args := kindArgs(kinds)
-	if ph == "" || limit <= 0 {
+	if len(kinds) == 0 || limit <= 0 {
 		return nil, nil
 	}
-	q := `SELECT id, ts, kind FROM events WHERE kind IN (` + ph + `)`
+	bound, args := "", []any(nil)
 	if project != "" {
-		q += ` AND project_slug = ?`
-		args = append(args, project)
+		bound, args = ` AND project_slug = ?`, []any{project}
 	}
 	if sinceTS != "" {
-		q += ` AND ts >= ?`
+		bound += ` AND ts >= ?`
 		args = append(args, sinceTS)
 	}
-	q += ` ORDER BY ts DESC, id DESC LIMIT ?`
-	args = append(args, limit)
+	q, args := byKindSQL(`id, ts, kind`, kinds, bound, args, false, limit)
 	rows, err := r.rdb().QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, fmt.Errorf("events.KindTimeline: %w", err)
@@ -605,6 +618,16 @@ func (r *Recorder) KindTimeline(ctx context.Context, kinds []core.EventKind, pro
 		return nil, fmt.Errorf("events.KindTimeline: %w", err)
 	}
 	return out, nil
+}
+
+// CountSince counts the events of one kind at or after sinceTS, from the
+// kind's index alone.
+func (r *Recorder) CountSince(ctx context.Context, kind core.EventKind, sinceTS string) (int, error) {
+	var n int
+	if err := r.rdb().QueryRowContext(ctx, `SELECT COUNT(*) FROM events WHERE kind = ? AND ts >= ?`, string(kind), sinceTS).Scan(&n); err != nil {
+		return 0, fmt.Errorf("events.CountSince: %w", err)
+	}
+	return n, nil
 }
 
 // TimestampsSince returns the timestamps of every event at or after since,

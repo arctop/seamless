@@ -63,6 +63,7 @@
   function apply(manual) {
     if (busy) { again = true; return; }
     busy = true;
+    var began = Date.now();
     // The page names the server-versioned views it holds (the Knowledge sky's chart),
     // so the answer carries only what changed in them.
     var headers = { 'X-Seam-Live': '1' };
@@ -98,10 +99,27 @@
         if (window.SeamConsole && window.SeamConsole.stale(error)) { again = true; return; }
         pending = true; showPill(); // failed or given up: leave the manual affordance
       })
-      .finally(function () { if (limit) clearTimeout(limit); busy = false; if (again) { again = false; schedule(); } });
+      .finally(function () { if (limit) clearTimeout(limit); busy = false; rested = Date.now() + Math.max(LIVE_REST, LIVE_SHARE * (Date.now() - began)); if (again) { again = false; schedule(); } });
   }
-  function trigger() { if (safe()) apply(); else { pending = true; showPill(); } }
-  function schedule() { if (debounce) clearTimeout(debounce); debounce = setTimeout(trigger, 700); } // coalesce write bursts
+  // A refresh the stream starts waits for the burst of writes to end (700 ms,
+  // LIVE_WAIT at most), rests in proportion to what the last one cost (a busy
+  // server's page is not drawn without end), and never lands under a hand
+  // that scrolls or presses.
+  var LIVE_REST = 2000, LIVE_SHARE = 8, LIVE_WAIT = 4000, LIVE_HAND = 600;
+  var rested = 0, first = 0, hand = 0;
+  ['wheel', 'touchmove', 'pointerdown'].forEach(function (type) { window.addEventListener(type, function () { hand = Date.now(); }, { passive: true, capture: true }); });
+  function still() { return Date.now() - hand >= LIVE_HAND; }
+  function trigger() {
+    if (!still()) { debounce = setTimeout(trigger, LIVE_HAND); return; }
+    first = 0;
+    if (safe()) apply(); else { pending = true; showPill(); }
+  }
+  function schedule() {
+    var now = Date.now();
+    if (debounce) clearTimeout(debounce);
+    first = first || now;
+    debounce = setTimeout(trigger, Math.max(0, rested - now, Math.min(700, first + LIVE_WAIT - now)));
+  }
 
   // One stream per page at a time, and only while the page is in sight. The
   // console is served over plain http, where a browser opens only a few
@@ -209,7 +227,7 @@
   // said something that view may lack, navigation.js says so (seam:catch-up)
   // and the view is drawn again once, like for an event just heard.
   document.addEventListener('seam:view', function () {
-    n = 0; pending = false; hidePill();
+    n = 0; pending = false; hidePill(); rested = first = 0;
     if (debounce) { clearTimeout(debounce); debounce = null; }
     setLive(connected);
   });
@@ -220,7 +238,7 @@
 
   // Flush a deferred refresh once the moment turns safe again (tab refocus, pane
   // or palette close, selection cleared). Cheap poll, decoupled from those events.
-  setInterval(function () { if (pending && !busy && safe()) apply(); }, 1500);
+  setInterval(function () { if (pending && !busy && still() && safe()) apply(); }, 1500);
   if (pill) pill.onclick = function () { apply(true); };
 })();
 (function () {
@@ -235,7 +253,7 @@
     var row = e.target.closest ? e.target.closest('.row-link[data-href]') : null;
     if (!row || row.closest('.list-detail-split')) return;
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-    if (e.target.closest('a, button, form')) return; // inner links + inline actions act normally
+    if (e.target.closest('a, button, form, summary')) return; // links, actions, folds: as usual
     var sel = window.getSelection && window.getSelection();
     if (sel && sel.type === 'Range' && sel.toString()) return;
     var href = row.getAttribute('data-href');
@@ -503,13 +521,17 @@
     e.stopPropagation();
     var rows = window.SeamRows;
     if (rows && rows.holds(btn)) return;
-    var text = btn.getAttribute('data-copy');
-    var done = function () { flash(btn); if (rows) rows.copied(btn); };
+    copy(btn.getAttribute('data-copy'), function () { flash(btn); if (rows) rows.copied(btn); });
+  });
+  // copy puts text on the clipboard and calls done once it is there, or says
+  // that it is not. The palette copies an id through it too.
+  function copy(text, done) {
     var fallback = function () {
       if (fallbackCopy(text)) done();
       else if (window.SeamConsole) window.SeamConsole.flash('Could not copy. The clipboard is unchanged.', 'error');
     };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback);
     else fallback();
-  });
+  }
+  if (window.SeamConsole) window.SeamConsole.copy = copy;
 })();

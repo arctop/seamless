@@ -57,8 +57,8 @@ var reviewReasons = []reviewReason{
 	{Key: "unapproved-plan", Section: "plans", One: "plan nobody approved", Many: "plans nobody approved", Verb: "Retire", All: "Retire all %d", Icon: "map"},
 	{Key: "done-task", Section: "tasks", One: "stale task that looks done", Many: "stale tasks that look done", Verb: "Mark done", All: "Mark all %d done", Icon: "list-checks"},
 	{Key: "stale-task", Section: "tasks", One: "stale task", Many: "stale tasks", Verb: "Drop", All: "Drop all %d", Icon: "list-checks"},
-	{Key: "tool-error", Section: "errors", One: "recurring error", Many: "recurring errors", Verb: "Open a task", All: "Open a task for each of %d", Icon: "triangle-alert"},
-	{Key: "memory-wanted", Section: "errors", One: "search that found nothing", Many: "searches that found nothing", Verb: "Open a task", All: "Open a task for each of %d", Icon: "triangle-alert"},
+	{Key: "tool-error", Section: "errors", One: "recurring error", Many: "recurring errors", Verb: "Open a task", All: "Open %d tasks", Icon: "triangle-alert"},
+	{Key: "memory-wanted", Section: "errors", One: "search that found nothing", Many: "searches that found nothing", Verb: "Open a task", All: "Open %d tasks", Icon: "triangle-alert"},
 	{Key: "unruled", Section: "errors", One: "memory mishap reports keep naming", Many: "memories mishap reports keep naming", Verb: "Add a rule", All: "Add a rule to all %d", Icon: "triangle-alert"},
 	{Key: "finished-stage", Section: "cleanup", One: "finished stage", Many: "finished stages", Verb: "Archive", All: "Archive all %d", Icon: "brain"},
 	{Key: "quiet", Section: "cleanup", One: "quiet", Many: "quiet", Verb: "Archive", All: "Archive all %d", Icon: "brain"},
@@ -193,15 +193,15 @@ func rowSubject(c proposalCard) (subject, note, project string) {
 		}
 	case store.ProposalAbandonPlan:
 		if v := c.AbandonPlan; v != nil {
-			return shownTitle(v.Title), "", v.Project
+			return planTitleText(v.Slug, v.Title), "", v.Project
 		}
 	case store.ProposalShipPlan:
 		if v := c.ShipPlan; v != nil {
-			return shownTitle(v.Title), plural(v.MatchedCount, "matching commit", "matching commits"), v.Project
+			return planTitleText(v.Slug, v.Title), plural(v.MatchedCount, "matching commit", "matching commits"), v.Project
 		}
 	case store.ProposalMergePlans:
 		if v := c.MergePlans; v != nil {
-			return shownTitle(v.Title), "into " + v.IntoSlug, v.Project
+			return planTitleText(v.Slug, v.Title), "into " + v.IntoSlug, v.Project
 		}
 	case store.ProposalMemoryWanted:
 		if v := c.MemoryWanted; v != nil {
@@ -218,9 +218,9 @@ func rowSubject(c proposalCard) (subject, note, project string) {
 	case store.ProposalSettlePlan:
 		if v := c.SettlePlan; v != nil {
 			if v.Empty() {
-				return shownTitle(v.Title), "", v.Project
+				return planTitleText(v.Slug, v.Title), "", v.Project
 			}
-			return shownTitle(v.Title), fmt.Sprintf("%d of %d done", v.Done, v.Total), v.Project
+			return planTitleText(v.Slug, v.Title), fmt.Sprintf("%d of %d done", v.Done, v.Total), v.Project
 		}
 	case store.ProposalAddTrigger:
 		if v := c.AddTrigger; v != nil {

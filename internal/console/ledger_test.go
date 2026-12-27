@@ -36,13 +36,15 @@ func ledgerSection(t *testing.T, page string) string {
 	return page[start : start+end]
 }
 
-// ledgerRow is one cause's row of the ledger, "" when the cause has no row.
+// ledgerRow is one cause's cell of the ledger, "" when the ledger draws none
+// for it.
 func ledgerRow(lg, key string) string {
-	start := strings.Index(lg, `<tr id="lg-`+key+`"`)
-	if start == -1 {
+	at := strings.Index(lg, ` id="lg-`+key+`"`)
+	if at == -1 {
 		return ""
 	}
-	return lg[start : start+strings.Index(lg[start:], "</tr>")]
+	start := strings.LastIndex(lg[:at], "<li ")
+	return lg[start : at+strings.Index(lg[at:], "</li>")]
 }
 
 // ledgerSessionAt records a session that started in project at the given time.
@@ -71,10 +73,11 @@ func ledgerKindMemory(t *testing.T, f gtFixture, kind core.MemoryKind, project, 
 	return m
 }
 
-// A cause a pass computes is counted from what that pass proposes: the
-// ledger's count is its group's length, its decision is the group's own form,
-// and a cause at zero is one line at the foot, never a row.
-func TestLedger_CountsWhatTheGroupsHold(t *testing.T) {
+// A cause a pass computes is its group in the queue: the group's head counts
+// it and carries its decision in the group's own form, and the ledger does
+// not say it a second time. A cause at zero is not drawn, and one no pass
+// looks for says so.
+func TestLedger_TheQueueSaysWhatThePassesPropose(t *testing.T) {
 	f := gtConsole(t)
 	rvArchive(t, f, "example-ops", "stage-a", "stage with status done")
 	rvArchive(t, f, "example-ops", "stage-b", "stage with status done")
@@ -84,41 +87,46 @@ func TestLedger_CountsWhatTheGroupsHold(t *testing.T) {
 	lg := ledgerSection(t, page)
 	require.Contains(t, lg, `3 memories. 0 have reached an agent. 3 can go.`)
 
-	fin := ledgerRow(lg, causeFinished)
-	require.Contains(t, fin, `>2</a>`)
-	require.Contains(t, fin, `href="/console/gardener#rg-finished-stage"`, "the count opens the rows it counts")
-	require.Contains(t, fin, `form="rd-finished-stage"`, "the decision posts the group's own form")
-	require.Contains(t, fin, `>Archive all 2</button>`)
-	require.Contains(t, fin, `data-confirm=`, "a decision over several asks first")
+	// Said once, in the queue: the count, the decision, the form that names
+	// the rows it decides.
+	require.Empty(t, ledgerRow(lg, causeFinished))
+	require.Empty(t, ledgerRow(lg, causeQuiet))
+	require.NotContains(t, lg, "<button", "the ledger decides nothing itself")
+	require.NotContains(t, page, ` form="`, "no button outside its form")
 	group := rvGroup(t, page, "finished-stage")
+	require.Contains(t, group, `>2 finished stages</h2>`)
 	require.Contains(t, group, `id="rd-finished-stage"`)
-	require.Equal(t, 2, strings.Count(group, `name="id"`), "the form the ledger posts names the two rows it counts")
-
-	quiet := ledgerRow(lg, causeQuiet)
-	require.Contains(t, quiet, `>1</a>`)
-	require.Contains(t, quiet, `form="rd-quiet"`)
-	require.NotContains(t, quiet, `data-confirm=`, "one row is decided at one press, as its group is")
+	require.Contains(t, group, `>Archive all 2</button>`)
+	require.Contains(t, group, `data-confirm="Applies all 2 finished stages.`, "a decision over several asks first")
+	require.Equal(t, 2, strings.Count(group, `name="id"`), "the form names the two rows it counts")
+	require.Equal(t, 1, strings.Count(page, `>Archive all 2</button>`), "the decision is on the page once")
+	quiet := rvGroup(t, page, "quiet")
+	require.Contains(t, quiet, `>Archive</button>`)
+	require.NotContains(t, quiet, `data-confirm=`, "one row is decided at one press")
 
 	// Nothing looks for duplicates here: not checked, which is not zero.
-	dup := ledgerRow(lg, causeDup)
-	require.Contains(t, dup, `<td class="lg-n">not checked</td>`)
-	require.Contains(t, dup, f.svc.dedupNotChecked())
 	require.NotEmpty(t, f.svc.dedupNotChecked())
-	require.NotContains(t, dup, "<button")
-	require.NotContains(t, lg, "duplicates and", "a cause not checked is never listed at zero")
+	require.Empty(t, ledgerRow(lg, causeDup))
+	require.Contains(t, lg, `<span id="lg-unchecked">Not checked: `)
+	require.Contains(t, lg, `duplicates (`+f.svc.dedupNotChecked()+`).</span>`)
 
-	// Nothing asked, nothing named: one quiet line, no rows.
+	// Nothing asked, nothing named: no cell, and no line that lists zeros.
 	require.Empty(t, ledgerRow(lg, causeAsked))
 	require.Empty(t, ledgerRow(lg, causeMishaps))
-	require.Contains(t, lg, `<span id="lg-zero">At zero: passed over, asked for and missing and named in mishaps.</span>`)
+	require.Empty(t, ledgerRow(lg, causePassed))
+	require.NotContains(t, lg, "At zero")
+	require.Equal(t, 1, strings.Count(lg, "<li "), "the one cause the queue does not hold")
+	require.Contains(t, ledgerRow(lg, causeWaiting), `<span class="lg-n">3</span>`)
 
-	// A filter that hides the group leaves the count and turns the decision
-	// into a link: nothing is decided through a form that is not on the page.
+	// A filter that hides the group leaves the cause on the ledger, as a
+	// link to its group: nothing is decided through a form that is not on
+	// the page.
 	filtered := ledgerSection(t, getPeek(t, f.mux, "/console/gardener?group=plans").Body.String())
-	fin = ledgerRow(filtered, causeFinished)
-	require.Contains(t, fin, `>2</a>`)
+	fin := ledgerRow(filtered, causeFinished)
+	require.Contains(t, fin, `<span class="lg-n">2</span>`)
+	require.Contains(t, fin, "stages the Gardener suggests archiving: done, or with no status.")
 	require.NotContains(t, fin, "<button")
-	require.Contains(t, fin, `<a class="btn small" href="/console/gardener#rg-finished-stage">Review</a>`)
+	require.Contains(t, fin, `<a class="lg-do" href="/console/gardener#rg-finished-stage" aria-label="Review: 2 Finished">Review<`)
 
 	// The CLI's JSON does not move.
 	js := getPeek(t, f.mux, "/console/gardener?format=json").Body.String()
@@ -139,19 +147,21 @@ func TestLedger_PassedOverLeadsWithWhatBriefingsPromise(t *testing.T) {
 
 	lg := ledgerSection(t, getPeek(t, f.mux, "/console/gardener").Body.String())
 	row := ledgerRow(lg, causePassed)
-	require.Contains(t, row, `class="is-promised"`)
-	require.Contains(t, row, `>2</a>`)
+	require.Contains(t, row, `<li class="lg-cause is-promised" id="lg-passed-over">`)
+	require.Contains(t, row, `<span class="lg-n">2</span>`)
 	require.Contains(t, row, "1 is a constraint or stage, which briefings promise")
-	require.Contains(t, row, `href="/console/gardener?cause=passed-over#lg-rows"`)
+	require.Contains(t, row, `<a class="lg-do" href="/console/gardener?cause=passed-over#lg-rows" aria-label="See why: 2 Passed over">See why<`,
+		"the cause's one link opens the rows it counts")
 	require.Less(t, strings.Index(lg, `id="lg-passed-over"`), strings.Index(lg, `id="lg-waiting"`))
-	require.Equal(t, strings.Index(lg, "<tr "), strings.Index(lg, `<tr id="lg-passed-over"`), "a promised memory passed over is the first row")
+	require.Equal(t, strings.Index(lg, "<li "), strings.Index(lg, `<li class="lg-cause is-promised" id="lg-passed-over"`), "a promised memory passed over is the first cause")
 	waiting := ledgerRow(lg, causeWaiting)
-	require.Contains(t, waiting, ">2<", "written after the last start, and a project nobody opened")
+	require.Contains(t, waiting, `<span class="lg-n">2</span>`, "written after the last start, and a project nobody opened")
 	require.Contains(t, waiting, "Nothing to do")
 	require.NotContains(t, waiting, "<a ", "waiting has no decision and nothing to open")
 	require.NotContains(t, lg, `id="lg-rows"`, "the rows are read when the count is opened")
 
 	open := ledgerSection(t, getPeek(t, f.mux, "/console/gardener?cause=passed-over").Body.String())
+	require.Contains(t, ledgerRow(open, causePassed), `aria-current="true"`, "the open cause is marked")
 	rows := open[strings.Index(open, `id="lg-rows"`):]
 	require.Contains(t, rows, `href="/console/memories/`+rule.ID+`" data-peek`)
 	require.Contains(t, rows, `href="/console/memories/`+tip.ID+`"`)
@@ -166,16 +176,28 @@ func TestLedger_PassedOverLeadsWithWhatBriefingsPromise(t *testing.T) {
 	require.NoError(t, err)
 	lg = ledgerSection(t, getPeek(t, f.mux, "/console/gardener").Body.String())
 	row = ledgerRow(lg, causePassed)
-	require.Contains(t, row, `>1</a>`)
+	require.Contains(t, row, `<span class="lg-n">1</span>`)
 	require.NotContains(t, row, "is-promised")
-	require.Contains(t, lg, "1 has reached an agent")
-	require.Contains(t, lg, `Reach: 1 of the 3 memories a session in the last 90 days could have received have reached an agent (33%).`,
+	// How many reached an agent is said once, by the reach figure, which has
+	// its denominator; the lead no longer says it a second time.
+	require.Contains(t, lg, `<span id="lg-reach"><strong>Reach 33%:</strong> 1 of the 3 memories a session in the last 90 days could have received has reached an agent.</span>`,
 		"reach is over the memories that could have reached one: example-idle's is not among them")
+	require.NotContains(t, lg, "1 has reached an agent")
+	require.Regexp(t, `<p class="lg-lead" id="ledger-lead">\d+ memories\. \d+ can go\.</p>`, lg)
+
+	// When every one of them has, the figure says so in words.
+	for _, m := range []core.Memory{tip, late} {
+		_, err = f.db.Exec(`INSERT INTO retrieval_stats (item_id, inject_count) VALUES (?, 1)`, m.ID)
+		require.NoError(t, err)
+	}
+	lg = ledgerSection(t, getPeek(t, f.mux, "/console/gardener").Body.String())
+	require.Contains(t, lg, `<strong>Reach 100%:</strong> all 3 memories a session in the last 90 days could have received have reached an agent.</span>`)
 }
 
-// What the gardener's passes compute is said as what it is: a suggestion. A
-// quiet memory with no proposal waiting is no "zero" on the ledger while Home
-// counts it as going stale.
+// What the gardener's passes compute is a suggestion: a quiet memory with no
+// proposal waiting is no "zero" on the ledger while Home counts it as going
+// stale. The ledger says nothing of it, and once a proposal waits the queue
+// says it, with the horizon it was raised at.
 func TestLedger_SaysWhatTheGardenerSuggests(t *testing.T) {
 	f := gtConsole(t)
 	// The same data, with the gardener's suggestions on.
@@ -189,16 +211,19 @@ func TestLedger_SaysWhatTheGardenerSuggests(t *testing.T) {
 	m := gtMemory(t, f, "example-ops", "gone-quiet", "body", "", old)
 	lg := ledgerSection(t, getPeek(t, f.mux, "/console/gardener").Body.String())
 	require.Empty(t, ledgerRow(lg, causeQuiet))
-	require.NotRegexp(t, `At zero:[^.]*quiet`, lg)
-	require.Contains(t, lg, "Nothing suggested: finished and quiet.", "duplicates are not checked here, which is neither")
+	require.NotRegexp(t, `(?i)zero|quiet|finished`, lg, "no proposal waits, which is not that nothing is quiet")
+	require.Contains(t, lg, `<span id="lg-unchecked">Not checked: duplicates (no embeddings).</span>`, "suggestions are on: duplicates alone go unchecked")
 	require.Equal(t, "1 memory going stale", ndLine(t, ndRead(t, f.mux), needStale).Title)
 
 	_, err = store.CreateProposal(f.ctx, f.db, store.ProposalArchive, map[string]any{
 		"key": "archive:" + m.ID, "id": m.ID, "name": m.Name, "project": m.Project, "kind": string(m.Kind), "reason": "no activity in 30d"})
 	require.NoError(t, err)
-	lg = ledgerSection(t, getPeek(t, f.mux, "/console/gardener").Body.String())
-	require.Contains(t, ledgerRow(lg, causeQuiet), "memory the Gardener suggests archiving: not updated, not read, and it reached no agent.")
-	require.NotContains(t, ledgerRow(lg, causeQuiet), "days", "each proposal has the horizon it was raised at")
+	page := getPeek(t, f.mux, "/console/gardener").Body.String()
+	require.Empty(t, ledgerRow(ledgerSection(t, page), causeQuiet), "the queue says it")
+	require.Contains(t, rvGroup(t, page, "quiet"), `>1 quiet for 30 days</h2>`)
+	hidden := ledgerRow(ledgerSection(t, getPeek(t, f.mux, "/console/gardener?group=plans").Body.String()), causeQuiet)
+	require.Contains(t, hidden, "memory the Gardener suggests archiving: not updated, not read, and it reached no agent.")
+	require.NotContains(t, hidden, "days", "each proposal has the horizon it was raised at")
 }
 
 // A parent's memories reach its children's sessions, so a parent nobody opens
@@ -219,13 +244,13 @@ func TestLedger_AParentsMemoriesReachItsChildren(t *testing.T) {
 	b := config.Defaults().Briefing
 	require.NoError(t, store.SetBriefingConfig(f.ctx, f.db, b))
 	lg := ledgerSection(t, getPeek(t, f.mux, "/console/gardener?cause=passed-over").Body.String())
-	require.Contains(t, ledgerRow(lg, causePassed), ">1</a>")
+	require.Contains(t, ledgerRow(lg, causePassed), `<span class="lg-n">1</span>`)
 	require.Empty(t, ledgerRow(lg, causeWaiting))
 	require.Contains(t, lg[strings.Index(lg, `id="lg-rows"`):], rule.ID, "the rows are the ones counted")
-	require.Contains(t, lg, "Reach: 0 of the 1 memories")
+	require.Contains(t, lg, "<strong>Reach 0%:</strong> 0 of the 1 memory a session")
 	overview := getPage(t, f.mux, "/console/projects/example-suite?tab=overview")
 	require.NotContains(t, overview, idleBand)
-	require.Contains(t, overview, `<a href="/console/gardener#ledger">what was passed over</a>`,
+	require.Contains(t, overview, `<a href="/console/gardener#ledger">See what was passed over</a>`,
 		"the ledger itself: a cause at zero has no row to land on")
 	var data projectsData
 	getJSON(t, f.mux, "/console/projects?format=json", &data)
@@ -261,7 +286,7 @@ func TestProjects_JSONKeepsTheOldReachBesideTheNew(t *testing.T) {
 	require.True(t, data.HasReach)
 	require.Equal(t, []int{1, 2, 50}, []int{data.ReachableSurfaced, data.Reachable, data.ReachOfReachable})
 	require.NotEmpty(t, data.Groups)
-	page := getPage(t, f.mux, "/console/projects")
+	page := getPage(t, f.mux, "/console/projects?sort=coverage")
 	require.Contains(t, page, "1 of 2 reached an agent")
 	require.Contains(t, page, "of the memories a session in 24h could have received")
 }
@@ -288,14 +313,15 @@ func TestLedger_AskedForAndMissingIsAListWithAPrompt(t *testing.T) {
 	_, err := rec.Record(f.ctx, core.Event{Kind: core.EventHookPrompt, SessionID: "S1", ProjectSlug: "example-ops"})
 	require.NoError(t, err)
 	lone = ledgerRow(ledgerSection(t, getPeek(t, f.mux, "/console/gardener").Body.String()), causeAsked)
-	require.Contains(t, lone, `<td class="lg-n">1</td>`)
+	require.Contains(t, lone, `<span class="lg-n">1</span>`)
 	require.Contains(t, lone, "prompt matched no memory in the last 14 days. They are not listed here: Interactions shows each one.")
 	require.NotContains(t, lone, "<a ", "nothing to open and nothing to decide")
 
 	record()
 	lg := ledgerSection(t, getPeek(t, f.mux, "/console/gardener").Body.String())
 	row := ledgerRow(lg, causeAsked)
-	require.Contains(t, row, `>4</a>`)
+	require.Contains(t, row, `<span class="lg-n">4</span>`)
+	require.Contains(t, row, `<a class="lg-do" href="/console/gardener?cause=asked#lg-rows" aria-label="List them: 4 Asked for and missing">List them<`)
 	require.Contains(t, row, "searches by agents found nothing in the last 14 days (5 calls); 1 prompt matched no memory.")
 	require.NotContains(t, lg, "signing key", "the words are read when the row opens")
 
@@ -328,7 +354,7 @@ func TestLedger_NamedInMishapsListsTheMemories(t *testing.T) {
 	}
 	lg := ledgerSection(t, getPeek(t, f.mux, "/console/gardener").Body.String())
 	row := ledgerRow(lg, causeMishaps)
-	require.Contains(t, row, `>1</a>`)
+	require.Contains(t, row, `<span class="lg-n">1</span>`)
 	require.Contains(t, row, "memory named by mishap reports in the last 30 days")
 
 	page := getPeek(t, f.mux, "/console/gardener?cause=mishaps").Body.String()
@@ -490,9 +516,9 @@ func TestLedgerScale(t *testing.T) {
 		ran := log.take()
 		t.Logf("%s: %d statements a call, best of 20 %s; %s", path, len(ran)/20, best.Round(10*time.Microsecond), v.Lead)
 		for _, c := range v.Causes {
-			t.Logf("  %-22s %5d  %s %s", c.Label, c.Count, c.NotChecked, c.Decision)
+			t.Logf("  %-22s %5d  %s", c.Label, c.Count, c.Decision)
 		}
-		t.Logf("  %s reach %d of %d", v.Zero, v.Reached, v.Could)
+		t.Logf("  %s reach %d of %d", v.Unchecked, v.Reached, v.Could)
 	}
 }
 
@@ -521,10 +547,11 @@ func TestLedger_LockedProjectIsAbsent(t *testing.T) {
 	}
 
 	lg := ledgerSection(t, getPeek(t, f.mux, "/console/gardener").Body.String())
-	require.Contains(t, lg, "1 memory. 0 have reached an agent.")
-	require.Contains(t, ledgerRow(lg, causePassed), `>1</a>`)
-	require.Contains(t, ledgerRow(lg, causeAsked), `>1</a>`)
-	require.Contains(t, ledgerRow(lg, causeMishaps), `>1</a>`)
+	require.Contains(t, lg, `id="ledger-lead">1 memory. `, "the locked project's memory is not counted")
+	require.Contains(t, lg, "<strong>Reach 0%:</strong> 0 of the 1 memory a session", "nor is it in what a session could have received")
+	require.Contains(t, ledgerRow(lg, causePassed), `<span class="lg-n">1</span>`)
+	require.Contains(t, ledgerRow(lg, causeAsked), `<span class="lg-n">1</span>`)
+	require.Contains(t, ledgerRow(lg, causeMishaps), `<span class="lg-n">1</span>`)
 	for _, cause := range []string{causePassed, causeAsked, causeMishaps} {
 		page := getPeek(t, f.mux, "/console/gardener?cause="+cause).Body.String()
 		require.Contains(t, page, `id="lg-rows"`, cause)

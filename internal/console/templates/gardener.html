@@ -6,14 +6,16 @@
 {{- $qs := .QS}}
 <div class="lib-page gardener-page" data-library="gardener">
   {{- /* The head is one line: how many wait, the last pass and the next, and
-       what a pass did not check (gardenerStatus), which is what separates
+       the checks a pass skipped or failed (HeadLine), which is what separates
        an empty queue from a tidy garden. Who may apply a proposal, and
        which kinds apply on their own (gardenerContract), is one hover
        away, on the link to where both are chosen. */}}
   <header class="mv2-bar rv-bar">
     <h1 id="gardener-review-title">{{icon "sprout"}}Review</h1>{{about "gardener"}}
-    <span class="mv2-count" aria-label="{{.PendingCount}} proposals awaiting your decision"><strong>{{.PendingCount}}</strong>waiting</span>
-    {{with .Status}}{{if .Line}}<p class="gst-line" id="gardener-status" aria-label="Background passes">{{range $i, $p := .Line}}{{if $i}}<span class="gst-sep" aria-hidden="true">&middot;</span>{{end}}<span class="gst-piece{{with $p.Tone}} tone-{{.}}{{end}}"{{with $p.Title}} title="{{.}}"{{end}}>{{$p.Text}}</span>{{end}}</p>{{end}}{{end}}
+    {{- /* data-moved: a decision just landed (its notice came with this page),
+         so the count drops into place, once (page-gardener.js). */}}
+    <span class="mv2-count"{{if .Notice}} data-moved{{end}} aria-label="{{.PendingCount}} proposals awaiting your decision"><strong>{{.PendingCount}}</strong>{{if eq .PendingCount 1}}waits{{else}}wait{{end}} on you</span>
+    {{with .HeadLine}}<p class="gst-line" id="gardener-status" aria-label="Background passes">{{range $i, $p := .}}{{if $i}}<span class="gst-sep" aria-hidden="true">&middot;</span>{{end}}<span class="gst-piece{{with $p.Tone}} tone-{{.}}{{end}}"{{with $p.Title}} title="{{.}}"{{end}}>{{$p.Text}}</span>{{end}}</p>{{end}}
     <span class="mv2-spacer"></span>
     <p class="gardener-contract" id="gardener-contract"><span class="gardener-contract-badge{{if .Contract.Auto}} is-auto{{end}}">{{.Contract.Badge}}</span>{{hintFor "who may apply a proposal" .Contract.Copy}} <a href="{{.Contract.Href}}">Settings &rsaquo; Gardener</a></p>
     {{- with .Status}}{{if and .CanRun $.Data.CanAct}}
@@ -26,33 +28,33 @@
   {{- /* A computed fact, never a proposal: gardener.UnruledMemories. */ -}}
   {{with .Unruled}}<p class="gst-note" id="gardener-unruled">In the last {{.Days}} days, mishap reports kept naming {{if and (eq (len .Named) 1) (not .More)}}a memory{{else}}memories{{end}} with no tool-time rule: {{range $i, $m := .Named}}{{if $i}}, {{end}}<a href="/console/memories/{{$m.ID}}" data-peek>{{$m.Name}}</a> ({{plural $m.Reports "report" "reports"}}){{end}}{{if .More}} and {{.More}} more{{end}}. The review on <a href="/console/mishaps">Mishaps</a> suggests the rule to add.</p>{{end}}
 
+  {{- /* Held writes lead while one waits, or lockdown is on (held_review.go):
+       they wait on the owner, so the section is the page's one amber part.
+       With nothing held it is one line at the foot. */}}
+  {{- with .Held}}{{if .Leads}}{{template "review-held" .}}{{end}}{{end}}
+
   {{- /* The ledger (ledger.go): why the knowledge is not doing its job, as
-       causes. Each is a count and one decision; the count opens the rows it
-       counts. A decision that posts submits its group's own form in the
-       rail (form=), so it names the rows shown there and asks first. */}}
+       causes. Each is a count and one link to the rows it counts. A cause
+       the passes propose is its group in the queue below, whose head counts
+       it and decides it: the ledger does not say it a second time. */}}
   {{- with .Ledger}}
   <section class="lg" id="ledger" aria-labelledby="ledger-lead">
     <p class="lg-lead" id="ledger-lead">{{.Lead}}</p>
+    <p class="lg-foot">{{if .HasReach}}<span id="lg-reach"><strong>Reach {{.ReachRate}}%:</strong> {{if ne .Reached .Could}}{{digits .Reached}} of the {{digits .Could}} {{if eq .Could 1}}memory{{else}}memories{{end}}{{else if eq .Could 1}}the one memory{{else}}all {{digits .Could}} memories{{end}} a session in the last {{.Days}} days could have received {{if eq .Reached 1}}has{{else}}have{{end}} reached an agent.</span>{{end}}{{with .Unchecked}} <span id="lg-unchecked">{{.}}</span>{{end}}{{if and ($.Level.AtLeast "advanced") (not .Charts)}} <a id="lg-fold" href="/console/gardener?charts=1#rv-retrieval">Retrieval charts</a>{{end}}</p>
     {{- if .Causes}}
-    <table class="lg-causes">
-      <tbody>
-      {{- range .Causes}}{{$c := .}}
-      <tr id="lg-{{.Key}}"{{if .Promised}} class="is-promised"{{end}}>
-        <th scope="row">{{.Label}}</th>
-        <td class="lg-n">{{if .NotChecked}}not checked{{else if .Href}}<a href="{{.Href}}" aria-label="{{.Count}} {{.Label}}: open them">{{.Count}}</a>{{else}}{{.Count}}{{end}}</td>
-        <td class="lg-words">{{if .NotChecked}}{{.NotChecked}}{{else}}{{.Words}}.{{end}}</td>
-        <td class="lg-do">
-          {{- if and .Decision .Count}}
-          {{- if and .Form $.Data.CanAct}}<button class="btn small" type="submit" form="{{.Form}}"{{with .Confirm}} data-confirm="{{.}}" data-confirm-label="{{$c.Decision}}"{{end}}>{{.Decision}}</button>
-          {{- else}}<a class="btn small" href="{{.Href}}">{{.Decision}}</a>{{end}}
-          {{- end}}
-        </td>
-      </tr>
+    <ul class="lg-causes">
+      {{- range .Causes}}
+      {{- $open := and $.Data.Ledger.Open (eq $.Data.Ledger.Open.Cause .Key)}}
+      <li class="lg-cause{{if .Promised}} is-promised{{end}}{{if not .Href}} is-still{{end}}{{if $open}} is-open{{end}}" id="lg-{{.Key}}">
+        <span class="lg-n">{{digits .Count}}</span>
+        <span class="lg-what"><strong>{{.Label}}</strong> <span class="lg-words">{{.Words}}.</span></span>
+        {{- if .Href}}
+        <a class="lg-do" href="{{.Href}}" aria-label="{{.Decision}}: {{.Count}} {{.Label}}"{{if $open}} aria-current="true"{{end}}>{{.Decision}}{{icon "arrow-right"}}</a>
+        {{- end}}
+      </li>
       {{- end}}
-      </tbody>
-    </table>
+    </ul>
     {{- end}}
-    <p class="lg-foot">{{with .Zero}}<span id="lg-zero">{{.}}</span> {{end}}{{if .HasReach}}<span id="lg-reach">Reach: {{.Reached}} of the {{.Could}} memories a session in the last {{.Days}} days could have received have reached an agent ({{.ReachRate}}%).</span>{{end}}{{if and ($.Level.AtLeast "advanced") (not .Charts)}} <a id="lg-fold" href="/console/gardener?charts=1#rv-retrieval">Retrieval charts</a>{{end}}</p>
     {{- with .Open}}
     <section class="lg-rows" id="lg-rows" aria-labelledby="lg-rows-title">
       <header class="lg-rows-head"><h2 id="lg-rows-title">{{.Title}}</h2><a class="btn small" href="/console/gardener#ledger">Close</a></header>
@@ -73,32 +75,6 @@
     {{- with .Charts}}
     <section class="lg-charts" id="rv-retrieval" aria-labelledby="rv-retrieval-title"><link rel="stylesheet" href="{{static "screen-retrieval.css"}}">{{template "retrieval-fold" .}}</section>
     {{- end}}
-  </section>
-  {{- end}}
-
-  {{- /* Held writes lead while the Held screen is offered (held_review.go):
-       each as the card that screen draws, decided here, with lockdown one
-       press away. The review, drift and the session marks stay on Held. */}}
-  {{- with .Held}}
-  <section class="kit-sec rv-held" id="rv-held" aria-labelledby="rv-held-title"{{if .Switch}} data-lockdown="{{if .Lockdown.On}}on{{else}}off{{end}}"{{end}}>
-    <header class="kit-head">
-      <h2 id="rv-held-title">{{icon "pause"}}Held writes</h2>
-      <p class="kit-gloss">{{if .Pending}}<strong>{{len .Pending}}</strong> kept out of briefings, recall and the gardener until you decide.{{else}}Nothing is held.{{end}} <a href="/console/held">Everything on Held writes</a></p>
-      {{- if .Switch}}
-      {{if .Lockdown.On}}<span class="badge warn">lockdown on</span>{{end}}
-      <form method="post" action="/console/held/lockdown">
-        <input type="hidden" name="return" value="/console/gardener">
-        {{- if .Lockdown.Console}}
-        <input type="hidden" name="on" value="0">
-        <button class="btn small" type="submit">Turn lockdown off</button>
-        {{- else}}
-        <input type="hidden" name="on" value="1">
-        <button class="btn small" type="submit" data-confirm="Turn lockdown on? Agents receive only confirmed or reviewed memories, and their changes to binding rules wait for you." data-confirm-label="Turn it on">{{icon "shield"}} Turn lockdown on</button>
-        {{- end}}
-      </form>
-      {{- end}}
-    </header>
-    {{if .Pending}}<div class="held-list">{{range .Pending}}{{template "held-card" .}}{{end}}</div>{{end}}
   </section>
   {{- end}}
 
@@ -123,11 +99,11 @@
             {{- /* A split plan keeps its own two: the whole plan in order, which
                  cannot be undone, or none of it. */}}
             <form method="post" action="/console/gardener/plan/{{.Plan.Slug}}/apply">
-              <button class="btn small primary" type="submit" data-row-key="a" aria-keyshortcuts="a" data-confirm="Applies every proposal in this plan, creating the projects first and then moving the memories; setting up a split cannot be undone from the console." data-confirm-label="Apply the plan">Apply whole plan</button>
+              <button class="btn small rv-take" type="submit" data-row-key="a" aria-keyshortcuts="a" data-confirm="Applies every proposal in this plan, creating the projects first and then moving the memories; setting up a split cannot be undone from the console." data-confirm-label="Apply the plan">Apply whole plan</button>
             </form>
             <form method="post" action="/console/gardener/group/dismiss">
               <input type="hidden" name="plan" value="{{.Plan.Slug}}">
-              <button class="btn small" type="submit" data-row-key="x" aria-keyshortcuts="x" data-confirm="Dismisses all {{$n}} proposal{{if ne $n 1}}s{{end}} in this plan; each can be restored from the decision history." data-confirm-label="Dismiss {{$n}}">Dismiss all {{$n}}</button>
+              <button class="btn small rv-drop" type="submit" data-row-key="x" aria-keyshortcuts="x" data-confirm="Dismisses all {{$n}} proposal{{if ne $n 1}}s{{end}} in this plan; each can be restored from the decision history." data-confirm-label="Dismiss {{$n}}" title="Dismiss all {{$n}}">{{icon "x"}}<span class="sr-only">Dismiss all {{$n}}</span></button>
             </form>
             {{- else}}
             {{- /* The head carries the group's decision. The form names the
@@ -138,9 +114,9 @@
             {{if .ApplyAll}}<form class="rv-decide" id="rd-{{.Key}}" method="post" action="/console/gardener/group/apply">{{else}}<form class="rv-decide" method="post" action="/console/gardener/group/dismiss">{{end}}
               {{with .Section}}<input type="hidden" name="group" value="{{.}}">{{end}}<input type="hidden" name="reason" value="{{.Key}}">
               {{range .Rows}}<input type="hidden" name="id" value="{{.ID}}">{{end}}
-              {{if .ApplyAll}}<button class="btn small primary" type="submit" data-row-key="a" aria-keyshortcuts="a"{{if gt $n 1}} data-confirm="Applies all {{.Label}}. One Undo takes them back, and each can be undone from the decision history." data-confirm-label="{{.Decision}}"{{end}}>{{.Decision}}</button>
+              {{if .ApplyAll}}<button class="btn small rv-take" type="submit" data-row-key="a" aria-keyshortcuts="a"{{if gt $n 1}} data-confirm="Applies all {{.Label}}. One Undo takes them back, and each can be undone from the decision history." data-confirm-label="{{.Decision}}"{{end}}>{{.Decision}}</button>
               {{else if .Blocked}}<span class="rv-blocked" title="Not decided as a group: of one of them, {{.Blocked}}. Open each and decide it on its own.">row by row</span>{{end}}
-              <button class="btn small" type="submit" formaction="/console/gardener/group/dismiss" data-row-key="x" aria-keyshortcuts="x"{{if gt $n 1}} data-confirm="Dismisses all {{.Label}}. One Undo brings them back, and each can be restored from the decision history." data-confirm-label="Dismiss {{$n}}"{{end}}>Dismiss{{if gt $n 1}} all {{$n}}{{end}}</button>
+              <button class="btn small rv-drop" type="submit" formaction="/console/gardener/group/dismiss" data-row-key="x" aria-keyshortcuts="x"{{if gt $n 1}} data-confirm="Dismisses all {{.Label}}. One Undo brings them back, and each can be restored from the decision history." data-confirm-label="Dismiss {{$n}}"{{end}} title="Dismiss{{if gt $n 1}} all {{$n}}{{end}}">{{icon "x"}}<span class="sr-only">Dismiss{{if gt $n 1}} all {{$n}}{{end}}</span></button>
             </form>
             {{- end}}
             {{- end}}
@@ -232,10 +208,47 @@
   {{- else}}
   {{template "empty" (gardenerEmpty .Status .Contract.Auto)}}
   {{- end}}
+  {{- with .Held}}{{if and (not (and .Switch .Lockdown.On)) (or .Switch (not .Pending))}}{{template "review-lockdown" .}}{{end}}{{end}}
 </div><!-- .lib-page -->
 {{- end}}
 {{- end}}
 {{- end}}
+
+{{/* review-held is Review's held writes (reviewHeld): each as the card the
+     Held screen draws, smaller, decided here. The review, drift and the
+     session marks stay on Held. review-lockdown is the lockdown switch, a
+     line of its own apart from any decision: under the page while lockdown
+     is off, over it while it is on. With nothing held that line says so. */}}
+{{define "review-held"}}
+{{- if and .Switch .Lockdown.On}}{{template "review-lockdown" .}}{{end}}
+{{- if .Pending}}
+<section class="rv-held is-waiting" id="rv-held" aria-labelledby="rv-held-title">
+  <header class="rv-held-head">
+    <h2 id="rv-held-title">{{icon "pause"}}{{plural (len .Pending) "held write waits" "held writes wait"}} on you</h2>
+    <p class="rv-held-gloss">Kept out of briefings, recall and the gardener until you decide. <a href="/console/held">Everything on Held writes</a></p>
+  </header>
+  <div class="held-list">{{range .Pending}}{{template "held-card" .}}{{end}}</div>
+</section>
+{{- end}}
+{{end}}
+{{define "review-lockdown"}}
+<section class="rv-lockdown{{if .Lockdown.On}} is-on{{end}}" id="rv-lockdown" aria-labelledby="rv-lockdown-title"{{if .Switch}} data-lockdown="{{if .Lockdown.On}}on{{else}}off{{end}}"{{end}}>
+  <h2 id="rv-lockdown-title">{{icon "shield"}}{{if not .Switch}}Held writes{{else if .Lockdown.On}}Lockdown is on{{else}}Lockdown is off{{end}}</h2>
+  <p class="rv-lockdown-gloss">{{if not .Switch}}{{else if .Lockdown.On}}Agents receive only confirmed or reviewed memories, and their changes to binding rules wait for you. {{else}}For an incident: it holds every change to a binding rule and briefs agents only on confirmed memories. {{end}}{{if not .Pending}}Nothing is held. <a href="/console/held">Everything on Held writes</a>{{end}}</p>
+  {{- if .Switch}}
+  <form method="post" action="/console/held/lockdown">
+    <input type="hidden" name="return" value="/console/gardener">
+    {{- if .Lockdown.Console}}
+    <input type="hidden" name="on" value="0">
+    <button class="btn small" type="submit">Turn lockdown off</button>
+    {{- else}}
+    <input type="hidden" name="on" value="1">
+    <button class="btn small" type="submit" data-confirm="Turn lockdown on? Agents receive only confirmed or reviewed memories, and their changes to binding rules wait for you." data-confirm-label="Turn it on">{{icon "shield"}} Turn lockdown on</button>
+    {{- end}}
+  </form>
+  {{- end}}
+</section>
+{{end}}
 
 {{/* gardener-decisions is the decision history: every decided proposal,
      newest first, a page at a time -- the outcome, who decided, what an apply
@@ -338,7 +351,6 @@
     {{- end}}
     <div class="reader-facts">
       <span class="fact">proposed {{agoTime .CreatedAt}}</span>
-      {{if .GroupLabel}}<span class="fact">{{.GroupLabel}}</span>{{end}}
       {{if .FiledBy}}<span class="fact">filed by {{if .FiledByHref}}<a href="{{.FiledByHref}}" data-peek>{{.FiledBy}}</a>{{else}}{{.FiledBy}}{{end}}</span>{{else if eq .Source "request"}}<span class="fact">asked by you</span>{{end}}
     </div>
   </header>
@@ -412,13 +424,20 @@
 </article>
 {{end}}
 
-{{/* gardener-mem-evidence is one memory as it is now (memEvidence): when it
-     last changed, how often agents were given it, who wrote it, and its body.
-     It is read through the request's handle, so a memory the request may not
-     read never reaches here. */}}
+{{/* gardener-mem-evidence is one memory as it is now (memEvidence): its
+     name, then gardener-mem-facts. It is read through the request's handle,
+     so a memory the request may not read never reaches here. */}}
 {{define "gardener-mem-evidence"}}
 <div class="gardener-ev">
   <a class="gardener-ev-name" href="/console/memories/{{.ID}}" data-peek>{{.Name}}</a>
+  {{template "gardener-mem-facts" .}}
+</div>
+{{end}}
+
+{{/* gardener-mem-facts is what the decision rests on beyond a name: when the
+     memory last changed, how often agents were given it, who wrote it, and
+     its body. */}}
+{{define "gardener-mem-facts"}}
   <dl class="gardener-ev-facts">
     <div><dt>Last updated</dt><dd>{{timeAs .Updated (agoPhrase .Updated)}}</dd></div>
     <div><dt>Last reached an agent</dt><dd>{{if .LastInjected}}{{timeAs .LastInjected (agoPhrase .LastInjected)}}{{else}}never{{end}}</dd></div>
@@ -427,7 +446,6 @@
     {{if ne .Status "active"}}<div><dt>Now</dt><dd class="t-warn">{{.Status}}</dd></div>{{end}}
   </dl>
   {{if .BodyLoaded}}<div class="prose gardener-ev-body">{{.Body}}</div>{{else}}<p class="gardener-ev-none">No body beyond its description.</p>{{end}}
-</div>
 {{end}}
 
 {{/* cardKindBody renders the concrete before/after state for one proposal. */}}
@@ -440,7 +458,7 @@
     <div class="proposal-object-tags"><span>{{if .Project}}<a href="/console/projects/{{.Project}}" data-peek>{{.Project}}</a>{{else}}global{{end}}</span>{{memKind .Kind}}</div>
   </div>
   {{end}}
-  {{with .ArchiveEv}}<div class="gardener-ev-one">{{template "gardener-mem-evidence" .}}</div>{{end}}
+  {{with .ArchiveEv}}<div class="gardener-ev-one"><div class="gardener-ev">{{template "gardener-mem-facts" .}}</div></div>{{end}}
   {{if .StaleSources}}
   {{/* A stale copy's sources, by reference only: the gardener never reads
        their content, and neither does this card. */}}
@@ -450,24 +468,26 @@
   <div class="proposal-assurance">{{icon "archive"}} History stays readable; active indexes and briefings stop carrying it.</div>
   {{end}}
 {{else if eq .Kind "merge"}}
+  {{/* Both memories as they are now, side by side: what each says and how
+       agents use it, so the owner can tell which should survive. Swap keeps
+       the other one; nothing changes until the merge is applied. Where
+       neither can be read, the pair is their names alone. */}}
+  {{if or .KeepEv .DropEv}}
+  <div class="gardener-ev-pair">
+    <section class="gardener-ev-side keep" aria-label="The memory kept">
+      <span class="gardener-ev-role">Stays active{{with .Keep}} <small>{{if .Project}}<a href="/console/projects/{{.Project}}" data-peek>{{.Project}}</a>{{else}}global{{end}}</small>{{end}}</span>
+      {{with .KeepEv}}{{template "gardener-mem-evidence" .}}{{else}}<p class="gardener-ev-none">This memory is not here to read.</p>{{end}}
+    </section>
+    <section class="gardener-ev-side drop" aria-label="The memory retired">
+      <span class="gardener-ev-role">Retired, pointing at the kept one{{with .Drop}} <small>{{if .Project}}<a href="/console/projects/{{.Project}}" data-peek>{{.Project}}</a>{{else}}global{{end}}</small>{{end}}</span>
+      {{with .DropEv}}{{template "gardener-mem-evidence" .}}{{else}}<p class="gardener-ev-none">This memory is not here to read.</p>{{end}}
+    </section>
+  </div>
+  {{else}}
   <div class="proposal-compare">
     {{with .Keep}}<div class="proposal-memory keep"><span>Keep active</span><a href="/console/memories/{{.ID}}" data-peek>{{.Name}}</a><small>{{if .Project}}<a href="/console/projects/{{.Project}}" data-peek>{{.Project}}</a>{{else}}global{{end}}{{if .Description}} &middot; {{.Description}}{{end}}</small></div>{{end}}
     <div class="proposal-merge-arrow">{{icon "git-merge"}}<span>supersedes</span></div>
     {{with .Drop}}<div class="proposal-memory drop"><span>Replace with kept memory</span><a href="/console/memories/{{.ID}}" data-peek>{{.Name}}</a><small>{{if .Project}}<a href="/console/projects/{{.Project}}" data-peek>{{.Project}}</a>{{else}}global{{end}}{{if .Description}} &middot; {{.Description}}{{end}}</small></div>{{end}}
-  </div>
-  {{/* Both memories as they are now, side by side: what each says and how
-       agents use it, so the owner can tell which should survive. Swap keeps
-       the other one; nothing changes until the merge is applied. */}}
-  {{if or .KeepEv .DropEv}}
-  <div class="gardener-ev-pair">
-    <section class="gardener-ev-side keep" aria-label="The memory kept">
-      <span class="gardener-ev-role">Stays active</span>
-      {{with .KeepEv}}{{template "gardener-mem-evidence" .}}{{else}}<p class="gardener-ev-none">This memory is not here to read.</p>{{end}}
-    </section>
-    <section class="gardener-ev-side drop" aria-label="The memory retired">
-      <span class="gardener-ev-role">Retired, pointing at the kept one</span>
-      {{with .DropEv}}{{template "gardener-mem-evidence" .}}{{else}}<p class="gardener-ev-none">This memory is not here to read.</p>{{end}}
-    </section>
   </div>
   {{end}}
   {{if and .CanAct .Keep .Drop}}
@@ -550,7 +570,7 @@
   {{with .AbandonPlan}}
   <div class="proposal-object">
     <span class="proposal-object-icon warn">{{icon "archive"}}</span>
-    <div><span>Captured plan leaving the active horizon</span><a href="{{planHref .Project .Slug}}">{{shownTitle .Title}}</a><p>{{if .Project}}<a href="/console/projects/{{.Project}}" data-peek>{{.Project}}</a>{{else}}global{{end}} &middot; currently {{.Status}}</p></div>
+    <div><span>Captured plan leaving the active horizon</span><a href="{{planHref .Project .Slug}}">{{planTitle .Slug .Title}}</a><p>{{if .Project}}<a href="/console/projects/{{.Project}}" data-peek>{{.Project}}</a>{{else}}global{{end}} &middot; currently {{.Status}}</p></div>
     <span class="badge {{planTone .Status}}">{{.Status}}</span>
   </div>
   {{end}}
@@ -559,7 +579,7 @@
   {{with .ShipPlan}}
   <div class="proposal-object">
     <span class="proposal-object-icon ok">{{icon "git-commit-horizontal"}}</span>
-    <div><span>Captured plan whose work already landed</span><a href="{{planHref .Project .Slug}}">{{shownTitle .Title}}</a><p>{{if .Project}}<a href="/console/projects/{{.Project}}" data-peek>{{.Project}}</a>{{else}}global{{end}} &middot; currently {{.Status}}</p></div>
+    <div><span>Captured plan whose work already landed</span><a href="{{planHref .Project .Slug}}">{{planTitle .Slug .Title}}</a><p>{{if .Project}}<a href="/console/projects/{{.Project}}" data-peek>{{.Project}}</a>{{else}}global{{end}} &middot; currently {{.Status}}</p></div>
     <span class="badge {{planTone .Status}}">{{.Status}}</span>
   </div>
   {{if .Commits}}<div class="proposal-query-list"><span>Commits since the capture that match the plan</span><div>{{range .Commits}}<em>{{.}}</em>{{end}}</div></div>{{end}}
@@ -569,7 +589,7 @@
   {{with .MergePlans}}
   <div class="proposal-object">
     <span class="proposal-object-icon warn">{{icon "git-merge"}}</span>
-    <div><span>Captured plan with no steps of its own</span><a href="{{planHref .Project .Slug}}">{{shownTitle .Title}}</a><p>{{if .Project}}<a href="/console/projects/{{.Project}}" data-peek>{{.Project}}</a>{{else}}global{{end}} &middot; currently {{.Status}}</p></div>
+    <div><span>Captured plan with no steps of its own</span><a href="{{planHref .Project .Slug}}">{{planTitle .Slug .Title}}</a><p>{{if .Project}}<a href="/console/projects/{{.Project}}" data-peek>{{.Project}}</a>{{else}}global{{end}} &middot; currently {{.Status}}</p></div>
     <span class="badge {{planTone .Status}}">{{.Status}}</span>
   </div>
   <div class="proposal-object outcome">
@@ -593,7 +613,7 @@
   {{with .SettlePlan}}
   <div class="proposal-object">
     <span class="proposal-object-icon warn">{{icon "clock"}}</span>
-    <div><span>{{if .Empty}}Plan with a narrative and no steps{{else}}Plan nothing moved in{{end}}</span><a href="{{planHref .Project .Slug}}">{{shownTitle .Title}}</a><p>{{if .Project}}<a href="/console/projects/{{.Project}}" data-peek>{{.Project}}</a>{{else}}global{{end}}{{if not .Empty}} &middot; {{.Done}} of {{.Total}} done{{end}} &middot; idle {{.IdleDays}} day{{if ne .IdleDays 1}}s{{end}}</p></div>
+    <div><span>{{if .Empty}}Plan with a narrative and no steps{{else}}Plan nothing moved in{{end}}</span><a href="{{planHref .Project .Slug}}">{{planTitle .Slug .Title}}</a><p>{{if .Project}}<a href="/console/projects/{{.Project}}" data-peek>{{.Project}}</a>{{else}}global{{end}}{{if not .Empty}} &middot; {{.Done}} of {{.Total}} done{{end}} &middot; idle {{.IdleDays}} day{{if ne .IdleDays 1}}s{{end}}</p></div>
   </div>
   {{if .Steps}}<div class="proposal-query-list"><span>Open steps it drops</span><div>{{range .Steps}}<em><a href="/console/tasks/{{.ID}}" data-peek>{{shownTitle .Title}}</a></em>{{end}}</div></div>{{end}}
   <div class="proposal-assurance">{{icon "file-text"}} {{if .Empty}}Marks the plan note abandoned, which takes the plan off the active board; the note is not deleted, and undo restores its status.{{else}}Drops each open step and adds one line to its body saying why; a drop never counts as shipping the plan, and undo reopens the steps.{{end}}</div>

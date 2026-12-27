@@ -259,7 +259,9 @@ func TestProjectStages_SeedThenCross(t *testing.T) {
 		return n
 	}
 	board := getPeek(t, mux, "/console/projects").Body.String()
-	require.Contains(t, board, `data-stage="seedling"`, "no memories yet: the latch is seeded at seedling")
+	require.NotContains(t, board, `class="mom-stage"`, "a seedling, which most projects are, says nothing on a card or a line")
+	require.Contains(t, getPeek(t, mux, "/console/projects?group=flat").Body.String(), `data-stage="seedling"`,
+		"no memories yet: the latch is seeded at seedling, and a row says so")
 	require.Zero(t, stageEvents(), "a seed is not a crossing")
 
 	for i := range 5 {
@@ -528,7 +530,7 @@ func TestPlansShipped_SettlesOnceAndCounts(t *testing.T) {
 	require.Equal(t, 1, shippedCount(), "repeated rollup recomputes mint exactly once")
 
 	page := getPeek(t, mux, "/console/plans?w=all").Body.String()
-	require.Contains(t, page, "Plans shipped this month: <strong>1</strong>")
+	require.Contains(t, page, `<b>1</b> plan shipped this month</li>`)
 	require.Contains(t, page, "mom-settle", "the shipped plan's done row wears the settle hook")
 	var onData plansData
 	getJSON(t, mux, "/console/plans?format=json&w=all", &onData)
@@ -598,7 +600,9 @@ func TestDiary_FollowsTheDiaryFeature(t *testing.T) {
 	require.NotContains(t, getJSON2(t, mux, dayView+"&format=json"), "diary", "the Sessions JSON never names it")
 	// A calendar click still focuses the Sessions list: the chip is a link
 	// beside it, and the list answers for the day as before.
-	require.Contains(t, onDay, "run on "+at.Local().Format("Mon, Jan 02"))
+	onDate := at.Local().Format("Mon, Jan 02")
+	require.True(t, strings.Contains(onDay, "<span>session on "+onDate+"</span>") || strings.Contains(onDay, "<span>sessions on "+onDate+"</span>"),
+		"the day view counts its sessions on %s", onDate)
 
 	// Off again: the Sessions day view is byte for byte what it was.
 	require.NoError(t, store.SetFeaturesConfig(ctx, db, config.Features{}))

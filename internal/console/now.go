@@ -13,6 +13,7 @@ package console
 import (
 	"cmp"
 	"context"
+	"database/sql"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -274,6 +275,7 @@ type nowMomentVM struct {
 }
 
 func (s *Service) nowPage(w http.ResponseWriter, r *http.Request) {
+	r = s.navAhead(r)
 	ctx := r.Context()
 	now := time.Now().UTC()
 	scope := strings.TrimSpace(r.URL.Query().Get("scope"))
@@ -671,7 +673,9 @@ func (s *Service) nowArcade(ctx context.Context, now, dayStart time.Time, liveAg
 		s.logger.Warn("console: now arcade day counts", "error", err)
 		return nil
 	}
-	week, err := store.GamificationDayCounts(ctx, s.db(ctx), dayStart.AddDate(0, 0, -7), dayStart)
+	week, err := remember(ctx, s, "week before "+dayKey, func(ctx context.Context, db *sql.DB) (store.DayCounts, error) {
+		return store.GamificationDayCounts(ctx, db, dayStart.AddDate(0, 0, -7), dayStart)
+	})
 	if err != nil {
 		s.logger.Warn("console: now arcade week counts", "error", err)
 		return nil

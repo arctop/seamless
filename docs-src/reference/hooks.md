@@ -273,7 +273,7 @@ linked to it. See [lease-based task claiming](/concepts/lease-based-task-claimin
 
 A notice that is not a loss rides the same delivery, once. A session holding a
 step whose open gate someone else clears - another session with
-`tasks_update gate_clear`, or you with **Mark as handled** in the console - is
+`tasks_update gate_clear`, or you with **Send answer** or **Mark as handled** in the console - is
 told `Gate cleared: the gate on task <id> in project <project> was cleared at
 <time>. Read it with tasks_list id=<id>.`, whether its lease is live or lapsed;
 clearing its own gate tells it nothing. It carries no word of the task or its

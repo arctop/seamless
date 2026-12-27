@@ -37,6 +37,24 @@
   // A title as the console shows it (render.go's shownTitle): its spaced
   // double hyphen a colon. The search answer carries the stored title.
   function shownTitle(t) { return String(t || '').replace(/ -{2} /g, ': '); }
+  // A plan's starts at what the plan is for (itempage_plan.go's planTitleText).
+  function rowTitle(r) {
+    var t = shownTitle(r.title), out = t;
+    if (r.kind !== 'plan') return t;
+    ['plan:', r.id + ':'].forEach(function (lead) {
+      var rest = out.slice(lead.length).trim();
+      if (rest && out.toLowerCase().indexOf(lead.toLowerCase()) === 0) out = rest;
+    });
+    return out === t || out === r.id ? out : out.charAt(0).toUpperCase() + out.slice(1);
+  }
+
+  // repeats says an id only spells its row's title again: a note's slug does,
+  // and beside the title it says nothing.
+  function repeats(id, title) {
+    function flat(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
+    var a = flat(id), b = flat(title);
+    return a.indexOf(b) === 0 || b.indexOf(a) === 0;
+  }
 
   // shell.js, which opens Help, loads after this file.
   var shell = { openHelp: function (tab, word) { window.SeamShell.openHelp(tab, word); } };
@@ -279,7 +297,13 @@
     input.removeAttribute('aria-activedescendant');
     list.innerHTML = '';
 
+    // What was typed names a result: it goes first, unless a screen's name
+    // begins with the same words.
+    var q = input.value.trim(), best = named(remote, q);
+    var screen = (local || []).some(function (g) { return g.rows.some(function (r) { return score(r.title, q) === 4; }); });
+    if (best.length && !screen) group('Best match', 0, best.map(resultRow), 'local');
     (local || []).forEach(function (g) { group(g.label, g.rows.length, g.rows, 'local'); });
+    if (best.length && screen) group('Best match', 0, best.map(resultRow), 'local');
 
     // The words the server read as filters ("gotcha": the memories of that
     // kind), said once above what they narrowed.
@@ -291,19 +315,7 @@
       var scopes = visibleScopes();
       remote.groups.forEach(function (g) {
         if (!shown(g, scopes)) return;
-        var items = (g.rows || []).slice(0, PER_GROUP).map(function (r) {
-          var bits = [];
-          if (r.favorite) bits.push('starred');
-          // A session's matched line takes the place of its status, so the
-          // status moves beside the project.
-          if (r.kind === 'session' && r.snippetHtml && r.description) bits.push(r.description);
-          if (r.retired) bits.push(r.supersededBy ? r.retired + ' by ' + r.supersededBy.name : r.retired);
-          if (r.identifier && r.identifier !== r.title) bits.push(r.identifier);
-          if (r.matchedId) bits.push(r.matchedId);
-          bits.push(r.project || 'global');
-          bits.push(r.age);
-          return { title: shownTitle(r.title), desc: r.description || '', snippetHtml: r.snippetHtml, meta: bits.join(' · '), href: r.href };
-        });
+        var items = (g.rows || []).slice(0, PER_GROUP).filter(function (r) { return best.indexOf(r) < 0; }).map(resultRow);
         // A cut kind: its count is a floor, and its last row opens the page
         // that shows the rest.
         if (g.more && g.moreHref) items.push({ title: 'More in Search', meta: g.label, href: g.moreHref, more: true });
@@ -312,6 +324,48 @@
     }
     if (status) note(status.cls, status.text);
     if (rows.length) setSelected(0);
+  }
+
+  // resultRow is a row of the server's answer as the palette draws it.
+  function resultRow(r) {
+    var bits = [];
+    if (r.favorite) bits.push('starred');
+    // A session's matched line takes the place of its status, so the status
+    // moves beside the project.
+    if (r.kind === 'session' && r.snippetHtml && r.description) bits.push(r.description);
+    if (r.retired) bits.push(r.supersededBy ? r.retired + ' by ' + r.supersededBy.name : r.retired);
+    if (r.identifier && !repeats(r.identifier, r.title)) bits.push(r.identifier);
+    if (r.matchedId) bits.push(r.matchedId);
+    bits.push(r.project || 'global');
+    bits.push(r.age);
+    return {
+      title: rowTitle(r), desc: r.description || '', snippetHtml: r.snippetHtml, meta: bits.join(' · '), href: r.href,
+      copy: r.kind === 'task' ? r.id : r.kind === 'plan' ? 'plan:' + r.id : ''
+    };
+  }
+
+  // named are the results the words name, best first, three at most: a title
+  // or a slug that is what was typed, then one that begins with it, then a
+  // title that has every one of several words; an open task before a closed
+  // one, what is in force before what was replaced, the work before the notes
+  // about it.
+  function named(remote, q) {
+    var out = [], scopes = visibleScopes();
+    q = q.toLowerCase();
+    if (!q || !remote) return out;
+    var parts = q.split(/\s+/);
+    (remote.groups || []).forEach(function (g) {
+      if (!shown(g, scopes)) return;
+      (g.rows || []).slice(0, PER_GROUP).forEach(function (r) {
+        var s = 0;
+        [rowTitle(r), shownTitle(r.title), r.identifier || ''].forEach(function (t) {
+          t = t.toLowerCase();
+          s = Math.max(s, t === q ? 4 : t.indexOf(q) === 0 ? 2 : parts.length > 1 && parts.every(function (w) { return starts(t.replace(/[^\p{L}\p{N}]+/gu, ' '), w); }) ? 1 : 0);
+        });
+        if (s) out.push({ r: r, s: s + (r.kind === 'plan' || r.kind === 'project' ? 0.4 : r.kind === 'task' ? 0.2 : 0) - (r.retired || /^(done|dropped)/.test(r.kind === 'task' && r.description || '') ? 0.9 : 0) });
+      });
+    });
+    return out.sort(function (a, b) { return b.s - a.s; }).slice(0, 3).map(function (x) { return x.r; });
   }
 
   function group(label, count, items, source, g) {
@@ -371,7 +425,7 @@
       li.addEventListener('mousemove', function () { if (sel !== idx) setSelected(idx); });
       li.addEventListener('click', function (e) { choose(rows[idx], e.metaKey || e.ctrlKey); });
       list.appendChild(li);
-      rows.push({ href: r.href, run: r.run, keep: r.keep });
+      rows.push({ href: r.href, run: r.run, keep: r.keep, copy: r.copy });
     });
   }
 
@@ -457,6 +511,14 @@
       var q = input.value.trim();
       if (sel >= 0 && rows[sel]) { choose(rows[sel], e.metaKey || e.ctrlKey); }
       else if (q) { go(searchHref(q), e.metaKey || e.ctrlKey); }
+      return;
+    }
+    // Cmd/Ctrl+C copies the highlighted task's or plan's id, the form an agent
+    // takes, while no text is selected in the field.
+    if ((e.metaKey || e.ctrlKey) && e.key === 'c' && input.selectionStart === input.selectionEnd && rows[sel] && rows[sel].copy) {
+      var id = rows[sel].copy;
+      e.preventDefault();
+      window.SeamConsole.copy(id, function () { window.SeamConsole.flash('Copied ' + id + '.'); });
       return;
     }
     // Trap Tab inside the dialog. Only two stops exist (the input and the

@@ -170,22 +170,26 @@ func (r nowReadyVM) why(counted bool) []readyWhy {
 		out = append(out, readyWhy{Key: whyUnblocks, Text: fmt.Sprintf("unblocks %d", r.Unblocks), tone: "ok",
 			title: plural(r.Unblocks, "unfinished task waits", "unfinished tasks wait") + " on this one, through the whole chain"})
 	default:
-		out = append(out, readyWhy{Key: whyUnblocks, Text: "unblocks nothing",
+		out = append(out, readyWhy{Key: whyUnblocks, Text: whyNothing,
 			title: "No unfinished task this page can read waits on this one"})
 	}
 	return out
 }
 
+// whyNothing is the fact that is no reason: the JSON says it, a row does not.
+const whyNothing = "unblocks nothing"
+
 // workWhy draws why a work row stands where it does (workRow.Why) as one run
 // of words, each fact's in full on hover; nothing for a row of a list that is
 // not ordered by it.
 func workWhy(w workRow) template.HTML {
-	if len(w.Why) == 0 {
+	why := slices.DeleteFunc(slices.Clone(w.Why), func(y readyWhy) bool { return y.Text == whyNothing })
+	if len(why) == 0 {
 		return ""
 	}
 	var b strings.Builder
 	b.WriteString(`<span class="row-why">`)
-	for i, y := range w.Why {
+	for i, y := range why {
 		if i > 0 {
 			b.WriteString(" &middot; ")
 		}

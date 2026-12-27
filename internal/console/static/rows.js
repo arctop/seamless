@@ -5,9 +5,9 @@
 
    - c copies the whole id of the row that has the focus ([data-work-row],
      or a plan's step, details.step), else of the task the reading panel
-     shows, else of the task whose own page this is. It presses the row's chip, so a key and a click take one
-     path: the copy handler in layout.html, which asks holds() first and
-     calls copied() after.
+     shows, else of the task whose own page this is. It presses the row's
+     chip, so a key and a click take one path: the copy handler in
+     layout.html, which asks holds() first and calls copied() after.
    - the toast names what was copied.
    - a copied id leaves a mark, in this browser only (localStorage: nothing
      is written to the server): its row reads "copied 3m ago, not claimed
@@ -224,7 +224,7 @@
   var ALL = '.main [data-rows] [data-row], .main [data-ml-list] a.ml-row';
   var WAITS = '[data-row][data-blocking], [data-row][data-need="gate"]';
   var LAND = 'seamless-land';
-  var REST_MS = 400; // a key pressed twice decides one row
+  var REST_MS = 700; // a key pressed twice decides one row
 
   function shown(el) {
     return !!(el && el.isConnected && (el.checkVisibility ? el.checkVisibility() : el.getClientRects().length));
@@ -275,7 +275,7 @@
   function inside(cur) { return all().filter(function (r) { return parentOf(r) === cur; })[0]; }
   function enter() {
     var cur = here();
-    if (!cur) return false;
+    if (!cur) { step(1); return; } // none in focus yet: the first row takes it
     var child = inside(cur);
     if (!child) {
       var fold = Array.prototype.filter.call(cur.querySelectorAll('details:not([open])'), function (d) {
@@ -330,24 +330,20 @@
   document.addEventListener('seam:submitted', function () { restUntil = Date.now() + REST_MS; });
   // No Undo takes a gate's decision back, so one stray key never makes it.
   // While the answer is empty the key puts the caret in its field, and Enter
-  // answers; a gate drawn with no field asks as a Confirm does, for the key
-  // alone (a click there is aimed).
+  // answers; with no field to write in, the button asks first (data-confirm).
   function unanswered(form) {
     var f = form.querySelector('input[type="text"][name="note"]');
     return f && !f.value.trim() && shown(f) ? f : null;
   }
-  function press(key) {
-    var b = button(key);
+  function press(key) { return pressed(button(key)); }
+  function pressed(b) {
     if (!b) return false;
     var main = document.querySelector('.main');
     if (Date.now() < restUntil || (main && main.getAttribute('aria-busy') === 'true')) return;
     var field = unanswered(b.form);
     if (field) { field.focus(); return; }
-    var ask = /\/gate\/clear$/.test(b.form.getAttribute('action')) && !b.form.querySelector('[name="note"]');
-    if (ask) b.setAttribute('data-confirm', 'Mark it as handled? What waits on it goes ahead, and the console cannot take that back.');
     if (b.form.requestSubmit) b.form.requestSubmit(b);
     else b.click();
-    if (ask) b.removeAttribute('data-confirm');
   }
   function words(el) { return (el.textContent || '').replace(/\s+/g, ' ').trim(); }
   function decision(key, label) {
@@ -374,10 +370,10 @@
   K.register({ key: '[', group: 'Rows', label: 'Previous group', repeat: true, palette: false, page: has, when: has, run: function () { jump(-1); } });
   K.register({ key: 'Home', group: 'Rows', label: 'First row', palette: false, page: has, when: function () { return !!here(); }, run: function () { go(peers(here())[0]); } });
   K.register({ key: 'End', group: 'Rows', label: 'Last row', palette: false, page: has, when: function () { return !!here(); }, run: function () { var l = peers(here()); go(l[l.length - 1]); } });
-  K.register({ key: 'ArrowRight', group: 'Rows', label: 'Into the row: its steps', palette: false, page: function () { return !!document.querySelector('.main [data-row] [data-row]'); }, when: function () { return !!here(); }, run: enter });
+  K.register({ key: 'ArrowRight', group: 'Rows', label: 'Into the row: its steps', palette: false, page: function () { return !!document.querySelector('.main [data-row] [data-row]'); }, when: function () { return !!here() || !!document.querySelector('.main .wk-grid'); }, run: enter });
   K.register({ key: 'ArrowLeft', group: 'Rows', label: 'Back out to the row above', palette: false, page: function () { return !!document.querySelector('.main [data-row] [data-row]'); }, when: function () { return !!here(); }, run: leave });
   // Enter on a control inside the row presses the control.
-  K.register({ key: ['Enter', 'o'], group: 'Rows', label: 'Read the row in place', page: has, when: function () { return !!here(); }, run: function (e) { return e && e.key === 'Enter' && !onRow() ? false : read(false); } });
+  K.register({ key: ['Enter', 'o'], group: 'Rows', label: 'Read the row in place', page: has, when: function () { return !!here(); }, run: function (e) { return e && e.key === 'Enter' && (!onRow() || here().id === 'home-card') ? false : read(false); } });
   K.register({ key: 'Shift+Enter', group: 'Rows', label: 'Open the row\u2019s own page', page: has, when: onRow, run: function () { return read(true); } });
   K.register({
     key: 'c', scope: 'shell', group: 'Rows', label: 'Copy the id of the row in focus, or of the task shown',
@@ -385,7 +381,35 @@
     when: function () { return !!window.SeamRows.chip(); },
     run: function () { return window.SeamRows.copyFocused(); }
   });
-  decision('a', 'The row\u2019s decision: approve, mark as handled, mark done (a Confirm asks first)');
+  // C is the id with the task's title, a line that reads by itself in the
+  // message to the agent.
+  K.register({
+    key: 'C', scope: 'shell', group: 'Rows', label: 'Copy the id with its title, as one line for an agent', palette: false,
+    page: function () { return !!document.querySelector('.main [data-work-title]'); },
+    when: function () { var c = window.SeamRows.chip(); return !!c && c.hasAttribute('data-work-title'); },
+    run: function () {
+      var c = window.SeamRows.chip(), id = c.getAttribute('data-copy');
+      window.SeamConsole.copy('Task ' + id + ': ' + c.getAttribute('data-work-title'), function () { window.SeamRows.copied(c); });
+    }
+  });
+  // The one item read whole, in the reading panel or on its own page, takes
+  // the same keys: the button that wears the key, in what is read.
+  function itemButton(key) {
+    var open = window.SeamPanel && window.SeamPanel.isOpen();
+    var list = document.querySelectorAll((open ? '#read-panel-body:not([aria-busy]) ' : '.main .item-page[data-item="task"] ') + 'button[data-row-key="' + key + '"]');
+    if (!open && here()) return null; // a row in focus has the key
+    return Array.prototype.filter.call(list, function (b) { return !b.disabled && b.form && shown(b); })[0] || null;
+  }
+  ['a', 'x', 'r'].forEach(function (key) {
+    K.register({
+      key: key, scope: 'shell', group: 'Rows', label: { a: 'Decide the task shown: send the answer, mark as handled, mark done', x: 'Drop the task shown (asks first)', r: 'Release the claim on the task shown (asks first)' }[key],
+      page: function () { return !!itemButton(key); },
+      when: function () { return !!itemButton(key); },
+      title: function () { return words(itemButton(key)); },
+      run: function () { return pressed(itemButton(key)); }
+    });
+  });
+  decision('a', 'The row\u2019s decision: approve, send the answer, mark as handled, mark done (what cannot be undone asks first)');
   decision('x', 'Drop the row (a Confirm asks first)');
   decision('r', 'Release the row\u2019s claim (a Confirm asks first)');
   decision('s', 'Star or unstar the row');
@@ -394,6 +418,32 @@
     when: function () { return !!undo(); },
     title: function () { return words(undo()); },
     run: function () { undo().click(); }
+  });
+
+  // Esc in an answer goes back to where it was opened from: the row, the
+  // reading panel (Esc again closes that) or the task's page. What was typed
+  // stays. Home has its own (inbox.js).
+  function answerFrom() {
+    var at = document.activeElement;
+    if (!at || !at.closest || !K.typing(at)) return null;
+    var panel = at.closest('#read-panel');
+    if (panel) return panel;
+    if (!at.matches('input[name="note"]')) return null;
+    var row = rowAt(at), step = at.closest('.step-item');
+    if (row) return row.id === 'home-card' ? null : target(row);
+    if (step && step.querySelector('details.step')) return target(step.querySelector('details.step'));
+    return at.closest('.item-page') ? document.getElementById('main') : null;
+  }
+  K.register({
+    key: 'Escape', scope: 'shell', typing: true, group: 'Rows', label: 'Leave the answer, back to its row', palette: false,
+    when: function () { return !!answerFrom(); },
+    run: function () { answerFrom().focus({ preventScroll: true }); }
+  });
+  // An Undo gives the focus back to the row it brought back, which its
+  // landing names.
+  document.addEventListener('seam:submitted', function (e) {
+    var row = e.detail && e.detail.undone && e.detail.ok ? document.getElementById(location.hash.slice(1)) : null;
+    if (row && row.matches(ROW) && shown(row) && !(window.SeamPanel && window.SeamPanel.isOpen())) go(row);
   });
 
   // A row keeps the focus across a live refresh by its id: the morph moves

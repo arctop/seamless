@@ -1,68 +1,79 @@
+{{define "styles"}}<link rel="stylesheet" href="{{static "screen-locks.css"}}">{{end}}
 {{define "content"}}
 {{with .Data}}
-<div class="access-page" data-locks>
+{{- /* Repo locks: a declaration that waits on the owner first, as a decision
+     row (what it is, who declared it, Discard and Approve at its end), then
+     the declared locks, a row each with its state in a word. The head counts
+     what waits when something does, and how many are declared: the sections
+     under it do not count a second time. */}}
+<div class="kit-page lk-page" data-locks>
 <header class="mv2-bar">
   <h1>{{icon "git-branch"}}Repo locks</h1>{{about "locks"}}
-  <span class="mv2-count" aria-label="{{len .Locks}} locks"><strong>{{len .Locks}}</strong>{{if eq (len .Locks) 1}}lock{{else}}locks{{end}}</span>
+  {{if .Requested}}<span class="mv2-count" aria-label="{{plural (len .Requested) "declaration waits" "declarations wait"}} on you, {{plural (len .Locks) "lock" "locks"}} declared"><strong>{{len .Requested}}</strong>{{if eq (len .Requested) 1}}waits{{else}}wait{{end}} on you{{if .Locks}}<small>{{len .Locks}} declared</small>{{end}}</span>
+  {{else}}<span class="mv2-count" aria-label="{{plural (len .Locks) "lock" "locks"}}"><strong>{{len .Locks}}</strong>{{if eq (len .Locks) 1}}lock{{else}}locks{{end}}</span>{{end}}
 </header>
 
 {{if .Requested}}
-<section aria-labelledby="locks-requested-title">
-  <h2 id="locks-requested-title">Waiting for your approval</h2>
-  <p class="held-sub">A restricted account declared these. Nobody can hold one until you approve it; a discarded declaration leaves the repository free to be declared again.</p>
-  <ul class="access-list">
+<section class="kit-sec lk-requests" aria-labelledby="locks-requested-title">
+  <header class="kit-head"><h2 id="locks-requested-title">{{icon "git-branch"}}{{if eq (len .Requested) 1}}Waits{{else}}Wait{{end}} on you</h2><p class="kit-gloss">A restricted account declared {{if eq (len .Requested) 1}}this lock{{else}}these locks{{end}}. Nobody can hold one until you approve it; a discarded declaration leaves the repository free to be declared again.</p></header>
+  <ul class="kit-rows">
     {{range .Requested}}
-    <li class="access-item" id="lock-{{.ID}}" data-lock="{{.ID}}"{{if eq .ID $.Data.Focus}} aria-current="true"{{end}}>
-      <span class="badge">requested</span>
-      <strong>{{.Title}}</strong>
-      <small>{{if .IsHost}}{{.SlotsLabel}}{{else}}guards <code>{{range $i, $r := .Refs}}{{if $i}}, {{end}}{{$r}}{{end}}</code>{{end}}{{with .Account}} &middot; declared by account {{.}}{{end}}{{with .CreatedByName}} in session {{.}}{{end}} &middot; {{clockDate .CreatedAt}}</small>
-      {{template "lock-identity" .}}
-      <form method="post" action="/console/locks/{{.ID}}/approve">
-        <button class="btn primary" type="submit">Approve</button>
-      </form>
-      <form method="post" action="/console/locks/{{.ID}}/discard">
-        <button class="btn" type="submit">Discard</button>
-      </form>
+    <li class="kit-row lk-row" id="lock-{{.ID}}" data-lock="{{.ID}}"{{if eq .ID $.Data.Focus}} aria-current="true"{{end}}>
+      <div class="kit-main">
+        <p class="kit-title"><strong>{{.Title}}</strong></p>
+        <p class="kit-sub">{{if .IsHost}}{{.SlotsLabel}}{{else}}guards <code>{{range $i, $r := .Refs}}{{if $i}}, {{end}}{{$r}}{{end}}</code>{{end}} &middot; declared {{timeAs .CreatedAt (agoPhrase .CreatedAt)}}{{if .CreatedByName}} by <span class="mono" title="{{.CreatedByName}}">{{agentHandle .CreatedByName}}</span>{{else}}{{with .Account}} by account {{.}}{{end}}{{end}}</p>
+        {{template "lock-identity" .}}
+      </div>
+      <div class="kit-end">
+        <form method="post" action="/console/locks/{{.ID}}/discard">
+          <button class="kit-btn is-32" type="submit">Discard</button>
+        </form>
+        <form method="post" action="/console/locks/{{.ID}}/approve">
+          <button class="kit-btn is-32 is-primary" type="submit">{{icon "check"}}Approve</button>
+        </form>
+      </div>
     </li>
     {{end}}
   </ul>
 </section>
 {{end}}
 
-<section aria-labelledby="locks-declared-title">
-  <h2 id="locks-declared-title">Declared</h2>
+<section class="kit-sec lk-declared" aria-labelledby="locks-declared-title">
+  <header class="kit-head"><h2 id="locks-declared-title">{{icon "lock"}}Declared</h2>{{if .Locks}}<p class="kit-gloss">Force release ends a hold whoever holds it, live or lapsed.{{hintFor "force release" "Force release ends a hold whoever holds it, live or lapsed, and every hold of a host lock. The agent that held it hears of it only at its next Seamless call, and may be in the middle of its work: release a lock only when its holder is gone or stuck."}}</p>{{end}}</header>
   {{if .Locks}}
-  <ul class="access-list">
+  <ul class="kit-rows">
     {{range .Locks}}
-    <li class="access-item" id="lock-{{.ID}}" data-lock="{{.ID}}"{{if eq .ID $.Data.Focus}} aria-current="true"{{end}}>
-      {{if .Held}}<span class="badge accent">held</span>{{else if .Lapsed}}<span class="badge danger">lapsed</span>{{else}}<span class="badge">free</span>{{end}}
-      <strong>{{.Title}}</strong>
-      {{if .IsHost}}
-      <small>{{.HeldSlots}} of {{.SlotsLabel}} held{{if .Waiting}} &middot; <span data-lock-queue>{{.Waiting}} waiting, next {{if .NextWaiterHidden}}a session this console does not show{{else}}<a href="/console/sessions/{{.NextWaiter}}">{{.NextWaiterName}}</a>{{with .NextWaiterAccount}} (account {{.}}){{end}}{{end}}</span>{{end}}</small>
-      {{if .Holds}}<ul class="lock-holds">{{range .Holds}}
-        <li data-lock-hold><small>{{if .Lapsed}}last held{{else}}held{{end}} by {{if .HolderHidden}}a session this console does not show{{else}}<a href="/console/sessions/{{.Holder}}">{{.HolderName}}</a>{{with .HolderAccount}} (account {{.}}){{end}}{{end}} since {{clockDate .Since}}, {{if .Lapsed}}lapsed{{else}}until{{end}} {{clockDate .Until}}</small></li>{{end}}
-      </ul>{{end}}
-      {{else}}
-      <small>guards <code>{{range $i, $r := .Refs}}{{if $i}}, {{end}}{{$r}}{{end}}</code>{{if .Holder}} &middot; {{if .Held}}held{{else}}last held{{end}} by {{if .HolderHidden}}a session this console does not show{{else}}<a href="/console/sessions/{{.Holder}}">{{.HolderName}}</a>{{with .HolderAccount}} (account {{.}}){{end}}{{end}}{{with .Since}} since {{clockDate .}}{{end}}{{if .Until}}{{if .Held}}, until {{clockDate .Until}}{{else}}, lapsed {{clockDate .Until}}{{end}}{{end}}{{end}}{{if .Waiting}} &middot; <span data-lock-queue>{{.Waiting}} waiting, next {{if .NextWaiterHidden}}a session this console does not show{{else}}<a href="/console/sessions/{{.NextWaiter}}">{{.NextWaiterName}}</a>{{with .NextWaiterAccount}} (account {{.}}){{end}}{{end}}</span>{{end}}</small>
-      {{if .Entries}}
-      <small data-lock-landing>landing queue: {{.Landing.Queued}} queued, {{.Landing.InBatch}} in a batch</small>
-      <ul class="lock-holds">{{range .Entries}}
-        <li data-lock-entry="{{.ID}}"><small>{{if eq .State "in_batch"}}in a batch{{else}}number {{.Position}}{{end}}: <code>{{.Ref}}</code> at <code>{{.ShortTip}}</code>, submitted by {{if .SubmitterHidden}}a session this console does not show{{else}}<a href="/console/sessions/{{.Submitter}}">{{.SubmitterName}}</a>{{end}}{{with .Task}} for task <a href="/console/tasks/{{.}}">{{.}}</a>{{end}}</small></li>{{end}}
-      </ul>
-      {{end}}
-      {{end}}
-      {{template "lock-identity" .}}
+    <li class="kit-row lk-row" id="lock-{{.ID}}" data-lock="{{.ID}}"{{if eq .ID $.Data.Focus}} aria-current="true"{{end}}>
+      <div class="kit-main">
+        <p class="kit-title"><strong>{{.Title}}</strong> {{if .Held}}<span class="kit-chip is-brand is-fill">held</span>{{else if .Lapsed}}<span class="kit-chip is-danger is-fill">lapsed</span>{{else}}<span class="kit-chip">free</span>{{end}}</p>
+        {{if .IsHost}}
+        <p class="kit-sub">{{.HeldSlots}} of {{.SlotsLabel}} held{{if .Waiting}} &middot; <span data-lock-queue>{{.Waiting}} waiting, next {{if .NextWaiterHidden}}a session this console does not show{{else}}<a href="/console/sessions/{{.NextWaiter}}">{{.NextWaiterName}}</a>{{with .NextWaiterAccount}} (account {{.}}){{end}}{{end}}</span>{{end}}</p>
+        {{if .Holds}}<ul class="lock-holds">{{range .Holds}}
+          <li data-lock-hold><small>{{if .Lapsed}}last held{{else}}held{{end}} by {{if .HolderHidden}}a session this console does not show{{else}}<a href="/console/sessions/{{.Holder}}">{{.HolderName}}</a>{{with .HolderAccount}} (account {{.}}){{end}}{{end}} since {{clockDate .Since}}, {{if .Lapsed}}lapsed{{else}}until{{end}} {{clockDate .Until}}</small></li>{{end}}
+        </ul>{{end}}
+        {{else}}
+        <p class="kit-sub">guards <code>{{range $i, $r := .Refs}}{{if $i}}, {{end}}{{$r}}{{end}}</code>{{if .Holder}} &middot; {{if .Held}}held{{else}}last held{{end}} by {{if .HolderHidden}}a session this console does not show{{else}}<a href="/console/sessions/{{.Holder}}">{{.HolderName}}</a>{{with .HolderAccount}} (account {{.}}){{end}}{{end}}{{with .Since}} since {{clockDate .}}{{end}}{{if .Until}}{{if .Held}}, until {{clockDate .Until}}{{else}}, lapsed {{clockDate .Until}}{{end}}{{end}}{{end}}{{if .Waiting}} &middot; <span data-lock-queue>{{.Waiting}} waiting, next {{if .NextWaiterHidden}}a session this console does not show{{else}}<a href="/console/sessions/{{.NextWaiter}}">{{.NextWaiterName}}</a>{{with .NextWaiterAccount}} (account {{.}}){{end}}{{end}}</span>{{end}}</p>
+        {{if .Entries}}
+        <p class="kit-sub" data-lock-landing>landing queue: {{.Landing.Queued}} queued, {{.Landing.InBatch}} in a batch</p>
+        <ul class="lock-holds">{{range .Entries}}
+          <li data-lock-entry="{{.ID}}"><small>{{if eq .State "in_batch"}}in a batch{{else}}number {{.Position}}{{end}}: <code>{{.Ref}}</code> at <code>{{.ShortTip}}</code>, submitted by {{if .SubmitterHidden}}a session this console does not show{{else}}<a href="/console/sessions/{{.Submitter}}">{{.SubmitterName}}</a>{{end}}{{with .Task}} for task <a href="/console/tasks/{{.}}">{{.}}</a>{{end}}</small></li>{{end}}
+        </ul>
+        {{end}}
+        {{end}}
+        {{template "lock-identity" .}}
+      </div>
       {{if or .Holder .Holds}}
-      <form method="post" action="/console/locks/{{.ID}}/release">
-        <button class="btn" type="submit"{{if .Held}} data-confirm="{{if .IsHost}}End every hold of this lock? Its holders hear of it only at their next Seamless call, and may be running a job right now.{{else}}End this live hold? Its holder hears of it only at its next Seamless call, and may be landing a change right now.{{end}}" data-confirm-label="Release it"{{end}}>Force release</button>
-      </form>
+      <div class="kit-end">
+        <form method="post" action="/console/locks/{{.ID}}/release">
+          <button class="kit-btn" type="submit"{{if .Held}} data-confirm="{{if .IsHost}}End every hold of this lock? Its holders hear of it only at their next Seamless call, and may be running a job right now.{{else}}End this live hold? Its holder hears of it only at its next Seamless call, and may be landing a change right now.{{end}}" data-confirm-label="Release it"{{end}}>Force release</button>
+        </form>
+      </div>
       {{end}}
     </li>
     {{end}}
   </ul>
-  <p class="held-sub">Force release ends a hold whoever holds it, live or lapsed, and every hold of a host lock. The agent that held it hears of it only at its next Seamless call, and may be in the middle of its work: release a lock only when its holder is gone or stuck.</p>
   {{else}}
-  <p class="held-sub">No lock is declared yet. From inside a repository, an agent runs <code>seam lock declare</code> (or calls <code>locks_declare</code>), and then holds the lock with <code>seam lock acquire</code> while it lands. A host lock is declared with <code>seam lock declare --host-lock gate</code>, and <code>seam lock run --host-lock gate</code> holds it for as long as a job runs.</p>
+  <p class="kit-empty">{{icon "lock"}}<span>No lock is declared yet. From inside a repository, an agent runs <code>seam lock declare</code> (or calls <code>locks_declare</code>), and then holds the lock with <code>seam lock acquire</code> while it lands. A host lock is declared with <code>seam lock declare --host-lock gate</code>, and <code>seam lock run --host-lock gate</code> holds it for as long as a job runs.</span></p>
   {{end}}
 </section>
 </div>
@@ -70,5 +81,5 @@
 {{end}}
 
 {{define "lock-identity"}}
-<small class="lock-identity">{{if .IsHost}}a host lock on machine <code>{{.Host}}</code>{{else}}answers to {{range $i, $a := .Aliases}}{{if $i}}, {{end}}<code>{{$a.Alias}}</code>{{else}}no repository identity{{end}}{{end}}{{if .Projects}} &middot; restricted accounts of {{range $i, $p := .Projects}}{{if $i}}, {{end}}<a href="/console/projects/{{$p}}">{{$p}}</a>{{end}} may hold it{{end}}</small>
+<p class="kit-sub lock-identity">{{if .IsHost}}a host lock on machine <code>{{.Host}}</code>{{else}}answers to {{range $i, $a := .Aliases}}{{if $i}}, {{end}}<code>{{$a.Alias}}</code>{{else}}no repository identity{{end}}{{end}}{{if .Projects}} &middot; restricted accounts of {{range $i, $p := .Projects}}{{if $i}}, {{end}}<a href="/console/projects/{{$p}}">{{$p}}</a>{{end}} may hold it{{end}}</p>
 {{end}}

@@ -155,8 +155,8 @@ func TestWkTasks_NeedsYouGlossSaysClaimLapsed(t *testing.T) {
 		Status: core.TaskInProgress, ClaimedBy: gone, LeaseExpiresAt: &lapsed})
 
 	body := getHTMLBody(t, mux, "/console/tasks")
-	require.Contains(t, body, `<h2 id="tl-gh-needs">Needs you</h2><p class="kit-gloss">a gate waits on you, or a claim lapsed</p>`)
-	require.Contains(t, body, `data-pill="needs" title="a gate waits on you, or a claim lapsed"`)
+	require.Contains(t, body, `<h2 id="tl-gh-needs">Needs you</h2><p class="kit-gloss">a gate waits on you, or a claim lapsed; plan steps included</p>`)
+	require.Contains(t, body, `data-pill="needs" title="a gate waits on you, or a claim lapsed; plan steps included"`)
 	require.NotContains(t, body, "went stale")
 	require.NotContains(t, body, "stale claim")
 }

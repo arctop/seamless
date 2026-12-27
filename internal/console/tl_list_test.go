@@ -73,7 +73,7 @@ func tlGroupIDs(page, key string) []string {
 // Ready draws its first readyShown tasks and says how many more there are,
 // with a link that draws every one, landing on the first of them; ready
 // takes all or nothing else.
-func TestTlReadyShowsTheFirstTenThenMore(t *testing.T) {
+func TestTlReadyShowsItsFirstRowsThenMore(t *testing.T) {
 	db, mux := newConsole(t)
 	base := time.Now().UTC().Add(-time.Hour)
 	var ids []string
@@ -84,9 +84,12 @@ func TestTlReadyShowsTheFirstTenThenMore(t *testing.T) {
 		}).ID)
 	}
 	page := getHTMLBody(t, mux, "/console/tasks?project=example-ops")
-	require.Equal(t, ids[:readyShown], tlGroupIDs(page, "ready"), "the first ten, oldest first")
-	require.Contains(t, tlGroup(page, "ready"), `<span class="kit-count">12</span>`)
-	require.Contains(t, page, `<p class="kit-foot"><span>2 more ready &middot; <a href="/console/tasks?project=example-ops&amp;ready=all#tl-`+ids[readyShown]+`" data-seam-query data-ready-more>show them</a></span></p>`)
+	require.Equal(t, ids[:readyShown], tlGroupIDs(page, "ready"), "the first rows, oldest first")
+	require.Contains(t, tlGroup(page, "ready"), fmt.Sprintf(`<span class="kit-count">%d of %d</span>`, readyShown, readyShown+2))
+	require.Contains(t, page, `<p class="kit-foot tk-more"><span>2 more ready &middot; <a href="/console/tasks?project=example-ops&amp;show=ready#tl-`+ids[readyShown]+`" data-seam-query data-group-more data-ready-more>show them</a></span></p>`)
+	shown := getHTMLBody(t, mux, "/console/tasks?project=example-ops&show=ready")
+	require.Equal(t, ids, tlGroupIDs(shown, "ready"), "show them draws the whole group")
+	require.Contains(t, shown, fmt.Sprintf(`<p class="kit-foot tk-more"><span>All %d shown &middot; <a href="/console/tasks?project=example-ops#tl-g-ready" data-seam-query data-group-less>show the first ones only</a></span></p>`, readyShown+2))
 	all := getHTMLBody(t, mux, "/console/tasks?project=example-ops&ready=all")
 	require.Equal(t, ids, tlGroupIDs(all, "ready"))
 	require.NotContains(t, all, "data-ready-more")

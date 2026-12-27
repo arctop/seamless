@@ -324,7 +324,7 @@ func (s *Service) mishapsOverview(ctx context.Context, q mishapsQuery, data *mis
 		ov.Levels = data.Impacts
 		ov.MeasureNote = "rated by an agent: what each report cost"
 		if data.Rated < data.Total {
-			ov.MeasureNote += " (" + strconv.Itoa(data.Rated) + " of " + strconv.Itoa(data.Total) + " rated)"
+			ov.MeasureNote += " (" + groupDigits(data.Rated) + " rated so far)"
 		}
 	}
 	var split []rankSeg

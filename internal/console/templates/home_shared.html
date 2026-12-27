@@ -1,6 +1,177 @@
-{{/* What Home draws around its queue (home_frame.go): the getting-started path
-     above it and the health line at the page's foot. Parsed beside inbox.html
-     alone. */}}
+{{/* Home's own page (home_today.go, home_deck.go) and what it draws around
+     its parts (home_frame.go): the getting-started path above them and the
+     health line at the page's foot. Parsed beside inbox.html alone. */}}
+
+{{/* home-today is Home: a greeting and one sentence, the deck, and beside it
+     what moved, who works and what can start. Every list is a list of rows
+     (rows.js), so j and k walk the page from the open card down. The deck is
+     held while it is aimed at (inbox.js), and its head says what arrived
+     meanwhile. Nothing here has a form of its own but Caught up: a decision
+     is the open card's, which is home-reader (inbox.html). */}}
+{{define "home-today"}}{{$day := .Today}}
+<div class="home" id="home" data-home data-home-order="{{.Order}}" data-home-later="{{$day.Deck.LaterIDs}}">
+  <header class="home-hello">
+    <div class="home-hello-copy">
+      <h1 id="home-title"><span class="sr-only">Home. </span><span data-home-greeting>{{$day.Greeting}}</span></h1>
+      <div class="home-hello-line">{{if $day.Says}}<p class="home-hello-says" id="home-says">{{template "home-pieces" $day.Says}}</p>{{end}}{{about "home"}}</div>
+    </div>
+    {{- with $day.Momentum}}
+    <div class="home-pace" id="home-pace" role="img" aria-label="Today: {{plural .Today "task" "tasks"}} closed.{{with .Words}} {{.}}.{{end}}" title="Tasks closed as done today, against the middle one of the last 14 days with work in them: the Diary's own two figures">
+      <span class="home-pace-n">{{.Today}}</span>
+      <span class="home-pace-what">{{if eq .Today 1}}task{{else}}tasks{{end}} closed today</span><span class="home-pace-words">{{.Words}}</span>
+      {{if or .Fill .Usual}}<span class="home-pace-track" aria-hidden="true">{{if .Fill}}<i class="home-pace-fill" style="width:{{.Fill}}%"></i>{{end}}{{if .Usual}}<i class="home-pace-mark" style="left:{{.Mark}}%"></i>{{end}}</span>{{end}}
+    </div>
+    {{- end}}
+  </header>
+  {{- template "home-first-run" .Frame.FirstRun}}
+  {{- if .PathOnly}}
+  <p class="home-quiet" data-empty="home">Nothing waits on you. When an agent or a plan needs you, its question shows here, and you decide it here.</p>
+  {{- else if .Empty}}
+  {{- template "empty" .Empty}}
+  {{- else}}
+  <div class="home-grid">
+    <section class="home-deck" id="home-deck" aria-label="Your move">
+      <header class="home-sec-head">
+        <p class="home-eyebrow" id="home-deck-title">Your move</p>{{with $day.Deck}}{{if .Top}}{{hintFor "the order of the cards" "First what an agent waits on right now and what ends by itself. Then what was touched in the last three days, then in the last two weeks, and in each what frees the most tasks first. What nobody touched for two weeks comes last."}}{{end}}{{end}}
+        <span class="home-sitting" id="home-sitting" data-live-skip hidden></span>
+        <span class="home-new" data-home-new data-live-skip hidden></span>
+        {{- if .Count}}<a class="home-all" href="{{$day.Deck.All}}">{{template "home-count" .}}<span class="home-all-go">See all{{icon "arrow-right"}}</span></a>{{end}}
+      </header>
+      {{- with $day.Deck}}
+      {{- if .Top}}
+      <div class="home-stack" id="home-stack" data-rows{{if .Peeks}} data-more{{end}}>
+        <div class="home-card" id="home-card" data-row data-blocking tabindex="-1" data-home-id="{{.Top.Row.ID}}"{{with .Top.Frees}} data-home-frees="{{.}}"{{end}} data-href="{{.Top.Screen}}" aria-labelledby="home-card-title">
+          {{- template "home-reader" .Top}}
+        </div>
+        {{- if .Peeks}}
+        <div class="home-peeks" id="home-peeks" role="list" aria-label="Next up">
+          {{- range .Peeks}}
+          <a class="home-peek" id="{{.Dom}}" href="{{.Href}}" role="listitem" data-row data-seam-query data-home-peek data-home-id="{{.ID}}"{{if .Ask}} data-ask="{{.Ask}}" data-ask-label="{{.AskLabel}}"{{with .Fit}} data-ask-fit="{{.}}"{{end}}{{end}} aria-keyshortcuts="{{.N}}" title="Open this one instead ({{.N}})">
+            {{- ""}}<span class="home-peek-n" aria-hidden="true">{{.N}}</span>
+            {{- ""}}<span class="home-peek-copy"><span class="home-peek-title">{{.Title}}</span><span class="home-peek-where">{{.Label}}{{with .Where}} &middot; {{.}}{{end}}</span></span>
+            {{- with .Why}}{{if .Key}}<span class="home-peek-why"{{with .Tone}} data-tone="{{.}}"{{end}}>{{if .Ends}}{{timeLeft .Ends}}{{else if .At}}{{timeAs .At .Text}}{{else}}{{.Text}}{{end}}</span>{{end}}{{end -}}
+          </a>
+          {{- end}}
+        </div>
+        {{- end}}
+      </div>
+      <p class="home-deck-foot" id="home-deck-foot">
+        {{- if .Picked}}<a href="{{.TopHref}}" data-seam-query data-home-deck-nav>Back to the first card</a><span aria-hidden="true"> &middot; </span>{{end -}}
+        {{- if .More}}{{.More}} more after these{{if .Older}}, <a href="{{.OldestHref}}" title="Opens the one that waits longest">{{.Older}} of them untouched for two weeks or longer</a>{{end}}.{{end -}}
+        {{- if .Later}} {{.Later}} set aside for now. <a href="{{.Back}}" data-seam-query data-home-back>Bring {{if eq .Later 1}}it{{else}}them{{end}} back</a>{{end -}}
+      </p>
+      {{- else}}
+      <div class="home-calm" id="home-calm" data-home-calm>
+        <span class="home-calm-mark" aria-hidden="true">{{icon "check"}}</span>
+        <span class="home-calm-word">All clear</span>
+        <h2>Nothing waits on you</h2>
+        <p>{{if and $day.Crew $day.Crew.Live}}{{plural $day.Crew.Live "agent is" "agents are"}} at work with everything they need from you.{{else}}Your agents have what they need.{{end}} When one needs you, its question shows here with what your answer frees.</p>
+      </div>
+      {{- end}}
+      {{- end}}
+    </section>
+
+    <div class="home-side">
+      {{- with $day.Moved}}
+      <section class="home-sec home-moved" id="home-moved" data-home-moved="{{.Span}}" aria-labelledby="home-moved-title">
+        <header class="home-sec-head">
+          <h2 id="home-moved-title">
+            {{- if eq .Span "caught-up"}}Since you caught up {{timeAs .At .Ago}}
+            {{- else if eq .Span "long"}}The last {{.Days}} days
+            {{- else}}The last 24 hours{{end -}}
+          </h2>
+          {{- if eq .Span "long"}}{{hintFor "this span" (printf "You last caught up on %s, and this shows everything since." (clockDate .At))}}
+          {{- else if eq .Span "never"}}{{hintFor "this span" "Press Caught up once you have read this: from then on it shows what changed since."}}
+          {{- else if eq .Span "too-old"}}{{hintFor "this span" "You last caught up too long ago to count from. Press Caught up, and it counts from there again."}}{{end}}
+          <form class="home-caught" method="post" action="/console/since">
+            <input type="hidden" name="next" value="{{.Home}}">
+            {{- with .Shown}}
+            <input type="hidden" name="at" value="{{.}}">{{end}}
+            <button class="btn small" type="submit" title="Marks what this page shows as seen, in every browser: this section, and the new marks on Plans and Tasks, start again from here">{{icon "check"}}Caught up</button>
+          </form>
+        </header>
+        {{- if .Unread}}<p class="home-none" data-home-unread>What moved could not be read just now.</p>
+        {{- else if .Quiet}}<p class="home-none">Nothing moved.</p>
+        {{- else}}
+        {{- if .Plans}}<ul class="home-plans" data-rows>{{range .Plans}}{{template "home-plan-row" .}}{{end}}</ul>{{end}}
+        {{- template "home-moved-more" .}}
+        {{- end}}
+      </section>
+      {{- end}}
+
+      {{- with $day.Hand}}
+      <section class="home-sec home-hand" id="home-hand" aria-labelledby="home-hand-title">
+        <header class="home-sec-head">
+          <h2 id="home-hand-title">Hand out next</h2> <span class="home-sec-n">{{digits .N}}</span>{{hintFor "handing out a task" (printf "These can start now. Copy an id and give it to an agent; h copies the first one you have not copied yet. %s" readyOrder)}}{{if .Rows}}<kbd class="home-key home-hand-key" aria-hidden="true">h</kbd>{{end}}
+          {{- if .More}}<a class="home-sec-go" href="{{.Href}}">All that can start{{icon "arrow-right"}}</a>{{end}}
+        </header>
+        {{- if .Rows}}
+        <ul class="home-ready-list" data-rows>
+          {{- range .Rows}}
+          <li class="home-ready-row" id="hb-rd-{{.ID}}" data-row tabindex="-1" data-work-row>
+            {{- ""}}<a class="home-ready-title" href="/console/tasks/{{.ID}}">{{shownTitle .Title}}</a>
+            {{- ""}}<span class="home-ready-meta">{{if .Project}}{{.Project}}{{else}}global{{end}}{{if and .PlanSlug (not .LastStep)}} &middot; plan:{{.PlanSlug}}{{end}}{{if .Why}} &middot; {{workWhy .Work}}{{end}}</span>
+            {{- template "work-id" .Work -}}
+          </li>
+          {{- end}}
+        </ul>
+        {{- else}}<p class="home-none">No task can start right now.</p>{{end}}
+      </section>
+      {{- end}}
+
+      {{- with $day.Crew}}
+      <section class="home-sec home-crew" id="home-crew" aria-labelledby="home-crew-title">
+        <header class="home-sec-head">
+          <h2 id="home-crew-title">Running now</h2><span class="home-sec-n" title="Agents at work, each with how long its session has run">{{.Live}}</span>
+          {{- if and .Href .Rows}}<a class="home-sec-go" href="{{.Href}}">All agents{{icon "arrow-right"}}</a>{{end}}
+        </header>
+        {{- if .Rows}}
+        <ul class="home-agents" data-rows>
+          {{- range .Rows}}
+          <li class="home-agent" id="{{.Dom}}" data-row tabindex="-1" data-href="/console/sessions/{{.ID}}"{{if .Quiet}} data-quiet{{end}}>
+            {{- ""}}<a class="home-agent-title" href="/console/sessions/{{.ID}}">{{.Title}}</a>
+            {{- ""}}<span class="home-agent-meta">{{.Project}}{{with .Plan}}<span class="home-agent-plan"> &middot; plan:{{.}}</span>{{end}}</span>
+            {{- ""}}<span class="home-agent-dur">{{.Dur}}</span></li>
+          {{- end}}
+        </ul>
+        {{- if .More}}<p class="home-more">{{if .Href}}<a href="{{.Href}}">{{.More}} more at work</a>{{else}}{{.More}} more at work{{end}}</p>{{end}}
+        {{- else}}<p class="home-none">No agent is at work right now.</p>{{end}}
+      </section>
+      {{- end}}
+    </div>
+  </div>
+  {{- with $day.Quiet}}
+  <nav class="home-tend" id="home-tend" aria-label="For when there is time">
+    <span class="home-foot-label">For when there is time</span>
+    <span class="home-foot-items">{{range .}}<a class="home-tend-line" id="{{.Dom}}" href="{{.Href}}"{{with .Sub}} title="{{.}}"{{end}}>{{icon .Icon}}<span>{{.Title}}</span></a>{{end}}</span>
+  </nav>
+  {{- end}}
+  {{- end}}
+  {{- template "home-health" .Frame.Health}}
+</div>
+{{end}}
+
+{{/* home-plan-row is one plan as What moved draws it, on Home and in the
+     queue's briefing: its name and project, the steps the span closed and
+     where it stands, a bar with the part closed before and the part closed
+     since, and one line of what else happened. A plan the briefing draws
+     because it stalled says since when nothing has moved instead. */}}
+{{define "home-plan-row"}}
+          <li class="home-plan" id="{{.Dom}}" data-row tabindex="-1"{{with .Href}} data-href="{{.}}"{{end}}{{if .Shipped}} data-shipped{{end}}{{if .Stalled}} data-stalled{{end}}>
+            {{- ""}}<span class="home-plan-name">{{if .Href}}<a class="home-plan-t" href="{{.Href}}">{{.Slug}}</a>{{else}}<span class="home-plan-t">{{.Slug}}</span>{{end}}<span class="home-plan-proj">{{.Project}}</span></span>
+            {{- ""}}<span class="home-plan-n">{{if .Gain}}<strong>+{{.Gain}}</strong>{{end}}{{.Closed}} of {{.Total}}</span>
+            {{- ""}}<span class="home-bar" aria-hidden="true"><i class="home-bar-was" style="width:{{.Before}}%"></i><i class="home-bar-new" style="width:{{.Added}}%"></i></span>
+            {{- if .Stalled}}<span class="home-plan-line">Nothing has moved for {{timeAs .At (ago .At)}}</span>
+            {{- else}}{{with .Line}}<span class="home-plan-line">{{.}}</span>{{end}}{{end -}}
+          </li>
+{{end}}
+
+{{/* home-moved-more counts what moved beyond the plans named. */}}
+{{define "home-moved-more"}}{{if or .More .Outside}}<p class="home-more">
+          {{- if .More}}{{if .PlansHref}}<a href="{{.PlansHref}}">{{plural .More "more plan" "more plans"}} moved</a>{{else}}{{plural .More "more plan" "more plans"}} moved{{end}}{{end -}}
+          {{- if and .More .Outside}} &middot; {{end -}}
+          {{- if .Outside}}{{if .TasksHref}}<a href="{{.TasksHref}}">{{plural .Outside "task" "tasks"}} outside a plan</a>{{else}}{{plural .Outside "task" "tasks"}} outside a plan{{end}} moved{{end -}}
+        </p>{{end}}{{end}}
 
 {{/* The getting-started path (firstrun.go): five lines that tick themselves,
      then the level and the optional features. One form holds the choice alone,
@@ -95,7 +266,8 @@
 
 {{/* "Is it working?" in one quiet line: facts, each a link to where it is
      explained. A dot is "fine" or "look here", never a number the owner has
-     to judge. */}}
+     to judge. It stands under the upkeep line as the page's foot, its label
+     in the same column as that line's. */}}
 {{define "home-health"}}{{with .}}
-<footer class="ov-health quiet" id="home-health" aria-label="Is it working">{{range $i, $f := .}}{{if $i}}<span class="ov-health-sep" aria-hidden="true">&middot;</span>{{end}}<a class="ov-health-fact"{{with .Tone}} data-tone="{{.}}"{{end}} href="{{.Href}}"{{with .Title}} title="{{.}}"{{end}}>{{icon .Icon}}<span>{{.Text}}</span></a>{{end}}</footer>
+<footer class="ov-health quiet home-health" id="home-health" aria-label="Is it working"><span class="home-foot-label" aria-hidden="true">The system</span><span class="home-foot-items">{{range .}}<a class="ov-health-fact"{{with .Tone}} data-tone="{{.}}"{{end}} href="{{.Href}}"{{with .Title}} title="{{.}}"{{end}}>{{icon .Icon}}<span>{{.Text}}</span></a>{{end}}</span></footer>
 {{end}}{{end}}

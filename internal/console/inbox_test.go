@@ -29,7 +29,7 @@ import (
 // Home: the queue, decided in place (plan:console-next I2; inbox.go).
 
 var (
-	hmHeadRe = regexp.MustCompile(`<span class="mv2-count" title="[^"]*" aria-label="(\d+) needs? you"><strong>(\d+)</strong>needs? you</span>`)
+	hmHeadRe = regexp.MustCompile(`<span class="home-count" title="[^"]*" aria-label="(\d+) needs? you"><strong>(\d+)</strong> needs? you</span>`)
 	hmRowRe  = regexp.MustCompile(`(?s)<a class="rail-item gardener-row home-row( selected)?" id="([^"]+)" href="([^"]+)" data-row\s+data-home-id="([^"]+)" data-title="([^"]*)" data-context="([^"]*)"( data-blocking)?`)
 	hmLaneRe = regexp.MustCompile(`(?s)<section class="rail-group" id="hq-lane-(\w+)" data-home-lane="\w+"[^>]*>(.*?)</section>`)
 	hmFormRe = regexp.MustCompile(`(?s)<form method="post" action="([^"]+)"[^>]*>(.*?)</form>`)
@@ -136,11 +136,14 @@ func TestHome_TheHeadIsTheOneCount(t *testing.T) {
 			require.Equal(t, ndRead(t, c.mux).Count, head, "in JSON too")
 
 			require.Equal(t, sbBadge{Drawn: true, Kind: "queue", Count: head}, sbBadges(t, page)[homePath], "and Home's row in the sidebar")
+			queue := sbPage(t, c.mux, homeItemsPath)
+			require.Equal(t, m[0], hmHeadRe.FindString(queue), "and the queue's head, the same words")
+			require.Regexp(t, `class="home-all" href="`+homeItemsPath+`/[^"]+"`, page, "Home leads to all of it, with something to decide open")
 			frame, _ := atCounts(t, func(r *http.Request) *httptest.ResponseRecorder { return do(c.mux, r) }, atKeyed("/console/events?feed=counts"))
 			require.Equal(t, head, atSum(frame.Needs), "and what the tab's title counts")
 
 			blocking := 0
-			for _, r := range hmRows(t, page) {
+			for _, r := range hmRows(t, queue) {
 				if r.Blocking {
 					blocking++
 					require.Contains(t, []string{homeLaneWaiting, homeLaneLoose}, r.Lane, r.ID)
@@ -160,7 +163,7 @@ func TestHome_TheHeadIsTheOneCount(t *testing.T) {
 func TestHome_TheLanes(t *testing.T) {
 	c := ndNew(t, "advanced", ndAllOn)
 	s := ndFixture(t, c)
-	page := sbPage(t, c.mux, homePath)
+	page := sbPage(t, c.mux, homeItemsPath)
 	rows := hmRows(t, page)
 
 	byLane := map[string][]string{}
@@ -182,7 +185,8 @@ func TestHome_TheLanes(t *testing.T) {
 		require.False(t, r.Selected, "%s: the bare address opens no row", r.ID)
 	}
 	require.Contains(t, page, `data-home-brief="`, "the pane is the briefing")
-	require.Contains(t, page, `data-base="`+homeItemsPath+`" data-rest="`+homePath+`"`, "the browser's Back finds the items and the briefing in place")
+	require.Contains(t, page, `data-base="`+homeItemsPath+`" data-rest="`+homeItemsPath+`"`, "the browser's Back finds the items and the briefing in place")
+	require.Contains(t, page, `<a class="btn small home-back" href="`+homePath+`">`, "and Home is one press away")
 	one := sbPage(t, c.mux, rows[1].Href)
 	for _, r := range hmRows(t, one) {
 		require.Equal(t, r.ID == rows[1].ID, r.Selected, "%s: an item's own address opens that one", r.ID)
@@ -198,7 +202,7 @@ func TestHome_TheLanes(t *testing.T) {
 
 	// The lanes are oldest first, whatever the kind.
 	old := hmGate(t, c, "The oldest ask", "decide", "", time.Now().UTC().Add(-90*24*time.Hour))
-	rows = hmRows(t, sbPage(t, c.mux, homePath))
+	rows = hmRows(t, sbPage(t, c.mux, homeItemsPath))
 	require.Equal(t, needs.ItemID(needs.Gates, old), rows[0].ID)
 }
 
@@ -230,8 +234,7 @@ func TestHome_AGateIsItsQuestion(t *testing.T) {
 		require.True(t, strings.HasPrefix(f.Fields.Get(homeHashField), "sha256:"))
 		require.Contains(t, f.Body, `id="home-note-`+mark+`" name="note"`, "the field's id carries the mark: another question gets another field")
 		require.Contains(t, f.Body, `data-reader-key="a"`)
-		require.Contains(t, f.Body, `data-confirm="Clear it with no answer?`, "an empty answer asks once more")
-		require.Contains(t, f.Body, `data-empty-confirm="Clear it with no answer?`)
+		require.Contains(t, f.Body, `data-confirm-unless="note"`, "an empty answer asks once more")
 		require.Contains(t, page, homeFinal, "the pane says there is no undo before a key is pressed")
 	}
 	// The fragment is the pane alone.
@@ -256,7 +259,7 @@ func TestHome_ADecisionLandsOnTheNextItem(t *testing.T) {
 	path, notice, errMsg := hmLanded(t, dcFollow(c.mux, f.Action, f.Fields.Encode()))
 	require.Empty(t, errMsg)
 	require.Equal(t, homeItemsPath+"/"+nextID, path, "the next item opens")
-	require.Equal(t, "Marked as handled: the gate is done.", notice, "the route's own words")
+	require.Equal(t, "Answered: the gate is done.", notice, "the route's own words")
 	got := tkTaskByID(t, c.db, first)
 	require.False(t, got.Gate.Open())
 	require.Equal(t, "Two", got.Gate.Note)
@@ -268,8 +271,8 @@ func TestHome_ADecisionLandsOnTheNextItem(t *testing.T) {
 	require.Empty(t, f.Fields.Get(homeNextField), "nothing is left to open")
 	path, _, errMsg = hmLanded(t, dcFollow(c.mux, f.Action, f.Fields.Encode()))
 	require.Empty(t, errMsg)
-	require.Equal(t, homePath, path)
-	page = sbPage(t, c.mux, homePath)
+	require.Equal(t, homeItemsPath, path, "the queue, which lists what was decided")
+	page = sbPage(t, c.mux, homeItemsPath)
 	require.Contains(t, page, "Recently decided")
 	require.Contains(t, page, "Gate cleared: First question")
 	require.Contains(t, page, `<span class="grr-meta">by you`)
@@ -283,7 +286,7 @@ func TestHome_ADecisionLandsOnTheNextItem(t *testing.T) {
 	f = hmFormTo(t, page, "/console/tasks/"+third+"/gate/clear")
 	rr := postForm(c.mux, f.Action, f.Fields.Encode())
 	require.Equal(t, http.StatusSeeOther, rr.Code)
-	require.True(t, strings.HasPrefix(rr.Header().Get("Location"), homePath+"?notice="), rr.Header().Get("Location"))
+	require.True(t, strings.HasPrefix(rr.Header().Get("Location"), homeItemsPath+"?notice="), rr.Header().Get("Location"))
 }
 
 // When the item changed after the pane was drawn, nothing is decided and the
@@ -393,7 +396,7 @@ func TestHome_DecisionsGoThroughTheirOwnRoutes(t *testing.T) {
 	c := ndNew(t, "advanced", feats)
 	ndFixture(t, c)
 	fpSeed(t, c.db, "example-web")
-	rows := hmRows(t, sbPage(t, c.mux, homePath))
+	rows := hmRows(t, sbPage(t, c.mux, homeItemsPath))
 	seen := map[string]bool{}
 	for _, r := range rows {
 		if r.Lane == homeLaneTend || r.Lane == homeLaneOthers {
@@ -471,7 +474,7 @@ func TestHome_CeremoniesOpenTheirOwnPage(t *testing.T) {
 	} {
 		it := item(tc.kind, tc.sub, tc.tier)
 		ds, final := homeDecisions(it, "", nil)
-		require.Equal(t, homeFinal, final)
+		require.Equal(t, homeFinalAsks, final, "no answer is typed on any of these, so none is promised to go unasked")
 		got := byName(ds)
 		require.Len(t, got, len(tc.links)+len(tc.forms), "%s %s", tc.kind, tc.sub)
 		for _, name := range tc.links {
@@ -504,7 +507,7 @@ func TestHome_AnAgentsWordsAreEscaped(t *testing.T) {
 	evil := `<script>alert(1)</script><img src=x onerror=alert(2)>`
 	gate := hmGate(t, c, "A title "+evil, "what "+evil, "ask "+evil, time.Now().UTC())
 	ndHeld(t, c.db, "example-ops")
-	for _, path := range []string{homePath, homeItemsPath + "/" + needs.ItemID(needs.Gates, gate), homeItemsPath + "/" + needs.ItemID(needs.Gates, gate) + "?reader=1"} {
+	for _, path := range []string{homePath, homePath + "?card=" + url.QueryEscape(needs.ItemID(needs.Gates, gate)), homeItemsPath, homeItemsPath + "/" + needs.ItemID(needs.Gates, gate), homeItemsPath + "/" + needs.ItemID(needs.Gates, gate) + "?reader=1"} {
 		page := sbPage(t, c.mux, path)
 		main := page
 		if at := strings.Index(page, `<div class="lib-page home-page"`); at >= 0 {
@@ -518,7 +521,7 @@ func TestHome_AnAgentsWordsAreEscaped(t *testing.T) {
 		require.Contains(t, main, "&lt;script&gt;alert(1)&lt;/script&gt;", path)
 	}
 	var held hmRow
-	for _, r := range hmRows(t, sbPage(t, c.mux, homePath)) {
+	for _, r := range hmRows(t, sbPage(t, c.mux, homeItemsPath)) {
 		if r.Label == "Held write" {
 			held = r
 		}
@@ -557,15 +560,27 @@ func TestHome_WhatNoLongerWaitsSaysSo(t *testing.T) {
 func TestHome_AnEmptyQueueIsAGoodState(t *testing.T) {
 	c := ndNew(t, "advanced", ndAllOn)
 	require.NoError(t, store.MarkConsoleWelcomed(context.Background(), c.db)) // the getting-started path is firstrun_path_test.go's
-	page := sbPage(t, c.mux, homePath)
-	require.Contains(t, page, `data-empty="home"`)
-	require.Contains(t, page, `<p class="blank-what">Nothing waits on you.</p>`)
-	require.Contains(t, page, `<span class="mv2-count">Nothing waits on you</span>`)
-	require.NotContains(t, page, `class="lib-layout"`)
-	require.Empty(t, hmRows(t, page))
+	for _, path := range []string{homePath, homeItemsPath} {
+		page := sbPage(t, c.mux, path)
+		require.Contains(t, page, `data-empty="home"`, path)
+		require.Contains(t, page, `<p class="blank-what">Nothing waits on you.</p>`, path)
+		require.NotContains(t, page, `class="lib-layout"`, path)
+		require.NotContains(t, page, `class="home-grid"`, path)
+		require.NotContains(t, page, `class="home-count"`, "%s: no number where nothing is counted", path)
+		require.Empty(t, hmRows(t, page), path)
+	}
+	require.Contains(t, sbPage(t, c.mux, homeItemsPath), `<span class="mv2-count">Nothing waits on you</span>`)
 
 	ndMishap(t, c.db, "example-ops", "other: a report", time.Now().UTC().Add(-time.Minute))
-	page = sbPage(t, c.mux, homePath)
+	// Home is calm, with housekeeping as one quiet line under the day.
+	page := sbPage(t, c.mux, homePath)
+	require.NotContains(t, page, `data-empty="home"`)
+	require.Contains(t, page, `data-home-calm`)
+	require.Contains(t, page, `<h2>Nothing waits on you</h2>`)
+	require.Regexp(t, `(?s)<nav class="home-tend" id="home-tend".*?href="`+mishapsPath+`"`, page, "the line leads to the screen that tends it")
+	require.NotContains(t, page, `class="home-count"`, "housekeeping is never counted")
+	require.NotContains(t, page, `id="home-card"`, "and never a card")
+	page = sbPage(t, c.mux, homeItemsPath)
 	rows := hmRows(t, page)
 	require.Len(t, rows, 1)
 	require.Equal(t, homeLaneTend, rows[0].Lane)
@@ -651,9 +666,14 @@ func TestHome_TheAddress(t *testing.T) {
 	require.Contains(t, page.Body.String(), `<h1 id="home-title">`)
 	require.Contains(t, page.Body.String(), "<title>Home")
 
+	queue := getPeek(t, c.mux, homeItemsPath)
+	require.Equal(t, http.StatusOK, queue.Code, "the whole queue has an address of its own")
+	require.Contains(t, queue.Body.String(), `<h1 id="home-title">`)
+	require.Contains(t, queue.Body.String(), "<title>Everything that waits on you")
+	require.Equal(t, 1, strings.Count(queue.Body.String(), "<h1"), "one heading for the page")
+	require.Equal(t, 1, strings.Count(page.Body.String(), "<h1"), "and one on Home")
+
 	for _, tc := range []struct{ from, to string }{
-		{homeItemsPath, homePath},
-		{homeItemsPath + "?notice=Done.", homePath + "?notice=Done."},
 		{homePath + "?w=7d", skyPath + "?w=7d"},
 		{homePath + "?w=30d&format=json", skyPath + "?w=30d&format=json"},
 	} {
@@ -682,7 +702,19 @@ func TestHome_TheScript(t *testing.T) {
 	require.NotContains(t, js, "'keydown'")
 	require.NotContains(t, js, "'keyup'")
 	require.NotContains(t, js, "'keypress'")
-	require.Equal(t, 4, strings.Count(js, "life.key({"), "decide's, n's and the two of Esc")
+	require.Equal(t, 8, strings.Count(js, "life.key({"), "decide's, n's, Enter's, Not now's, the numbered cards', Hand out next's and the two of Esc")
+	// h presses the chip of the first task this browser has not copied: the
+	// copy, its toast and its trail are the chip's own.
+	lvInOrder(t, js, "key: 'h', group: 'Home'", "var trail = row.querySelector('.id-trail');", "if (!next && (!trail || trail.hidden)) next = row;",
+		"next.querySelector('.copy-btn[data-work-id]').click();")
+	// This sitting's tally counts a decision that landed from the card, in
+	// this tab alone.
+	lvInOrder(t, js, "var ok = !!e.detail && e.detail.ok;", "if (mine && ok) decided(freeing);")
+	require.Contains(t, js, "sessionStorage.setItem(SITTING,")
+	// 2 to 5 press the numbered card's own link, and no key of them is the
+	// palette's: it could not say which card.
+	lvInOrder(t, js, "key: ['2', '3', '4', '5'], group: 'Home'", "palette: false,", "var a = e ? numbered(e.key) : null;", "if (!a || a.hidden) return false;", "a.click();")
+	require.Contains(t, js, "key: 'l', group: 'Home'")
 	require.Contains(t, js, "key: 'Escape', typing: true, group: 'Home'")
 	require.Contains(t, js, "decide('a',")
 	require.Contains(t, js, "decide('x',")
@@ -692,7 +724,7 @@ func TestHome_TheScript(t *testing.T) {
 	// next. The row it leaves keeps the focus and does not open by itself
 	// again; j opens the next one.
 	lvInOrder(t, js, "key: 'Escape', typing: true, group: 'Home'", "key: 'Escape', group: 'Home', label: 'Home: back to the briefing'",
-		"when: function () { var el = reader(); return !!el && !!el.querySelector('[data-home-item]') && !inAnswer(); },",
+		"when: function () { var el = queue() && reader(); return !!el && !!el.querySelector('[data-home-item]') && !inAnswer(); },",
 		"left = row.id;", "rest.click();")
 	lvInOrder(t, js, "if (row.id !== left) left = '';", "if (row.classList.contains('selected') || left) return;")
 	// An answer being written outlives the first live refresh of a pane that
@@ -708,12 +740,10 @@ func TestHome_TheScript(t *testing.T) {
 		"if (field && !field.value.trim() && !c.hasAttribute('data-armed')) { field.focus(); return; }",
 		"c.form.requestSubmit(c);")
 	lvInOrder(t, lvBody(t, js, "function aimed() {"),
+		"if (!at || at === document.body) return !!card();",
 		"if (el && el.contains(at)) return true;",
 		"if (!row || !row.classList.contains('selected')) return false;",
 		"return !!sheet && sheet.getAttribute('data-home-item') === row.getAttribute('data-home-id');")
-	lvInOrder(t, lvBody(t, js, "function syncAnswers() {"),
-		"if (field.value.trim()) btn.removeAttribute('data-confirm');",
-		"else btn.setAttribute('data-confirm', btn.getAttribute('data-empty-confirm'));")
 	lvInOrder(t, lvBody(t, js, "function hold() {"),
 		"if (deciding) { r.removeAttribute('data-live-skip'); return; }",
 		"if (aimedAtRail()) r.setAttribute('data-live-skip', '');", "else letGo(false);", "pump();")
@@ -721,11 +751,55 @@ func TestHome_TheScript(t *testing.T) {
 		"the rail never catches up under a field being typed in")
 	require.Contains(t, lvBody(t, js, "function aimedAtRail() {"), "r.matches(':hover') || r.contains(document.activeElement)")
 
+	// The deck. Not now is the card's own link, so the key decides nothing;
+	// what is set aside is kept in this browser's session and nowhere else;
+	// a decision sent from the card leaves the focus on the card, never on a
+	// button of the next one; and a card a refresh put first rests the keys.
+	lvInOrder(t, js, "key: 'l', group: 'Home'", "when: function () { return !!later(); },", "if (Date.now() < restUntil) return;", "later().click();")
+	require.Contains(t, js, "var LATER = 'seamless-home-later';")
+	require.Contains(t, js, "sessionStorage.setItem(LATER,")
+	require.NotContains(t, js, "document.cookie")
+	require.NotContains(t, js, "localStorage")
+	lvInOrder(t, js, "life.on(document, 'seam:submitted', function (e) {", "if (!ok) { stay(); return; }", "if (mine) c.focus({ preventScroll: true });")
+	lvInOrder(t, lvBody(t, js, "function arrive() {"), "if (!was || was === id) {", "if (!mine) restUntil = Date.now() + REST_MS;")
+	// An answer stays with the item it was written on: its field is marked
+	// with that item, a field found on another item is emptied, and a catch-up puts the
+	// words back on the same item alone. Two gates that ask the same thing
+	// share a field name, and a redraw keeps a field by its name.
+	lvInOrder(t, js, "e.target.toggleAttribute('data-live-skip', !!e.target.value);", "stamp(e.target);")
+	lvInOrder(t, lvBody(t, js, "function stamp(f) {"), "if (f.value) f.setAttribute('data-home-for', readID());", "else f.removeAttribute('data-home-for');")
+	lvInOrder(t, lvBody(t, js, "function ownAnswers() {"),
+		"if (f.getAttribute('data-home-for') === id) return;", "f.value = '';", "f.removeAttribute('data-live-skip');")
+	lvInOrder(t, lvBody(t, js, "life.on(document, 'seam:content-updated', function () {"), "ownAnswers();", "restore();", "arrive();", "hold();")
+	lvInOrder(t, lvBody(t, js, "function catchUp() {"),
+		"var on = readID();", "window.SeamConsole.patchPage(doc, 'home');", "if (readID() === on) Object.keys(kept).forEach(function (id) {")
+	// What an address names is drawn whole, whatever is aimed at: Show's
+	// press, the browser's Back, and the cards set aside coming back, which
+	// waits for the document so that the script outlives its own load.
+	lvInOrder(t, js, "e.target.closest('[data-home-show]')", "passing();", "catchUp();")
+	// Back takes a Not now back: the address it returns to is what is set
+	// aside from then on.
+	require.Contains(t, js, "life.on(window, 'popstate', function () { if (deck()) { chose = true; passing(); } });")
+	// A draft stays with its item, in the page's memory and nowhere
+	// else, and goes once its decision landed.
+	lvInOrder(t, js, "SeamConsole.page('inbox.js', function (main, life) {", "var drafts = {};")
+	lvInOrder(t, lvBody(t, js, "function keep(f) {"), "if (f.value) drafts[id] = f.value;", "else delete drafts[id];")
+	lvInOrder(t, lvBody(t, js, "function restore() {"), "if (!f || f.value) return;", "f.value = drafts[id];", "stamp(f);")
+	require.Contains(t, js, "if (id && e.detail && e.detail.ok) delete drafts[id];")
+	require.NotContains(t, js, "setItem(LATER, drafts", "a draft is never stored")
+	lvInOrder(t, lvBody(t, js, "function aside() {"), "chose = true;", "passing();", "window.SeamConsole.load(")
+	lvInOrder(t, js, "if (document.readyState === 'loading') {", "life.on(document, 'DOMContentLoaded', aside);", "} else aside();")
+	// The next card shows at once by its name alone, with nothing on it to
+	// decide, and the card that left is back when nothing arrives.
+	lvInOrder(t, lvBody(t, js, "function leave(to) {"), "leaving = life.after(stay, 4000);", "coming.setAttribute('aria-hidden', 'true');", "sheet.hidden = true;")
+	require.NotContains(t, lvBody(t, js, "function leave(to) {"), "innerHTML", "an agent's title is set as text")
+
 	// The stylesheet stands in the screen layer alone, and the page links
 	// both files.
 	css := strings.TrimSpace(string(staticFiles["screen-home.css"].body))
 	require.True(t, strings.HasPrefix(css, "@layer tokens, legacy, kit, screen;\n@layer screen {"))
 	require.Equal(t, 2, strings.Count(css, "@layer "))
+	require.Contains(t, css, "\n.home-hello-line { position: relative;", "the page's note is placed by the line it stands in (a11y_test.go)")
 	require.True(t, strings.HasSuffix(css, "}"))
 	src, err := templateFS.ReadFile("templates/inbox.html")
 	require.NoError(t, err)
@@ -738,10 +812,10 @@ func TestHome_TheScript(t *testing.T) {
 func TestHomeLanding(t *testing.T) {
 	for _, tc := range []struct{ loc, item, next, want string }{
 		{"/console/tasks/01A?notice=Done.", "gates:01A", "gates:01B", "/console/inbox/gates:01B?notice=Done."},
-		{"/console/tasks/01A?notice=Done.", "gates:01A", "", "/console/?notice=Done."},
+		{"/console/tasks/01A?notice=Done.", "gates:01A", "", "/console/inbox?notice=Done."},
 		{"/console/held?error=Not+released", "held:01A", "held:01B", "/console/inbox/held:01A?error=Not+released"},
 		{"/console/locks", "lock-declarations:01A", "gates:01B", "/console/inbox/gates:01B"},
-		{"/console/tasks/01A?notice=x#tl-01A", "gates:01A", " ", "/console/?notice=x"},
+		{"/console/tasks/01A?notice=x#tl-01A", "gates:01A", " ", "/console/inbox?notice=x"},
 	} {
 		require.Equal(t, tc.want, homeLanding(tc.loc, tc.item, tc.next), tc.loc)
 	}
@@ -781,10 +855,10 @@ func TestHomeScale_Statements(t *testing.T) {
 	// The longest span the stamp allows: the briefing tells ninety days.
 	snSetStamp(t, counted, time.Now().UTC().Add(-sinceMaxAge+time.Hour))
 	first := ""
-	if rows := hmRows(t, getPeek(t, mux, homePath).Body.String()); len(rows) > 0 {
+	if rows := hmRows(t, getPeek(t, mux, homeItemsPath).Body.String()); len(rows) > 0 {
 		first = rows[0].Href
 	}
-	for _, p := range []string{homePath, homePath + "?reader=1", first, first + "?reader=1", skyPath, skyPath + "?part=chart", skyPath + "?chart=1"} {
+	for _, p := range []string{homePath, homeItemsPath, homeItemsPath + "?reader=1", first, first + "?reader=1", skyPath, skyPath + "?part=chart", skyPath + "?chart=1"} {
 		if p == "" || p == "?reader=1" {
 			continue
 		}

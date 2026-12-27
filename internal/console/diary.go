@@ -36,6 +36,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/arctop/seamless/internal/approval"
 	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/diary"
 	"github.com/arctop/seamless/internal/features"
@@ -63,6 +64,18 @@ type diaryData struct {
 	View   *diaryView      `json:"-"`
 }
 
+// The day's long lists, each a part of the page of its own (?part=): the rest
+// of a list too long for the page is read when its fold is opened.
+const (
+	dyPartAlso    = "also"
+	dyPartKept    = "kept"
+	dyPartClosed  = "closed"
+	dyPartMoments = "moments"
+	dyPartTables  = "tables"
+)
+
+var dyParts = []string{dyPartAlso, dyPartKept, dyPartClosed, dyPartMoments, dyPartTables}
+
 func (s *Service) diaryPage(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	q := r.URL.Query()
@@ -87,9 +100,25 @@ func (s *Service) diaryPage(w http.ResponseWriter, r *http.Request) {
 		}
 		railMonth = m
 	}
+	part := q.Get("part")
+	if part != "" && !slices.Contains(dyParts, part) {
+		s.badRequest(w, r, fmt.Sprintf("invalid part %q: valid values are %s (or omit)", part, strings.Join(dyParts, ", ")))
+		return
+	}
 	research := features.Enabled(s.effectiveFeatures(ctx), features.Research)
 	db := s.db(ctx)
 
+	if part == "" {
+		r = s.navAhead(r)
+	}
+	ctx = r.Context()
+	monthRead := soonErr(func() (diary.MonthView, error) { return s.dyMonth(ctx, railMonth) })
+	usualRead := soonErr(func() (diary.UsualDay, error) {
+		if day.After(today) {
+			return diary.UsualDay{}, nil // a day to come has no usual to stand beside
+		}
+		return s.usualDay(ctx, day)
+	})
 	data := diaryData{}
 	entry, err := diary.Day(ctx, db, day)
 	switch {
@@ -103,7 +132,7 @@ func (s *Service) diaryPage(w http.ResponseWriter, r *http.Request) {
 	if !research {
 		withoutTrials(&entry)
 	}
-	if data.Month, err = dyMonth(ctx, db, railMonth); err != nil {
+	if data.Month, err = monthRead(); err != nil {
 		s.serverError(w, r, err)
 		return
 	}
@@ -111,14 +140,14 @@ func (s *Service) diaryPage(w http.ResponseWriter, r *http.Request) {
 	// on every day of it, whichever month the rail shows.
 	slotMonth := data.Month
 	if !dayMonth.Equal(railMonth) && !data.Future {
-		if slotMonth, err = dyMonth(ctx, db, dayMonth); err != nil {
+		if slotMonth, err = s.dyMonth(ctx, dayMonth); err != nil {
 			s.serverError(w, r, err)
 			return
 		}
 	}
 	data.Usual = diary.UsualDay{Series: []diary.MonthDay{}}
 	if !data.Future {
-		if data.Usual, err = diary.Usual(ctx, db, day); err != nil {
+		if data.Usual, err = usualRead(); err != nil {
 			s.serverError(w, r, err)
 			return
 		}
@@ -135,6 +164,10 @@ func (s *Service) diaryPage(w http.ResponseWriter, r *http.Request) {
 			now: now, today: today, day: day, railMonth: railMonth, research: research, locked: lockedProjects(ctx), says: says,
 		})
 	}
+	if part != "" && data.View != nil {
+		s.renderReader(w, r, "diary", "dy-part-"+part, data.View)
+		return
+	}
 	s.render(w, r, "diary", pageData{
 		Title:  "Diary, " + day.Format("Mon Jan 2"),
 		Active: "diary",
@@ -142,9 +175,29 @@ func (s *Service) diaryPage(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// usualDay is what the days before day are like.
+func (s *Service) usualDay(ctx context.Context, day time.Time) (diary.UsualDay, error) {
+	return remember(ctx, s, usualName(day), readUsual(day))
+}
+
+// usualDaySoon is usualDay for a page that can do without it: false when it is
+// not at hand yet, and it is then read behind the page.
+func (s *Service) usualDaySoon(ctx context.Context, day time.Time) (diary.UsualDay, bool, error) {
+	return rememberedOrSoon(ctx, s, usualName(day), readUsual(day))
+}
+
+func usualName(day time.Time) string { return "usual " + day.Format(time.DateOnly) }
+
+func readUsual(day time.Time) func(context.Context, *sql.DB) (diary.UsualDay, error) {
+	return func(ctx context.Context, db *sql.DB) (diary.UsualDay, error) { return diary.Usual(ctx, db, day) }
+}
+
 // dyMonth is the month holding m, or an empty one when it has not begun.
-func dyMonth(ctx context.Context, db *sql.DB, m time.Time) (diary.MonthView, error) {
-	view, err := diary.Month(ctx, db, m)
+func (s *Service) dyMonth(ctx context.Context, m time.Time) (diary.MonthView, error) {
+	// The month ends at today, so the day is part of the figure's name.
+	view, err := remember(ctx, s, "month "+m.Format("2006-01")+" "+time.Now().Format(time.DateOnly), func(ctx context.Context, db *sql.DB) (diary.MonthView, error) {
+		return diary.Month(ctx, db, m)
+	})
 	if errors.Is(err, diary.ErrFutureDay) {
 		start := dyMonthStart(m)
 		return diary.MonthView{Month: start.Format("2006-01"), Start: start, End: start.AddDate(0, 1, 0),
@@ -517,8 +570,10 @@ type diaryView struct {
 	Short     dyShort
 
 	Ring, Mix, Ranked template.HTML
+	RankedMore        string // the projects past the bars, as one line ("" for none)
 	RankedBy          string // "agent time" or "model tokens"
 	Tables            template.HTML
+	TablesHref        string // where they are read from on a day too wide to carry them ("" = in the page)
 	Kept              dyFolded[dyItem]
 	KeptSummary       string
 	Closed            dyFolded[dyItem]
@@ -702,7 +757,7 @@ type dyRail struct {
 
 // dyRailRow is one day of the rail, or one run of quiet days.
 type dyRailRow struct {
-	Title    string // the row's tooltip: its character and sessions
+	Title    string // the row's tooltip: its sessions, its character, its top projects
 	Quiet    bool
 	Label    string // "Fri 20", or "Sat 14 – Sun 15" for a run
 	Href     string
@@ -712,7 +767,6 @@ type dyRailRow struct {
 	Busy     string // its busy time, "n/a" from before the usage ledger
 	Word     string
 	Rule     string
-	Dots     []string // its top projects, as their labels
 	Sessions int
 }
 
@@ -741,13 +795,19 @@ const (
 	dyTopSlack    = 1
 )
 
+// dyFoldInline is the most rows a fold of the day's lists carries in the page;
+// a longer rest is read when the fold is opened.
+const dyFoldInline = 40
+
 // dyFold is the disclosure over the rest of a long list: its element id,
 // what opening it shows ("Show all 21 sessions") and what it holds until then
-// ("18 more").
+// ("18 more"). Href is where a rest too long for the page is read from (a
+// part of the day, diaryPart), "" for one the page carries.
 type dyFold struct {
 	ID   string
 	All  string
 	Note string
+	Href string
 }
 
 // dyFolded is a list drawn as its head and, when it is long, its rest behind
@@ -766,18 +826,20 @@ func foldAt(n, after, slack int) int {
 	return after
 }
 
-// folded splits rows at the fold. id is the fold's element id and noun what
-// the rows are ("kept items"); note words what the rest holds, "N more" when
-// it is nil.
-func folded[T any](rows []T, id, noun string, note func(rest []T) string) dyFolded[T] {
+// folded splits rows at the fold of the day's list part. noun is what the rows
+// are ("kept items"); note words what the rest holds, "N more" when it is nil.
+func folded[T any](rows []T, part, day, noun string, note func(rest []T) string) dyFolded[T] {
 	head := foldAt(len(rows), dyFoldAfter, dyFoldSlack)
 	out := dyFolded[T]{Head: rows[:head]}
 	if head == len(rows) {
 		return out
 	}
 	out.Rest = rows[head:]
-	out.Fold = &dyFold{ID: id, All: fmt.Sprintf("Show all %d %s", len(rows), noun),
+	out.Fold = &dyFold{ID: "dy-" + part + "-all-" + day, All: fmt.Sprintf("Show all %d %s", len(rows), noun),
 		Note: fmt.Sprintf("%d more", len(out.Rest))}
+	if len(out.Rest) > dyFoldInline {
+		out.Fold.Href = "/console/diary?day=" + day + "&part=" + part
+	}
 	if note != nil {
 		out.Fold.Note = note(out.Rest)
 	}
@@ -921,7 +983,7 @@ func buildDiaryView(d diaryData, slotMonth diary.MonthView, c dyViewContext) *di
 	for _, t := range e.Also {
 		also = append(also, buildThread(t, e.Day, hours, projects, c.says))
 	}
-	v.Also = folded(also, "dy-also-all-"+e.Day, "other threads", nil)
+	v.Also = folded(also, dyPartAlso, e.Day, "other threads", nil)
 	v.Short = dyShort{Count: e.Short.Count, Busy: cmp.Or(runFigure(e.Short.Busy), "0m")}
 	for _, sd := range e.Short.Sessions {
 		v.Short.Sessions = append(v.Short.Sessions, buildSession(sd, "dy-short-"))
@@ -1506,7 +1568,10 @@ func usagePanel(v *diaryView, e diary.Entry, rhythm rhythmSpec, slots map[string
 		}
 		rank.Rows = append(rank.Rows, row)
 	}
-	v.Ranked = rankBars(rank)
+	v.Ranked, v.RankedMore = rankedHead(rank)
+	if len(rank.Rows) > dyFoldInline {
+		v.TablesHref = "/console/diary?day=" + e.Day + "&part=" + dyPartTables
+	}
 	v.Tables = template.HTML(string(rhythmTable(rhythm)) + string(ringTable(ring)) +
 		string(mixTable(mix)) + string(rankTable(rank)))
 
@@ -1545,7 +1610,7 @@ func usagePanel(v *diaryView, e diary.Entry, rhythm rhythmSpec, slots map[string
 		}
 		kept = append(kept, item)
 	}
-	v.Kept = folded(kept, "dy-kept-all-"+e.Day, "kept items", nil)
+	v.Kept = folded(kept, dyPartKept, e.Day, "kept items", nil)
 	v.KeptSummary = keptSummary(e.Kept)
 	var closed []dyItem
 	for _, threads := range [][]diary.Thread{e.Spotlight, e.Also} {
@@ -1559,7 +1624,7 @@ func usagePanel(v *diaryView, e diary.Entry, rhythm rhythmSpec, slots map[string
 		}
 	}
 	slices.SortStableFunc(closed, func(a, b dyItem) int { return a.At.Compare(b.At) })
-	v.Closed = folded(closed, "dy-closed-all-"+e.Day, "tasks closed", nil)
+	v.Closed = folded(closed, dyPartClosed, e.Day, "tasks closed", nil)
 	abouts := sessionAbouts(e)
 	var moments []dyMoment
 	for _, p := range e.Moments.Shipped {
@@ -1580,7 +1645,28 @@ func usagePanel(v *diaryView, e diary.Entry, rhythm rhythmSpec, slots map[string
 			Item: dyItem{Icon: "triangle-alert", Link: refLink(m.Event, ""), Mark: m.Type,
 				Sub: cmp.Or(abouts[m.Session.ID], refName(m.Session)), For: m.Attribution, At: m.At}})
 	}
-	v.Moments = folded(moments, "dy-moments-all-"+e.Day, "moments", momentsNote)
+	v.Moments = folded(moments, dyPartMoments, e.Day, "moments", momentsNote)
+}
+
+// dyRankTop is how many projects the usage panel draws a bar for.
+const dyRankTop = 12
+
+// rankedHead draws the busiest projects, and says what the others came to: a
+// day over many projects ends in a tail of minutes no bar can show. A project
+// with nothing measured is in the table alone.
+func rankedHead(rank rankSpec) (bars template.HTML, more string) {
+	rows, _, _ := rank.sorted()
+	rows = slices.DeleteFunc(rows, func(r rankRow) bool { return r.Value == 0 })
+	if at := foldAt(len(rows), dyRankTop, dyFoldSlack); at < len(rows) {
+		var left int64
+		for _, r := range rows[at:] {
+			left += r.Value
+		}
+		more = plural(len(rows)-at, "more project", "more projects") + ", " + rank.Unit.figure(left) + " together"
+		rows = rows[:at]
+	}
+	rank.Rows = rows
+	return rankBars(rank), more
 }
 
 // rhythmSpecOf is the day's busy time by hour, one column per local hour of
@@ -1714,8 +1800,12 @@ func buildRail(m diary.MonthView, c dyViewContext) dyRail {
 		if md.Facts.Busy == 0 {
 			row.Bar = 0
 		}
-		for _, p := range md.Projects {
-			row.Dots = append(row.Dots, cmp.Or(p.Label, "global"))
+		if len(md.Projects) > 0 {
+			var most []string
+			for _, p := range md.Projects {
+				most = append(most, cmp.Or(p.Label, "global"))
+			}
+			row.Title += " · most of it in " + approval.JoinAnd(most)
 		}
 		rail.Rows = append(rail.Rows, row)
 	}

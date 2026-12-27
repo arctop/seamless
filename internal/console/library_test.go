@@ -166,7 +166,7 @@ func TestMemoriesLibrary_DetailAndReaderFragment(t *testing.T) {
 	require.NotContains(t, list, `id="lib-reader"`)
 	require.NotContains(t, list, "body of lib-mem", "the list opens no memory")
 	require.Contains(t, list, `<a class="ml-row" id="ml-`+m.ID+`" href="/console/memories/`+m.ID+`?sort=recent" data-peek data-memory-kind="gotcha">`)
-	require.Contains(t, list, `<span class="mem-kind" data-memory-kind="gotcha" title="`+kindGloss("gotcha")+`">gotcha</span>`, "each row names its kind")
+	require.Contains(t, list, `<span class="mem-kind" data-memory-kind="gotcha">gotcha</span>`, "each row names its kind")
 	require.Contains(t, list, `<span class="ml-proj">seamless</span>`)
 	require.Contains(t, list, `class="menu-k">Sort<`, "the compact bar still names its sort control")
 	require.Contains(t, list, `<strong>Recent</strong>`, "the sort menu shows the active choice without opening")
@@ -572,15 +572,20 @@ func TestLibOneWordForSurfacing(t *testing.T) {
 	seenReader := getPeek(t, mux, "/console/memories/"+seen.ID+"?peek=1").Body.String()
 	require.Contains(t, seenReader, "<span>since reached</span>")
 	require.Contains(t, seenReader, "<strong>1&times;</strong>")
-	require.Contains(t, seenReader, `<a class="mono" href="/console/sessions/S1"`)
-	require.Contains(t, seenReader, `>cc/pay00001</a>`)
-	require.NotContains(t, seenReader, "item-sessions-more", "one session needs no list behind a fold")
+	fold := `<details class="item-fold" id="surfaced-to" data-fetched="/console/memories/` + seen.ID + `?part=sessions">`
+	require.Contains(t, seenReader, fold, "the sessions are read when they are asked for")
+	require.NotContains(t, seenReader, "/console/sessions/S1")
+	require.NotContains(t, quietReader, "data-fetched")
+	reached := getPeek(t, mux, "/console/memories/"+seen.ID+"?part=sessions").Body.String()
+	require.Contains(t, reached, `<a class="mono" href="/console/sessions/S1"`)
+	require.Contains(t, reached, `>cc/pay00001</a>`)
+	require.Equal(t, http.StatusBadRequest, getPeek(t, mux, "/console/memories/"+seen.ID+"?part=other").Code)
 }
 
-// The reader names the five latest sessions a memory surfaced to, newest
-// first, and the rest behind "+ N more"; past the list's cap it says how many
-// are older, from the count the store keeps in step with the list.
-func TestLibSurfacedToNamesTheLatestAndAll(t *testing.T) {
+// The sessions a memory reached come newest first, up to the list's cap; past
+// it the list says how many are older, from the count the store keeps in step
+// with the list.
+func TestLibSurfacedToListsTheLatest(t *testing.T) {
 	db, mgr, mux := newConsoleWithFiles(t)
 	now := time.Now().UTC()
 	m := libMemory(t, mgr, core.KindConstraint, "", "shared-rule", now.Add(-2*time.Hour))
@@ -591,17 +596,9 @@ func TestLibSurfacedToNamesTheLatestAndAll(t *testing.T) {
 	}
 	libInject(t, db, "", "", now.Add(-time.Hour), m.ID) // an injection that ran in no session
 
-	reader := getPeek(t, mux, "/console/memories/"+m.ID+"?peek=1").Body.String()
-	start := strings.Index(reader, `<div class="item-sessions" id="surfaced-to">`)
-	require.NotEqual(t, -1, start)
-	block := reader[start:]
-	block = block[:strings.Index(block, "</div>")]
-	fold := strings.Index(block, "<details")
-	require.NotEqual(t, -1, fold, "more than five: the rest fold behind N more")
-	require.Equal(t, []string{"S6", "S5", "S4", "S3", "S2"}, libSessionIDs(block[:fold]), "the five latest, newest first")
-	require.Contains(t, block, "<summary>+ 3 more</summary>")
-	require.Equal(t, []string{"S1", "S0"}, libSessionIDs(block[fold:]))
-	require.Contains(t, block[fold:], ">no session</span>")
+	block := getPeek(t, mux, "/console/memories/"+m.ID+"?part=sessions").Body.String()
+	require.Equal(t, []string{"S6", "S5", "S4", "S3", "S2", "S1", "S0"}, libSessionIDs(block), "newest first")
+	require.Contains(t, block, ">no session</span>")
 	require.NotContains(t, block, "earlier")
 
 	many := libMemory(t, mgr, core.KindConstraint, "", "busy-rule", now.Add(-2*time.Hour))
@@ -610,8 +607,7 @@ func TestLibSurfacedToNamesTheLatestAndAll(t *testing.T) {
 		libSession(t, db, id, "cc/busy"+id, "pay", now)
 		libInject(t, db, id, "pay", now.Add(time.Duration(i-200)*time.Minute), many.ID)
 	}
-	busy := getPeek(t, mux, "/console/memories/"+many.ID+"?peek=1").Body.String()
-	require.Contains(t, busy, "item-sessions-more")
+	busy := getPeek(t, mux, "/console/memories/"+many.ID+"?part=sessions").Body.String()
 	require.Contains(t, busy, "and 2 earlier")
 }
 
@@ -649,7 +645,7 @@ func TestLibLockedProjectIsAbsent(t *testing.T) {
 	libInject(t, db, "SLOCK", "example-locked", now.Add(-time.Minute), shared.ID, hidden.ID)
 
 	locked, open := console(view), console(db)
-	paths := []string{"/console/memories/" + shared.ID, "/console/memories/" + shared.ID + "?peek=1",
+	paths := []string{"/console/memories/" + shared.ID, "/console/memories/" + shared.ID + "?part=sessions", "/console/memories/" + shared.ID + "?peek=1",
 		"/console/memories?project=example-locked", "/console/memories?q=locked", "/console/memories?format=json"}
 	for _, p := range paths {
 		rr := getPeek(t, locked, p)
@@ -661,5 +657,5 @@ func TestLibLockedProjectIsAbsent(t *testing.T) {
 	require.Contains(t, getPeek(t, locked, paths[1]).Body.String(), ">cc/open0001</a>")
 	reader := getPeek(t, open, paths[1]).Body.String()
 	require.Contains(t, reader, ">cc/lock0001</a>", "without the lock the reader names it: the absence is the view's")
-	require.Contains(t, getPeek(t, open, paths[2]).Body.String(), "locked-trap")
+	require.Contains(t, getPeek(t, open, paths[3]).Body.String(), "locked-trap")
 }

@@ -229,7 +229,7 @@ func (s *Service) framedPage(id string) http.HandlerFunc {
 
 // --- What the list says of each of them ---------------------------------------
 
-// systemState is System's chip: whether a part needs the owner's attention,
+// systemState is System's chip: whether a part needs the owner,
 // and which (partsInTrouble, the screen's own rule).
 func systemState(parts []partTrouble) sectionState {
 	if len(parts) == 0 {
@@ -239,11 +239,11 @@ func systemState(parts []partTrouble) sectionState {
 	for _, p := range parts {
 		names = append(names, p.Label)
 	}
-	verb := " needs attention"
+	verb := " needs you"
 	if len(parts) > 1 {
-		verb = " need attention"
+		verb = " need you"
 	}
-	return sectionState{Word: "Needs attention", Tone: "warn", Why: joinWithAnd(names) + verb + "."}
+	return sectionState{Word: "Needs you", Tone: "warn", Why: joinWithAnd(names) + verb + "."}
 }
 
 // fencedProjects counts the projects behind a fence or a lock: the Privacy

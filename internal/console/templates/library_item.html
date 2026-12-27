@@ -34,7 +34,9 @@
       {{- end}}
 {{- end}}
 
-{{define "memory-surfaced-session"}}{{if .ID}}<a class="mono" href="/console/sessions/{{.ID}}" title="Reached this session {{.Times}}&times;, last {{ts .Last}}">{{.Name}}</a>{{else}}<span class="faint" title="Reached an agent {{.Times}}&times; outside any session, last {{ts .Last}}">no session</span>{{end}}{{end}}
+{{define "memory-sessions"}}{{with .}}<div class="item-sessions">{{range .Listed}}{{template "memory-surfaced-session" .}} {{end}}{{if .Earlier}}<span class="faint">and {{.Earlier}} earlier</span>{{end}}</div>{{else}}<p class="item-card-sub">None that this console can name.</p>{{end}}{{end}}
+
+{{define "memory-surfaced-session"}}{{if .ID}}<a class="mono" href="/console/sessions/{{.ID}}" title="Reached this session {{.Times}}&times;, last {{ts .Last}}">{{agentHandle .Name}}</a>{{else}}<span class="faint" title="Reached an agent {{.Times}}&times; outside any session, last {{ts .Last}}">no session</span>{{end}}{{end}}
 
 {{/* The inactive banner of the reader and of the memory's own page: what it
      is, what replaced it, and Restore while it can be restored. */}}
@@ -79,18 +81,18 @@
         {{- end}}
 {{end}}{{end}}
 
+{{/* The one line of facts under a memory's name: what it is, that it no
+     longer reaches agents when it does not, when it last changed, and who
+     wrote it when that is not the owner. The rest (where it was written, its
+     tags, its rules) is the About card, after the text, before how far it
+     reached. */}}
 {{define "memory-facts"}}{{with .Memory}}
       {{memKind .Kind}}
-      <span class="badge{{if eq .Status "active"}} ok{{end}}">{{.Status}}</span>
-      {{- with agentPill .Harness .Model}} {{.}}{{end}}
+      {{- if ne .Status "active"}}
+      <span class="badge">{{.Status}}</span>{{end}}
+      <span class="item-fact">updated {{agoTime .Updated}}</span>
       {{- with .Account}} <span class="kind faint" data-account="{{.}}" title="Written by a restricted local account (peer_auth.restricted)">written by account {{.}}</span>{{end}}
       {{- with .MayContain}} <span class="kind faint" data-may-contain title="Provenance stamp: the agent that wrote this held content from these confidential or sealed projects. It names projects and approvals, never content.">{{mayContain .}}</span>{{end}}
-      {{- range .Tags}} <span class="badge">{{.}}</span>{{end}}
-      {{- range .Triggers}} <span class="kind faint mono" data-trigger{{if .Skipped}} data-trigger-skipped title="Skipped: {{.Skipped}}"{{else if .Message}} data-trigger-message title="Tool-time rule: a Bash command this pattern matches shows the agent this line (warn), or is refused (refuse, on a memory the owner confirmed): {{.Message}}"{{else}} title="Tool-time rule: a Bash command this pattern matches shows the agent this memory (warn), or is refused (refuse, on a memory the owner confirmed)"{{end}}>{{.Label}}</span>{{end}}
-      {{- if .Source}}
-      <span class="item-fact item-source">written in {{if .SourceID}}<a href="/console/sessions/{{.SourceID}}">{{.Source}}</a>{{else}}<span>{{.Source}}</span>{{end}}</span>{{end}}
-      <span class="item-fact">updated {{agoTime .Updated}}</span>
-      <span class="item-fact">created {{agoTime .Created}}</span>
 {{end}}{{end}}
 
 {{define "memory-main"}}{{with .Memory}}
@@ -114,6 +116,21 @@
 {{end}}{{end}}
 
 {{define "memory-side"}}{{with .Memory}}{{$m := .}}
+      <section class="item-card" data-item-card="about">
+        <h2 class="item-card-hd">About</h2>
+        <dl class="item-dl">
+          <dt>Written</dt>
+          <dd>{{agoTime .Created}}{{with agentPill .Harness .Model}} by {{.}}{{end}}{{if .Source}} <span class="item-source">in {{if .SourceID}}<a href="/console/sessions/{{.SourceID}}">{{.Source}}</a>{{else}}<span>{{.Source}}</span>{{end}}</span>{{end}}</dd>
+          {{- if .Tags}}
+          <dt>Tags</dt>
+          <dd>{{template "item-tags" .Tags}}</dd>
+          {{- end}}
+          {{- if .Triggers}}
+          <dt>Rules</dt>
+          <dd>{{range .Triggers}}<span class="kind faint mono" data-trigger{{if .Skipped}} data-trigger-skipped title="Skipped: {{.Skipped}}"{{else if .Message}} data-trigger-message title="Tool-time rule: a Bash command this pattern matches shows the agent this line (warn), or is refused (refuse, on a memory the owner confirmed): {{.Message}}"{{else}} title="Tool-time rule: a Bash command this pattern matches shows the agent this memory (warn), or is refused (refuse, on a memory the owner confirmed)"{{end}}>{{.Label}}</span> {{end}}</dd>
+          {{- end}}
+        </dl>
+      </section>
       <section class="item-card" data-item-card="in-use">
         <h2 class="item-card-hd">Reached agents</h2>
         {{- if .MishapReports}}
@@ -126,16 +143,12 @@
           {{template "memory-surfaced-chip" .}}
           {{template "memory-utility" .}}
         </div>
-        <p class="item-card-sub"><span title="Explicit memory_read lookups. Near-zero by design: a briefing already carries the body (counted under reached), so agents rarely read a memory again that they already have.">read {{.Reads}}&times;</span>{{if .LastInjected}} &middot; last reached {{agoTime .LastInjected}}{{end}}</p>
+        <p class="item-card-sub"><span title="Explicit memory_read lookups. Near-zero by design: a briefing already carries the body (counted under reached), so agents rarely read a memory again that they already have.">read {{.Reads}}&times;</span></p>
         {{- if .RuleMatches}}
         <p class="item-card-sub" data-rule-matches><span title="How many times one of this memory's triggers matched an agent's Bash command (rule.matched events)">matched {{.RuleMatches}} {{if eq .RuleMatches 1}}time{{else}}times{{end}}</span></p>
         {{- end}}
-        {{- with .SurfacedTo}}
-        <div class="item-sessions" id="surfaced-to">
-          {{range .Latest}}{{template "memory-surfaced-session" .}} {{end}}
-          {{- if .More}}<details class="item-sessions-more"><summary>+ {{len .More}} more</summary>{{range .More}}{{template "memory-surfaced-session" .}} {{end}}</details>{{end}}
-          {{- if .Earlier}} <span class="faint">and {{.Earlier}} earlier</span>{{end}}
-        </div>
+        {{- with .SessionsHref}}
+        <details class="item-fold" id="surfaced-to" data-fetched="{{.}}"><summary>The sessions it reached</summary><div></div></details>
         {{- end}}
       </section>
       {{- if .ReplacedByID}}
@@ -171,14 +184,21 @@
 {{end}}{{end}}
 
 {{/* A note's tags as a person reads them (noteTags): each plan it belongs to
-     as a link with the plan's status, the tags written for people, and the
-     ones software stamps folded behind "+N". */}}
-{{define "note-tags"}}{{range .Plans}}<a class="lib-plan-chip" href="{{.Href}}"{{with .Title}} title="{{shownTitle .}}"{{end}}>{{icon "map"}}<span class="mono">plan:{{.Slug}}</span>{{if .Status}} <span class="badge {{.Tone}}">{{.Status}}</span>{{end}}</a>{{end}}{{range .Tags}}<span class="badge">{{.}}</span>{{end}}{{with .Machine}}<details class="lib-tag-fold"><summary class="badge" title="Tags agents and hooks add for software">+{{len .}}</summary>{{range .}}<span class="badge faint">{{.}}</span>{{end}}</details>{{end}}{{end}}
+     as a link with the plan's status (note-plans, in the facts), then the
+     tags written for people and the ones software stamps folded behind "+N"
+     (note-tags, in the About card). */}}
+{{/* An item's tags in its About card: the first twelve, and the rest behind
+     a "+N" that opens them in place. */}}
+{{define "item-tags"}}{{range $i, $t := .}}{{if lt $i 12}}<span class="badge">{{$t}}</span> {{end}}{{end}}{{if gt (len .) 12}}<details class="lib-tag-fold"><summary class="badge" title="The rest of its tags">+{{sub (len .) 12}}</summary>{{range $i, $t := .}}{{if ge $i 12}}<span class="badge">{{$t}}</span>{{end}}{{end}}</details>{{end}}{{end}}
+
+{{define "note-plans"}}{{range .Plans}}<a class="lib-plan-chip" href="{{.Href}}"{{with .Title}} title="{{shownTitle .}}"{{end}}>{{icon "map"}}<span class="mono">plan:{{.Slug}}</span>{{if .Status}} <span class="badge {{.Tone}}">{{.Status}}</span>{{end}}</a>{{end}}{{end}}
+{{define "note-tags"}}{{template "item-tags" .Tags}}{{with .Machine}}<details class="lib-tag-fold"><summary class="badge" title="Tags agents and hooks add for software">+{{len .}}</summary>{{range .}}<span class="badge faint">{{.}}</span>{{end}}</details>{{end}}{{end}}
 
 {{/* A note's Delete (noteDelete): asked in the page first. A plan's narrative
      says so in the question and needs its box ticked as well, since without
-     script the form posts on the first press. */}}
-{{define "note-delete"}}<form method="post" action="/console/notes/{{.ID}}/delete">
+     script the form posts on the first press: its Delete opens to the two. */}}
+{{define "note-delete"}}{{if .Delete.Narrative}}<details class="item-del"><summary class="ract danger"><span class="when-shut">{{icon "trash-2"}}Delete</span><span class="when-open">Keep it</span></summary>{{template "note-delete-form" .}}</details>{{else}}{{template "note-delete-form" .}}{{end}}{{end}}
+{{define "note-delete-form"}}<form method="post" action="/console/notes/{{.ID}}/delete">
           <input type="hidden" name="next" value="{{.DeleteNext}}">
           {{range .Delete.Narrative}}<label class="ract-check" title="This note is plan:{{.}}'s narrative: agents that pick up the plan read it first. Tick to delete it anyway."><input type="checkbox" name="narrative" value="{{.}}" required>Delete the narrative of plan:{{.}}</label>{{end}}
           <button class="ract danger" type="submit" data-confirm="Delete {{shownTitle .Title}} for good? Its file and index rows go, and nothing brings it back.{{range .Delete.Narrative}} This is plan:{{.}}'s narrative.{{end}}" data-confirm-label="Delete it">{{icon "trash-2"}}Delete</button>
@@ -198,17 +218,16 @@
         {{- end}}
 {{end}}{{end}}
 
+{{/* The one line of facts under a note's title: the plans it belongs to,
+     when it last changed, how long it is, and who wrote it when that is not
+     the owner. Its tags and where it came from are the About card. */}}
 {{define "note-facts"}}{{with .Note}}
-      {{template "note-tags" .Tagged}}
-      {{- with agentPill "" .Model}} {{.}}{{end}}
-      {{- with .Account}} <span class="kind faint" data-account="{{.}}" title="Written by a restricted local account (peer_auth.restricted)">written by account {{.}}</span>{{end}}
-      {{- with .MayContain}} <span class="kind faint" data-may-contain title="Provenance stamp: the agent that wrote this held content from these confidential or sealed projects. It names projects and approvals, never content.">{{mayContain .}}</span>{{end}}
+      {{template "note-plans" .Tagged}}
       <span class="item-fact">updated {{agoTime .Updated}}</span>
-      <span class="item-fact">created {{agoTime .Created}}</span>
       {{- if .Words}}
       <span class="item-fact">{{.Words}} words &middot; about {{.Minutes}} minute{{if ne .Minutes 1}}s{{end}}</span>{{end}}
-      {{- if .SourceURL}}
-      <a class="item-fact" href="{{.SourceURL}}" rel="noopener noreferrer" target="_blank">{{icon "link"}}source</a>{{end}}
+      {{- with .Account}} <span class="kind faint" data-account="{{.}}" title="Written by a restricted local account (peer_auth.restricted)">written by account {{.}}</span>{{end}}
+      {{- with .MayContain}} <span class="kind faint" data-may-contain title="Provenance stamp: the agent that wrote this held content from these confidential or sealed projects. It names projects and approvals, never content.">{{mayContain .}}</span>{{end}}
 {{end}}{{end}}
 
 {{define "note-main"}}{{with .Note}}
@@ -216,11 +235,26 @@
 {{end}}{{end}}
 
 {{define "note-side"}}{{with .Note}}{{$n := .}}
+      <section class="item-card" data-item-card="about">
+        <h2 class="item-card-hd">About</h2>
+        <dl class="item-dl">
+          <dt>Written</dt>
+          <dd>{{agoTime .Created}}{{with agentPill "" .Model}} by {{.}}{{end}}</dd>
+          {{- if or .Tagged.Tags .Tagged.Machine}}
+          <dt>Tags</dt>
+          <dd>{{template "note-tags" .Tagged}}</dd>
+          {{- end}}
+          {{- if .SourceURL}}
+          <dt>Source</dt>
+          <dd><a href="{{.SourceURL}}" rel="noopener noreferrer" target="_blank">{{.SourceURL}}</a></dd>
+          {{- end}}
+        </dl>
+      </section>
       {{- range .PartOf}}
       <section class="item-card" data-item-card="part-of" data-plan="{{.Slug}}">
         <h2 class="item-card-hd">Part of</h2>
-        <a class="item-card-title" href="{{.Href}}">{{shownTitle .Title}}</a>
-        <p class="item-card-sub">{{if .Total}}{{.Done}}/{{.Total}} steps done{{else}}no steps yet{{end}}{{if not .Moved.IsZero}} &middot; moved {{agoTime .Moved}}{{end}}{{if .Status}} <span class="badge {{.Tone}}">{{.Status}}</span>{{end}}</p>
+        <a class="item-card-title" href="{{.Href}}">{{planTitle .Slug .Title}}</a>
+        <p class="item-card-sub">{{if .Total}}{{.Done}} of {{.Total}} steps closed{{else}}no steps yet{{end}}{{if not .Moved.IsZero}} &middot; moved {{agoTime .Moved}}{{end}}{{if .Status}} <span class="badge {{.Tone}}">{{.Status}}</span>{{end}}</p>
         {{- if .Total}}
         <div class="item-bar" aria-hidden="true"><span class="done" style="width:{{.Pct}}%"></span></div>
         {{- end}}

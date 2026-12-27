@@ -62,13 +62,15 @@ func TestKnowCSS_TheUnusedKitClassesAreGone(t *testing.T) {
 func TestKnowCSS_TheRulesThisStepRestsOn(t *testing.T) {
 	css := knStatic(t, "console.css")
 	for _, want := range []string{
-		// The Gardener's rail head no longer lets rows read through it.
-		".gardener-page .rail-group-hd { background: var(--paper); -webkit-backdrop-filter: none; backdrop-filter: none; }",
 		// No dead weight is a quiet panel, not a green one.
 		".retrieval-deadweight-panel.quiet { border-color: var(--border); }",
 	} {
 		require.Contains(t, css, want)
 	}
+	// A rail's sticky heads are the rail's own opaque surface, so no row reads
+	// through one and none is a black band.
+	require.Regexp(t, `(?s)\.rail-group-hd \{[^}]*background: var\(--surface-solid\);`, css)
+	require.NotRegexp(t, `\.rail-group-hd[^{}]*\{[^}]*(backdrop-filter|--paper)`, css)
 	// The outline of a memory or a note stays beside the text as it scrolls.
 	require.Contains(t, knStatic(t, "screen-library.css"), `.item-side > .item-toc { position: sticky; top: 16px;`)
 	require.NotContains(t, css, ".retrieval-deadweight-panel.healthy")

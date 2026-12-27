@@ -679,20 +679,22 @@ func (b *builder) usage() Usage {
 		su := b.t.use[id]
 		if su.busy > 0 {
 			sess := b.sessions[id]
-			a := agentOf(sess, su.busyModel(cmp.Or(sess.Model, b.s.sessions[id].Model)))
-			a.Busy += su.busy
-			a.sessions[id] = true
-			for h, sec := range su.busyHours(b.d.lo, n) {
-				if sec == 0 {
-					continue
+			for _, sh := range su.busyByModel(cmp.Or(sess.Model, b.s.sessions[id].Model), b.d.lo, n) {
+				a := agentOf(sess, sh.model)
+				a.Busy += sh.total
+				a.sessions[id] = true
+				for h, sec := range sh.hours {
+					if sec == 0 {
+						continue
+					}
+					u.Hours[h].Busy += sec
+					ha, ok := byHour[h][a.Key]
+					if !ok {
+						ha = &hourAgent{}
+						byHour[h][a.Key] = ha
+					}
+					ha.busy += sec
 				}
-				u.Hours[h].Busy += sec
-				ha, ok := byHour[h][a.Key]
-				if !ok {
-					ha = &hourAgent{}
-					byHour[h][a.Key] = ha
-				}
-				ha.busy += sec
 			}
 		}
 		switch {

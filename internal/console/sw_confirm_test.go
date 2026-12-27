@@ -71,7 +71,7 @@ func TestSwConfirmsMovedOntoTheirButtons(t *testing.T) {
 		"proposals_shared.html": {
 			"{{if .Proposal}}Discard this proposal? Nothing lands, and its text is erased.{{else}}Discard this held write? Nothing lands, and its text is erased.{{end}}",
 		},
-		// Review's own lockdown switch, in its Held writes section's head.
+		// Review's own lockdown switch, on its line apart from the held writes.
 		"gardener.html": {
 			"Turn lockdown on? Agents receive only confirmed or reviewed memories, and their changes to binding rules wait for you.",
 		},

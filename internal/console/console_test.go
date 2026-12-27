@@ -391,14 +391,15 @@ func TestSidebarNamesTheServerHost(t *testing.T) {
 	require.NotContains(t, svc.host, "server ")
 }
 
-// The Knowledge sky's session counts are one set: the header counts the sessions
-// updated in the window exactly as the Sessions screen's view does (and links
-// there), Sessions reached is a part of that set ("of 3 sessions in this
-// window", not an all-time "of N recorded"), and Knowledge continuity says
-// its sessions are the ones started in the window. The header said "24
-// sessions observed" (started) beside "26 reached ... of 3973 recorded". It
-// never calls the window's sessions active: that word, like live, is the
-// idle threshold's alone ("63 sessions active" once stood beside 7 live).
+// The Knowledge sky's session counts are one set, each said once and with what
+// it counts: the window's sessions are the ones updated in it, exactly as the
+// Sessions screen's view counts them, and Sessions reached is a part of that
+// set ("of 3 sessions with activity in this window", not an all-time "of N
+// recorded"); Knowledge kept says its sessions are the ones that started in
+// the window. The header once said a count of its own beside them ("240
+// sessions" over "232 sessions started" and "698 reached"): it says none. The
+// page never calls the window's sessions active: that word, like live, is
+// the idle threshold's alone ("63 sessions active" once stood beside 7 live).
 func TestSky_SessionCountsAreOneSet(t *testing.T) {
 	db, mux := newConsole(t)
 	ctx := context.Background()
@@ -419,16 +420,21 @@ func TestSky_SessionCountsAreOneSet(t *testing.T) {
 	require.Equal(t, 2, data.CovTotal, "continuity counts the sessions started in the window")
 	var list sessionsData
 	getJSON(t, mux, "/console/sessions?w=24h&format=json", &list)
-	require.Len(t, list.Sessions, data.SessInWindow, "the header equals the Sessions screen it links to")
+	require.Len(t, list.Sessions, data.SessInWindow, "the window's sessions are the ones Sessions lists")
 
 	body := getHTMLBody(t, mux, "/console/sky?w=24h")
-	require.Contains(t, body, `<a class="ov2-observed" href="/console/sessions?w=24h"`)
-	require.Contains(t, body, "<strong>3</strong>sessions</a>")
+	require.NotContains(t, body, "ov2-observed", "the header says no count of its own: each is said once, by the card that judges it")
 	require.NotContains(t, body, "sessions active", "all three ended: none is active")
-	require.Contains(t, body, "1 of the 2 sessions started kept knowledge")
+	require.Contains(t, body, "1 of the 2 sessions that started in this window kept knowledge")
 	require.NotContains(t, body, "recorded</p>")
 
 	data.SessionsReached, data.SessInWindow = 2, 3
 	vitals := skyVitals(data, store.RetrievalReport{}, nil, store.WindowVitals{}, false, store.RetrievalWindow{Key: "24h"})
-	require.Equal(t, "of 3 sessions in this window got at least one memory", vitals[3].Sub)
+	require.Equal(t, "of 3 sessions with activity in this window got at least one memory", vitals[3].Sub)
+
+	// A count of reached sessions that passes the window's says what it
+	// counts, and is given no whole it would outgrow.
+	data.SessionsReached, data.SessInWindow = 5, 3
+	vitals = skyVitals(data, store.RetrievalReport{}, nil, store.WindowVitals{}, false, store.RetrievalWindow{Key: "24h"})
+	require.Equal(t, "got at least one memory, whenever they started", vitals[3].Sub)
 }

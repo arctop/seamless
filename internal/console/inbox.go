@@ -1,10 +1,19 @@
 package console
 
-// Home: the queue, decided in place (plan:console-next I2).
+// Home: what waits on the owner (plan:console-next I2), as a deck and as a
+// queue.
 //
-// One screen on the Gardener's frame (a rail and a reader, static/library.js)
-// that lists everything that waits on the owner as items of the one model
-// (internal/needs), in lanes, and decides each where it is read:
+// Everything that waits on the owner is an item of the one model
+// (internal/needs). Two pages draw the items:
+//
+//   - Home (homePath, the console's first screen): the deck, one decision at
+//     a time in the order that matters now (home_deck.go), with what moved,
+//     who works and what can start beside it (home_today.go);
+//   - the queue (homeItemsPath), one click from it: every item on the
+//     Gardener's frame (a rail and a reader, static/library.js), in lanes,
+//     each decided where it is read.
+//
+// The queue's lanes:
 //
 //   - Waiting on you: what an agent or a plan waits on the owner for, a board
 //     conversation and a device pairing among them.
@@ -13,17 +22,19 @@ package console
 //   - Housekeeping: the owner's upkeep, one line per group, never counted
 //     (the lines of needs.go).
 //
-// The head's number is the count every other surface says ("12 need you";
-// ownerneeds.Reader.Count, through the blocking items): the first two lanes
-// added up, so it wears neither lane's words. Nothing here counts or judges
-// again.
+// A long lane is drawn by project, the project with the most first, and each
+// project's rows oldest first. The number both pages say is the count every
+// other surface says ("12 need you"; ownerneeds.Reader.Count, through the
+// blocking items): the first two lanes added up, so it wears neither lane's
+// words. Nothing here counts or judges again.
 //
 // A decision posts to the route its own screen posts to (needPost), with the
 // origin check, the follow contract and the proof that route takes; this
 // file adds no route that decides anything. A decision whose route takes a
 // passkey or an approver key is a link to the item's own page. What Home
-// adds to a decision is three hidden fields (homeItemField, homeHashField,
-// homeNextField), which fromHome reads around the route's own handler:
+// adds to a decision is hidden fields (homeItemField, homeHashField,
+// homeNextField, and homeDeckField from the deck), which fromHome reads
+// around the route's own handler:
 //
 //   - the item is read again and its content hash compared with the one the
 //     pane was drawn with; when it moved, nothing is decided and the owner
@@ -33,19 +44,20 @@ package console
 //     hash), and homeBoundInWrite names them;
 //   - the handler's own redirect is answered as Home's: the next item after a
 //     decision that landed, the item itself after one that did not, with the
-//     handler's notice or error carried over.
+//     handler's notice or error carried over. From the deck the landing is
+//     the deck again (homeDeckLanding).
 //
-// With no item named the pane is the owner's briefing (inbox_brief.go) and no
-// row is selected: a row opens when it is pressed or stepped to, Esc goes back
-// to the briefing, and after the last decision the briefing is what is left.
+// On the queue, with no item named, the pane is the owner's briefing
+// (inbox_brief.go) and no row is selected: a row opens when it is pressed or
+// stepped to, Esc goes back to the briefing, and after the last decision the
+// owner is on Home.
 //
-// The address is homePath, the console's first screen, for a page and for
-// JSON. The queue's old address (homeItemsPath) still answers: a browser is
-// sent on, a client that asks for JSON is answered there. One item keeps its
-// address under it. The parts around the queue are home_frame.go's.
+// Both addresses answer JSON as the queue always did. One item keeps its
+// address under the queue's. The parts around them are home_frame.go's.
 
 import (
 	"cmp"
+	"context"
 	_ "embed" // the screen's stylesheet and script
 	"net/http"
 	"net/url"
@@ -56,6 +68,7 @@ import (
 
 	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/needs"
+	"github.com/arctop/seamless/internal/screening"
 	"github.com/arctop/seamless/internal/store"
 )
 
@@ -63,8 +76,9 @@ import (
 var inboxJS []byte
 
 const (
-	// homePath is where Home lives, the console's first address; one item is
-	// at homeItemsPath + "/" + its id (homeItemHref).
+	// homePath is where Home lives, the console's first address; the queue is
+	// at homeItemsPath, and one item at homeItemsPath + "/" + its id
+	// (homeItemHref).
 	homePath      = "/console/"
 	homeItemsPath = "/console/inbox"
 	// homeScreenID is the screen's id in the registry.
@@ -83,6 +97,9 @@ const (
 	// homeRecentScan how many events it reads to find them.
 	homeRecentShown = 10
 	homeRecentScan  = 300
+	// homeGroupOver is the rows a lane lists flat: a longer one is drawn by
+	// project.
+	homeGroupOver = 8
 )
 
 func init() {
@@ -151,6 +168,10 @@ type homeRow struct {
 	// Sev is a Housekeeping line's tone ("danger", "warn", "info").
 	Sev      string
 	Selected bool
+	// Group is the project a long lane draws the row under, and In the row's
+	// second line there, which does not say the project again.
+	Group string `json:"-"`
+	In    string `json:"-"`
 }
 
 // homeLane is one lane of the rail.
@@ -159,6 +180,15 @@ type homeLane struct {
 	// Counted says the head counts the lane's rows.
 	Counted bool
 	Rows    []homeRow
+	// Groups is Rows by project, in the same order, for a lane longer than
+	// homeGroupOver; nil for a lane that is drawn flat.
+	Groups []homeGroup `json:"-"`
+}
+
+// homeGroup is one project's rows of a long lane.
+type homeGroup struct {
+	Dom, Label string
+	Rows       []homeRow
 }
 
 // homeFact is one line of evidence as the pane draws it.
@@ -198,6 +228,9 @@ type homeList struct {
 	// Diff draws the items as diff lines, led by "+", "-" or a space.
 	Diff bool
 	Cut  bool
+	// Deck says the list is on Home's open card, where a long one folds; Out
+	// keeps it above the card's fold of what lands (homePane.Fold).
+	Deck, Out bool
 }
 
 // homeDecision is one thing the owner can decide from the pane: a form to
@@ -220,6 +253,9 @@ type homeDecision struct {
 	EmptyConfirm          string
 	Title                 string
 	Primary, Danger       bool
+	// Destroys says the decision deletes what it is made on, for good: its
+	// question before it acts is the one drawn in the color of what breaks.
+	Destroys bool
 	// Href is a ceremony's page, Proof what it takes there, in words.
 	Href  string
 	Proof string
@@ -232,10 +268,13 @@ type homePane struct {
 	// here, elsewhere, or withdrawn. The pane says so and offers the next
 	// item; it never opens another item by itself.
 	Gone bool
-	// Home is the bare address, the way back to the briefing.
+	// Home is the queue's address, the way back to the briefing.
 	Home string
-	// Asked is who asks, in words, and AskedHref the asker's session.
+	// Asked is who asks, as a session is named everywhere (homeAsker), and
+	// AskedHref the asker's session. Waited is how long it has waited, in
+	// words ("waiting 3mo").
 	Asked, AskedHref string
+	Waited           string
 	Project, Plan    string
 	PlanHref         string
 	// Question is what the agent asks the owner, in the agent's words.
@@ -263,6 +302,36 @@ type homePane struct {
 	// that answers it. Note says who it is left to.
 	Tend bool
 	Note string
+	// Deck says the pane is the deck's open card (home_deck.go): Whys is why
+	// it stands first, Picked that the owner chose it, and Later the address
+	// that sets it aside, "" when no other card follows.
+	// Mid, Long and Longer say how long what the card asks is, which sets
+	// its type (homeAskMid, homeAskLong, homeAskLonger).
+	Deck, Picked, Mid, Long, Longer bool `json:"-"`
+	// Frees is the unfinished tasks behind the open card, which this
+	// sitting's tally adds up in the browser (inbox.js).
+	Frees int `json:"-"`
+	// Lead is what the item says under its ask (a held write's body). Fold
+	// names the one fold of the open card, "" for none, and Rest is what
+	// stands behind it (homeDeckFold): the card shows what decides it, whole,
+	// and the rest is one press away.
+	Lead  *homeWords `json:"-"`
+	Fold  string     `json:"-"`
+	Rest  homeFolded `json:"-"`
+	Whys  []homeWhy  `json:"-"`
+	Later string     `json:"-"`
+}
+
+// homeFolded is the evidence the open card keeps behind its fold.
+type homeFolded struct {
+	Facts, Reported []homeFact
+	Lists           []homeList
+	Words           []homeWords
+}
+
+// Any says the fold holds something.
+func (r homeFolded) Any() bool {
+	return len(r.Facts)+len(r.Reported)+len(r.Lists)+len(r.Words) > 0
 }
 
 // homeDecided is one line of Recently decided, from the event log.
@@ -290,17 +359,21 @@ type homeData struct {
 	// names none. One of the two is set, unless Empty is.
 	Selected *homePane
 	Brief    *homeBrief
-	// Home is the bare address, where the briefing is.
+	// Home is the console's first address.
 	Home   string
 	Recent []homeDecided
 	// Empty is the page's state while nothing at all is recorded and no row
 	// is drawn.
 	Empty *emptyState
-	// Frame is what the page draws around the queue (home_frame.go), and
+	// Frame is what the page draws around its parts (home_frame.go), and
 	// PathOnly that the page is the getting-started path alone, with the empty
 	// queue as one quiet line under it (homeOnlyThePath).
 	Frame    homeFrame `json:"-"`
 	PathOnly bool      `json:"-"`
+	// Today is Home's page (home_today.go); nil on the queue, whose address
+	// Queue is.
+	Today *homeToday `json:"-"`
+	Queue string     `json:"-"`
 }
 
 // homeRest is Home before anything is recorded: nothing waits, and there is
@@ -308,13 +381,14 @@ type homeData struct {
 // page fills, and this is not drawn (homeOnlyThePath).
 func homeRest() *emptyState {
 	return &emptyState{ID: "home", Icon: "inbox", What: "Nothing waits on you.",
-		How: "When an agent or a plan needs you, it is listed here with what it asks and what your answer releases, and you decide it on this screen. Once agents have worked, this page also tells you what moved since you last looked."}
+		How: "When an agent or a plan needs you, its question shows here with what your answer frees, and you decide it on this screen. Once agents have worked, this page also shows what moved since you last looked, who works now and what can start."}
 }
 
-// homeItemHref is an item's address on Home.
+// homeItemHref is an item's address in the queue, and the queue's own for no
+// item.
 func homeItemHref(id string) string {
 	if id == "" {
-		return homePath
+		return homeItemsPath
 	}
 	return homeItemsPath + "/" + url.PathEscape(id)
 }
@@ -349,6 +423,18 @@ type homeRead struct {
 // homeQueue reads the queues once and builds the rail's rows. want names
 // the item to open, "" for none.
 func (s *Service) homeQueue(r *http.Request, want string) homeRead {
+	return s.homeQueueWith(r, func([]needs.Item) string {
+		if strings.HasPrefix(want, homeTendPrefix) {
+			return ""
+		}
+		return want
+	})
+}
+
+// homeQueueWith is homeQueue for a page that chooses the open item from the
+// items themselves (the deck's first card): pick is handed the items the
+// page draws and names the one to open, "" for none.
+func (s *Service) homeQueueWith(r *http.Request, pick func([]needs.Item) string) homeRead {
 	ctx := r.Context()
 	now := time.Now().UTC()
 	reader := s.needsReaderFor(ctx, now, false)
@@ -371,28 +457,28 @@ func (s *Service) homeQueue(r *http.Request, want string) homeRead {
 			}
 		}
 		out.rows, out.others = homeRows(out.items), res.Others
-		if strings.HasPrefix(want, homeTendPrefix) {
-			return ""
-		}
-		return want
+		return pick(out.items)
 	})
 	if ok && drawn(one) {
+		one.Asker = s.homeAskerNamed(ctx, one.Asker)
 		out.one, out.open = one, true
 	}
 	return out
 }
 
 // homeRows is the rail's rows for items: the Waiting lane, then
-// Loose ends, each with what has waited longest first. The order moves only
-// when something arrives or goes: an age is no part of it beyond the
-// instant the wait began.
+// Loose ends, each with what has waited longest first. A lane longer than
+// homeGroupOver is by project, the project with the most rows first, and
+// oldest first within it. The order moves only when something arrives or
+// goes: an age is no part of it beyond the instant the wait began.
 func homeRows(items []needs.Item) []homeRow {
 	var waiting, loose []homeRow
 	for _, it := range items {
 		k := homeKinds[it.Kind]
 		row := homeRow{
 			ID: it.ID, Dom: homeDom(it.ID), Href: homeItemHref(it.ID), Kind: it.Kind, Label: k.Label, Icon: k.Icon,
-			Title: homeTitle(it), Sub: homeSub(it), Since: it.Since, Blocking: it.Blocks,
+			Title: homeTitle(it), Sub: homeSub(it, false), Since: it.Since, Blocking: it.Blocks,
+			Group: it.Project, In: homeSub(it, true),
 		}
 		if k.Lane == homeLaneLoose {
 			loose = append(loose, row)
@@ -400,13 +486,52 @@ func homeRows(items []needs.Item) []homeRow {
 			waiting = append(waiting, row)
 		}
 	}
-	oldest := func(a, b homeRow) int {
-		return cmp.Or(a.Since.Compare(b.Since), cmp.Compare(a.ID, b.ID))
-	}
-	slices.SortStableFunc(waiting, oldest)
-	slices.SortStableFunc(loose, oldest)
-	return append(waiting, loose...)
+	return append(homeLaneOrder(waiting), homeLaneOrder(loose)...)
 }
+
+// homeLaneOrder puts one lane's rows in the order the rail draws them. A
+// lane it leaves flat names no group.
+func homeLaneOrder(rows []homeRow) []homeRow {
+	slices.SortStableFunc(rows, func(a, b homeRow) int {
+		return cmp.Or(a.Since.Compare(b.Since), cmp.Compare(a.ID, b.ID))
+	})
+	if len(rows) <= homeGroupOver {
+		for i := range rows {
+			rows[i].Group, rows[i].In = "", ""
+		}
+		return rows
+	}
+	size := map[string]int{}
+	for _, r := range rows {
+		size[r.Group]++
+	}
+	slices.SortStableFunc(rows, func(a, b homeRow) int {
+		return cmp.Or(cmp.Compare(size[b.Group], size[a.Group]), cmp.Compare(a.Group, b.Group))
+	})
+	return rows
+}
+
+// homeGroups is a lane's rows by project, in the order they stand; nil for
+// a lane that is drawn flat.
+func homeGroups(lane string, rows []homeRow) []homeGroup {
+	if len(rows) <= homeGroupOver {
+		return nil
+	}
+	var out []homeGroup
+	for _, row := range rows {
+		row.Sub = row.In // its project is the head it stands under
+		if n := len(out); n > 0 && out[n-1].Label == cmp.Or(row.Group, homeNoProject) {
+			out[n-1].Rows = append(out[n-1].Rows, row)
+			continue
+		}
+		label := cmp.Or(row.Group, homeNoProject)
+		out = append(out, homeGroup{Dom: "hq-g-" + lane + "-" + strings.TrimPrefix(homeDom(label), "hq-"), Label: label, Rows: []homeRow{row}})
+	}
+	return out
+}
+
+// homeNoProject heads the rows of a long lane that are in no project.
+const homeNoProject = "No project"
 
 // homeTitle names an item on its row.
 func homeTitle(it needs.Item) string {
@@ -419,10 +544,11 @@ func homeTitle(it needs.Item) string {
 	return cmp.Or(shownTitle(it.Title), "(untitled)")
 }
 
-// homeSub is a row's second line: where the item is.
-func homeSub(it needs.Item) string {
+// homeSub is a row's second line: where the item is. Under its project's
+// head (inGroup) it does not say the project again.
+func homeSub(it needs.Item, inGroup bool) string {
 	var parts []string
-	if it.Project != "" && it.Kind != needs.Access && it.Kind != needs.Conversation {
+	if it.Project != "" && it.Kind != needs.Access && it.Kind != needs.Conversation && !inGroup {
 		parts = append(parts, it.Project)
 	}
 	if plan := it.Value("plan"); plan != "" && it.Kind != needs.Plans {
@@ -487,15 +613,40 @@ func homeTendRow(c attnCard) homeRow {
 		Title: c.Title, Sub: c.Sub, Sev: c.Sev}
 }
 
-// homePageData builds the page for the item want names, or, for "", with the
-// briefing. since is the briefing's view, taken before anything else was read.
+// homePageData builds the queue's page for the item want names, or, for "",
+// with the briefing. since is the briefing's view, taken before anything else
+// was read.
 func (s *Service) homePageData(r *http.Request, want string, since *sinceView) homeData {
 	q := s.homeQueue(r, want)
 	tend := s.homeTendCards(r, q.now, q.others)
-	data := homeData{Home: homePath}
-	if !wantsJSON(r) {
-		data.Frame = s.homeFrameFor(r.Context())
+	data := homeData{Home: homePath, Queue: homeItemsPath}
+	order := s.homeLanes(&data, q, tend, want)
+	data.Order = strings.Join(order, " ")
+	if data.Count > 0 {
+		data.CountTip = homeCountTip
 	}
+	data.Recent = s.homeRecent(r)
+	if want != "" {
+		data.Selected = s.homePane(q, tend, want)
+		return data
+	}
+	data.Brief = s.homeBriefing(r, q, since)
+	if !wantsJSON(r) {
+		data.Brief.Home = homeItemsPath // Caught up lands on the page it was pressed on
+	}
+	if len(order) == 0 && len(data.Recent) == 0 {
+		data.Empty = data.Brief.First // no rail either: the page is this alone
+	}
+	return data
+}
+
+// homeCountTip says what the head's number counts.
+const homeCountTip = "Waiting on you and Loose ends added up: the number on Home's row in the sidebar and in the tab's title. Housekeeping is not counted."
+
+// homeLanes fills data's lanes and its count from what one request read, and
+// answers the ids of the rows in the order drawn. want names the row that is
+// open, "" for none.
+func (s *Service) homeLanes(data *homeData, q homeRead, tend []attnCard, want string) []string {
 	lanes := []homeLane{
 		{Key: homeLaneWaiting, Label: "Waiting on you", Gloss: "an agent or a plan is stopped until you decide", Counted: true},
 		{Key: homeLaneLoose, Label: "Loose ends", Gloss: "claims that lapsed, and work in progress nobody holds", Counted: true},
@@ -511,7 +662,7 @@ func (s *Service) homePageData(r *http.Request, want string, since *sinceView) h
 		if row.Blocking {
 			data.Count++
 		}
-		row.Selected = row.ID == want || (q.open && row.ID == q.one.ID)
+		row.Selected = row.ID == want || (want != "" && q.open && row.ID == q.one.ID)
 		lane.Rows = append(lane.Rows, row)
 		order = append(order, row.ID)
 	}
@@ -525,25 +676,11 @@ func (s *Service) homePageData(r *http.Request, want string, since *sinceView) h
 		lane.Rows = append(lane.Rows, row)
 		order = append(order, row.ID)
 	}
+	for i := range lanes[:2] {
+		lanes[i].Groups = homeGroups(lanes[i].Key, lanes[i].Rows)
+	}
 	data.Lanes = lanes
-	data.Order = strings.Join(order, " ")
-	if data.Count > 0 {
-		data.CountTip = "Waiting on you and Loose ends added up: the number on Home's row in the sidebar and in the tab's title. Housekeeping is not counted."
-	}
-	data.Recent = s.homeRecent(r)
-	if want != "" {
-		data.Selected = s.homePane(q, tend, want)
-		return data
-	}
-	data.Brief = s.homeBriefing(r, q, since)
-	if homeOnlyThePath(data) {
-		data.PathOnly, data.Order = true, ""
-		return data
-	}
-	if len(order) == 0 && len(data.Recent) == 0 {
-		data.Empty = data.Brief.First // no rail either: the page is this alone
-	}
-	return data
+	return order
 }
 
 // homePane is the open item's pane: the item the address names, a
@@ -586,7 +723,7 @@ func homeScreenName(href string) string {
 
 // homeGone is the pane for an address that names nothing waiting.
 func homeGone(q homeRead, want string) *homePane {
-	p := &homePane{Gone: true, Home: homePath, Row: homeRow{ID: want, Dom: homeDom(want), Href: homeItemHref(want), Icon: "check",
+	p := &homePane{Gone: true, Home: homeItemsPath, Row: homeRow{ID: want, Dom: homeDom(want), Href: homeItemHref(want), Icon: "check",
 		Title: "This no longer waits on you"}}
 	if len(q.rows) > 0 {
 		p.Next, p.NextHref = q.rows[0].ID, q.rows[0].Href
@@ -688,12 +825,13 @@ func homePaneOf(q homeRead) *homePane {
 	it := q.one
 	k := homeKinds[it.Kind]
 	row := homeRow{ID: it.ID, Dom: homeDom(it.ID), Href: homeItemHref(it.ID), Kind: it.Kind, Label: k.Label, Icon: k.Icon,
-		Title: homeTitle(it), Sub: homeSub(it), Since: it.Since, Blocking: it.Blocks, Selected: true}
+		Title: homeTitle(it), Sub: homeSub(it, false), Since: it.Since, Blocking: it.Blocks, Selected: true}
 	p := &homePane{Row: row, Project: it.Project, Plan: it.Value("plan"), Hash: it.Hash}
 	if p.Plan != "" {
 		p.PlanHref = planHref(it.Project, p.Plan)
 	}
 	p.Asked, p.AskedHref = homeAsker(it.Asker)
+	p.Waited = homeWaited(it.Since, q.now)
 	// The page of a thing that waits on the owner is offered at every level.
 	// Where the level's sidebar has no row for its screen (Repo locks at
 	// Basic), the link says which level has.
@@ -706,7 +844,7 @@ func homePaneOf(q homeRead) *homePane {
 
 	every := slices.Concat(it.Evidence, it.Detail)
 	if it.Question != nil {
-		p.Question = &homeWords{Label: "The agent asks", Text: it.Question.Value, Cut: it.Question.Cut, Altered: it.Question.Altered}
+		p.Question = &homeWords{Label: homeQuestionLabel, Text: it.Question.Value, Cut: it.Question.Cut, Altered: it.Question.Altered}
 	}
 	// The evidence by its labels, in the kind's order, then whatever has no
 	// label under its own name.
@@ -759,6 +897,13 @@ func homePaneOf(q homeRead) *homePane {
 func (p *homePane) addFact(label string, f needs.Fact) {
 	if len(f.Values) > 0 {
 		l := homeList{Label: label, Items: f.Values, Live: f.Live, Cut: f.Cut}
+		if f.Name == "reasons" {
+			// A screening code in the console's words, as the Held screen says it.
+			l.Items = make([]string, len(f.Values))
+			for i, code := range f.Values {
+				l.Items[i] = cmp.Or(screening.Describe(screening.Code(code)), code)
+			}
+		}
 		p.Lists = append(p.Lists, l)
 		return
 	}
@@ -826,9 +971,12 @@ func homeReported(facts []homeFact) (known, reported []homeFact) {
 	return known, reported
 }
 
-// homeAsker says who asks, and links the asking session when one is named.
+// homeAsker says who asks, as a session is named on every other screen
+// (agentHandle: "cc/4e28d0aa"), and links the asking session when one is
+// named. An id names nobody: a session with no name is not said at all, and
+// only its account is, where it has one.
 func homeAsker(a needs.Asker) (words, href string) {
-	name := cmp.Or(a.Name, shortID(a.Session))
+	name := homeAskerName(a)
 	switch {
 	case name != "" && a.Account != "":
 		words = name + " (account " + a.Account + ")"
@@ -837,10 +985,56 @@ func homeAsker(a needs.Asker) (words, href string) {
 	case a.Account != "":
 		words = "account " + a.Account
 	}
-	if a.Session != "" {
+	if a.Session != "" && name != "" {
 		href = "/console/sessions/" + url.PathEscape(a.Session)
 	}
 	return words, href
+}
+
+// homeAskerName is the asking session's handle, "" when it has no name. The
+// account its name may carry ahead of it is said beside it, not in it.
+func homeAskerName(a needs.Asker) string {
+	if a.Name == "" || homeLooksID(a.Name) {
+		return ""
+	}
+	name := a.Name
+	if a.Account != "" {
+		name = strings.TrimPrefix(name, a.Account+":")
+	}
+	return agentHandle(name)
+}
+
+// homeAskerNamed resolves an asker the model names by a session's id alone
+// (a task's creator is recorded so): one read of that session's name through
+// the request's handle, for the open item only. A session the handle does
+// not show stays unnamed.
+func (s *Service) homeAskerNamed(ctx context.Context, a needs.Asker) needs.Asker {
+	if a.Session != "" || !homeLooksID(a.Name) {
+		return a
+	}
+	id := a.Name
+	a.Name = ""
+	refs, err := store.SessionRefs(ctx, s.db(ctx), []string{id})
+	if err != nil {
+		s.logger.Warn("console: home: the asking session's name", "error", err)
+		return a
+	}
+	if ref, ok := refs[id]; ok {
+		a.Session, a.Name = id, ref.Name
+	}
+	return a
+}
+
+// homeWaited says how long an item has waited, in the words its row's age
+// uses: "waiting 3mo", and "asked just now" within its first minute.
+func homeWaited(since, now time.Time) string {
+	if since.IsZero() {
+		return ""
+	}
+	if now.Sub(since) < time.Minute {
+		return "asked just now"
+	}
+	return "waiting " + agoAt(since, now)
 }
 
 // homeKindParts adds what a kind draws apart from its plain facts: the
@@ -873,12 +1067,18 @@ func homeKindParts(p *homePane, it needs.Item, every []needs.Fact) {
 		}
 	case needs.Gates:
 		claim := ""
-		holder := cmp.Or(it.Asker.Name, shortID(it.Asker.Session))
+		holder := homeAskerName(it.Asker)
 		switch it.Value("claim") {
 		case "live":
-			claim = "claimed by " + holder + ", who waits for this answer"
+			claim = "claimed by an agent that waits for this answer"
+			if holder != "" {
+				claim = "claimed by " + holder + ", who waits for this answer"
+			}
 		case "lapsed":
-			claim = "claim lapsed, was " + holder
+			claim = "claim lapsed"
+			if holder != "" {
+				claim += ", was " + holder
+			}
 		case "none":
 			claim = "in progress with no claim"
 		}
@@ -900,6 +1100,7 @@ func homeKindParts(p *homePane, it needs.Item, every []needs.Fact) {
 		if len(holds.Values) > 0 {
 			p.Lists = append(p.Lists, homeList{Label: "Your answer releases", Items: holds.Values, More: max(total-len(holds.Values), 0)})
 		}
+		behind := 0
 		if f, ok := fact("chain"); ok {
 			// The chain names every unfinished task behind the gate, each
 			// under its status; the ones listed above are not said twice.
@@ -915,11 +1116,20 @@ func homeKindParts(p *homePane, it needs.Item, every []needs.Fact) {
 				below = append(below, title)
 			}
 			if len(below) > 0 {
-				p.Lists = append(p.Lists, homeList{Label: "And, further down the chain", Items: below, Live: true})
+				label := "And, further down the chain"
+				if len(holds.Values) == 0 {
+					label = "Then, once it is done" // the step's own gate: nothing waits on the answer itself
+				}
+				p.Lists = append(p.Lists, homeList{Label: label, Items: below, Live: true})
 			}
+			behind = len(below)
 		}
 		if len(holds.Values) == 0 {
-			p.Facts = append(p.Facts, homeFact{Label: "Your answer releases", Value: "the task itself: no other task waits on it"})
+			releases := "the task itself: no other task waits on it"
+			if behind > 0 {
+				releases = "the task itself, and " + plural(behind, "task", "tasks") + " once it is done"
+			}
+			p.Facts = append(p.Facts, homeFact{Label: "Your answer releases", Value: releases})
 		}
 	case needs.Proposed:
 		if f, ok := fact("text"); ok {
@@ -944,8 +1154,13 @@ func homeKindParts(p *homePane, it needs.Item, every []needs.Fact) {
 	}
 }
 
-// homeFinal is what the pane says of a decision no route takes back.
-const homeFinal = "The console cannot take this back: no route undoes it. A decision asks once more before it acts; an answer you typed is sent as it is."
+// What the pane says of a decision no route takes back: homeFinal where an
+// answer may be typed, which the decision then goes with unasked, and
+// homeFinalAsks for every other.
+const (
+	homeFinal     = "This has no undo, so with nothing typed it asks once more."
+	homeFinalAsks = "This has no undo, so it asks once more."
+)
 
 // homeDecisions is the decisions the pane offers for it, from the model's
 // own table (needs.DecisionsFor, on the item) and the routes this console
@@ -967,11 +1182,7 @@ func homeDecisions(it needs.Item, next string, every []needs.Fact) (out []homeDe
 	for _, d := range it.Decisions {
 		post := needPost(it, d.Name)
 		hd := homeDecision{Name: d.Name, Post: post}
-		affirm := true
-		switch d.Name {
-		case needs.Deny, needs.Discard, needs.Decline, needs.Dismiss:
-			affirm = false
-		}
+		affirm := homeAffirms(d.Name)
 		hd.Key, hd.Primary, hd.Danger = "a", affirm, !affirm
 		if !affirm {
 			hd.Key = "x"
@@ -990,16 +1201,20 @@ func homeDecisions(it needs.Item, next string, every []needs.Fact) (out []homeDe
 		hd.Fields = fields()
 		switch it.Kind + " " + d.Name {
 		case needs.Gates + " " + needs.Clear:
-			hd.Label, hd.Icon = "Answer and clear", "check"
+			// The words of the same button on a row and on the task's own page
+			// (gate-handle-btn).
+			hd.Label, hd.Icon = "Mark as handled", "check"
 			hd.Fields = fields(needField{"mark", it.Mark})
 			label, hint := "A note for whoever waits (optional)", "What was done"
+			var picks []string
+			hd.EmptyConfirm, hd.ConfirmLabel = "The agent gets no note, and the console cannot take this back.", "Yes, handled"
 			if it.Question != nil {
-				label, hint = "Your answer: the agent reads it", "Your answer"
+				picks = gatePicks(it.Question.Value)
+				hd.Label, label, hint = "Send answer", "Your answer: the agent reads it", "Your answer"
+				hd.EmptyConfirm, hd.ConfirmLabel = "Send no answer? The agent reads an empty note, and the console cannot take this back.", "Send it empty"
 			}
-			hd.Answer = &needAnswer{Name: "note", Mark: it.Mark, Max: gateAnswerMax, Label: label, Placeholder: hint}
-			hd.EmptyConfirm = "Clear it with no answer? Whoever waits reads an empty note, and the console cannot take a clearing back."
-			hd.ConfirmLabel = "Clear with no answer"
-			hd.Title = "The gate is cleared with your answer as its note, and what waits on it goes ahead once nothing else blocks it"
+			hd.Answer = &needAnswer{Name: "note", Mark: it.Mark, Max: gateAnswerMax, Label: label, Placeholder: hint, Picks: picks}
+			hd.Title = "Press a to write, then Enter to send. The gate is cleared with your words as its note, and what waits on it goes ahead once nothing else blocks it"
 		case needs.Held + " " + needs.Release:
 			hd.Label, hd.Icon = "Release", "check"
 			hd.Confirm, hd.ConfirmLabel = "Release this write? It lands as it is shown above, and the console cannot take that back.", "Release it"
@@ -1010,13 +1225,13 @@ func homeDecisions(it needs.Item, next string, every []needs.Fact) (out []homeDe
 				hd.Label, hd.Icon, hd.Proof = "Read it whole, then release", "arrow-right", "the pane shows only part of it"
 			}
 		case needs.Held + " " + needs.Discard:
-			hd.Label, hd.Icon = "Discard", "x"
+			hd.Label, hd.Icon, hd.Destroys = "Discard", "x", true
 			hd.Confirm, hd.ConfirmLabel = "Discard this write? Nothing lands, and its text is gone for good.", "Discard it"
 		case needs.Locks + " " + needs.Approve:
 			hd.Label, hd.Icon = "Approve", "check"
 			hd.Confirm, hd.ConfirmLabel = "Approve this declaration? It becomes an active lock, which agents may then hold.", "Approve it"
 		case needs.Locks + " " + needs.Discard:
-			hd.Label, hd.Icon = "Discard", "x"
+			hd.Label, hd.Icon, hd.Destroys = "Discard", "x", true
 			hd.Confirm, hd.ConfirmLabel = "Discard this declaration? The repository may be declared again.", "Discard it"
 		case needs.Proposed + " " + needs.Approve:
 			hd.Label, hd.Icon = "Approve", "check"
@@ -1050,7 +1265,10 @@ func homeDecisions(it needs.Item, next string, every []needs.Fact) (out []homeDe
 	// lays its buttons out.
 	slices.SortStableFunc(out, func(a, b homeDecision) int { return cmp.Compare(btoi(a.Primary), btoi(b.Primary)) })
 	if len(out) > 0 {
-		final = homeFinal
+		final = homeFinalAsks
+		if slices.ContainsFunc(out, func(d homeDecision) bool { return d.Answer != nil }) {
+			final = homeFinal
+		}
 	}
 	return out, final
 }
@@ -1085,9 +1303,8 @@ func homeProofWords(d needs.Decision) string {
 	return what
 }
 
-// homePage is GET /console/: the queue, and the briefing beside it; the
-// briefing alone for an in-place swap (?reader=1), which Esc and the browser's
-// Back ask for. A bare address opens no row.
+// homePage is GET /console/: Home, the deck with the day around it. A JSON
+// caller is answered the queue, as this address always answered it.
 //
 // The address was the Overview's, whose window (?w=) judged the vitals: a
 // bookmark that names one goes to the page that has them now.
@@ -1097,23 +1314,38 @@ func (s *Service) homePage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	since := s.sinceShown(r.Context()) // before anything the page shows is read
-	if r.URL.Query().Get("reader") == "1" {
-		s.renderReader(w, r, "inbox", "home-brief", s.homeBriefing(r, s.homeQueue(r, ""), since))
+	if wantsJSON(r) {
+		s.render(w, r, "inbox", pageData{Data: s.homePageData(r, "", since)})
 		return
 	}
-	s.render(w, r, "inbox", pageData{Title: "Home", Active: homeScreenID, Data: s.homePageData(r, "", since), Since: since})
+	r = s.navAhead(r)
+	day, data := s.homeTodayData(r, since)
+	data.Today = &day
+	if data.Count > 0 {
+		data.CountTip = homeCountTip
+	}
+	data.PathOnly = homeOnlyThePath(data)
+	if !data.PathOnly && data.Empty == nil {
+		day.Quiet, data.Frame.Health = homeSaidOnce(day.Quiet, data.Frame.Health)
+	}
+	s.render(w, r, "inbox", pageData{Title: "Home", Active: homeScreenID, Data: data, Since: since})
 }
 
-// homeAlias is GET /console/inbox, the items' address with no item: Home. A
-// page is sent to Home's own address with its query (a notice, an error); a
-// JSON caller, which may follow no redirect, is answered here.
-func (s *Service) homeAlias(w http.ResponseWriter, r *http.Request) {
-	if wantsJSON(r) {
-		s.homePage(w, r)
+// homeQueuePage is GET /console/inbox: the queue, every item in its lane, and
+// the briefing beside it; the briefing alone for an in-place swap
+// (?reader=1), which Esc and the browser's Back ask for. The bare address
+// opens no row.
+func (s *Service) homeQueuePage(w http.ResponseWriter, r *http.Request) {
+	since := s.sinceShown(r.Context()) // before anything the page shows is read
+	if r.URL.Query().Get("reader") == "1" {
+		b := s.homeBriefing(r, s.homeQueue(r, ""), since)
+		b.Home = homeItemsPath
+		s.renderReader(w, r, "inbox", "home-brief", b)
 		return
 	}
-	to := url.URL{Path: homePath, RawQuery: r.URL.RawQuery}
-	http.Redirect(w, r, to.String(), http.StatusFound)
+	r = s.navAhead(r)
+	s.render(w, r, "inbox", pageData{Title: "Everything that waits on you · Home", Active: homeScreenID,
+		Data: s.homePageData(r, "", since), Since: since})
 }
 
 // homeItemPage is GET /console/inbox/{id}: the queue with one item open; the
@@ -1156,6 +1388,10 @@ func (s *Service) homeItemPage(w http.ResponseWriter, r *http.Request) {
 // item they name (needPost): posted anywhere else they are ignored. An item
 // this request may not read, or that no longer waits, is left to the
 // handler, which says what became of it.
+//
+// A decision posted from the deck (homeDeckField) lands on the deck: after a
+// notice with the same items set aside, and with what waited behind the item
+// said after the handler's words; after an error with the item itself on top.
 func (s *Service) fromHome(h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id := r.PostFormValue(homeItemField)
@@ -1163,15 +1399,20 @@ func (s *Service) fromHome(h http.HandlerFunc) http.HandlerFunc {
 			h(w, r)
 			return
 		}
+		out := &homeWriter{ResponseWriter: w, item: id, next: r.PostFormValue(homeNextField)}
+		if later, deck := r.PostForm[homeDeckField]; deck {
+			out.deck, out.later = true, strings.Join(later, ",")
+		}
 		q := s.homeQueue(r, id)
 		if q.open {
-			mine := false
+			mine, affirms := false, false
 			for _, d := range q.one.Decisions {
 				// A route's address may carry a query (a plan's project); the
 				// path is what names the decision.
 				post, _, _ := strings.Cut(needPost(q.one, d.Name), "?")
 				if post != "" && post == r.URL.EscapedPath() {
 					mine = true
+					affirms = affirms || homeAffirms(d.Name)
 				}
 			}
 			if !mine {
@@ -1180,8 +1421,11 @@ func (s *Service) fromHome(h http.HandlerFunc) http.HandlerFunc {
 			}
 			// An item with no hash (its seal failed) can match nothing.
 			if got := r.PostFormValue(homeHashField); got != q.one.Hash || got == "" {
-				dest := homeItemHref(id) + "?error=" + url.QueryEscape(
-					"Nothing was decided: this changed after the page showed it. Read it as it stands now, then decide.")
+				const changed = "Nothing was decided: this changed after the page showed it. Read it as it stands now, then decide."
+				dest := homeItemHref(id) + "?error=" + url.QueryEscape(changed)
+				if out.deck {
+					dest = homeDeckLanding(homePath+"?error="+url.QueryEscape(changed), id, out.later, 0)
+				}
 				if wantsJSON(r) {
 					writeJSON(w, http.StatusConflict, map[string]string{"error": "the item changed since it was read", "item": id, "hash": q.one.Hash})
 					return
@@ -1189,24 +1433,47 @@ func (s *Service) fromHome(h http.HandlerFunc) http.HandlerFunc {
 				http.Redirect(w, r, dest, http.StatusSeeOther)
 				return
 			}
+			if out.deck && affirms {
+				out.freed = s.homeFreed(r, q.one)
+			}
 		}
-		h(&homeWriter{ResponseWriter: w, item: id, next: r.PostFormValue(homeNextField)}, r)
+		h(out, r)
 	}
+}
+
+// homeAffirms reports a decision that lets the thing go ahead, as against
+// one that refuses it.
+func homeAffirms(decision string) bool {
+	switch decision {
+	case needs.Deny, needs.Discard, needs.Decline, needs.Dismiss:
+		return false
+	}
+	return true
 }
 
 // homeWriter answers the redirect of a decision posted from Home as Home's
 // own: the handler's notice lands on the next item, its error on the item
-// itself. Every other answer passes through.
+// itself; from the deck, on the deck (homeDeckLanding). Every other answer
+// passes through.
 type homeWriter struct {
 	http.ResponseWriter
 	item, next string
+	// deck says the decision was posted from the deck, later the items it
+	// had set aside, and freed the tasks that waited behind the item.
+	deck  bool
+	later string
+	freed int
 }
 
 func (h *homeWriter) WriteHeader(code int) {
 	switch code {
 	case http.StatusMovedPermanently, http.StatusFound, http.StatusSeeOther:
 		if loc := h.Header().Get("Location"); loc != "" {
-			h.Header().Set("Location", homeLanding(loc, h.item, h.next))
+			dest := homeLanding(loc, h.item, h.next)
+			if h.deck {
+				dest = homeDeckLanding(loc, h.item, h.later, h.freed)
+			}
+			h.Header().Set("Location", dest)
 		}
 	}
 	h.ResponseWriter.WriteHeader(code)
@@ -1215,10 +1482,10 @@ func (h *homeWriter) WriteHeader(code int) {
 // Unwrap lets http.ResponseController reach the underlying writer.
 func (h *homeWriter) Unwrap() http.ResponseWriter { return h.ResponseWriter }
 
-// homeLanding is where a decision posted from Home lands, given where its
-// handler would have sent the owner: Home at the next item with the
-// handler's notice, or at the item itself with its error. A next that is
-// not an item's id is the queue.
+// homeLanding is where a decision posted from the queue lands, given where
+// its handler would have sent the owner: the queue at the next item with the
+// handler's notice, or at the item itself with its error. With no next it is
+// Home.
 func homeLanding(loc, item, next string) string {
 	q := url.Values{}
 	if u, err := url.Parse(loc); err == nil {
@@ -1376,11 +1643,11 @@ func homeDecidedNamed(d *homeDecided, tasks map[string]core.Task, names map[stri
 	case d.By == "console" || d.By == gateClearedByOwner:
 		d.By = "you"
 	case names[d.By].Name != "":
-		d.By = names[d.By].Name
+		d.By = agentHandle(names[d.By].Name)
 	case d.By == "":
 		d.By = "not recorded"
-	default:
-		d.By = shortID(d.By)
+	case homeLooksID(d.By):
+		d.By = "an agent" // a session this reader has no name for
 	}
 	return true
 }

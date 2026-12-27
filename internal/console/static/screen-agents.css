@@ -1,0 +1,62 @@
+/* The Agents place's two lists: Sessions (templates/sessions.html) and
+   Interactions (templates/interactions.html). Now, the Board and Mishaps
+   have files of their own. */
+@layer tokens, legacy, kit, screen;
+@layer screen {
+
+/* ---- Sessions ------------------------------------------------------------
+   The head is two lines: what the screen is and its search, then what
+   narrows the list. */
+@media (min-width: 900px) {
+  .ss-bar.is-two .search { order: 0; flex: 1 1 240px; max-width: 560px; }
+  .ss-bar.is-two .mv2-controls { justify-content: flex-start; width: 100%; }
+}
+
+/* Over the list: the view as one number and its states in a bar, and
+   beside it the capture calendar. */
+.ss-top { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin: 0 0 16px; }
+.ss-top > .mom-cal { margin: 0; }
+@media (min-width: 1180px) {
+  .ss-top { grid-template-columns: minmax(280px, 1fr) auto; align-items: stretch; }
+  .ss-top.is-bare { grid-template-columns: minmax(0, 1fr); }
+}
+.ss-view { display: flex; flex-direction: column; justify-content: center; gap: 10px; min-width: 0; padding: 14px 20px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
+.ss-view-n { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0; color: var(--muted); font-size: var(--text-sm); }
+.ss-view-n strong { color: var(--ink); font-family: var(--font-serif); font-size: var(--text-3xl); font-variant-numeric: tabular-nums; font-weight: 560; letter-spacing: var(--tracking-tight); line-height: 1; }
+.ss-mix { display: flex; gap: 2px; height: 8px; overflow: hidden; border-radius: var(--radius-pill); }
+.ss-mix i { flex: 1 0 3px; min-width: 3px; background: var(--ss-state, var(--surface-3)); }
+.ss-states { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; padding: 0; list-style: none; color: var(--muted); font-size: var(--text-xs); }
+.ss-states li { display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+.ss-states li::before { content: ""; align-self: center; width: 8px; height: 8px; border-radius: 2px; background: var(--ss-state, var(--surface-3)); }
+.ss-states b { color: var(--ink); font-variant-numeric: tabular-nums; font-weight: 600; }
+:is(.ss-mix, .ss-states) [data-state="live"] { --ss-state: var(--brand); }
+:is(.ss-mix, .ss-states) [data-state="idle"] { --ss-state: color-mix(in oklab, var(--brand) 38%, var(--surface-3)); }
+:is(.ss-mix, .ss-states) [data-state="completed"] { --ss-state: var(--ok); }
+:is(.ss-mix, .ss-states) [data-state="expired"] { --ss-state: color-mix(in oklab, var(--muted) 55%, var(--surface-3)); }
+.ss-view-sub { margin: 0; color: var(--faint); font-size: var(--text-xs); }
+.ss-view-sub .dy-open-chip { margin-left: 8px; }
+.ss-top.is-bare .ss-view { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 22px; padding: 10px 16px; }
+.ss-top.is-bare .ss-view-n strong { font-size: var(--text-xl); }
+.ss-top.is-bare .ss-mix { flex: 1 1 160px; max-width: 360px; }
+.sessions-stage { margin-top: 0; }
+
+/* ---- Interactions --------------------------------------------------------
+   The controls' two menus are the kit's (details.menu); their choices are
+   buttons, which act on the feed in place. */
+.ix-menu .menu-list { left: 0; right: auto; background: var(--surface-solid); max-height: min(60vh, 420px); overflow-y: auto; transform-origin: top left; }
+.ix-session-filter .menu-list { left: auto; right: 0; min-width: 240px; transform-origin: top right; }
+.ix-menu .menu-list button {
+  position: relative; display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 10px 7px 28px; border: 0; border-radius: var(--radius-sm);
+  background: none; color: var(--ink-2); font: inherit; font-size: var(--text-sm); text-align: left; white-space: nowrap; cursor: pointer;
+}
+.ix-menu .menu-list button:hover, .ix-menu .menu-list button:focus-visible { outline: none; background: var(--surface-2); color: var(--ink); }
+.ix-menu .menu-list button.on { color: var(--brand); font-weight: 600; }
+.ix-menu .menu-list button.on::before { content: ""; position: absolute; left: 11px; top: 50%; width: 6px; height: 6px; border-radius: 50%; background: var(--brand); transform: translateY(-50%); }
+.ix-menu .menu-list button:disabled { color: var(--faint); cursor: progress; }
+.ix-menu .menu-list button small { margin-left: auto; padding-left: 14px; color: var(--faint); font-size: var(--text-xs); font-variant-numeric: tabular-nums; font-weight: 400; }
+.ix-session-filter .menu-btn strong { max-width: 22ch; overflow: hidden; font-family: var(--font-mono); text-overflow: ellipsis; }
+.ix-controls .ix-history-feedback { margin: 0; font-size: var(--text-xs); }
+@media (max-width: 720px) {
+  .ix-session-filter .menu-list { left: 0; right: auto; }
+}
+}

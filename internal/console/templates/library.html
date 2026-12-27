@@ -2,21 +2,34 @@
 {{define "content"}}
 {{- with .Data.Item}}{{template "item-frame" .}}{{else}}
 {{- with .Data.View}}
-{{- /* The Library (library_list.go): memories and notes in one list, a type
-     switch at its head. templates/library_shared.html draws the controls and
-     the rows, here and in a project's Memories and Notes tabs. */}}
+{{- /* The Library (library_list.go): memories and notes in one list, with the
+     rail that narrows it on the left and, while nothing does, a few shelves
+     of things to open above it. What a row opens is read beside the list
+     (the reading panel, docked on this page: screen-library.css).
+     templates/library_shared.html draws every part, here and in a project's
+     Memories and Notes tabs. */}}
 <div class="lib-page" data-library="{{or .Type "all"}}">
+<div class="lib-front">
 <header class="mv2-bar">
   <h1>{{icon "folder-open"}}Library</h1>{{about "library"}}
-  <nav class="seg lib-types" aria-label="Type" data-seam-query>
-    {{- range .Types}}
-    <a href="{{.Href}}"{{if .On}} class="on" aria-current="true"{{end}}>{{.Label}}</a>
-    {{- end}}
-  </nav>
-  {{template "library-count" .}}
-  {{template "library-controls" .}}
+  {{- template "library-count" .}}
+  {{- template "library-search" .}}
+  <button type="button" class="mv2-filter-toggle" data-filters-toggle aria-expanded="false" aria-controls="mv2-controls">{{icon "sliders"}}<span>Filters</span></button>
+  <span class="mv2-spacer"></span>
+  {{- template "library-sort" .}}
 </header>
-{{if .Any}}{{template "library-list" .}}{{else}}{{template "empty" (emptyFor (or .Type "memories"))}}{{end}}
+{{if and .Rail (not .Rail.Bare) -}}
+<div class="lib-cols">
+  {{- template "library-rail" .}}
+  <div class="lib-mid">
+    {{- if .Any}}
+    {{- template "library-shelf" .}}
+    {{- template "library-list" .}}
+    {{- else}}{{template "empty" (emptyFor (or .Type "memories"))}}{{end}}
+  </div>
+</div>
+{{- else}}{{template "empty" (emptyFor (or .Type "memories"))}}{{end}}
+</div>
 </div><!-- .lib-page -->
 {{end}}
 {{- end}}

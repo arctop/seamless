@@ -115,16 +115,18 @@ func TestKitParts_EveryClassIsStyledInTheKitLayer(t *testing.T) {
 	require.False(t, styled(".tl-row"))
 }
 
-// Tasks is drawn from the kit's list row: the mark, the title over its line,
-// the plan's tag and the action are the kit's, and the private classes they
-// replaced are gone from the templates and from every stylesheet. A plan's
-// bar is the kit's progress, which carries no style attribute.
+// Tasks is drawn from the kit's list row: the mark, the title, its line and
+// the action are the kit's (the row's project and plan are plain words,
+// tk-where), and the private classes they replaced are gone from the
+// templates and from every stylesheet. A plan's steps are its track
+// (stepTrack), no bar sized by a style attribute; the kit keeps its progress
+// bar and holds its two shares to a hundred.
 func TestKitParts_TasksAndThePlanCardAreDrawnFromTheKit(t *testing.T) {
 	tasks, err := templateFS.ReadFile("templates/tasks.html")
 	require.NoError(t, err)
 	for _, part := range []string{`<div class="kit-row is-list row-link" id="tl-{{.ID}}"`, `<span class="kit-mark" aria-hidden="true"></span>`,
-		`<span class="kit-main">`, `<a class="kit-title" id="tl-a-{{.ID}}"`, `<span class="kit-sub"{{with .Tone}} data-tone="{{.}}"{{end}}`,
-		`<a class="kit-tag" href="{{$.PlanHref}}"`, `<span class="kit-end">`} {
+		`<span class="kit-main">`, `<a class="kit-title" id="tl-a-{{.ID}}"`, `<span class="kit-sub tk-line"{{with .Tone}} data-tone="{{.}}"{{end}}`,
+		`<a class="tk-plan" href="{{$.PlanHref}}"`, `<span class="kit-end">`} {
 		require.Contains(t, string(tasks), part)
 	}
 	entries, err := templateFS.ReadDir("templates")
@@ -137,10 +139,10 @@ func TestKitParts_TasksAndThePlanCardAreDrawnFromTheKit(t *testing.T) {
 	}
 	require.Empty(t, dead.FindAllString(regexp.MustCompile(`(?s)/\*.*?\*/`).ReplaceAllString(string(consoleCSS), ""), -1), "a rule for a class no template writes")
 
-	for _, name := range []string{"plan_shared.html", "plans.html"} {
+	for name, track := range map[string]string{"plan_shared.html": `{{stepTrack .Track}}`, "plans.html": `{{stepTrack .PageTrack}}`} {
 		src, err := templateFS.ReadFile("templates/" + name)
 		require.NoError(t, err)
-		require.Contains(t, string(src), `{{template "kit-progress" (kitProgress .DonePct .DoingPct "")}}`, name)
+		require.Contains(t, string(src), track, name)
 		require.NotContains(t, string(src), `style="width:{{.DonePct}}%"`, name)
 	}
 	require.Equal(t, kitProgressModel{Done: 100}, kitProgress(140, 30, ""), "the two shares are held to a hundred")

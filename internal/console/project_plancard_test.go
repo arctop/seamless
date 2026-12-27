@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -42,46 +43,43 @@ func pcCard(t *testing.T, page, slug string) string {
 	at := strings.Index(page, `id="plan-`+slug+`"`)
 	require.GreaterOrEqual(t, at, 0, "no card for plan %s", slug)
 	card := page[at:]
-	if end := strings.Index(card[1:], `<div class="plan-card`); end >= 0 {
-		card = card[:end+1]
+	for _, next := range []string{`<article class="plan-card`, `<div class="plan-card`} {
+		if end := strings.Index(card[1:], next); end >= 0 {
+			card = card[:end+1]
+		}
 	}
 	return card
 }
 
-// pcHead is a plan's head: its line (the fold's summary) and the row of its
-// own actions under it, which holds no div of its own.
+// pcHead is what a plan's card says of the plan itself: its head (title,
+// marks, figure), its quiet line (project, plan tag, when it moved) and the
+// row of its own actions, which stands inside its fold and holds no div of
+// its own.
 func pcHead(t *testing.T, card string) string {
 	t.Helper()
-	at := strings.Index(card, `<summary class="plan-line-sum">`)
+	at := strings.Index(card, `<header class="wk-plan-hd">`)
 	require.GreaterOrEqual(t, at, 0)
 	head := card[at:]
-	acts := strings.Index(head, `<div class="plan-line-acts">`)
-	require.GreaterOrEqual(t, acts, 0)
-	return head[:acts+strings.Index(head[acts:], "</div>")]
+	end := strings.Index(head, `</p>`)
+	require.GreaterOrEqual(t, end, 0, "the card's quiet line")
+	out := head[:end]
+	if acts := strings.Index(head, `<div class="plan-line-acts">`); acts >= 0 {
+		out += head[acts : acts+strings.Index(head[acts:], "</div>")]
+	}
+	return out
 }
 
-// pcSummary is the text of a card's head line, tags stripped.
+// pcSummary is what a card says of its steps in words: its track's name
+// ("2 of 7 steps closed: 1 in progress, 1 blocked"), or the head's own
+// words on a card with no step.
 func pcSummary(t *testing.T, card string) string {
 	t.Helper()
-	head := pcHead(t, card)
-	at := strings.Index(head, `data-plan-summary>`)
-	require.GreaterOrEqual(t, at, 0)
-	line := head[at+len(`data-plan-summary>`):]
-	line = line[:strings.Index(line, "</summary>")]
-	line = line[:strings.LastIndex(line, "</span>")]
-	var b strings.Builder
-	in := false
-	for _, r := range line {
-		switch {
-		case r == '<':
-			in = true
-		case r == '>':
-			in = false
-		case !in:
-			b.WriteRune(r)
-		}
+	if m := regexp.MustCompile(`<div class="trk" data-track [^>]* role="img" aria-label="([^"]*)">`).FindStringSubmatch(card); m != nil {
+		return m[1]
 	}
-	return strings.ReplaceAll(b.String(), "&middot;", "·")
+	m := regexp.MustCompile(`data-plan-summary>([^<]*)</span>`).FindStringSubmatch(card)
+	require.NotNil(t, m, "the card has neither a track nor a head figure")
+	return m[1]
 }
 
 // A step a gate holds is waiting, names who must act and what must happen,
@@ -100,14 +98,15 @@ func TestPcGatedStepWaitsAndIsNotClaimable(t *testing.T) {
 	free := pcStep(t, db, "pc-gated", "pc write the notes", nil)
 
 	page := getHTMLBody(t, mux, "/console/projects/demo?tab=tasks")
-	require.Contains(t, page, `id="plan-pc-gated" data-gates-open="2">`+"\n"+`<details class="plan-fold" id="fold-plan-pc-gated" open>`,
-		"the rollup's open gates: the gate and the step its own gate holds; a plan that waits on the owner starts open")
+	require.Contains(t, page, `id="plan-pc-gated" data-gates-open="2"`, "the rollup's open gates: the gate and the step its own gate holds")
 	card := pcCard(t, page, "pc-gated")
+	require.Contains(t, card, `<details class="plan-fold" id="fold-plan-pc-gated">`, "the card is shut: its one amber line says what waits on the owner")
+	require.Contains(t, card, ` data-no-panel data-plan-waits="1">`)
 	require.Contains(t, card, `<details class="step waiting" data-row data-href="/console/tasks/`+behind+`" id="`+behind+`">`, "a step a gate holds is waiting, not ready")
 	row := opRow(t, card, behind)
-	require.Contains(t, row, `<span class="edge" data-gate-who="owner" title="waits on owner: approve the window">`)
-	require.Contains(t, row, "waits on owner: approve the window</span>", "who and what")
-	require.Contains(t, row, `<span class="edge-t">waits on owner: approve the window</span></span>`,
+	require.Contains(t, row, `<span class="edge" data-gate-who="owner" title="waits on you: approve the window">`)
+	require.Contains(t, row, "waits on you: approve the window</span>", "who and what")
+	require.Contains(t, row, `<span class="edge-t">waits on you: approve the window</span></span>`,
 		"the words sit in their own span: a flex chip's own text never shows an ellipsis")
 	require.Contains(t, row, `data-word="waiting"`)
 
@@ -118,15 +117,17 @@ func TestPcGatedStepWaitsAndIsNotClaimable(t *testing.T) {
 	require.Contains(t, card, `<details class="step waiting gate" data-row data-href="/console/tasks/`+gate+`" id="`+gate+`">`, "the gate is a gate row")
 	gateRow := opRow(t, card, gate)
 	label := strings.Index(gateRow, `<span class="gate-kind" data-gate`)
-	waits := strings.Index(gateRow, "waits on owner: approve the window</span>")
+	waits := strings.Index(gateRow, "waits on you: approve the window</span>")
 	holds := strings.Index(gateRow, "holds 1 step</span>")
 	require.True(t, label >= 0 && waits > label && holds > waits,
-		"the row reads Gate, then waits on owner: approve the window, then holds 1 step:\n%s", gateRow)
+		"the row reads Gate, then waits on you: approve the window, then holds 1 step:\n%s", gateRow)
 	require.Contains(t, gateRow, `title="holds pc run the migration"`)
 	require.Empty(t, opStrip(t, card, gate), "nobody claims a gate")
 
 	require.Contains(t, card, `<details class="step open ready" data-row data-href="/console/tasks/`+free+`" id="`+free+`">`, "the free step is the plan's one claimable step")
-	require.Contains(t, pcHead(t, card), `<b data-count="ready">1 ready</b>`)
+	require.Equal(t, "0 of 4 steps closed: 2 waiting on you, 1 ready, 1 waiting on others", pcSummary(t, card))
+	require.Contains(t, card, `<li class="wk-now-row" id="now-`+free+`" data-row tabindex="-1" data-work-row data-now="next">`, "and the card offers it")
+	require.Equal(t, 1, strings.Count(card, `data-now="next"`))
 }
 
 // A plan gate holds every unfinished task that depends on it, wherever it
@@ -177,14 +178,15 @@ func TestPcHeadCountsBlockedAndWaiting(t *testing.T) {
 	pcStep(t, db, "pc-head", "pc six", func(k *core.Task) { k.Gate = core.TaskGate{Who: "hardware", What: "boards arrive"} })
 
 	card := pcCard(t, getHTMLBody(t, mux, "/console/projects/demo?tab=tasks"), "pc-head")
-	summary := pcSummary(t, card)
-	require.True(t, strings.HasPrefix(summary,
-		"2/7 done · 1 in progress · 1 blocked · 1 waiting on hardware · 2 waiting on owner · moved "), summary)
+	require.Equal(t, "2 of 7 steps closed: 1 in progress, 2 waiting on you, 1 waiting on others, 1 blocked", pcSummary(t, card),
+		"the track's name counts every step by its state, in the task words")
 	head := pcHead(t, card)
-	require.Contains(t, head, `<span data-count="blocked">1 blocked</span>`)
-	require.Contains(t, head, `<span data-count="waiting">2 waiting on owner</span>`)
+	require.Contains(t, head, `data-plan-summary><span class="wk-plan-week" data-plan-week title="Steps closed in the last 7 days">+2 this week</span><b>2</b> of 7<span class="sr-only"> steps closed</span></span>`)
+	require.Contains(t, card, ` data-cells="ddlwpwb" `, "a cell a step: the closed ones, then Now by what is in hand first, then what follows")
 	require.NotContains(t, head, "in flight", "the status count is gone: the words say what is true")
-	require.NotContains(t, head, `data-count="ready"`, "nothing is claimable, so the head offers no ready count")
+	require.NotContains(t, card, `data-now="next"`, "nothing is claimable, so the card offers no step to start")
+	require.Contains(t, card, `data-now="hand"><span class="wk-dot" data-trk="l"></span><a class="wk-now-t" href="/console/tasks/`+held+`">pc three</a><span class="wk-now-sub"><a href="/console/sessions/`+sess+`" title="cc/pc-worker">cc/pc-worker</a>`,
+		"who works on what")
 }
 
 // planCounts words every unfinished row once, held first and people last,
@@ -210,7 +212,7 @@ func TestPcPlanCountsOrder(t *testing.T) {
 		{Key: wordReady, Text: "1 ready"},
 		{Key: wordBlocked, Text: "1 blocked"},
 		{Key: wordWaiting, Text: "1 waiting on hardware"},
-		{Key: wordWaiting, Text: "2 waiting on owner"},
+		{Key: wordWaiting, Text: "2 waiting on you"},
 	}, got)
 	require.Empty(t, planCounts(nil))
 }
@@ -293,11 +295,13 @@ func TestPcStalledPlanIsMarked(t *testing.T) {
 	require.Contains(t, card, `id="plan-pc-stalled" data-stalled="10"`)
 	head := pcHead(t, card)
 	require.Contains(t, head, `<span class="kit-chip is-plain is-fill" data-stalled title="Open steps, none in progress, and nothing moved for 10 days">stalled 10d</span>`)
-	require.Contains(t, card, `<p class="plan-answer" data-plan-answer><b>1 step can start now.</b></p>`, "ready work, and nobody on it")
+	require.Contains(t, card, `<li class="wk-now-note" data-now="stalled">1 step can start, and no agent has claimed one.</li>`, "ready work, and nobody on it")
+	require.Equal(t, 1, strings.Count(card, `data-now="next"`), "the step that can start is offered")
 
 	stuckCard := pcCard(t, page, "pc-stuck")
 	require.Contains(t, pcHead(t, stuckCard), "stalled 10d")
-	require.Contains(t, stuckCard, `<p class="plan-answer" data-plan-answer><b>Nothing can start.</b> 1 step waits on you.</p>`, "nothing in it is claimable")
+	require.Contains(t, stuckCard, `<li class="wk-now-note" data-now="stalled">It waits on you.</li>`, "nothing in it is claimable")
+	require.NotContains(t, stuckCard, `data-now="next"`)
 
 	require.NotContains(t, pcHead(t, pcCard(t, page, "pc-moving")), "stalled")
 }
@@ -315,15 +319,16 @@ func TestPcHeadTitleSlugStatusNarrative(t *testing.T) {
 
 	page := getHTMLBody(t, mux, "/console/projects/demo?tab=tasks")
 	head := pcHead(t, pcCard(t, page, "pc-webhooks"))
-	require.Contains(t, head, `<h3 class="kit-title"><a href="/console/plans/pc-webhooks?project=demo">Replay-safe webhook ingest</a></h3>`, "titled by its note")
-	require.Contains(t, head, `plan:pc-webhooks<button type="button" class="copy-btn" data-copy="plan:pc-webhooks"`, "the slug chip copies")
-	require.Contains(t, head, `<span class="kit-chip is-ok is-fill" data-plan-status="approved">approved</span>`)
+	require.Contains(t, head, `<h3 class="kit-title"><a href="/console/plans/pc-webhooks?project=demo" data-no-panel>Replay-safe webhook ingest</a></h3>`, "titled by its note")
+	require.Contains(t, head, `<button type="button" class="copy-btn id-chip" data-copy="plan:pc-webhooks" title="Copies the plan's tag, the form an agent takes"><span class="mono">plan:pc-webhooks</span></button>`, "the slug chip copies")
+	require.NotContains(t, head, "data-plan-status", "a card marks what waits: an approved plan in motion wears no status chip (its page says it)")
+	require.Contains(t, getHTMLBody(t, mux, "/console/plans/pc-webhooks?project=demo"), `<span class="kit-chip is-ok is-fill" data-plan-status="approved">approved</span>`)
 	require.Contains(t, head, `<a class="kit-link" href="/console/notes/`+noteID+`" data-plan-narrative`)
 	require.Contains(t, head, `action="/console/favorites/plan/pc-webhooks?project=demo"`)
 	require.NotContains(t, head, "plan-approve", "an approved plan has nothing to approve")
 
 	bare := pcHead(t, pcCard(t, page, "pc-bare"))
-	require.Contains(t, bare, `<h3 class="kit-title"><a class="mono" href="/console/plans/pc-bare?project=demo">pc-bare</a></h3>`, "no note: the slug is the title")
+	require.Contains(t, bare, `<h3 class="kit-title"><a href="/console/plans/pc-bare?project=demo" data-no-panel>pc-bare</a></h3>`, "no note: the slug is the title")
 	require.Contains(t, bare, `data-copy="plan:pc-bare"`)
 	for _, absent := range []string{"data-plan-status", "data-plan-narrative", "star-form", "plan-approve"} {
 		require.NotContains(t, bare, absent, "no note, so no %s", absent)
@@ -356,8 +361,9 @@ func TestPcNoteOnlyPlansAreCards(t *testing.T) {
 	require.NotContains(t, panel, "No active plans")
 
 	card := pcCard(t, panel, "pc-await")
-	require.Contains(t, panel, `<div class="plan-card plan-noteonly plan-line" data-row tabindex="-1" id="plan-pc-await">`+"\n"+`<details class="plan-fold" id="fold-plan-pc-await" open>`,
-		"a capture that awaits the owner's approval starts open")
+	require.Contains(t, panel, `<article class="plan-card wk-plan plan-noteonly" data-row tabindex="-1" id="plan-pc-await">`,
+		"a capture with no step is a card with nothing to fold")
+	require.NotContains(t, card, `<details class="plan-fold"`)
 	head := pcHead(t, card)
 	require.Contains(t, head, ">Rate limits for the public API</a>")
 	require.Contains(t, head, `data-plan-status="presented">awaiting approval</span>`)
@@ -514,9 +520,8 @@ func TestPcLockedProjectIsAbsent(t *testing.T) {
 	require.NotContains(t, opRow(t, card, held), "data-gate-who")
 	require.Contains(t, opRow(t, card, held), `data-locked-blocker="`+lockedSlug+`"`)
 	require.Contains(t, opRow(t, card, gate), "holds 1 step</span>", "the locked dependent is not counted")
-	summary := pcSummary(t, card)
-	require.True(t, strings.HasPrefix(summary, "0/3 done · 1 blocked · 2 waiting on owner · moved "),
-		"the step behind the locked gate counts as blocked, the open gate and its step as waiting: %s", summary)
+	require.Equal(t, "0 of 3 steps closed: 2 waiting on you, 1 blocked", pcSummary(t, card),
+		"the step behind the locked gate counts as blocked, the open gate and its step as waiting")
 
 	bearer := httptest.NewRequest(http.MethodGet, "/console/plans/pc-locked-steps?format=json", nil)
 	bearer.Header.Set("Authorization", "Bearer "+testKey)

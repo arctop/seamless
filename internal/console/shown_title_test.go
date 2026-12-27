@@ -23,7 +23,25 @@ func TestShownTitle_SpacedDoubleHyphenIsAColon(t *testing.T) {
 	for _, kept := range []string{"pass --force-with-lease", "a--b", "", "plain title"} {
 		require.Equal(t, kept, shownTitle(kept))
 	}
-	require.Equal(t, "Plan: one &amp; two", string(planTitleHTML("Plan -- one & two")))
+	require.Equal(t, "One &amp; two", string(planTitleHTML("one-two", "Plan -- one & two")))
+}
+
+// A plan's title starts at what the plan is for: the word plan and the slug
+// before it are said by the place and by the tag beside it.
+func TestPlanTitle_StartsAtWhatThePlanIsFor(t *testing.T) {
+	for _, tc := range []struct{ slug, stored, shown string }{
+		{"storage-move", "PLAN: storage-move -- move the volumes", "Move the volumes"},
+		{"storage-move", "storage-move: move the volumes", "Move the volumes"},
+		{"storage-move", "Plan: Move the volumes", "Move the volumes"},
+		{"storage-move", "PLAN: storage-move", "storage-move"},
+		{"storage-move", "storage-move", "storage-move"},
+		{"storage-move", "PLAN:", "PLAN:"},
+		{"storage-move", "Planning the move: volumes", "Planning the move: volumes"},
+		{"storage-move", "Design: the volumes", "Design: the volumes"},
+		{"", "PLAN: the volumes", "The volumes"},
+	} {
+		require.Equal(t, tc.shown, planTitleText(tc.slug, tc.stored), tc.stored)
+	}
 }
 
 // shownDash is a spaced double hyphen left on a page, once the places that
@@ -101,7 +119,7 @@ func TestShownTitle_EveryScreenShowsTitlesWithoutDoubleHyphens(t *testing.T) {
 
 	for p, want := range map[string]string{
 		"/console/now":                             "Write the migration: step one",
-		"/console/plans":                           "Storage: the move",
+		"/console/plans":                           ">The move</a>",
 		"/console/notes/" + note.ID:                "Storage: the move",
 		"/console/trials/" + trial:                 "Cold boot: second try",
 		"/console/tasks/" + ready + "?peek=1":      "Run the dry run: staging",

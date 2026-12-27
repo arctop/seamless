@@ -29,6 +29,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -75,31 +76,50 @@ const (
 	planStateShipped    = "shipped"
 )
 
-// planGroupDefs are the board's open groups in reading order. A plan is one
-// line that opens in place (plan_shared.html's plan-line). The Needs you
-// lines start open, with their steps in the page; every other line loads
-// its steps when it is opened (planTimelineVM.Lazy).
+// planGroupDefs are the board's open groups in reading order: what waits on
+// the owner, then the plans most alive first. A plan is one card
+// (plan_shared.html's plan-line): its track, and what can be done with it
+// now. Its other steps load when the card is opened (planTimelineVM.Lazy).
+// A group draws its first planCardsShown plans as cards, the ones that moved
+// last, and the rest as an index of lines (plan-index-row): every plan is on
+// the page, and the page weighs what its first screens need. A group chosen
+// by its pill (?state=) draws every plan of it as a card.
 var planGroupDefs = []planGroupVM{
-	{Key: planStateNeeds, ID: "pg-needs", Label: "Needs you", Open: true,
-		Hint: "A captured plan or a step you can approve, a gate that waits on you, or a step in progress that nobody has claimed."},
-	{Key: planStateInProgress, ID: "pg-inprogress", Label: "In progress",
+	{Key: planStateNeeds, ID: "pg-needs", Pill: "needs", Label: "Needs you", Word: "plans need you", One: "plan needs you",
+		Hint: "A plan or a step you can approve, a gate that waits on you, or a step in progress that nobody has claimed."},
+	{Key: planStateInProgress, ID: "pg-inprogress", Pill: "inprogress", Label: "In progress", Word: "in progress", One: "in progress",
 		Hint: "An agent has claimed a step."},
-	{Key: planStateStalled, ID: "pg-stalled", Label: "Stalled",
+	{Key: planStateReady, ID: "pg-ready", Pill: "ready", Label: "Ready", Word: "ready", One: "ready",
+		Hint: "Nobody is on it now, and something moved in the last 7 days."},
+	{Key: planStateStalled, ID: "pg-stalled", Pill: "stalled", Label: "Stalled", Word: "stalled", One: "stalled",
 		Hint: "Open steps, none in progress, and nothing moved for 7 days."},
-	{Key: planStateReady, ID: "pg-ready", Label: "Ready",
-		Hint: "Open steps that moved in the last 7 days, those that wait on somebody else or an event included, or a plan with no steps yet."},
 }
 
 // planGroupVM is one group of the board: its state, anchor, words and cards.
-// An Open group's lines start open, their steps rendered with the page.
+// Pill is the group's key as its pill names it (console.css's STATUS ROLES),
+// Word and One what its count says ("3 need you", "1 needs you"). Cards is
+// the plans it draws as cards and More the ones it draws as lines after
+// them; AllHref is the board narrowed to the group, where every one is a
+// card.
 type planGroupVM struct {
-	Key   string
-	ID    string
-	Label string
-	Hint  string
-	Open  bool
-	Cards []planTimelineVM
+	Key     string
+	ID      string
+	Pill    string
+	Label   string
+	Word    string
+	One     string
+	Hint    string
+	Cards   []planTimelineVM
+	More    []planTimelineVM
+	AllHref string
 }
+
+// Total is every plan of the group.
+func (g planGroupVM) Total() int { return len(g.Cards) + len(g.More) }
+
+// planCardsShown is how many plans a group draws as cards while the board
+// shows every group: two rows of three, or three of two.
+const planCardsShown = 6
 
 // planRow is the JSON projection of one plan (capture or composed), the
 // model `seam plan list` reads (cmd/seam/plan.go cliPlanRow).
@@ -191,10 +211,15 @@ type plansData struct {
 	// and the chooser render in the same screen instead (Item, Chooser).
 	Groups  []planGroupVM    `json:"-"`
 	Shipped []planTimelineVM `json:"-"`
-	View    *planView        `json:"-"`
-	Return  string           `json:"-"`
-	Item    *planItemPage    `json:"-"`
-	Chooser *planChooserVM   `json:"-"`
+	// ShippedShown is the shipped lines the page draws: every one of the
+	// window on the Shipped lens, the newest planShippedShown under the open
+	// plans, where ShippedMore counts the rest and the lens lists them.
+	ShippedShown []planTimelineVM `json:"-"`
+	ShippedMore  int              `json:"-"`
+	View         *planView        `json:"-"`
+	Return       string           `json:"-"`
+	Item         *planItemPage    `json:"-"`
+	Chooser      *planChooserVM   `json:"-"`
 
 	// Since is the request's "since you caught up" view (since.go), which
 	// the board's cards go through for their change line; Moved how many of
@@ -202,12 +227,32 @@ type plansData struct {
 	Since *sinceView `json:"-"`
 	Moved int        `json:"-"`
 
-	// Work is the Work board's frame (plans_work.go): the lenses and what
-	// waits on the owner in the scope; Lens the lens this page draws
-	// (workLensPlans or workLensShipped). HTML only.
-	Work *workFrame `json:"-"`
-	Lens string     `json:"-"`
+	// Lens is the lens this page draws: workLensPlans, the plans still open,
+	// or workLensShipped. Sum is where the open plans stand, all of them
+	// together (planSum), and Lately the plans that shipped in the last
+	// planLatelyDays, newest first: the board's head. HTML only.
+	Lens   string           `json:"-"`
+	Sum    planSum          `json:"-"`
+	Lately []planTimelineVM `json:"-"`
 }
+
+// planSum is the open plans of a board counted together: every step by its
+// state (the figures under the head's bar), and the steps closed in the last
+// seven days.
+type planSum struct {
+	Plans int
+	Mix   workMix
+	Week  int
+}
+
+// planLatelyDays is how far back the head's "shipped lately" reaches, and
+// planLatelyShown how many plans it names. planShippedShown is how many
+// shipped lines stand under the open plans: the Shipped lens lists them all.
+const (
+	planLatelyDays   = 7
+	planLatelyShown  = 3
+	planShippedShown = 6
+)
 
 // planFilterJSON is the board's state as its URL names it.
 type planFilterJSON struct {
@@ -267,10 +312,10 @@ func planAnchor(project, slug string) string {
 	return "plan-" + planProjectParam(project) + ":" + slug
 }
 
-// planTitleHTML is a plan title for display (shownTitle), escaped. The stored
-// title is untouched.
-func planTitleHTML(title string) template.HTML {
-	return template.HTML(template.HTMLEscapeString(shownTitle(title)))
+// planTitleHTML is a plan's title for display (planTitleText), escaped. The
+// stored title is untouched.
+func planTitleHTML(slug, title string) template.HTML {
+	return template.HTML(template.HTMLEscapeString(planTitleText(slug, title)))
 }
 
 // planSourceText names where a plan came from, in the owner's words.
@@ -346,13 +391,8 @@ type planDetailData struct {
 	// Needs you. HTML only (the JSON's graph and tasks say them).
 	Waits []planWait `json:"-"`
 	// Since is what the plan did since the owner last pressed Caught up
-	// (since.go): nil when it did not move, or no fresh stamp is set. SinceAt
-	// is that stamp, zero before the first press, and SinceFresh whether the
-	// console still counts from it (sinceMaxAge), for the head's line on a
-	// plan with no change to say; HTML only.
-	Since      *planSince `json:"since,omitempty"`
-	SinceAt    time.Time  `json:"-"`
-	SinceFresh bool       `json:"-"`
+	// (since.go): nil when it did not move, or no fresh stamp is set.
+	Since *planSince `json:"since,omitempty"`
 }
 
 // Hand is the plan's steps a live claim is on, for its page's head.
@@ -391,13 +431,14 @@ type planChooserVM struct {
 
 // planChoiceVM is one project's plan of the slug.
 type planChoiceVM struct {
+	Slug    string `json:"-"`
 	Project string `json:"project"`
 	Title   string `json:"title"`
 	Href    string `json:"href"`
 }
 
 // TitleHTML is the choice's title for display (planTitleHTML).
-func (c planChoiceVM) TitleHTML() template.HTML { return planTitleHTML(c.Title) }
+func (c planChoiceVM) TitleHTML() template.HTML { return planTitleHTML(c.Slug, c.Title) }
 
 // planQuery is the board's state from its URL: the project filter (?project=,
 // validate.GlobalProject for the global scope), the text filter (?q=), and
@@ -407,9 +448,15 @@ type planQuery struct {
 	Q       string
 	Window  store.RetrievalWindow
 	// Lens is workLensShipped for the board's Shipped lens (?lens=shipped),
-	// "" for its Plans lens.
+	// "" for its open plans.
 	Lens string
+	// State narrows the board to one group (?state=, a plan state but
+	// shipped, which is the Shipped lens), "" for all of them.
+	State string
 }
+
+// planStateKeys are the states ?state= takes: the board's groups.
+var planStateKeys = []string{planStateNeeds, planStateInProgress, planStateReady, planStateStalled}
 
 // parsePlanQuery reads the board's state from its URL, strictly: a project
 // that is no slug, or a window outside 24h, 7d, 30d and all, is a 400, never
@@ -434,6 +481,12 @@ func parsePlanQuery(v url.Values, now time.Time) (planQuery, error) {
 		q.Lens = workLensShipped
 	default:
 		return q, fmt.Errorf("invalid lens %q: valid values are %s and %s (Loose tasks is /console/tasks)", lens, workLensPlans, workLensShipped)
+	}
+	if state := v.Get("state"); state != "" {
+		if !slices.Contains(planStateKeys, state) {
+			return q, fmt.Errorf("invalid state %q: valid values are %s (shipped plans are lens=%s)", state, strings.Join(planStateKeys, ", "), workLensShipped)
+		}
+		q.State = state
 	}
 	return q, nil
 }
@@ -464,6 +517,9 @@ func (q planQuery) values() url.Values {
 	}
 	if q.Lens != "" {
 		v.Set(workLensParam, q.Lens)
+	}
+	if q.State != "" {
+		v.Set("state", q.State)
 	}
 	return v
 }
@@ -499,6 +555,19 @@ type planView struct {
 	// Wider is the windows past the current one, for the shipped fold's
 	// "shipped before this window" line.
 	Wider []libLink
+	// States is the state pills, each a filter: a pill narrows the board to
+	// its group, and the one that is on leads back to every group. Lenses is
+	// the board's two lenses, the plans still open and the shipped ones.
+	States []planStateLink
+	Lenses []libLink
+}
+
+// planStateLink is one state pill of the board: a group's count in its
+// words, and the board narrowed to it (or widened again, when it is On).
+type planStateLink struct {
+	Key, Pill, Text, Title, Href string
+	Count                        int
+	On                           bool
 }
 
 // newPlanView draws the board's controls for state q over the menu counts.
@@ -509,16 +578,22 @@ type planView struct {
 // matches); the switcher orders and marks them. The chosen scope stays
 // listed when it holds no plan, so the button always names it.
 func newPlanView(q planQuery, counts []planProjectCount, names map[string]string) *planView {
-	v := &planView{Query: q, Filtered: q.Project != "" || q.Q != ""}
+	v := &planView{Query: q, Filtered: q.Project != "" || q.Q != "" || q.State != ""}
 	with := func(mut func(*planQuery)) string {
 		o := q
 		mut(&o)
 		return o.href()
 	}
-	v.ClearHref = with(func(o *planQuery) { o.Project, o.Q = "", "" })
+	v.ClearHref = with(func(o *planQuery) { o.Project, o.Q, o.State = "", "", "" })
+	v.Lenses = []libLink{
+		{Label: "Open", Href: with(func(o *planQuery) { o.Lens = "" }), On: q.Lens == "",
+			Title: "Every plan with a step still open, by state"},
+		{Label: "Shipped", Href: with(func(o *planQuery) { o.Lens, o.State = workLensShipped, "" }), On: q.Lens == workLensShipped,
+			Title: "The plans whose every step closed"},
+	}
 	keep := q.values()
 	keep.Del("q")
-	for _, name := range []string{"project", "w", workLensParam} {
+	for _, name := range []string{"project", "w", workLensParam, "state"} {
 		if val := keep.Get(name); val != "" {
 			v.Keep = append(v.Keep, libField{Name: name, Value: val})
 		}
@@ -703,7 +778,7 @@ func (s *Service) planInputsOf(ctx context.Context, now time.Time) (*planInputs,
 	db := s.db(ctx)
 	in := &planInputs{now: now, namer: s.sessionNamer(ctx), registered: map[string]bool{}, names: map[string]string{}}
 	var err error
-	if in.tokens, err = store.PlanTokenRollups(ctx, db); err != nil {
+	if in.tokens, err = s.planTokens(ctx); err != nil {
 		return nil, err
 	}
 	if in.agents, err = s.planAgentCounts(ctx); err != nil {
@@ -811,12 +886,13 @@ func (s *Service) planRowOf(e planEntry, in *planInputs, withIteration bool) pla
 
 // planCardOf builds a plan's card (planTimelineVM) and its step rows: the
 // head from its narrative note and rollup, its project chip, its tokens, what
-// the plan answers and the steps that can start now, the rows in their words
-// and in their columns, the head's counts and the stalled mark. pg holds the
-// plan's read, g is its graph, and what waits on each row comes from pc,
-// counted through the whole chain (fillUnblocks). It is the one builder of
-// a card, for the board, a project's tab and a plan's page; the recent
-// transitions are the caller's, once it knows the card opens with its steps.
+// the plan answers and the steps that can start now, what it waits on the
+// owner for, the rows in their words and in their columns, the head's counts
+// and the stalled mark, and its track with what can be done now (fillNow).
+// pg holds the plan's read, g is its graph, and what waits on each row comes
+// from pc, counted through the whole chain (fillUnblocks). It is the one
+// builder of a card, for the board, a project's tab and a plan's page; the
+// recent transitions are the caller's, where it draws the card's steps.
 func (s *Service) planCardOf(ctx context.Context, e planEntry, pg *planGraphs, g plans.Graph, pc planStepCtx, in *planInputs) (planTimelineVM, []planStepVM) {
 	steps := pg.read(e.Project, e.Slug).steps
 	tl := planTimelineVM{Slug: e.Slug, Project: e.Project, Title: e.Slug, Anchor: planAnchor(e.Project, e.Slug),
@@ -828,6 +904,7 @@ func (s *Service) planCardOf(ctx context.Context, e planEntry, pg *planGraphs, g
 		tl.Tokens, tl.TokenSessions, tl.TokenUnreported, tl.TokenShared = tr.Tokens, tr.Sessions, tr.Unreported, tr.Shared
 	}
 	tl.Answer = pg.answer(e, g, in.now)
+	tl.Waits = pg.waitsOnOwner(e, g, pc)
 	if e.Rollup == nil {
 		tl.NoteOnly, tl.LastActivity = true, e.activity()
 		return tl, nil
@@ -858,6 +935,7 @@ func (s *Service) planCardOf(ctx context.Context, e planEntry, pg *planGraphs, g
 		}
 	}
 	tl.Stalled, tl.StalledDays = planStalled(pl.LastActivity, in.now, pl.Total-pl.Done, held)
+	tl.fillNow(in.now)
 	return tl, rows
 }
 
@@ -946,6 +1024,8 @@ func (s *Service) plansList(w http.ResponseWriter, r *http.Request) {
 	var since *sinceView
 	if !wantsJSON(r) {
 		since = s.sinceShown(ctx) // before anything the board shows is read
+		r = s.navAhead(r)
+		ctx = r.Context()
 	}
 	data, err := s.plansBoard(ctx, q, now, wantsJSON(r))
 	if err != nil {
@@ -959,11 +1039,9 @@ func (s *Service) plansList(w http.ResponseWriter, r *http.Request) {
 		}
 		data.Since = since.over(listed)
 		for _, g := range data.Groups {
-			data.Moved += data.Since.plansMoved(g.Cards)
+			data.Moved += data.Since.plansMoved(g.Cards) + data.Since.plansMoved(g.More)
 		}
-		data.Moved += data.Since.plansMoved(data.Shipped)
-		project, _ := q.scope()
-		data.Work = s.workFrameFor(r, data.Lens, q.Project, project, data.Return)
+		data.Moved += data.Since.plansMoved(data.ShippedShown)
 	}
 	s.render(w, r, "plans", pageData{Title: "Plans", Active: "plans", Data: data})
 }
@@ -984,18 +1062,19 @@ func (s *Service) planProjectKnown(ctx context.Context, project string) (bool, e
 
 // plansBoard assembles the board for state q as of now. Query budget: one
 // rollup query, one note-tag query, the page inputs (tokens, agent caches,
-// dropped steps, pending settlements, projects), one graph read for every
-// ACTIVE plan the filters keep (planGraphsOf, one statement for all of
-// them: a shipped plan renders from its rollup), and one transition-ledger
-// read per project with an open card. Nothing is read per plan, per step or
-// per gate: the graph read brings the blockers and dependents outside each
-// plan, so the dependency walk never misses its cache.
+// dropped steps, pending settlements, projects), and one graph read for
+// every ACTIVE plan the filters keep (planGraphsOf, one statement for all of
+// them: a shipped plan renders from its rollup). Nothing is read per plan,
+// per step or per gate: the graph read brings the blockers and dependents
+// outside each plan, so the dependency walk never misses its cache. A card's
+// recent transitions are read when the card is opened, with its steps.
 func (s *Service) plansBoard(ctx context.Context, q planQuery, now time.Time, withIteration bool) (plansData, error) {
+	inputs := soonErr(func() (*planInputs, error) { return s.planInputsOf(ctx, now) })
 	entries, err := s.planEntries(ctx)
 	if err != nil {
 		return plansData{}, err
 	}
-	in, err := s.planInputsOf(ctx, now)
+	in, err := inputs()
 	if err != nil {
 		return plansData{}, err
 	}
@@ -1021,14 +1100,13 @@ func (s *Service) plansBoard(ctx context.Context, q planQuery, now time.Time, wi
 			continue
 		}
 		data.Total++
-		switch {
-		case !isShipped:
+		if !isShipped {
 			active = append(active, e)
-		case inWindow(e):
-			shipped = append(shipped, e)
-			data.ShippedAll++
-		default:
-			data.ShippedAll++
+			continue
+		}
+		data.ShippedAll++
+		if inWindow(e) || !e.activity().Before(now.Add(-planLatelyDays*24*time.Hour)) {
+			shipped = append(shipped, e) // the window's list, and the head's "shipped lately"
 		}
 	}
 	if q.Lens == workLensShipped && !withIteration {
@@ -1041,9 +1119,8 @@ func (s *Service) plansBoard(ctx context.Context, q planQuery, now time.Time, wi
 	}
 	slices.SortFunc(data.Projects, func(a, b planProjectCount) int { return strings.Compare(a.Project, b.Project) })
 	data.View = newPlanView(q, data.Projects, in.names)
-	if data.View.Scope, err = s.projectSwitcher(ctx, data.View.Projects); err != nil {
-		return plansData{}, err
-	}
+	menuOf := data.View.Projects
+	scope := soonErr(func() (projectSwitcher, error) { return s.projectSwitcher(ctx, menuOf) })
 
 	// Every active plan's graph first, in one statement: the dependency
 	// walk and the locked-blocker index read the same in-memory set, the
@@ -1058,9 +1135,8 @@ func (s *Service) plansBoard(ctx context.Context, q planQuery, now time.Time, wi
 	if err != nil {
 		return plansData{}, err
 	}
-	steps := make(map[string][]core.Task, len(graphs.reads))
-	for key, read := range graphs.reads {
-		steps[key] = read.steps
+	if data.View.Scope, err = scope(); err != nil {
+		return plansData{}, err
 	}
 	groups := slices.Clone(planGroupDefs)
 	for _, e := range active {
@@ -1068,15 +1144,16 @@ func (s *Service) plansBoard(ctx context.Context, q planQuery, now time.Time, wi
 		pc := graphs.stepCtx(graphs.read(e.Project, e.Slug), g, in, ret)
 		tl, rows := s.planCardOf(ctx, e, graphs, g, pc, in)
 		tl.Return = ret
-		tl.State = planStateOf(tl, graphs.waitsOnOwner(e, g, pc), rows, false)
-		gi := slices.IndexFunc(groups, func(g planGroupVM) bool { return g.Key == tl.State })
-		switch {
-		case groups[gi].Open:
-			tl.StartOpen = true
-		case tl.NoteOnly:
-		default:
+		tl.State = planStateOf(tl, tl.Waits, rows, false)
+		if !tl.NoteOnly {
+			// A card says its track and what can be done now; its other
+			// steps load when it is opened.
 			tl.Lazy, tl.StepsURL = true, planHref(e.Project, e.Slug)+"&steps=1"
+			data.Sum.Mix = data.Sum.Mix.add(tl.Track)
+			data.Sum.Week += tl.Week
 		}
+		data.Sum.Plans++
+		gi := slices.IndexFunc(groups, func(g planGroupVM) bool { return g.Key == tl.State })
 		groups[gi].Cards = append(groups[gi].Cards, tl)
 	}
 	// The Gardener's waiting suggestions about these plans: one statement
@@ -1089,28 +1166,6 @@ func (s *Service) plansBoard(ctx context.Context, q planQuery, now time.Time, wi
 		}
 		sugg = s.suggestionsFor(ctx, ids)
 	}
-	// The open cards' recent transitions: one ledger read per project.
-	ledgerSteps := map[string]map[string]core.Task{}
-	for _, g := range groups {
-		if !g.Open {
-			continue
-		}
-		for _, tl := range g.Cards {
-			if tl.NoteOnly {
-				continue
-			}
-			if ledgerSteps[tl.Project] == nil {
-				ledgerSteps[tl.Project] = map[string]core.Task{}
-			}
-			for _, t := range steps[planKey(tl.Project, tl.Slug)] {
-				ledgerSteps[tl.Project][t.ID] = t
-			}
-		}
-	}
-	ledgers := map[string]map[string][]planLedgerVM{}
-	for p, set := range ledgerSteps {
-		ledgers[p] = s.planLedger(ctx, p, set, in.namer)
-	}
 	byKey := make(map[string]planEntry, len(entries))
 	for _, e := range entries {
 		byKey[e.key()] = e
@@ -1118,17 +1173,9 @@ func (s *Service) plansBoard(ctx context.Context, q planQuery, now time.Time, wi
 	for gi := range groups {
 		cards := groups[gi].Cards
 		for i := range cards {
-			if groups[gi].Open && !cards[i].NoteOnly {
-				cards[i].Recent = ledgers[cards[i].Project][cards[i].Slug]
-			}
 			cards[i].Suggest = sugg[suggestPlanKey(cards[i].Project, cards[i].Slug)].At(ret + "#" + cards[i].CardID())
 		}
 		sortPlanCards(cards)
-		for _, tl := range cards {
-			row := s.planRowOf(byKey[planKey(tl.Project, tl.Slug)], in, withIteration)
-			row.State, row.StalledDays = tl.State, tl.StalledDays
-			data.Rows = append(data.Rows, row)
-		}
 		switch groups[gi].Key {
 		case planStateNeeds:
 			data.NeedsYou = len(cards)
@@ -1140,10 +1187,22 @@ func (s *Service) plansBoard(ctx context.Context, q planQuery, now time.Time, wi
 			data.Ready = len(cards)
 		}
 		data.Active += len(cards)
-		if len(cards) > 0 {
-			data.Groups = append(data.Groups, groups[gi])
+		data.View.States = append(data.View.States, planStatePill(q, groups[gi]))
+		if len(cards) == 0 || (q.State != "" && q.State != groups[gi].Key) {
+			continue // the counts are every group's; the rows are the state's
 		}
+		for _, tl := range cards {
+			row := s.planRowOf(byKey[planKey(tl.Project, tl.Slug)], in, withIteration)
+			row.State, row.StalledDays = tl.State, tl.StalledDays
+			data.Rows = append(data.Rows, row)
+		}
+		if q.State == "" && few(planCardsShown, len(cards)) < len(cards) {
+			groups[gi].Cards, groups[gi].More = cards[:planCardsShown], cards[planCardsShown:]
+			groups[gi].AllHref = data.View.States[len(data.View.States)-1].Href
+		}
+		data.Groups = append(data.Groups, groups[gi])
 	}
+	lately := now.Add(-planLatelyDays * 24 * time.Hour)
 	for _, e := range shipped {
 		tl := planTimelineVM{Slug: e.Slug, Project: e.Project, Title: e.Slug, Anchor: planAnchor(e.Project, e.Slug),
 			ShowProject: true, ProjectHref: in.projectTab(e.Project, ""), State: planStateShipped, Return: ret,
@@ -1156,13 +1215,22 @@ func (s *Service) plansBoard(ctx context.Context, q planQuery, now time.Time, wi
 		} else {
 			tl.NoteOnly = true
 		}
-		data.Shipped = append(data.Shipped, tl)
+		if inWindow(e) {
+			data.Shipped = append(data.Shipped, tl)
+		}
+		if !tl.NoteOnly && !tl.LastActivity.Before(lately) {
+			data.Lately = append(data.Lately, tl)
+		}
 	}
 	sortPlanCards(data.Shipped)
-	for _, tl := range data.Shipped {
-		row := s.planRowOf(byKey[planKey(tl.Project, tl.Slug)], in, withIteration)
-		row.State = planStateShipped
-		data.Rows = append(data.Rows, row)
+	sortPlanCards(data.Lately)
+	data.Lately = data.Lately[:min(len(data.Lately), planLatelyShown)]
+	if q.State == "" {
+		for _, tl := range data.Shipped {
+			row := s.planRowOf(byKey[planKey(tl.Project, tl.Slug)], in, withIteration)
+			row.State = planStateShipped
+			data.Rows = append(data.Rows, row)
+		}
 	}
 	if data.Rows == nil {
 		data.Rows = []planRow{}
@@ -1170,7 +1238,29 @@ func (s *Service) plansBoard(ctx context.Context, q planQuery, now time.Time, wi
 	data.Done = len(data.Shipped)
 	data.Count = len(data.Rows)
 	s.planShippedMomentum(ctx, &data)
+	data.ShippedShown = data.Shipped
+	if q.Lens != workLensShipped && few(planShippedShown, len(data.Shipped)) < len(data.Shipped) {
+		data.ShippedShown, data.ShippedMore = data.Shipped[:planShippedShown], len(data.Shipped)-planShippedShown
+	}
 	return data, nil
+}
+
+// planStatePill is a group's pill: its count in its words, and the board
+// narrowed to the group, or widened again from it.
+func planStatePill(q planQuery, g planGroupVM) planStateLink {
+	n := len(g.Cards)
+	pill := planStateLink{Key: g.Key, Pill: g.Pill, Count: n, On: q.State == g.Key, Title: g.Hint}
+	pill.Text = strconv.Itoa(n) + " " + g.Word
+	if n == 1 {
+		pill.Text = "1 " + g.One
+	}
+	o := q
+	o.State = g.Key
+	if pill.On {
+		o.State = ""
+	}
+	pill.Href = o.href()
+	return pill
 }
 
 // sortPlanCards orders a group newest activity first, by project and then
@@ -1237,7 +1327,12 @@ func planProjectsOf(ctx context.Context, db *sql.DB, slug string) ([]string, err
 // edges reach, are one statement (planGraphOf); nothing is read per step
 // or per gate. found=false means the project holds neither a note tagged
 // plan:<slug> nor a step of it on the request's handle.
-func (s *Service) planDetailIn(ctx context.Context, project, slug string, now time.Time) (planDetailData, bool, error) {
+//
+// back is the page the plan's rows act for: where an answer to a step's gate
+// and a released claim return. "" is the plan's own page; the Plans board
+// names itself when it opens a card (planDetail's steps), so an answer given
+// there comes back there.
+func (s *Service) planDetailIn(ctx context.Context, project, slug, back string, now time.Time) (planDetailData, bool, error) {
 	db := s.db(ctx)
 	primary, others, hasNote, err := plans.CompositionIn(ctx, db, project, slug)
 	if err != nil {
@@ -1275,7 +1370,7 @@ func (s *Service) planDetailIn(ctx context.Context, project, slug string, now ti
 			e.Rollup = &rollups[i]
 		}
 	}
-	ret := planHref(project, slug)
+	ret := cmp.Or(back, planHref(project, slug))
 	own := make(map[string]core.Task, len(tasks))
 	for _, t := range tasks {
 		own[t.ID] = t
@@ -1284,15 +1379,15 @@ func (s *Service) planDetailIn(ctx context.Context, project, slug string, now ti
 	pc := graphs.stepCtx(read, graph, in, ret)
 	tl, rows := s.planCardOf(ctx, e, graphs, graph, pc, in)
 	tl.Return = ret
-	waits := graphs.waitsOnOwner(e, graph, pc)
+	waits := tl.Waits
 	tl.State = planStateOf(tl, waits, rows, e.shipped())
 	if !tl.NoteOnly {
 		tl.Recent = s.planLedger(ctx, project, own, in.namer)[slug]
+		tl.DoneURL = planHref(project, slug) + "&steps=" + planStepsDone
 	}
 	since := s.sinceFor(ctx).over(store.SinceScope{Plans: []store.PlanRef{e.ref()}})
 	d := planDetailData{Row: s.planRowOf(e, in, true), Card: tl, CanApprove: tl.CanApprove, NoNote: !hasNote, Return: ret,
-		Answer: tl.Answer.String(), Pace: tl.Pace, Waits: waits, Since: since.plan(project, slug),
-		SinceAt: since.At(), SinceFresh: since.Fresh()}
+		Answer: tl.Answer.String(), Pace: tl.Pace, Waits: waits, Since: since.plan(project, slug)}
 	if len(tasks) > 0 {
 		d.Graph = planGraphOut(read, graph, pc, now)
 	}
@@ -1351,9 +1446,15 @@ func (s *Service) planDetail(w http.ResponseWriter, r *http.Request) {
 	}
 	query := r.URL.Query()
 	switch query.Get("steps") {
+	case "", "1", planStepsDone:
+	default:
+		s.badRequest(w, r, fmt.Sprintf("invalid steps %q: valid values are 1 and %s (or omit)", query.Get("steps"), planStepsDone))
+		return
+	}
+	switch query.Get("track") {
 	case "", "1":
 	default:
-		s.badRequest(w, r, fmt.Sprintf("invalid steps %q: valid values are 1 (or omit)", query.Get("steps")))
+		s.badRequest(w, r, fmt.Sprintf("invalid track %q: valid values are 1 (or omit)", query.Get("track")))
 		return
 	}
 	if !scoped {
@@ -1376,7 +1477,28 @@ func (s *Service) planDetail(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	d, found, err := s.planDetailIn(ctx, project, slug, time.Now().UTC())
+	if query.Get("track") == "1" {
+		// The plan's track, a step a cell: what its script asks for when the
+		// pointer first reaches it (work_track.go).
+		cells, err := s.planTrackCells(ctx, project, slug, time.Now().UTC())
+		if err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		if cells == nil && s.answerLockedPlan(w, r, slug, project, true) {
+			return
+		}
+		writeJSON(w, http.StatusOK, trackJSON(cells))
+		return
+	}
+	// A card opened on another page (steps) acts for that page (next).
+	back := ""
+	if query.Get("steps") != "" {
+		if next, ok := nextAddress(query.Get("next")); ok {
+			back = next
+		}
+	}
+	d, found, err := s.planDetailIn(ctx, project, slug, back, time.Now().UTC())
 	if err != nil {
 		s.serverError(w, r, err)
 		return
@@ -1393,14 +1515,16 @@ func (s *Service) planDetail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch {
+	case query.Get("steps") == planStepsDone:
+		// A card's closed steps, fetched when their fold opens: the newest
+		// planDoneShown of them, and how many came before.
+		s.renderReader(w, r, "plans", "plan-done-steps", d.SinceCard().DoneRun())
+		return
 	case query.Get("steps") == "1":
 		// The board's line, opened: what the plan shows under it, loaded
 		// when the line opens. Its own actions (the star, Approve, the
 		// Gardener's suggestion) return to the page that asked, at the line.
 		card := d.SinceCard()
-		if next, ok := nextAddress(query.Get("next")); ok {
-			card.Return = next
-		}
 		key := suggestPlanKey(project, slug)
 		card.Suggest = s.suggestionsFor(ctx, []string{key})[key].At(card.Return + "#" + card.CardID())
 		s.renderReader(w, r, "plans", "plan-line-open", card)
@@ -1415,6 +1539,57 @@ func (s *Service) planDetail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.planPage(w, r, d)
+}
+
+// planStepsDone is ?steps=done: a plan's closed steps alone.
+const planStepsDone = "done"
+
+// planDoneShown is how many closed steps a fetched fold lists, newest first.
+const planDoneShown = 150
+
+// planDoneRun is a card's closed steps as a fetched fold draws them: the
+// newest planDoneShown, how many are older, and where every one is listed.
+type planDoneRun struct {
+	Steps   []planStepVM
+	Older   int
+	AllHref string
+}
+
+// DoneRun is the card's closed steps for a fetched fold.
+func (tl planTimelineVM) DoneRun() planDoneRun {
+	var run planDoneRun
+	for _, col := range tl.Cols {
+		if col.Done() {
+			run.Steps = col.Steps()
+		}
+	}
+	if len(run.Steps) > planDoneShown {
+		run.Older = len(run.Steps) - planDoneShown
+		run.Steps = run.Steps[:planDoneShown]
+	}
+	run.AllHref = taskQuery{Project: planProjectParam(tl.Project), Plan: tl.Slug, ClosedAll: true, Sort: taskSortOldest, Page: 1}.href("/console/tasks") +
+		"#" + taskGroupID(taskGroupClosed)
+	return run
+}
+
+// planTrackCells is one plan's track, a cell a step, in the order its card
+// draws it (planCardOf, the one builder): the steps and the tasks their
+// edges reach are one statement (planGraphOf), through the request's handle,
+// and nothing else is read. nil for a plan with no step here.
+func (s *Service) planTrackCells(ctx context.Context, project, slug string, now time.Time) ([]trackCell, error) {
+	graphs, err := s.planGraphOf(ctx, project, slug)
+	if err != nil {
+		return nil, err
+	}
+	read := graphs.read(project, slug)
+	if len(read.steps) == 0 {
+		return nil, nil
+	}
+	in := &planInputs{namer: s.sessionNamer(ctx), now: now}
+	g := graphs.graph(project, slug)
+	e := planEntry{Project: project, Slug: slug, Rollup: &store.PlanRollup{Slug: slug, Total: len(read.steps)}}
+	tl, _ := s.planCardOf(ctx, e, graphs, g, graphs.stepCtx(read, g, in, ""), in)
+	return tl.Track.Cells, nil
 }
 
 // planChooser answers a slug that is a plan in more than one project, asked
@@ -1433,7 +1608,7 @@ func (s *Service) planChooser(w http.ResponseWriter, r *http.Request, slug strin
 		} else if ok && strings.TrimSpace(n.Title) != "" {
 			title = n.Title
 		}
-		ch.Choices = append(ch.Choices, planChoiceVM{Project: planProjectParam(p), Title: title, Href: planHref(p, slug)})
+		ch.Choices = append(ch.Choices, planChoiceVM{Slug: slug, Project: planProjectParam(p), Title: title, Href: planHref(p, slug)})
 		labels = append(labels, planProjectLabel(p))
 	}
 	ch.Error = fmt.Sprintf("plan:%s is a plan in %d projects (%s): name one with ?project=<slug> "+

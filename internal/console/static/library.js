@@ -488,6 +488,29 @@
     ensureReaderNav();
   }
 
+  // A fold whose content is worth a read of its own (details[data-fetched])
+  // asks for it the first time it opens; closed and opened again after a
+  // failure, it asks again. One the live refresh leaves alone (data-live-skip)
+  // is read again when the page around it changed.
+  function fill(fold, again) {
+    var box = fold.open && fold.lastElementChild;
+    if (!box || box.dataset.loaded === 'loading' || (box.dataset.loaded && !again)) return;
+    box.dataset.loaded = 'loading';
+    fetch(fold.dataset.fetched, { headers: { Accept: 'text/html' } })
+      .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.text(); })
+      .then(function (html) { box.innerHTML = html; box.dataset.loaded = '1'; })
+      .catch(function () {
+        if (!again) box.textContent = 'Could not load this. Close it and open it again.';
+        delete box.dataset.loaded;
+      });
+  }
+  document.addEventListener('toggle', function (e) {
+    if (e.target.matches('details[data-fetched]')) fill(e.target);
+  }, true);
+  document.addEventListener('seam:content-updated', function () {
+    document.querySelectorAll('details[data-fetched][open]:has(> [data-live-skip])').forEach(function (f) { fill(f, true); });
+  });
+
   enhanceReader(true);
   document.addEventListener('seam:content-updated', function () { enhanceReader(false); });
 

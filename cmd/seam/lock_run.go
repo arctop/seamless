@@ -312,7 +312,7 @@ func (w *lrWait) ask(ctx context.Context, call func(context.Context) error) erro
 		err, stop := lrUntil(ctx, w, answer)
 		cancel()
 		if stop != nil {
-			<-answer // canceled above: the connection is the caller's again
+			<-answer //nolint:errcheck // canceled above: waited for so the connection is the caller's again
 			return stop
 		}
 		if !isDialError(err) {

@@ -3,7 +3,7 @@
 {{with .Data}}
 {{/* A session's page (sessions.go, session_page.go): the agent's row in
      large, then the five questions it answers, in this order: what it was
-     asked, what it was given, what it did, what it cost, and whether it went
+     asked, what it did, what it was given, what it cost, and whether it went
      wrong. The conversation and the timeline of its events follow, the
      timeline folded. */}}
 <div class="session-page">
@@ -51,16 +51,6 @@
         <header class="kit-head"><h2>What it was asked</h2><p class="kit-gloss">Its first prompt{{if .AskedCut}}, the start of it: the timeline has it whole{{end}}.</p></header>
         {{if .Asked}}<blockquote class="session-asked" data-first-prompt tabindex="0">{{.Asked}}</blockquote>
         {{else}}<p class="kit-empty">No prompt was recorded for this session.</p>{{end}}
-      </section>
-
-      <section class="kit-sec session-part" id="session-given">
-        <header class="kit-head"><h2>What it was given</h2><p class="kit-gloss">{{if .Injected}}The knowledge that reached it{{if .TimelineCapped}} in the {{template "timeline-part" .}}{{end}}; it opened {{.ReadBack}} of {{.Injected}} ({{pct .ReadBack .Injected}}%).{{else}}Knowledge that reached it from Seamless.{{end}}</p>{{if .Injected}}{{template "kit-count" .Injected}}{{end}}</header>
-        {{if .Given}}
-        <div class="session-entity-list">
-          {{range .Given}}<a id="given-{{.ID}}" href="{{.Href}}" data-peek><span{{if ne .Kind "note"}} class="mono"{{end}}>{{shownTitle .Title}}</span><small>{{if .Read}}opened &middot; {{end}}{{.Kind}}</small></a>{{end}}
-        </div>
-        {{else if not .Injected}}<p class="kit-empty">Nothing reached it{{if .TimelineCapped}} in the {{template "timeline-part" .}}{{end}}: no briefing, no matched memory, no recall.</p>{{end}}
-        {{if or .GivenMore .Briefing}}<p class="kit-foot">{{with .GivenMore}}<span>and {{.}} more</span>{{end}}{{with .Briefing}}<a href="/console/events/{{.}}" data-peek>The first of it, as the agent got it {{icon "arrow-right"}}</a>{{end}}</p>{{end}}
       </section>
 
       <section class="kit-sec session-part" id="session-did">
@@ -117,6 +107,16 @@
           {{else}}<p class="kit-empty">It ended without moving a task or writing a note or memory.</p>{{end}}{{end}}
       </section>
 
+      <section class="kit-sec session-part" id="session-given">
+        <header class="kit-head"><h2>What it was given</h2><p class="kit-gloss">{{if .Injected}}The knowledge that reached it{{if .TimelineCapped}} in the {{template "timeline-part" .}}{{end}}; it opened {{.ReadBack}} of {{.Injected}} ({{pct .ReadBack .Injected}}%).{{else}}Knowledge that reached it from Seamless.{{end}}</p>{{if .Injected}}{{template "kit-count" .Injected}}{{end}}</header>
+        {{if .Given}}
+        <div class="session-entity-list">
+          {{range .Given}}<a id="given-{{.ID}}" href="{{.Href}}" data-peek><span{{if ne .Kind "note"}} class="mono"{{end}}>{{shownTitle .Title}}</span><small>{{if .Read}}opened &middot; {{end}}{{.Kind}}</small></a>{{end}}
+        </div>
+        {{else if not .Injected}}<p class="kit-empty">Nothing reached it{{if .TimelineCapped}} in the {{template "timeline-part" .}}{{end}}: no briefing, no matched memory, no recall.</p>{{end}}
+        {{if or .GivenMore .Briefing}}<p class="kit-foot">{{with .GivenMore}}<span>and {{.}} more</span>{{end}}{{with .Briefing}}<a href="/console/events/{{.}}" data-peek>The first of it, as the agent got it {{icon "arrow-right"}}</a>{{end}}</p>{{end}}
+      </section>
+
       <section class="kit-sec session-part" id="session-cost">
         <header class="kit-head"><h2>What it cost</h2><p class="kit-gloss">Model tokens from its transcript, and time.</p></header>
         <div class="session-cost">
@@ -161,10 +161,10 @@
 
       {{with .Conversation}}{{template "conversation" .}}{{end}}
 
-      {{/* data-live-skip: the volume histogram is JS-drawn, and the kind filter,
-           the fold and the rows' expand and clamp states are client-owned: a
-           live morph would clobber them all. The timeline stays a page-load
-           snapshot; everything above it refreshes live. */}}
+      {{/* data-live-skip: the rows are fetched, and the kind filter, the fold
+           and the rows' own folds are client-owned: a live morph would
+           clobber them all. The timeline stays as it was when it opened;
+           everything above it refreshes live. */}}
       <details class="card session-timeline-card" id="session-timeline" data-live-skip{{if .TimelineLatest}} open{{end}}>
         <summary class="session-card-head session-timeline-head">
           <span><h2>Activity timeline</h2><span class="faint">Every call, what reached the agent, plans and errors, newest first.</span></span>
@@ -177,52 +177,7 @@
         <span class="widen-acts">{{if .TimelineLatest}}<a href="/console/sessions/{{.Session.ID}}">The first {{len .Timeline}}</a>{{else}}<a href="/console/sessions/{{.Session.ID}}?timeline=latest">The latest {{len .Timeline}}</a>{{end}}</span>
       </div>
       {{end}}
-      {{if .Interactions}}
-      {{if .Strip.Show}}
-      <div class="ptl" aria-label="Session wall clock: each block is as wide as the time it took">
-        {{ptlTrack .Strip}}
-        <div class="ptl-scale">{{range .Strip.Scale}}<span>{{.}}</span>{{end}}</div>
-        <div class="ptl-legend">
-          <span><i data-class="inject"></i>reached the agent</span>
-          <span><i data-class="tool"></i>calls &amp; activity</span>
-          <span><i data-class="error"></i>error</span>
-          <span><i data-class="write"></i>knowledge write</span>
-          <span><i data-class="idle"></i>idle / thinking</span>
-        </div>
-      </div>
-      {{end}}
-      <div class="ix-controls session-timeline-controls">
-        <div class="ix-filters" id="ix-skinds">
-          <button class="ix-seg active" type="button" data-cat="all">All <span class="n">{{len .Interactions}}</span></button>
-          <button class="ix-seg err" type="button" data-cat="__err__"><span class="dot err"></span>Errors</button>
-          <button class="ix-seg" type="button" data-cat="tool"><span class="dot tool"></span>Tools</button>
-          <button class="ix-seg" type="button" data-cat="inject"><span class="dot inject"></span>Reached the agent</button>
-          <button class="ix-seg" type="button" data-cat="session"><span class="dot session"></span>Sessions</button>
-          <button class="ix-seg" type="button" data-cat="plan"><span class="dot plan"></span>Plans</button>
-        </div>
-      </div>
-      <div class="ix-feed" id="ix-sfeed">
-        {{range .Interactions}}
-        <details class="ix-row{{if .Tone}} tone-{{.Tone}}{{end}}{{if .IsError}} err{{end}}" data-sev="{{rowSev .Kind .IsError}}" data-id="{{.ID}}" data-ts="{{.TS.UnixMilli}}" data-kind="{{.Kind}}"{{if .IsError}} data-err="1"{{end}}>
-          <summary><span class="ix-ico ix-type">{{icon (evtIcon .Kind)}}</span><span class="ix-when">{{agoTime .TS}}</span><span class="kind {{.Tone}}" title="{{.Kind}}">{{evtLabel .Kind}}</span>{{if .Label}}<span class="ix-label">{{.Label}}</span>{{end}}<span class="ix-sum">{{.Summary}}</span>{{if .IsError}}<span class="badge danger">error</span>{{end}}{{if .DurationMS}}<span class="ix-meta">{{.DurationMS}}ms</span>{{else if .Items}}<span class="ix-meta">{{.Items}} items</span>{{end}}</summary>
-          <div class="ix-body">
-            {{if or .DurationMS .Items .IsError}}
-            <div class="ix-highlights">
-              {{if .DurationMS}}<span class="ix-chip"><span class="ix-chip-k">took</span><span class="ix-chip-v">{{.DurationMS}}ms</span></span>{{end}}
-              {{if .Items}}<span class="ix-chip"><span class="ix-chip-k">reached</span><span class="ix-chip-v">{{.Items}}</span></span>{{end}}
-              {{if .IsError}}<span class="ix-chip danger"><span class="ix-chip-k">status</span><span class="ix-chip-v">error</span></span>{{end}}
-            </div>
-            {{end}}
-            {{if .Request}}<pre class="ix-raw" data-ix-title="{{if eq .Kind "subagent.captured"}}Prompt{{else}}Request{{end}}">{{.Request}}</pre>{{end}}
-            {{if .Response}}<pre class="ix-raw" data-ix-title="{{if eq .Kind "retrieval.injected"}}What reached the agent{{else if hasPrefix .Kind "plan."}}Plan content{{else if eq .Kind "subagent.captured"}}Report{{else}}Response{{end}}">{{.Response}}</pre>{{end}}
-            <div class="ix-links"><a href="/console/events/{{.ID}}" data-peek>event &rarr;</a></div>
-          </div>
-        </details>
-        {{end}}
-      </div>
-      {{else}}
-        <div class="session-timeline-empty"><span>{{icon "activity"}}</span><div><strong>No interactions recorded</strong><p>This session has no captured calls or lifecycle events to review.</p></div></div>
-      {{end}}
+      <div class="session-timeline-body" data-timeline="/console/sessions/{{.Session.ID}}?part=timeline{{if .TimelineLatest}}&amp;timeline=latest{{end}}"><p class="kit-empty">Opening the timeline&hellip;</p></div>
       </details>
     </div><!-- .session-primary -->
 
@@ -231,14 +186,10 @@
         <header class="session-card-head"><div><h2>Session details</h2></div></header>
         <dl class="session-meta-list">
           <div><dt>Session</dt><dd class="mono">{{shortID .Session.ID}}{{copyBtn .Session.ID}}</dd></div>
-          <div><dt>Project</dt><dd class="mono">{{if .Session.ProjectSlug}}<a href="/console/projects/{{.Session.ProjectSlug}}" data-peek>{{.Session.ProjectSlug}}</a>{{else}}global{{end}}</dd></div>
           <div><dt>Source</dt><dd class="mono">{{if .Session.Source}}{{.Session.Source}}{{else}}none{{end}}</dd></div>
           <div><dt title="Machine the agent ran on; blank for sessions recorded before host scoping">Host</dt><dd class="mono">{{if .Session.Host}}{{.Session.Host}}{{else}}none{{end}}</dd></div>
-          <div><dt title="LLM powering this session's agent, as the provider names it">Model</dt><dd class="mono">{{if .Session.Model}}{{.Session.Model}}{{else}}none{{end}}</dd></div>
-          <div><dt>Mode</dt><dd>{{if .Session.Ambient}}ambient{{else}}explicit{{end}}</dd></div>
           <div><dt>Started</dt><dd>{{agoTime .Session.CreatedAt}}</dd></div>
-          <div><dt>Updated</dt><dd>{{agoTime .Session.UpdatedAt}}</dd></div>
-          <div class="session-meta-wide"><dt>CWD</dt><dd class="mono">{{if .Session.CWD}}{{.Session.CWD}}{{copyBtn .Session.CWD}}{{else}}none{{end}}</dd></div>
+          <div class="session-meta-wide"><dt title="The folder the agent works in">Folder</dt><dd class="mono">{{if .Session.CWD}}{{.Session.CWD}}{{copyBtn .Session.CWD}}{{else}}none{{end}}</dd></div>
           <div><dt>Agent</dt><dd class="mono">{{if .Session.ExternalSessionID}}{{shortID .Session.ExternalSessionID}}{{copyBtn .Session.ExternalSessionID}}{{else}}none{{end}}</dd></div>
         </dl>
       </section>
@@ -317,6 +268,47 @@
 {{end}}
 
 {{define "conv-decision"}}{{if .Link}}<a class="mono" href="{{.Link}}">{{.Short}}</a>{{else}}<span class="mono">{{.Short}}</span>{{end}}{{with .DecidedBy}} &middot; decided by {{.}}{{end}} &middot; {{clockDate .At}}{{end}}
+
+{{/* session-timeline is what the folded timeline holds, fetched when the fold
+     opens (page-session.js; ?part=timeline): a long session has hundreds of
+     rows. A row's own request and answer come when the row opens, from its
+     event. Called with a sessionDetail. */}}
+{{define "session-timeline"}}{{if .Interactions}}
+{{if .Strip.Show}}
+<div class="ptl" aria-label="Session wall clock: each block is as wide as the time it took">
+  {{ptlTrack .Strip}}
+  <div class="ptl-scale">{{range .Strip.Scale}}<span>{{.}}</span>{{end}}</div>
+  <div class="ptl-legend">
+    <span><i data-class="inject"></i>reached the agent</span>
+    <span><i data-class="tool"></i>calls &amp; activity</span>
+    <span><i data-class="error"></i>error</span>
+    <span><i data-class="write"></i>knowledge write</span>
+    <span><i data-class="idle"></i>idle / thinking</span>
+  </div>
+</div>
+{{end}}
+<div class="ix-controls session-timeline-controls">
+  <div class="ix-filters" id="ix-skinds">
+    <button class="ix-seg active" type="button" data-cat="all">All <span class="n">{{len .Interactions}}</span></button>
+    <button class="ix-seg err" type="button" data-cat="__err__"><span class="dot err"></span>Errors</button>
+    <button class="ix-seg" type="button" data-cat="tool"><span class="dot tool"></span>Tools</button>
+    <button class="ix-seg" type="button" data-cat="inject"><span class="dot inject"></span>Reached the agent</button>
+    <button class="ix-seg" type="button" data-cat="session"><span class="dot session"></span>Sessions</button>
+    <button class="ix-seg" type="button" data-cat="plan"><span class="dot plan"></span>Plans</button>
+  </div>
+</div>
+<div class="ix-feed" id="ix-sfeed">
+  {{range .Interactions}}
+  <details class="ix-row{{if .Tone}} tone-{{.Tone}}{{end}}{{if .IsError}} err{{end}}" data-sev="{{rowSev .Kind .IsError}}" data-id="{{.ID}}" data-ts="{{.TS.UnixMilli}}" data-kind="{{.Kind}}"{{if .IsError}} data-err="1"{{end}}>
+    <summary><span class="ix-ico ix-type">{{icon (evtIcon .Kind)}}</span><span class="ix-when">{{agoTime .TS}}</span><span class="kind {{.Tone}}" title="{{.Kind}}">{{evtLabel .Kind}}</span>{{if .Label}}<span class="ix-label">{{.Label}}</span>{{end}}<span class="ix-sum">{{.Summary}}</span>{{if .IsError}}<span class="badge danger">error</span>{{end}}{{if .DurationMS}}<span class="ix-meta">{{.DurationMS}}ms</span>{{else if .Items}}<span class="ix-meta">{{.Items}} items</span>{{end}}</summary>
+    <div class="ix-body" data-event="/console/events/{{.ID}}?peek=1"></div>
+  </details>
+  {{end}}
+</div>
+{{else}}
+  <div class="session-timeline-empty"><span>{{icon "activity"}}</span><div><strong>No interactions recorded</strong><p>This session has no captured calls or lifecycle events to review.</p></div></div>
+{{end}}
+{{end}}
 
 {{define "scripts"}}
 <script src="{{static "page-session.js"}}"></script>

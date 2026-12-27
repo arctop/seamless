@@ -1,3 +1,4 @@
+{{define "styles"}}<link rel="stylesheet" href="{{static "screen-agents.css"}}">{{end}}
 {{define "content"}}
 <div class="ops-page" data-ops="interactions">
 <header class="mv2-bar">
@@ -23,49 +24,44 @@
   </div>
 </header>
 
-<section class="ix-controls" aria-label="Interaction history and stream controls">
+{{- /* Under the head: what the owner does to the feed. The page opens on the
+     newest few events and loads nothing more by itself; Load earlier adds a
+     window of history under the "Before you arrived" mark, one press a
+     window. Pause holds what arrives, and Session narrows the feed to one
+     agent. Both menus are the kit's (details.menu). */}}
+<section class="ix-controls" aria-label="Earlier events and stream controls">
   <div class="ix-actions">
-    <div class="lib-control ix-history-control">
-      <label class="lib-control-label" for="ix-history-window">History</label>
-      <div class="ix-history-picker">
-        <select id="ix-history-window" class="ops-select" aria-label="Recent history window">
-          <option value="60">Last minute</option>
-          <option value="300" selected>Last 5 minutes</option>
-          <option value="900">Last 15 minutes</option>
-          <option value="3600">Last hour</option>
-          <option value="14400">Last 4 hours</option>
-          <option value="86400">Last 24 hours</option>
-        </select>
-        <button class="btn small" type="button" id="ix-history-load" aria-label="Add selected history window">Add</button>
+    <details class="menu ix-menu" id="ix-history-menu">
+      <summary class="menu-btn" title="Adds the events of a window of time under the ones shown. Nothing shown is removed.">{{icon "history"}}Load earlier{{icon "chevron-down"}}</summary>
+      <div class="menu-list" id="ix-history-windows" role="group" aria-label="Load the events of">
+        <button type="button" data-ix-window="60">The last minute</button>
+        <button type="button" data-ix-window="300">The last 5 minutes</button>
+        <button type="button" data-ix-window="900">The last 15 minutes</button>
+        <button type="button" data-ix-window="3600">The last hour</button>
+        <button type="button" data-ix-window="14400">The last 4 hours</button>
+        <button type="button" data-ix-window="86400">The last 24 hours</button>
       </div>
-    </div>
-    <div class="lib-control ix-stream-control">
-      <span class="lib-control-label">Stream</span>
-      <button class="btn small" type="button" id="ix-pause" aria-pressed="false">Pause</button>
-    </div>
+    </details>
+    <button class="btn small" type="button" id="ix-pause" aria-pressed="false">Pause</button>
+    <span class="ix-history-feedback" id="ix-history-feedback" hidden aria-live="polite"><span class="ix-history-feedback-dot" aria-hidden="true"></span><strong id="ix-history-status"></strong></span>
+    <details class="menu ix-menu ix-session-filter" id="ix-tabs-menu">
+      <summary class="menu-btn" aria-label="Session filter">{{icon "terminal"}}<span class="menu-k">Session</span><strong id="ix-tabs-label">All</strong>{{icon "chevron-down"}}</summary>
+      <div class="menu-list" id="ix-tabs" role="group" aria-label="Show the events of"></div>
+    </details>
   </div>
 </section>
-<div class="ix-history-feedback" id="ix-history-feedback" hidden aria-live="polite">
-  <span class="ix-history-feedback-dot" aria-hidden="true"></span>
-  <strong id="ix-history-status"></strong>
-  <span>History is additive; live events stay in place.</span>
-</div>
 
 <section class="ops-stage ix-stream-stage" aria-label="Interaction stream">
-  <header class="ops-stage-head ix-stream-head">
-    <div class="ops-stage-title"><span class="ops-stage-eyebrow">Interaction stream</span><strong>Live arrivals appear first</strong></div>
-    <label class="ix-session-filter"><span class="lib-control-label">Session</span><select id="ix-tabs" class="ops-select"></select></label>
-  </header>
 <div class="list-detail-split ops-split interactions-split">
   <div class="list-pane">
     <div class="ix-feed" id="ix-feed" data-opened="{{.Data.Opened}}"></div>
     <script type="application/json" id="ix-preload">{{.Data.Preload}}</script>
     <div class="empty dotgrid ix-empty" id="ix-empty" hidden>
       <span class="empty-ico">{{icon "activity"}}</span>
-      <div class="ix-empty-body"><strong id="ix-empty-copy">Listening for new interactions</strong><p id="ix-empty-help">New events will appear here at the top. Add a recent window when you need earlier context.</p><div class="ix-empty-acts"><button class="btn small" type="button" id="ix-empty-load">Add last 5 minutes</button><span class="ix-quick" id="ix-quick">or load <button type="button" class="ix-quick-btn" data-ix-quick="900">15 min</button><button type="button" class="ix-quick-btn" data-ix-quick="3600">1 hour</button><button type="button" class="ix-quick-btn" data-ix-quick="86400">24 hours</button></span></div></div>
+      <div class="ix-empty-body"><strong id="ix-empty-copy">Listening for new interactions</strong><p id="ix-empty-help">New events will appear here at the top. Load an earlier window when you need context.</p><div class="ix-empty-acts"><button class="btn small" type="button" id="ix-empty-load">Load the last 5 minutes</button><span class="ix-quick" id="ix-quick">or <button type="button" class="ix-quick-btn" data-ix-quick="900">15 min</button><button type="button" class="ix-quick-btn" data-ix-quick="3600">1 hour</button><button type="button" class="ix-quick-btn" data-ix-quick="86400">24 hours</button></span></div></div>
     </div>
     <div class="ix-more" hidden>
-      <span>More events remain in this history window</span>
+      <span>More events remain in the window you loaded</span>
       <button class="btn small" type="button" id="ix-older">Load older events</button>
     </div>
   </div><!-- .list-pane -->

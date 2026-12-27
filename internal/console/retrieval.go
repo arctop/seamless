@@ -2,6 +2,7 @@ package console
 
 import (
 	"context"
+	"database/sql"
 	"net/http"
 	"net/url"
 	"sort"
@@ -23,6 +24,10 @@ type statsGate struct {
 	mu     sync.Mutex
 	inputs string    // store.RetrievalStatsInputs at that rebuild
 	at     time.Time // when it ran
+	// A console that remembers (remember.go) rebuilds behind the page: behind
+	// says one is under way, rest how long the last one stands.
+	behind bool
+	rest   time.Duration
 }
 
 // freshRetrievalStats brings retrieval_stats up to date with the event log
@@ -32,23 +37,56 @@ type statsGate struct {
 // one here, or statsDecayWindow has passed. The lock makes concurrent renders
 // wait for one rebuild instead of each running their own. A failure is logged
 // and the screen renders the stats as they stand.
+//
+// On a busy server an event the stats read is recorded every few seconds, so
+// nearly every view would wait for a replay of the whole history. A console
+// that remembers (Config.Remember) draws the stats as they stand and rebuilds
+// them behind the page, by remember's clock.
 func (s *Service) freshRetrievalStats(ctx context.Context) {
 	s.stats.mu.Lock()
 	defer s.stats.mu.Unlock()
+	if s.cfg.Remember {
+		if s.stats.behind || time.Since(s.stats.at) < s.stats.rest {
+			return
+		}
+		s.stats.behind = true
+		s.behind("retrieval stats", func() {
+			ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), rememberRead)
+			defer cancel()
+			from := time.Now()
+			s.stats.mu.Lock()
+			inputs, at := s.stats.inputs, s.stats.at
+			s.stats.mu.Unlock()
+			defer func() { // a rebuild that panics leaves the turn to the next view
+				s.stats.mu.Lock()
+				defer s.stats.mu.Unlock()
+				s.stats.inputs, s.stats.at, s.stats.rest, s.stats.behind = inputs, at, restAfter(from), false
+			}()
+			inputs, at = s.rebuildRetrievalStats(ctx, inputs, at)
+		})
+		return
+	}
+	s.stats.inputs, s.stats.at = s.rebuildRetrievalStats(ctx, s.stats.inputs, s.stats.at)
+}
+
+// rebuildRetrievalStats rebuilds the stats when the last rebuild, which read
+// inputs at at, no longer stands, and answers what the one that stands read
+// and when.
+func (s *Service) rebuildRetrievalStats(ctx context.Context, was string, at time.Time) (string, time.Time) {
 	// The gate reads the handle the rebuild writes, so it is one key for
 	// every request: under locked projects requests read different handles,
 	// and keying on theirs would rebuild on every switch between them.
 	inputs, err := store.RetrievalStatsInputs(ctx, s.writeDB())
 	if err != nil {
 		s.logger.Warn("console: retrieval stats inputs", "error", err)
-	} else if inputs == s.stats.inputs && time.Since(s.stats.at) < statsDecayWindow {
-		return
+	} else if inputs == was && time.Since(at) < statsDecayWindow {
+		return was, at
 	}
 	if err := store.RebuildRetrievalStats(ctx, s.writeDB()); err != nil {
 		s.logger.Warn("console: rebuild retrieval stats", "error", err)
-		return
+		return was, at
 	}
-	s.stats.inputs, s.stats.at = inputs, time.Now()
+	return inputs, time.Now()
 }
 
 // retrievalData is the payload for the Retrieval page. The reach funnel, by-kind,
@@ -175,7 +213,7 @@ func (s *Service) retrievalReport(r *http.Request) (retrievalData, error) {
 
 	now := time.Now()
 	win := store.ResolveRetrievalWindow(r.URL.Query().Get("w"), now)
-	report, err := store.BuildRetrievalReport(ctx, s.db(ctx), win, 12)
+	report, err := s.retrievalReportFor(ctx, win, 12)
 	if err != nil {
 		return retrievalData{}, err
 	}
@@ -257,7 +295,9 @@ func (s *Service) priorVitals(ctx context.Context, win store.RetrievalWindow, no
 	if !ok {
 		return store.WindowVitals{}, false
 	}
-	v, err := store.GetWindowVitals(ctx, s.db(ctx), since, until)
+	v, err := remember(ctx, s, "prior vitals "+win.Key, func(ctx context.Context, db *sql.DB) (store.WindowVitals, error) {
+		return store.GetWindowVitals(ctx, db, since, until)
+	})
 	if err != nil {
 		s.logger.Warn("console: prior-window vitals", "window", win.Key, "error", err)
 		return store.WindowVitals{}, false
@@ -273,7 +313,9 @@ func (s *Service) priorProjectVitals(ctx context.Context, project string, win st
 	if !ok {
 		return store.WindowVitals{}, false
 	}
-	v, err := store.GetWindowVitalsForProject(ctx, s.db(ctx), project, since, until)
+	v, err := remember(ctx, s, "prior vitals "+win.Key+" of "+project, func(ctx context.Context, db *sql.DB) (store.WindowVitals, error) {
+		return store.GetWindowVitalsForProject(ctx, db, project, since, until)
+	})
 	if err != nil {
 		s.logger.Warn("console: prior-window vitals", "project", project, "window", win.Key, "error", err)
 		return store.WindowVitals{}, false

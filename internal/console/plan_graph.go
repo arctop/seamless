@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/arctop/seamless/internal/core"
+	"github.com/arctop/seamless/internal/needs"
 	"github.com/arctop/seamless/internal/ownerneeds"
 	"github.com/arctop/seamless/internal/plans"
 	"github.com/arctop/seamless/internal/store"
@@ -186,8 +187,26 @@ type planWait struct {
 	Jump bool
 	Asks bool
 	Text string
-	Note string
+	// Title is the gate's task: two gates that ask the same thing are told
+	// apart by it. "" where Text is the title already.
+	Title string
+	Note  string
+	// Kind says what waits (the plan wait kinds below). Home is its item on
+	// Home, where it is read whole and answered; "" for what is decided on
+	// the plan's own page alone (its approval, its proposed steps). Task is
+	// the task that waits, "" for the plan's own approval and its proposals.
+	Kind string
+	Home string
+	Task string
 }
+
+// What a plan waits on the owner for (planWait.Kind).
+const (
+	planWaitApproval = "approval" // the captured plan itself
+	planWaitGate     = "gate"     // a gate that names the owner
+	planWaitProposed = "proposed" // steps held for the owner's approval
+	planWaitClaim    = "claim"    // a step in progress nobody's live claim carries
+)
 
 // The places on a plan's page its head leads to: the title row's Approve
 // form, and the proposed steps' panel.
@@ -208,11 +227,7 @@ const (
 func (pg *planGraphs) waitsOnOwner(e planEntry, g plans.Graph, pc planStepCtx) []planWait {
 	var out []planWait
 	if e.canApprove() {
-		w := planWait{Href: "#" + planApproveID, Jump: true, Text: "The plan waits for your approval"}
-		if e.status() == plans.StatusDraft {
-			w.Text = "The plan is a draft you can approve"
-		}
-		out = append(out, w)
+		out = append(out, planApprovalWait(e.status()))
 	}
 	at := func(id string) (href string, jump bool) {
 		if pc.onPage[id] {
@@ -226,7 +241,8 @@ func (pg *planGraphs) waitsOnOwner(e planEntry, g plans.Graph, pc planStepCtx) [
 		if !ok || !ownerneeds.GateOpen(t) {
 			continue
 		}
-		w := planWait{Asks: t.Gate.Decision != "", Text: t.Gate.What, Note: pg.holds(read, gate)}
+		w := planWait{Kind: planWaitGate, Task: t.ID, Home: homeItemHref(needs.ItemID(needs.Gates, t.ID)),
+			Asks: t.Gate.Decision != "", Text: t.Gate.What, Title: shownTitle(t.Title), Note: pg.holds(read, gate)}
 		if w.Asks {
 			w.Text = t.Gate.Decision
 		}
@@ -244,17 +260,31 @@ func (pg *planGraphs) waitsOnOwner(e planEntry, g plans.Graph, pc planStepCtx) [
 			proposed++
 		}
 		if why := ownerNeed(t, pc.now); why == ownerneeds.ReasonLapsed || why == ownerneeds.ReasonClaimless {
-			w := planWait{Text: shownTitle(t.Title),
+			kind := needs.Unclaimed
+			if why == ownerneeds.ReasonLapsed {
+				kind = needs.Lapsed
+			}
+			w := planWait{Kind: planWaitClaim, Task: t.ID, Home: homeItemHref(needs.ItemID(kind, t.ID)), Text: shownTitle(t.Title),
 				Note: wordFor(taskFacts{Status: string(core.TaskInProgress), Holder: why == ownerneeds.ReasonLapsed}).Text}
 			w.Href, w.Jump = at(t.ID)
 			loose = append(loose, w)
 		}
 	}
 	if proposed > 0 {
-		out = append(out, planWait{Href: "#" + planProposalsID, Jump: true,
+		out = append(out, planWait{Kind: planWaitProposed, Href: "#" + planProposalsID, Jump: true,
 			Text: plural(proposed, "step waits", "steps wait") + " for your approval"})
 	}
 	return append(out, loose...)
+}
+
+// planApprovalWait is a captured plan's own approval as a thing that waits
+// on the owner: its page's Approve.
+func planApprovalWait(status string) planWait {
+	w := planWait{Kind: planWaitApproval, Href: "#" + planApproveID, Jump: true, Text: "The plan waits for your approval"}
+	if status == plans.StatusDraft {
+		w.Text = "The plan is a draft you can approve"
+	}
+	return w
 }
 
 // holds words what one gate of a plan holds, as the plan's answer counts it

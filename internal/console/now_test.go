@@ -341,7 +341,7 @@ func TestNwNow_ClampedTitlesKeepTheirWholeText(t *testing.T) {
 		"an agent's row wraps its title, and cuts none of it")
 	require.Regexp(t, `<a class="t" href="/console/tasks/[0-9A-Z]{26}" title="`+title+`" data-peek>Its task</a>`, body)
 	require.Regexp(t, `<a class="t" href="/console/tasks/[0-9A-Z]{26}" title="Move the metrics exporter to its new port"`, body)
-	require.Contains(t, body, `<span class="mono nm" title="plan:`+f.notedPlan+`">`)
+	require.Contains(t, body, `<span class="nm" title="plan:`+f.notedPlan+`">`)
 	require.Contains(t, body, `" title="plan:`+f.notedPlan+`">plan:`+f.notedPlan+`</a>`)
 
 	css := string(consoleCSS)

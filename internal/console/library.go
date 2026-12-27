@@ -217,6 +217,8 @@ type libLink struct {
 	// Value is the choice's own query value where the control sets one: the
 	// Project menu's ?project= ("" for All projects, "global", or a slug).
 	Value string
+	// Dot is the memory kind whose dot the choice wears ("" for none).
+	Dot string
 }
 
 // libField is one hidden input the text filter's form carries, so typing

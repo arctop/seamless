@@ -52,9 +52,10 @@ func TestWr6Needs_TheBadgeEqualsTheItem(t *testing.T) {
 		require.Equal(t, "queue", badge.Kind)
 		require.Equal(t, want, badge.Count)
 		require.Len(t, rows, badge.Count, "the badge counts the rows")
+		queue := r.page(homeItemsPath)
 		for _, row := range rows {
 			require.True(t, row.Blocking, "its requester waits on it")
-			require.Contains(t, page, `id="`+row.Dom+`"`)
+			require.Contains(t, queue, `id="`+row.Dom+`"`)
 		}
 	}
 	equal(0)

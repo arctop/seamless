@@ -53,13 +53,14 @@ func pvbStep(t *testing.T, db *sql.DB, project, plan, title string, at time.Time
 	return k.ID
 }
 
-// pvbCard is a card on the board: from its anchor to the next card or group.
+// pvbCard is a card on the board, or a plan's line in a group's index: from
+// its anchor to the next card, line or group.
 func pvbCard(t *testing.T, page, project, slug string) string {
 	t.Helper()
 	at := strings.Index(page, `id="`+planAnchor(project, slug)+`"`)
 	require.GreaterOrEqual(t, at, 0, "no card for %s/%s", project, slug)
 	card := page[at:]
-	for _, end := range []string{`<div class="plan-card`, `<section class="plan-group`, `<details class="plan-done-group`} {
+	for _, end := range []string{`<article class="plan-card`, `<div class="plan-card`, `<div class="wk-idx"`, `<li class="wk-idx-row"`, `<section class="plan-group`, `<details class="plan-done-group`} {
 		if i := strings.Index(card[1:], end); i >= 0 {
 			card = card[:i+1]
 		}
@@ -93,8 +94,10 @@ func TestPvbBoard_StalledPlanIsVisibleWithoutAWindow(t *testing.T) {
 	card := pvbCard(t, page, "example-ops", "metrics")
 	require.Contains(t, card, `data-stalled="14"`)
 	require.Contains(t, card, "stalled 14d")
-	require.Contains(t, card, "0/2 done")
-	require.Contains(t, card, `<details class="plan-fold" id="fold-plan-example-ops:metrics">`, "a stalled plan's line is shut, and loads its steps when opened")
+	require.Contains(t, card, `<b>0</b> of 2<span class="sr-only"> steps closed</span>`)
+	require.Contains(t, card, `<li class="wk-now-note" data-now="stalled">1 step can start, and no agent has claimed one.</li>`,
+		"a stalled plan says since when and why")
+	require.Contains(t, card, `<details class="plan-fold" id="fold-plan-example-ops:metrics">`, "a stalled plan's card is shut, and loads its steps when opened")
 	require.NotContains(t, card, `<details class="step`, "and renders none until then")
 	stepsURL := "/console/plans/metrics?project=example-ops&amp;steps=1"
 	require.Contains(t, card, `data-plan-steps="`+stepsURL+`"`)
@@ -102,7 +105,10 @@ func TestPvbBoard_StalledPlanIsVisibleWithoutAWindow(t *testing.T) {
 	frag := getPeek(t, mux, strings.ReplaceAll(stepsURL, "&amp;", "&"))
 	require.Equal(t, http.StatusOK, frag.Code)
 	require.NotContains(t, frag.Body.String(), "<html", "what the opened plan shows, a fragment")
-	require.Contains(t, frag.Body.String(), `<b>1 step can start now.</b> 1 more follows. Longest chain left: 2.</p>`, "ready work, and nobody on it")
+	require.Contains(t, card, `data-now="next"><span class="wk-dot" data-trk="r"></span><a class="wk-now-t" href="/console/tasks/`+first+`">export the counters</a>`,
+		"ready work, and nobody on it: the card lists it")
+	require.Contains(t, card, `<span class="plan-answer" data-plan-answer="ahead">1 more follows. Longest chain left: 2.</span>`, "and its foot says only what follows")
+	require.NotContains(t, frag.Body.String(), "data-plan-answer", "the opened card repeats neither")
 	require.Contains(t, frag.Body.String(), `data-plan-narrative`, "the plan's own actions come with it")
 	require.Contains(t, frag.Body.String(), `id="`+first+`">`)
 	require.Contains(t, frag.Body.String(), `data-word="blocked"`)
@@ -196,7 +202,6 @@ func TestPvbPlanPage_StepsInDependencyOrderThenNarrativeThenNotes(t *testing.T) 
 		strings.Index(page, "Attached notes")
 	require.Less(t, steps, narrative, "steps first, then the narrative")
 	require.Less(t, narrative, attached, "then the attached notes")
-	require.Contains(t, page, `href="/console/projects/example-ops?tab=tasks#plan-storage"`, "the project chip opens the tab at the plan")
 
 	var d planDetailData
 	getJSON(t, mux, "/console/plans/storage?project=example-ops&format=json", &d)
@@ -219,7 +224,7 @@ func TestPvbBoard_DroppedStepReadsComplete(t *testing.T) {
 	line := page[strings.Index(page, `id="`+planAnchor("example-ops", "dns")+`"`):]
 	line = line[:strings.Index(line, "</div>")]
 	require.Contains(t, line, `data-plan-state="shipped"`)
-	require.Contains(t, line, "4/4 closed: 3 done, 1 dropped", "the plan reads complete, and says what was dropped")
+	require.Contains(t, line, "4 steps closed: 3 done, 1 dropped", "the plan reads complete, and says what was dropped")
 
 	var data plansData
 	getJSON(t, mux, "/console/plans?format=json", &data)
@@ -517,9 +522,11 @@ func TestPvbBoard_PageWeightWithTwentyActivePlans(t *testing.T) {
 	page := getHTMLBody(t, mux, "/console/plans")
 	t.Logf("board with 20 active plans of 10 steps: %d bytes", len(page))
 	require.Less(t, len(page), 308*1024, "the board stays under about 308 KB")
-	require.Equal(t, 20, strings.Count(page, `<details class="plan-fold"`), "every plan is one line that opens")
-	require.Len(t, regexp.MustCompile(`<details class="plan-fold" id="[^"]+" open>`).FindAllString(page, -1), 5, "only the plans that wait on the owner start open")
-	require.Equal(t, 15, strings.Count(page, ` data-plan-steps="`), "every other line loads its steps when it is opened")
+	require.Equal(t, 20, strings.Count(page, `<details class="plan-fold"`), "every plan is one card that opens")
+	require.Empty(t, regexp.MustCompile(`<details class="plan-fold" id="[^"]+" open>`).FindAllString(page, -1), "every card is shut")
+	require.Equal(t, 20, strings.Count(page, ` data-plan-steps="`), "and loads its steps when it is opened")
+	require.Equal(t, 5, strings.Count(page, `<li class="wk-wait-line" data-now="waits">`), "a plan that waits on the owner says so in one line")
+	require.Equal(t, 20, strings.Count(page, `<div class="trk" data-track `), "each with its track")
 }
 
 // A " -- " in a title is shown as a colon (the owner wants neither the double
@@ -536,7 +543,7 @@ func TestPvbPlanTitle_DashNeverSplits(t *testing.T) {
 	var data plansData
 	getJSON(t, mux, "/console/plans?format=json", &data)
 	require.Equal(t, "Generate CSS vars -- tokens.json", data.Rows[0].Title)
-	require.Equal(t, `a &lt;b&gt;: c`, string(planTitleHTML("a <b> -- c")), "escaped first")
+	require.Equal(t, `a &lt;b&gt;: c`, string(planTitleHTML("x", "a <b> -- c")), "escaped first")
 }
 
 // A plan says where it came from in words: captured from plan mode, or from

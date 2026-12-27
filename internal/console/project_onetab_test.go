@@ -139,7 +139,7 @@ func TestPvWorkspace_TasksTabDrawsNoOtherTabsRows(t *testing.T) {
 		"interactions":    `class="ix-row`,
 		"library list":    `data-ml-list`,
 		"session list":    `<div class="sess">`,
-		"overview panel":  `class="metricbar"`,
+		"overview panel":  `class="card pj-reach"`,
 	} {
 		require.NotContains(t, page, marker, "the Plans & tasks answer carries no %s", name)
 	}
@@ -332,7 +332,7 @@ func TestPvSessionsTab_CountsEachStateAndLinksAll(t *testing.T) {
 	require.Contains(t, panel, `<span class="h2-meta" data-session-tally>1 live &middot; 1 idle &middot; 62 completed &middot; 1 expired</span>`,
 		"expired is not completed, and idle is not live")
 	require.Contains(t, panel, `<p class="sess-more">60 of 65 &middot; <a href="/console/sessions?project=demo">all sessions</a></p>`)
-	require.Equal(t, 60, strings.Count(panel, `<div class="kit-row is-list agent-row row-link"`), "the newest 60 rows")
+	require.Equal(t, 60, strings.Count(panel, `<div class="kit-row is-list agent-row row-link`), "the newest 60 rows")
 	require.Equal(t, "65", pvPill(t, page, "Sessions"))
 
 	for id, state := range map[string]string{live: "live", idle: "idle", expired: "expired", resumed: "completed"} {

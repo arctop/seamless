@@ -8,6 +8,7 @@ package console
 // on a busy fleet a quiet project's activity is not in the newest few hundred.
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"html/template"
@@ -20,6 +21,7 @@ import (
 	"time"
 
 	"github.com/arctop/seamless/internal/core"
+	"github.com/arctop/seamless/internal/needs"
 	"github.com/arctop/seamless/internal/plans"
 	"github.com/arctop/seamless/internal/store"
 )
@@ -27,8 +29,8 @@ import (
 // Plans & tasks tab tuning. A closed block shorter than doneRunFold is not
 // worth hiding; a card's Next or Then column with more than colFoldOver rows
 // shows colFoldShown of them, so a long plan stays a page and not a scroll;
-// donePlansCap bounds the completed-plans fold; the ledger scans
-// planLedgerScan recent transitions and keeps planLedgerRows per plan;
+// donePlansCap bounds the completed-plans fold; the ledger keeps
+// planLedgerRows per plan and asks about its planLedgerAsk steps changed last;
 // planChainDepth caps the blocker walk; the off-plan card's closed fold shows
 // the offPlanClosedShown most recently closed tasks and links to the rest.
 const (
@@ -36,7 +38,7 @@ const (
 	colFoldOver        = 8
 	colFoldShown       = 6
 	donePlansCap       = 20
-	planLedgerScan     = 300
+	planLedgerAsk      = 12
 	planLedgerRows     = 3
 	planChainDepth     = 3
 	offPlanClosedShown = 10
@@ -71,6 +73,80 @@ type offPlanGroup struct {
 	Rows  []planStepVM
 }
 
+// projectWaitsVM is what waits on the owner in one project, above the plans
+// of its Plans & tasks tab: the first projectWaitsShown of them, oldest
+// first, and the rest behind one line. The rows are the needs model's items
+// (needsItems), named as Home names them (homeRows), so the tab keeps no
+// second list of what waits; each leads to its item on Home, where it is read
+// whole and answered. The tab draws no form for them.
+type projectWaitsVM struct {
+	Shown []projectWait
+	More  []projectWait
+}
+
+// Total is every row that waits.
+func (w projectWaitsVM) Total() int { return len(w.Shown) + len(w.More) }
+
+// projectWait is one row that waits on the owner: Dom is its element id,
+// stable, so a live refresh keeps the row and its focus; Mark its state
+// mark, in the task rows' vocabulary.
+type projectWait struct {
+	Dom, Kind, Href string
+	Label, Mark     string
+	Title, Sub      string
+	Since           time.Time
+}
+
+// projectWaitsShown is how many rows that wait a project's tab draws before
+// it folds the rest: the plans stay in view.
+const projectWaitsShown = 3
+
+// projectWaits is what waits on the owner in project, oldest first, as Home
+// orders it, each row a link to its item there.
+func (s *Service) projectWaits(r *http.Request, project string) projectWaitsVM {
+	var items []needs.Item
+	for _, it := range s.needsItems(r) {
+		if _, drawn := homeKinds[it.Kind]; !drawn || it.Project != project {
+			continue
+		}
+		items = append(items, it)
+	}
+	var out projectWaitsVM
+	for _, row := range homeRows(items) {
+		w := projectWait{Dom: "ww-" + strings.TrimPrefix(row.Dom, "hq-"), Kind: row.Kind, Href: row.Href, Label: row.Label,
+			Title: row.Title, Sub: withoutProject(row.Sub, project), Since: row.Since, Mark: "gate"}
+		switch row.Kind {
+		case needs.Lapsed:
+			w.Mark = "lapsed"
+		case needs.Unclaimed:
+			w.Mark = "claimless"
+		case needs.Proposed:
+			w.Mark = "proposed"
+		}
+		out.Shown = append(out.Shown, w)
+	}
+	if n := few(projectWaitsShown, len(out.Shown)); n < len(out.Shown) {
+		out.Shown, out.More = out.Shown[:n], out.Shown[n:]
+	}
+	return out
+}
+
+// withoutProject is a row's line of facts on its project's own page: Home
+// opens it with the project, which this page is.
+func withoutProject(sub, project string) string {
+	rest, led := strings.CutPrefix(sub, project)
+	if !led {
+		return sub
+	}
+	if rest == "" {
+		return ""
+	}
+	if after, ok := strings.CutPrefix(rest, " · "); ok {
+		return after
+	}
+	return sub // the project's name opens a longer word
+}
+
 // gateLineVM is one open gate a row waits on: its own, or a gate it depends
 // on, by who must act and what must happen.
 type gateLineVM struct {
@@ -100,7 +176,7 @@ type planTimelineVM struct {
 	GatesOpen int
 
 	// Counts words the unfinished steps for the head, each once by its word
-	// (planCounts): "1 in progress", "2 waiting on owner".
+	// (planCounts): "1 in progress", "2 waiting on you".
 	Counts []planCountVM
 	// Stalled marks open steps, none held, nothing moved for longer than
 	// planStalledAfter; StalledDays is for how long (planStalled).
@@ -167,6 +243,147 @@ type planTimelineVM struct {
 	TokenShared     int
 	Dropped         int
 	MomSettle       bool
+
+	// Track is the plan's steps as one picture (work_track.go), a cell a
+	// step. Hand is the steps a live claim is on, Loose the ones in progress
+	// that nobody's live claim carries, and Next the first of the steps that
+	// can start, the ones that unblock most first: what the card says of now
+	// without a click (fillNow). HandMore and NextMore are the ones past those
+	// it names. Waits is what the plan waits on the owner for
+	// (planGraphs.waitsOnOwner), and Week the steps closed in the last seven
+	// days.
+	Track              stepTrackVM
+	Hand, Loose, Next  []planStepVM
+	HandMore, NextMore int
+	Waits              []planWait
+	Week               int
+	// DoneURL is where a long run of closed steps is fetched from when its
+	// fold opens ("" while the card draws them itself).
+	DoneURL string
+}
+
+// How many steps a card names of each kind before it counts the rest.
+const (
+	planHandShown = 2
+	planNextShown = 3
+)
+
+// planStepsInPage is how many open steps a card of a project's tab carries
+// in the page, behind its fold: a plan with more fetches them when the fold
+// opens (Lazy), so one long plan never weighs the whole tab down.
+const planStepsInPage = 8
+
+// fillNow sets what the card says of now from its rows, in the track's
+// order: the track itself, who works on what, what nobody carries, and the
+// steps that can start next. now is the moment "the last seven days" ends.
+func (tl *planTimelineVM) fillNow(now time.Time) {
+	tl.Track = planTrack(tl.Cols, planHref(tl.Project, tl.Slug)+"&track=1", trackSizeLine)
+	var ready []planStepVM
+	week := now.Add(-7 * 24 * time.Hour)
+	for _, st := range planTrackSteps(tl.Cols) {
+		switch trackStateOf(st) {
+		case trackLive:
+			tl.Hand = append(tl.Hand, st)
+		case trackLoose:
+			tl.Loose = append(tl.Loose, st)
+		case trackReady:
+			ready = append(ready, st)
+		case trackDone, trackDropped:
+			if st.Closed.After(week) {
+				tl.Week++
+			}
+		}
+	}
+	slices.SortStableFunc(ready, func(a, b planStepVM) int { return len(b.Unblocks) - len(a.Unblocks) })
+	hand, next := few(planHandShown, len(tl.Hand)), few(planNextShown, len(ready))
+	tl.HandMore, tl.Hand = len(tl.Hand)-hand, tl.Hand[:hand]
+	tl.NextMore, tl.Next = len(ready)-next, ready[:next]
+}
+
+// NowSaid reports a card whose lines say what can be done with the plan now
+// (plan-now: the steps in hand, the ones nobody carries, the ones that can
+// start, what waits on the owner, and on a stalled plan why it stands). Its
+// foot then draws only the rest of the plan's answer (plans.Answer's Ahead),
+// so the card says no fact twice.
+func (tl planTimelineVM) NowSaid() bool {
+	return tl.Stalled || len(tl.Hand)+len(tl.Loose)+len(tl.Next)+len(tl.Waits) > 0
+}
+
+// Left is the steps still open.
+func (tl planTimelineVM) Left() int { return tl.Total - tl.Done }
+
+// Mix is the plan's steps counted by state, for the legend under its track.
+func (tl planTimelineVM) Mix() workMix { return workMix(nil).add(tl.Track) }
+
+// PageTrack is the plan's track at the size its own page draws it.
+func (tl planTimelineVM) PageTrack() stepTrackVM {
+	t := tl.Track
+	t.Size = trackSizePage
+	return t
+}
+
+// planWaitsID is the panel of a plan's page that lists what the plan waits
+// on the owner for: where a card's wait line leads when it counts several.
+const planWaitsID = "plan-waits"
+
+// WaitsHref is where a card's wait line leads. One thing that waits leads to
+// itself: its item on Home, where it is read whole and answered, else its
+// place on the plan's page (the plan's own approval, its proposed steps).
+// Several lead to the plan's page, at the panel that lists them.
+func (tl planTimelineVM) WaitsHref() string {
+	if len(tl.Waits) == 1 {
+		switch w := tl.Waits[0]; {
+		case w.Home != "":
+			return w.Home
+		case w.Jump:
+			return tl.Href() + w.Href
+		default:
+			return w.Href
+		}
+	}
+	return tl.Href() + "#" + planWaitsID
+}
+
+// WaitsLead is the first thing the plan waits on the owner for, in its own
+// words, and whether those words are a question: what the wait line says
+// after its count.
+func (tl planTimelineVM) WaitsLead() *planWait {
+	if len(tl.Waits) == 0 || tl.Waits[0].Kind == planWaitApproval {
+		return nil // the line's own Approve says it
+	}
+	return &tl.Waits[0]
+}
+
+// WaitsText counts what the plan waits on the owner for, in a line: "1
+// question waits on you", "3 things wait on you".
+func (tl planTimelineVM) WaitsText() string {
+	asks := 0
+	for _, w := range tl.Waits {
+		if w.Asks {
+			asks++
+		}
+	}
+	switch n := len(tl.Waits); {
+	case n == 0:
+		return ""
+	case asks == n:
+		return plural(n, "question waits", "questions wait") + " on you"
+	}
+	return plural(len(tl.Waits), "thing waits", "things wait") + " on you"
+}
+
+// StalledWhy says why a stalled plan stands: nobody took what can start, or
+// nothing can. For how long is the card's chip.
+func (tl planTimelineVM) StalledWhy() string {
+	switch {
+	case len(tl.Loose) > 0:
+		return "A step in progress has no live claim"
+	case tl.Claimable > 0:
+		return plural(tl.Claimable, "step can start", "steps can start") + ", and no agent has claimed one"
+	case len(tl.Waits) > 0:
+		return "It waits on you"
+	}
+	return "Nothing can start"
 }
 
 // CardID is the card's anchor: plan-<slug> on the project tab, where a slug
@@ -193,7 +410,7 @@ func (tl planTimelineVM) StarAction() string {
 }
 
 // TitleHTML is the card's title for display (planTitleHTML).
-func (tl planTimelineVM) TitleHTML() template.HTML { return planTitleHTML(tl.Title) }
+func (tl planTimelineVM) TitleHTML() template.HTML { return planTitleHTML(tl.Slug, tl.Title) }
 
 // ProjectLabel is the card's project as the board shows it.
 func (tl planTimelineVM) ProjectLabel() string { return planProjectLabel(tl.Project) }
@@ -254,6 +471,17 @@ type planColVM struct {
 
 // Done reports the column of closed steps.
 func (c planColVM) Done() bool { return c.Key == planColDone }
+
+// doneFetchOver is how many closed steps a card draws in its page: a longer
+// run is fetched when its fold opens.
+const doneFetchOver = 6
+
+// Fetched reports a folded run the page leaves out and fetches from url when
+// its fold opens: a long run of closed steps, on a card that names where
+// (planTimelineVM.DoneURL).
+func (c planColVM) Fetched(url string) bool {
+	return c.Done() && url != "" && len(c.Folded) > doneFetchOver
+}
 
 // Steps is every row of the column, in its order.
 func (c planColVM) Steps() []planStepVM { return slices.Concat(c.Shown, c.Folded) }
@@ -389,6 +617,16 @@ func (st planStepVM) Work() workRow {
 
 // LockedIn is the locked projects the step's locked blockers sit in, once each.
 func (st planStepVM) LockedIn() []string { return slices.Compact(slices.Clone(st.LockedBlockers)) }
+
+// DepIDs is the ids of the tasks an unfinished step names as its blockers,
+// a space between them, for the page that lights the chain a row stands in;
+// "" for a closed step, whose edges are spent.
+func (st planStepVM) DepIDs() string {
+	if st.State == "done" {
+		return ""
+	}
+	return strings.Join(st.deps, " ")
+}
 
 // HoldsText is a gate row's count of what it holds: for a plan's gate the
 // plan's steps and the tasks elsewhere apart, in the words its page's head
@@ -601,15 +839,17 @@ func (s *Service) fillTasksTab(ctx context.Context, data *projectWorkspaceData, 
 		// and names no project.
 		tl.Anchor, tl.ShowProject = "", false
 		tl.Return, tl.Stale, tl.Recent = ret, stale[pl.Slug], ledger[pl.Slug]
-		tl.StartOpen = len(graphs.waitsOnOwner(e, g, pc)) > 0
+		tl.DoneURL = planHref(slug, pl.Slug) + "&steps=" + planStepsDone
+		if tl.Left() > planStepsInPage {
+			// A long plan's steps are fetched when its card is opened, as
+			// the board fetches every card's.
+			tl.Lazy, tl.StepsURL = true, planHref(slug, pl.Slug)+"&steps=1"
+		}
 		suggestIDs = append(suggestIDs, suggestPlanKey(slug, pl.Slug))
 		cards = append(cards, tl)
 		inPlans += pl.Total - pl.Done
 	}
 	awaiting, notStarted := noteOnlyCards(notes, hasSteps, slug, ret)
-	for i := range awaiting {
-		awaiting[i].StartOpen = true // a capture that waits for the owner's approval
-	}
 	data.Plans = append(append(awaiting, cards...), notStarted...)
 	// The Gardener's waiting suggestions about these plans, one statement
 	// for the tab (suggest.go).
@@ -673,6 +913,7 @@ func noteOnlyCards(notes map[string]core.Note, hasSteps map[string]bool, project
 		tl.Answer = plans.AnswerFor(plans.AnswerInput{Capture: tl.Capture, Status: tl.Status})
 		switch tl.Status {
 		case plans.StatusDraft, plans.StatusPresented:
+			tl.Waits = []planWait{planApprovalWait(tl.Status)}
 			awaiting = append(awaiting, tl)
 		case plans.StatusApproved:
 			notStarted = append(notStarted, tl)
@@ -918,7 +1159,9 @@ func (s *Service) planStep(ctx context.Context, t core.Task, pc planStepCtx) pla
 	}
 	live := t.ClaimLive(pc.now)
 	step.Claim = claimOf(string(t.Status), t.IsGate(), live)
-	step.Ask = askOf(gateView(t), taskKind(t), t.Status.Closed(), live, step.page())
+	if step.Ask = askOf(gateView(t), taskKind(t), t.Status.Closed(), live, step.page()); step.Ask != nil {
+		step.Ask.Fold = true // a step is a row of a list: Answer opens the field
+	}
 	// A held row still names its holder once the lease runs out: that pairing --
 	// in_progress, a claimant, an expired lease -- is precisely the row an owner
 	// has to intervene on. core.Task.ClaimLive stays the authority on held-ness
@@ -1128,7 +1371,8 @@ func groupSteps(steps []planStepVM) (live, closed []planStepVM) {
 // in Done. A column with no row is left out. A long Done folds whole
 // (doneRunFold), and a long Next or Then folds its end (colFoldOver), but for
 // a row that takes the owner's answer: what waits on the owner is never
-// behind a fold. Now is what can move, so it is never folded.
+// behind a fold. Now is what can move, so it is never folded; its rows stand
+// in the track's order (trackRank), the steps in hand first.
 func planColumns(steps []planStepVM, g plans.Graph) []planColVM {
 	live, closed := groupSteps(steps)
 	rows := map[string][]planStepVM{planColDone: closed}
@@ -1156,6 +1400,14 @@ func planColumns(steps []planStepVM, g plans.Graph) []planColVM {
 				}
 				col.Folded = append(col.Folded, st)
 			}
+		case col.Key == plans.ColumnNow:
+			// What can move, in the order the plan's track draws it: what
+			// is in hand first, then what nobody carries, what waits on the
+			// owner, and what can start, each in the column's own order.
+			col.Shown = slices.Clone(steps)
+			slices.SortStableFunc(col.Shown, func(a, b planStepVM) int {
+				return trackRank(trackStateOf(a)) - trackRank(trackStateOf(b))
+			})
 		default:
 			col.Shown = steps
 		}
@@ -1246,35 +1498,42 @@ func betterPrimary(a, b core.Note) bool {
 	return plans.EarlierPrimary(a, b)
 }
 
-// planLedger reads the project's recent task transitions once and buckets the
-// newest few per plan. Events carry no plan slug, so the plan filter is
-// Go-side against the page's step set; the project filter is the read's own
-// (ProjectEvents), so a quiet project's transitions are there however busy
-// the fleet is. Best-effort: a feed error costs the ledger line, not the tab.
+// planLedger is each plan's newest few transitions, one a step: a step that
+// was created, claimed and finished is one thing that happened. The steps
+// asked about are each plan's planLedgerAsk changed last: a transition writes
+// the step's row, so the newest ones are among them, and the read is one
+// statement that costs the same however long the plans and the log are.
+// Best-effort: a failed read costs the ledger line, not the page.
 func (s *Service) planLedger(ctx context.Context, project string, steps map[string]core.Task, namer func(string) core.Session) map[string][]planLedgerVM {
 	if s.cfg.Events == nil {
 		return nil
 	}
-	evs, err := s.eventLog(ctx).ProjectEvents(ctx, project, []core.EventKind{core.EventTaskTransition}, nil, planLedgerScan)
+	byPlan := map[string][]core.Task{}
+	for _, t := range steps {
+		if t.PlanSlug != "" {
+			byPlan[t.PlanSlug] = append(byPlan[t.PlanSlug], t)
+		}
+	}
+	var ids []string
+	for _, own := range byPlan {
+		slices.SortFunc(own, func(a, b core.Task) int {
+			return cmp.Or(b.UpdatedAt.Compare(a.UpdatedAt), cmp.Compare(b.ID, a.ID))
+		})
+		for _, t := range own[:min(planLedgerAsk, len(own))] {
+			ids = append(ids, t.ID)
+		}
+	}
+	evs, err := s.eventLog(ctx).LatestOfItems(ctx, ids, core.EventTaskTransition)
 	if err != nil {
 		s.logger.Warn("console: plan ledger", "project", project, "error", err)
 		return nil
 	}
 	out := map[string][]planLedgerVM{}
-	// One entry per STEP, not per event: a step that was created, claimed and
-	// finished inside the window is one thing that happened, and spending all
-	// three ledger slots on its title repeated verbatim says nothing. Events
-	// arrive newest first, so the first sighting of a step is its latest state.
-	seen := map[string]bool{}
 	for _, e := range evs {
-		if seen[e.ItemID] {
+		step := steps[e.ItemID]
+		if len(out[step.PlanSlug]) >= planLedgerRows {
 			continue
 		}
-		step, ok := steps[e.ItemID]
-		if !ok || step.PlanSlug == "" || len(out[step.PlanSlug]) >= planLedgerRows {
-			continue
-		}
-		seen[e.ItemID] = true
 		row := planLedgerVM{
 			StepID: step.ID, StepTitle: step.Title, When: e.TS,
 			Owner: payloadStr(e.Payload, "by") == "console",

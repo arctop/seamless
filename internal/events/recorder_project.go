@@ -2,6 +2,7 @@ package events
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -33,6 +34,30 @@ func (r *Recorder) ProjectEvents(ctx context.Context, project string, kinds, exc
 	rows, err := r.rdb().QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, fmt.Errorf("events.ProjectEvents: %w", err)
+	}
+	return scanEvents(rows)
+}
+
+// LatestOfItems is the newest event of one kind for each of the given items,
+// newest first; an item without one is left out. It takes a step down the item
+// index for each item, so what it costs goes by the items asked for and never
+// by how much else the log holds.
+func (r *Recorder) LatestOfItems(ctx context.Context, items []string, kind core.EventKind) ([]core.Event, error) {
+	if len(items) == 0 {
+		return nil, nil
+	}
+	list, err := json.Marshal(items)
+	if err != nil {
+		return nil, fmt.Errorf("events.LatestOfItems: %w", err)
+	}
+	// +kind keeps the planner on the item index.
+	rows, err := r.rdb().QueryContext(ctx, `SELECT `+eventCols+` FROM events
+		WHERE id IN (SELECT (SELECT e.id FROM events e WHERE e.item_id = item.value AND +e.kind = ?
+		                     ORDER BY e.ts DESC, e.id DESC LIMIT 1)
+		               FROM json_each(?) item)
+		ORDER BY ts DESC, id DESC`, string(kind), string(list))
+	if err != nil {
+		return nil, fmt.Errorf("events.LatestOfItems: %w", err)
 	}
 	return scanEvents(rows)
 }

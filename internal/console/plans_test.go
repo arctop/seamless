@@ -499,9 +499,9 @@ func TestPlans_HTMLGroupsInOrder(t *testing.T) {
 		require.GreaterOrEqual(t, i, 0, "group %s present", id)
 		return i
 	}
-	order := []int{at("pg-needs"), at("pg-inprogress"), at("pg-stalled"), at("pg-ready"), at("pg-shipped")}
+	order := []int{at("pg-needs"), at("pg-inprogress"), at("pg-ready"), at("pg-stalled"), at("pg-shipped")}
 	for i := 1; i < len(order); i++ {
-		require.Less(t, order[i-1], order[i], "the groups read in the plan note's order")
+		require.Less(t, order[i-1], order[i], "what waits on the owner first, then the most alive: in progress, ready, stalled, shipped")
 	}
 	for slug, group := range map[string]string{"my-plan": "pg-needs", "wip-plan": "pg-inprogress",
 		"quiet-plan": "pg-stalled", "ready-plan": "pg-ready"} {
@@ -567,9 +567,9 @@ func TestPlans_TokenRollupSurfaces(t *testing.T) {
 	require.Equal(t, 483000, d.Row.Tokens)
 	require.Equal(t, 2, d.Row.TokenSessions)
 
-	board := getHTMLBody(t, mux, "/console/plans?w=all")
-	require.Contains(t, board, "~483k tok (1 unreported)</span>",
-		"the card carries the compact total, the live session disclosed, not silently dropped")
+	opened := getHTMLBody(t, mux, "/console/plans/my-plan?project=demo&steps=1")
+	require.Contains(t, opened, "~483k tok (1 unreported)</span>",
+		"the opened card carries the compact total, the live session disclosed, not silently dropped")
 	page := getHTMLBody(t, mux, "/console/plans/my-plan?project=demo")
 	require.Contains(t, page, "~483k model tokens", "the page's fact carries the qualified total")
 	require.Contains(t, page, "(1 unreported)", "the live session is disclosed, not silently dropped")

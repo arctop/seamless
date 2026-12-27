@@ -45,7 +45,7 @@ func ppBlock(t *testing.T, frame, start, end string) string {
 }
 
 var (
-	ppBackRe  = regexp.MustCompile(`<a class="item-back" href="([^"]*)" data-item-back>.*?<span[^>]*>([^<]*)</span></a>`)
+	ppBackRe  = regexp.MustCompile(`<a class="item-back[^"]*" href="([^"]*)" data-item-back[^>]*>.*?<span[^>]*>([^<]*)</span></a>`)
 	ppCrumbRe = regexp.MustCompile(`<nav class="item-crumbs" aria-label="Where this lives">(.*?)</nav>`)
 	ppLinkRe  = regexp.MustCompile(`<a href="([^"]*)"[^>]*>([^<]*)</a>`)
 )
@@ -131,9 +131,11 @@ func TestPpPlanPageIsTheFrame(t *testing.T) {
 
 	facts := ppBlock(t, frame, `<div class="item-facts">`, "</header>")
 	require.Contains(t, facts, `data-plan-source="capture">captured from plan mode &middot; <span class="mono">storage.md</span>`)
-	require.Contains(t, facts, "0/3 steps done")
-	require.Contains(t, facts, `<span data-count="ready">1 ready</span>`)
-	require.Contains(t, facts, `<span data-count="blocked">2 blocked</span>`)
+	require.NotContains(t, facts, "steps done", "where the plan stands is the cockpit's to say, once")
+	cock := ppBlock(t, frame, `data-plan-cockpit>`, "</section>")
+	require.Contains(t, cock, `<strong>0</strong><span>of 3 steps closed`)
+	require.Contains(t, cock, `<b>1</b> ready</li>`)
+	require.Contains(t, cock, `<b>2</b> blocked</li>`)
 	require.Contains(t, facts, "1 agent run")
 	require.Contains(t, facts, "updated <time")
 
@@ -162,9 +164,7 @@ func TestPpPlanPageIsTheFrame(t *testing.T) {
 	require.Contains(t, attached, `Attached notes <span class="count">2</span>`)
 	require.Contains(t, attached, ">Storage research</a>")
 	require.Contains(t, attached, `>[Explore] the old store</a> <span class="badge">agent-cache</span>`)
-	project := ppBlock(t, side, `data-item-card="project"`, "</section>")
-	require.Contains(t, project, `href="/console/projects/example-ops?tab=tasks#plan-storage"`, "the project opens its tab at the plan")
-	require.Contains(t, project, `<a class="item-all" href="/console/plans?project=example-ops">Every plan in example-ops`)
+	require.NotContains(t, side, `data-item-card="project"`, "the trail over the title names the project and its plans, once")
 }
 
 // Approve on the plan's page returns to the page (the follow contract: the
@@ -211,7 +211,7 @@ func TestPpStatusInWordsAndNoNote(t *testing.T) {
 		"ready work and nobody on it: the plan says so itself")
 
 	frame := ppFrame(t, getHTMLBody(t, db.mux, "/console/plans/bare-plan?project=example-ops"))
-	require.Contains(t, frame, `<h1 class="item-title mono">bare-plan<button`, "no narrative: the slug, in mono")
+	require.Contains(t, frame, `<h1 class="item-title">bare-plan<button`, "no narrative: the slug is the title")
 	require.NotContains(t, frame, "star-form", "nothing to star without a note")
 	require.NotContains(t, frame, `data-item-card="narrative"`)
 	require.Contains(t, frame, `data-no-note>No narrative note yet.`)
@@ -229,9 +229,7 @@ func TestPpGlobalPlanPage(t *testing.T) {
 	require.Equal(t, "/console/plans?project=global", href)
 	require.Equal(t, "Plans in the global scope", label)
 	require.Equal(t, [][2]string{{"global", "/console/plans?project=global"}, {"Plans", "/console/plans?project=global"}}, ppCrumbs(t, frame))
-	project := ppBlock(t, frame, `data-item-card="project"`, "</section>")
-	require.Contains(t, project, `<span class="item-card-title mono" data-plan-project="global">global</span>`)
-	require.Contains(t, project, `>Every plan in the global scope<`)
+	require.NotContains(t, frame, `data-item-card="project"`)
 }
 
 // The board's switcher keeps the text filter and the window in every row,
@@ -259,7 +257,9 @@ func TestPpBoardSwitcherKeepsTheFilters(t *testing.T) {
 	require.Equal(t, "/console/plans?q=rollout&w=7d", v.All.Href, "All projects drops the project only")
 	require.False(t, v.All.On)
 	require.Contains(t, body, `<input type="hidden" name="project" value="example-web">`, "the text filter's form keeps the project")
-	require.Contains(t, body, `href="/console/plans?project=example-web&amp;q=rollout&amp;w=30d#pg-shipped">30d</a>`, "the window links keep it")
+	require.NotContains(t, body, ">30d</a>", "the window is about what shipped: the open plans have none to choose")
+	require.Regexp(t, `href="/console/plans\?[^"]*project=example-web&amp;q=rollout&amp;w=30d#pg-shipped">30d</a>`,
+		getHTMLBody(t, db.mux, "/console/plans?lens=shipped&project=example-web&q=rollout&w=7d"), "the Shipped lens's window links keep it")
 	require.Contains(t, body, `id="`+planAnchor("example-web", "web-rollout")+`"`)
 	require.NotContains(t, body, `id="`+planAnchor("example-ops", "ops-rollout")+`"`)
 }

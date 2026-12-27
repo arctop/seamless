@@ -135,6 +135,24 @@ type sessionsData struct {
 	Matched int  `json:"matched"`
 	Cap     int  `json:"cap"`
 	Capped  bool `json:"capped,omitempty"`
+	// AllHref is this list with every row drawn (?all=1), "" where it is.
+	AllHref string `json:"-"`
+}
+
+// Counted is what the head's number counts: sessions of the window or the
+// day, "matching" once a filter or the search leaves some of them out.
+func (d sessionsData) Counted() string {
+	words := nounOf(d.Matched, "session", "sessions")
+	if (d.Filter != "" && d.Filter != "all") || d.Query != "" || d.Retained != "" || d.Verdict != "" || d.Project != "" {
+		words = "matching " + words
+	}
+	switch {
+	case d.Day != "":
+		return words + " on " + d.DayLabel
+	case d.Window == "all":
+		return words + ", all time"
+	}
+	return words + " in the last " + d.WindowLabel
 }
 
 // ShowFlagFilter reports whether the page offers the flag filter.
@@ -142,6 +160,15 @@ func (d sessionsData) ShowFlagFilter() bool { return d.Flagged > 0 || d.Verdict 
 
 // sessionsPath is the Sessions list's address.
 const sessionsPath = "/console/sessions"
+
+// How many rows of a state the page draws before "Show all" asks for the
+// rest: the live ones are read whole, what ended is looked up. A list of one
+// state (its filter) shows more of it.
+const (
+	sessionsLiveFirst  = 40
+	sessionsGroupFirst = 15
+	sessionsStateFirst = 60
+)
 
 // Group is the list's rows in one state, in the list's order: a page groups
 // its rows by state.
@@ -151,6 +178,16 @@ func (d sessionsData) Group(state store.SessionState) sessionGroup {
 		if r.State == string(state) {
 			g.Rows = append(g.Rows, r.Row)
 		}
+	}
+	first := sessionsGroupFirst
+	switch {
+	case d.Filter != "":
+		first = sessionsStateFirst
+	case state == store.SessionStateLive:
+		first = sessionsLiveFirst
+	}
+	if d.AllHref != "" && len(g.Rows) > first {
+		g.More, g.Rows = len(g.Rows)-first, g.Rows[:first]
 	}
 	switch state {
 	case store.SessionStateLive:
@@ -183,6 +220,8 @@ type sessionGroup struct {
 	Title, Gloss string
 	Count        int
 	Rows         []agentRow
+	// More is the rows of the list the page left out (sessionsData.AllHref).
+	More int
 }
 
 // sessionsListCap is how many sessions the list shows, the newest first; a
@@ -338,6 +377,8 @@ func (s *Service) sessionsList(w http.ResponseWriter, r *http.Request) {
 	// cap left out.
 	listFilter.Retained, listFilter.Query = store.SessionRetained(retained), query
 
+	r = s.navAhead(r)
+	ctx = r.Context()
 	sessions, err := store.ListSessionsWhere(ctx, s.db(ctx), listFilter)
 	if err != nil {
 		s.serverError(w, r, err)
@@ -396,6 +437,11 @@ func (s *Service) sessionsList(w http.ResponseWriter, r *http.Request) {
 	if dayParam != "" && features.Enabled(s.effectiveFeatures(ctx), features.Diary) {
 		diaryHref = diaryPath + "?day=" + dayStart.Format("2006-01-02")
 	}
+	allHref := ""
+	if q := r.URL.Query(); q.Get("all") != "1" {
+		q.Set("all", "1")
+		allHref = sessionsPath + "?" + q.Encode()
+	}
 	s.render(w, r, "sessions", pageData{
 		Title:  "Sessions",
 		Active: "sessions",
@@ -411,7 +457,7 @@ func (s *Service) sessionsList(w http.ResponseWriter, r *http.Request) {
 			Locked:  lockedProjects(ctx),
 			Verdict: verdict, Flagged: flagged,
 			Project: projectParam,
-			Matched: matched, Cap: listFilter.Limit, Capped: matched > len(rows),
+			Matched: matched, Cap: listFilter.Limit, Capped: matched > len(rows), AllHref: allHref,
 		},
 	})
 }
@@ -626,6 +672,14 @@ func (s *Service) sessionDetail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// ?part=timeline is the timeline alone, which the page fetches when its
+	// fold opens.
+	part := r.URL.Query().Get("part")
+	if part != "" && part != "timeline" {
+		s.badRequest(w, r, fmt.Sprintf("invalid part %q: valid values are timeline (or omit)", part))
+		return
+	}
+
 	var timeline []eventRow
 	var interactions []interactionRow
 	var tally events.SessionTally // every event's, whatever the timeline holds
@@ -700,6 +754,11 @@ func (s *Service) sessionDetail(w http.ResponseWriter, r *http.Request) {
 			}
 			interactions = append(interactions, toInteractionRow(e, namer))
 		}
+	}
+	if part != "" && !wantsJSON(r) {
+		s.renderReader(w, r, "session", "session-timeline", sessionDetail{
+			Session: sess, Interactions: interactions, Strip: buildSessionTimeline(interactions)})
+		return
 	}
 	readBack := 0
 	for itemID := range injected {

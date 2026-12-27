@@ -36,10 +36,10 @@ func agRow(t *testing.T, page, id string) string {
 	return rest
 }
 
-// The same agent is the same row on Now, on Sessions and on the Board: its
-// title, its project, its name as a chip that copies, its claim with the time
-// left, and what it last said on the board. The Board only reads, so there
-// the row carries no form.
+// The same agent is the same row on Now and on Sessions: its title, its
+// project, its name as a chip that copies, its claim with the time left, and
+// what it last said on the board. The Board draws no row of its own and
+// links to Now.
 func TestAgentRow_IsTheSameOnEveryScreen(t *testing.T) {
 	db, mux := newConsoleFeatures(t, bdOn)
 	sess := snSession(t, db, "cc/7c31a9e2-abcdef", "example-ops", core.SessionActive, "", time.Minute)
@@ -49,7 +49,7 @@ func TestAgentRow_IsTheSameOnEveryScreen(t *testing.T) {
 		Type: store.BoardStatus, Schema: "status/1",
 		Body: `{"reason":"none","schema":"status/1","state":"working","task":"` + task.ID + `"}`}, 3)
 
-	for _, path := range []string{"/console/now", "/console/sessions", "/console/board"} {
+	for _, path := range []string{"/console/now", "/console/sessions"} {
 		row := agRow(t, lkGet(t, mux, path), sess.ID)
 		require.Contains(t, row, `data-mark="live" data-state="live"`, path)
 		require.Contains(t, row, `data-peek data-list-row data-from="task">Fix the watcher race</a>`, path)
@@ -59,12 +59,13 @@ func TestAgentRow_IsTheSameOnEveryScreen(t *testing.T) {
 		require.Regexp(t, `<span class="lease" data-lease-exp="[^"]+"><svg.*?</svg><span class="v">\d+m left</span>`, row, path)
 		require.Regexp(t, `<p class="agent-said" data-said="[a-z]+"><svg.*?</svg><span>says it is working on it &middot; <time`, row, "%s: the title says which task", path)
 		require.Regexp(t, `<span class="kit-when">running \d+m &middot; <time[^>]*>seen 1m ago</time></span>`, row, path)
-		if path == "/console/board" {
-			require.NotContains(t, row, "<form", "the Board only reads")
-		} else {
-			require.Contains(t, row, `action="/console/favorites/session/`+sess.ID+`"`, path)
-		}
+		require.Contains(t, row, `action="/console/favorites/session/`+sess.ID+`"`, path)
 	}
+	// The Board draws no roster of its own: who is live is Now's, a link away.
+	board := lkGet(t, mux, "/console/board")
+	require.NotContains(t, board, "agent-row")
+	require.NotContains(t, board, `id="ag-`+sess.ID+`"`)
+	require.Contains(t, board, `<a class="bd-now" href="/console/now">Live agents on Now`)
 }
 
 // One predicate says which agents are live, so no two screens disagree: with
@@ -100,7 +101,10 @@ func TestAgentLive_EveryScreenCountsTheSame(t *testing.T) {
 	require.Len(t, board.Glance.Agents, 3)
 
 	page := lkGet(t, mux, "/console/sessions")
-	require.Regexp(t, `<small>3 <span class="hint term"><button[^>]*>live<.*? &middot; 5 <span class="hint term"><button[^>]*>idle<`, page)
+	require.Regexp(t, `<li data-state="live"><b>3</b> <span class="hint term"><button[^>]*>live<`, page)
+	require.Regexp(t, `<li data-state="idle"><b>5</b> <span class="hint term"><button[^>]*>idle<`, page)
+	require.Equal(t, 1, strings.Count(page, `>live</button>`), "the page says how many are live once")
+	require.Contains(t, page, `<i data-state="live" style="flex-grow:3"></i><i data-state="idle" style="flex-grow:5"></i>`, "the bar draws the same counts")
 	require.Contains(t, page, `data-state="idle"`)
 	require.NotRegexp(t, `\d+ (sessions )?active\b`, page, "open is not active")
 	row := agRow(t, page, quiet[0].ID)
@@ -162,7 +166,7 @@ func TestNowWire_LooksPastOneBusySource(t *testing.T) {
 }
 
 // A session's page answers five questions, in this order: what it was asked,
-// what it was given, what it did, what it cost, whether it went wrong. The
+// what it did, what it was given, what it cost, whether it went wrong. The
 // timeline follows them, folded; asking for its latest events opens it. What
 // the agent wrote is text: escaped, bounded, its hidden characters spelled out.
 func TestSessionPage_AnswersFiveQuestionsInOrder(t *testing.T) {
@@ -180,14 +184,14 @@ func TestSessionPage_AnswersFiveQuestionsInOrder(t *testing.T) {
 	page := getHTMLBody(t, mux, "/console/sessions/"+sess.ID)
 	at := -1
 	for _, part := range []string{`data-title-from="prompt">why is the nightly job slow?`, `<p class="session-end" data-wrong>`,
-		`id="session-asked"`, `id="session-given"`, `id="session-did"`, `id="session-cost"`, `id="session-wrong"`, `id="session-mishaps"`, `id="session-timeline"`} {
+		`id="session-asked"`, `id="session-did"`, `id="session-given"`, `id="session-cost"`, `id="session-wrong"`, `id="session-mishaps"`, `id="session-timeline"`} {
 		next := strings.Index(page, part)
 		require.Greater(t, next, at, "%s is missing or out of order", part)
 		at = next
 	}
 	require.Contains(t, page, `tabindex="0">why is the &lt;b&gt;nightly&lt;/b&gt; job slow?`, "escaped")
 	require.Contains(t, page, "look at the host first", "the prompt whole, past its first line")
-	require.NotContains(t, page[strings.Index(page, `id="session-asked"`):strings.Index(page, `id="session-given"`)], "\u202e", "a hidden character is spelled out")
+	require.NotContains(t, page[strings.Index(page, `id="session-asked"`):strings.Index(page, `id="session-did"`)], "\u202e", "a hidden character is spelled out")
 	require.Contains(t, page, "the start of it: the timeline has it whole", "and cut where it is long, saying so")
 	require.Regexp(t, `ended with findings &middot; <strong>1 mishap \(shell-trap\)</strong>`, page)
 	require.Regexp(t, `<details class="card session-timeline-card" id="session-timeline" data-live-skip>`, page, "folded")
@@ -228,7 +232,7 @@ func TestSessionPage_SaysWhatReachedItAndWhatItLeftBehind(t *testing.T) {
 	require.NoError(t, err)
 
 	page := getHTMLBody(t, mux, "/console/sessions/"+sess.ID)
-	given := page[strings.Index(page, `id="session-given"`):strings.Index(page, `id="session-did"`)]
+	given := page[strings.Index(page, `id="session-given"`):strings.Index(page, `id="session-cost"`)]
 	require.Contains(t, given, "it opened 1 of 2 (50%)")
 	require.Contains(t, given, `href="/console/events/`+id+`"`)
 	names := regexp.MustCompile(`id="given-([0-9A-Z]{26})"`).FindAllStringSubmatch(given, -1)

@@ -37,26 +37,27 @@ func ksTemplate(t *testing.T, name string) string {
 // and a form's name, which are no look.)
 var ksDead = regexp.MustCompile(`(class="([^"]*\s)?|\.)(plan-(head|slug|proj|tok|narrative)|prog|ready-n|tl-(pills|group|fold|foot|pager|more|none))[^\w-]`)
 
-// A plan's card has the kit's head: the title, the plan's own name to copy,
-// its project as a tag, its figures, its status as a chip in the status's
-// tone, the way to its narrative and Approve as the kit's button. Each keeps
-// the attribute a script, a key or a test finds it by.
+// A plan's card is drawn from the kit's parts: its title, its marks as
+// chips in each status's tone, the way to its narrative, and Approve as the
+// kit's button; its own are its head's frame, its figure, its track and the
+// quiet line with the plan's name to copy and its project. Each keeps the
+// attribute a script, a key or a test finds it by.
 func TestKitSlices_ThePlanCardsHeadIsDrawnFromTheKit(t *testing.T) {
 	card := ksTemplate(t, "plan_shared.html")
 	for _, part := range []string{
-		`<div class="kit-head is-item">`,
-		`<h3 class="kit-title"><a{{if not .HasNote}} class="mono"{{end}} href="{{.Href}}">{{.TitleHTML}}</a></h3>`,
-		`<span class="kit-tag is-bare" title="The plan's tag, the form an agent takes: copy it">plan:{{.Slug}}{{copyBtn (printf "plan:%s" .Slug)}}</span>`,
-		`<a class="kit-tag is-plain" href="{{.ProjectHref}}" data-plan-project="{{.ProjectLabel}}"`,
-		`<span class="kit-tag is-plain" data-plan-project="{{.ProjectLabel}}">`,
+		`<header class="wk-plan-hd">`,
+		`<h3 class="kit-title"><a href="{{.Href}}" data-no-panel>{{.TitleHTML}}</a></h3>`,
+		`<button type="button" class="copy-btn id-chip" data-copy="plan:{{.Slug}}" title="Copies the plan's tag, the form an agent takes">{{if .HasNote}}<span class="mono">plan:{{.Slug}}</span>{{else}}<span>copy tag</span>{{end}}</button>`,
+		`<a href="{{.ProjectHref}}" data-plan-project="{{.ProjectLabel}}">`,
+		`<span data-plan-project="{{.ProjectLabel}}">`,
 		`<span class="kit-sub" data-plan-tok title="`,
 		`<span class="kit-chip is-{{kitTone (planTone $.Status)}} is-fill" data-plan-status="{{$.Status}}">`,
 		`<span class="kit-chip is-plain is-fill" data-stalled title="`,
 		`<a class="kit-chip is-plain is-fill" href="/console/gardener"`,
 		`<a class="kit-link" href="/console/notes/{{.NoteID}}" data-plan-narrative`,
 		`<button class="kit-btn is-24" data-row-key="a" aria-keyshortcuts="a" type="submit" data-confirm="Approve this plan?`,
-		`<span class="kit-sub" data-plan-summary>`,
-		`<b data-count="ready">{{.Text}}</b>`,
+		`<span class="wk-plan-num" data-plan-summary>`,
+		`{{stepTrack .Track}}`,
 		`<span class="kit-chip is-brand is-fill" title="Changed since you caught up">new</span>`,
 	} {
 		require.Contains(t, card, part)
@@ -67,7 +68,7 @@ func TestKitSlices_ThePlanCardsHeadIsDrawnFromTheKit(t *testing.T) {
 		`<span class="kit-tag is-bare" title="The plan's tag, the form an agent takes: copy it">plan:{{.Row.Slug}}`,
 		`<span class="kit-chip is-{{kitTone (planTone $.Plan.Card.Status)}} is-fill" data-plan-status="{{$.Plan.Card.Status}}">`,
 		`<span class="kit-chip is-{{kitTone $.StateTone}} is-fill" data-plan-state="{{$.Plan.Card.State}}">`,
-		`<span class="kit-tag is-bare">plan:{{.Slug}}`,
+		`<button type="button" class="copy-btn id-chip" data-copy="plan:{{.Slug}}" title="Copies the plan's tag, the form an agent takes"><span class="mono">plan:{{.Slug}}</span></button>`,
 		`<span class="kit-tag is-plain">{{icon "folder-tree"}}{{.Project}}</span>`,
 	} {
 		require.Contains(t, page, part)
@@ -89,9 +90,10 @@ func TestKitSlices_TasksFrameIsDrawnFromTheKit(t *testing.T) {
 		`<details class="kit-group" id="tl-g-{{.Key}}" data-group="{{.Key}}"{{if .Open}} open{{end}}>`,
 		`<summary class="kit-head is-group"><h2>{{.Label}}</h2><span class="kit-gloss">{{.Gloss}}</span><span class="kit-count">`,
 		`<section class="kit-group" id="tl-g-{{.Key}}" data-group="{{.Key}}" aria-labelledby="tl-gh-{{.Key}}">`,
-		`<header class="kit-head is-group"><h2 id="tl-gh-{{.Key}}">{{.Label}}</h2><p class="kit-gloss">{{.Gloss}}</p><span class="kit-count">{{.Total}}</span></header>`,
+		`<header class="kit-head is-group"><h2 id="tl-gh-{{.Key}}">{{.Label}}</h2><p class="kit-gloss">{{.Gloss}}`,
+		`</p><span class="kit-count">{{if .More}}{{len .Rows}} of {{end}}{{.Total}}</span></header>`,
 		`<p class="kit-empty">Nothing ready to pick up`,
-		`<p class="kit-foot"><span>{{.More}} more ready &middot; <a href="{{.MoreHref}}" data-seam-query data-ready-more>show them</a></span></p>`,
+		`<p class="kit-foot tk-more"><span>{{.More}} {{.MoreWord}} &middot; <a href="{{.MoreHref}}" data-seam-query data-group-more{{if eq .Key "ready"}} data-ready-more{{end}}>show them</a></span></p>`,
 		`<footer class="kit-foot is-bar" id="tl-foot">`,
 		`<span class="kit-end" data-seam-query data-closed-pager>`,
 		`<a class="kit-btn is-32" href="{{.}}" rel="next">Older{{icon "chevron-right"}}</a>`,

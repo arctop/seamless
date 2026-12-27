@@ -28,7 +28,7 @@ func TestOperationalExplorerScreens_ShareOrientationChrome(t *testing.T) {
 			require.Contains(t, body, `class="ops-page" data-ops="`+tc.kind+`"`)
 			// The compact title row replaced the hero + control bar; the stage
 			// below it is unchanged.
-			require.Contains(t, body, `class="mv2-bar"`)
+			require.Regexp(t, `class="mv2-bar( is-two)?( [a-z]+-bar)?"`, body)
 			require.Contains(t, body, `class="mv2-count`)
 			require.NotContains(t, body, `class="lib-hero ops-hero"`)
 			require.NotContains(t, body, `class="lib-controlbar ops-controlbar`)
@@ -39,15 +39,16 @@ func TestOperationalExplorerScreens_ShareOrientationChrome(t *testing.T) {
 
 func TestProjectsExplorer_ExposesReachWindow(t *testing.T) {
 	_, mux := newConsole(t)
-	page := getPeek(t, mux, "/console/projects?w=7d")
+	page := getPeek(t, mux, "/console/projects?sort=coverage&w=7d")
 	require.Equal(t, http.StatusOK, page.Code)
 	body := page.Body.String()
 	require.Contains(t, body, "Reach window")
-	require.Contains(t, body, `href="/console/projects?group=activity&amp;sort=recent&amp;q=&amp;w=24h"`)
-	require.Contains(t, body, `href="/console/projects?group=activity&amp;sort=recent&amp;q=&amp;w=all"`)
+	require.Contains(t, body, `href="/console/projects?group=activity&amp;sort=coverage&amp;q=&amp;w=24h"`)
+	require.Contains(t, body, `href="/console/projects?group=activity&amp;sort=coverage&amp;q=&amp;w=all"`)
 	require.Contains(t, body, "</span> = active memories that reached an agent")
 	require.Contains(t, body, `class="project-summary-grid"`)
 	require.Contains(t, body, "Memory reach", "portfolio reach moved into the summary grid")
+	require.NotContains(t, getPeek(t, mux, "/console/projects?w=7d").Body.String(), "Reach window", "every other order is about work")
 }
 
 func TestProjectsExplorer_AtlasIsResponsive(t *testing.T) {

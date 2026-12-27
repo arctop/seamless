@@ -1,17 +1,18 @@
+{{define "styles"}}<link rel="stylesheet" href="{{static "screen-projects.css"}}">{{end}}
 {{define "content"}}
 {{with .Data}}
 {{$group := .Group}}{{$sort := .Sort}}{{$query := .Query}}{{$attn := eq .Show "attention"}}
 {{- /* The board's two level gates, each read once (screens.go surfaces):
-     knowledge reach is drawn from Standard up, the same level as Memories'
+     the Reach sort is offered from Standard up, the same level as Memories'
      reach, and the links into the Context screen only where that screen is
-     offered (Advanced). A row and a band are drawn by templates that see
-     only themselves, so they carry the first answer (ShowReach, projects.go). */ -}}
-{{$reach := $.Level.AtLeast "standard"}}{{$context := $.Level.AtLeast "advanced"}}
+     offered (Advanced). Knowledge reach itself is drawn under that sort alone
+     (ShowReach, projects.go), and a row and a band carry the answer. */ -}}
+{{$sortReach := $.Level.AtLeast "standard"}}{{$reach := .ShowReach}}{{$context := $.Level.AtLeast "advanced"}}
 <div class="ops-page" data-ops="projects" data-board-group="{{.Group}}" data-board-sort="{{.Sort}}">
-<header class="mv2-bar">
+<header class="mv2-bar is-two">
   <h1>{{icon "table-2"}}Projects</h1>{{about "projects"}}
   <span class="mv2-count" aria-label="{{.Projects}} project{{if ne .Projects 1}}s{{end}}">
-    <strong>{{.Projects}}</strong>project{{if ne .Projects 1}}s{{end}}<small>{{if .Working}}{{.Working}} agent{{if ne .Working 1}}s{{end}} working{{if .LiveScopes}} across {{.LiveScopes}} project{{if ne .LiveScopes 1}}s{{end}}{{end}}{{else}}no agents working now{{end}}{{if .Retired}} &middot; {{.Retired}} retired{{end}}</small>
+    <strong>{{.Projects}}</strong>project{{if ne .Projects 1}}s{{end}}{{if .Retired}}<small>{{.Retired}} retired</small>{{end}}
   </span>
   {{if eq .Show "attention"}}<span class="lib-active-filter project-attn-chip on">{{icon "triangle-alert"}}<span>{{.Attention}} project{{if ne .Attention 1}}s{{end}} need{{if eq .Attention 1}}s{{end}} attention</span><a href="/console/projects?group={{.Group}}&amp;sort={{.Sort}}&amp;q={{.Query}}&amp;w={{.Window}}" data-seam-query>Show all</a></span>{{else if .Attention}}<a class="lib-active-filter project-attn-chip" href="/console/projects?group={{.Group}}&amp;sort={{.Sort}}&amp;q={{.Query}}&amp;w={{.Window}}&amp;show=attention" data-seam-query title="A claim that lapsed, an unclaimed task, a gate waiting on a person, a plan awaiting approval, or data the project registry does not know">{{icon "triangle-alert"}}<span>{{.Attention}} project{{if ne .Attention 1}}s{{end}} need{{if eq .Attention 1}}s{{end}} attention</span></a>{{end}}
   <form class="search lib-query" method="get" action="/console/projects" data-seam-query>
@@ -37,7 +38,7 @@
     <summary class="menu-btn" aria-label="Sort: {{sortLabel .Sort}}">{{icon "arrow-up-down"}}<span class="menu-k">Sort</span><strong>{{sortLabel .Sort}}</strong>{{icon "chevron-down"}}</summary>
     <div class="menu-list" data-seam-query>
       <a class="{{if eq .Sort "recent"}}on{{end}}" href="/console/projects?group={{.Group}}&amp;sort=recent&amp;q={{.Query}}&amp;w={{.Window}}{{if $attn}}&amp;show=attention{{end}}">Recent</a>
-      {{if $reach}}<a class="{{if eq .Sort "coverage"}}on{{end}}" href="/console/projects?group={{.Group}}&amp;sort=coverage&amp;q={{.Query}}&amp;w={{.Window}}{{if $attn}}&amp;show=attention{{end}}">Reach</a>{{end}}
+      {{if $sortReach}}<a class="{{if eq .Sort "coverage"}}on{{end}}" href="/console/projects?group={{.Group}}&amp;sort=coverage&amp;q={{.Query}}&amp;w={{.Window}}{{if $attn}}&amp;show=attention{{end}}">Reach</a>{{end}}
       <a class="{{if eq .Sort "name"}}on{{end}}" href="/console/projects?group={{.Group}}&amp;sort=name&amp;q={{.Query}}&amp;w={{.Window}}{{if $attn}}&amp;show=attention{{end}}">Name</a>
       <a class="{{if eq .Sort "favorites"}}on{{end}}" href="/console/projects?group={{.Group}}&amp;sort=favorites&amp;q={{.Query}}&amp;w={{.Window}}{{if $attn}}&amp;show=attention{{end}}">Starred</a>
     </div>
@@ -53,48 +54,23 @@
 </header>
 
 <section class="project-summary-grid" id="projects-summary" aria-label="Project portfolio summary">
-  <article class="project-summary-card{{if .Working}} live{{end}}">
-    <span class="project-summary-icon">{{icon "terminal"}}</span>
-    <div class="project-summary-copy"><span>Agents live</span><strong>{{.Working}}</strong><small>{{if .Working}}across {{.LiveScopes}} project{{if ne .LiveScopes 1}}s{{end}}{{else}}{{.Sessions}} sessions recorded{{end}}{{if .TokensTotal}} &middot; {{compactNum .TokensTotal}} tokens all time{{end}}</small></div>
-  </article>
-  <article class="project-summary-card{{if or .Lapsed .Unclaimed .OwnerGates}} warn{{end}}">
-    <span class="project-summary-icon">{{icon "list-checks"}}</span>
-    <div class="project-summary-copy"><span>Open tasks</span><strong>{{.OpenTasks}}</strong><small>{{.TaskLine}}</small></div>
-  </article>
-  <article class="project-summary-card">
-    <span class="project-summary-icon">{{icon "map"}}</span>
-    <div class="project-summary-copy"><span>Plans moving</span><strong>{{.PlansMoving}}</strong><small>{{.PlanLine}}</small></div>
-  </article>
-  <article class="project-summary-card">
-    <span class="project-summary-icon">{{icon "database"}}</span>
-    <div class="project-summary-copy"><span>Knowledge base</span><strong>{{.Memories}}</strong><small>active memories{{with .LockedMemories}} ({{.}} in locked projects){{end}} &middot; {{.Notes}} notes</small></div>
-  </article>
-  {{if $reach}}<article class="project-summary-card">
-    <span class="project-summary-icon">{{icon "gauge"}}</span>
-    <div class="project-summary-copy"><span>Memory reach</span><strong>{{if .Reachable}}{{.ReachOfReachable}}%{{else}}n/a{{end}}</strong><small>{{if .Reachable}}{{.ReachableSurfaced}} of {{.Reachable}} reached an agent{{if .LockedMemories}} outside locked projects{{end}} &middot; {{.WindowLabel}}{{else if .Memories}}no project had a session in {{.WindowLabel}}{{else}}no active memories yet{{end}}</small>{{with bandLine .ReachBand}}<div class="project-summary-band">{{.}}</div>{{end}}</div>
-  </article>{{end}}
+  <div class="project-summary-copy{{if .Working}} live{{end}}"><strong>{{.Working}}</strong><span>agent{{if ne .Working 1}}s{{end}} at work</span>{{if .Working}}<small>in {{.LiveScopes}} project{{if ne .LiveScopes 1}}s{{end}}</small>{{end}}</div>
+  <div class="project-summary-copy"><strong>{{.OpenTasks}}</strong><span>open task{{if ne .OpenTasks 1}}s{{end}}</span>{{with .TaskLine}}<small>{{.}}</small>{{end}}</div>
+  <div class="project-summary-copy"><strong>{{.PlansMoving}}</strong><span>plan{{if ne .PlansMoving 1}}s{{end}} moving</span>{{with .PlanLine}}<small>{{.}}</small>{{end}}</div>
+  {{if $reach}}<div class="project-summary-copy"><strong>{{if .Reachable}}{{.ReachOfReachable}}%{{else}}n/a{{end}}</strong><span>Memory reach</span><small>{{if .Reachable}}{{.ReachableSurfaced}} of {{.Reachable}} reached an agent{{if .LockedMemories}} outside locked projects{{end}} &middot; {{.WindowLabel}}{{else if .Memories}}no project had a session in {{.WindowLabel}}{{else}}no active memories yet{{end}}{{with bandLine .ReachBand}} &middot; {{.}}{{end}}</small></div>{{end}}
 </section>
-{{with .Global}}{{if $context}}<a class="project-global-line" href="/console/settings?s=privacy#pv-crossings" title="The global scope: knowledge every project&rsquo;s briefing draws on">{{icon "database"}}<span><strong>Global scope:</strong> {{.Line}}</span></a>{{else}}<div class="project-global-line" title="The global scope: knowledge every project&rsquo;s briefing draws on">{{icon "database"}}<span><strong>Global scope:</strong> {{if $reach}}{{.Line}}{{else}}{{plural .Memories "memory" "memories"}}, {{plural .Notes "note" "notes"}}{{end}}</span></div>{{end}}{{end}}
 
 <section class="ops-stage projects-stage" aria-label="Project map">
-  <header class="ops-stage-head">
-    <div class="ops-stage-title">
-      {{if eq .Group "family"}}<span class="ops-stage-eyebrow">Project families</span>
-      <strong>Projects grouped by shared briefing</strong>{{else if eq .Group "flat"}}<span class="ops-stage-eyebrow">Project index</span>
-      <strong>Every project in one sortable list</strong>{{else}}<span class="ops-stage-eyebrow">Projects by activity</span>
-      <strong>Active first; quiet and retired projects folded</strong>{{end}}
-    </div>
-    <div class="ops-stage-meta">{{if eq .Show "attention"}}<span class="project-meta-warn">Only the projects that need attention</span>{{if or $reach .Unregistered}}<span class="ops-stage-dot">&middot;</span>{{end}}{{end}}{{if $reach}}<span>{{term "reach" "Reach"}} = active memories that reached an agent</span><span class="ops-stage-dot">&middot;</span><span>{{.WindowLabel}}</span>{{if .Unregistered}}<span class="ops-stage-dot">&middot;</span>{{end}}{{end}}{{if .Unregistered}}<span class="project-meta-warn">{{.Unregistered}} unregistered</span>{{end}}</div>
-  </header>
+  {{if or $attn .Unregistered}}<div class="ops-stage-meta">{{if $attn}}<span class="project-meta-warn">Only the projects that need attention</span>{{end}}{{if .Unregistered}}<span class="project-meta-warn">{{.Unregistered}} unregistered</span>{{end}}</div>{{end}}
   <div class="project-board">
     {{if eq .Group "flat"}}
       {{if .Flat}}<section class="project-group project-flat-stack" id="pg-all"><div class="project-group-rows">{{range .Flat}}{{template "projrow" .}}{{end}}</div></section>{{else}}{{template "projempty" .}}{{end}}
     {{else}}
       {{if .Groups}}{{range .Groups}}
-      {{if .Folded}}<details class="project-group project-fold" id="pg-{{.Key}}"{{if .Open}} open{{end}}>
+      {{if .Folded}}<details class="project-group project-fold{{if .Lines}} is-lines{{end}}" id="pg-{{.Key}}"{{if .Open}} open{{end}}>
         <summary class="project-group-head">{{template "projgrouphead" .}}<span class="project-fold-cue" aria-hidden="true">{{icon "chevron-down"}}</span></summary>
         <div class="project-group-rows">{{range .Rows}}{{template "projrow" .}}{{end}}</div>
-      </details>{{else}}<section class="project-group" id="pg-{{.Key}}">
+      </details>{{else}}<section class="project-group{{if .Cards}} is-cards{{else if .Lines}} is-lines{{end}}" id="pg-{{.Key}}">
         <header class="project-group-head">{{template "projgrouphead" .}}</header>
         <div class="project-group-rows">{{range .Rows}}{{template "projrow" .}}{{end}}</div>
       </section>{{end}}
@@ -102,46 +78,45 @@
     {{end}}
   </div>
 </section>
+{{with .Global}}{{if $context}}<a class="project-global-line" href="/console/settings?s=privacy#pv-crossings" title="The global scope: knowledge every project&rsquo;s briefing draws on">{{icon "database"}}<span><strong>Global scope:</strong> {{if $reach}}{{.Line}}{{else}}{{plural .Memories "memory" "memories"}}, {{plural .Notes "note" "notes"}}{{end}}</span></a>{{else}}<div class="project-global-line" title="The global scope: knowledge every project&rsquo;s briefing draws on">{{icon "database"}}<span><strong>Global scope:</strong> {{if $reach}}{{.Line}}{{else}}{{plural .Memories "memory" "memories"}}, {{plural .Notes "note" "notes"}}{{end}}</span></div>{{end}}{{end}}
+{{if $reach}}<p class="project-reach-word">{{term "reach" "Reach"}} = active memories that reached an agent, {{.WindowLabel}}.</p>{{end}}
 </div><!-- .ops-page -->
 {{end}}
 {{end}}
 
 {{define "projgrouphead"}}
-          <div class="project-group-identity">
-            <span class="project-group-icon">{{icon .Icon}}</span>
-            <div><strong>{{.Label}}</strong>{{if .Note}}<span>{{.Note}}</span>{{end}}</div>
-          </div>
-          <div class="project-group-signals">
-            <span>{{.Count}} project{{if ne .Count 1}}s{{end}}</span>
+          <div class="project-group-identity"><h2>{{.Label}}</h2> {{template "kit-count" .Count}}{{with .Note}}<span>{{.}}</span>{{end}}</div>
+          {{if or .Folded (not (or .Cards .Lines))}}<div class="project-group-signals">
             {{if .Working}}<span class="live"><span class="live-dot"></span>{{.Working}} live</span>{{end}}
-            {{if .PlansMoving}}<span>{{.PlansMoving}} plan{{if ne .PlansMoving 1}}s{{end}} moving</span>{{end}}
-            {{if .OpenTasks}}<span>{{.OpenTasks}} open</span>{{end}}
             {{if .Attention}}<span class="warn">{{.Attention}} need{{if eq .Attention 1}}s{{end}} attention</span>{{end}}
             {{if .Unregistered}}<span class="warn">{{.Unregistered}} unregistered</span>{{end}}
-            {{if and .ShowReach .Reachable}}<span class="brand">{{.ReachOfReachable}}% reach</span>{{end}}
-            <span>{{.Memories}} mem &middot; {{.Notes}} notes</span>
-            {{if .TokensTotal}}<span>{{compactNum .TokensTotal}} tokens</span>{{end}}
-          </div>
+            {{if .PlansMoving}}<span>{{.PlansMoving}} plan{{if ne .PlansMoving 1}}s{{end}} moving</span>{{end}}
+            {{if .OpenTasks}}<span>{{.OpenTasks}} open</span>{{end}}
+            {{if and .ShowReach .Reachable}}<span>{{.ReachOfReachable}}% reach</span>{{end}}
+          </div>{{end}}
 {{end}}
 
 {{define "projempty"}}{{if or (eq .Show "attention") .Query}}<div class="empty dotgrid"><span class="empty-ico">{{icon "folder-tree"}}</span><div>{{if eq .Show "attention"}}No project{{if .Query}} matching &ldquo;{{.Query}}&rdquo;{{end}} needs attention. <a href="/console/projects?group={{.Group}}&amp;sort={{.Sort}}&amp;q={{.Query}}&amp;w={{.Window}}" data-seam-query>Show all</a>{{else}}No projects match &ldquo;{{.Query}}&rdquo;.{{end}}</div></div>{{else}}{{template "empty" (emptyFor "projects")}}{{end}}{{end}}
 
 {{define "projrow"}}{{if .Locked}}{{template "lockedrow" .}}{{else}}
 <article id="p-{{.Slug}}" class="project-row row-link{{if .Indent}} child{{end}}{{if .Retired}} retired{{end}}{{if .Working}} working{{end}}{{if .Attention}} attention{{end}}{{if .Unregistered}} unregistered{{end}}" data-href="/console/projects/{{.Slug}}">
-  <span class="project-row-tile tile {{.TileClass}}">{{icon .TileIcon}}</span>
+  {{- if not (or .Card .Line)}}<span class="project-row-tile tile {{.TileClass}}">{{icon .TileIcon}}</span>{{end}}
   <div class="project-row-main">
     <div class="project-row-title">
-      {{if .Favorite}}<span class="ri-star" title="Starred">{{icon "star"}}</span>{{end}}<a class="project-row-name" href="/console/projects/{{.Slug}}"{{with .Description}} title="{{.}}"{{end}}>{{.Name}}</a>{{if ne .Name .Slug}}<span class="project-row-slug">{{.Slug}}</span>{{end}}{{.Stage}}
-      {{if .Retired}}<span class="project-role retired">retired</span>{{else if .Unregistered}}<span class="project-role warn" title="Data exists under this slug, but the project registry does not list it">unregistered</span>{{else if .Child}}<span class="project-role child" title="Inherits {{.Inherited}} memor{{if eq .Inherited 1}}y{{else}}ies{{end}} from {{.ParentSlug}}">child of {{.ParentSlug}}</span>{{else if .Parent}}<span class="project-role parent" title="Shares its active memories with its child projects">shared parent</span>{{end}}
-      {{isoPill .Isolation}}
-      {{if .Working}}<span class="project-state live"><span class="live-dot"></span>{{.Working}} working</span>{{end}}
-      {{range .Needs}}<span class="project-state {{.Tone}}" data-need="{{.Key}}" title="{{.Hint}}">{{.Text}}</span>{{end}}
+      {{- if .Favorite}}<span class="ri-star" title="Starred">{{icon "star"}}</span>{{end}}<a class="project-row-name" href="/console/projects/{{.Slug}}"{{with .Description}} title="{{.}}"{{end}}>{{.Name}}</a>{{if ne .Name .Slug}}<span class="project-row-slug">{{.Slug}}</span>{{end}}{{.Stage}}
+      {{- if .Retired}}<span class="project-role retired">retired</span>{{else if .Unregistered}}<span class="project-role warn" title="Data exists under this slug, but the project registry does not list it">unregistered</span>{{else if .Child}}<span class="project-role child" title="Inherits {{.Inherited}} memor{{if eq .Inherited 1}}y{{else}}ies{{end}} from {{.ParentSlug}}">child of {{.ParentSlug}}</span>{{else if .Parent}}<span class="project-role parent" title="Shares its active memories with its child projects">shared parent</span>{{end}}
+      {{- isoPill .Isolation}}
+      {{- if or .Working .Needs}} <span class="project-row-chips">{{if .Working}}<span class="project-state live"><span class="live-dot"></span>{{.Working}} working</span>{{end}}
+      {{- range .Needs}}<span class="project-state {{.Tone}}" data-need="{{.Key}}" title="{{.Hint}}">{{.Text}}</span>{{end}}</span>{{end}}
     </div>
-    <div class="project-row-work">{{if .Work}}{{range $i, $b := .Work}}{{if $i}}<span class="project-row-dot" aria-hidden="true">&middot;</span>{{end}}<span data-word="{{$b.Key}}" title="{{$b.Hint}}">{{$b.Text}}</span>{{end}}{{else}}<span class="project-row-idle">No open work</span>{{end}}</div>
+    <div class="project-row-work">{{if .Work}}{{range $i, $b := .Work}}{{if $i}}<span class="project-row-dot" aria-hidden="true">&middot;</span>{{end}}<span data-word="{{$b.Key}}"{{if not $.Line}} title="{{$b.Hint}}"{{end}}>{{$b.Text}}</span>{{end}}{{else}}<span class="project-row-idle">{{if and .Line .Description}}{{.Description}}{{else}}No open work{{end}}</span>{{end}}</div>
   </div>
-  <div class="project-row-fig project-row-tasks"><strong>{{.OpenTasks}}</strong><span>open task{{if ne .OpenTasks 1}}s{{end}}</span></div>
-  <div class="project-row-fig project-row-when"><strong>{{agoTime .LastActive}}</strong><span>{{if .Working}}active now{{else}}last activity{{end}}</span></div>
-  {{if .ShowReach}}<div class="project-row-fig project-row-reach" title="{{if .HasReach}}{{.Surfaced}} of {{.Active}} active memories reached an agent{{else}}No active memories{{end}}"><strong>{{if .HasReach}}{{.ReachRate}}%{{else}}n/a{{end}}</strong><span>reach &middot; {{.Memories}} mem</span></div>{{else}}<div class="project-row-fig project-row-reach"><strong>{{.Memories}}</strong><span>memor{{if eq .Memories 1}}y{{else}}ies{{end}}</span></div>{{end}}
+  {{- .Pulse}}{{.Mix}}
+  <div class="project-row-figs">
+  {{- if not .Line}}<div class="project-row-fig project-row-tasks"><strong>{{.OpenTasks}}</strong><span>open task{{if ne .OpenTasks 1}}s{{end}}</span></div>{{end}}
+  <div class="project-row-fig project-row-when">{{if and .Card .Working}}<strong>active now</strong>{{else}}<strong>{{agoTime .LastActive}}</strong>{{if not .Line}}<span>{{if .Working}}active now{{else}}last activity{{end}}</span>{{end}}{{end}}</div>
+  {{- if .ShowReach}}<div class="project-row-fig project-row-reach" title="{{if .HasReach}}{{.Surfaced}} of {{.Active}} active memories reached an agent{{else}}No active memories{{end}}"><strong>{{if .HasReach}}{{.ReachRate}}%{{else}}n/a{{end}}</strong><span>reach &middot; {{.Memories}} mem</span></div>{{else if and .Memories (not .Line)}}<div class="project-row-fig project-row-reach"><strong>{{.Memories}}</strong><span>memor{{if eq .Memories 1}}y{{else}}ies{{end}}</span></div>{{end}}
+  </div>
 </article>
 {{end}}{{end}}
 
@@ -152,9 +127,11 @@
     <div class="project-row-title"><a class="project-row-name" href="/console/unlock/{{.Slug}}">{{.Name}}</a>{{if ne .Name .Slug}}<span class="project-row-slug">{{.Slug}}</span>{{end}}<span class="project-role warn">{{icon "lock"}}locked</span></div>
     <div class="project-row-work"><span class="project-row-idle">Name, counts and last activity only: {{.Memories}} mem &middot; {{.Notes}} notes &middot; {{.Sessions}} session{{if ne .Sessions 1}}s{{end}}. Its work opens with your approval.</span></div>
   </div>
+  <div class="project-row-figs">
   <div class="project-row-fig project-row-tasks"><strong>{{.OpenTasks}}</strong><span>open task{{if ne .OpenTasks 1}}s{{end}}</span></div>
   <div class="project-row-fig project-row-when"><strong>{{agoTime .LastActive}}</strong><span>last activity</span></div>
   <div class="project-row-fig project-row-reach"><span class="project-row-cue">Unlock {{icon "arrow-right"}}</span></div>
+  </div>
 </article>
 {{end}}
 

@@ -14,7 +14,6 @@ import (
 	"regexp"
 	"slices"
 	"sort"
-	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -566,10 +565,10 @@ func TestDiary_StartedLinkCountsWhatSessionsShows(t *testing.T) {
 		page := dyPage(t, mux, dyDayPath(d.Date))
 		if data.SessionsStarted > 0 {
 			require.Contains(t, page, `href="/console/sessions?day=`+key+`">`)
-			require.Contains(t, page, "Sessions started this day ("+strconv.Itoa(data.SessionsStarted)+")")
+			require.Contains(t, page, plural(data.SessionsStarted, "session", "sessions")+" started this day</a>")
 			checked++
 		} else {
-			require.NotContains(t, page, "Sessions started this day")
+			require.NotContains(t, page, "started this day</a>")
 		}
 	}
 	require.Greater(t, checked, 10)
@@ -779,7 +778,7 @@ func TestDiary_EmptyStates(t *testing.T) {
 		}
 		page := dyMain(t, dyPage(t, mux, dyDayPath(d.Date)))
 		require.Contains(t, page, "A quiet day.")
-		require.Contains(t, page, `title="No session, task or item recorded">Quiet</span>`)
+		require.Contains(t, page, `<span class="dy-tag">Quiet</span><span class="dy-tag-why">No session, task or item recorded</span>`)
 		require.NotContains(t, page, "first page", "a quiet day in a history is not a first run")
 	}
 	for _, d := range fx.Days {

@@ -20,6 +20,7 @@ package console
 
 import (
 	"context"
+	"database/sql"
 	_ "embed" // the screen's stylesheet
 	"fmt"
 	"net/http"
@@ -240,22 +241,25 @@ func (s *Service) skyPage(w http.ResponseWriter, r *http.Request) {
 // skyVitalsOf fills in the numbers over the window: reach, what was kept,
 // their trends, and the four cards that judge them.
 func (s *Service) skyVitalsOf(ctx context.Context, data *skyPageData, win store.RetrievalWindow, now time.Time) error {
-	report, err := store.BuildRetrievalReport(ctx, s.db(ctx), win, 5)
+	report, err := s.retrievalReportFor(ctx, win, 5)
 	if err != nil {
 		return err
 	}
-	cov, err := store.GetSessionCoverage(ctx, s.db(ctx), win.Since)
+	cov, err := remember(ctx, s, "coverage "+win.Key, func(ctx context.Context, db *sql.DB) (store.SessionCoverage, error) {
+		return store.GetSessionCoverage(ctx, db, win.Since)
+	})
 	if err != nil {
 		return err
 	}
-	// The window's sessions as the Sessions screen counts them (active:
-	// updated in the window), which the header names and links to and
-	// Sessions reached is a part of.
+	// The window's sessions as the Sessions screen counts them (updated in
+	// the window), which Sessions reached is a part of and names.
 	inWindow, err := store.CountSessionsWhere(ctx, s.db(ctx), store.SessionFilter{Since: win.Since})
 	if err != nil {
 		return err
 	}
-	covTrend, err := store.SessionCoverageBuckets(ctx, s.db(ctx), win, now)
+	covTrend, err := remember(ctx, s, "coverage trend "+win.Key, func(ctx context.Context, db *sql.DB) ([]store.CoverageBucket, error) {
+		return store.SessionCoverageBuckets(ctx, db, win, now)
+	})
 	if err != nil {
 		return err
 	}
@@ -341,18 +345,21 @@ func (s *Service) knowledgeSky(ctx context.Context, now time.Time, r *http.Reque
 // window, and failure-soft -- a store error costs the panel (nil), never the
 // page.
 func (s *Service) memorySpotlight(ctx context.Context, now time.Time) *spotlightData {
-	mem, found, err := store.MemorySpotlight(ctx, s.db(ctx), now.AddDate(0, 0, -spotlightWindowDays), now)
+	sp, err := remember(ctx, s, "memory spotlight", func(ctx context.Context, db *sql.DB) (spotlightData, error) {
+		mem, found, err := store.MemorySpotlight(ctx, db, now.AddDate(0, 0, -spotlightWindowDays), now)
+		return spotlightData{Found: found, Memory: mem}, err
+	})
 	if err != nil {
 		s.logger.Warn("console: memory spotlight", "error", err)
 		return nil
 	}
-	sp := &spotlightData{Found: found, Memory: mem}
+	mem, found := sp.Memory, sp.Found
 	if found {
 		sp.Line = fmt.Sprintf("%s · %s · last %d days",
 			plural(mem.Reads, "read", "reads"),
 			plural(mem.Readers, "session", "sessions"), spotlightWindowDays)
 	}
-	return sp
+	return &sp
 }
 
 // skyVitals assembles the four judged cards. Each one answers a different
@@ -377,7 +384,9 @@ func skyVitals(d skyPageData, report store.RetrievalReport, covTrend []store.Cov
 	if d.CovTotal > 0 {
 		continuity.Value = strconv.Itoa(d.Coverage) + "%"
 		continuity.Delta = pointDelta(d.Coverage, prior.Coverage, hasPrior && prior.CovTotal > 0, riseGood)
-		continuity.Sub = fmt.Sprintf("%d of the %s started kept knowledge", d.Covered, plural(d.CovTotal, "session", "sessions"))
+		// Its sessions are the ones that started in the window, and it says
+		// so: the card beside it counts the ones with activity in it.
+		continuity.Sub = fmt.Sprintf("%s of the %s that started in this window kept knowledge", groupDigits(d.Covered), pluralDigits(d.CovTotal, "session", "sessions"))
 		continuity.Band = floorBand(d.Coverage, continuityTargetPct, true)
 		// A rate plots against 100, never against its own peak.
 		continuity.Spark = spark{Points: coverageRateSeries(covTrend), Tone: "ok", Max: 100, Label: "Share of sessions that kept knowledge per period"}
@@ -398,13 +407,15 @@ func skyVitals(d skyPageData, report store.RetrievalReport, covTrend []store.Cov
 	if d.SessionsReached > 0 {
 		reached.Value = compactNum(d.SessionsReached)
 		reached.Delta = volumeDelta(d.SessionsReached, prior.SessionsReached, hasPrior, noJudgment)
-		// Its denominator is the window's sessions, the header's count
+		// Its denominator is the window's sessions as Sessions counts them
 		// (it said "of 3973 recorded", an all-time total beside a window's
-		// count). A session reached by an injection is active then, so the
-		// part never outgrows the whole; if it ever did, no denominator.
-		reached.Sub = "got at least one memory"
+		// count), and this is the one place the page says that count. A
+		// session reached by an injection has activity then, so the part
+		// never outgrows the whole; if it ever did, no denominator, and the
+		// card says why its count can pass the sessions that started.
+		reached.Sub = "got at least one memory, whenever they started"
 		if d.SessInWindow >= d.SessionsReached {
-			reached.Sub = fmt.Sprintf("of %s got at least one memory", plural(d.SessInWindow, "session in this window", "sessions in this window"))
+			reached.Sub = fmt.Sprintf("of %s got at least one memory", pluralDigits(d.SessInWindow, "session with activity in this window", "sessions with activity in this window"))
 		}
 		reached.Band = note
 		reached.Spark = spark{Points: report.SessionTrend, Label: "Distinct sessions reached per period"}

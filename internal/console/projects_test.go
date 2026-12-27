@@ -190,7 +190,7 @@ func TestProjectsBoard_PortfolioSignalsAndRichCards(t *testing.T) {
 	require.Equal(t, 2, data.Flat[0].Active)
 	require.Equal(t, 12400, data.Flat[0].TokensTotal)
 
-	body := getHTMLBody(t, mux, "/console/projects?w=all")
+	body := getHTMLBody(t, mux, "/console/projects?w=all&sort=coverage")
 	require.Contains(t, body, `class="project-summary-grid"`)
 	require.Contains(t, body, "1 of 2 reached an agent", "the reach card states its denominator")
 	require.NotContains(t, body, "% target</span>", "reach is judged against no fixed target (plan:console-next S6)")
@@ -198,7 +198,6 @@ func TestProjectsBoard_PortfolioSignalsAndRichCards(t *testing.T) {
 	require.Contains(t, body, `title="1 of 2 active memories reached an agent"><strong>50%</strong>`, "reach is the row's small secondary figure")
 	require.Contains(t, body, `<span data-word="ready" title="Nothing unfinished before it: an agent can claim it now">1 ready</span>`)
 	require.Contains(t, body, `<span data-word="blocked" title="Waits on unfinished work before it">1 blocked</span>`)
-	require.Contains(t, body, "12.4k tokens")
 	require.NotContains(t, body, "needs attention", "nothing here waits on the owner")
 	page := pbBoardHTML(t, body)
 	require.NotContains(t, page, "workspace", "the board says project")
@@ -267,10 +266,11 @@ func pbProject(t *testing.T, db *sql.DB, slug string, status core.SessionStatus,
 	}))
 }
 
-// The default view groups by activity: Active (a live agent, or a session or
-// task in 30 days), Quiet, Retired. Inside a band, Recent puts starred
-// projects first, then live ones, then the most recent; another sort orders
-// the band by its own key.
+// The default view groups by activity: Going on now (a live agent, or something
+// that needs attention), Active (a session or task in 30 days), Quiet, Retired.
+// Inside a band, Recent puts what needs attention first, then starred projects,
+// then live ones, then the most recent; another sort orders the band by its own
+// key.
 func TestPbActivityGroupingAndOrder(t *testing.T) {
 	db, mux := newConsole(t)
 	ctx := context.Background()
@@ -292,6 +292,9 @@ func TestPbActivityGroupingAndOrder(t *testing.T) {
 		ID: mustID(t), ProjectSlug: "p-task", Title: "moved elsewhere", Status: core.TaskOpen,
 		CreatedAt: now.Add(-50 * day), UpdatedAt: now.Add(-2 * day),
 	}))
+	// One that waits on the owner leads, though nothing runs in it.
+	pbProject(t, db, "p-asks", core.SessionCompleted, now.Add(-5*day))
+	bdTask(t, db, "p-asks", "", "Owner signs", core.TaskKindGate, "owner", "sign")
 	// A starred project that went quiet stays in Quiet: the star orders a band,
 	// it does not move a project between bands.
 	pbProject(t, db, "p-starquiet", core.SessionCompleted, now.Add(-60*day))
@@ -301,42 +304,46 @@ func TestPbActivityGroupingAndOrder(t *testing.T) {
 	getJSON(t, mux, "/console/projects?format=json", &data)
 	require.Equal(t, "activity", data.Group, "Activity is the default view")
 	require.Equal(t, "recent", data.Sort)
-	require.Len(t, data.Groups, 3)
+	require.Len(t, data.Groups, 4)
 
-	act := data.Groups[0]
+	going := data.Groups[0]
+	require.Equal(t, "now", going.Key)
+	require.False(t, going.Folded)
+	require.Equal(t, []string{"p-asks", "p-live"}, pbSlugs(going.Rows), "what needs you, then what runs")
+	act := data.Groups[1]
 	require.Equal(t, "active", act.Key)
 	require.False(t, act.Folded)
-	require.Equal(t, []string{"p-star", "p-live", "p-recent", "p-task", "p-old"}, pbSlugs(act.Rows),
-		"starred first, then live, then the most recent")
-	quiet := data.Groups[1]
+	require.Equal(t, []string{"p-star", "p-recent", "p-task", "p-old"}, pbSlugs(act.Rows),
+		"starred first, then the most recent")
+	quiet := data.Groups[2]
 	require.Equal(t, "quiet", quiet.Key)
 	require.Equal(t, []string{"p-starquiet", "p-quiet", "p-empty"}, pbSlugs(quiet.Rows))
 	require.True(t, quiet.Folded)
 	require.False(t, quiet.Open, "Quiet stays folded with no filter")
-	ret := data.Groups[2]
+	ret := data.Groups[3]
 	require.Equal(t, "retired", ret.Key)
 	require.Equal(t, []string{"p-gone"}, pbSlugs(ret.Rows))
 	require.True(t, ret.Folded)
 	require.False(t, ret.Open)
 
 	getJSON(t, mux, "/console/projects?format=json&sort=name", &data)
-	require.Equal(t, []string{"p-live", "p-old", "p-recent", "p-star", "p-task"}, pbSlugs(data.Groups[0].Rows),
+	require.Equal(t, []string{"p-old", "p-recent", "p-star", "p-task"}, pbSlugs(data.Groups[1].Rows),
 		"the Sort menu still orders inside a band")
 	getJSON(t, mux, "/console/projects?format=json&sort=favorites", &data)
-	require.Equal(t, []string{"p-star", "p-live", "p-recent", "p-task", "p-old"}, pbSlugs(data.Groups[0].Rows))
+	require.Equal(t, []string{"p-star", "p-recent", "p-task", "p-old"}, pbSlugs(data.Groups[1].Rows))
 
 	// The Flat view keeps Recent as pure recency.
 	getJSON(t, mux, "/console/projects?format=json&group=flat", &data)
-	require.Equal(t, "p-live", data.Flat[0].Slug)
+	require.Equal(t, "p-asks", data.Flat[0].Slug, "its gate was written last")
+	require.Equal(t, "p-live", data.Flat[1].Slug)
 
 	body := getHTMLBody(t, mux, "/console/projects")
-	require.Contains(t, body, `<section class="project-group" id="pg-active">`)
-	require.Contains(t, body, `<details class="project-group project-fold" id="pg-quiet">`)
-	require.Contains(t, body, "<strong>Quiet</strong>")
-	require.Contains(t, body, "3 projects")
-	require.Less(t, strings.Index(body, `id="p-p-star"`), strings.Index(body, `id="p-p-live"`))
+	require.Contains(t, body, `<section class="project-group is-cards" id="pg-now">`)
+	require.Contains(t, body, `<section class="project-group is-lines" id="pg-active">`)
+	require.Contains(t, body, `<details class="project-group project-fold is-lines" id="pg-quiet">`)
+	require.Contains(t, body, `<h2>Quiet</h2> <span class="kit-count">3</span>`)
+	require.Less(t, strings.Index(body, `id="p-p-live"`), strings.Index(body, `id="p-p-star"`))
 	require.Contains(t, body, `class="on" href="/console/projects?group=activity&amp;sort=recent&amp;q=&amp;w=24h">Activity</a>`)
-	require.Contains(t, body, "Projects by activity")
 	require.NotContains(t, body, "Project topology")
 	require.NotContains(t, body, "Scopes grouped")
 }
@@ -381,7 +388,7 @@ func TestPbQuietFoldOpensForAMatchingFilter(t *testing.T) {
 	require.Equal(t, "retired", data.Groups[0].Key)
 	require.True(t, data.Groups[0].Open, "a match inside Retired opens it")
 
-	const open = `<details class="project-group project-fold" id="pg-quiet" open>`
+	const open = `<details class="project-group project-fold is-lines" id="pg-quiet" open>`
 	require.Contains(t, getHTMLBody(t, mux, "/console/projects?q=sleepy"), open)
 	req := httptest.NewRequest(http.MethodGet, "/console/projects?q=sleepy&group=activity&sort=recent&w=24h", nil)
 	req.Header.Set("Authorization", "Bearer "+testKey)
@@ -393,7 +400,7 @@ func TestPbQuietFoldOpensForAMatchingFilter(t *testing.T) {
 }
 
 // Global is not a project: no view draws it as a row, and every view draws it
-// as the shared-context line under the tiles, linking to the Context page.
+// as the shared-context line under the projects, linking to the Context page.
 func TestPbGlobalIsTheSharedContextLine(t *testing.T) {
 	db, mux := newConsole(t)
 	ctx := context.Background()
@@ -427,7 +434,8 @@ func TestPbGlobalIsTheSharedContextLine(t *testing.T) {
 		require.NotContains(t, body, "Global context", "%s draws no global card", view)
 		require.NotContains(t, body, "shared root", view)
 		require.Less(t, strings.Index(body, `class="project-summary-grid"`), strings.Index(body, "project-global-line"),
-			"the line sits under the summary tiles")
+			"the figures lead")
+		require.Less(t, strings.Index(body, `id="p-p-b"`), strings.Index(body, "project-global-line"), "and the line is under the projects")
 	}
 
 	// A filter narrows the rows, never the shared-context line.
@@ -531,4 +539,63 @@ func TestPbRemembersTheViewInPlace(t *testing.T) {
 	require.Equal(t, http.StatusOK, rr.Code)
 	require.Contains(t, rr.Body.String(), `data-board-group="activity"`, "the live refresh keeps the view's name current")
 	require.NotContains(t, rr.Body.String(), "seamless-projects-view", "a patch carries no script")
+}
+
+// A project with something going on is a card: its two pictures are its
+// sessions a day and its open tasks by their words, and the words stand under
+// them. An active one with nothing going on is a line, which keeps the first
+// picture and says what the project is when it has no open work. A folded
+// band's rows, and the rows of the other views, have neither.
+func TestPbProjectsWithSomethingGoingOnAreCards(t *testing.T) {
+	db, mux := newConsole(t)
+	ctx := context.Background()
+	now := time.Now().UTC()
+	pbProject(t, db, "p-busy", core.SessionActive, now)
+	pbProject(t, db, "p-calm", core.SessionCompleted, now)
+	_, err := db.ExecContext(ctx, `UPDATE projects SET description = 'The calm one' WHERE slug = 'p-calm'`)
+	require.NoError(t, err)
+	pbProject(t, db, "p-quiet", core.SessionCompleted, now.Add(-60*24*time.Hour))
+	for range 2 {
+		id := mustID(t)
+		require.NoError(t, store.CreateSession(ctx, db, core.Session{
+			ID: id, Name: "cc/" + id, ProjectSlug: "p-busy", Status: core.SessionCompleted, CreatedAt: now, UpdatedAt: now,
+		}))
+	}
+	first := bdTask(t, db, "p-busy", "", "ready one", "", "", "")
+	bdTask(t, db, "p-busy", "", "blocked one", "", "", "", first)
+
+	row := func(body, slug string) string {
+		at := strings.Index(body, `<article id="p-`+slug+`"`)
+		require.NotEqual(t, -1, at, slug)
+		return body[at : at+strings.Index(body[at:], "</article>")]
+	}
+	body := getHTMLBody(t, mux, "/console/projects")
+	card := row(body, "p-busy")
+	require.Regexp(t, `<title>[1-9]\d* sessions? started in 14 days, [1-9]\d* today</title>`, card)
+	require.Contains(t, card, `<rect data-mix="ready" x="0.00" width="50.00" height="5"/><rect data-mix="blocked" x="50.00" width="50.00" height="5"/>`)
+	require.Contains(t, card, `>1 ready</span>`, "the words say the bar's numbers")
+	line := row(body, "p-calm")
+	require.Contains(t, line, `<svg class="project-pulse"`)
+	require.NotContains(t, line, `<svg class="project-mix"`)
+	require.Contains(t, line, `<span class="project-row-idle">The calm one</span>`)
+	require.NotContains(t, row(body, "p-quiet"), "<svg class=\"project-", "a folded line has no picture")
+	require.NotContains(t, row(getHTMLBody(t, mux, "/console/projects?group=flat"), "p-busy"), "<svg class=\"project-")
+}
+
+func TestProjectPictures(t *testing.T) {
+	empty := string(projectPulse(nil))
+	require.Equal(t, projectPulseDays, strings.Count(empty, " 22v-2"), "a project that started nothing has a mark for every day still")
+	require.Contains(t, empty, "0 sessions started in 14 days, 0 today")
+	days := make([]int, projectPulseDays)
+	days[0], days[projectPulseDays-1] = 1, 8
+	busy := string(projectPulse(days))
+	require.Equal(t, 1, strings.Count(busy, `class="is-today"`))
+	require.Contains(t, busy, `<path class="is-today" d="M73.5 22v-22"/>`, "its busiest day fills the box")
+	require.NotContains(t, string(projectMix(projectRowVM{})), "<rect", "nothing open is an empty bar")
+	mix := string(projectMix(projectRowVM{InProgress: 1, Lapsed: 1, Waiting: 2, OwnerGates: 1}))
+	var keys []string
+	for _, m := range strings.Split(mix, `data-mix="`)[1:] {
+		keys = append(keys, m[:strings.Index(m, `"`)])
+	}
+	require.Equal(t, []string{"in-progress", "stuck", "yours", "waiting"}, keys)
 }

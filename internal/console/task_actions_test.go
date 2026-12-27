@@ -351,7 +351,7 @@ func TestTkMarkAsHandled_GateAndStep(t *testing.T) {
 
 	_, param, msg := tkFlash(t, tkPost(t, mux, "/console/tasks/"+gate+"/gate/clear", url.Values{"note": {"signed it"}, "mark": {gmMark(t, db, gate)}}, false))
 	require.Equal(t, "notice", param)
-	require.Equal(t, "Marked as handled: the gate is done.", msg)
+	require.Equal(t, "Answered: the gate is done.", msg)
 	got := tkTaskByID(t, db, gate)
 	require.Equal(t, core.TaskDone, got.Status, "clearing a gate closes it")
 	require.False(t, got.Gate.Open())
@@ -364,7 +364,7 @@ func TestTkMarkAsHandled_GateAndStep(t *testing.T) {
 
 	// A note typed across lines reads as one line.
 	_, _, msg = tkFlash(t, tkPost(t, mux, "/console/tasks/"+own+"/gate/clear", url.Values{"note": {"  ran it\r\n on  Tuesday "}, "mark": {gmMark(t, db, own)}}, false))
-	require.Equal(t, "Marked as handled: the step's gate is cleared.", msg)
+	require.Equal(t, "Answered: the step's gate is cleared.", msg)
 	got = tkTaskByID(t, db, own)
 	require.Equal(t, core.TaskOpen, got.Status, "a step's gate clears and the step stays open")
 	require.Equal(t, "ran it on Tuesday", got.Gate.Note)

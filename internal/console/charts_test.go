@@ -185,5 +185,12 @@ func TestCalendarGrid(t *testing.T) {
 	require.Equal(t, 2, strings.Count(svg, "mom-cal-col"))
 	require.Contains(t, svg, `style="--d:12ms"`)
 
+	// A year that opens in a month's last week names the month after it alone:
+	// two names on neighboring columns would be written over each other.
+	late := time.Date(2026, 7, 26, 0, 0, 0, 0, time.Local)
+	svg = string(calendarGrid(two, late, ""))
+	require.NotContains(t, svg, ">Jul</text>")
+	require.Contains(t, svg, ">Aug</text>")
+
 	require.Empty(t, calendarGrid(nil, start, ""), "no days renders nothing")
 }

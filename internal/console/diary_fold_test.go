@@ -10,6 +10,7 @@ import (
 	"context"
 	"fmt"
 	"html/template"
+	"net/http"
 	"regexp"
 	"strconv"
 	"strings"
@@ -173,11 +174,11 @@ func TestDiary_AThreadShowsItsBusiestSessions(t *testing.T) {
 // within the slack shows whole.
 func TestDiary_LongListsShowTheirHead(t *testing.T) {
 	ints := func(n int) []int { return make([]int, n) }
-	whole := folded(ints(dyFoldAfter+dyFoldSlack), "x", "rows", nil)
+	whole := folded(ints(dyFoldAfter+dyFoldSlack), "x", "2026-12-22", "rows", nil)
 	require.Len(t, whole.Head, 10)
 	require.Nil(t, whole.Fold)
 	require.Empty(t, whole.Rest)
-	long := folded(ints(11), "dy-kept-all-2026-12-22", "kept items", nil)
+	long := folded(ints(11), dyPartKept, "2026-12-22", "kept items", nil)
 	require.Len(t, long.Head, dyFoldAfter)
 	require.Len(t, long.Rest, 3)
 	require.Equal(t, &dyFold{ID: "dy-kept-all-2026-12-22", All: "Show all 11 kept items", Note: "3 more"}, long.Fold)
@@ -402,4 +403,47 @@ func TestDiary_NoTokensPerTaskAndNoPrices(t *testing.T) {
 	}
 	require.Positive(t, moves)
 	require.Positive(t, nexts)
+}
+
+// A rest too long for the page is no part of it: the fold says where to read
+// it, and that part of the day answers the rows the page left out. The usage
+// panel draws a bar for its busiest projects and says what the others came to.
+func TestDiary_ALongRestIsReadWhenItsFoldOpens(t *testing.T) {
+	short := folded(make([]int, dyFoldAfter+dyFoldInline), dyPartKept, "2026-12-22", "kept items", nil)
+	require.Empty(t, short.Fold.Href, "the page carries a rest of this many")
+	long := folded(make([]int, dyFoldAfter+dyFoldInline+1), dyPartKept, "2026-12-22", "kept items", nil)
+	require.Equal(t, "/console/diary?day=2026-12-22&part=kept", long.Fold.Href)
+
+	db, mux := newConsoleFeatures(t, config.Features{Diary: true})
+	noon := dyMidnight(time.Now()).AddDate(0, 0, -1).Add(12 * time.Hour)
+	day := noon.Format("2006-01-02")
+	sess := mustID(t)
+	require.NoError(t, store.CreateSession(context.Background(), db, core.Session{ID: sess, Name: "cc/busy-writer", ProjectSlug: "demo",
+		Status: core.SessionCompleted, Ambient: true, CreatedAt: noon.UTC(), UpdatedAt: noon.Add(time.Hour).UTC()}))
+	rec := events.NewRecorder(db)
+	for i := range 60 {
+		_, err := rec.Record(context.Background(), core.Event{Kind: core.EventMemoryWritten, SessionID: sess, ProjectSlug: "demo",
+			ItemID: fmt.Sprintf("01KMEM000000000000000000%02d", i), TS: noon.Add(time.Duration(i) * time.Minute).UTC(),
+			Payload: map[string]any{"name": fmt.Sprintf("kept-%02d", i)}})
+		require.NoError(t, err)
+	}
+	page := itPart(t, getHTMLBody(t, mux, "/console/diary?day="+day), `id="diary-kept"`, "</section>")
+	require.Contains(t, page, `<details class="dy-fold" id="dy-kept-all-`+day+`" data-fetched="/console/diary?day=`+day+`&amp;part=kept">`)
+	require.Equal(t, dyFoldAfter, strings.Count(page, "<li "), "the page carries the first rows alone")
+	rows := getHTMLBody(t, mux, "/console/diary?day="+day+"&part=kept")
+	require.True(t, strings.HasPrefix(rows, `<ul class="dy-items">`), "the rows alone")
+	require.Equal(t, 60-dyFoldAfter, strings.Count(rows, "<li "))
+	require.Equal(t, http.StatusBadRequest, getPeek(t, mux, "/console/diary?part=other").Code)
+
+	rank := rankSpec{Unit: unitMinutes, Rows: []rankRow{{Name: "nothing"}}}
+	for i := range 20 {
+		rank.Rows = append(rank.Rows, rankRow{Name: fmt.Sprintf("p%02d", i), Value: int64(100 - i)})
+	}
+	bars, more := rankedHead(rank)
+	require.Equal(t, dyRankTop, strings.Count(string(bars), `<li class="chart-rank-row"`))
+	require.Equal(t, "8 more projects, 11h 16m together", more)
+	rank.Rows = rank.Rows[:14]
+	bars, more = rankedHead(rank)
+	require.Equal(t, 13, strings.Count(string(bars), `<li class="chart-rank-row"`), "within the slack every project shows; one with nothing measured does not")
+	require.Empty(t, more)
 }

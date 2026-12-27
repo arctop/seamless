@@ -766,7 +766,8 @@ func runServe(args []string) error {
 	// closes, as a transcript copy does.
 	// So does an event write a hook left running past its deadline.
 	defer hooksH.WaitFor(10 * time.Second)
-	// The console reads through a handle on which locked projects do not
+	// The console reads through a read-only handle of its own, so no page holds
+	// the connection the writes need: one on which locked projects do not
 	// exist, when there are any (store.OpenView); its writes go to the main
 	// handle after reading their target through the filtered one. The handles
 	// form a pool (store.Views), and each request reads the one that leaves
@@ -774,6 +775,7 @@ func runServe(args []string) error {
 	consoleDB, consoleEvents := db, rec
 	var consoleWriteDB *sql.DB
 	var consoleViews *store.Views
+	consoleReadsAll := false
 	if peer != nil && peer.policy.HasLocked() {
 		views, verr := store.OpenViews(cfg.DBPath(), peer.policy.OwnerLocked())
 		if verr != nil {
@@ -786,6 +788,12 @@ func runServe(args []string) error {
 		}
 		consoleDB, consoleWriteDB, consoleEvents = viewDB, db, rec.ReadingFrom(viewDB)
 		consoleViews = views
+	} else if reads, rerr := store.OpenReads(cfg.DBPath()); rerr != nil {
+		// The console reads through the writer then, one read at a time.
+		logger.Warn("the console has no read handle of its own", "error", rerr)
+	} else {
+		defer func() { _ = reads.Close() }()
+		consoleDB, consoleWriteDB, consoleEvents, consoleReadsAll = reads, db, rec.ReadingFrom(reads), true
 	}
 	// The Approvers and access pages exist only under peer_auth: off, the
 	// console has no such pages and nothing on another page changes.
@@ -824,7 +832,7 @@ func runServe(args []string) error {
 	}
 	ret.SetOwnerQueues(ownerQueues)
 	consoleSrv, err := console.New(console.Config{
-		DB: consoleDB, WriteDB: consoleWriteDB, Files: mgr, Gardener: garden, Events: consoleEvents, Retrieve: ret,
+		DB: consoleDB, WriteDB: consoleWriteDB, ReadsAll: consoleReadsAll, Files: mgr, Gardener: garden, Events: consoleEvents, Retrieve: ret,
 		Screening: screen,
 		APIKey:    cfg.MCP.APIKey, DataDir: cfg.DataDir, ConfigPath: absConfigPath(cfg.SourcePath()),
 		DBPath:  cfg.DBPath(),
@@ -837,6 +845,7 @@ func runServe(args []string) error {
 		// The file/env console level base, layered the same way. Presentation
 		// only: nothing an agent receives reads it.
 		Level:     cfg.Console.Level,
+		Remember:  true,
 		Version:   buildVersion(),
 		Embedding: embedRT,
 		// The background update check backs Settings -> Updates, the Home
@@ -882,6 +891,7 @@ func runServe(args []string) error {
 	if err != nil {
 		return fmt.Errorf("seamlessd.serve: console: %w", err)
 	}
+	consoleSrv.WarmSoon(ctx)
 
 	// The gardener's schedule always runs: its upkeep (session reaping, tool
 	// event pruning, retrieval stats, moot proposals) is the daemon's, and

@@ -113,6 +113,30 @@ type systemPart struct {
 	// first; SparkLabel says what it counts.
 	Spark      []int  `json:"spark,omitempty"`
 	SparkLabel string `json:"sparkLabel,omitempty"`
+	// IdleFor says how long a part that is on has had nothing come through
+	// it ("22 min", "30+ min"), where its state is read from the event log;
+	// empty on a part whose state is not the log's. The state's word carries
+	// it: a part with thousands of calls today that reads "Idle 22 min" has
+	// been still for that long, and "Quiet" did not say so.
+	IdleFor string `json:"idleFor,omitempty"`
+	// Why says what needs the owner, in a sentence, on a part that needs
+	// attention (needs), and Fix names where it is mended or read. Both are
+	// empty on every other part.
+	Why string      `json:"why,omitempty"`
+	Fix *systemLink `json:"fix,omitempty"`
+}
+
+// systemLink is a link a part offers, in its words.
+type systemLink struct {
+	Label string `json:"label"`
+	Href  string `json:"href"`
+}
+
+// needs marks the part as needing attention: why, and the link that mends or
+// explains it. A part is never marked without its reason.
+func (p *systemPart) needs(why, label, href string) {
+	p.State, p.Why = partWarn, why
+	p.Fix = &systemLink{Label: label, Href: href}
 }
 
 // gardenerFacts are the gardener's last and next pass and the checks a pass
@@ -186,17 +210,45 @@ var oneOf = strings.NewReplacer("briefings and prompt matches", "briefing or pro
 	"agents", "agent", "labs", "lab", "proposals", "proposal", "files", "file", "notes", "note",
 	"events", "event", "writes", "write", "archives", "archive", "items", "item")
 
-// StateWord is the state as the readout says it.
-func (p systemPart) StateWord() string { return partStateWord(p.State) }
+// StateWord is the state as the readout says it. A part that is on and
+// still says for how long, when the event log tells (IdleFor).
+func (p systemPart) StateWord() string {
+	if p.State == partIdle && p.IdleFor != "" {
+		return "Idle " + p.IdleFor
+	}
+	return partStateWord(p.State)
+}
+
+// StateTitle says what the state's word means, for the row's tooltip.
+func (p systemPart) StateTitle() string {
+	switch p.State {
+	case partOn:
+		return "On, and something came through it in the last 15 minutes"
+	case partIdle:
+		if p.IdleFor != "" {
+			span := strings.Replace(p.IdleFor, "min", "minutes", 1)
+			if p.IdleFor == "1 min" {
+				span = "a minute"
+			}
+			return "On. Nothing has come through it for " + span + "; its figure counts the whole day"
+		}
+		return "On, and waiting to be used"
+	case partWarn:
+		return "On, and it needs you"
+	case partAbsent:
+		return "This build does not have it"
+	}
+	return "Switched off, or not set up"
+}
 
 func partStateWord(s string) string {
 	switch s {
 	case partOn:
 		return "Running"
 	case partIdle:
-		return "Quiet"
+		return "Idle"
 	case partWarn:
-		return "Needs attention"
+		return "Needs you"
 	case partAbsent:
 		return "Not in this build"
 	}
@@ -312,6 +364,51 @@ func (d systemData) WorksWith(p systemPart) []systemPart {
 	return out
 }
 
+// Attention lists the parts that need the owner, in deck order: the page
+// leads with them, each with its reason and its link.
+func (d systemData) Attention() []systemPart {
+	var out []systemPart
+	for _, p := range d.Parts {
+		if p.State == partWarn {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// systemRow is a part as a row of the list: the part, and the parts it works
+// with, for the links in its details.
+type systemRow struct {
+	systemPart
+	With []systemPart
+}
+
+func (d systemData) rows(ring string, off bool) []systemRow {
+	var out []systemRow
+	for _, p := range d.RingParts(ring) {
+		if (p.Swatch() == partOff) == off {
+			out = append(out, systemRow{systemPart: p, With: d.WorksWith(p)})
+		}
+	}
+	return out
+}
+
+// RingRuns lists the parts of one ring that are on, in whatever state, and
+// RingOff those that are off or not in this build: the list folds the second
+// under the first.
+func (d systemData) RingRuns(ring string) []systemRow { return d.rows(ring, false) }
+func (d systemData) RingOff(ring string) []systemRow  { return d.rows(ring, true) }
+
+// OffNames is the labels of a ring's off parts in words, for the fold that
+// holds them: "Socket, Updates and Backups".
+func (d systemData) OffNames(ring string) string {
+	var names []string
+	for _, p := range d.RingOff(ring) {
+		names = append(names, p.Label)
+	}
+	return joinWithAnd(names)
+}
+
 // RingOn counts the running parts of one ring.
 func (d systemData) RingOn(ring string) int {
 	n := 0
@@ -344,6 +441,18 @@ type partActivity struct {
 	spark  []int
 	recent int // events in the last 15 minutes
 	day    int // events in the last 24 hours
+}
+
+// idleFor is how long since the part's newest event, in words, as far as the
+// spark's window tells: the minute of the newest one in it, else the whole
+// window and more.
+func (a *partActivity) idleFor() string {
+	for ago := 0; a != nil && ago < len(a.spark); ago++ {
+		if a.spark[len(a.spark)-1-ago] > 0 {
+			return fmt.Sprintf("%d min", max(ago, 1))
+		}
+	}
+	return fmt.Sprintf("%d+ min", systemSparkMinutes)
 }
 
 // systemActivity attributes every recent event to the parts its data
@@ -411,11 +520,13 @@ func chainParts(kind core.EventKind) []string {
 
 func intPtr(n int) *int { return &n }
 
+// countWord is a part's figure: every digit below ten thousand, grouped as
+// every other count of the console is ("2,207"), and compact from there.
 func countWord(n int) string {
 	if n >= 10000 {
 		return compactNum(n)
 	}
-	return fmt.Sprintf("%d", n)
+	return groupDigits(n)
 }
 
 // systemData assembles every part. Each read is best-effort: a failed one
@@ -435,17 +546,24 @@ func (s *Service) systemData(ctx context.Context, now time.Time) systemData {
 	if err != nil {
 		s.logger.Warn("console: system counts", "error", err)
 	}
-	// running: on while the log shows work in the last 15 minutes, quiet
-	// otherwise. warn and off/absent are decided by each part.
+	// running: on while the log shows work in the last 15 minutes, idle
+	// otherwise, and then for how long (timed). warn and off/absent are
+	// decided by each part.
+	timed := map[string]string{}
 	running := func(id string) string {
-		if activity(id).recent > 0 {
+		a := activity(id)
+		if a.recent > 0 {
 			return partOn
 		}
+		timed[id] = a.idleFor()
 		return partIdle
 	}
 
 	var parts []systemPart
 	add := func(p systemPart) {
+		if p.State == partIdle {
+			p.IdleFor = timed[p.ID]
+		}
 		if p.State == partOn || p.State == partIdle || p.State == partWarn {
 			if a := act[p.ID]; a != nil && p.SparkLabel != "" {
 				p.Spark = a.spark
@@ -465,7 +583,7 @@ func (s *Service) systemData(ctx context.Context, now time.Time) systemData {
 		ID: "mcp", Label: "MCP", Ring: ringDoors, State: running("mcp"),
 		Role:       "The tools your agents call.",
 		What:       "Memory, notes, recall, tasks, plans, labs and the gardener, served to Claude Code, Codex and any MCP client at /api/mcp. Every call is checked against the project its session is bound to before it runs.",
-		Hero:       systemStat{Value: countWord(day[string(core.EventToolCall)]), Label: "tool calls in the last 24 hours"},
+		Hero:       systemStat{Value: countWord(day[string(core.EventToolCall)]), Label: "tool calls in 24 hours"},
 		SparkLabel: "Tool calls per minute",
 		Talks:      []string{"listener", "retrieval", "tasks", "memories"},
 		Facts:      []systemFact{{"Endpoint", "/api/mcp"}, {"Transport", "streamable HTTP"}},
@@ -476,8 +594,8 @@ func (s *Service) systemData(ctx context.Context, now time.Time) systemData {
 	}
 	mcp.Metrics = append(mcp.Metrics, systemStat{Label: "Missed recalls today", Value: countWord(day[string(core.EventRecallMiss)])})
 	if s.cfg.APIKey == "" && !dep.PeerAuth {
-		mcp.State = partWarn
 		mcp.Role = "No bearer key is set, so it refuses every call."
+		mcp.needs(mcp.Role, "How to set one", "#part-mcp")
 		mcp.TurnOn = &systemHow{Text: "Set mcp.api_key in the config file and restart the daemon.", Code: "mcp:\n  api_key: \"<a long random key>\""}
 	}
 	add(mcp)
@@ -490,7 +608,7 @@ func (s *Service) systemData(ctx context.Context, now time.Time) systemData {
 		ID: "hooks", Label: "Hooks", Ring: ringDoors, State: running("hooks"),
 		Role:       "Claude Code and Codex check in here.",
 		What:       "At session start the hook delivers a briefing; on every prompt it adds the memories that prompt needs; at the end it files the session's findings. Plan-mode saves are captured here too.",
-		Hero:       systemStat{Value: countWord(day[string(core.EventInjected)]), Label: "briefings and prompt matches in the last 24 hours"},
+		Hero:       systemStat{Value: countWord(day[string(core.EventInjected)]), Label: "briefings and prompt matches in 24 hours"},
 		SparkLabel: "Hook calls per minute",
 		Talks:      []string{"sessions", "retrieval", "listener"},
 		Metrics: []systemStat{
@@ -511,8 +629,13 @@ func (s *Service) systemData(ctx context.Context, now time.Time) systemData {
 	if b := facts.LastBriefing; b != nil {
 		hooks.Facts = append(hooks.Facts, systemFact{"Last briefing", agoPhrase(b.At)})
 	}
-	if day[string(core.EventHookError)] > 0 {
-		hooks.State = partWarn
+	if n := day[string(core.EventHookError)]; n > 0 {
+		// The newest error's own page says what failed and in which session.
+		label, href := "Open Sessions", "/console/sessions"
+		if last := s.lastHookError(ctx, now); last != "" {
+			label, href = "Read the latest", "/console/events/"+last
+		}
+		hooks.needs(hookFailedWords(n)+", so a session may have missed its briefing.", label, href)
 	}
 	add(hooks)
 
@@ -541,7 +664,7 @@ func (s *Service) systemData(ctx context.Context, now time.Time) systemData {
 		ID: "listener", Label: "Listener", Ring: ringDoors, State: running("listener"),
 		Role:       "HTTP on this machine.",
 		What:       "Every request from agents, hooks and this console arrives here, and only for the hosts it was allowed to answer.",
-		Hero:       systemStat{Value: countWord(day[string(core.EventToolCall)] + day[string(core.EventInjected)] + day[string(core.EventHookPrompt)]), Label: "agent requests in the last 24 hours"},
+		Hero:       systemStat{Value: countWord(day[string(core.EventToolCall)] + day[string(core.EventInjected)] + day[string(core.EventHookPrompt)]), Label: "agent requests in 24 hours"},
 		SparkLabel: "Requests per minute",
 		Talks:      []string{"mcp", "hooks", "console", "a2a"},
 	}
@@ -577,7 +700,7 @@ func (s *Service) systemData(ctx context.Context, now time.Time) systemData {
 		ID: "retrieval", Label: "Retrieval", Ring: ringWork, State: running("retrieval"),
 		Role:       "Finds what each agent needs to know.",
 		What:       "Builds the briefing at session start, matches every prompt to the memories it needs, and answers recall by fusing keyword and meaning search.",
-		Hero:       systemStat{Value: countWord(day[string(core.EventInjected)]), Label: "deliveries in the last 24 hours"},
+		Hero:       systemStat{Value: countWord(day[string(core.EventInjected)]), Label: "deliveries in 24 hours"},
 		SparkLabel: "Deliveries per minute",
 		Metrics: []systemStat{
 			{Label: "Memories read today", Value: countWord(day[string(core.EventMemoryRead)])},
@@ -702,7 +825,7 @@ func (s *Service) systemData(ctx context.Context, now time.Time) systemData {
 		ID: "lifecycle", Label: "Lifecycle", Ring: ringWork, State: running("lifecycle"),
 		Role:       "Supersession and archive.",
 		What:       "When a memory is replaced, the old one leaves every index but stays readable on disk, pointing at its replacement.",
-		Hero:       systemStat{Value: countWord(day[string(core.EventMemorySuperseded)] + day[string(core.EventMemoryArchived)]), Label: "memories retired in the last 24 hours"},
+		Hero:       systemStat{Value: countWord(day[string(core.EventMemorySuperseded)] + day[string(core.EventMemoryArchived)]), Label: "memories retired in 24 hours"},
 		SparkLabel: "Retirements per minute",
 		Talks:      []string{"memories"},
 	})
@@ -714,7 +837,7 @@ func (s *Service) systemData(ctx context.Context, now time.Time) systemData {
 		ID: "database", Label: "Database", Ring: ringCore, State: running("database"),
 		Role:       "SQLite, the record of everything that moves.",
 		What:       "Holds sessions, tasks, trials, events and embeddings, and indexes the memory and note files. The files stay the source of truth; this can be rebuilt from them.",
-		Hero:       systemStat{Value: dbp.SizeHuman, Label: "seam.db on disk, with its write-ahead log"},
+		Hero:       systemStat{Value: dbp.SizeHuman, Label: "on disk, log included"},
 		SparkLabel: "Writes per minute",
 		Metrics: []systemStat{
 			{Label: "Schema", Value: fmt.Sprint(dbp.SchemaVersion)},
@@ -758,7 +881,7 @@ func (s *Service) systemData(ctx context.Context, now time.Time) systemData {
 		ID: "index", Label: "Search index", Ring: ringCore, State: running("index"),
 		Role:       "Keyword search across everything.",
 		What:       "One full-text index spans memories, notes, tasks, trials and session findings, so recall can find any of them by keyword.",
-		Hero:       systemStat{Value: countWord(nav.Memories + nav.Notes + nav.Sessions + nav.Trials), Label: "memories, notes, sessions and trials it covers"},
+		Hero:       systemStat{Value: countWord(nav.Memories + nav.Notes + nav.Sessions + nav.Trials), Label: "items it covers"},
 		SparkLabel: "Index updates per minute",
 		Metrics: []systemStat{
 			{Label: "Memories", Value: countWord(nav.Memories)}, {Label: "Notes", Value: countWord(nav.Notes)},
@@ -787,7 +910,7 @@ func (s *Service) systemData(ctx context.Context, now time.Time) systemData {
 		ID: "events", Label: "Event log", Ring: ringCore, State: running("events"),
 		Role:       "Every recorded change, in order.",
 		What:       "An append-only log of what happened: writes, reads, sessions, approvals. It drives this screen, the activity feeds and the live stream.",
-		Hero:       systemStat{Value: countWord(evDay), Label: "events in the last 24 hours"},
+		Hero:       systemStat{Value: countWord(evDay), Label: "events in 24 hours"},
 		SparkLabel: "Events per minute",
 		Talks:      []string{"database", "console", "feed"},
 		Href:       "/console/interactions", HrefLabel: "Open Interactions",
@@ -899,10 +1022,10 @@ func (s *Service) approvalsPart(ctx context.Context, now time.Time) systemPart {
 		p.Facts = append(p.Facts, systemFact{"Locked projects", fmt.Sprint(len(s.cfg.Views.Lockable()))})
 	}
 	p.Open = len(leases) > 0
-	if len(pending) > 0 {
-		p.State = partWarn
-	}
 	p.Href, p.HrefLabel = "/console/access", "Open Access requests"
+	if n := len(pending); n > 0 {
+		p.needs(plural(n, "agent waits", "agents wait")+" for your approval to open a locked project.", p.HrefLabel, p.Href)
+	}
 	return p
 }
 
@@ -927,14 +1050,20 @@ func (s *Service) screeningPart(ctx context.Context, feats config.Features, stat
 	}
 	p.Count = intPtr(min(held, 4))
 	p.Hero = systemStat{Value: fmt.Sprint(held), Label: "writes held for you"}
-	if s.cfg.Screening != nil && s.cfg.Screening.Lockdown(ctx).On {
-		p.Facts = append(p.Facts, systemFact{"Lockdown", "on"})
-		p.State = partWarn
-	}
-	if held > 0 {
-		p.State = partWarn
-	}
 	p.Href, p.HrefLabel = "/console/held", "Open Held writes"
+	lockdown := s.cfg.Screening != nil && s.cfg.Screening.Lockdown(ctx).On
+	if lockdown {
+		p.Facts = append(p.Facts, systemFact{"Lockdown", "on"})
+	}
+	waits := plural(held, "write is held", "writes are held") + " until you release or discard " + pluralVerb(held, "it", "them") + "."
+	switch {
+	case lockdown && held > 0:
+		p.needs("Lockdown is on, and "+waits, p.HrefLabel, p.Href)
+	case lockdown:
+		p.needs("Lockdown is on: agents' changes to binding rules wait for you until you lift it.", p.HrefLabel, p.Href)
+	case held > 0:
+		p.needs(waits, p.HrefLabel, p.Href)
+	}
 	return p
 }
 
@@ -963,17 +1092,17 @@ func (s *Service) updatesPart(state string) systemPart {
 	p.State, p.TurnOn = state, nil
 	p.SparkLabel = "Update events per minute"
 	p.Hero = systemStat{Value: "Current", Label: "no newer release seen"}
-	if st.Available && st.Newest != nil {
-		p.Hero = systemStat{Value: "v" + st.Newest.Version.String(), Label: "is available"}
-		p.State = partWarn
-	}
+	p.Href, p.HrefLabel = "/console/settings?s=updates", "Open Settings"
 	if !st.CheckedAt.IsZero() {
 		p.Facts = append(p.Facts, systemFact{"Last check", agoPhrase(st.CheckedAt)})
 	}
 	if st.CheckError != nil {
-		p.State = partWarn
+		p.needs("The last check for a new release failed. It tries again by itself.", "Open Updates", p.Href)
 	}
-	p.Href, p.HrefLabel = "/console/settings?s=updates", "Open Settings"
+	if st.Available && st.Newest != nil {
+		p.Hero = systemStat{Value: "v" + st.Newest.Version.String(), Label: "is available"}
+		p.needs("Version "+st.Newest.Version.String()+" is available.", "Open Updates", p.Href)
+	}
 	return p
 }
 
@@ -994,7 +1123,11 @@ func (s *Service) embeddingsPart(ctx context.Context, state string) systemPart {
 	}
 	if !emb.Enabled {
 		if emb.Misconfigured {
-			p.State = partWarn
+			why := "Its settings have a mistake, so recall is keyword-only."
+			if emb.Reason != "" {
+				why = "Recall is keyword-only: " + emb.Reason + "."
+			}
+			p.needs(why, "Open Knowledge engine", p.Href)
 		}
 		return p
 	}
@@ -1020,7 +1153,8 @@ func (s *Service) embeddingsPart(ctx context.Context, state string) systemPart {
 		}
 	}
 	if panel.Stale > 0 {
-		p.State = partWarn
+		p.needs(plural(panel.Stale, "vector is", "vectors are")+" from an older model: recall by meaning leaves "+
+			pluralVerb(panel.Stale, "it", "them")+" out until "+pluralVerb(panel.Stale, "it is", "they are")+" made again.", "Open Knowledge engine", p.Href)
 		p.Metrics = append(p.Metrics, systemStat{Label: "From an older model", Value: fmt.Sprint(panel.Stale)})
 	}
 	return p

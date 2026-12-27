@@ -201,6 +201,10 @@ func GetSessionCoverage(ctx context.Context, db *sql.DB, since time.Time) (Sessi
 // that side. byProject scopes to project_slug = project; the flag (rather than a
 // non-empty project) is what keeps "" unambiguous, since an empty project_slug
 // marks real global sessions.
+//
+// Whether a session wrote something durable is asked of the kind index, once a
+// kind, never of each session's own events: a session makes thousands of tool
+// calls, and every one of them would be read to find that it wrote nothing.
 func sessionCoverage(ctx context.Context, db *sql.DB, project string, byProject bool, since, until time.Time) (SessionCoverage, error) {
 	var c SessionCoverage
 	args := []any{string(core.EventMemoryWritten), string(core.EventNoteWritten), string(core.EventTrialRecorded)}
@@ -232,9 +236,9 @@ func sessionCoverage(ctx context.Context, db *sql.DB, project string, byProject 
 		FROM (
 			SELECT
 				(s.findings <> '') AS has_findings,
-				EXISTS (SELECT 1 FROM events e WHERE e.session_id = s.id AND e.kind = ?) AS has_mem,
-				EXISTS (SELECT 1 FROM events e WHERE e.session_id = s.id AND e.kind = ?) AS has_note,
-				EXISTS (SELECT 1 FROM events e WHERE e.session_id = s.id AND e.kind = ?) AS has_trial
+				s.id IN (SELECT session_id FROM events WHERE kind = ?) AS has_mem,
+				s.id IN (SELECT session_id FROM events WHERE kind = ?) AS has_note,
+				s.id IN (SELECT session_id FROM events WHERE kind = ?) AS has_trial
 			FROM sessions s`+where+`
 		)`,
 		args...,
@@ -281,9 +285,9 @@ func SessionCoverageBuckets(ctx context.Context, db *sql.DB, w RetrievalWindow, 
 			s.created_at,
 			CASE WHEN
 				s.findings <> ''
-				OR EXISTS (SELECT 1 FROM events e WHERE e.session_id = s.id AND e.kind = ?)
-				OR EXISTS (SELECT 1 FROM events e WHERE e.session_id = s.id AND e.kind = ?)
-				OR EXISTS (SELECT 1 FROM events e WHERE e.session_id = s.id AND e.kind = ?)
+				OR s.id IN (SELECT session_id FROM events WHERE kind = ?)
+				OR s.id IN (SELECT session_id FROM events WHERE kind = ?)
+				OR s.id IN (SELECT session_id FROM events WHERE kind = ?)
 			THEN 1 ELSE 0 END AS covered
 		FROM sessions s`
 	if !lower.IsZero() {

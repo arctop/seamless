@@ -551,7 +551,7 @@ func TestDay_BusyTime(t *testing.T) {
 	for _, a := range e.Usage.Agents {
 		busy += a.Busy
 		if a.Model == "claude-small" {
-			require.Zero(t, a.Busy, "a session's busy time is its own conversation's model's")
+			require.Equal(t, 743*3/8, a.Busy, "the subagents' part of the quarter-hour they worked in")
 		}
 	}
 	require.Equal(t, e.Facts.Busy, busy, "the agents' busy time is the day's")
@@ -578,4 +578,51 @@ func TestDay_BusyTime(t *testing.T) {
 		monthBusy += a.Busy
 	}
 	require.Equal(t, e.Facts.Busy, monthBusy)
+}
+
+// A session that hands its work to subagents on another model is busy on that
+// model as well: each quarter-hour is split by the agent time of the models
+// that worked in it, and one that ran without a message is the session's own
+// conversation's. The split never adds a second to the day, its hours or the
+// session (2026-12-26: a model with 39% of a day's tokens, all of it
+// subagents', was in no hour's bar).
+func TestDay_BusyTimeGoesToTheModelsThatWorkedIt(t *testing.T) {
+	f := dmOpen(t, time.UTC)
+	ten := f.at(2026, 11, 18, 10, 0)
+	s := f.session(dmSession{Project: "example-ops", Created: ten, Updated: ten.Add(2 * time.Hour), Model: "lead-x"})
+	f.work(s, ten, 3, 3_000, "lead-x", core.UsageThreadMain)
+	f.work(s, ten, 12, 60_000, "maker-y", core.UsageThreadSubagent)
+	f.work(s, ten.Add(time.Hour), 10, 50_000, "maker-y", core.UsageThreadSubagent)
+	f.run(s, ten, 900, 0)
+	f.run(s, ten.Add(15*time.Minute), 600, 0) // one long command: nobody wrote
+	f.run(s, ten.Add(time.Hour), 700, 100)
+
+	e := f.day(ten)
+	busy := map[string]int{}
+	for _, a := range e.Usage.Agents {
+		busy[a.Model] = a.Busy
+	}
+	require.Equal(t, map[string]int{"maker-y": 900*12/15 + 600, "lead-x": 900*3/15 + 600}, busy)
+	byHour := func(h int) map[string]int {
+		out := map[string]int{}
+		for _, a := range e.Usage.Hours[h].Agents {
+			out[a.Key] = a.Busy
+		}
+		return out
+	}
+	require.Equal(t, map[string]int{"claude-code/maker-y": 720, "claude-code/lead-x": 180 + 600}, byHour(10))
+	require.Equal(t, map[string]int{"claude-code/maker-y": 600}, byHour(11), "its own conversation was silent that hour")
+	require.Equal(t, 900+600+600, e.Facts.Busy, "the day is no longer for it")
+	require.Equal(t, e.Facts.Busy, e.Usage.Hours[10].Busy+e.Usage.Hours[11].Busy)
+	for _, a := range e.Usage.Agents {
+		require.Equal(t, 1, a.Sessions, a.Key)
+	}
+
+	m, err := monthAt(f.ctx, f.db, ten, ten.AddDate(1, 0, 0), f.loc)
+	require.NoError(t, err)
+	month := map[string]int{}
+	for _, a := range m.Agents {
+		month[a.Model] = a.Busy
+	}
+	require.Equal(t, busy, month, "the month's agents agree with the day's")
 }

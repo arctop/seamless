@@ -29,6 +29,12 @@ func ryAt(plan string, created, moved int, deps ...string) func(*core.Task) {
 	}
 }
 
+// ryShown is why, a row's reasons as ryWhy joins them, as its page draws
+// them: "unblocks nothing" is no reason.
+func ryShown(why string) string {
+	return strings.ReplaceAll(strings.TrimSuffix(strings.TrimSuffix(why, whyNothing), ", "), ", ", " &middot; ")
+}
+
 // ryWhy is a row's reasons as it says them.
 func ryWhy(why []readyWhy) string {
 	words := make([]string, len(why))
@@ -119,7 +125,8 @@ func TestReadyLane_OrderAndWhy(t *testing.T) {
 		require.Equal(t, w.id, row.ID, "row %d is %q", i, row.Title)
 		require.Equal(t, w.why, ryWhy(row.Why), row.Title)
 		text := ryRow(t, page, "up-"+w.id, "</div>")
-		require.Contains(t, text, strings.ReplaceAll(w.why, ", ", " &middot; "), row.Title)
+		require.Contains(t, text, ryShown(w.why), row.Title)
+		require.NotContains(t, text, whyNothing, "no reason is not said as one")
 		require.Contains(t, text, shortID(w.id), "each row has its id chip")
 		require.LessOrEqual(t, strings.Count(text, "plan:"), 1, "a plan is named once: %s", text)
 		next := strings.Index(page, `id="up-`+w.id+`"`)
@@ -127,11 +134,27 @@ func TestReadyLane_OrderAndWhy(t *testing.T) {
 		at = next
 	}
 
+	// The queue's briefing says every reason; Home's Hand out next says the
+	// one that is a reason (the last step of a plan alone, and never that a
+	// task unblocks nothing).
+	brief := getHTMLBody(t, mux, homeItemsPath)
+	require.Contains(t, brief, readyOrderNote)
+	for i := range homeReadyShown {
+		text := ryRow(t, brief, "hb-rd-"+want[i].id, "</li>")
+		require.Contains(t, text, ryShown(want[i].why))
+		require.Contains(t, text, shortID(want[i].id), "each row has its id chip")
+		require.LessOrEqual(t, strings.Count(text, "plan:"), 1, "a plan is named once: %s", text)
+	}
 	home := getHTMLBody(t, mux, homePath)
 	require.Contains(t, home, readyOrderNote)
-	for i := range homeReadyShown {
+	for i := range homeHandShown {
 		text := ryRow(t, home, "hb-rd-"+want[i].id, "</li>")
-		require.Contains(t, text, strings.ReplaceAll(want[i].why, ", ", " &middot; "))
+		lead, _, _ := strings.Cut(want[i].why, ", ")
+		if strings.HasPrefix(lead, "last step of ") || strings.HasPrefix(lead, "only step of ") {
+			require.Contains(t, text, lead)
+			require.NotContains(t, text, "stalled", "the last step of a plan is the reason alone: %s", text)
+		}
+		require.NotContains(t, text, "unblocks nothing", text)
 		require.Contains(t, text, shortID(want[i].id), "each row has its id chip")
 		require.LessOrEqual(t, strings.Count(text, "plan:"), 1, "a plan is named once: %s", text)
 	}

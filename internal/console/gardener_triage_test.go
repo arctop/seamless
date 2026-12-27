@@ -335,7 +335,7 @@ func TestGtApplyAll_UndoableSectionsOnly(t *testing.T) {
 	require.Contains(t, rvGroup(t, page, "memory-wanted"), `name="id" value="`+wanted.ID+`"`)
 	before := rvGroup(t, page, reasonBefore)
 	require.NotContains(t, before, "/console/gardener/group/apply", "a group with a consolidation offers no Apply")
-	require.Contains(t, before, ">Dismiss</button>", "it can still be dismissed")
+	require.Contains(t, before, `<span class="sr-only">Dismiss</span></button>`, "it can still be dismissed")
 	require.Contains(t, rvGroup(t, page, "archive"), `name="id" value="`+archive.ID+`"`)
 
 	// A pass raises another error after the page rendered: it is not applied.

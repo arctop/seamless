@@ -30,7 +30,9 @@ var (
 	hbTitleRe   = regexp.MustCompile(`(?s)<h2 class="reader-title" id="home-brief-title" tabindex="-1">(.*?)</h2>`)
 	hbNoteRe    = regexp.MustCompile(`(?s)<p class="home-brief-note">(.*?)</p>`)
 	hbSayRe     = regexp.MustCompile(`(?s)<li class="home-say" id="([^"]+)" data-says="([^"]+)">.*?<p>(.*?)</p></li>`)
-	hbMoreRe    = regexp.MustCompile(`(?s)<p class="home-more" id="hb-more">(.*?)</p>`)
+	hbPlanRe    = regexp.MustCompile(`(?s)<li class="home-plan" id="(h[mb]-[^"]+)" data-row tabindex="-1"(?: data-href="([^"]+)")?[^>]*>(.*?)</li>`)
+	hbWaitRe    = regexp.MustCompile(`(?s)<li class="home-wait" id="([^"]+)" data-row tabindex="-1" data-href="([^"]+)">(.*?)</li>`)
+	hbWaitsMore = regexp.MustCompile(`(?s)<p class="home-more" id="hb-waits-more">(.*?)</p>`)
 	hbReadyRe   = regexp.MustCompile(`(?s)<li class="home-ready-row" id="hb-rd-([^"]+)" data-row tabindex="-1" data-work-row>(.*?)</li>`)
 	hbReadyMore = regexp.MustCompile(`<p class="home-more">\+(\d+) more can start &middot; <a href="([^"]+)">`)
 	hbYesterday = regexp.MustCompile(`(?s)<section class="home-yesterday" id="home-yesterday"[^>]*>(.*?)</section>`)
@@ -43,15 +45,26 @@ func hbWords(markup string) string {
 	return strings.Join(strings.Fields(html.UnescapeString(hbTagRe.ReplaceAllString(markup, ""))), " ")
 }
 
-// hbSaid is one sentence of the pane: its words, what it is about and where
-// its one link leads.
+// hbRowWords is a row's markup as its words, one part after another.
+func hbRowWords(markup string) string {
+	return strings.Join(strings.Fields(html.UnescapeString(hbTagRe.ReplaceAllString(markup, " "))), " ")
+}
+
+// hbSaid is one line of the pane: its words, what it is about and where its
+// one link leads.
 type hbSaid struct{ ID, About, Text, Href string }
 
-// hbRead is the briefing a page draws.
+// hbRow is one row the pane draws: a plan that moved or stalled, or a thing
+// that waits, with its words and where it leads.
+type hbRow struct{ ID, Text, Href string }
+
+// hbRead is the briefing a page draws: the plans that moved (Home's rows),
+// what has waited longest, the plans that stalled, and the lines (Says).
 type hbRead struct {
 	Pane, Span, Title, Note string
+	Moved, Waits, Stalled   []hbRow
+	WaitsMore               string
 	Says                    []hbSaid
-	More                    string
 	Ready                   []string
 }
 
@@ -84,8 +97,23 @@ func hbOf(t *testing.T, page string) hbRead {
 		b.Says = append(b.Says, said)
 	}
 	require.LessOrEqual(t, len(b.Says), diary.BriefingMax)
-	if more := hbMoreRe.FindStringSubmatch(b.Pane); more != nil {
-		b.More = hbWords(more[1])
+	for _, m := range hbPlanRe.FindAllStringSubmatch(b.Pane, -1) {
+		row := hbRow{ID: m[1], Text: hbRowWords(m[3]), Href: html.UnescapeString(m[2])}
+		if strings.HasPrefix(row.ID, "hb-s-") {
+			b.Stalled = append(b.Stalled, row)
+		} else {
+			b.Moved = append(b.Moved, row)
+		}
+	}
+	for _, m := range hbWaitRe.FindAllStringSubmatch(b.Pane, -1) {
+		b.Waits = append(b.Waits, hbRow{ID: m[1], Text: hbRowWords(m[3]), Href: html.UnescapeString(m[2])})
+	}
+	// A list never folds one row alone (few).
+	require.LessOrEqual(t, len(b.Moved), homeBriefMoved+1)
+	require.LessOrEqual(t, len(b.Waits), homeBriefWaits+1)
+	require.LessOrEqual(t, len(b.Stalled), homeBriefStalled+1)
+	if more := hbWaitsMore.FindStringSubmatch(b.Pane); more != nil {
+		b.WaitsMore = hbWords(more[1])
 	}
 	for _, r := range hbReadyRe.FindAllStringSubmatch(b.Pane, -1) {
 		b.Ready = append(b.Ready, r[1])
@@ -101,31 +129,42 @@ func hbOf(t *testing.T, page string) hbRead {
 func TestHomeBrief_IsWhatHomeOpensOn(t *testing.T) {
 	c := ndNew(t, "advanced", ndAllOn)
 	s := ndFixture(t, c)
-	page := sbPage(t, c.mux, homePath)
+	page := sbPage(t, c.mux, homeItemsPath)
 	for _, r := range hmRows(t, page) {
 		require.False(t, r.Selected, r.ID)
 	}
 	require.NotContains(t, page, "data-auto-url", "no item is chosen for the owner, so none is pinned")
 	require.NotContains(t, page, "data-home-item")
-	rest := regexp.MustCompile(`<a class="home-rest" id="home-rest" href="([^"]+)" data-lib-rest data-title="Home"( aria-current="page")?>`)
+	rest := regexp.MustCompile(`<a class="home-rest" id="home-rest" href="([^"]+)" data-lib-rest data-title="The queue"( aria-current="page")?>`)
 	m := rest.FindStringSubmatch(page)
 	require.NotNil(t, m)
-	require.Equal(t, homePath, m[1])
+	require.Equal(t, homeItemsPath, m[1])
 	require.NotEmpty(t, m[2], "the briefing is where the owner is")
 
 	b := hbOf(t, page)
 	require.Equal(t, []string{
-		"plan:rate-limits in example-ops has waited on you for 1h: your approval of it.",
-		"3 more things wait on you outside a plan, the longest for 2h: Sign the vendor renewal.",
 		"No plan and no task moved: 1 session started, 1 proposal raised, 1 mishap reported.",
 		"1 agent works now, on a plan; 2 tasks in progress have nobody on them.",
 	}, b.texts())
-	require.Len(t, hbWaits(b), 2)
-	require.Equal(t, homeItemHref(needs.ItemID(needs.Gates, s.gateID)), b.Says[1].Href, "what waited longest opens in this pane")
-	require.Equal(t, planHref("example-ops", "rate-limits"), b.Says[0].Href)
+	// What waits is drawn, the longest wait first, and each row opens here.
+	require.Len(t, b.Waits, homeBriefWaits+1, "four wait: a list never folds one row alone")
+	require.Equal(t, homeItemHref(needs.ItemID(needs.Gates, s.gateID)), b.Waits[0].Href, "what waited longest opens in this pane")
+	require.Regexp(t, `^Sign the vendor renewal Gate · example-ops.* 2h$`, b.Waits[0].Text)
+	require.Empty(t, b.WaitsMore)
+	require.Empty(t, b.Moved, "no plan moved")
+	// A JSON caller reads the same facts as sentences, as before.
+	var answer homeData
+	getJSON(t, c.mux, homeItemsPath, &answer)
+	require.NotNil(t, answer.Brief)
+	var told []string
+	for _, said := range answer.Brief.Says {
+		told = append(told, said.About)
+	}
+	require.Equal(t, []string{diary.SaysWaits, diary.SaysWaits, diary.SaysOther, diary.SaysAgents}, told)
+	require.Equal(t, planHref("example-ops", "rate-limits"), answer.Brief.Says[0].Pieces[0].Href)
 
 	// The same pane, alone.
-	alone := sbPage(t, c.mux, homePath+"?reader=1")
+	alone := sbPage(t, c.mux, homeItemsPath+"?reader=1")
 	require.NotContains(t, alone, "<html")
 	require.Equal(t, b.texts(), hbOf(t, alone).texts())
 
@@ -138,16 +177,6 @@ func TestHomeBrief_IsWhatHomeOpensOn(t *testing.T) {
 	require.True(t, hmRowOf(t, hmRows(t, page), needs.ItemID(needs.Gates, s.gateID)).Selected)
 }
 
-func hbWaits(b hbRead) []hbSaid {
-	var out []hbSaid
-	for _, s := range b.Says {
-		if s.About == diary.SaysWaits {
-			out = append(out, s)
-		}
-	}
-	return out
-}
-
 // After the last decision the briefing is what is left, and an item that no
 // longer waits leads back to it when nothing else does.
 func TestHomeBrief_IsWhatTheLastDecisionLeaves(t *testing.T) {
@@ -158,15 +187,15 @@ func TestHomeBrief_IsWhatTheLastDecisionLeaves(t *testing.T) {
 	path, notice, errMsg := hmLanded(t, dcFollow(c.mux, f.Action, f.Fields.Encode()))
 	require.Empty(t, errMsg)
 	require.NotEmpty(t, notice)
-	require.Equal(t, homePath, path)
+	require.Equal(t, homeItemsPath, path)
 	page := sbPage(t, c.mux, path)
-	require.Empty(t, hbWaits(hbOf(t, page)))
+	require.Empty(t, hbOf(t, page).Waits)
 	require.Contains(t, page, `<p class="rail-none" id="hq-none">Nothing waits on you.</p>`)
 	require.Contains(t, page, "Recently decided")
 
 	gone := sbPage(t, c.mux, item)
 	require.Contains(t, gone, "data-home-gone")
-	require.Contains(t, gone, `href="`+homePath+`" data-lib-rest data-reader-key="a"`)
+	require.Contains(t, gone, `href="`+homeItemsPath+`" data-lib-rest data-reader-key="a"`)
 	require.Contains(t, gone, "Back to the briefing")
 }
 
@@ -175,19 +204,21 @@ func TestHomeBrief_IsWhatTheLastDecisionLeaves(t *testing.T) {
 func TestHomeBrief_TellsWithTheDiaryOff(t *testing.T) {
 	db, mux := newConsole(t)
 	f := snSeed(t, db)
-	page := getHTMLBody(t, mux, homePath)
+	page := getHTMLBody(t, mux, homeItemsPath)
 	b := hbOf(t, page)
 	require.Equal(t, spanCaughtUp, b.Span)
 	require.Equal(t, "Since you caught up 2h ago", b.Title)
 	require.Empty(t, b.Note)
 	require.Equal(t, []string{
-		"plan:rollout in example-ops: Write the migration closed, 0 of 3 to 1 of 3; Benchmark the replay was claimed; " +
-			"Benchmark the replay is in progress with no claim.",
 		"Outside a plan: Rotate the staging key was claimed.",
 		"No agent works now; 2 tasks in progress have nobody on them.",
 	}, b.texts())
-	require.Equal(t, planHref("example-ops", "rollout"), b.Says[0].Href)
-	require.Contains(t, b.Pane, `<a class="mono" href="`+html.EscapeString(planHref("example-ops", "rollout"))+`">plan:rollout</a>`)
+	// The plan that moved is a row of Home's: the steps the span closed, where
+	// it stands, and what else its steps did.
+	require.Len(t, b.Moved, 1)
+	require.Equal(t, "rollout example-ops +1 1 of 3 1 claimed · latest: Benchmark the replay", b.Moved[0].Text)
+	require.Equal(t, planHref("example-ops", "rollout"), b.Moved[0].Href)
+	require.Contains(t, b.Pane, `<a class="home-plan-t" href="`+html.EscapeString(planHref("example-ops", "rollout"))+`">rollout</a>`)
 	require.ElementsMatch(t, []string{f.still, f.quiet, f.looseStill}, b.Ready)
 	require.NotContains(t, page, "home-yesterday")
 	require.NotRegexp(t, `(?i)token|busy time|/console/diary`, b.Pane, "a usage figure is the Diary's, behind its switch")
@@ -201,7 +232,7 @@ func TestHomeBrief_YesterdayIsTheDiarysLine(t *testing.T) {
 	// The fixture's weekends have no work, so on a Sunday and a Monday
 	// yesterday has no figures: this session gives it some on every weekday.
 	dyWorkedSession(t, db, "01KSESS0000000000000000021", "cc/yesterday", "", "claude-opus-5-5", day.Add(9*time.Hour), 40, 40_000)
-	page := dyPage(t, mux, homePath)
+	page := dyPage(t, mux, homeItemsPath)
 	m := hbYesterday.FindStringSubmatch(page)
 	require.NotNil(t, m)
 	href := hbHrefRe.FindStringSubmatch(m[1])
@@ -256,17 +287,18 @@ func TestHomeBrief_TheSpan(t *testing.T) {
 				snSetStamp(t, db, now.Add(-tc.stamp))
 				note = strings.ReplaceAll(note, "DATE", now.Add(-tc.stamp).In(time.Local).Format("2006-01-02 15:04"))
 			}
-			b := hbOf(t, getHTMLBody(t, mux, homePath))
+			b := hbOf(t, getHTMLBody(t, mux, homeItemsPath))
 			require.Equal(t, tc.quiet, b.Title)
 			require.Equal(t, []string{"No agent works now."}, b.texts())
 
 			// Older than the last day, so only a span that reaches it tells it.
 			snMove(t, db, step, "example-ops", now.Add(-tc.moved), map[string]any{"to": "done", "from": "open"}, core.TaskDone)
-			b = hbOf(t, getHTMLBody(t, mux, homePath))
+			b = hbOf(t, getHTMLBody(t, mux, homeItemsPath))
 			require.Equal(t, tc.span, b.Span)
 			require.Equal(t, tc.title, b.Title)
 			require.Equal(t, note, b.Note)
-			require.Equal(t, "plan:rollout in example-ops shipped: The step closed, 0 of 1 to 1 of 1.", b.Says[0].Text)
+			require.Len(t, b.Moved, 1)
+			require.Equal(t, "rollout example-ops +1 1 of 1 Shipped: its last step closed", b.Moved[0].Text)
 			require.Contains(t, b.Pane, `action="/console/since"`, "Caught up is there in every state")
 		})
 	}
@@ -301,7 +333,7 @@ func TestHomeBrief_DaysAreTheCalendars(t *testing.T) {
 		{"fifteen days, an hour short", at(2026, 2, 28, 9, 0), at(2026, 3, 15, 8, 30), "14d ago", 15, "Sat Mar 14", spanLong},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			r := httptest.NewRequest(http.MethodGet, homePath, nil)
+			r := httptest.NewRequest(http.MethodGet, homeItemsPath, nil)
 			since := svc.sinceShown(r.Context())
 			since.now = tc.now
 			since.stamp = func() (time.Time, bool) { return tc.stamp.UTC(), true }
@@ -331,12 +363,10 @@ func TestHomeBrief_APlanThatStalled(t *testing.T) {
 	ndTask(t, db, core.Task{ProjectSlug: "example-ops", PlanSlug: "held", Title: "Third", Status: core.TaskInProgress, CreatedAt: last, UpdatedAt: last,
 		ClaimedBy: opSession(t, db, "example-ops", "cc/holder"), LeaseExpiresAt: &lease})
 	snSetStamp(t, db, now.Add(-48*time.Hour))
-	stalled := func() []hbSaid {
-		return slices.DeleteFunc(hbOf(t, getHTMLBody(t, mux, homePath)).Says, func(s hbSaid) bool { return s.About != diary.SaysStalled })
-	}
+	stalled := func() []hbRow { return hbOf(t, getHTMLBody(t, mux, homeItemsPath)).Stalled }
 	said := stalled()
 	require.Len(t, said, 1)
-	require.Equal(t, "plan:stuck in example-ops: nothing has moved for 8d, 0 of 2 closed.", said[0].Text)
+	require.Equal(t, "stuck example-ops 0 of 2 Nothing has moved for 8d", said[0].Text)
 	require.Equal(t, planHref("example-ops", "stuck"), said[0].Href)
 	require.Contains(t, getHTMLBody(t, mux, "/console/plans"), "stalled 8d", "the board says it of the same plan")
 
@@ -363,7 +393,7 @@ func TestHomeBrief_WhatCanStartIsNowsLane(t *testing.T) {
 	for _, r := range lane.UpNext[:homeReadyShown] {
 		want = append(want, r.ID)
 	}
-	b := hbOf(t, getHTMLBody(t, mux, homePath))
+	b := hbOf(t, getHTMLBody(t, mux, homeItemsPath))
 	require.Equal(t, want, b.Ready)
 	require.Contains(t, b.Pane, `Can start now <span class="n">9</span>`)
 	more := hbReadyMore.FindStringSubmatch(b.Pane)
@@ -379,7 +409,7 @@ func TestHomeBrief_LinksWhatTheLevelOffers(t *testing.T) {
 	for lvl, want := range map[string]string{"basic": "/console/sessions", "standard": nowPath, "advanced": nowPath} {
 		c := ndNew(t, lvl, ndAllOn)
 		ndFixture(t, c)
-		b := hbOf(t, sbPage(t, c.mux, homePath))
+		b := hbOf(t, sbPage(t, c.mux, homeItemsPath))
 		at := slices.IndexFunc(b.Says, func(s hbSaid) bool { return s.About == diary.SaysAgents })
 		require.GreaterOrEqual(t, at, 0)
 		require.Equal(t, want, b.Says[at].Href, lvl)
@@ -399,15 +429,19 @@ func TestHomeBrief_LockedProjectIsAbsent(t *testing.T) {
 	snMove(t, lc.db, shown, openSlug, now.Add(-time.Hour), map[string]any{"to": "done", "from": "open"}, core.TaskDone)
 	opTask(t, lc.db, lockedSlug, "ready "+lockedSecret, nil)
 	snSetStamp(t, lc.db, now.Add(-2*time.Hour))
-	code, page := lc.get(t, homePath, "")
+	code, page := lc.get(t, homeItemsPath, "")
 	require.Equal(t, http.StatusOK, code)
 	b := hbOf(t, page)
-	require.Equal(t, "plan:rollout in "+openSlug+" shipped: the open step closed, 0 of 1 to 1 of 1.", b.Says[0].Text)
+	require.Len(t, b.Moved, 1, "the open project's plan alone")
+	require.Equal(t, "rollout "+openSlug+" +1 1 of 1 Shipped: its last step closed", b.Moved[0].Text)
 	require.NotContains(t, page, lockedSecret)
 	require.NotContains(t, b.Pane, lc.plan)
 	require.NotContains(t, b.Pane, "reconcile")
 	for _, s := range b.Says {
 		require.NotContains(t, s.Text, lockedSlug)
+	}
+	for _, row := range slices.Concat(b.Moved, b.Waits, b.Stalled) {
+		require.NotContains(t, row.Text, lockedSlug)
 	}
 }
 
@@ -431,14 +465,16 @@ func TestHomeBrief_NoStatementPerRow(t *testing.T) {
 	for i := range 2 {
 		add(i)
 	}
-	few := pgStatements(t, mux, log, homePath)
+	few := pgStatements(t, mux, log, homeItemsPath)
 	for i := 2; i < 14; i++ {
 		add(i)
 	}
-	require.Len(t, pgStatements(t, mux, log, homePath), len(few), "twelve more plans, gates and tasks cost no statement")
-	b := hbOf(t, getHTMLBody(t, mux, homePath))
-	require.Len(t, b.Says, diary.BriefingMax)
-	require.Contains(t, b.More, "more plans wait on you.")
+	require.Len(t, pgStatements(t, mux, log, homeItemsPath), len(few), "twelve more plans, gates and tasks cost no statement")
+	b := hbOf(t, getHTMLBody(t, mux, homeItemsPath))
+	require.Len(t, b.Moved, homeBriefMoved)
+	require.Len(t, b.Waits, homeBriefWaits)
+	require.Equal(t, "and 11 more in the queue", b.WaitsMore)
+	require.Contains(t, b.Pane, "9 more plans moved", "what does not fit is counted")
 }
 
 // A part that does not read is said, and costs neither the page nor what else
@@ -449,18 +485,20 @@ func TestHomeBrief_AFailedReadCostsItsPart(t *testing.T) {
 	// The transitions' payloads no longer parse: what moved cannot be told.
 	_, err := db.ExecContext(context.Background(), `ALTER TABLE events RENAME COLUMN payload TO payload_gone`)
 	require.NoError(t, err)
-	page := getHTMLBody(t, mux, homePath)
+	page := getHTMLBody(t, mux, homeItemsPath)
 	b := hbOf(t, page)
 	require.Contains(t, b.Pane, "data-home-unread")
 	require.Equal(t, "Since you caught up 2h ago", b.Title, "unread is never told as quiet")
 	require.NotEmpty(t, b.Ready)
 }
 
-// The stylesheet's one color of the briefing is what waits on the owner.
+// Amber in the briefing is what waits on the owner, and nothing else: the
+// rows of what waits wear it, and no line does.
 func TestHomeBrief_OnlyWhatWaitsIsColored(t *testing.T) {
 	css := string(staticFiles["screen-home.css"].body)
-	require.Contains(t, css, `.home-say[data-says="waits"] .home-say-ico { color: var(--role-wait); background: var(--role-wait-soft); }`)
-	require.Equal(t, 1, strings.Count(css, ".home-say[data-says="))
+	require.Contains(t, css, `.home-wait-ico { display: inline-flex; grid-row: 1 / span 2; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: var(--radius-sm); color: var(--role-wait); background: var(--role-wait-soft); }`)
+	require.Contains(t, css, `.home-wait-age { grid-column: 3; grid-row: 1 / span 2; color: var(--role-wait);`)
+	require.NotContains(t, css, ".home-say[data-says=", "a line wears no color of its own")
 	for about, glyph := range homeSaysIcons {
 		require.Contains(t, lucidePaths, glyph, about)
 	}

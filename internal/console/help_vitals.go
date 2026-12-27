@@ -2,6 +2,7 @@ package console
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"time"
 
@@ -22,7 +23,9 @@ type vitalsLine struct {
 // memory). A failed read costs the line, never the page.
 func (s *Service) vitalsLineFor(ctx context.Context, now time.Time) *vitalsLine {
 	since := store.ResolveRetrievalWindow("24h", now).Since
-	v, err := store.GetWindowVitals(ctx, s.db(ctx), since, time.Time{})
+	v, err := remember(ctx, s, "vitals 24h", func(ctx context.Context, db *sql.DB) (store.WindowVitals, error) {
+		return store.GetWindowVitals(ctx, db, since, time.Time{})
+	})
 	if err != nil {
 		s.logger.Warn("console: vitals line", "error", err)
 		return nil

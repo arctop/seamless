@@ -2,6 +2,7 @@ package console
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -32,11 +33,30 @@ func TestSearch_TaskHitSaysItsStateInWords(t *testing.T) {
 		}
 	}
 	require.Equal(t, map[string]string{
-		"zebrafish gate":   "waiting on owner",
+		"zebrafish gate":   "waiting on you",
 		"zebrafish first":  "ready",
 		"zebrafish second": "blocked",
-		"zebrafish held":   "waiting on owner",
+		"zebrafish held":   "waiting on you",
 	}, got)
+	// The palette's five are for going somewhere now: the open ones come
+	// before the closed, however many closed ones match. Search keeps its
+	// order.
+	for range 9 {
+		bkTask(t, db, "example-ops", "", "zebrafish", func(k *core.Task) {
+			k.Status = core.TaskDone
+			closed := time.Now().UTC()
+			k.ClosedAt = &closed
+		})
+	}
+	data = searchData{}
+	getJSON(t, mux, "/console/search?q=zebrafish&format=json&fast=1", &data)
+	var words []string
+	for _, r := range sxGroup(t, data, "tasks").Rows {
+		words = append(words, r.Description)
+	}
+	require.Len(t, words, 5)
+	require.NotContains(t, words[:4], "done", words)
+	require.Equal(t, "done", words[4], words)
 	page := getHTMLBody(t, mux, "/console/search?q=zebrafish")
 	require.NotContains(t, page, `<div class="search-result-desc">open</div>`)
 }

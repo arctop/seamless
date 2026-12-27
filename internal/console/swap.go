@@ -35,7 +35,7 @@ import (
 // script links, which a live refresh and an in-place load of the view shown
 // have no use for.
 var swapPages = map[string]bool{
-	"inbox":         true, // Home and one item of it
+	"inbox":         true, // Home, its queue and one item of it
 	"now":           true,
 	"sessions":      true,
 	"session":       true,
@@ -59,7 +59,7 @@ type swapPath struct {
 // swapPaths are the addresses of the pages above, in the order the owner
 // opens screens (decision D4).
 var swapPaths = []swapPath{
-	{Path: homePath}, {Path: homeItemsPath + "/*"},
+	{Path: homePath}, {Path: homeItemsPath}, {Path: homeItemsPath + "/*"},
 	{Path: "/console/now"},
 	{Path: "/console/plans"}, {Path: "/console/plans/*"},
 	{Path: "/console/tasks"}, {Path: "/console/tasks/*"},

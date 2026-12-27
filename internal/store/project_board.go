@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"time"
 
@@ -66,6 +67,16 @@ type ProjectBoardRow struct {
 // because the global scope is legitimately never registered. Rows are ordered by
 // slug (the global "" scope first).
 func ProjectsWithCounts(ctx context.Context, db *sql.DB, window RetrievalWindow, now time.Time, idleTTL time.Duration) ([]ProjectBoardRow, error) {
+	report, err := BuildRetrievalReport(ctx, db, window, 0)
+	if err != nil {
+		return nil, fmt.Errorf("store.ProjectsWithCounts: reach: %w", err)
+	}
+	return ProjectsWithReport(ctx, db, report, now, idleTTL)
+}
+
+// ProjectsWithReport is ProjectsWithCounts over a retrieval report the caller
+// already has: the report walks a window of the event log, the counts do not.
+func ProjectsWithReport(ctx context.Context, db *sql.DB, report RetrievalReport, now time.Time, idleTTL time.Duration) ([]ProjectBoardRow, error) {
 	rows := map[string]*ProjectBoardRow{}
 	row := func(slug string) *ProjectBoardRow {
 		r := rows[slug]
@@ -194,18 +205,10 @@ func ProjectsWithCounts(ctx context.Context, db *sql.DB, window RetrievalWindow,
 		r.Unregistered = slug != "" && !registered[slug]
 	}
 
-	// Join retrieval reach by slug (ReachRate/Surfaced/Active only; the board's
-	// last-active comes from sessions, which ByProject has no notion of).
-	report, err := BuildRetrievalReport(ctx, db, window, 0)
-	if err != nil {
-		return nil, fmt.Errorf("store.ProjectsWithCounts: reach: %w", err)
-	}
+	// Join retrieval reach by slug (the board's last-active comes from
+	// sessions, which ByProject has no notion of).
 	for _, pr := range report.ByProject {
-		r := row(pr.Project)
-		r.ReachRate = pr.ReachRate
-		r.Surfaced = pr.Surfaced
-		r.Active = pr.Active
-		r.Reach = pr
+		row(pr.Project).reached(pr)
 	}
 
 	out := make([]ProjectBoardRow, 0, len(rows))
@@ -214,6 +217,27 @@ func ProjectsWithCounts(ctx context.Context, db *sql.DB, window RetrievalWindow,
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Project < out[j].Project })
 	return out, nil
+}
+
+// reached writes a project's reach into its row.
+func (r *ProjectBoardRow) reached(pr ProjectReach) {
+	r.ReachRate, r.Surfaced, r.Active, r.Reach = pr.ReachRate, pr.Surfaced, pr.Active, pr
+}
+
+// WithReach is rows with report's reach joined, as ProjectsWithReport joins
+// it: for rows read over an empty report. rows stays as it is.
+func WithReach(rows []ProjectBoardRow, report RetrievalReport) []ProjectBoardRow {
+	bySlug := make(map[string]ProjectReach, len(report.ByProject))
+	for _, pr := range report.ByProject {
+		bySlug[pr.Project] = pr
+	}
+	out := slices.Clone(rows)
+	for i := range out {
+		if pr, ok := bySlug[out[i].Project]; ok {
+			out[i].reached(pr)
+		}
+	}
+	return out
 }
 
 // GetSessionCoverageForProject computes the session-coverage roll-up (see

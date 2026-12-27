@@ -233,7 +233,7 @@ func TestStyles_APageLoadsTheCoreAndItsOwnScreen(t *testing.T) {
 	}
 
 	_, mux := newConsole(t)
-	require.Equal(t, []string{coreStylesheet}, kitStyleLinks(getPage(t, mux, "/console/tasks")), "Tasks is drawn from the core alone")
+	require.Equal(t, []string{coreStylesheet, "screen-work.css"}, kitStyleLinks(getPage(t, mux, "/console/tasks")), "Tasks loads the core and the work screens' rules")
 	require.Equal(t, []string{coreStylesheet, "screen-now.css"}, kitStyleLinks(getPage(t, mux, "/console/now")))
 	require.Equal(t, []string{coreStylesheet, "screen-settings-frame.css", "screen-settings.css"}, kitStyleLinks(getPage(t, mux, "/console/settings")))
 	require.Equal(t, []string{coreStylesheet, "screen-settings-frame.css", "screen-system.css"}, kitStyleLinks(getPage(t, mux, "/console/settings?s=system")),
@@ -351,4 +351,12 @@ func TestStyles_AScreensKeyframesAreItsOwn(t *testing.T) {
 			}
 		}
 	}
+}
+
+// Every page is as wide as every other, so its title stands at the same left
+// edge: only the token says how wide, and no screen sets its own.
+func TestStyles_OnePageWidth(t *testing.T) {
+	css := string(consoleCSS)
+	require.Equal(t, 1, strings.Count(css, "--content-max:"), "the page's width is one token, set once")
+	require.Equal(t, 1, strings.Count(css, "var(--content-max)"), "and only .main reads it")
 }

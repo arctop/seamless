@@ -1,7 +1,6 @@
 package console
 
 import (
-	"encoding/json"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -15,9 +14,10 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// The Work board (plans_work.go): Plans, Tasks and a project's Plans & tasks
-// tab under one frame, a scope and a lens, with what waits on the owner
-// first.
+// The work screens (plans.go, tasks.go, project_tabs.go): Plans, Tasks and a
+// project's Plans & tasks tab. The plans come first on each: what waits on
+// the owner is answered on Home, a plan's card says it in one line, and a
+// project's tab lists the first of it above its plans.
 
 // wkSeed is two projects with a plan each. example-ops waits on the owner
 // twice: a gate with a question in its plan, and a claim that lapsed on a
@@ -52,26 +52,13 @@ func wkSeed(t *testing.T) (f struct {
 	return f
 }
 
-// wkWaits is the ids of the rows that wait, in the page's order, and the
-// section that holds them ("" when the page draws none).
-func wkWaits(page string) (ids []string, section string) {
-	at := strings.Index(page, `<section class="kit-sec is-list work-waits" id="work-waits"`)
-	if at < 0 {
-		return nil, ""
-	}
-	section = page[at:]
-	section = section[:strings.Index(section, "</section>")]
-	for _, m := range regexp.MustCompile(`<div class="kit-row is-list" id="(ww-[^"]+)" data-row tabindex="-1" data-work-wait="([a-z-]+)"`).FindAllStringSubmatch(section, -1) {
-		ids = append(ids, m[1])
-	}
-	return ids, section
-}
-
+// wkLens is the lenses a Plans page offers: each label's address, and which
+// one is on.
 func wkLens(t *testing.T, page string) map[string]string {
 	t.Helper()
-	nav := ppBlock(t, page, `<nav class="work-lens"`, "</nav>")
+	seg := ppBlock(t, page, `<div class="seg wk-lens" data-seam-query aria-label="Lens">`, "</div>")
 	out := map[string]string{}
-	for _, m := range regexp.MustCompile(`<a( class="on" aria-current="page")? href="([^"]+)" data-lens="([a-z]+)"`).FindAllStringSubmatch(nav, -1) {
+	for _, m := range regexp.MustCompile(`<a class="(on)?" href="([^"]+)"(?: aria-current="true")? title="[^"]+">([^<]+)</a>`).FindAllStringSubmatch(seg, -1) {
 		out[m[3]] = strings.ReplaceAll(m[2], "&amp;", "&")
 		if m[1] != "" {
 			out["on"] = m[3]
@@ -80,30 +67,56 @@ func wkLens(t *testing.T, page string) map[string]string {
 	return out
 }
 
-// Each old address opens its lens, and the lenses keep the scope.
-func TestWork_EachAddressOpensItsLensAndKeepsTheScope(t *testing.T) {
+// wkWaitLine is what a plan's card says of what waits on the owner: where
+// the line leads, how many things wait, its count in words and the first of
+// them ("" for each when the card draws no line).
+func wkWaitLine(card string) (href, n, text, lead string) {
+	m := regexp.MustCompile(`(?s)<li class="wk-wait-line" data-now="waits">\s*<a class="wk-waits" href="([^"]+)" data-no-panel data-plan-waits="(\d+)">.*?<b>([^<]+)</b>(?:<span class="wk-waits-lead">(.*?)</span>)?</a>`).FindStringSubmatch(card)
+	if m == nil {
+		return "", "", "", ""
+	}
+	return strings.ReplaceAll(m[1], "&amp;", "&"), m[2], m[3], m[4]
+}
+
+// wkTabWaits is the rows a project's tab lists under Waits on you, in the
+// page's order: the first ones, then the ones behind its fold.
+func wkTabWaits(t *testing.T, page string) (shown, folded []string, section string) {
+	t.Helper()
+	at := strings.Index(page, `<section class="wk-wait-list" id="work-waits" aria-labelledby="work-waits-h">`)
+	if at < 0 {
+		return nil, nil, ""
+	}
+	section = page[at:]
+	section = section[:strings.Index(section, "</section>")]
+	row := regexp.MustCompile(`<li class="wk-wait-row" id="(ww-[^"]+)" data-row tabindex="-1" data-work-wait="[a-z-]+" data-mark="[a-z]+">`)
+	first, rest, _ := strings.Cut(section, `<details class="wk-wait-more" id="work-waits-more">`)
+	for _, m := range row.FindAllStringSubmatch(first, -1) {
+		shown = append(shown, m[1])
+	}
+	for _, m := range row.FindAllStringSubmatch(rest, -1) {
+		folded = append(folded, m[1])
+	}
+	return shown, folded, section
+}
+
+// Plans has two lenses, and each keeps the project; the address is read
+// strictly, as every parameter of the board is.
+func TestWork_PlansLensesKeepTheScope(t *testing.T) {
 	f := wkSeed(t)
 	for path, want := range map[string]map[string]string{
-		"/console/plans": {"on": workLensPlans, workLensPlans: "/console/plans", workLensTasks: "/console/tasks", workLensShipped: "/console/plans?lens=shipped"},
-		"/console/tasks": {"on": workLensTasks, workLensPlans: "/console/plans", workLensTasks: "/console/tasks", workLensShipped: "/console/plans?lens=shipped"},
-		"/console/plans?project=example-ops&w=7d&q=roll": {"on": workLensPlans, workLensPlans: "/console/plans?project=example-ops",
-			workLensTasks: "/console/tasks?project=example-ops", workLensShipped: "/console/plans?lens=shipped&project=example-ops"},
-		"/console/tasks?project=example-ops&sort=newest": {"on": workLensTasks, workLensPlans: "/console/plans?project=example-ops",
-			workLensTasks: "/console/tasks?project=example-ops", workLensShipped: "/console/plans?lens=shipped&project=example-ops"},
-		"/console/plans?lens=shipped&project=example-ops": {"on": workLensShipped, workLensPlans: "/console/plans?project=example-ops",
-			workLensTasks: "/console/tasks?project=example-ops", workLensShipped: "/console/plans?lens=shipped&project=example-ops"},
-		// A project's tab is the board with its scope fixed: no lens is the
-		// tab's own, and each leads to the board with the project chosen.
-		"/console/projects/example-ops?tab=tasks": {workLensPlans: "/console/plans?project=example-ops",
-			workLensTasks: "/console/tasks?project=example-ops", workLensShipped: "/console/plans?lens=shipped&project=example-ops"},
+		"/console/plans": {"on": "Open", "Open": "/console/plans", "Shipped": "/console/plans?lens=shipped"},
+		"/console/plans?project=example-ops&w=7d": {"on": "Open", "Open": "/console/plans?project=example-ops&w=7d",
+			"Shipped": "/console/plans?lens=shipped&project=example-ops&w=7d"},
+		"/console/plans?lens=shipped&project=example-ops": {"on": "Shipped", "Open": "/console/plans?project=example-ops",
+			"Shipped": "/console/plans?lens=shipped&project=example-ops"},
 	} {
 		require.Equal(t, want, wkLens(t, getHTMLBody(t, f.mux, path)), path)
 	}
-	// The lens is read strictly, as every parameter of the board is.
 	rr := getPeek(t, f.mux, "/console/plans?lens=queue")
 	require.Equal(t, http.StatusBadRequest, rr.Code)
 	require.Contains(t, rr.Body.String(), "invalid lens")
-	require.Equal(t, http.StatusOK, getPeek(t, f.mux, "/console/plans?lens=plans").Code, "the default, named")
+	require.Equal(t, http.StatusOK, getPeek(t, f.mux, "/console/plans?lens="+workLensPlans).Code, "the default, named")
+	require.Equal(t, http.StatusOK, getPeek(t, f.mux, "/console/plans?lens="+workLensShipped).Code)
 }
 
 // The Shipped lens draws the shipped plans alone, open, under the window;
@@ -120,7 +133,7 @@ func TestWork_ShippedLensDrawsTheShippedPlansAlone(t *testing.T) {
 	plans := getHTMLBody(t, mux, "/console/plans")
 	require.Contains(t, plans, `id="plan-example-ops:live"`)
 	require.Contains(t, plans, `<details class="plan-done-group plan-shipped" id="pg-shipped" data-group="shipped" open>`)
-	require.Contains(t, plans, `data-lens="plans">`)
+	require.Contains(t, plans, ` data-lens="plans">`)
 
 	shipped := getHTMLBody(t, mux, "/console/plans?lens=shipped")
 	require.Contains(t, shipped, `id="plan-example-ops:landed" data-plan-state="shipped"`)
@@ -160,118 +173,101 @@ func TestWork_ShippedLensNamesTheFilterThatFoundNothing(t *testing.T) {
 		"No plan matching &ldquo;live&rdquo; in example-ops has shipped.")
 }
 
-// What waits on the owner is first in every scope and lens, from the model
-// Home draws: the same items, in Home's order, under Home's names.
-func TestWork_WhatWaitsIsFirstInEveryScopeAndLens(t *testing.T) {
+// No form stands above the plans: what waits on the owner is answered on
+// Home. A plan's card says it in one line, which leads to the item on Home
+// when one thing waits; the Tasks list keeps it as its own first group.
+func TestWork_APlanSaysWhatWaitsInOneLine(t *testing.T) {
 	f := wkSeed(t)
-	gate, lapsed, webGate := workWaitDom(needs.ItemID(needs.Gates, f.gate)), workWaitDom(needs.ItemID(needs.Lapsed, f.lapsed)),
-		workWaitDom(needs.ItemID(needs.Gates, f.webGate))
-
-	// Every project: the items about a task or a plan, oldest first, the
-	// loose end after what waits (Home's lanes).
 	plans := getHTMLBody(t, f.mux, "/console/plans")
-	ids, section := wkWaits(plans)
-	require.Equal(t, []string{gate, webGate, lapsed}, ids)
-	require.Less(t, strings.Index(plans, `id="work-waits"`), strings.Index(plans, `<section class="plan-group"`), "above the first group")
-	require.Contains(t, section, `<h2>Waits on you</h2>`)
-	require.Contains(t, section, `<span class="kit-count">3</span>`)
-	row := ppBlock(t, section, `id="`+gate+`"`, `id="`+webGate+`"`)
-	require.Contains(t, row, `<a class="kit-title" href="`+homeItemHref(needs.ItemID(needs.Gates, f.gate))+`">choose the window</a>`, "the row leads to the item on Home")
-	require.Contains(t, row, "Gate &middot; example-ops · plan:rollout · holds 1", "Home's words for where it is")
-	require.Contains(t, row, " data-blocking ", "g then p lands on it (rows.js)")
+	require.NotContains(t, plans, `id="work-waits"`, "Plans draws no list of what waits above its plans")
+	board := plans[strings.Index(plans, `<div class="plan-board"`):]
+	require.NotContains(t, board[:strings.Index(board, `<details class="plan-fold"`)], "<form", "no form before the first plan's fold")
 
-	// One project: that project's items alone, on Plans, on its Shipped lens
-	// and on the project's own tab.
-	for _, path := range []string{"/console/plans?project=example-ops", "/console/plans?lens=shipped&project=example-ops", "/console/projects/example-ops?tab=tasks"} {
-		page := getHTMLBody(t, f.mux, path)
-		ids, section := wkWaits(page)
-		require.Equal(t, []string{gate, lapsed}, ids, path)
-		require.Contains(t, section, "In example-ops, from Home's queue", path)
-	}
-	tab := getHTMLBody(t, f.mux, "/console/projects/example-ops?tab=tasks")
-	require.Less(t, strings.Index(tab, `id="work-waits"`), strings.Index(tab, `id="plan-rollout"`), "on the tab the rows that wait stand above the first plan")
-	ids, _ = wkWaits(getHTMLBody(t, f.mux, "/console/plans?project=example-web"))
-	require.Equal(t, []string{webGate}, ids)
+	href, n, text, lead := wkWaitLine(pvbCard(t, plans, "example-ops", "rollout"))
+	require.Equal(t, homeItemHref(needs.ItemID(needs.Gates, f.gate)), href, "one thing waits: the line leads to it on Home")
+	require.Equal(t, "1", n)
+	require.Equal(t, "1 question waits on you", text)
+	require.Equal(t, "<q>Saturday or Sunday?</q>", lead, "the agent's question, in the agent's words")
+	_, _, text, lead = wkWaitLine(pvbCard(t, plans, "example-web", "redesign"))
+	require.Equal(t, "1 thing waits on you", text)
+	require.Equal(t, "approve the palette", lead)
+	require.Equal(t, planStateNeeds, pvbGroupOf(t, plans, "example-ops", "rollout"))
+	require.NotContains(t, pvbCard(t, plans, "example-ops", "rollout"), `action="/console/tasks/`+f.gate+`/gate/clear"`,
+		"the shut card takes no answer: the step's row does, once the card is opened")
 
-	// Loose tasks: a task that waits is a row of the list's own first group,
-	// decided there, so the frame draws no second row for it.
 	tasks := getHTMLBody(t, f.mux, "/console/tasks")
-	ids, _ = wkWaits(tasks)
-	require.Empty(t, ids)
-	require.ElementsMatch(t, []string{f.gate, f.webGate, f.lapsed}, tlGroupIDs(tasks, "needs"), "the list's Needs you holds the same tasks")
+	require.NotContains(t, tasks, `id="work-waits"`)
+	require.ElementsMatch(t, []string{f.gate, f.webGate, f.lapsed}, tlGroupIDs(tasks, "needs"), "the list's Needs you holds the tasks that wait")
 }
 
-// A gate is answered on its row, a lapsed claim released there: the route
-// and the words are Home's, and the answer lands back on the board.
-func TestWork_AGateIsAnsweredAndAClaimReleasedInPlace(t *testing.T) {
+// Two things that wait on one plan lead to the plan's page, at the panel
+// that lists them.
+func TestWork_SeveralWaitsLeadToThePlansPage(t *testing.T) {
+	db, mux := newConsole(t)
+	pvProject(t, db, "example-ops", "example-ops")
+	now := time.Now().UTC()
+	pvbStep(t, db, "example-ops", "rollout", "choose the window", now.Add(-2*time.Hour), pgGate("choose the window"))
+	pvbStep(t, db, "example-ops", "rollout", "sign the form", now.Add(-time.Hour), pgGate("sign the form"))
+	href, n, text, lead := wkWaitLine(pvbCard(t, getHTMLBody(t, mux, "/console/plans"), "example-ops", "rollout"))
+	require.Equal(t, planHref("example-ops", "rollout")+"#"+planWaitsID, href)
+	require.Equal(t, "2", n)
+	require.Equal(t, "2 things wait on you", text)
+	require.Equal(t, "choose the window", lead, "the first of them, oldest first")
+	page := getHTMLBody(t, mux, planHref("example-ops", "rollout"))
+	require.Contains(t, page, `<div id="`+planWaitsID+`" class="wk-wait-box is-wait" data-plan-line="waits"><dt>Waits on you <span class="n">2</span></dt>`)
+}
+
+// A project's tab lists what waits on the owner there above its plans, from
+// the model Home draws: the same items in Home's order, each a link to its
+// item on Home and no form. It draws the first three and folds the rest.
+func TestWork_AProjectsTabListsTheFirstOfWhatWaits(t *testing.T) {
 	f := wkSeed(t)
-	const board = "/console/plans?project=example-ops"
-	page := getHTMLBody(t, f.mux, board)
-	_, section := wkWaits(page)
-	gateDom, lapsedDom := workWaitDom(needs.ItemID(needs.Gates, f.gate)), workWaitDom(needs.ItemID(needs.Lapsed, f.lapsed))
+	gate, lapsed := "ww-"+strings.TrimPrefix(homeDom(needs.ItemID(needs.Gates, f.gate)), "hq-"),
+		"ww-"+strings.TrimPrefix(homeDom(needs.ItemID(needs.Lapsed, f.lapsed)), "hq-")
+	tab := getHTMLBody(t, f.mux, "/console/projects/example-ops?tab=tasks")
+	shown, folded, section := wkTabWaits(t, tab)
+	require.Equal(t, []string{gate, lapsed}, shown, "what waits first, then the loose end (Home's lanes)")
+	require.Empty(t, folded)
+	require.Contains(t, section, `<header class="wk-wait-hd"><h2 id="work-waits-h">Waits on you</h2><span class="n" data-waits-total>2</span><a href="`+homeItemHref(needs.ItemID(needs.Gates, f.gate))+`" data-no-panel data-waits-home title="Opens the first of them in the queue">Answer on Home</a></header>`, "it opens the first of them")
+	require.Contains(t, section, `<a href="`+homeItemHref(needs.ItemID(needs.Gates, f.gate))+`" data-no-panel>choose the window</a>`, "the row leads to the item on Home")
+	require.NotContains(t, section, "<form", "it is answered on Home")
+	require.NotContains(t, section, "<details", "two rows need no fold")
+	require.Less(t, strings.Index(tab, `id="work-waits"`), strings.Index(tab, `id="plan-rollout"`), "above the first plan")
+	_, _, section = wkTabWaits(t, getHTMLBody(t, f.mux, "/console/projects/example-web?tab=tasks"))
+	require.Contains(t, section, "approve the palette")
+	require.NotContains(t, section, "choose the window", "another project's gate is not this one's")
 
-	form := between(t, section, `action="/console/tasks/`+f.gate+`/gate/clear"`, "<form", "</form>")
-	require.Contains(t, section, `<q class="work-gate-q" data-gate-decision>Saturday or Sunday?</q>`, "the agent's question, in the agent's words")
-	require.Contains(t, form, `name="next" value="`+board+`#`+gateDom+`"`)
-	require.NotContains(t, form, homeItemField, "the board's own form names no item of Home: the route answers to this page")
-	mark := regexp.MustCompile(`name="mark" value="([0-9a-f]{12})"`).FindStringSubmatch(form)
-	require.NotNil(t, mark, "the answer is bound to the question it was given to")
-	field := regexp.MustCompile(`<input class="gate-handle-note work-wait-note"[^>]*>`).FindString(form)
-	require.Contains(t, field, ` id="ww-note-`+gateDom+`-`+mark[1]+`" `, "the field's id names its item and its question")
-	require.Contains(t, field, " data-live-skip ", "a live refresh leaves a typed answer alone")
-	require.Contains(t, field, ` name="note" `, "an empty answer gets the caret first (rows.js)")
-	require.Contains(t, form, `data-row-key="a"`)
-	require.Contains(t, form, "Answer and clear", "Home's word for it")
-
-	body := url.Values{"next": {board + "#" + gateDom}, "mark": {mark[1]}, "note": {"Sunday"}}
-	path, notice, errMsg := hmLanded(t, dcFollow(f.mux, "/console/tasks/"+f.gate+"/gate/clear", body.Encode()))
-	require.Empty(t, errMsg)
-	require.Equal(t, "/console/plans", path, "back on the board")
-	require.NotEmpty(t, notice)
-	ids, section := wkWaits(getHTMLBody(t, f.mux, board))
-	require.Equal(t, []string{lapsedDom}, ids, "the gate no longer waits")
-
-	release := between(t, section, `action="/console/tasks/`+f.lapsed+`/release"`, "<form", "</form>")
-	require.Contains(t, release, `name="next" value="`+board+`#`+lapsedDom+`"`)
-	require.Contains(t, release, `data-confirm="Release the claim on this task? It reopens for any agent to claim."`)
-	require.Contains(t, release, "Release claim")
-	path, notice, errMsg = hmLanded(t, dcFollow(f.mux, "/console/tasks/"+f.lapsed+"/release", url.Values{"next": {board + "#" + lapsedDom}}.Encode()))
-	require.Empty(t, errMsg)
-	require.Equal(t, "/console/plans", path)
-	require.Equal(t, "Released the claim.", notice)
-	ids, _ = wkWaits(getHTMLBody(t, f.mux, board))
-	require.Empty(t, ids, "nothing waits: the frame draws no section")
+	// Five gates: three rows, and one line for the other two.
+	db, mux := newConsole(t)
+	pvProject(t, db, "example-ops", "example-ops")
+	now := time.Now().UTC()
+	for i, what := range []string{"one", "two", "three", "four", "five"} {
+		pvbStep(t, db, "example-ops", "rollout", "gate "+what, now.Add(time.Duration(i-10)*time.Hour), pgGate("decide "+what))
+	}
+	shown, folded, section = wkTabWaits(t, getHTMLBody(t, mux, "/console/projects/example-ops?tab=tasks"))
+	require.Len(t, shown, projectWaitsShown)
+	require.Len(t, folded, 2)
+	require.Contains(t, section, `<span class="n" data-waits-total>5</span>`)
+	require.Contains(t, section, `<summary>2 more</summary>`)
+	require.Regexp(t, `(?s)gate one.*gate two.*gate three.*<details.*gate four.*gate five`, section, "oldest first, the fold after the first three")
 }
 
-// Every decision the board takes in place is one the needs model offers on
-// a route this console posts it to; nothing else is decided from a row.
-func TestWork_InPlaceDecisionsAreTheModels(t *testing.T) {
-	for key := range workInPlace {
-		kind, decision, ok := strings.Cut(key, " ")
-		require.True(t, ok, key)
-		require.True(t, workKinds[kind], "%s: decided in place only for a kind about a task or a plan", key)
-		_, drawn := homeKinds[kind]
-		require.True(t, drawn, key)
-		it := needs.Item{Kind: kind, Thing: "01THING", Project: "example-ops"}
-		require.NotEmpty(t, needPost(it, decision), "%s: Home posts it to a route", key)
-	}
-	for kind := range workTaskKinds {
-		require.True(t, workKinds[kind], kind)
-	}
-}
-
-// Plan steps live in the Plans lens: the list of loose tasks has no switch
-// for them, a search finds a step too, and the step says which plan it is in
-// and leads to that plan's line.
+// Plan steps live on Plans: the list holds the loose tasks until With plan
+// steps is chosen, a search finds a step too, and the step says which plan
+// it is in, in plain words, and leads to that plan's card.
 func TestWork_ASearchFindsAStepAndLeadsToItsPlan(t *testing.T) {
 	f := wkSeed(t)
 	list := getHTMLBody(t, f.mux, "/console/tasks")
 	require.NotContains(t, list, "stage the rollout", "a plan's step is not a loose task")
-	require.NotContains(t, list, "data-task-steps")
+	lenses := regexp.MustCompile(`<a class="(on)?" href="([^"]+)"(?: aria-current="true")? title="[^"]+" data-task-lens>([^<]+)</a>`).FindAllStringSubmatch(list, -1)
+	require.Len(t, lenses, 2)
+	require.Equal(t, []string{"on", "/console/tasks", "Loose tasks"}, lenses[0][1:])
+	require.Equal(t, []string{"", "/console/tasks?steps=1", "With plan steps"}, lenses[1][1:])
+	require.Contains(t, getHTMLBody(t, f.mux, "/console/tasks?steps=1"), "stage the rollout", "the other lens puts the steps beside the loose tasks")
 
 	found := getHTMLBody(t, f.mux, "/console/tasks?q=stage+the")
 	row := tlRow(t, found, f.step)
-	require.Contains(t, row, `href="/console/plans?project=example-ops#plan-example-ops:rollout" data-plan="rollout"`)
+	require.Contains(t, row, `<span class="tk-proj">example-ops</span><a class="tk-plan" href="/console/plans?project=example-ops#plan-example-ops:rollout" data-plan="rollout" title="A step of plan:rollout: open the plan on Plans">rollout</a>`)
 	require.Equal(t, "/console/plans?project=example-ops#plan-example-ops:rollout", planLineHref("example-ops", "rollout"))
 	require.Equal(t, "/console/plans?project=global#plan-global:notes", planLineHref("", "notes"))
 
@@ -281,32 +277,72 @@ func TestWork_ASearchFindsAStepAndLeadsToItsPlan(t *testing.T) {
 	require.False(t, data.Filter.Steps, "the filter says what the address says")
 }
 
-// The plan the board lists that waits on the owner starts open, with its
-// steps in the page; a plan in progress is one shut line.
-func TestWork_OnlyAPlanThatWaitsStartsOpen(t *testing.T) {
+// Every plan's card is shut on the board, its steps fetched when it is
+// opened; what can be done with it now stands on the card: the step in hand
+// and who holds it, the step that can start, what waits on the owner.
+func TestWork_ACardSaysWhatCanBeDoneNow(t *testing.T) {
 	db, mux := newConsole(t)
 	now := time.Now().UTC()
 	sess := mustID(t)
 	require.NoError(t, store.CreateSession(t.Context(), db, core.Session{ID: sess, Name: "cc/wk-live", ProjectSlug: "example-ops",
 		Status: core.SessionActive, CreatedAt: now, UpdatedAt: now}))
-	held := pvbStep(t, db, "example-ops", "moving", "the held step", now.Add(-time.Minute), nil)
+	held := pvbStep(t, db, "example-ops", "moving", "the held step", now.Add(-2*time.Minute), nil)
 	_, err := store.ClaimTask(t.Context(), db, held, sess, 15*time.Minute, now)
 	require.NoError(t, err)
+	free := pvbStep(t, db, "example-ops", "moving", "the free step", now.Add(-time.Minute), nil)
+	after := pvbStep(t, db, "example-ops", "moving", "the step after", now, func(k *core.Task) { k.DependsOn = []string{free} })
 	pvbStep(t, db, "example-ops", "asking", "the question", now.Add(-time.Minute), pgGate("answer it"))
 
 	page := getHTMLBody(t, mux, "/console/plans")
 	require.Equal(t, planStateInProgress, pvbGroupOf(t, page, "example-ops", "moving"))
 	moving := pvbCard(t, page, "example-ops", "moving")
-	require.Contains(t, moving, `<details class="plan-fold" id="fold-plan-example-ops:moving">`)
-	require.NotContains(t, moving, "the held step", "its steps load when the line is opened")
-	require.Contains(t, moving, `data-count="in-progress"`)
+	require.Contains(t, moving, `<details class="plan-fold" id="fold-plan-example-ops:moving">`, "shut")
+	require.Contains(t, moving, ` data-live-skip data-plan-steps="`, "its steps load when the card is opened")
+	require.NotContains(t, moving, `class="step`, "no step row is in the page")
+	require.Regexp(t, `<li class="wk-now-row" id="now-`+held+`" data-row tabindex="-1" data-work-row data-now="hand"><span class="wk-dot" data-trk="l"></span><a class="wk-now-t" href="/console/tasks/`+held+`">the held step</a><span class="wk-now-sub"><a href="/console/sessions/`+sess+`" title="cc/wk-live">cc/wk-live</a>`, moving)
+	require.Regexp(t, `<li class="wk-now-row" id="now-`+free+`" data-row tabindex="-1" data-work-row data-now="next"><span class="wk-dot" data-trk="r"></span><a class="wk-now-t" href="/console/tasks/`+free+`">the free step</a><span class="wk-now-sub"><span data-unblocks>unblocks 1</span></span>`, moving)
+	require.Contains(t, moving, `data-copy="`+free+`" data-work-id data-claim="open"`, "the step that can start has its id to copy")
+	require.NotContains(t, moving, `id="now-`+after+`"`, "a step that waits for another is not offered")
+	require.Contains(t, moving, `<span class="wk-fold-lbl">3 open steps</span>`)
+
 	asking := pvbCard(t, page, "example-ops", "asking")
-	require.Contains(t, asking, `<details class="plan-fold" id="fold-plan-example-ops:asking" open>`)
-	require.Contains(t, asking, "the question", "its steps are in the page")
+	require.Contains(t, asking, `<details class="plan-fold" id="fold-plan-example-ops:asking">`, "a plan that waits is shut too: its line says so")
+	_, n, _, lead := wkWaitLine(asking)
+	require.Equal(t, "1", n)
+	require.Equal(t, "answer it", lead)
+}
+
+// A card says no fact twice: under the lines that say what is in hand, what
+// can start and what waits, its foot draws only the rest of the plan's
+// answer (plans.Answer's Ahead). A card with no such line says the answer
+// whole. Either way the words are AnswerFor's.
+func TestWork_ACardsFootSaysOnlyWhatItsLinesDidNot(t *testing.T) {
+	db, mux := newConsole(t)
+	now := time.Now().UTC()
+	a := pvbStep(t, db, "example-ops", "chain", "first", now.Add(-3*time.Minute), nil)
+	b := pvbStep(t, db, "example-ops", "chain", "second", now.Add(-2*time.Minute), func(k *core.Task) { k.DependsOn = []string{a} })
+	pvbStep(t, db, "example-ops", "chain", "third", now.Add(-time.Minute), func(k *core.Task) { k.DependsOn = []string{b} })
+	pvbStep(t, db, "example-ops", "pair", "left", now.Add(-2*time.Minute), nil)
+	pvbStep(t, db, "example-ops", "pair", "right", now.Add(-time.Minute), nil)
+	pvbStep(t, db, "example-ops", "held", "wait for the lab", now.Add(-time.Minute), func(k *core.Task) {
+		k.Kind, k.Gate = core.TaskKindGate, core.TaskGate{Who: "hardware", What: "the lab is free"}
+	})
+	page := getHTMLBody(t, mux, "/console/plans")
+
+	chain := pvbCard(t, page, "example-ops", "chain")
+	require.Contains(t, chain, `<span class="plan-answer" data-plan-answer="ahead">2 more follow. Longest chain left: 3.</span>`)
+	require.NotContains(t, chain, "can start now", "the row above says it")
+	pair := pvbCard(t, page, "example-ops", "pair")
+	require.Contains(t, pair, `<span class="plan-answer" data-plan-answer="ahead"></span>`, "both steps are rows: nothing is left to say")
+	require.Contains(t, pair, `<li class="wk-now-more" data-now="next-more"><button type="button" class="copy-btn id-chip" data-copy="`, "their ids are copied in one press, under them")
+	require.Contains(t, pair, ">Copy both ids</button>")
+	held := pvbCard(t, page, "example-ops", "held")
+	require.NotContains(t, held, `data-plan-now`, "nothing can be done with it now")
+	require.Contains(t, held, `<span class="plan-answer" data-plan-answer><b>Nothing can start.</b> 1 gate waits on hardware.</span>`, "so its foot says the whole answer")
 }
 
 // The Gardener's waiting suggestion stands on its subject: a quiet mark on a
-// plan's shut line and on a task's row, and the suggestion itself, to decide,
+// plan's card and on a task's row, and the suggestion itself, to decide,
 // in the opened plan and on the task's own page.
 func TestWork_ASuggestionMarksItsPlanAndItsTask(t *testing.T) {
 	f := gtConsole(t)
@@ -333,9 +369,9 @@ func TestWork_ASuggestionMarksItsPlanAndItsTask(t *testing.T) {
 
 	board := getHTMLBody(t, f.mux, "/console/plans")
 	card := pvbCard(t, board, "example-ops", "rollout")
-	line := ppBlock(t, card, `<summary class="plan-line-sum">`, "</summary>")
-	require.Contains(t, line, `data-suggest-mark="`+settle.ID+`"`, "the shut line carries a quiet mark")
-	require.NotContains(t, card, `data-suggestion=`, "the shut line holds its summary alone")
+	line := ppBlock(t, card, `<header class="wk-plan-hd">`, "</header>")
+	require.Contains(t, line, `data-suggest-mark="`+settle.ID+`"`, "the card's head carries a quiet mark")
+	require.NotContains(t, card, `data-suggestion=`, "the shut card holds the mark alone")
 	opened := getPeek(t, f.mux, "/console/plans/rollout?project=example-ops&steps=1&next="+url.QueryEscape("/console/plans")).Body.String()
 	require.Contains(t, opened, `id="sg-`+settle.ID+`" data-suggestion="`+settle.ID+`"`, "the opened plan has the suggestion itself")
 	require.Contains(t, opened, `name="return" value="/console/plans#plan-example-ops:rollout"`, "a decision lands back on the plan's line")
@@ -355,10 +391,11 @@ func TestWork_ASuggestionMarksItsPlanAndItsTask(t *testing.T) {
 }
 
 // A project's head says in one line what its row on Projects says: the same
-// words from the same facts.
+// words from the same facts. On the tab that lists what waits on the owner,
+// right under the head, the head leaves that count to the list.
 func TestWork_AProjectsHeadSaysWhatItsRowSays(t *testing.T) {
 	f := wkSeed(t)
-	head := ppBlock(t, getHTMLBody(t, f.mux, "/console/projects/example-ops?tab=tasks"), `id="project-summary" data-project-summary>`, "</div>")
+	head := ppBlock(t, getHTMLBody(t, f.mux, "/console/projects/example-ops?tab=overview"), `id="project-summary" data-project-summary>`, "</div>")
 	row := ppBlock(t, getHTMLBody(t, f.mux, "/console/projects?group=flat"), `<article id="p-example-ops"`, "</article>")
 	bits := regexp.MustCompile(`<span (?:class="project-state [a-z]+" data-need|data-word)="[a-z-]+" title="[^"]*">[^<]+</span>`)
 	inHead, inRow := bits.FindAllString(head, -1), bits.FindAllString(row, -1)
@@ -366,46 +403,15 @@ func TestWork_AProjectsHeadSaysWhatItsRowSays(t *testing.T) {
 	require.ElementsMatch(t, inRow, inHead, "the head's line is the row's needs and its work line")
 	require.Contains(t, head, ">1 plan moving</span>")
 	require.Contains(t, head, `data-need="`+wordLapsed+`"`)
+	tasks := getHTMLBody(t, f.mux, "/console/projects/example-ops?tab=tasks")
+	listed := ppBlock(t, tasks, `id="project-summary" data-project-summary>`, "</div>")
+	require.Contains(t, tasks, `id="work-waits"`)
+	require.NotContains(t, listed, "data-need=", "what waits is the list's to count")
+	require.Contains(t, listed, ">1 plan moving</span>")
 
 	// A project with no open work says so, as its row does.
 	idle := ppBlock(t, getHTMLBody(t, f.mux, "/console/projects/example-web?tab=memories"), `id="project-summary" data-project-summary>`, "</div>")
 	require.NotContains(t, idle, "No open work", "example-web has a plan")
-}
-
-// A row that clears a gate says what the owner clears: what must happen, with
-// or without a question, and an empty answer asks once more, as on Home.
-func TestWork_AGateRowSaysWhatItClears(t *testing.T) {
-	f := wkSeed(t)
-	for _, page := range []string{"/console/plans", "/console/projects/example-web?tab=tasks"} {
-		_, section := wkWaits(getHTMLBody(t, f.mux, page))
-		row := ppBlock(t, section, `id="`+workWaitDom(needs.ItemID(needs.Gates, f.webGate))+`"`, "</form>")
-		require.Contains(t, row, "waits on you: approve the palette", page)
-		require.NotContains(t, row, "data-gate-decision", "it asks no question")
-		require.Regexp(t, `<button [^>]*data-confirm="([^"]+)" data-empty-confirm="[^"]+" data-confirm-label="Clear with no answer"`, row, page)
-	}
-	_, section := wkWaits(getHTMLBody(t, f.mux, "/console/plans"))
-	asked := ppBlock(t, section, `id="`+workWaitDom(needs.ItemID(needs.Gates, f.gate))+`"`, "</form>")
-	require.Contains(t, asked, "waits on you: choose the window")
-	require.Contains(t, asked, "Saturday or Sunday?")
-}
-
-// The global scope holds what belongs to no project by choice, never what has
-// none to name: a lock's declaration is on Home alone.
-func TestWork_TheGlobalScopeIsNoCatchAll(t *testing.T) {
-	c := ndNew(t, "advanced", ndAllOn)
-	ndFixture(t, c)
-	kinds := map[string]bool{}
-	var list needsListJSON
-	require.NoError(t, json.Unmarshal([]byte(sbPage(t, c.mux, "/console/needs?format=json")), &list))
-	for _, it := range list.Items {
-		if it.Project == "" {
-			kinds[it.Kind] = true
-		}
-	}
-	require.True(t, kinds[needs.Locks], "the fixture declares a lock")
-	_, section := wkWaits(sbPage(t, c.mux, "/console/plans?project=global"))
-	require.NotContains(t, section, `data-work-wait="`+needs.Locks+`"`)
-	require.NotContains(t, section, `data-work-wait="`+needs.Device+`"`)
 }
 
 // A closed step's plan may have shipped, and has no line on Plans then: its

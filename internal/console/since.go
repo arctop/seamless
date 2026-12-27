@@ -11,7 +11,8 @@ package console
 // transitions and plan events replayed against the task rows, through the
 // request's handle, so a locked project's work is absent. It reads no usage
 // and checks no feature: the line and the marks are there with the Diary
-// off. No model writes anything.
+// off. No model writes anything. What the owner moved last, from the console,
+// is left out of the lines and the marks (diary.Changes.News).
 //
 // A page reaches it as $.Since (pageData.Since, set by withChrome for every
 // page whose handler did not). Nothing is read until a template asks: the
@@ -101,7 +102,7 @@ func (s *Service) sinceFor(ctx context.Context) *sinceView {
 				s.logger.Warn("console: what moved since the stamp", "error", err)
 				return diary.Changes{}, false
 			}
-			return c, true
+			return c.News(), true // what the owner did here is no news to the owner
 		},
 	}
 }
