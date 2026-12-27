@@ -58,6 +58,22 @@ func goldenOwnerEvents(sessionID string) []core.Event {
 	}
 }
 
+// The count is all a monitor hears of the calls a tool.repeated event stands
+// for, so its frame carries it, and none of the call's arguments.
+func TestFrames_RepeatedCallsCarryTheirCount(t *testing.T) {
+	db, rec := feedDB(t)
+	f := New(Config{DB: db, Events: rec, Host: "build-host"})
+	fr := f.mapper.frame(core.Event{ID: "01KX0000000000000000000R01", TS: time.Date(2026, 11, 2, 1, 16, 54, 977000000, time.UTC),
+		Kind: core.EventToolRepeated, ProjectSlug: "myapp", Payload: map[string]any{"tool": "tasks_list", "repeats": 41, "duration_ms": 7,
+			"since": "2026-11-02T01:06:54.977Z", "until": "2026-11-02T01:16:54.977Z", "args": map[string]any{"id": "a-task"}}}, session{})
+	require.NoError(t, fr.validate())
+	raw, err := json.Marshal(fr)
+	require.NoError(t, err)
+	require.JSONEq(t, `{"time":"2026-11-02T01:16:54.977Z","host":"build-host","class":"agent","activity":"tool_repeated","severity":"info",`+
+		`"outcome":"success","actor":{"kind":"system","id":"seamless"},"target":{"system":"seamless","asset":"myapp"},`+
+		`"fields":{"duration_ms":7,"event_id":"01KX0000000000000000000R01","repeats":41,"tool":"tasks_list"}}`, string(raw))
+}
+
 // The owner's frames, through the whole path -- the event log, the session
 // lookup, the mapper -- are the golden ones.
 func TestFrames_OwnerGolden(t *testing.T) {

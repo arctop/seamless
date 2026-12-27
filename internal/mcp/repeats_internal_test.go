@@ -3,12 +3,19 @@ package mcp
 import (
 	"context"
 	"crypto/sha256"
+	"fmt"
+	"path/filepath"
 	"testing"
 	"time"
 
+	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/stretchr/testify/require"
 
+	"github.com/arctop/seamless/internal/access"
+	"github.com/arctop/seamless/internal/config"
 	"github.com/arctop/seamless/internal/core"
+	"github.com/arctop/seamless/internal/events"
+	"github.com/arctop/seamless/internal/store/storetest"
 )
 
 func rpAnswer(s string) [sha256.Size]byte { return sha256.Sum256([]byte(s)) }
@@ -106,4 +113,80 @@ func TestRepeatLog_EndsARunThatStopped(t *testing.T) {
 		repeat, _ = l.seen(context.Background(), over, nil, rpAnswer("x"), later, 1)
 		require.False(t, repeat, "past the bound every call is logged")
 	}
+}
+
+// Two warrant executors, and two runs of `seam lock run` in one session, ask
+// the same and are told the same: each keeps a count of its own.
+func TestRepeated_ExecutorsAndLockRunsCountApart(t *testing.T) {
+	uids := map[string]uint32{"owner": 501, "_example_one": 502, "_example_two": 503}
+	resolve := func(name string) (access.Account, error) {
+		uid, ok := uids[name]
+		if !ok {
+			return access.Account{}, fmt.Errorf("unknown account %q", name)
+		}
+		return access.Account{UID: uid, Name: name, Home: "/home/" + name}, nil
+	}
+	policy, err := access.New(config.PeerAuth{Enabled: true, Owner: "owner"}, resolve)
+	require.NoError(t, err)
+	policy, err = policy.WithExecutors([]config.WarrantExecutor{
+		{Account: "_example_one", Name: "example-one", Catalogs: []string{"example-one"}},
+		{Account: "_example_two", Name: "example-two", Catalogs: []string{"example-two"}}}, resolve)
+	require.NoError(t, err)
+
+	s := &Server{readTools: map[string]bool{"tasks_list": true}}
+	ask := func(uid uint32, run string) bool {
+		ctx := context.Background()
+		if uid != 0 {
+			view, ok := policy.PeerView(uid)
+			require.True(t, ok)
+			ctx = access.WithView(ctx, view)
+		}
+		req := mcp.CallToolRequest{Params: mcp.CallToolParams{Name: "tasks_list"}}
+		if run != "" {
+			req.Params.Meta = mcp.NewMetaFromMap(map[string]any{LockRunMetaKey: run})
+		}
+		return s.repeated(ctx, req, mcp.NewToolResultText("the same"), "", "", nil, 1)
+	}
+	for name, callers := range map[string][2]func() bool{
+		"executors": {func() bool { return ask(502, "") }, func() bool { return ask(503, "") }},
+		"lock runs": {func() bool { return ask(0, "01KRVNRVNRVNRVNRVNRVNRVNR1") }, func() bool { return ask(0, "01KRVNRVNRVNRVNRVNRVNRVNR2") }},
+	} {
+		for i, call := range callers {
+			require.False(t, call(), "%s: caller %d's first is on record", name, i+1)
+		}
+		for i, call := range callers {
+			require.True(t, call(), "%s: caller %d's second is a repeat", name, i+1)
+		}
+	}
+}
+
+// A run that stopped is written though nobody calls after it, once.
+func TestKeepRepeats_WritesARunThatStoppedWithoutACall(t *testing.T) {
+	ctx := context.Background()
+	db, err := storetest.OpenFresh(t, filepath.Join(t.TempDir(), "seam.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	rec := events.NewRecorder(db)
+	s := New(Config{DB: db, Events: rec})
+	written := func() []core.Event {
+		got, err := rec.ByKinds(ctx, []core.EventKind{core.EventToolRepeated}, "", "", 10)
+		require.NoError(t, err)
+		return got
+	}
+	ticks := make(chan time.Time)
+	stop := s.keepRepeats(ticks)
+	last := time.Date(2026, 12, 27, 21, 0, 0, 0, time.UTC)
+	for range 3 {
+		s.repeats.seen(ctx, repeatKey{tool: "board_read"}, nil, rpAnswer("none"), last, 1)
+	}
+	// Each send is taken only once the tick before it was dealt with.
+	ticks <- last.Add(repeatWindow - repeatSweepEvery)
+	ticks <- last.Add(repeatWindow - repeatSweepEvery/2)
+	require.Empty(t, written(), "it may still go on")
+	ticks <- last.Add(repeatWindow + repeatSweepEvery)
+	ticks <- last.Add(repeatWindow + 2*repeatSweepEvery)
+	require.Len(t, written(), 1)
+	require.EqualValues(t, 2, written()[0].Payload["repeats"])
+	stop()
+	require.Len(t, written(), 1)
 }

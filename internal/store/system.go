@@ -49,6 +49,27 @@ func RepeatedCallsSince(ctx context.Context, db *sql.DB, since time.Time) (int, 
 	return n, nil
 }
 
+// LockRenewalsBefore returns the ids of the repo lock events recorded strictly
+// before cutoff that say only that a holder renewed its lease.
+func LockRenewalsBefore(ctx context.Context, db *sql.DB, cutoff time.Time) ([]string, error) {
+	var ids []string
+	err := eachRow(ctx, walkHandle(db), `SELECT id FROM events WHERE kind = ? AND ts < ? AND json_valid(payload)
+		AND json_extract(payload, '$.action') = ?`,
+		[]any{string(core.EventRepoLockChanged), core.FormatTime(cutoff), core.RepoLockActionHeartbeat},
+		func(rows *sql.Rows) error {
+			var id string
+			if err := rows.Scan(&id); err != nil {
+				return err
+			}
+			ids = append(ids, id)
+			return nil
+		})
+	if err != nil {
+		return nil, fmt.Errorf("store.LockRenewalsBefore: %w", err)
+	}
+	return ids, nil
+}
+
 // KindAt is one event's kind and time.
 type KindAt struct {
 	Kind string

@@ -23,8 +23,8 @@ import (
 // for the same thing and answered the same. The first call is a tool.call event
 // like any other, and so is every answer that differs from the one before it.
 // The repeats between them are one tool.repeated event -- how many, from when
-// to when -- written when the answer changes, when the asking stops, and every
-// repeatWindow while it goes on.
+// to when -- written when the answer changes, when the asking has stopped for a
+// repeatWindow, and every repeatWindow while it goes on.
 //
 // Only a call that changes nothing can be one: a read by its own annotation
 // (hintRead), or a call its handler says is one (onlyReads, stillStands). An error is
@@ -38,7 +38,8 @@ const (
 	// console calls a part running when something came through it in the last
 	// 15 minutes, so it is under that.
 	repeatWindow = 10 * time.Minute
-	// repeatSweepEvery is how often calls look for runs that stopped.
+	// repeatSweepEvery is how often runs that stopped are looked for: by the
+	// calls, and by KeepRepeats when none come.
 	repeatSweepEvery = time.Minute
 	// repeatRunsMax bounds the runs kept; past it a call is logged as it comes.
 	repeatRunsMax = 4096
@@ -158,10 +159,45 @@ func (l *repeatLog) drain(now time.Time) (due []repeatLine) {
 	return due
 }
 
-// FlushRepeats writes what the runs under way have counted. serve calls it as
-// it stops, before the database closes.
-func (s *Server) FlushRepeats() {
-	s.recordRepeats(s.repeats.drain(time.Now().UTC()))
+// stopped is sweep for a caller that brings no call of its own.
+func (l *repeatLog) stopped(now time.Time) []repeatLine {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.sweep(now)
+}
+
+// KeepRepeats writes the count of a run that stopped though no call comes after
+// it, until the function it returns is called: that ends it and writes what the
+// runs under way have counted. serve calls it as it stops, before the database
+// closes.
+func (s *Server) KeepRepeats() (stop func()) {
+	tick := time.NewTicker(repeatSweepEvery)
+	end := s.keepRepeats(tick.C)
+	return func() {
+		tick.Stop()
+		end()
+	}
+}
+
+// keepRepeats is KeepRepeats on ticks.
+func (s *Server) keepRepeats(ticks <-chan time.Time) (stop func()) {
+	quit, ended := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(ended)
+		for {
+			select {
+			case <-quit:
+				return
+			case now := <-ticks:
+				s.recordRepeats(s.repeats.stopped(now.UTC()))
+			}
+		}
+	}()
+	return func() {
+		close(quit)
+		<-ended
+		s.recordRepeats(s.repeats.drain(time.Now().UTC()))
+	}
 }
 
 // recordRepeats writes lines, best-effort as every event is.

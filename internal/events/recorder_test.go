@@ -310,6 +310,17 @@ func TestPruneLockRenewals_LeavesTheHoldsAlone(t *testing.T) {
 	n, err = r.PruneLockRenewals(ctx, time.Time{})
 	require.NoError(t, err)
 	require.Zero(t, n)
+
+	const due = 2*pruneBatch + 1
+	for range due {
+		mustRecord(t, r, core.Event{TS: old, Kind: core.EventRepoLockChanged, Payload: map[string]any{"action": core.RepoLockActionHeartbeat}})
+	}
+	n, err = r.PruneLockRenewals(ctx, old.Add(time.Hour))
+	require.NoError(t, err)
+	require.Equal(t, int64(due), n, "every batch")
+	left, err = r.RecentExcluding(ctx, 10)
+	require.NoError(t, err)
+	require.Len(t, left, 4)
 }
 
 func TestSubscribe_ReceivesPublishedEvent(t *testing.T) {

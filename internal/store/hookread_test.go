@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/arctop/seamless/internal/config"
+	"github.com/arctop/seamless/internal/core"
 )
 
 // stallReadBound bounds a read that must not wait for the writer. It only
@@ -193,6 +194,39 @@ func TestReadHandle_TheWriterAloneMakesAReadWait(t *testing.T) {
 	require.True(t, errors.Is(err, context.DeadlineExceeded), "got %v", err)
 }
 
+// Closing the handle closes both read pools, and leaves no WAL beside the file.
+func TestReadPools_CloseWithTheirHandle(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "seam.db")
+	db, err := Open(path)
+	require.NoError(t, err)
+	pools := map[string]*sql.DB{"short reads": readHandle(db), "long reads": walkHandle(db)}
+	for name, p := range pools {
+		require.NotSame(t, db, p, name)
+		require.NoError(t, p.Ping(), name)
+	}
+	require.NoError(t, db.Close())
+	for name, p := range pools {
+		require.ErrorContains(t, p.Ping(), "database is closed", name)
+	}
+	require.NoFileExists(t, path+"-wal")
+}
+
+// The search for old lock renewals reads every lock event that is kept, so it
+// never waits for the writer, nor holds it.
+func TestLockRenewalsBefore_DoesNotNeedTheWriter(t *testing.T) {
+	db := openTestDB(t)
+	at := time.Date(2026, 7, 10, 0, 0, 0, 0, time.UTC)
+	for id, action := range map[string]string{"01A": core.RepoLockActionAcquired, "01B": core.RepoLockActionHeartbeat} {
+		_, err := db.Exec(`INSERT INTO events (id, ts, kind, payload) VALUES (?, ?, ?, json_object('action', ?))`,
+			id, core.FormatTime(at), string(core.EventRepoLockChanged), action)
+		require.NoError(t, err)
+	}
+	stallHoldWriter(t, db)
+	ids, err := LockRenewalsBefore(stallBounded(t), db, at.Add(time.Hour))
+	require.NoError(t, err)
+	require.Equal(t, []string{"01B"}, ids)
+}
+
 // As many long reads as the hooks' pool has connections leave every one of
 // them free: they take turns on their own, and a command's rules check beside
 // them is answered at once.
@@ -237,6 +271,8 @@ func TestWalkHandle_LongReadsLeaveTheHookLookupsTheirConnections(t *testing.T) {
 	for range 20 {
 		_, _, err := AmbientSessionByExternalIdentity(bounded, db, "claude-code", "walk-1")
 		require.NoError(t, err, "a hook's look-up never waits for a long read")
+		_, err = Unmarked(bounded, db, "_example_agent", []string{"1.1"}, []string{"demo"})
+		require.NoError(t, err, "nor does the one before a process tree is marked")
 	}
 	select {
 	case e := <-done:

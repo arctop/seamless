@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -686,7 +687,7 @@ func (r *Recorder) RecentExcluding(ctx context.Context, limit int, exclude ...co
 	return scanEvents(rows)
 }
 
-// pruneBatch is how many events PruneKinds deletes at a time. A busy install
+// pruneBatch is how many events a prune deletes at a time. A busy install
 // has thousands due each hour, and one statement for them all kept the store's
 // one writer connection for seconds: longer than a hook waits for its answer.
 // Between batches, whoever waits for the connection goes first.
@@ -701,22 +702,12 @@ func (r *Recorder) PruneKinds(ctx context.Context, kinds []core.EventKind, befor
 	if ph == "" || before.IsZero() {
 		return 0, nil
 	}
-	return r.pruneWhere(ctx, "events.PruneKinds", `kind IN (`+ph+`) AND ts < ?`, append(args, core.FormatTime(before))...)
-}
-
-// pruneWhere deletes the events where matches, pruneBatch at a time.
-func (r *Recorder) pruneWhere(ctx context.Context, op, where string, args ...any) (int64, error) {
-	args = append(args, pruneBatch)
+	args = append(args, core.FormatTime(before), pruneBatch)
 	var total int64
 	for {
-		res, err := r.db.ExecContext(ctx, `DELETE FROM events WHERE rowid IN (
-			SELECT rowid FROM events WHERE `+where+` LIMIT ?)`, args...)
+		n, err := r.deleteEvents(ctx, `rowid IN (SELECT rowid FROM events WHERE kind IN (`+ph+`) AND ts < ? LIMIT ?)`, args...)
 		if err != nil {
-			return total, fmt.Errorf("%s: %w", op, err)
-		}
-		n, err := res.RowsAffected()
-		if err != nil {
-			return total, fmt.Errorf("%s: rows affected: %w", op, err)
+			return total, fmt.Errorf("events.PruneKinds: %w", err)
 		}
 		total += n
 		if n < pruneBatch {
@@ -725,18 +716,47 @@ func (r *Recorder) pruneWhere(ctx context.Context, op, where string, args ...any
 	}
 }
 
+// deleteEvents deletes the events where matches and returns how many.
+func (r *Recorder) deleteEvents(ctx context.Context, where string, args ...any) (int64, error) {
+	res, err := r.db.ExecContext(ctx, `DELETE FROM events WHERE `+where, args...)
+	if err != nil {
+		return 0, err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return 0, fmt.Errorf("rows affected: %w", err)
+	}
+	return n, nil
+}
+
 // PruneLockRenewals deletes the repo lock events recorded strictly before cutoff
 // that say only that a holder renewed its lease, and returns how many. Who took a
 // lock, who waited and who let it go stays, as every domain event does; a lease
 // that was renewed says nothing once it has ended, and there are three renewals
-// to every hold.
+// to every hold. Finding them reads every lock event that stays, more of them each
+// week, so that is not done on the writer's connection
+// (store.LockRenewalsBefore).
 func (r *Recorder) PruneLockRenewals(ctx context.Context, before time.Time) (int64, error) {
 	if before.IsZero() {
 		return 0, nil
 	}
-	return r.pruneWhere(ctx, "events.PruneLockRenewals",
-		`kind = ? AND ts < ? AND json_valid(payload) AND json_extract(payload, '$.action') = ?`,
-		string(core.EventRepoLockChanged), core.FormatTime(before), core.RepoLockActionHeartbeat)
+	due, err := store.LockRenewalsBefore(ctx, r.db, before)
+	if err != nil {
+		return 0, fmt.Errorf("events.PruneLockRenewals: %w", err)
+	}
+	var total int64
+	for batch := range slices.Chunk(due, pruneBatch) {
+		ids, err := json.Marshal(batch)
+		if err != nil {
+			return total, fmt.Errorf("events.PruneLockRenewals: %w", err)
+		}
+		n, err := r.deleteEvents(ctx, `id IN (SELECT value FROM json_each(?))`, string(ids))
+		if err != nil {
+			return total, fmt.Errorf("events.PruneLockRenewals: %w", err)
+		}
+		total += n
+	}
+	return total, nil
 }
 
 // scanEvents drains an events query into core.Event values.

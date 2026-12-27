@@ -767,7 +767,7 @@ func runServe(args []string) error {
 	// So does an event write a hook left running past its deadline.
 	defer hooksH.WaitFor(10 * time.Second)
 	// And the repeated calls counted since their last line are written.
-	defer mcpSrv.FlushRepeats()
+	defer mcpSrv.KeepRepeats()()
 	// The console reads through a read-only handle of its own, so no page holds
 	// the connection the writes need: one on which locked projects do not
 	// exist, when there are any (store.OpenView); its writes go to the main
