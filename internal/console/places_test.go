@@ -374,13 +374,13 @@ func TestPlaces_TheUpgradeSaysWhereTheScreensWent(t *testing.T) {
 		_, mux, _ := newUpdatesConsole(t, config.Update{}, &st)
 		return getPeek(t, mux, "/console/").Body.String()
 	}
-	require.Contains(t, page(ver(0, 13, 1), ver(0, 14, 0)), "The sidebar is by place now: Projects, Plans and Tasks are in Work,")
-	require.Contains(t, page(ver(0, 9, 0), ver(0, 14, 1)), "The sidebar is by place now:")
-	later := page(ver(0, 14, 0), ver(0, 14, 1))
-	require.Contains(t, later, "Seamless updated to v0.14.1")
+	require.Contains(t, page(ver(0, 13, 1), ver(0, 15, 0)), "The sidebar is by place now: Projects, Plans and Tasks are in Work,")
+	require.Contains(t, page(ver(0, 14, 0), ver(0, 14, 1)), "The sidebar is by place now:")
+	later := page(ver(0, 15, 0), ver(0, 15, 1))
+	require.Contains(t, later, "Seamless updated to v0.15.1")
 	require.NotContains(t, later, "The sidebar is by place now")
 
-	says := upgradePlaces(ver(0, 13, 1))
+	says := upgradePlaces(lastWithoutPlaces)
 	says = says[:strings.Index(says, ". ")]
 	for _, part := range []struct{ place, screens string }{
 		{"work", "Projects, Plans and Tasks are in Work"},
