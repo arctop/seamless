@@ -23,9 +23,9 @@ import (
 func pairPhPoint(seed string) []byte {
 	b := make([]byte, 65)
 	b[0] = 0x04
-	sum := sha256.Sum256([]byte(seed))
-	copy(b[1:], sum[:])
-	copy(b[33:], sum[:])
+	x, y := sha256.Sum256([]byte("x:"+seed)), sha256.Sum256([]byte("y:"+seed))
+	copy(b[1:], x[:])
+	copy(b[33:], y[:])
 	return b
 }
 
@@ -939,4 +939,153 @@ func TestApplyKeptState_KeepsTodaysPhones(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, cred.ID, gotCred.ID)
 	require.Equal(t, phone.ApproverKey, gotCred.PublicKey)
+}
+
+// pairPhTouchID is a Touch ID credential whose key is point.
+func pairPhTouchID(point []byte) ApproverCredential {
+	id := sha256.Sum256(point)
+	return ApproverCredential{Kind: ApproverTouchID, CredentialID: id[:], PublicKey: point, Alg: -7, Name: "Touch ID"}
+}
+
+// pairPhCOSE is a passkey's public key as its row holds it: a COSE EC2 key
+// whose coordinates are point's.
+func pairPhCOSE(point []byte) []byte {
+	key := []byte{0xa5, 0x01, 0x02, 0x03, 0x26, 0x20, 0x01, 0x21, 0x58, 0x20}
+	key = append(key, point[1:33]...)
+	key = append(key, 0x22, 0x58, 0x20)
+	return append(key, point[33:]...)
+}
+
+// pairPhEnroll mints a code for cred's key and enrolls it.
+func pairPhEnroll(t *testing.T, db *sql.DB, cred ApproverCredential, now time.Time) (ApproverCredential, string, error) {
+	t.Helper()
+	code, _, err := MintEnrollCode(context.Background(), db, cred.Kind, ApproverKeyFingerprint(cred.PublicKey), now)
+	require.NoError(t, err)
+	stored, err := EnrollApprover(context.Background(), db, cred, code, now)
+	return stored, code, err
+}
+
+// A phone's key is enrolled by pairing the phone and by nothing else: a Touch
+// ID key or a passkey that is one of a waiting or paired phone's keys, in
+// either role, is refused inside the enrollment's own transaction, which
+// spends no code. Once the phone ended, the key is anybody's again.
+func TestEnrollApprover_NeverAPhonesKey(t *testing.T) {
+	ctx := context.Background()
+	db := deviceDB(t)
+	waiting, _ := pairPhBegin(t, db, "phone-one", "one", "203.0.113.7", deviceT0)
+	active, cred := pairPhActive(t, db, "phone-two", "two", deviceT0)
+	one, two := pairPhNew("phone-one", "one", ""), pairPhNew("phone-two", "two", "")
+
+	for name, point := range map[string][]byte{
+		"a waiting phone's approver key":  one.ApproverKey,
+		"a waiting phone's transport key": one.TransportPoint,
+		"a paired phone's approver key":   two.ApproverKey,
+		"a paired phone's transport key":  two.TransportPoint,
+	} {
+		_, code, err := pairPhEnroll(t, db, pairPhTouchID(point), deviceT0)
+		require.ErrorIs(t, err, ErrKeyOfAPhone, "%s as a Touch ID key", name)
+		var used sql.NullString
+		require.NoError(t, db.QueryRowContext(ctx, `SELECT used_at FROM approver_enroll_codes WHERE hash = ?`,
+			enrollCodeHash(code, ApproverKeyFingerprint(point))).Scan(&used))
+		require.False(t, used.Valid, "%s: the refused enrollment spent no code", name)
+
+		passkey := ApproverCredential{Kind: ApproverPasskey, CredentialID: []byte("passkey:" + name), PublicKey: pairPhCOSE(point),
+			Alg: -7, Name: "Example passkey"}
+		_, _, err = pairPhEnroll(t, db, passkey, deviceT0)
+		require.ErrorIs(t, err, ErrKeyOfAPhone, "%s as a passkey", name)
+	}
+	n, err := CountApprovers(ctx, db)
+	require.NoError(t, err)
+	require.Zero(t, n)
+
+	// A passkey enrollment the owner approves goes through the same insert.
+	tx, err := db.BeginTx(ctx, nil)
+	require.NoError(t, err)
+	_, err = insertApproverTx(ctx, tx, pairPhTouchID(two.ApproverKey), AddedByCode, deviceT0)
+	require.ErrorIs(t, err, ErrKeyOfAPhone)
+	require.NoError(t, tx.Rollback())
+
+	// Another key enrolls as ever.
+	other := pairPhPoint("someone else's key")
+	_, _, err = pairPhEnroll(t, db, pairPhTouchID(other), deviceT0)
+	require.NoError(t, err)
+	_, _, err = pairPhEnroll(t, db, ApproverCredential{Kind: ApproverPasskey, CredentialID: []byte("another"),
+		PublicKey: pairPhCOSE(pairPhPoint("a passkey of its own")), Alg: -7, Name: "Example passkey"}, deviceT0)
+	require.NoError(t, err)
+
+	// The phones ended, their keys are no phone's.
+	for _, id := range []string{waiting.ID, active.ID} {
+		_, err := RevokeDevice(ctx, db, id, DeviceByTerminal, deviceT0)
+		require.NoError(t, err)
+	}
+	_, err = ApproverByID(ctx, db, cred.ID)
+	require.ErrorIs(t, err, ErrApproverNotFound)
+	_, _, err = pairPhEnroll(t, db, pairPhTouchID(two.ApproverKey), deviceT0)
+	require.NoError(t, err, "a revoked phone's key is free again, as it is for a new pairing")
+}
+
+// The other way round: a key already enrolled as a Touch ID key or a passkey
+// pairs no phone, in either role, and a phone that asked before the key was
+// enrolled is not activated.
+func TestPhonePairing_NeverAnEnrolledKey(t *testing.T) {
+	ctx := context.Background()
+	db := deviceDB(t)
+	touch, pass := pairPhNew("phone-one", "touch", "203.0.113.7"), pairPhNew("phone-two", "pass", "203.0.113.8")
+	_, _, err := pairPhEnroll(t, db, pairPhTouchID(touch.ApproverKey), deviceT0)
+	require.NoError(t, err)
+	_, _, err = pairPhEnroll(t, db, ApproverCredential{Kind: ApproverPasskey, CredentialID: []byte("passkey"),
+		PublicKey: pairPhCOSE(pass.ApproverKey), Alg: -7, Name: "Example passkey"}, deviceT0)
+	require.NoError(t, err)
+
+	other := pairPhNew("phone-three", "other", "203.0.113.9")
+	for name, p := range map[string]NewPhone{
+		"a Touch ID key as the approver key": touch,
+		"a Touch ID key as the transport key": {Name: "phone-one", TransportKey: touch.ApproverSPKI, TransportPoint: touch.ApproverKey,
+			ApproverKey: other.ApproverKey, ApproverSPKI: other.ApproverSPKI, From: "203.0.113.7", AppSecurity: PhoneSecurityTEE},
+		"a passkey's key as the approver key": pass,
+		"a passkey's key as the transport key": {Name: "phone-two", TransportKey: pass.ApproverSPKI, TransportPoint: pass.ApproverKey,
+			ApproverKey: other.ApproverKey, ApproverSPKI: other.ApproverSPKI, From: "203.0.113.8", AppSecurity: PhoneSecurityTEE},
+	} {
+		_, _, err := BeginPhonePairing(ctx, db, p, deviceT0)
+		require.ErrorIs(t, err, ErrDeviceKeyTaken, name)
+	}
+	phones, err := ListPhones(ctx, db)
+	require.NoError(t, err)
+	require.Empty(t, phones)
+
+	// A phone that waits, and a key enrolled meanwhile by a path that did not
+	// ask (a row of an earlier release, or written by hand): the activation
+	// checks again, enrolls nothing, and the phone stays as it was.
+	for i, role := range []string{"approver", "transport"} {
+		seed := "late-" + role
+		p, code := pairPhBegin(t, db, "phone-late-"+role, seed, fmt.Sprintf("198.51.100.%d", i+1), deviceT0)
+		late := pairPhNew("", seed, "")
+		point := map[string][]byte{"approver": late.ApproverKey, "transport": late.TransportPoint}[role]
+		_, err = db.ExecContext(ctx, `INSERT INTO approver_credentials (id, kind, credential_id, public_key, alg, name, added_at, added_by)
+			VALUES (?, 'touchid', ?, ?, -7, 'Touch ID', ?, 'daemon-account')`, "01LATE"+strings.ToUpper(role), []byte(role), point,
+			core.FormatTime(deviceT0))
+		require.NoError(t, err)
+		_, _, err = ActivatePhone(ctx, db, code, p, deviceT0)
+		require.ErrorIs(t, err, ErrApproverExists, role)
+		still, err := PhoneByID(ctx, db, p.ID)
+		require.NoError(t, err)
+		require.Equal(t, DevicePending, still.Status, "the refused activation left the phone waiting")
+		_, err = PhoneApprover(ctx, db, p.ID)
+		require.ErrorIs(t, err, ErrApproverNotFound)
+	}
+}
+
+func TestCarriesPoint(t *testing.T) {
+	point := pairPhPoint("a key")
+	other := pairPhPoint("another key")
+	require.True(t, carriesPoint(point, point), "a Touch ID key's row holds the point")
+	require.True(t, carriesPoint(pairPhSPKI(point), point), "a SubjectPublicKeyInfo ends in it")
+	require.True(t, carriesPoint(pairPhCOSE(point), point), "a passkey's row holds its coordinates")
+	require.False(t, carriesPoint(pairPhCOSE(other), point))
+	require.False(t, carriesPoint(other, point))
+	mixed := pairPhCOSE(append(append([]byte{0x04}, point[1:33]...), other[33:]...))
+	require.False(t, carriesPoint(mixed, point), "one coordinate alone is another key")
+	require.False(t, carriesPoint(point, point[:64]), "a short point is none")
+	require.Equal(t, point, transportPoint(pairPhSPKI(point)))
+	require.Nil(t, transportPoint([]byte("short")))
 }

@@ -440,8 +440,9 @@ func importFresh(ctx context.Context, a *archiveReader, opts ImportOptions, choi
 	}
 	// A paired device is a live credential the snapshot holds as it stood,
 	// one the owner revoked since included: every one ends here, and each
-	// computer pairs again. A backup restored through the backup service
-	// gets today's devices back on top (store.ApplyKeptState).
+	// computer pairs again, and so does each phone, whose approver key is
+	// removed with it. A backup restored through the backup service gets
+	// today's devices back on top (store.ApplyKeptState).
 	if err := revokeRestoredDevices(ctx, db, rep); err != nil {
 		return err
 	}
@@ -475,15 +476,35 @@ func importFresh(ctx context.Context, a *archiveReader, opts ImportOptions, choi
 }
 
 // revokeRestoredDevices revokes every device the restored database brought
-// back and voids its unused pairing codes, and says so in the report.
+// back and voids its unused pairing codes, and says so in the report. A phone
+// is one of them: it ends with its approver key and what that key approved
+// (store.RevokeAllDevices), and the report tells phones from computers,
+// since each pairs again in its own way.
 func revokeRestoredDevices(ctx context.Context, db *sql.DB, rep *ImportReport) error {
+	// Counted before they end. Nothing else writes this database: the
+	// restore made it a moment ago and no daemon serves it yet.
+	list, err := store.ListPhones(ctx, db)
+	if err != nil {
+		return fmt.Errorf("archive.Import: %w", err)
+	}
+	var phones int64
+	for _, p := range list {
+		if p.Status == store.DevicePending || p.Status == store.DeviceActive {
+			phones++
+		}
+	}
 	n, err := store.RevokeAllDevices(ctx, db, store.DeviceByRestore, time.Now())
 	if err != nil {
 		return fmt.Errorf("archive.Import: %w", err)
 	}
-	if n > 0 {
+	if computers := n - phones; computers > 0 {
 		rep.Warnings = append(rep.Warnings, fmt.Sprintf(
-			"revoked the %d paired device(s) this backup held: pair each computer again from the console's Devices page", n))
+			"revoked the %d paired device(s) this backup held: pair each computer again from the console's Devices page", computers))
+	}
+	if phones > 0 {
+		rep.Warnings = append(rep.Warnings, fmt.Sprintf(
+			"revoked the %d phone(s) this backup held, each with its approver key: pair each phone again from its app, "+
+				"with `seamlessd devices phone` on this server", phones))
 	}
 	return nil
 }

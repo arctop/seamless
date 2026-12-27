@@ -13,13 +13,11 @@
 package approval
 
 import (
-	"bytes"
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/sha256"
-	"crypto/x509"
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
@@ -428,8 +426,11 @@ type TouchIDReplacement struct {
 // TouchIDReplaceMessage is retired in the enrollment's transaction, once the
 // new key is stored; one that is not an enrolled Touch ID key, or whose
 // signature does not verify, is left alone and the enrollment goes on, so a
-// key retires only itself: never a passkey, never another Mac's key. It returns
-// the stored key and the ids it retired.
+// key retires only itself: never a passkey, never another Mac's key. A key a
+// waiting or paired phone holds is refused by the store, inside the enrolling
+// transaction (store.ErrKeyOfAPhone, which comes with store.ErrApproverExists):
+// it would sign from the socket what a phone's own proof is refused, and
+// outlive its phone. It returns the stored key and the ids it retired.
 func (s *Service) EnrollTouchIDReplacing(ctx context.Context, name, code string, publicKey, signature []byte,
 	replaces []TouchIDReplacement) (store.ApproverCredential, []string, error) {
 	return s.enrollTouchID(ctx, "approval.EnrollTouchIDReplacing", name, code, publicKey, signature, replaces)
@@ -442,13 +443,6 @@ func (s *Service) enrollTouchID(ctx context.Context, op, name, code string, publ
 	}
 	if err := VerifyTouchID(publicKey, TouchIDEnrollMessage(code, publicKey), signature); err != nil {
 		return store.ApproverCredential{}, nil, fmt.Errorf("%s: %w", op, err)
-	}
-	// A phone's key is never a Touch ID key as well: it would sign from the
-	// socket what its own proof is refused, and outlive its phone.
-	if held, err := s.keyOfAPhone(ctx, publicKey); err != nil {
-		return store.ApproverCredential{}, nil, fmt.Errorf("%s: %w", op, err)
-	} else if held {
-		return store.ApproverCredential{}, nil, fmt.Errorf("%s: %w: %w", op, store.ErrApproverExists, ErrKeyOfAPhone)
 	}
 	var retire []store.RetiredApprover
 	for _, r := range replaces {
@@ -479,56 +473,6 @@ func (s *Service) enrollTouchID(ctx context.Context, op, name, code string, publ
 		s.cfg.Logger.Info("approval: a Touch ID enrollment retired the key it replaces", "credential", id, "replaced_by", stored.ID)
 	}
 	return stored, retired, nil
-}
-
-// ErrKeyOfAPhone is a Touch ID enrollment of a key that a phone holds: one
-// that waits to be paired or is paired, as its approver key or its transport
-// key. It wraps store.ErrApproverExists.
-var ErrKeyOfAPhone = errors.New("that key is a phone's: a phone's key is enrolled with its phone and as nothing else")
-
-// keyOfAPhone reports whether publicKey, a raw uncompressed P-256 point, is
-// a key of a phone that waits or is paired (either of its two keys), or the
-// key of a phone's approver credential.
-//
-// A phone's approver key is a Secure-Enclave-like P-256 key exactly as a
-// Touch ID key is, so nothing in the key tells the two apart: only this
-// check keeps one key from being both. Enrolled as a Touch ID key too, a
-// phone's key would approve over the socket whatever the owner's switch
-// keeps phones from, and the row would stay when the phone is revoked. The
-// store refuses the other direction already (a phone pairing with a key an
-// approver credential holds: store.BeginPhonePairing).
-func (s *Service) keyOfAPhone(ctx context.Context, publicKey []byte) (bool, error) {
-	keys, err := store.PhoneApprovers(ctx, s.cfg.DB)
-	if err != nil {
-		return false, err
-	}
-	for _, c := range keys {
-		if bytes.Equal(c.PublicKey, publicKey) {
-			return true, nil
-		}
-	}
-	phones, err := store.ListPhones(ctx, s.cfg.DB)
-	if err != nil {
-		return false, err
-	}
-	now := s.cfg.Now()
-	for _, p := range phones {
-		if status := p.StatusAt(now); status != store.DevicePending && status != store.DeviceActive {
-			continue
-		}
-		if bytes.Equal(p.ApproverKey, publicKey) {
-			return true, nil
-		}
-		// The transport key is stored as a SubjectPublicKeyInfo.
-		if parsed, perr := x509.ParsePKIXPublicKey(p.PublicKey); perr == nil {
-			if pub, ok := parsed.(*ecdsa.PublicKey); ok {
-				if point, berr := pub.Bytes(); berr == nil && bytes.Equal(point, publicKey) {
-					return true, nil
-				}
-			}
-		}
-	}
-	return false, nil
 }
 
 // VerifyTouchID checks an ASN.1 ECDSA P-256 signature by publicKey (a raw

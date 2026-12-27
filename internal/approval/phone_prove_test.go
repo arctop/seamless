@@ -1016,7 +1016,7 @@ func TestEnrollTouchID_RefusesAKeyAPhoneHolds(t *testing.T) {
 	// A paired phone's approver key.
 	paired := proofPairPhone(t, f.db, "phone-one", f.now)
 	_, err := proofTouchEnroll(t, f, paired.key, "phone as touch id")
-	require.ErrorIs(t, err, ErrKeyOfAPhone)
+	require.ErrorIs(t, err, store.ErrKeyOfAPhone)
 	require.ErrorIs(t, err, store.ErrApproverExists)
 
 	// A waiting phone's approver key, and its transport key.
@@ -1035,7 +1035,7 @@ func TestEnrollTouchID_RefusesAKeyAPhoneHolds(t *testing.T) {
 	require.NoError(t, err)
 	for name, key := range map[string]*ecdsa.PrivateKey{"approver": approver, "transport": transport} {
 		_, err = proofTouchEnroll(t, f, key, "phone-two's "+name+" key")
-		require.ErrorIs(t, err, ErrKeyOfAPhone, name)
+		require.ErrorIs(t, err, store.ErrKeyOfAPhone, name)
 	}
 	require.Zero(t, f.approverCount(t), "no Touch ID key was enrolled")
 

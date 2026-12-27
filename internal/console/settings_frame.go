@@ -299,6 +299,21 @@ func (s *Service) devicesState(ctx context.Context, now time.Time) sectionState 
 			paired++
 		}
 	}
+	// Paired phones count as paired (the phones feature; off, no read is
+	// added). One that waits is never "waits on you" here: the terminal
+	// step pairs it, and nothing on the page does.
+	if _, on := s.cfg.Devices.PhoneFacts(); on {
+		phones, err := s.cfg.Devices.ListPhones(ctx)
+		if err != nil {
+			s.logger.Warn("console: settings list", "read", "phones", "error", err)
+			return sectionState{Word: "Unreadable", Tone: "warn"}
+		}
+		for _, p := range phones {
+			if p.StatusAt(now) == store.DeviceActive {
+				paired++
+			}
+		}
+	}
 	switch {
 	case waiting > 0 && s.cfg.Devices.PeerAuth():
 		return sectionState{Word: plural(waiting, "waits on you", "wait on you"), Tone: "warn"}

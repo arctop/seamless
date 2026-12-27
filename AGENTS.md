@@ -1217,6 +1217,39 @@ any of it.
   own) as a release's version, `source` or none, never the header's text; a
   relay's request that forwards no caller and names no build records no relay
   build, so its own probes never read as an earlier release's.
+- **A paired phone is no device key** (plan:phone-app; `internal/devices`
+  phone.go and phone_handler.go, `store/devices_phone.go`,
+  `store/approvers_phone.go`, migration 082, `config/phones.go`,
+  `cmd/seamlessd/devices_phone.go`, `console/devices_phone.go`). The phones
+  feature (`features.phones`: file and env only, outside the features
+  registry, so no console switch and no stored override) starts only on a
+  daemon that serves TLS itself (`phonesOn`, `phonesWhyOff`); off, nothing
+  under `devices.OwnerAPIPrefix` exists. Anyone who reaches the listener may
+  ask to pair, so a waiting phone is nothing: it holds no name, counts in no
+  queue (`ownerneeds.DeviceAwaits`), and only `seamlessd devices phone`, at a
+  terminal on the server, pairs it (`devices.ApprovePhone`,
+  `store.ActivatePhone`: one compare-and-set over the phone the owner was
+  shown, which enrolls its approver key, a `phone` row in
+  `approver_credentials`, in the same transaction). No passkey, console route
+  or MCP tool does (`devices.ErrPhoneApproval`). The edge reads a session
+  token (`seamless_ps_`, its hash in memory, 15 minutes, gone at a restart)
+  only under the owner API and never over plain http, loopback included; a
+  route there asks `devices.PhoneOf`, never `Bearer`. `Bearer` refuses a
+  request marked as a phone's, a `Credential` of kind phone and a bearer of a
+  session token's shape, and `CredentialOf` answers for neither of the first
+  two, so MCP, the hooks, A2A and the console stay closed to one.
+  `ListDevices`, `ApproverCredentials` and
+  `CountApprovers` leave phones and their keys out (`ListPhones`,
+  `PhoneApprovers` have them): a reader that should see them asks by name. A
+  phone's key is never enrolled as a passkey or a Touch ID key, nor an
+  enrolled key paired as a phone's (`store.ErrKeyOfAPhone`,
+  `enrolledPointTx`, inside the enrolling transactions). Revoking a phone
+  ends its sessions and, in one transaction, its approver credential and the
+  leases and read grants that credential approved (`endPhoneAccessTx`:
+  whatever else hangs on a phone ends there); `approvers reset` and a fresh
+  import revoke every phone. Requests without a credential are limited per
+  source address, never per phone, and refusals record `access.phone_refused`
+  coalesced (`Service.NotePhoneRefusal`), with ids and fixed words only.
 - **The relay forwards and judges nothing** (plan networked-relay;
   `internal/relay`, `cmd/seamlessd/relay.go`, `doctor_relay.go`). `seamlessd
   relay serve` serves the socket agents dial beside a peer_auth daemon on a

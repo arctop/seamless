@@ -6,6 +6,11 @@ package console
 // that serves other computers (Config.Devices set); on a default install
 // every route here is a 404 and no page names it.
 //
+// A phone (the phones feature, off by default; devices_phone.go) has its own
+// section there: the text the app takes to find this server, the phones that
+// wait with the terminal command that pairs one, and the paired ones. No
+// route here pairs a phone: the page denies and revokes, and nothing else.
+//
 // A pairing code is minted here (or with `seamlessd devices code` on the
 // server) and shown once, in the answer to the request that minted it: it is
 // never put in a URL. Without peer_auth the code is the approval, so the page
@@ -44,6 +49,11 @@ type DevicesView interface {
 	// place: under peer_auth, an active relay its one-time code alone paired
 	// that peer_auth.relays maps (owner decision R-D6).
 	InPlace(d store.Device) bool
+	// ListPhones returns every phone: List returns the computers alone.
+	// PhoneFacts is what the app needs to find this server; ok is false while
+	// the phones feature is off.
+	ListPhones(ctx context.Context) ([]store.Phone, error)
+	PhoneFacts() (facts devices.PhoneFacts, ok bool)
 }
 
 // devicesPath is the address of the Devices section (settings_sections.go).
@@ -212,6 +222,9 @@ type devicesData struct {
 	InPlace []deviceRow `json:"in_place,omitempty"`
 	Paired  []deviceRow `json:"paired"`
 	Ended   []deviceRow `json:"ended"`
+	// Phones is the page's phone section (devices_phone.go): nil on a server
+	// whose phones feature is off and that holds no phone.
+	Phones *phonesData `json:"phones,omitempty"`
 	// ServerBuild is this server's release, "v0.12.3", that a paired device's
 	// builds are compared with; "" for a build that names no release, and
 	// then none is marked behind.
@@ -271,6 +284,9 @@ func (s *Service) devicesFor(r *http.Request, code *devices.Code) (devicesData, 
 		default:
 			d.Ended = append(d.Ended, row)
 		}
+	}
+	if d.Phones, err = s.phonesFor(ctx, now); err != nil {
+		return devicesData{}, err
 	}
 	d.Renewal = devices.RenewalDue(server.CertNotAfter, list, now)
 	shown := devicesCodePlaceholder
@@ -366,8 +382,12 @@ func (s *Service) devicesRevoke(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	notice := "Revoked " + d.Name + ": it is refused from its next request."
-	if d.Status == store.DeviceDenied {
+	switch {
+	case d.Status == store.DeviceDenied:
 		notice = "Denied the pairing of " + d.Name + "."
+	case d.Kind == store.DevicePhoneKind:
+		notice = "Revoked phone " + d.Name + ": it is refused from its next request, its approver key is removed, and the leases " +
+			"and read grants that key approved ended."
 	}
 	http.Redirect(w, r, devicesPath+"?notice="+url.QueryEscape(notice), http.StatusSeeOther)
 }
@@ -423,6 +443,8 @@ func (s *Service) deviceApprovalError(w http.ResponseWriter, r *http.Request, er
 	switch {
 	case errors.Is(err, store.ErrDeviceNotFound):
 		msg, status = "no such device", http.StatusNotFound
+	case errors.Is(err, devices.ErrPhoneApproval):
+		msg = phoneApprovalWords
 	case errors.Is(err, approval.ErrDeviceNotWaiting):
 		msg = "that device is not waiting for approval: it was approved, denied or revoked, or its ten minutes ran out"
 	case errors.Is(err, approval.ErrNoPasskey):

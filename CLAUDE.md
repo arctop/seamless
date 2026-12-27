@@ -82,7 +82,10 @@ internal/approval/ approver credentials for locked projects: passkey and Touch I
 internal/devices/  device pairing on a networked server (migration 042): one-time
                    codes, relays' client certificates and per-device keys, the TCP
                    edge that matches them (devices.Bearer: the one bearer check),
-                   and the client-side Pair the relay and setup call
+                   and the client-side Pair the relay and setup call; paired
+                   phones (features.phones, off by default; migration 082): a
+                   pairing the phone begins and `seamlessd devices phone` approves,
+                   and its sessions on the owner API (devices.PhoneOf)
 internal/phonemsg/ the four messages a paired phone signs (pairing, session,
                    decision, unlock), each its own tag over a jcs object: the
                    one place their bytes are made. A leaf over jcs

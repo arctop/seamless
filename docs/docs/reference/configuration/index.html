@@ -262,7 +262,7 @@ var c=q.get("client")||localStorage.getItem("clients")||"";var cs=c.split(",").f
   
   <details class="toc-inline"><summary>On this page</summary>
     <ul>
-      <li class="lvl-2"><a href="#where-the-config-comes-from">Where the config comes from</a></li><li class="lvl-2"><a href="#precedence">Precedence</a></li><li class="lvl-3"><a href="#the-console-level">The console level</a></li><li class="lvl-3"><a href="#the-update-check">The update check</a></li><li class="lvl-3"><a href="#retired-chat-keys">Retired chat keys</a></li><li class="lvl-3"><a href="#backups">Scheduled backups</a></li><li class="lvl-3"><a href="#peer-auth">Peer-user authentication</a></li><li class="lvl-3"><a href="#isolation-requests">Access requests at a confidential fence</a></li><li class="lvl-3"><a href="#warrants">Warrants</a></li><li class="lvl-3"><a href="#security-monitor">Feeding a security monitor</a></li><li class="lvl-2"><a href="#generating-a-key">Generating a key</a></li><li class="lvl-2"><a href="#every-key">Every key</a></li><li class="lvl-2"><a href="#annotated-example">Annotated example</a></li>
+      <li class="lvl-2"><a href="#where-the-config-comes-from">Where the config comes from</a></li><li class="lvl-2"><a href="#precedence">Precedence</a></li><li class="lvl-3"><a href="#the-console-level">The console level</a></li><li class="lvl-3"><a href="#the-update-check">The update check</a></li><li class="lvl-3"><a href="#retired-chat-keys">Retired chat keys</a></li><li class="lvl-3"><a href="#backups">Scheduled backups</a></li><li class="lvl-3"><a href="#peer-auth">Peer-user authentication</a></li><li class="lvl-3"><a href="#isolation-requests">Access requests at a confidential fence</a></li><li class="lvl-3"><a href="#warrants">Warrants</a></li><li class="lvl-3"><a href="#phones">Phones</a></li><li class="lvl-3"><a href="#security-monitor">Feeding a security monitor</a></li><li class="lvl-2"><a href="#generating-a-key">Generating a key</a></li><li class="lvl-2"><a href="#every-key">Every key</a></li><li class="lvl-2"><a href="#annotated-example">Annotated example</a></li>
     </ul>
   </details>
   <p>Seamless reads a single YAML file. Every key also has a <code>SEAMLESS_*</code> environment
@@ -838,6 +838,43 @@ catalog's bound, and each catalog
 (<a href="../../guides/warrants/#doctor">What doctor shows</a>).</p>
 <p>The block is new after v0.11.9; releases before it refuse config keys they do
 not know, so the example file leaves it commented out.</p>
+<h3 id="phones">Phones</h3>
+<p><code>features.phones</code> (<code>SEAMLESS_FEATURES_PHONES</code>) lets a phone with the Seamless
+app <a href="../../guides/network-install/#pair-a-phone">pair with this server</a> and open
+short sessions on its owner API (<code>/api/owner/v1</code>). It is off by default, and
+unlike the other <code>features:</code> keys it is no console switch: the file and the
+environment alone turn it on, no stored override covers it, and a restart
+applies it. It needs TLS on the daemon's own listener (<code>tls.cert_file</code> and
+<code>tls.key_file</code>), since nothing of a phone's is served over plain http,
+loopback included. Asked for where it cannot start, it stays off, and
+<code>seamlessd doctor</code> (<code>phones</code>) and one line at startup say why. Off, the owner
+API does not exist and no phone pairs or opens a session; no phone is
+deleted, and the ones the server still holds stay listed and revocable.</p>
+<p>The keys of the <code>phones:</code> block are read from the file alone:</p>
+<ul>
+<li><code>certificates</code> lists the server certificates a phone may see where TLS ends
+somewhere other than this daemon, at a proxy in front of it. Each entry is
+the SHA-256 fingerprint of a certificate's DER form: 64 hex digits, or what
+<code>openssl x509 -noout -fingerprint -sha256</code> prints. At most 8. The
+certificate the daemon's own listener serves is always accepted beside
+them. The first entry is the one the pairing text names, so list the
+certificate phones see now first, and the next one after it before a
+renewal. A proxy that ends TLS must dial the daemon over TLS too. Anything
+that is not such a fingerprint stops the daemon at startup.</li>
+<li><code>keep_out_of_locked_projects</code> (default false) keeps every paired phone away
+from locked projects: no phone approves anything that opens one, and none
+unlocks one to read it. Those stay with a passkey, the Touch ID key and the
+terminal. A phone still decides everything else it may, and still denies. It
+means something only under <code>peer_auth</code>, where projects are locked.</li>
+<li><code>push_hosts</code> lists push servers of your own that a phone may be woken
+through (UnifiedPush): a host name or an address, with <code>:port</code> when that is
+not 443, or a range of a private network or a tailnet. Any public https host
+on port 443 works without an entry, and Google's push service needs none.</li>
+<li><code>push_contact</code> is what every push tells the push service of you, a <code>mailto:</code>
+or <code>https:</code> address. Empty, the default, tells it nothing.</li>
+</ul>
+<p>All of it is new after v0.13.1; releases before it refuse config keys they do
+not know, so the example file leaves them commented out.</p>
 <h3 id="security-monitor">Feeding a security monitor</h3>
 <p><code>screening.feed_socket</code> and <code>screening.feed_spool</code> deliver a metadata feed of
 events to a Unix socket, and the <code>commits:</code> block records the commits agents
@@ -1748,6 +1785,25 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># warrant is deleted.</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># env: SEAMLESS_FEATURES_WARRANTS</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="nt">warrants</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># Phones: a phone with the Seamless app pairs with this server and opens</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># short sessions on its owner API (/api/owner/v1), and nowhere else: its</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># session token is no key on MCP, the hooks, A2A or the console. A phone</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># makes two keys in its hardware and asks to pair; `seamlessd devices phone`,</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># run in a terminal on this server as the daemon&#39;s account, shows it and</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># pairs it after you compared what it shows with the phone&#39;s own screen. No</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># passkey and no console button pairs one. Unlike the features above this is</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># no console switch and has no runtime override: this file and the env alone</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># turn it on, and a restart applies it. It needs TLS served by this daemon</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># itself (tls.cert_file and tls.key_file): nothing of a phone&#39;s crosses</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># plain http, loopback included, so a proxy that ends TLS must dial this</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># daemon over TLS too (the phones block below). Asked for where it cannot</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># start, it stays off, and `seamlessd doctor` and one line at startup say</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># why. Off, no phone pairs or opens a session and the owner API does not</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># exist; no phone is deleted. The key is new in this release and older</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># releases refuse config keys they do not know, so it is left commented out</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># here.</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># env: SEAMLESS_FEATURES_PHONES</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># phones: false</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c"># The write screens behind features.screening (inert while it is off).</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="nt">screening</span><span class="p">:</span><span class="w">
@@ -2349,6 +2405,18 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 </span></span></span><span class="line"><span class="cl"><span class="c"># releases refuse config keys they do not know, so it is left commented out</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c"># here.</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c"># phones:</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # The server certificates a phone may see. A phone checks the server&#39;s</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # certificate itself: it signs the SHA-256 fingerprint of the certificate it</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # saw into its pairing and into every session it opens, and the server</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # compares that with the certificate it serves. The certificate this</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # daemon&#39;s own listener serves is always accepted. Where TLS ends somewhere</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # else, at a proxy in front of the daemon, a phone sees the proxy&#39;s</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # certificate, which the daemon cannot know: list it here, as 64 hex digits</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # or as `openssl x509 -noout -fingerprint -sha256` prints it. The first one</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # is the one the pairing text on the Devices page and `seamlessd devices</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # phone` name, so list the certificate phones see now first and, before a</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # renewal, the next one after it; at most 8.</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   certificates: []</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # Keep every paired phone away from locked projects. With true, no phone</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # approves anything that opens one (a lock&#39;s access request or its</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # refresh, and a read grant, a tab request or a move whose target is</span><span class="w">
@@ -2387,7 +2455,7 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
   <aside class="docs-toc" aria-label="On this page">
     <p class="toc-head">On this page</p>
     <ul>
-      <li class="lvl-2"><a href="#where-the-config-comes-from">Where the config comes from</a></li><li class="lvl-2"><a href="#precedence">Precedence</a></li><li class="lvl-3"><a href="#the-console-level">The console level</a></li><li class="lvl-3"><a href="#the-update-check">The update check</a></li><li class="lvl-3"><a href="#retired-chat-keys">Retired chat keys</a></li><li class="lvl-3"><a href="#backups">Scheduled backups</a></li><li class="lvl-3"><a href="#peer-auth">Peer-user authentication</a></li><li class="lvl-3"><a href="#isolation-requests">Access requests at a confidential fence</a></li><li class="lvl-3"><a href="#warrants">Warrants</a></li><li class="lvl-3"><a href="#security-monitor">Feeding a security monitor</a></li><li class="lvl-2"><a href="#generating-a-key">Generating a key</a></li><li class="lvl-2"><a href="#every-key">Every key</a></li><li class="lvl-2"><a href="#annotated-example">Annotated example</a></li>
+      <li class="lvl-2"><a href="#where-the-config-comes-from">Where the config comes from</a></li><li class="lvl-2"><a href="#precedence">Precedence</a></li><li class="lvl-3"><a href="#the-console-level">The console level</a></li><li class="lvl-3"><a href="#the-update-check">The update check</a></li><li class="lvl-3"><a href="#retired-chat-keys">Retired chat keys</a></li><li class="lvl-3"><a href="#backups">Scheduled backups</a></li><li class="lvl-3"><a href="#peer-auth">Peer-user authentication</a></li><li class="lvl-3"><a href="#isolation-requests">Access requests at a confidential fence</a></li><li class="lvl-3"><a href="#warrants">Warrants</a></li><li class="lvl-3"><a href="#phones">Phones</a></li><li class="lvl-3"><a href="#security-monitor">Feeding a security monitor</a></li><li class="lvl-2"><a href="#generating-a-key">Generating a key</a></li><li class="lvl-2"><a href="#every-key">Every key</a></li><li class="lvl-2"><a href="#annotated-example">Annotated example</a></li>
     </ul>
   </aside>
   

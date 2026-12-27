@@ -64,8 +64,8 @@ const phoneCheckName = "phones"
 
 // phoneChecks are doctor's rows for the phones feature: none unless the file
 // or the environment asks for it, so a default doctor reads exactly as
-// before. On, how a phone pairs, the code it scans, and how many are paired
-// and waiting; asked for and unable to start, why.
+// before. On, how a phone pairs, whether one can find this server, and how
+// many are paired and waiting; asked for and unable to start, why.
 func phoneChecks(ctx context.Context, cfg config.Config, db *sql.DB) []check {
 	if !features.Enabled(cfg.Features, features.Phones) {
 		return nil
@@ -87,7 +87,7 @@ func phoneChecks(ctx context.Context, cfg config.Config, db *sql.DB) []check {
 	}
 	if n := len(cfg.Phones.Leaves()); n > 0 {
 		out = append(out, check{statusInfo, phoneCheckName, fmt.Sprintf("%d certificate(s) listed in phones.certificates are accepted "+
-			"beside this daemon's own; the first one is the one the pairing code names", n)})
+			"beside this daemon's own; the first one is the one the pairing text names", n)})
 	}
 	if db != nil {
 		c, err := store.CountDevices(ctx, db, time.Now())
@@ -154,9 +154,9 @@ var errPhoneNoTerminal = errors.New("devices phone shows the phone a code would 
 	"so it runs only at a terminal: run it in one (over ssh, ssh -t). Nothing changed")
 
 // pairPhone is `seamlessd devices phone`: the one step that pairs a phone.
-// Without a code it prints what a phone scans or its owner types to find this
-// server (no secret) and, at a terminal, asks for the code the phone then
-// shows. With a code, typed or given as --code, it shows the phone that code
+// Without a code it prints the text the app takes to find this server (no
+// secret) and, at a terminal, asks for the code the phone then shows. With a
+// code, typed or given as --code, it shows the phone that code
 // names (its name, both keys' fingerprints, the address it came from, its
 // deadline and what the app says of itself), asks, and on a yes makes the
 // phone active and enrolls its approver key, in one transaction
@@ -177,7 +177,7 @@ func pairPhone(ctx context.Context, db *sql.DB, cfg config.Config, tty unlockTer
 			return err
 		}
 		if facts.Text != "" {
-			fmt.Fprintf(tty.out, "In the app, scan the code on the console's Devices page, or type this:\n\n  %s\n\n", facts.Text)
+			fmt.Fprintf(tty.out, "In the app, type or paste this to find this server (the console's Devices page shows it too):\n\n  %s\n\n", facts.Text)
 			fmt.Fprintln(tty.out, "It is not a secret: it names this server and its certificate, and pairs nothing.")
 			if facts.Loopback {
 				fmt.Fprintln(tty.out, "This address is this computer's loopback, which no phone reaches: set server_url to the https address "+

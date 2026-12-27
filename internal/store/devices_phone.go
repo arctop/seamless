@@ -281,13 +281,17 @@ func BeginPhonePairing(ctx context.Context, db *sql.DB, p NewPhone, now time.Tim
 	var taken int
 	if err := tx.QueryRowContext(ctx, `SELECT
 		(SELECT COUNT(*) FROM devices WHERE status IN (?1, ?2) AND key_hash IS NOT NULL AND key_hash IN (?3, ?4)) +
-		(SELECT COUNT(*) FROM devices WHERE status IN (?1, ?2) AND approver_key_hash IS NOT NULL AND approver_key_hash IN (?5, ?6)) +
-		(SELECT COUNT(*) FROM approver_credentials WHERE public_key IN (?7, ?8))`,
-		DevicePending, DeviceActive, transportHash, keyHashOf(p.ApproverSPKI), approverHash, keyHashOf(p.TransportPoint),
-		p.ApproverKey, p.TransportPoint).Scan(&taken); err != nil {
+		(SELECT COUNT(*) FROM devices WHERE status IN (?1, ?2) AND approver_key_hash IS NOT NULL AND approver_key_hash IN (?5, ?6))`,
+		DevicePending, DeviceActive, transportHash, keyHashOf(p.ApproverSPKI), approverHash, keyHashOf(p.TransportPoint)).Scan(&taken); err != nil {
 		return Phone{}, "", fmt.Errorf("%s: %w", op, err)
 	}
-	if taken > 0 {
+	// Nor an enrolled credential's, of any kind: a Touch ID key's row holds
+	// the point, a passkey's its coordinates (enrolledPointTx).
+	enrolled, err := enrolledPointTx(ctx, tx, p.ApproverKey, p.TransportPoint)
+	if err != nil {
+		return Phone{}, "", fmt.Errorf("%s: %w", op, err)
+	}
+	if taken > 0 || enrolled {
 		return Phone{}, "", fmt.Errorf("%s: %w", op, ErrDeviceKeyTaken)
 	}
 	displaced, err := peerSourceDisplaced(ctx, tx, peerSource(p.From), maxPendingPhonesFrom, maxPendingPhones,

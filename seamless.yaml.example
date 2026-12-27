@@ -264,6 +264,25 @@ features:
   # warrant is deleted.
   # env: SEAMLESS_FEATURES_WARRANTS
   warrants: false
+  # Phones: a phone with the Seamless app pairs with this server and opens
+  # short sessions on its owner API (/api/owner/v1), and nowhere else: its
+  # session token is no key on MCP, the hooks, A2A or the console. A phone
+  # makes two keys in its hardware and asks to pair; `seamlessd devices phone`,
+  # run in a terminal on this server as the daemon's account, shows it and
+  # pairs it after you compared what it shows with the phone's own screen. No
+  # passkey and no console button pairs one. Unlike the features above this is
+  # no console switch and has no runtime override: this file and the env alone
+  # turn it on, and a restart applies it. It needs TLS served by this daemon
+  # itself (tls.cert_file and tls.key_file): nothing of a phone's crosses
+  # plain http, loopback included, so a proxy that ends TLS must dial this
+  # daemon over TLS too (the phones block below). Asked for where it cannot
+  # start, it stays off, and `seamlessd doctor` and one line at startup say
+  # why. Off, no phone pairs or opens a session and the owner API does not
+  # exist; no phone is deleted. The key is new in this release and older
+  # releases refuse config keys they do not know, so it is left commented out
+  # here.
+  # env: SEAMLESS_FEATURES_PHONES
+  # phones: false
 
 # The write screens behind features.screening (inert while it is off).
 screening:
@@ -865,6 +884,18 @@ update:
 # releases refuse config keys they do not know, so it is left commented out
 # here.
 # phones:
+#   # The server certificates a phone may see. A phone checks the server's
+#   # certificate itself: it signs the SHA-256 fingerprint of the certificate it
+#   # saw into its pairing and into every session it opens, and the server
+#   # compares that with the certificate it serves. The certificate this
+#   # daemon's own listener serves is always accepted. Where TLS ends somewhere
+#   # else, at a proxy in front of the daemon, a phone sees the proxy's
+#   # certificate, which the daemon cannot know: list it here, as 64 hex digits
+#   # or as `openssl x509 -noout -fingerprint -sha256` prints it. The first one
+#   # is the one the pairing text on the Devices page and `seamlessd devices
+#   # phone` name, so list the certificate phones see now first and, before a
+#   # renewal, the next one after it; at most 8.
+#   certificates: []
 #   # Keep every paired phone away from locked projects. With true, no phone
 #   # approves anything that opens one (a lock's access request or its
 #   # refresh, and a read grant, a tab request or a move whose target is
