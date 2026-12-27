@@ -22,6 +22,7 @@ import (
 
 	"github.com/arctop/seamless/internal/access"
 	"github.com/arctop/seamless/internal/core"
+	"github.com/arctop/seamless/internal/events"
 	"github.com/arctop/seamless/internal/files"
 	"github.com/arctop/seamless/internal/store"
 	"github.com/arctop/seamless/internal/store/storetest"
@@ -807,6 +808,67 @@ func TestImport_MergeDryRunPredictsTheRealRun(t *testing.T) {
 	// And the dry run imported nothing.
 	require.Equal(t, dryBefore, countsOf(t, dryDir))
 	require.Equal(t, corpusBytes(t, dryDir), corpusBytes(t, seedDst(t)))
+}
+
+// What began to wait on another machine's owner is not this one's (the wake
+// rows of internal/notify): a merge leaves those rows behind and the dry run
+// does not count them, while every other event comes along and this machine's
+// own wake rows stay. A restore of the whole database keeps them.
+func TestImport_MergeLeavesTheWakeRowsBehind(t *testing.T) {
+	ctx := context.Background()
+	wake := func(t *testing.T, dir string, items ...string) {
+		t.Helper()
+		db, err := store.Open(filepath.Join(dir, DBName))
+		require.NoError(t, err)
+		defer func() { require.NoError(t, db.Close()) }()
+		rec := events.NewRecorder(db)
+		for _, item := range items {
+			for _, kind := range []core.EventKind{core.EventNeedBegan, core.EventNeedEnded, core.EventNeedBegan} {
+				_, recorded, err := rec.RecordNeed(ctx, kind, item, specA.project)
+				require.NoError(t, err)
+				require.True(t, recorded)
+			}
+		}
+	}
+	rows := func(t *testing.T, dir string) (wakes, others int) {
+		t.Helper()
+		db, err := store.OpenExisting(filepath.Join(dir, DBName))
+		require.NoError(t, err)
+		defer func() { require.NoError(t, db.Close()) }()
+		require.NoError(t, db.QueryRowContext(ctx, `SELECT COUNT(*) FILTER (WHERE kind LIKE 'need.%'),
+			COUNT(*) FILTER (WHERE kind NOT LIKE 'need.%') FROM events`).Scan(&wakes, &others))
+		return wakes, others
+	}
+	src := seedIndexed(t, specA)
+	wake(t, src, "gates:01MAQ0000000000000000000AA", "access:01MAQ0000000000000000000BB")
+	srcWakes, srcOthers := rows(t, src)
+	require.Equal(t, 6, srcWakes)
+	require.Positive(t, srcOthers)
+	data := exportOf(t, src)
+	seedDst := func(t *testing.T) string {
+		t.Helper()
+		dir := seedIndexed(t, specB)
+		wake(t, dir, "gates:01MAQ0000000000000000000AA")
+		return dir
+	}
+
+	dry, err := Import(ctx, ImportOptions{DataDir: seedDst(t), Src: bytes.NewReader(data), DryRun: true})
+	require.NoError(t, err)
+	dst := seedDst(t)
+	_, before := rows(t, dst)
+	live, err := Import(ctx, ImportOptions{DataDir: dst, Src: bytes.NewReader(data)})
+	require.NoError(t, err)
+	require.Equal(t, srcOthers, live.Rows["events"], "every other event")
+	require.Equal(t, live.Rows, dry.Rows)
+	wakes, others := rows(t, dst)
+	require.Equal(t, 3, wakes, "this machine's own")
+	require.Equal(t, before+srcOthers, others)
+
+	fresh := t.TempDir()
+	_, err = Import(ctx, ImportOptions{DataDir: fresh, Src: bytes.NewReader(data)})
+	require.NoError(t, err)
+	wakes, _ = rows(t, fresh)
+	require.Equal(t, srcWakes, wakes)
 }
 
 // Two archive entries whose frontmatter sends them to the SAME corpus path

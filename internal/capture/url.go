@@ -228,6 +228,10 @@ func ownNetwork(host string, ip net.IP) bool {
 var reservedNets = mustCIDRs(
 	"0.0.0.0/8", "100.64.0.0/10", "192.0.0.0/24", "198.18.0.0/15", "240.0.0.0/4",
 	"2002::/16", "2001::/32",
+	// IPv4-compatible addresses (::a.b.c.d, deprecated by RFC 4291), site-local
+	// ones (RFC 3879) and the local-use NAT64 prefix (RFC 8215): each can name
+	// an address inside a network, and none is a public host's.
+	"::/96", "fec0::/10", "64:ff9b:1::/48",
 )
 
 // nat64Prefix is the RFC 6052 well-known NAT64 prefix; an address inside it

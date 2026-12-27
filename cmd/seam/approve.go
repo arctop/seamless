@@ -856,6 +856,10 @@ func renderFacts(e *env, f accessFacts) {
 	switch {
 	case f.Kind == kindMove:
 		fact("Leaves", homeWords(f.From))
+	case f.Account != "":
+		// A tab request (approval.TabLine): the grant is one agent tab's, not
+		// that of the sessions working in its home.
+		fact("For", "one agent tab of the restricted account "+printable(f.Account))
 	case f.From != "":
 		fact("For", "sessions working in "+printable(f.From))
 	}

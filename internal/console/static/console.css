@@ -6621,7 +6621,10 @@ tbody tr.row-link[data-panel-current] td:first-child { box-shadow: inset 2px 0 0
   background: var(--role-wait-soft); color: var(--role-wait); font-size: var(--text-sm);
 }
 .ax-warnings > .ico { flex: none; width: 16px; height: 16px; margin-top: 2px; }
-.ax-warnings ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+/* A warning names projects, accounts and computers, and a name can be one long
+   word: the list never grows past its card, and a word breaks where it must. */
+.ax-warnings ul { display: grid; grid-template-columns: minmax(0, 1fr); flex: 1 1 0; min-width: 0; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.ax-warnings li { min-width: 0; overflow-wrap: anywhere; }
 .ax-reason {
   margin: 16px 26px 0; padding: 14px 18px; border: 1px solid var(--border); border-radius: var(--radius-md);
   background: var(--surface-2);

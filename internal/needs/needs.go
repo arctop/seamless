@@ -443,6 +443,11 @@ func (it *Item) Seal() error {
 	it.Hash = ""
 	b, err := it.Sealed()
 	if err != nil {
+		// No bytes, so nothing a phone could draw or sign: its decisions are
+		// the page's, and a caller that compares hashes has none to compare.
+		for i := range it.Decisions {
+			it.Decisions[i].Phone, it.Decisions[i].Params, it.Decisions[i].Bind = PhonePage, nil, nil
+		}
 		return err
 	}
 	it.Hash = hashOf(b)
