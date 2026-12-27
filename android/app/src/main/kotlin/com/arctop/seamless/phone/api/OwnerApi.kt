@@ -67,6 +67,8 @@ sealed interface Row {
          * these too. 0 also from a server of an earlier release, which does not say.
          */
         val reportsMore: Int = 0,
+        /** An access request that the server's key alone can approve too: the server has no peer_auth. Unsigned. */
+        val advisory: Boolean = false,
     ) : Row {
         fun extra(name: String): Extra? = detail.firstOrNull { it.name == name }
     }

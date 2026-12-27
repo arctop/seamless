@@ -253,11 +253,11 @@ fun ReviewScreen(row: Waiting.Whole, desk: Desk, onBack: () -> Unit) {
                     picking.isTicked(entry.id), { picking.tick(entry.id, it) },
                     Modifier.semantics { testTag = "entry ${entry.id}" }, enabled = picking.isRead(entry.id),
                 ) {
-                    Foreign(entry.kind, style = Type.strong)
-                    // Every member of the payload is shown, whether this app knows it or not: its name and its value,
-                    // each set apart.
+                    Say(Words.plainly(entry.kind), style = Type.strong)
+                    // Every member of the payload is shown, whether this app knows it or not: its name as words, and its
+                    // value as it is, each set apart.
                     for ((name, value) in flat("", entry.payload)) {
-                        Say(iso(name) + ": " + iso(value), Modifier.semantics { testTag = "payload" }, Type.body)
+                        Say(Words.plainly(name) + ": " + iso(value), Modifier.semantics { testTag = "payload" }, Type.body)
                     }
                     Say("Proposed " + iso(entry.created) + ", sum " + grouped(entry.sum.text, 2), style = Type.small)
                     if (!picking.isRead(entry.id)) Say("Read it to its end to tick it.", style = Type.small.copy(color = palette.faint))

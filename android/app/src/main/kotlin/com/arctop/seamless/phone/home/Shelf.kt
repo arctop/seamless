@@ -13,8 +13,10 @@ import com.arctop.seamless.phone.api.Review
 import com.arctop.seamless.phone.api.Row
 import com.arctop.seamless.phone.api.Why
 import com.arctop.seamless.phone.work.Beside
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.Instant
@@ -25,7 +27,12 @@ import java.time.Instant
  * What it holds is shown as current only while [fresh]: the stream of wakes is held and the last reading succeeded.
  * Otherwise the screens say from when it is.
  */
-class Shelf(private val api: OwnerApi, private val clock: () -> Long = System::currentTimeMillis) {
+class Shelf(
+    private val api: OwnerApi,
+    /** How often a list that is followed is read again without a wake. */
+    private val again: Long = AGAIN_MILLIS,
+    private val clock: () -> Long = System::currentTimeMillis,
+) {
     var queue: Queue? by mutableStateOf(null)
         private set
 
@@ -163,7 +170,7 @@ class Shelf(private val api: OwnerApi, private val clock: () -> Long = System::c
             fresh.rows.map { row ->
                 val old = (row as? Row.Whole)?.let { read[it.item.id] }
                 if (row is Row.Whole && old != null && old.item.hash == row.item.hash) {
-                    Row.Whole(row.item, row.through, true, old.facts, old.detail, old.reports, old.choices, old.page, old.reportsMore)
+                    Row.Whole(row.item, row.through, true, old.facts, old.detail, old.reports, old.choices, old.page, old.reportsMore, old.advisory)
                 } else {
                     row
                 }
@@ -190,6 +197,8 @@ class Shelf(private val api: OwnerApi, private val clock: () -> Long = System::c
 
     /**
      * Reads, then holds the stream of wakes from where the list stood and reads again at each one, until cancelled.
+     * A wake tells of what begins to wait on the owner. What leaves the list, and the reviews (proposals, mishaps),
+     * which nobody waits for, wake nobody: for those the list is read again every [again] too.
      * When the server ends the stream (the session's time, an unlock's end) another is opened, after a new reading.
      */
     suspend fun follow() {
@@ -200,7 +209,16 @@ class Shelf(private val api: OwnerApi, private val clock: () -> Long = System::c
                 if (failed == null) {
                     live = true
                     wait = 1_000L
-                    api.wakes(queue?.cursor.orEmpty()).conflate().collect { refresh() }
+                    coroutineScope {
+                        val anew = launch {
+                            while (true) {
+                                delay(again)
+                                refresh()
+                            }
+                        }
+                        api.wakes(queue?.cursor.orEmpty()).conflate().collect { refresh() }
+                        anew.cancel()
+                    }
                 }
             } catch (e: Refusal) {
                 failed = e.why
@@ -331,6 +349,7 @@ class Shelf(private val api: OwnerApi, private val clock: () -> Long = System::c
 
     companion object {
         const val AWAY_MILLIS: Long = 5 * 60 * 1000L
+        const val AGAIN_MILLIS: Long = 2 * 60 * 1000L
 
         /** Whether a time the server stated is past. A time that cannot be read is past. */
         fun over(time: String, now: Long): Boolean = try {
