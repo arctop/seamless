@@ -241,6 +241,11 @@ const pendingNoticesMetaKey = "seamless/pending_notices"
 // pendingNoticesMetaKey too.
 const pendingMessagesMetaKey = "seamless/pending_messages"
 
+// noticesWithheldMetaKey is the _meta key under which the daemon says that it
+// leaves those counts out, the session the call names being another agent's
+// (internal/mcp's NoticesWithheldMetaKey).
+const noticesWithheldMetaKey = "seamless/notices_withheld"
+
 // seamCLIMetaKey is the _meta key under which the daemon marks a result it
 // answered as the CLI's (internal/mcp's SeamCLIMetaKey).
 const seamCLIMetaKey = "seamless/seam_cli"
@@ -248,10 +253,11 @@ const seamCLIMetaKey = "seamless/seam_cli"
 // pendingCounts is what a result's _meta says waits for the session the call
 // identified: notices (board messages among them) and board messages. cli
 // is whether the daemon marked the result as the CLI's: without the mark
-// the counts are unsaid, not zero.
+// the counts are unsaid, not zero. withheld is whether the daemon said that
+// they are left out, which one older than that mark never says.
 type pendingCounts struct {
 	notices, messages int
-	cli               bool
+	cli, withheld     bool
 }
 
 // callToolNotices is callTool that also returns what the daemon says waits
@@ -271,17 +277,18 @@ func callToolNotices(ctx context.Context, cli *mcpclient.Client, name string, ar
 			return nil, pendingCounts{}, fmt.Errorf("unreadable %s response from seamlessd: %w", name, err)
 		}
 	}
-	return out, pendingCounts{notices: pendingNotices(res), messages: pendingMessages(res), cli: markedCLI(res)}, nil
+	return out, pendingCounts{notices: pendingNotices(res), messages: pendingMessages(res),
+		cli: marked(res, seamCLIMetaKey), withheld: marked(res, noticesWithheldMetaKey)}, nil
 }
 
-// markedCLI reports whether res's _meta carries the daemon's mark that it
-// answered the call as the CLI's.
-func markedCLI(res *mcp.CallToolResult) bool {
+// marked reports whether res's _meta carries the daemon's mark key: that it
+// answered the call as the CLI's, or left the counts out.
+func marked(res *mcp.CallToolResult, key string) bool {
 	if res == nil || res.Meta == nil {
 		return false
 	}
-	marked, _ := res.Meta.AdditionalFields[seamCLIMetaKey].(bool)
-	return marked
+	is, _ := res.Meta.AdditionalFields[key].(bool)
+	return is
 }
 
 // pendingNotices reads the count under pendingNoticesMetaKey, 0 when the

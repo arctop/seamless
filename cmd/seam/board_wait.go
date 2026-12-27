@@ -29,7 +29,9 @@ wait acts as, and exits when one does. The wait never takes a message: your
 next Seamless tool call or prompt, as that session, shows it, or seam board
 read takes it. Run it in your shell's background mode, so you are woken when
 it exits. Where hooks bind your shell's seam calls to your session the wait
-acts as it; elsewhere pass --session.
+acts as it; elsewhere pass --session. The server tells what waits for a
+session only to its own agent: for another agent's the wait ends at once and
+says so.
 
 Each ask is one board_read sent=true limit=1, which marks nothing read. The
 one line it prints:
@@ -37,9 +39,9 @@ one line it prints:
   seam board wait: <n> messages waiting; <seconds>s
 
 Exit 0 when a message waits, 124 when --timeout ends the wait (the line says
-timeout), 1 on a refusal or an error (the board switched off on the server
-among them), 2 on a bad command line. A daemon restart does not end the wait:
-it dials the daemon again for up to 30s.`)
+timeout), 1 on a refusal or an error (the board switched off on the server and
+another agent's session among them), 2 on a bad command line. A daemon restart
+does not end the wait: it dials the daemon again for up to 30s.`)
 
 const (
 	// bwDefaultTimeout and bwDefaultInterval are task wait's: a waiting
@@ -92,6 +94,8 @@ func runBoardWait(ctx context.Context, e *env, o *boardWaitOpts, _ []string) err
 			_, werr := fmt.Fprintf(e.stdout, "seam board wait: %d %s waiting; %ds\n", counts.messages,
 				bwMessages(counts.messages), bwSeconds(e.clock().Sub(start)))
 			return werr
+		case err == nil && counts.withheld:
+			return conn.withheld(*o.session)
 		}
 		next := time.NewTimer(*o.interval)
 		select {

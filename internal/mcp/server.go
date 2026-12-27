@@ -483,6 +483,11 @@ type binding struct {
 	// speaking for anyone else that reaches this entry -- by presenting the
 	// same MCP session id -- is not bound by it (resolveBinding).
 	account string
+	// process is the agent process whose session_start made the binding
+	// (callerAgentProcess), "" for a client that named none. It says that the
+	// session is that agent's own on its other connections too, the seam
+	// commands its shell runs (agentBound).
+	process string
 }
 
 // New constructs a Server and registers the tool surface.
@@ -808,7 +813,8 @@ func (s *Server) setBinding(ctx context.Context, sessionID, project string) {
 		return
 	}
 	s.mu.Lock()
-	s.bindings[id] = binding{sessionID: sessionID, project: project, touchedAt: time.Now(), account: access.AccountOf(ctx)}
+	s.bindings[id] = binding{sessionID: sessionID, project: project, touchedAt: time.Now(),
+		account: access.AccountOf(ctx), process: callerAgentProcess(ctx)}
 	s.mu.Unlock()
 	s.maybeSweepBindings(ctx)
 }
@@ -911,6 +917,26 @@ func (s *Server) rawBinding(ctx context.Context) (binding, bool) {
 	s.mu.Unlock()
 	s.maybeSweepBindings(ctx)
 	return b, ok
+}
+
+// agentBound reports whether a connection of the agent process this call comes
+// from is bound to sessionID by session_start. Such a binding belongs to one
+// connection, and each seam command an agent's shell runs dials its own, so
+// this is how the shell of an agent that moved to another session is known for
+// that session's. Like the binding, it does not outlive the daemon.
+func (s *Server) agentBound(ctx context.Context, sessionID string) bool {
+	proc, account := callerAgentProcess(ctx), access.AccountOf(ctx)
+	if proc == "" || sessionID == "" {
+		return false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, b := range s.bindings {
+		if b.sessionID == sessionID && b.process == proc && b.account == account {
+			return true
+		}
+	}
+	return false
 }
 
 // evictSessionBindings drops every connection binding pointing at sessionID.

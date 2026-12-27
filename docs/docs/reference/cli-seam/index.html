@@ -648,7 +648,15 @@ words, and never for a wait bound to no session - and the wait takes none of
 them: it wakes, says on stderr that a notice waits, and the agent's next
 Seamless tool call carries it. A wait run from a shell no hook binds to the
 agent's session (a client without hooks, or a session the agent started with
-<code>session_start</code>) passes <code>--session</code>, or no notice can wake it. A holder that
+<code>session_start</code>) passes <code>--session</code>, or no notice can wake it. What waits for a
+session is counted only for that session's own agent: the one whose
+conversation or process it is, or one that is bound to it with <code>session_start</code>
+at the time, whose shell may name it too. For any other session the daemon
+answers that it withholds the count, and the wait says so instead of running
+out its time: with <code>notice</code> named in <code>--until</code> it ends at once, exit 1, with
+the reason and what to do; with the default states it says it once on stderr
+and waits for the task's own. A state already true still wakes either one, and
+a daemon older than that answer says nothing, so the wait runs on. A holder that
 gated its own step waits with <code>--until gate-cleared,notice --session &lt;its session&gt;</code>, which is what <code>tasks_update</code> suggests when it opens the gate (its
 <code>next</code>). The first read is the baseline: a state already true then returns at
 once. <code>ready</code> comes from the row when the task has no blockers, and otherwise
@@ -913,7 +921,9 @@ every <code>--interval</code> (default <code>30s</code>, at least <code>2s</code
 daemon answers each ask with how many messages wait (a count in the result's
 <code>_meta</code>), and the wait takes none of them, so the agent's next Seamless tool
 call or prompt shows them. As with <code>seam task wait</code>, a wait run from a shell no
-hook binds to the agent's session passes <code>--session</code>. It prints one line:
+hook binds to the agent's session passes <code>--session</code>, and a session that is not
+the agent's own is not counted for it: the wait then ends at once, exit 1, with
+the reason and what to do. It prints one line:
 <code>seam board wait: &lt;n&gt; messages waiting; &lt;seconds&gt;s</code>. Exit 0 when a message
 waits, 124 when <code>--timeout</code> (default <code>4h</code>) ends the wait (the line says
 <code>timeout</code>), 1 on a refusal or an error, the board switched off on the server

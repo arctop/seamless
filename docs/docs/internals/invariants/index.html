@@ -470,12 +470,17 @@ process tree, in an open project as in a fenced one.</p>
 ride on a tool result, and taking one is what marks it delivered. A result
 carries them only when the session the call identified is the caller's own
 (<code>ownCall</code>, <code>internal/mcp/own_session.go</code>): one this connection bound with
-<code>session_start</code>, the session of the agent's own process, or one with the
-conversation's identity. A call that names a peer's session still acts as it
+<code>session_start</code>, or another connection of the same agent process did
+(<code>agentBound</code>: a <code>seam</code> command from the agent's shell is a connection of its
+own); the session of the agent's own process; or one with the conversation's
+identity. A call that names a peer's session still acts as it
 where that is allowed, and is answered with its own result and nothing that
 waited; so is a call that names no session at all, which is never handed what
 waits for a session it was only inferred into. <code>addNotices</code> is the one place
-that asks, and the <code>seam</code> CLI's counts ask the same. A caller nothing
+that asks, and the <code>seam</code> CLI's counts ask the same: a result that leaves them
+out for this reason says so in its <code>_meta</code> (<code>seamless/notices_withheld</code>, there
+only when true), so that a wait ends with the reason instead of polling for a
+count that never comes. A caller nothing
 identifies, a client that names no agent process outside a family-shaped
 account, cannot be told from the session it names and is answered as before.</p>
 <p>The same judge bounds inference (<code>inferable</code>): a family-shaped account's call

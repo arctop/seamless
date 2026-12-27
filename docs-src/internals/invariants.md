@@ -252,12 +252,17 @@ Claim notices, board messages and the once-only lease, grant and move notices
 ride on a tool result, and taking one is what marks it delivered. A result
 carries them only when the session the call identified is the caller's own
 (`ownCall`, `internal/mcp/own_session.go`): one this connection bound with
-`session_start`, the session of the agent's own process, or one with the
-conversation's identity. A call that names a peer's session still acts as it
+`session_start`, or another connection of the same agent process did
+(`agentBound`: a `seam` command from the agent's shell is a connection of its
+own); the session of the agent's own process; or one with the conversation's
+identity. A call that names a peer's session still acts as it
 where that is allowed, and is answered with its own result and nothing that
 waited; so is a call that names no session at all, which is never handed what
 waits for a session it was only inferred into. `addNotices` is the one place
-that asks, and the `seam` CLI's counts ask the same. A caller nothing
+that asks, and the `seam` CLI's counts ask the same: a result that leaves them
+out for this reason says so in its `_meta` (`seamless/notices_withheld`, there
+only when true), so that a wait ends with the reason instead of polling for a
+count that never comes. A caller nothing
 identifies, a client that names no agent process outside a family-shaped
 account, cannot be told from the session it names and is answered as before.
 

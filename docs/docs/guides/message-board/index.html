@@ -611,7 +611,9 @@ waits <code>--until gate-cleared,notice</code> hears from a coordinator too.</li
 </ul>
 <p>Neither takes the message: the agent's next tool call shows it. A <code>seam</code>
 command never takes a message; the daemon counts the waiting ones in its answer
-instead, which is what the waits read.</p>
+instead, which is what the waits read. It counts them for the session's own
+agent alone, so a wait that names another agent's session ends at once and says
+why.</p>
 <h2 id="conversations-across-a-fence">Conversations across a fence</h2>
 <p>The edges above keep free text inside one fence. When two agents on two sides
 of one need to talk - a hub agent working in a plain member, say, and a
