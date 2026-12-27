@@ -16,6 +16,9 @@
 #   - holds the draft's checksums.txt to its Sigstore bundle by this tag's
 #     release workflow, and its macOS lines to the manifest in the tag
 #     (releasekit check-draft);
+#   - holds every asset of the draft, the bytes it serves now, to
+#     checksums.txt: the signature is over that list alone, and CI looked at
+#     the assets before it made the list (releasekit check-assets);
 #   - shows the keys that may sign this release: those release_signers lists
 #     at both the previous release's tag and this one, and any key this tag
 #     adds or removes (releasekit owner-keys);
@@ -120,10 +123,11 @@ go build -o "$WORK/releasekit" ./cmd/releasekit
 RK=$WORK/releasekit
 
 # --- what is being signed ----------------------------------------------------
-scripts/release/fetch-draft.sh "$TAG" "$WORK/draft" "$REPO" checksums.txt checksums.txt.sigstore.json
+scripts/release/fetch-draft.sh "$TAG" "$WORK/draft" "$REPO"
 git cat-file tag "$TAG" >"$WORK/tag-object.txt"
 "$RK" check-draft -tag "$TAG" -tag-object "$WORK/tag-object.txt" \
 	-checksums "$WORK/draft/checksums.txt" -bundle "$WORK/draft/checksums.txt.sigstore.json" >"$WORK/names.txt"
+"$RK" check-assets -checksums "$WORK/draft/checksums.txt" -assets "$WORK/draft" >&2
 "$RK" owner-keys -require -tag "$TAG" >"$WORK/keys.txt"
 
 echo >&2

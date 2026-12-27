@@ -18,6 +18,8 @@
 #   --commit SHA   the source of this commit instead of the tag's: how
 #                  scripts/release/android.sh holds its own APK to a second
 #                  build before the tag exists
+#   --fence, --mark TEXT, --unpinned   as scripts/release/android-build.sh has
+#                  them
 #
 # It needs what scripts/release/android-build.sh needs. The first run fetches
 # the libraries, each held to its sha256 in
@@ -31,7 +33,7 @@ die() {
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 
-[ $# -ge 2 ] || die "usage: scripts/release/android-compare.sh vX.Y.Z APK [--commit SHA] [GRADLE-ARGUMENT...]"
+[ $# -ge 2 ] || die "usage: scripts/release/android-compare.sh vX.Y.Z APK [--commit SHA] [--fence] [--mark TEXT] [--unpinned] [GRADLE-ARGUMENT...]"
 TAG=$1
 APK=$2
 shift 2

@@ -93,14 +93,57 @@ digests somewhere else too, and never in this repository, an issue or a commit.
 **Two copies of `android-apk.p12` and `android-transparency.p12`, off this Mac, now**, and their passwords in another
 place than the files. Open one of the copies once, to know that it opens: `"$KEYTOOL" -list -keystore <copy>`.
 
-Whoever runs a program as the owner's own user can read these files, and the password when it is typed. That is the same
-floor as for everything else on that Mac. Keep the release to a Mac that runs no agent as that user.
+Keep them under `/Users` or on another volume, outside this repository: that is what the build cannot read ("The build
+and the keys", below). `android.sh` refuses a key store anywhere else.
 
 ### 3. The tools
 
 Android Studio (its Java is the JDK the release is built with), and in the Android SDK `platforms;android-37.0` and
-`build-tools;36.0.0`. The first build fetches the libraries, each held to its sha256 in
-`gradle/verification-metadata.xml`. go and gh, as for the rest of the release.
+`build-tools;36.0.0`. go and gh, as for the rest of the release.
+
+**Gradle's checksum, before the first release.** Gradle checks every library, and nothing checks Gradle until its
+checksum is in the source. Open gradle.org/release-checksums, find the version that
+`gradle/wrapper/gradle-wrapper.properties` names (`gradle-9.6.0-bin.zip`: "Binary-only (-bin) ZIP Checksum"
+**(check the words)**), and add this line under `distributionUrl`, by pull request:
+
+    distributionSha256Sum=<the 64 hex digits>
+
+Until it is there no release is built, and `android-compare.sh` refuses too; a dry run says so and goes on. Whoever
+changes the version of Gradle changes this line with it.
+
+A release has a Gradle home of its own, `~/.gradle-seamless-release`, because the checksum is compared only when Gradle
+is fetched: a Gradle that was unpacked before is taken as it is. So the first release needs a network and some minutes
+to fetch Gradle and the libraries. Delete that folder whenever you want all of it fetched and checked again.
+
+### The build and the keys
+
+The build is other people's code: Gradle, its plugins, the libraries. It signs nothing, but it runs on the Mac that has
+the keys, and as the same user. `android.sh` keeps the two apart as far as a script can:
+
+- Both builds run in a sandbox of macOS. In it, and in whatever a build leaves behind, no key store can be read, no
+  terminal opened, no other process signaled or looked into, and nothing written but the build's folder and the release's
+  Gradle home.
+- It asks for the passwords only after both builds have ended and the APK has passed the comparison. Before that, and
+  before each signature, it looks for processes a build left running. It names them and stops; you end them.
+- A password goes to the signing tool through a pipe: never into a file, a command line, an environment or a log. The
+  Java that reads it lets no debugger and no other Java attach. `bundletool`, which signs too and comes out of the
+  Gradle home, runs from copies held to their checksums.
+
+**What stays:** the build and the keys have one user. The sandbox is a tool Apple calls deprecated, and a fault in it,
+or in macOS, puts the key stores back in reach. The build keeps the network. Both builds share the Gradle home, so code
+that changes it in the first one runs in the second too, and the comparison cannot see that. The search for processes
+finds the careless one, not the one that hides. And whatever else runs as the owner, an agent for one, is in no sandbox:
+it can copy the key stores and wait for a password. So release from a Mac that runs no agent as that user. The `apk` key
+can never be replaced, which is what makes this worth more than a script. Two ways remove it; neither is built:
+
+- **The build under another account of the Mac**, one that cannot read the owner's home. `android.sh` would start
+  `android-build.sh` through `sudo -u <that account>`, with a Gradle home and an SDK that account can read, take the
+  unsigned files from a folder both can reach, and end every process of that account before it asks for a password.
+- **The `apk` key on a hardware token**, where it can be used but not copied. `apksigner` signs through a PKCS#11
+  library (`--ks NONE --ks-type PKCS11 --provider-class sun.security.pkcs11.SunPKCS11 --provider-arg <its settings
+  file>` **(check, with the token)**). `android.conf` would need a `store.type` and that file's path, and the prompt
+  would be for the PIN. A program that runs as the owner could then still ask the token for a signature, with the PIN
+  and the touch, but not take the key away. The key has to be made there, or moved there before the first release.
 
 ### 4. Google Play
 
@@ -150,16 +193,19 @@ On the owner's Mac, on the release's commit (`docs: prepare vX.Y.Z`, on main, gr
    scripts/release/android.sh vX.Y.Z
    ```
 
-   It asks for the three passwords first, then builds, signs and checks for a few minutes. What it checks, on the
-   finished files: the application id, the version, the permissions against `store/permissions.txt`, that nothing is
-   debuggable, the signature schemes v2 and v3, the certificate against `android.conf`, the bundle's signature and its
-   code transparency. It builds the APK a second time in another folder and compares. Then it puts two files on the
-   tag's draft, `seamless-phone_X.Y.Z_android.apk` and `seamless-phone_X.Y.Z_play-transparency.pem`, and leaves the
-   bundle in `dist/android-X.Y.Z/play/`.
+   It builds, builds the APK a second time in another folder and compares, for a few minutes. **Then** it asks for the
+   three passwords, signs and checks. If it stops because a process of the build still runs, find out what that is
+   before you end it and start again: no build of this app should leave one. What it checks, on the finished files: the
+   application id, the version, the permissions against `store/permissions.txt`, that nothing is debuggable, the
+   signature schemes v2 and v3, the certificate against `android.conf`, that signing changed nothing but the signature,
+   the bundle's signature and its code transparency. Then it puts two files on the tag's draft,
+   `seamless-phone_X.Y.Z_android.apk` and `seamless-phone_X.Y.Z_play-transparency.pem`, and leaves the bundle in
+   `dist/android-X.Y.Z/play/`.
 3. **The macOS half, on the same commit:** `scripts/release/macos.sh vX.Y.Z`. It takes the two files over into the one
    manifest, and writes that into the signed tag. From here on the app is like every other asset: CI holds the draft to
-   the tag, `checksums.txt` lists the app, and the owner's hardware key signs that. Go on in `scripts/release/README.md`
-   at "Push the tag".
+   the tag, `checksums.txt` lists the app, and the owner's hardware key signs that. The bytes on the draft are held to
+   `checksums.txt` when the owner signs, and once more right before the release is published. Go on in
+   `scripts/release/README.md` at "Push the tag".
 4. **When the release is published, upload the bundle by hand:** Play Console, the app, Testing, Internal testing,
    Create new release, `dist/android-X.Y.Z/play/seamless-phone_X.Y.Z_play.aab`. The console shows the upload certificate
    and the version code: compare both with what `android.sh` printed.
@@ -196,41 +242,54 @@ release always passes lint.
 
 ## One source, one APK
 
-The same commit gives the same APK, byte for byte, in any folder. Anyone can hold the published one to the source, with
-no key and no account. It takes git, go, the JDK and the SDK of `README.md`, and a network for the first run:
+**First, whether a download is the owner's.** A phone does not ask: it installs an APK whoever signed it, and only later
+updates are held to the first one's key. So hold the file to the owner's signature before you install it:
 
 ```bash
 git clone https://github.com/arctop/seamless && cd seamless && git checkout vX.Y.Z
-curl -LO https://github.com/arctop/seamless/releases/download/vX.Y.Z/seamless-phone_X.Y.Z_android.apk
+for file in seamless-phone_X.Y.Z_android.apk checksums.txt checksums.txt.sshsig; do
+  curl -LO https://github.com/arctop/seamless/releases/download/vX.Y.Z/$file
+done
+go run ./cmd/releasekit verify-owner -require -tag vX.Y.Z -checksums checksums.txt -sig checksums.txt.sshsig
+grep seamless-phone_X.Y.Z_android.apk checksums.txt | shasum -a 256 -c
+```
+
+The first of the two last commands says that the owner signed the list, the second that the list has this APK.
+
+**Then, whether it is the source's.** The same commit gives the same APK, byte for byte, in any folder. Anyone can hold
+the published one to the source, with no key and no account. It takes git, go, the JDK and the SDK of `README.md`, and a
+network for the first run:
+
+```bash
 scripts/release/android-compare.sh vX.Y.Z seamless-phone_X.Y.Z_android.apk
 ```
 
     seamless-phone_X.Y.Z_android.apk: v2 signature, v3 signature, padding
     .../free-unsigned.apk: unsigned
     equal but for the signing block (sha256 without it: ...)
+    this says nothing about who signed it: checksums.txt and the owner's signature over it do
 
 An APK's signature is a block of its own, between its last file and its directory. "Equal" means that without this block
 the two are the same bytes, and that the block holds signatures and nothing else. On any other difference the command
-names the files and fails. That the APK is the owner's is another question, answered by `checksums.txt` and the owner's
-signature on it:
-
-```bash
-curl -LO https://github.com/arctop/seamless/releases/download/vX.Y.Z/checksums.txt
-curl -LO https://github.com/arctop/seamless/releases/download/vX.Y.Z/checksums.txt.sshsig
-go run ./cmd/releasekit verify-owner -require -tag vX.Y.Z -checksums checksums.txt -sig checksums.txt.sshsig
-grep seamless-phone_X.Y.Z_android.apk checksums.txt | shasum -a 256 -c
-```
+names the files and fails, and so it does on a v3.1 signature, a second signer that only newer phones look at: this
+project writes none.
 
 What keeps it so:
 
 - `scripts/release/android-build.sh` builds what git has of the commit, in a new folder, with a bare environment and no
-  build cache. The release and the comparison both use it.
+  build cache. The release and the comparison both use it. Gradle still reads its home: a script there that every build
+  runs (`init.d`) is refused, and settings there (`gradle.properties`) are named, and refused for a release.
 - `app/build.gradle.kts` leaves out of the APK what a machine would add: the commit's hash as the plugin finds it, or
   not, in a `.git` folder (`vcsInfo`), the libraries' native code stripped only where an NDK is installed
   (`keepDebugSymbols`), and Google's encrypted list of libraries (`dependenciesInfo`).
 - `apksigner` keeps the alignment it is given (`--alignment-preserved`). Without that it packs the same files another
   way.
-- Every library and tool is one exact version with one sha256.
+- Every library and plugin is one exact version with one sha256 (`gradle/verification-metadata.xml`), looked at in each
+  build. Gradle is one exact version with one sha256 (`gradle/wrapper/gradle-wrapper.properties`), looked at when it is
+  fetched.
+- The JDK and Android's own tools are held to no checksum here. `android-build.sh` names the version of the platform and
+  the build tools, and takes the JDK that Android Studio brings; that they are Google's rests on Android Studio and its
+  SDK manager, which fetched them.
 
 Tried, on one Mac: another folder with a space in its name, another time zone, language and number of workers, a build
 over an earlier one, and JDK 27 instead of Android Studio's 25. Not tried: Linux or Windows, and a Mac with an NDK.
@@ -279,16 +338,24 @@ reads, and it shows one decision and has another signed. **The two worst things 
 1. **Approve an agent's access to a locked project**, while the screen shows something harmless.
 2. **Open a locked project for up to 3 hours** and copy out what the phone can read of it.
 
-The server's setting that keeps phones away from locked projects takes both away; it is off by default.
+The server's setting that keeps phones away from locked projects (`phones.keep_out_of_locked_projects`) takes both away;
+it is off by default. A third outlasts the phone: **approve the pairing of another computer or key device**, which then
+has access of its own. That setting does not stop it.
 
 What to do, in this order:
 
 1. **Revoke every phone, at the computer:** Revoke on the console's Devices page, or `seamlessd devices revoke <name>`
    on the server. It works from the phone's next request on. It ends the phone's session and its unlocks, and the access
    to locked projects that its key had approved. The keys of a revoked phone are worth nothing.
-2. **Read what was decided from it.** Each decision is in the event log with the phone's name (`access.phone_decision`,
-   `access.console_unlocked`). Two things are not undone by the revocation: what an agent has read, and a move of an
-   item to another project.
+2. **Undo what was decided from it.** The revocation undoes nothing else, so go through these by hand:
+   - **A computer or key device that the phone paired stays paired.** The console's Devices page lists every one. In the
+     event log, `access.device_paired` names the key that approved it (`credential`); the phone's own pairing names the
+     same key. Revoke each of those, and any you do not know.
+   - **Every other signed decision stands**: a cleared gate, an approved plan or batch of tasks, a released held write,
+     an applied proposal, an approved lock. Each is in the event log with the phone's name (`access.phone_decision`; an
+     unlock is `access.console_unlocked`). Take back what you did not decide.
+   - **What an agent or the phone has read is read**, and an item that was moved to another project stays there until
+     you move it back.
 3. **Stop the update.**
    - The upload right: in the Play Console, halt the release, take the user out, sign out every session, then upload a
      clean build with a higher version code. Phones take only a higher one.

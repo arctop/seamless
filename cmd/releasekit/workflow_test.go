@@ -53,6 +53,9 @@ func TestReleaseWorkflow_PublishesOnlyAfterTheOwnersSignature(t *testing.T) {
 			check = i
 			require.Contains(t, s.Run, `if [ "$CANONICAL" != true ]`, "a fork's release publishes as before")
 			require.Contains(t, s.Run, "checksums.txt.sshsig")
+			require.Regexp(t, `fetch-draft\.sh "\$tag" "\$RUNNER_TEMP/owner" "\$GITHUB_REPOSITORY"\n`, s.Run, "the whole draft, no asset named")
+			require.Regexp(t, `(?s)verify-owner -require.*releasekit check-assets .*-assets "\$RUNNER_TEMP/owner"`, s.Run,
+				"and every asset is held to the checksums.txt that was verified")
 		}
 		if strings.Contains(s.Run, "gh release edit") && strings.Contains(s.Run, "--draft=false") {
 			publish = i

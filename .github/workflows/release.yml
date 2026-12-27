@@ -220,7 +220,13 @@ jobs:
       # bootstrap, which this tag's file alone decides, loudly (see
       # scripts/release/README.md). -require refuses a tag with no
       # release_signers at either: on this repository every release is signed.
-      - name: Check the owner's signature
+      #
+      # The signature is over checksums.txt alone, and the goreleaser job looked
+      # at the draft's assets before it made that list. So the whole draft is
+      # fetched, and every asset, as the draft serves it now, is held to the
+      # list that was just verified (releasekit check-assets): each has its
+      # sha256, none is missing, and only the signatures themselves are unlisted.
+      - name: Check the owner's signature, and every asset against what it signs
         env:
           GH_TOKEN: ${{ github.token }}
           # The ref reaches the script through env:, never as an expression
@@ -238,9 +244,10 @@ jobs:
             echo "::notice::a fork's release is not held to the owner's signature; publishing"
             exit 0
           fi
-          scripts/release/fetch-draft.sh "$tag" "$RUNNER_TEMP/owner" "$GITHUB_REPOSITORY" checksums.txt checksums.txt.sshsig
+          scripts/release/fetch-draft.sh "$tag" "$RUNNER_TEMP/owner" "$GITHUB_REPOSITORY"
           go run ./cmd/releasekit verify-owner -require -tag "$tag" \
             -checksums "$RUNNER_TEMP/owner/checksums.txt" -sig "$RUNNER_TEMP/owner/checksums.txt.sshsig"
+          go run ./cmd/releasekit check-assets -checksums "$RUNNER_TEMP/owner/checksums.txt" -assets "$RUNNER_TEMP/owner"
 
       - name: Publish the draft
         env:
