@@ -73,7 +73,7 @@ android {
             isIncludeAndroidResources = true
             // The server's own files, where its tests write them (src/test/.../Vectors.kt): never a copy.
             all {
-                for (server in listOf("phonemsg/testdata/vectors", "ownerapi/golden")) {
+                for (server in listOf("phonemsg/testdata/vectors", "ownerapi/golden", "push/testdata")) {
                     it.inputs.dir(rootDir.resolve("../internal/$server").canonicalFile).withPropertyName(server)
                         .withPathSensitivity(PathSensitivity.RELATIVE)
                 }

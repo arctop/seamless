@@ -77,6 +77,8 @@ class GoldenTest {
             }
         }
 
+        override suspend fun delete(path: String): Reply = Reply(404, golden("problem-gone.json"))
+
         override fun lines(path: String): Flow<String> {
             asked += path
             return String(golden("stream.txt")).lines().asFlow()

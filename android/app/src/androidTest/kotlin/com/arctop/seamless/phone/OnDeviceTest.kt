@@ -14,6 +14,7 @@ import com.arctop.seamless.phone.link.Ended
 import com.arctop.seamless.phone.link.NoReply
 import com.arctop.seamless.phone.link.Signed
 import com.arctop.seamless.phone.link.Standing
+import com.arctop.seamless.phone.lock.ChoiceFile
 import com.arctop.seamless.phone.net.AndroidTrust
 import com.arctop.seamless.phone.net.CertificateRefused
 import com.arctop.seamless.phone.net.Connector
@@ -251,7 +252,9 @@ class OnDeviceTest {
         val reply = runBlocking { link.get("device") }
         assertEquals(200, reply.status)
         Rig.say("DEVICE ${String(reply.body).trim()}")
-        // One touch, one signature, by the approver key, over exactly these bytes.
+        // One touch, one signature, by the approver key, over exactly these bytes. The app lock would ask for a touch of
+        // its own as the app comes to the front: it is off for this pairing here.
+        ChoiceFile(context.noBackupFilesDir).write(paired.server.device)
         front()
         val message = "seamless phone test message".toByteArray()
         val signed = runBlocking { link.sign(message, "Approve", "A test message.") }

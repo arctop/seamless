@@ -1,7 +1,7 @@
 # The phone app
 
-An Android app for the owner of a Seamless server: what waits, decided from a phone with a fingerprint. This is its
-skeleton. It says that it is not paired, and it can do nothing else yet.
+An Android app for the owner of a Seamless server: what waits, decided from a phone with a fingerprint, and the work
+and the Diary to read. What it does for the owner is in `../docs-src/guides/your-phone.md`.
 
 | Folder | Holds |
 |---|---|
@@ -9,7 +9,9 @@ skeleton. It says that it is not paired, and it can do nothing else yet.
 | `app/` | The app: Compose, one activity. `play` is Google Play's build, `free` the APK beside the release |
 
 `core`'s contract is `../internal/phonemsg/testdata/vectors`, which the server's tests write. Read the README there
-first. The tests read those very files: this folder does not build without the repository around it.
+first. `app`'s tests also read the owner API's golden answers (`../internal/ownerapi/golden`) and the wakes the server's
+sender makes (`../internal/push/testdata/wakes.json`). All are the server's very files, never copies: this folder does not
+build without the repository around it.
 
 ## Build and test
 
@@ -25,7 +27,7 @@ The APKs are under `app/build/outputs/apk`. No emulator is needed: `app`'s tests
 Without a network, add `--offline`. Everything has to be in the Gradle home by then. Lint is a large library of its own,
 fetched the first time it runs.
 
-CI (`.github/workflows/android.yml`) runs the same on a change here or to the vectors, and on nothing else.
+CI (`.github/workflows/android.yml`) runs the same on a change here or to those files, and on nothing else.
 
 ## What a build refuses
 

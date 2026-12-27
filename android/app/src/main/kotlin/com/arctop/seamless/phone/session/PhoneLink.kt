@@ -290,6 +290,8 @@ class PhoneLink internal constructor(
 
     override suspend fun post(path: String, body: ByteArray): Reply = call("POST", path, body)
 
+    override suspend fun delete(path: String): Reply = call("DELETE", path, null)
+
     private suspend fun paired(): Pairing =
         gate.withLock { record.pairing?.takeUnless { it.waiting || unlooked() } } ?: throw NoReply(NoReply.Why.NotPaired)
 

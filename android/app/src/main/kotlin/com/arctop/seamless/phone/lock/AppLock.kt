@@ -19,6 +19,7 @@ import com.arctop.seamless.phone.link.Reply
 import com.arctop.seamless.phone.link.Signed
 import com.arctop.seamless.phone.link.Standing
 import com.arctop.seamless.phone.link.Upkeep
+import com.arctop.seamless.phone.wake.Wakes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -258,9 +259,17 @@ class AppLock internal constructor(
     // -----------------------------------------------------------------------------------------------------------------
     // What stands behind the lock.
 
-    /** The desk of the paired phone: everything it reads and signs goes through this lock, and is dropped by it. */
-    fun desk(approver: Approver, upkeep: Upkeep?): Desk =
-        Desk.paired(link, behind(approver), api = LinkApi(behind(link)), scope = scope, upkeep = upkeep).also { drop = it::dropAll }
+    /**
+     * The desk of the paired phone: everything it reads and signs goes through this lock, and is dropped by it. [seen]
+     * is told how far its list went just before that: what the owner had before them is no news to a later look.
+     */
+    fun desk(approver: Approver, upkeep: Upkeep?, seen: (String) -> Unit = { Wakes.here?.saw(it) }): Desk =
+        Desk.paired(link, behind(approver), api = LinkApi(behind(link)), scope = scope, upkeep = upkeep).also { desk ->
+            drop = {
+                desk.shelf.queue?.cursor?.let(seen)
+                desk.dropAll()
+            }
+        }
 
     /**
      * The approver key, while the app is open. Shut, it signs nothing and shows no prompt; a prompt that stands when
@@ -283,6 +292,8 @@ class AppLock internal constructor(
         override suspend fun get(path: String): Reply = answer { link.get(path) }
 
         override suspend fun post(path: String, body: ByteArray): Reply = answer { link.post(path, body) }
+
+        override suspend fun delete(path: String): Reply = answer { link.delete(path) }
 
         override fun lines(path: String): Flow<String> = flow {
             val here = entered()

@@ -221,6 +221,19 @@ class AppLockTest {
     // ---- what goes with it
 
     @Test
+    fun howFarTheListWentIsToldBeforeItIsDropped() = runBlocking {
+        val lock = lockOf(FakeServer()).opened()
+        val seen = mutableListOf<String>()
+        val desk = lock.desk(TestApprover(), null) { seen += it }
+        desk.shelf.refresh()
+        val cursor = checkNotNull(desk.shelf.queue).cursor
+        assertTrue(cursor.isNotEmpty())
+        lock.disappeared(turning = false)
+        assertNull(desk.shelf.queue)
+        assertEquals(listOf(cursor), seen)
+    }
+
+    @Test
     fun whatWasReadGoesWithTheLock() {
         val server = Vectors.server("gate")
         val lock = lockOf(server).opened()

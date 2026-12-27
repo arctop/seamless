@@ -9,6 +9,12 @@
          permission: nobody is asked. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
+    <!-- The one notification: something waits. Asked for when the owner turns notifications on, never before. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Android runs a job that waits for a network only for an app that may see whether there is one (wake/LookJob.kt).
+         A normal permission: nobody is asked. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
     <!-- The camera, to read the server's pairing code. Asked for when you choose to scan, never before; the line can
          always be typed instead. No phone needs a camera to install this app. -->
     <uses-permission android:name="android.permission.CAMERA" />
@@ -50,6 +56,12 @@
         <activity
             android:name=".pair.PairActivity"
             android:exported="false" />
+
+        <!-- The look every 15 minutes, for a phone that no push service wakes. Only Android's scheduler can start it. -->
+        <service
+            android:name=".wake.LookJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <!-- Two components the libraries bring and this app has no use for. The first starts code before the app
              does, among it a lookup of an emoji font at whatever font provider the phone has; the second is

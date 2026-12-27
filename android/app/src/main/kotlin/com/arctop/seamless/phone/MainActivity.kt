@@ -128,6 +128,7 @@ class MainActivity : ComponentActivity() {
         if (scene != null && scene.look) startDemo(scene)
         // Only the system sends this one, and the receiver is not exported: no other app can reach it.
         ContextCompat.registerReceiver(this, screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED)
+        if (scene == null && savedInstanceState == null) atTheList(intent)
         setContent {
             val standing by (link?.standing?.collectAsState() ?: mutableStateOf(Standing.NotPaired()))
             LaunchedEffect(standing) {
@@ -149,6 +150,21 @@ class MainActivity : ComponentActivity() {
             BehindLock(lock, standing) {
                 PhoneFrame(standing, desk, look, started, Halves.pair, ::openPage, onDemo = { startDemo(null) }, onLeave = { look = null }, upkeep = upkeep)
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        atTheList(intent)
+    }
+
+    /** A start from anywhere but the launcher (the notification's) opens at the list, never at a decision left open. */
+    private fun atTheList(intent: Intent) {
+        if (intent.action == Intent.ACTION_MAIN) return
+        desk?.run {
+            decider.reset()
+            places.clear()
+            tab = Tab.Home
         }
     }
 
