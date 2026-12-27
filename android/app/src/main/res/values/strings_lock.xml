@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The words of the app lock (step B4). None of them says anything of the owner's work. -->
+<resources>
+    <string name="lock_title">Locked</string>
+    <string name="lock_text">Open the app with the fingerprint or the face this phone knows. Opening it approves nothing.</string>
+    <string name="lock_open">Open</string>
+    <string name="lock_prompt_title">Open the app</string>
+    <string name="lock_prompt_text">This opens the app and approves nothing.</string>
+
+    <string name="lock_locked_out">Too many wrong touches. Android takes none for about 30 seconds. Then try again.</string>
+    <string name="lock_barred">Too many wrong touches. Android takes none until you turn the screen off and unlock the phone with its PIN, pattern or password.</string>
+    <string name="lock_none_enrolled">This phone has no fingerprint and no face that Android counts as strong, so the app stays locked. Add one in Android\'s settings. A new one ends this phone\'s pairing: pair it again afterwards.</string>
+    <string name="lock_no_reader">Android\'s reader gives no answer. Try again, or restart the phone. If it stays so, revoke this phone on the server\'s Devices page.</string>
+
+    <string name="lock_label">App lock</string>
+    <string name="lock_switch">Ask for a fingerprint or a face to open the app</string>
+    <string name="lock_meaning">Without it, whoever picks up this phone unlocked can read what waits on you; a decision takes a touch of its own either way.</string>
+    <string name="lock_off_title">Turn off the app lock</string>
+    <string name="lock_off_text">Whoever holds this phone unlocked can then open the app. This approves nothing.</string>
+    <string name="lock_not_kept">This phone could not store the choice. The next time the app starts, the lock may be as it was before.</string>
+</resources>

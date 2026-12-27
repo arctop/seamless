@@ -27,6 +27,9 @@ import com.arctop.seamless.phone.link.Approver
 import com.arctop.seamless.phone.link.Link
 import com.arctop.seamless.phone.link.Standing
 import com.arctop.seamless.phone.link.Upkeep
+import com.arctop.seamless.phone.lock.AppLock
+import com.arctop.seamless.phone.lock.BehindLock
+import com.arctop.seamless.phone.lock.Locks
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -78,6 +81,9 @@ class MainActivity : ComponentActivity() {
     internal var desk: Desk? = null
         private set
 
+    /** Before everything a paired phone shows. Null without a pairing half: then there is nothing to lock. */
+    private var lock: AppLock? = null
+
     /** The demo's desk, while the owner looks around on a phone that is not paired. It holds no link and no key. */
     internal var look: Desk? by mutableStateOf(null)
         private set
@@ -109,6 +115,7 @@ class MainActivity : ComponentActivity() {
         val link = paired ?: scene?.link
         val approver = Halves.approver ?: scene?.approver
         val upkeep = Halves.upkeep ?: scene?.upkeep
+        lock = paired?.let { Locks.of(application, it) }?.also { it.watch(this) }
         desk = when {
             link == null || approver == null -> null
             scene != null -> Desk.paired(link, approver, clock = scene.clock, upkeep = upkeep).also {
@@ -116,7 +123,7 @@ class MainActivity : ComponentActivity() {
                 it.tab = scene.tab
                 it.places += scene.open
             }
-            else -> Held.desk?.takeIf { it.link === link } ?: Desk.paired(link, approver, upkeep = upkeep).also { Held.desk = it }
+            else -> Held.desk?.takeIf { it.link === link } ?: lock?.desk(approver, upkeep)?.also { Held.desk = it }
         }
         if (scene != null && scene.look) startDemo(scene)
         // Only the system sends this one, and the receiver is not exported: no other app can reach it.
@@ -139,7 +146,9 @@ class MainActivity : ComponentActivity() {
                 // The demo is for a phone that is not paired. One that is, or waits to be, has none.
                 if (standing !is Standing.NotPaired) look = null
             }
-            PhoneFrame(standing, desk, look, started, Halves.pair, ::openPage, onDemo = { startDemo(null) }, onLeave = { look = null }, upkeep = upkeep)
+            BehindLock(lock, standing) {
+                PhoneFrame(standing, desk, look, started, Halves.pair, ::openPage, onDemo = { startDemo(null) }, onLeave = { look = null }, upkeep = upkeep)
+            }
         }
     }
 
@@ -188,6 +197,7 @@ class MainActivity : ComponentActivity() {
         if (!path.startsWith("/console")) return
         try {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(origin + path)).addCategory(Intent.CATEGORY_BROWSABLE))
+            lock?.page()
         } catch (_: ActivityNotFoundException) {
             // No browser on this phone: the page stays where it is, on the console.
         }
