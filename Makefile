@@ -216,7 +216,8 @@ help:
 	@echo "    restart            restart the installed service in place"
 	@echo "    status             print the installed service's state"
 	@echo "    logs               follow the service log ($(SVC_LOG))"
-	@echo "  install-git-hooks        enable .githooks/ (pre-commit runs check-fast; commit-msg refuses an"
+	@echo "  install-git-hooks        enable the main checkout's .githooks/ for every worktree of the"
+	@echo "                           clone (pre-commit runs check-fast; commit-msg refuses an"
 	@echo "                           AI tool's attribution line; reference-transaction"
 	@echo "                           and pre-push check the repo locks with seam lock check)"
 	@echo "  uninstall-git-hooks      disable .githooks/"
@@ -543,20 +544,32 @@ metrics:
 # Git hooks. Committed under .githooks/ because .git/hooks is neither committed
 # nor shared between worktrees. core.hooksPath is repo-local config, so enabling
 # them is a per-clone opt-in rather than something a checkout imposes on you.
-# The path stays relative: git resolves it against each worktree's top level, so
-# linked worktrees under .claude/worktrees/ run their own checkout's copy.
+# The path is the main checkout's .githooks, in full, whichever worktree runs the
+# target: the setting is shared by every worktree of the clone, so all of them
+# run the main checkout's scripts, and a branch in a linked worktree cannot
+# change the scripts its own commits run (what pre-commit and commit-msg call,
+# make and scripts/, is still the worktree's own). A changed hook takes effect
+# once the main checkout has it. Never the linked worktree's own path: git skips
+# a hooks folder that is not there without a word, so removing that worktree
+# would turn the hooks off everywhere. Moving the clone does too: run this again.
 # reference-transaction and pre-push run `seam lock check` (the repo locks:
 # docs-src/guides/coordinate-agents.md); they only ever refuse on its exit 77,
 # so a seam without `lock check`, or none on PATH, warns and lets git through.
 # (Distinct from `install-hooks`, which installs agent-client hooks.)
 install-git-hooks:
-	@git config core.hooksPath .githooks
-	@echo "git hooks enabled: pre-commit runs 'make check-fast', commit-msg refuses an AI tool's attribution line"
+	@main=$$(git worktree list --porcelain | sed -n '1s/^worktree //p'); \
+	if [ ! -x "$$main/.githooks/pre-commit" ]; then \
+		echo "install-git-hooks: the main checkout ($$main) has no .githooks/pre-commit to run; nothing was changed" >&2; \
+		exit 1; \
+	fi; \
+	git config --local --replace-all core.hooksPath "$$main/.githooks" || exit 1; \
+	echo "git hooks enabled for every worktree of this clone, from $$main/.githooks"
+	@echo "  pre-commit runs 'make check-fast', commit-msg refuses an AI tool's attribution line"
 	@echo "  (bypass either: git commit --no-verify);"
 	@echo "  reference-transaction and pre-push check the repo locks (seam lock check; the owner's override: seam lock release --force)"
 
 uninstall-git-hooks:
-	@git config --unset core.hooksPath 2>/dev/null || true
+	@git config --local --unset-all core.hooksPath 2>/dev/null || true
 	@echo "git hooks disabled"
 
 # Local dry-run of the release pipeline (.goreleaser.yaml): validates the

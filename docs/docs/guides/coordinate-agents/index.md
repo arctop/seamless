@@ -373,14 +373,19 @@ state) and without the `hooks.followUpstream` loop (a push moves no branch of
 the checkout), with `--hook pre-push` and its own name in the messages. Make both
 executable, then either:
 
-- commit them under `.githooks/` and run `git config core.hooksPath .githooks`
-  once per clone. git reads a relative path against each worktree's root, so
-  every worktree runs its own checkout's copy; or
+- commit them under `.githooks/` and point `core.hooksPath` at that folder once
+  per clone. With its full path, every worktree runs that one checkout's copy,
+  so a branch cannot change the hook scripts its own commits run. With the relative
+  path `.githooks`, git reads it against each worktree's root and every worktree
+  runs its own branch's copy. Either way git runs nothing, and says nothing,
+  when the folder is not there, so give the full path of the main checkout and
+  not of a worktree you will remove; or
 - copy them into `.git/hooks/`, which every worktree of the repository shares
   and which is never committed.
 
-In the Seamless repository, `make install-git-hooks` sets `core.hooksPath` to
-`.githooks`, which also runs the pre-commit check.
+In the Seamless repository, `make install-git-hooks` sets `core.hooksPath` to the
+full path of the main checkout's `.githooks`, which also runs the pre-commit
+check.
 
 The script refuses only when `seam lock check` exits 77. Every other outcome
 lets the update through, so a broken check never wedges git:
