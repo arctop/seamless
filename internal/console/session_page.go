@@ -66,7 +66,7 @@ type sessionAnswers struct {
 	// part of it that was background commands alone; "" for none recorded.
 	Worked     string `json:"worked,omitempty"`
 	Background string `json:"background,omitempty"`
-	// Failed counts the calls that failed, of the events the page read.
+	// Failed counts the calls that failed, over every event of the session.
 	Failed int `json:"failedCalls"`
 	// Lapsed are the claims it left behind: tasks still in its name whose
 	// lease ran out.
@@ -231,11 +231,6 @@ func (s *Service) answers(ctx context.Context, d *sessionDetail, sess core.Sessi
 	d.Row = rows[0]
 	d.Title, d.From, d.State = d.Row.Title, d.Row.From, d.Row.State
 	d.Mishaps = s.sessionMishaps(ctx, sess.ID)
-	for _, in := range d.Interactions {
-		if in.IsError {
-			d.Failed++
-		}
-	}
 	if full {
 		d.Asked, d.AskedCut = s.sessionAsked(ctx, sess.ID)
 		d.Prompt = diary.FirstLine(d.Asked)

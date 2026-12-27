@@ -105,7 +105,7 @@
     {{end}}
   </details>
   {{else if eq .Lens "shipped"}}
-  <div class="empty" data-no-shipped>No plan{{if $v.Query.Project}} in {{$v.ProjectLabel}}{{end}} has shipped yet.</div>
+  <div class="empty" data-no-shipped>{{with $v.Query.Q}}No plan matching &ldquo;{{.}}&rdquo;{{else}}No plan{{end}}{{if $v.Query.Project}} in {{$v.ProjectLabel}}{{end}} has shipped{{if not $v.Query.Q}} yet{{end}}.</div>
   {{end}}
 {{end}}
 </div>

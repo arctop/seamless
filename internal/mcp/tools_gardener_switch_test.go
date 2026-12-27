@@ -35,7 +35,7 @@ func aaRequireRefused(t *testing.T, ctx context.Context, cli interface {
 		isErr, text := callErr(t, ctx, cli, "gardener_apply", map[string]any{"id": id, "action": action})
 		require.True(t, isErr, action)
 		require.Contains(t, text, "not open to agents: the owner has switched agents' applying off (gardener.agents_may_apply)", action)
-		require.Contains(t, text, "the owner decides them on the console's Gardener screen", action)
+		require.Contains(t, text, "the owner decides them on the console's Review screen", action)
 	}
 	// An id that names nothing is refused the same way: the answer says
 	// nothing about the id.

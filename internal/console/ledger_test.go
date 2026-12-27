@@ -159,7 +159,7 @@ func TestLedger_PassedOverLeadsWithWhatBriefingsPromise(t *testing.T) {
 	require.NotContains(t, rows, idle.ID)
 	require.Less(t, strings.Index(rows, rule.ID), strings.Index(rows, tip.ID), "the constraint leads")
 	require.Equal(t, 2, strings.Count(rows, "<li "), "as many rows as the count")
-	require.Contains(t, rows, "1 session started in its project")
+	require.Contains(t, rows, "1 session could have had it")
 
 	// Once it reaches an agent it is no longer passed over.
 	_, err := f.db.Exec(`INSERT INTO retrieval_stats (item_id, inject_count) VALUES (?, 1)`, rule.ID)
@@ -169,8 +169,101 @@ func TestLedger_PassedOverLeadsWithWhatBriefingsPromise(t *testing.T) {
 	require.Contains(t, row, `>1</a>`)
 	require.NotContains(t, row, "is-promised")
 	require.Contains(t, lg, "1 has reached an agent")
-	require.Contains(t, lg, `Reach: 1 of the 3 memories in projects with a session in the last 90 days have reached an agent (33%).`,
+	require.Contains(t, lg, `Reach: 1 of the 3 memories a session in the last 90 days could have received have reached an agent (33%).`,
 		"reach is over the memories that could have reached one: example-idle's is not among them")
+}
+
+// What the gardener's passes compute is said as what it is: a suggestion. A
+// quiet memory with no proposal waiting is no "zero" on the ledger while Home
+// counts it as going stale.
+func TestLedger_SaysWhatTheGardenerSuggests(t *testing.T) {
+	f := gtConsole(t)
+	// The same data, with the gardener's suggestions on.
+	rec := events.NewRecorder(f.db)
+	svc, err := New(Config{DB: f.db, Files: f.mgr, Events: rec, DataDir: t.TempDir(), APIKey: testKey, Level: "advanced",
+		Gardener: gardener.New(f.db, f.mgr, nil, rec, gardener.FromConfig(config.Defaults().Gardener), slog.Default())})
+	require.NoError(t, err)
+	f.mux = http.NewServeMux()
+	svc.Register(f.mux)
+	old := time.Now().UTC().AddDate(0, 0, -300)
+	m := gtMemory(t, f, "example-ops", "gone-quiet", "body", "", old)
+	lg := ledgerSection(t, getPeek(t, f.mux, "/console/gardener").Body.String())
+	require.Empty(t, ledgerRow(lg, causeQuiet))
+	require.NotRegexp(t, `At zero:[^.]*quiet`, lg)
+	require.Contains(t, lg, "Nothing suggested: finished and quiet.", "duplicates are not checked here, which is neither")
+	require.Equal(t, "1 memory going stale", ndLine(t, ndRead(t, f.mux), needStale).Title)
+
+	_, err = store.CreateProposal(f.ctx, f.db, store.ProposalArchive, map[string]any{
+		"key": "archive:" + m.ID, "id": m.ID, "name": m.Name, "project": m.Project, "kind": string(m.Kind), "reason": "no activity in 30d"})
+	require.NoError(t, err)
+	lg = ledgerSection(t, getPeek(t, f.mux, "/console/gardener").Body.String())
+	require.Contains(t, ledgerRow(lg, causeQuiet), "memory the Gardener suggests archiving: not updated, not read, and it reached no agent.")
+	require.NotContains(t, ledgerRow(lg, causeQuiet), "days", "each proposal has the horizon it was raised at")
+}
+
+// A parent's memories reach its children's sessions, so a parent nobody opens
+// is passed over and reached by them, as the briefing gives them; with the
+// inheritance switched off they wait again.
+func TestLedger_AParentsMemoriesReachItsChildren(t *testing.T) {
+	f := gtConsole(t)
+	now := time.Now().UTC()
+	for _, slug := range []string{"example-suite", "example-web"} {
+		_, err := store.EnsureProject(f.ctx, f.db, slug, slug)
+		require.NoError(t, err)
+	}
+	require.NoError(t, store.SetProjectParent(f.ctx, f.db, "example-web", "example-suite", now))
+	rule := ledgerKindMemory(t, f, core.KindConstraint, "example-suite", "shared-rule", now.Add(-48*time.Hour))
+	ledgerSessionAt(t, f.db, "S1", "example-web", now.Add(-time.Hour))
+	const idleBand = "nothing could have reached an agent"
+
+	b := config.Defaults().Briefing
+	require.NoError(t, store.SetBriefingConfig(f.ctx, f.db, b))
+	lg := ledgerSection(t, getPeek(t, f.mux, "/console/gardener?cause=passed-over").Body.String())
+	require.Contains(t, ledgerRow(lg, causePassed), ">1</a>")
+	require.Empty(t, ledgerRow(lg, causeWaiting))
+	require.Contains(t, lg[strings.Index(lg, `id="lg-rows"`):], rule.ID, "the rows are the ones counted")
+	require.Contains(t, lg, "Reach: 0 of the 1 memories")
+	overview := getPage(t, f.mux, "/console/projects/example-suite?tab=overview")
+	require.NotContains(t, overview, idleBand)
+	require.Contains(t, overview, `<a href="/console/gardener#ledger">what was passed over</a>`,
+		"the ledger itself: a cause at zero has no row to land on")
+	var data projectsData
+	getJSON(t, f.mux, "/console/projects?format=json", &data)
+	require.Equal(t, 1, data.Reachable)
+
+	b.IncludeParentMemories = false
+	require.NoError(t, store.SetBriefingConfig(f.ctx, f.db, b))
+	lg = ledgerSection(t, getPeek(t, f.mux, "/console/gardener").Body.String())
+	require.Empty(t, ledgerRow(lg, causePassed))
+	require.Contains(t, ledgerRow(lg, causeWaiting), ">1<")
+	require.Contains(t, getPage(t, f.mux, "/console/projects/example-suite?tab=overview"), idleBand)
+	getJSON(t, f.mux, "/console/projects?format=json", &data)
+	require.Zero(t, data.Reachable)
+}
+
+// The board's JSON keeps what its reach fields meant, over every active
+// memory shown; the reach the page draws, over the memories a session could
+// have received, has names of its own.
+func TestProjects_JSONKeepsTheOldReachBesideTheNew(t *testing.T) {
+	f := gtConsole(t)
+	now := time.Now().UTC()
+	seen := gtMemory(t, f, "example-ops", "seen", "body", "", now.Add(-time.Hour))
+	gtMemory(t, f, "example-ops", "unseen", "body", "", now.Add(-time.Hour))
+	gtMemory(t, f, "example-idle", "nobody-came", "body", "", now.Add(-time.Hour))
+	gtMemory(t, f, "example-idle", "nobody-either", "body", "", now.Add(-time.Hour))
+	ledgerSessionAt(t, f.db, "S1", "example-ops", now.Add(-time.Minute))
+	_, err := events.NewRecorder(f.db).Record(f.ctx, core.Event{Kind: core.EventInjected, SessionID: "S1", Payload: map[string]any{"item_ids": []any{seen.ID}}})
+	require.NoError(t, err)
+
+	var data projectsData
+	getJSON(t, f.mux, "/console/projects?format=json&group=family", &data)
+	require.Equal(t, []int{1, 4, 25}, []int{data.Surfaced, data.Active, data.ReachRate})
+	require.True(t, data.HasReach)
+	require.Equal(t, []int{1, 2, 50}, []int{data.ReachableSurfaced, data.Reachable, data.ReachOfReachable})
+	require.NotEmpty(t, data.Groups)
+	page := getPage(t, f.mux, "/console/projects")
+	require.Contains(t, page, "1 of 2 reached an agent")
+	require.Contains(t, page, "of the memories a session in 24h could have received")
 }
 
 // Asked for and missing is a list the owner can act on. The words of a search
@@ -188,14 +281,15 @@ func TestLedger_AskedForAndMissingIsAListWithAPrompt(t *testing.T) {
 		}
 	}
 
-	// A prompt that matched nothing is a number: its words are not kept.
+	// A prompt that matched nothing is a number: it is no search, and
+	// Interactions shows it with its words.
 	lone := ledgerRow(ledgerSection(t, getPeek(t, f.mux, "/console/gardener").Body.String()), causeAsked)
 	require.Empty(t, lone, "nothing asked yet")
 	_, err := rec.Record(f.ctx, core.Event{Kind: core.EventHookPrompt, SessionID: "S1", ProjectSlug: "example-ops"})
 	require.NoError(t, err)
 	lone = ledgerRow(ledgerSection(t, getPeek(t, f.mux, "/console/gardener").Body.String()), causeAsked)
 	require.Contains(t, lone, `<td class="lg-n">1</td>`)
-	require.Contains(t, lone, "prompt matched no memory in the last 14 days. A prompt&#39;s words are not kept")
+	require.Contains(t, lone, "prompt matched no memory in the last 14 days. They are not listed here: Interactions shows each one.")
 	require.NotContains(t, lone, "<a ", "nothing to open and nothing to decide")
 
 	record()
@@ -284,7 +378,17 @@ func TestRetrievalAddress_OpensTheFoldAndKeepsItsJSON(t *testing.T) {
 	rowsOpen := getPeek(t, f.mux, "/console/gardener?cause=asked&group=cleanup").Body.String()
 	require.Contains(t, rowsOpen, `data-auto-url="/console/gardener/`+p.ID+`?cause=asked&amp;group=cleanup"`)
 	require.Contains(t, getPeek(t, f.mux, "/console/gardener/"+p.ID+"?cause=asked").Body.String(), `id="lg-rows"`)
-	require.NotContains(t, getPeek(t, f.mux, "/console/gardener?cause=nonsense").Body.String(), "nonsense")
+	// A value it does not know is refused with the ones it does, as the
+	// queue's filters are.
+	for path, want := range map[string]string{
+		"/console/gardener?cause=nonsense":           `invalid cause &#34;nonsense&#34;: valid values are passed-over, asked, mishaps (or omit)`,
+		"/console/gardener?charts=2":                 `invalid charts &#34;2&#34;: valid values are 1 (or omit)`,
+		"/console/gardener/" + p.ID + "?cause=quiet": `invalid cause &#34;quiet&#34;`,
+	} {
+		res := getPeek(t, f.mux, path)
+		require.Equal(t, http.StatusBadRequest, res.Code, path)
+		require.Contains(t, res.Body.String(), want, path)
+	}
 
 	// Below Advanced the fold is not offered; the address still answers.
 	setLevel(t, f.db, "standard")
@@ -326,9 +430,9 @@ func TestReach_NoFixedTargetAndADenominatorThatMoves(t *testing.T) {
 	require.Equal(t, "25%", some.Value)
 	require.Equal(t, "3 of 12 memories that could have reached an agent did", some.Sub)
 	require.Empty(t, some.Band.Tone, "no verdict: there is no target to be under")
-	require.Equal(t, "of memories in projects with a session in 7d", some.Band.Text)
+	require.Equal(t, "of the memories a session in 7d could have received", some.Band.Text)
 	require.False(t, some.Delta.Show, "the prior window was over other projects")
-	require.Equal(t, ledgerPassedHref, some.Href, "its next step is the cause that can be decided")
+	require.Equal(t, ledgerHref, some.Href, "its next step is the cause that can be decided")
 
 	f := gtConsole(t)
 	gtMemory(t, f, "example-ops", "a-memory", "body", "", time.Now().UTC().Add(-time.Hour))

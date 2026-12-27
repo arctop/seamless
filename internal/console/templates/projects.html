@@ -71,7 +71,7 @@
   </article>
   {{if $reach}}<article class="project-summary-card">
     <span class="project-summary-icon">{{icon "gauge"}}</span>
-    <div class="project-summary-copy"><span>Memory reach</span><strong>{{if .HasReach}}{{.ReachRate}}%{{else}}n/a{{end}}</strong><small>{{if .HasReach}}{{.Surfaced}} of {{.Active}} reached an agent{{if .LockedMemories}} outside locked projects{{end}} &middot; {{.WindowLabel}}{{else if .Memories}}no project had a session in {{.WindowLabel}}{{else}}no active memories yet{{end}}</small>{{with bandLine .ReachBand}}<div class="project-summary-band">{{.}}</div>{{end}}</div>
+    <div class="project-summary-copy"><span>Memory reach</span><strong>{{if .Reachable}}{{.ReachOfReachable}}%{{else}}n/a{{end}}</strong><small>{{if .Reachable}}{{.ReachableSurfaced}} of {{.Reachable}} reached an agent{{if .LockedMemories}} outside locked projects{{end}} &middot; {{.WindowLabel}}{{else if .Memories}}no project had a session in {{.WindowLabel}}{{else}}no active memories yet{{end}}</small>{{with bandLine .ReachBand}}<div class="project-summary-band">{{.}}</div>{{end}}</div>
   </article>{{end}}
 </section>
 {{with .Global}}{{if $context}}<a class="project-global-line" href="/console/settings?s=privacy#pv-crossings" title="The global scope: knowledge every project&rsquo;s briefing draws on">{{icon "database"}}<span><strong>Global scope:</strong> {{.Line}}</span></a>{{else}}<div class="project-global-line" title="The global scope: knowledge every project&rsquo;s briefing draws on">{{icon "database"}}<span><strong>Global scope:</strong> {{if $reach}}{{.Line}}{{else}}{{plural .Memories "memory" "memories"}}, {{plural .Notes "note" "notes"}}{{end}}</span></div>{{end}}{{end}}
@@ -118,7 +118,7 @@
             {{if .OpenTasks}}<span>{{.OpenTasks}} open</span>{{end}}
             {{if .Attention}}<span class="warn">{{.Attention}} need{{if eq .Attention 1}}s{{end}} attention</span>{{end}}
             {{if .Unregistered}}<span class="warn">{{.Unregistered}} unregistered</span>{{end}}
-            {{if and .ShowReach .HasReach}}<span class="brand">{{.ReachRate}}% reach</span>{{end}}
+            {{if and .ShowReach .Reachable}}<span class="brand">{{.ReachOfReachable}}% reach</span>{{end}}
             <span>{{.Memories}} mem &middot; {{.Notes}} notes</span>
             {{if .TokensTotal}}<span>{{compactNum .TokensTotal}} tokens</span>{{end}}
           </div>

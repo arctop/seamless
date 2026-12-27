@@ -87,6 +87,12 @@ func SiblingProjects(ctx context.Context, db *sql.DB, project string) ([]string,
 	if err != nil {
 		return nil, err
 	}
+	return openSiblings(families, project), nil
+}
+
+// openSiblings is the other members of the open families project is in,
+// deduped.
+func openSiblings(families map[string][]string, project string) []string {
 	seen := map[string]bool{project: true}
 	var out []string
 	for _, members := range families {
@@ -101,7 +107,7 @@ func SiblingProjects(ctx context.Context, db *sql.DB, project string) ([]string,
 			out = append(out, slug)
 		}
 	}
-	return out, nil
+	return out
 }
 
 // fencedSiblings returns the plain members of f's fenced family other than f's

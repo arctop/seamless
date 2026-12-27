@@ -56,7 +56,7 @@ const gardenerProposeDesc = "File a reorganization of memory as exact operations
 	"project split. Read the memories first (recall, memory_read), decide the operations, and this tool checks them " +
 	"and files each as a pending gardener proposal, like the ones the gardener's own passes raise. It NEVER changes a " +
 	"memory or creates a project, and it calls no model: review what it filed with gardener_proposals and resolve each " +
-	"with gardener_apply, or leave the decision to the owner on the console's Gardener screen. If the intended change " +
+	"with gardener_apply, or leave the decision to the owner on the console's Review screen. If the intended change " +
 	"is ambiguous, ask the user first. " +
 	"Operations: " +
 	"merge {keep, drop} -- drop is superseded by keep, which stays as it is; " +

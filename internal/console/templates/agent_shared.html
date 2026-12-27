@@ -23,7 +23,7 @@
 {{if .Project}}<a class="kit-tag is-plain" href="{{.ProjectHref}}" data-peek>{{.Project}}</a>{{else}}<span class="kit-tag is-plain">global</span>{{end}}
 {{template "agent-name" .}}
 {{agentPill .Harness .Model}}
-<span class="kit-when">{{with .Ran}}{{if $.Open}}running{{else}}ran{{end}} {{.}} &middot; {{end}}{{with .Tokens}}{{compactNum .}} tokens &middot; {{end}}{{if .Open}}{{timeAs .Seen (printf "seen %s" (agoPhrase .Seen))}}{{else}}{{timeAs .Seen (agoPhrase .Seen)}}{{end}}</span>
+<span class="kit-when">{{with .Ran}}{{if $.Live}}running{{else if $.Open}}open{{else}}ran{{end}} {{.}} &middot; {{end}}{{with .Tokens}}{{compactNum .}} tokens &middot; {{end}}{{if .Open}}{{timeAs .Seen (printf "seen %s" (agoPhrase .Seen))}}{{else}}{{timeAs .Seen (agoPhrase .Seen)}}{{end}}</span>
 {{- if and .Live .Back}}{{template "agent-star" .}}{{end}}
 {{- with .Says}}{{template "agent-said" .}}{{end}}
 {{- if or .Claims .Lapsed}}<div class="agent-claims">{{range .Claims}}<div class="agent-claim" data-row tabindex="-1" id="cl-{{.ID}}" data-href="/console/tasks/{{.ID}}" data-work-row>{{icon "list-checks"}}<a class="t" href="/console/tasks/{{.ID}}" title="{{shownTitle .Title}}" data-peek>{{if $.Doing}}Its task{{else}}{{shownTitle .Title}}{{end}}</a>{{if .LeaseExp}}<span class="lease" data-lease-exp="{{.LeaseExp}}">{{icon "timer"}}<span class="v">{{.LeaseLeft}}</span></span>{{end}}{{if .PlanSlug}}<a class="kit-tag" href="{{planHref .Project .PlanSlug}}" title="plan:{{.PlanSlug}}">plan:{{.PlanSlug}}</a>{{end}}{{template "work-id" .Work}}{{if $.Back}}{{template "work-gate" .Work.At $.Back}}{{end}}</div>{{end}}
@@ -49,6 +49,10 @@
      Information in place, never a call for attention: the gate itself is on
      Home. */}}
 {{define "agent-ask"}}<span class="agent-ask is-{{.State}}{{if and (eq .State "open") .ForYou}} is-yours{{end}}">{{if eq .State "open"}}<strong>Needs {{if .ForYou}}you{{else}}{{.Who}}{{end}}</strong>{{with .What}}: {{.}}{{end}}{{else if eq .State "answered"}}Needed you &middot; answered {{agoTime .At}}{{with .Note}}: &ldquo;{{.}}&rdquo;{{end}}{{else if eq .State "settled"}}Needed you &middot; its task is {{.What}} since{{else if eq .State "moved"}}Needed you &middot; it has posted a newer status since{{else}}Needed you &middot; no gate on a task holds it{{end}}{{with .Href}} <a href="{{.}}" data-peek>{{$.Link}}</a>{{end}}</span>{{end}}
+
+{{/* timeline-part is which of a long session's events its timeline holds. Called
+     with a sessionDetail that is TimelineCapped. */}}
+{{define "timeline-part"}}{{if .TimelineLatest}}latest{{else}}first{{end}} {{len .Timeline}} of {{.Events}} events{{end}}
 
 {{/* feed-times is how many times a feed said the row's sentence, from the
      same source, when it folded them into one (collapseRepeats). */}}

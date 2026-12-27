@@ -2348,8 +2348,9 @@ names the latest report's type, age and project, and leads there.
 <strong>Mark reviewed</strong> clears it until a new report arrives.</li>
 <li><strong>The stale line</strong> counts the active memories with no update, injection, or
 read in <code>gardener.staleness_days</code> (90 days by default, the gardener's own
-staleness horizon), exactly the rows the quiet-knowledge list of
-<a href="#retrieval">Retrieval's charts</a> shows, and states the horizon. When a gardener proposal already waits
+staleness horizon), states the horizon, and opens exactly those memories:
+the going-stale list in <a href="#memories">Memories</a> (<code>?stale=1</code>), whether or not a
+proposal waits for any of them. When a gardener proposal already waits
 for some of those memories, the line says how many. Changing the setting
 moves the line, the list and their labels together. The line reads the reach
 numbers as they stand: the daemon's upkeep brings them up to date, and so does
@@ -3374,13 +3375,19 @@ and those in locked projects, so the parts add up to the total), the plans
 moving (a plan with a step still open that moved in the last 7 days, out of
 every plan with a step open, the rest stalled), then the knowledge base and
 its reach over the <strong>Reach window</strong> the header picks (<code>?w=</code>): of the memories
-in projects with a session in the window, how many reached an agent. It has no
+a session in the window could have received, how many reached an agent. A
+session could have received its project's memories, the global ones, and those
+its briefing inherits: its parent's, and its siblings' where sibling memories
+are on. It has no
 target; what can be decided about it is on <a href="#gardener">Review</a>'s ledger. A locked project's memories count in the knowledge base, which
 says how many, but not in the reach, which reads only what is outside locked
 projects. Reach is drawn from the Standard level up: at Basic the board has no
 reach tile, no Reach sort or window, and no reach figure on a band or a row,
 whose last figure is then its memory count. The sort and the window still
-answer by URL, and the JSON is the same at every level.</p>
+answer by URL, and the JSON is the same at every level. In the JSON the reach
+the board draws is <code>Reachable</code>, <code>ReachableSurfaced</code> and <code>ReachOfReachable</code>;
+<code>Active</code>, <code>Surfaced</code>, <code>HasReach</code> and <code>ReachRate</code> are over every active memory
+shown, as before.</p>
 <p>Each project is one compact row: its name, with its star and badges
 (isolation, a lock, live agents, and what needs attention), a work line in the
 <a href="#tasks">task words</a> - &quot;2 plans moving · 1 plan stalled · 1 in progress · 3
@@ -3603,7 +3610,8 @@ when it is longer), as text, with secrets redacted and hidden characters
 spelled out.</li>
 <li><strong>What it was given</strong>: the memories and notes that reached it, the ones it
 opened first, with how many of them it opened and a link to the first
-event that carried them, its briefing as a rule.</li>
+event that carried them, its briefing as a rule. On a session longer than
+its timeline it reads the events the timeline holds, and says so.</li>
 <li><strong>What it did</strong>: its findings (rendered), the tasks it holds with their
 leases, <strong>Tasks moved</strong> (each task it created, claimed, released, closed or
 reopened, with those moves in order), the notes and memories it wrote, and
@@ -3613,7 +3621,9 @@ at work has nothing durable yet, a finished one moved no task and wrote
 nothing.</li>
 <li><strong>What it cost</strong>: its model tokens and their four parts, its
 <a href="#diary-run-time">time at work</a> and how much of that was background
-commands alone, its first to last sign, and its tool calls.</li>
+commands alone, its first to last sign, and its tool calls. The counts here
+and in the next answer are over every event of the session, also when the
+timeline holds a part of them.</li>
 <li><strong>Whether it went wrong</strong>: the mishaps it reported when it ended (each with
 its type and its text as <a href="#mishaps">Mishaps</a> reads a report, opening its
 event), the calls that failed, and the claims it left behind. When nothing
@@ -4600,7 +4610,7 @@ level.</p>
 <li><strong>The vitals</strong> (Standard and up) - memory reach, knowledge kept, times
 reached, sessions reached, over a window you choose (<code>?w=24h</code>, <code>7d</code>, <code>30d</code>
 or <code>all</code>). Memory reach is counted over the memories that could have reached
-an agent, those of projects with a session in the window, and is judged
+an agent, those a session in the window could have received, and is judged
 against no target; the others are judged against a target or the window
 before.</li>
 <li><strong>Every memory</strong> - the sky itself, below.</li>
@@ -4609,8 +4619,8 @@ before.</li>
 <p>At Basic one plain line stands where the vitals would, for the last 24 hours:
 &quot;45 of 147 memories reached an agent in the last 24 hours. 51 of 58 sessions got
 at least one.&quot; They are the numbers of Memory reach and Sessions reached.</p>
-<p>Each vital is a link. Memory reach lands on <a href="#gardener">Review</a>'s ledger, at
-the memories that were passed over: the part of reach you can decide. Times
+<p>Each vital is a link. Memory reach lands on <a href="#gardener">Review</a>'s ledger, where
+the memories that were passed over are the part of reach you can decide. Times
 reached and sessions reached carry the window into
 <a href="#retrieval">Retrieval's charts</a>, whose delivery funnel is the same numbers
 over the same report, and knowledge kept lands on the Sessions list filtered
@@ -4677,8 +4687,9 @@ and a decision. Its charts are a fold under the ledger, offered at Advanced
 open on the same window (<code>?w=</code>).</p>
 <p>The fold's hero pairs the <strong>reach ring</strong> with what the window cost,
 <strong>estimated tokens that reached agents</strong>. Reach is the distinct memories that
-reached an agent over the memories that could have: those of projects with a
-session in the window, and the global ones when any project had one. A window
+reached an agent over the memories that could have: those a session in the
+window could have received, which are its own project's, the global ones (a
+sealed project's sessions get none) and the ones its briefing inherits. A window
 nobody worked in has no reach, so each window, and &quot;All time&quot;, differ for a
 reason. Reach is judged against no target: what you can do about a low one is
 the ledger's <strong>passed over</strong> row. Everything follows the selectable
@@ -4728,9 +4739,8 @@ more release: every field keeps its name and its meaning (<code>reachRate</code>
 <code>reachable</code>, <code>reachableSurfaced</code> and <code>reachOfReachable</code>, the reach the fold
 shows. A script that reads this address should move to them; the address goes
 in the release after next.</p>
-<p>Reachable from Review's ledger, from the <a href="#knowledge-sky">Knowledge sky</a>'s
-times-reached and sessions-reached vitals and from <a href="#home">Home</a>'s stale line,
-at Advanced.</p>
+<p>Reachable from Review's ledger and from the <a href="#knowledge-sky">Knowledge sky</a>'s
+times-reached and sessions-reached vitals, at Advanced.</p>
 <h2 id="gardener">Review</h2>
 <p><code>/console/gardener</code></p>
 <p>The gardener's queue, in the Library: every proposal that waits for a decision,
@@ -4761,27 +4771,27 @@ is a row with a count and one decision, and the count opens the rows it counts:<
 <tbody>
 <tr>
 <td><strong>Finished</strong></td>
-<td>stages that are done or have no status: the gardener's proposals</td>
+<td>stages the gardener suggests archiving: done, or with no status</td>
 <td><strong>Archive all N</strong>, the group's own decision</td>
 </tr>
 <tr>
 <td><strong>Quiet</strong></td>
-<td>memories not updated, not read and not reached in <code>gardener.staleness_days</code>: the gardener's proposals</td>
+<td>memories the gardener suggests archiving: not updated, not read, and they reached no agent. Every one going stale, suggested or not, is <a href="#home">Home</a>'s stale line</td>
 <td><strong>Archive all N</strong></td>
 </tr>
 <tr>
 <td><strong>Passed over</strong></td>
-<td>memories that never reached an agent, though a session started in their project (any project, for a global memory) since they were written, within the same horizon</td>
+<td>memories that never reached an agent, though a session that could have received them started since they were written, within <code>gardener.staleness_days</code>: one in their project, in one that inherits its memories, or in any but a sealed project for a global memory</td>
 <td><strong>See why</strong> lists them</td>
 </tr>
 <tr>
 <td><strong>Duplicates</strong></td>
-<td>pairs the gardener would merge; <strong>not checked</strong> without embeddings, which is not zero</td>
+<td>pairs the gardener suggests merging; <strong>not checked</strong> without embeddings, which is not zero</td>
 <td><strong>Merge</strong>, or <strong>Compare</strong></td>
 </tr>
 <tr>
 <td><strong>Asked for and missing</strong></td>
-<td>what agents searched for and did not find in the last 14 days, by project, with how often; and how many prompts matched no memory</td>
+<td>what agents searched for and did not find in the last 14 days, by project, with how often; and how many prompts matched no memory, a number alone: <a href="#interactions">Interactions</a> shows each one</td>
 <td><strong>List them</strong></td>
 </tr>
 <tr>
@@ -4791,7 +4801,7 @@ is a row with a count and one decision, and the count opens the rows it counts:<
 </tr>
 <tr>
 <td><strong>Waiting</strong></td>
-<td>the rest of what never reached an agent: no session has started in its project since it was written</td>
+<td>the rest of what never reached an agent: no session that could have received it has started since it was written</td>
 <td>nothing to do</td>
 </tr>
 </tbody>
@@ -4799,7 +4809,7 @@ is a row with a count and one decision, and the count opens the rows it counts:<
 </div>
 <p>A constraint or a stage passed over leads the table, because a briefing
 promises those. A cause at zero is not a row: one line at the foot names the
-causes at zero. Finished, quiet and duplicates are counted from the gardener's
+causes at zero, and apart from them those with nothing suggested. Finished, quiet and duplicates are counted from the gardener's
 own proposals, so a count is always its group's length, and the decision
 posts that group's form, with the same question first and the same one Undo.
 The other causes are computed, never proposed: they are not in the queue and
@@ -4809,8 +4819,8 @@ the words the agent used (cut at 160 characters, with anything that looks like
 a secret blanked), its project, how often and by how many sessions it was
 asked, and when last. <strong>Copy for your agent</strong> copies a prompt that asks an
 agent to find out what was needed and write the memory.</p>
-<p>The foot of the ledger has one small figure, <strong>Reach</strong>: of the memories in
-projects with a session inside the staleness horizon, how many have ever
+<p>The foot of the ledger has one small figure, <strong>Reach</strong>: of the memories a
+session inside the staleness horizon could have received, how many have ever
 reached an agent. It is judged against no target. At Advanced, <strong>Retrieval
 charts</strong> opens <a href="#retrieval">the fold</a> beside it.</p>
 <p><strong>Deciding a group.</strong> The group's button names the proposals the group shows,
@@ -5730,7 +5740,8 @@ by name and counts only. Under peer_auth the Locked card also lists every
 confidential or sealed project not locked yet, each linked to its lock page
 (<code>/console/lock/&lt;project&gt;</code>); without it the card says what locking needs.</li>
 <li><strong>Crossings between projects</strong> - only what differs from the rule that every
-session gets its own project's knowledge and the global one: parents,
+session gets its own project's knowledge and the global one (a sealed
+project's gets its own alone, and the list says how many those are): parents,
 families, projects a session named but nobody registered, and projects whose
 memory a split moved. Each row opens its project's <a href="#context">Context</a> tab.</li>
 <li><strong>Find the fence for a project</strong> - three yes-or-no questions that end in a

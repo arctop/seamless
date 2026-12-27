@@ -164,7 +164,7 @@ func ownerCurationRefusal(account, rule, remedy string) error {
 
 // gardenerCurationRemedy is what a refused gardener tool leaves a restricted
 // account: the queue stays readable, and the owner works it.
-const gardenerCurationRemedy = "review proposals with gardener_proposals; the owner decides them on the console's Gardener screen"
+const gardenerCurationRemedy = "review proposals with gardener_proposals; the owner decides them on the console's Review screen"
 
 // noteTextChanged reports whether a notes_update patch rewrites the note's
 // title or description: authored text every index line shows, so a

@@ -449,6 +449,76 @@ func TestSnSessionDetail_LockedProjectWorkIsAbsent(t *testing.T) {
 	}
 }
 
+// What a session did and whether it went wrong is counted over every event of
+// it, not over the 500 its timeline holds: five calls failed after them, and
+// the page said that nothing had. What the page still reads from the timeline
+// alone, what reached it, says so.
+func TestSnSessionDetail_CountsPastTheTimeline(t *testing.T) {
+	db, mux := newConsole(t)
+	rec := events.NewRecorder(db)
+	ctx := context.Background()
+	sess := snSession(t, db, "cc/long", "example-ops", core.SessionCompleted, "long", time.Minute)
+	base := time.Now().UTC().Add(-time.Hour)
+	record := func(i int, kind core.EventKind, payload map[string]any) {
+		_, err := rec.Record(ctx, core.Event{Kind: kind, SessionID: sess.ID, TS: base.Add(time.Duration(i) * time.Second), Payload: payload})
+		require.NoError(t, err)
+	}
+	for i := range 510 {
+		record(i, core.EventToolCall, map[string]any{"tool": "recall", "is_error": i >= 505})
+	}
+	record(510, core.EventMemoryWritten, nil)
+
+	for _, query := range []string{"?format=json", "?format=json&timeline=latest"} {
+		var d sessionDetail
+		getJSON(t, mux, "/console/sessions/"+sess.ID+query, &d)
+		require.Equal(t, 5, d.Failed, query)
+		require.Equal(t, 510, d.ToolCalls, query)
+		require.Equal(t, 1, d.Writes, query)
+		require.Equal(t, 511, d.Events, query)
+		require.True(t, d.Wrong(), query)
+	}
+	_, page := snGet(t, mux, "/console/sessions/"+sess.ID)
+	require.NotContains(t, page, "Nothing says so")
+	require.Contains(t, page, "5 failed calls")
+	require.Contains(t, page, "Errors filter shows those among the first 500 of 511 events.")
+	require.Contains(t, page, "Nothing reached it in the first 500 of 511 events: no briefing")
+	_, page = snGet(t, mux, "/console/sessions/"+sess.ID+"?timeline=latest")
+	require.Contains(t, page, "Errors filter shows those among the latest 500 of 511 events.")
+}
+
+// A session nobody has heard from for longer than the idle window has not
+// ended, and is not at work: its page, its panel and its row say when it was
+// last heard from.
+func TestSnSession_IdleIsNotAtWork(t *testing.T) {
+	db, mux := newConsole(t)
+	idle := snSession(t, db, "cc/idle", "example-ops", core.SessionActive, "", core.SessionIdleTTL+3*time.Hour)
+	live := snSession(t, db, "cc/live", "example-ops", core.SessionActive, "", time.Minute)
+	_, page := snGet(t, mux, "/console/sessions/"+idle.ID)
+	require.NotContains(t, page, "Still at work")
+	require.NotContains(t, page, "running ")
+	require.Contains(t, page, "and has not ended, so it has left no findings.")
+	peek := getPeek(t, mux, "/console/sessions/"+idle.ID+"?peek=1").Body.String()
+	require.NotContains(t, peek, "still active")
+	require.NotContains(t, peek, "Work in progress")
+	require.Contains(t, peek, "and has not ended, so it has left no findings.")
+
+	_, page = snGet(t, mux, "/console/sessions/"+live.ID)
+	require.Contains(t, page, "Still at work: its findings come when it ends.")
+	require.Contains(t, page, "running ")
+	require.Contains(t, getPeek(t, mux, "/console/sessions/"+live.ID+"?peek=1").Body.String(), "Work in progress")
+
+	list := getHTMLBody(t, mux, "/console/sessions?w=all")
+	row := func(id string) string {
+		from := strings.Index(list, `id="ag-`+id+`"`)
+		require.Positive(t, from)
+		when := from + strings.Index(list[from:], `class="kit-when">`)
+		return list[when : when+strings.Index(list[when:], "&middot;")]
+	}
+	require.Contains(t, row(live.ID), "running ")
+	require.NotContains(t, row(idle.ID), "running ")
+	require.Contains(t, row(idle.ID), "open ")
+}
+
 // A timeline past its cap says "the first 500 of N events" and links to the
 // latest 500; that page says so and links back. The tasks moved come from
 // every event, not only the 500 shown. Strict: any other ?timeline= is a 400.

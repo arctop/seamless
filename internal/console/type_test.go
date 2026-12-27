@@ -393,7 +393,7 @@ func TestType_RetrievalSaysANumberOnce(t *testing.T) {
 	require.Equal(t, 1, strings.Count(path, "<strong>37</strong>"), "the delivery path's first step")
 	require.Equal(t, 1, strings.Count(path, "<strong>1</strong>")-strings.Count(path, "<h3>Distinct memories</h3>"), "the sessions, once")
 	require.Equal(t, 1, strings.Count(path, "<strong>100%</strong>"), "the share, in the ring")
-	require.Contains(t, path, "of 1 active memories")
+	require.Contains(t, path, "1 of 1 active")
 }
 
 // A page's title is 32px, and 22px on a phone, whatever the page.

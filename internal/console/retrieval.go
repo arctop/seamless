@@ -61,8 +61,8 @@ type retrievalData struct {
 	MemoriesSurfaced int `json:"memoriesSurfaced"`
 	ActiveMemories   int `json:"activeMemories"`
 	ReachRate        int `json:"reachRate"`
-	// Reach over the memories that could have reached an agent: those of
-	// projects with a session in the window. The page shows these; the two
+	// Reach over the memories that could have reached an agent: those a
+	// session in the window could have received. The page shows these; the two
 	// fields above keep their meaning for one release.
 	Reachable         int                  `json:"reachable"`
 	ReachableSurfaced int                  `json:"reachableSurfaced"`
@@ -124,7 +124,7 @@ type retrievalData struct {
 // with the charts' fold open on the same window.
 func (s *Service) retrieval(w http.ResponseWriter, r *http.Request) {
 	if !wantsJSON(r) {
-		http.Redirect(w, r, retrievalFoldHref(r.URL.Query().Get("w")), http.StatusSeeOther)
+		http.Redirect(w, r, retrievalFoldHref(r.URL.Query().Get("w"), retrievalFoldID), http.StatusSeeOther)
 		return
 	}
 	data, err := s.retrievalReport(r)
@@ -138,14 +138,17 @@ func (s *Service) retrieval(w http.ResponseWriter, r *http.Request) {
 // retrievalPath is the address the Retrieval screen had.
 const retrievalPath = "/console/retrieval"
 
+// retrievalFoldID is the fold's id on Review.
+const retrievalFoldID = "rv-retrieval"
+
 // retrievalFoldHref is Review with the charts' fold open on a window ("" for
-// the default one).
-func retrievalFoldHref(win string) string {
+// the default one), at an element of it by id.
+func retrievalFoldHref(win, at string) string {
 	q := url.Values{"charts": {"1"}}
 	if win != "" {
 		q.Set("w", win)
 	}
-	return "/console/gardener?" + q.Encode() + "#rv-retrieval"
+	return "/console/gardener?" + q.Encode() + "#" + at
 }
 
 // ledgerWithCharts is the head of Review, with Retrieval's charts read when
@@ -188,7 +191,7 @@ func (s *Service) retrievalReport(r *http.Request) (retrievalData, error) {
 		return retrievalData{}, err
 	}
 	// Reach is judged over the memories that could have reached an agent:
-	// those of projects with a session in the window (reachOver).
+	// those a session in the window could have received (reachOver).
 	reachSurfaced, reachCould := s.reachOver(ctx, report.ByProject, win)
 
 	trendMax := 0
@@ -232,12 +235,12 @@ func (s *Service) retrievalReport(r *http.Request) (retrievalData, error) {
 }
 
 // reachOver is reach's two numbers over the memories that could have reached
-// an agent in the window: those of projects with a session in it, and of the
-// global scope when any project had one. A window nobody worked in has no
+// an agent in the window: those a session in it could have received, its
+// project's own, the inherited and the global ones. A window nobody worked in has no
 // reach to judge (could is 0), so "All time" and each window differ for a
 // reason. A failed read warns and answers 0 of 0: no figure, never a wrong one.
 func (s *Service) reachOver(ctx context.Context, rows []store.ProjectReach, win store.RetrievalWindow) (surfaced, could int) {
-	scopes, err := store.ProjectsWithSessions(ctx, s.db(ctx), win.Since)
+	scopes, err := s.sessionScopes(ctx, win)
 	if err != nil {
 		s.logger.Warn("console: projects with a session in the window", "window", win.Key, "error", err)
 		return 0, 0

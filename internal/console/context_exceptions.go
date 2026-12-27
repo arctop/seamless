@@ -3,6 +3,7 @@ package console
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/arctop/seamless/internal/approval"
@@ -32,8 +33,9 @@ type contextCrossings struct {
 	Rows             []contextException
 	// Warnings is how many of the rows are one.
 	Warnings int
-	// Plain is how many projects no row names.
-	Plain int
+	// Plain is how many of the projects no row names get the global memories,
+	// Sealed how many get nothing: a sealed project's sessions read none.
+	Plain, Sealed int
 }
 
 // contextExceptions reads the list. The warnings come first.
@@ -45,6 +47,10 @@ func (s *Service) contextExceptions(ctx context.Context) (contextCrossings, erro
 	fenced, err := store.FencedFamilies(ctx, s.writeDB())
 	if err != nil {
 		return contextCrossings{}, fmt.Errorf("console.contextExceptions: fenced families: %w", err)
+	}
+	flows, err := s.memoryFlows(ctx)
+	if err != nil {
+		return contextCrossings{}, fmt.Errorf("console.contextExceptions: %w", err)
 	}
 	out := contextCrossings{Global: data.Rules.GlobalMemories, Projects: len(data.Projects)}
 	var edges []contextException
@@ -109,7 +115,11 @@ func (s *Service) contextExceptions(ctx context.Context) (contextCrossings, erro
 	out.Warnings = len(out.Rows)
 	out.Rows = append(out.Rows, edges...)
 	for _, p := range data.Projects {
-		if !named[p.Slug] {
+		switch {
+		case named[p.Slug]:
+		case slices.Contains(flows.NoGlobal, p.Slug):
+			out.Sealed++
+		default:
 			out.Plain++
 		}
 	}

@@ -97,7 +97,8 @@ type skyPageData struct {
 	CoverageTrend    []store.CoverageBucket // windowed coverage-rate trend (nil = no in-window sessions)
 
 	// Reach as the vital judges it (ledger_reach.go): over the memories that
-	// could have reached an agent, those of projects with a session in the window.
+	// could have reached an agent, those a session in the window could have
+	// received.
 	ReachSurfaced, ReachCould int
 
 	Vitals      []vital
@@ -383,7 +384,7 @@ func skyVitals(d skyPageData, report store.RetrievalReport, covTrend []store.Cov
 	}
 
 	injections := vital{Label: "Times reached", Icon: "arrow-down-to-line", Sub: "no memory reached an agent in this window",
-		Href: "/console/retrieval?w=" + win.Key + "#retrieval-delivery-title", HrefTitle: "Delivery path in Retrieval"}
+		Href: retrievalFoldHref(win.Key, "retrieval-delivery-title"), HrefTitle: "Delivery path in Retrieval"}
 	if d.Injections > 0 {
 		injections.Value = compactNum(d.Injections)
 		injections.Delta = volumeDelta(d.Injections, prior.Injections, hasPrior, noJudgment)
@@ -393,7 +394,7 @@ func skyVitals(d skyPageData, report store.RetrievalReport, covTrend []store.Cov
 	}
 
 	reached := vital{Label: "Sessions reached", Icon: "terminal", Sub: "no memory reached a session yet",
-		Href: "/console/retrieval?w=" + win.Key, HrefTitle: "Sessions reached in Retrieval"}
+		Href: retrievalFoldHref(win.Key, retrievalFoldID), HrefTitle: "Sessions reached in Retrieval"}
 	if d.SessionsReached > 0 {
 		reached.Value = compactNum(d.SessionsReached)
 		reached.Delta = volumeDelta(d.SessionsReached, prior.SessionsReached, hasPrior, noJudgment)

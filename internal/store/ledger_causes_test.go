@@ -74,7 +74,7 @@ func TestMemoryLedger_PassedOverWaitingAndReached(t *testing.T) {
 	ledgerMemory(t, db, "G", "constraint", "old", now.Add(-300*day), false) // its session is outside the window: waits
 	ledgerMemory(t, db, "H", "reference", "", now.Add(-5*day), false)       // global: any project's session counts
 
-	got, err := MemoryLedger(ctx, db, now.Add(-90*day))
+	got, err := MemoryLedger(ctx, db, now.Add(-90*day), MemoryFlows{})
 	require.NoError(t, err)
 	require.Equal(t, 5, got.Could, "ops's four and the global one: old's session did not start in the window")
 	require.Equal(t, 1, got.CouldReached)
@@ -89,7 +89,7 @@ func TestMemoryLedger_PassedOverWaitingAndReached(t *testing.T) {
 	require.Equal(t, LedgerProject{Project: "", Active: 1, PassedOther: 1, Sessions: 2}, got.Projects[1])
 
 	// The rows are the ones counted, promised first.
-	rows, err := PassedOverMemories(ctx, db, now.Add(-90*day), 50)
+	rows, err := PassedOverMemories(ctx, db, now.Add(-90*day), MemoryFlows{}, 50)
 	require.NoError(t, err)
 	var ids []string
 	for _, r := range rows {
@@ -100,15 +100,81 @@ func TestMemoryLedger_PassedOverWaitingAndReached(t *testing.T) {
 	require.Equal(t, 2, rows[0].Sessions)
 	require.Len(t, rows, got.PassedOver, "the list is as long as its count")
 
-	limited, err := PassedOverMemories(ctx, db, now.Add(-90*day), 1)
+	limited, err := PassedOverMemories(ctx, db, now.Add(-90*day), MemoryFlows{}, 1)
 	require.NoError(t, err)
 	require.Len(t, limited, 1)
 
 	// A narrower window drops the sessions before it: nothing was passed over.
-	narrow, err := MemoryLedger(ctx, db, now.Add(-day))
+	narrow, err := MemoryLedger(ctx, db, now.Add(-day), MemoryFlows{})
 	require.NoError(t, err)
 	require.Zero(t, narrow.PassedOver)
 	require.Equal(t, 6, narrow.Waiting)
+}
+
+// A memory could have reached an agent where a session ran that would have
+// received it: its project's own, one its memories flow to, and for a global
+// one any session but a sealed project's. A flow from a sibling carries no
+// constraint and no stage.
+func TestMemoryLedger_FollowsTheFlows(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	now := time.Now().UTC()
+	day := 24 * time.Hour
+	for _, p := range []string{"suite", "web", "peer", "vault"} {
+		ledgerProject(t, db, p)
+	}
+	ledgerSession(t, db, "S1", "web", now.Add(-2*day))
+	ledgerSession(t, db, "S2", "vault", now.Add(-day))
+	ledgerMemory(t, db, "A", "constraint", "suite", now.Add(-20*day), false) // web's parent: every kind
+	ledgerMemory(t, db, "B", "gotcha", "suite", now.Add(-20*day), false)
+	ledgerInjected(t, db, "B", 1)
+	ledgerMemory(t, db, "C", "constraint", "peer", now.Add(-20*day), false) // web's sibling: no constraint
+	ledgerMemory(t, db, "D", "gotcha", "peer", now.Add(-20*day), false)
+	ledgerMemory(t, db, "E", "reference", "", now.Add(-36*time.Hour), false) // only vault started since, and it gets none
+
+	alone, err := MemoryLedger(ctx, db, now.Add(-90*day), MemoryFlows{})
+	require.NoError(t, err)
+	require.Equal(t, 1, alone.PassedOver, "without the flows only the global one had a session")
+	require.Equal(t, 3, alone.Waiting)
+
+	flows := MemoryFlows{
+		Edges:    []MemoryFlow{{From: "suite", To: "web", Rules: true}, {From: "peer", To: "web"}},
+		NoGlobal: []string{"vault"},
+	}
+	got, err := MemoryLedger(ctx, db, now.Add(-90*day), flows)
+	require.NoError(t, err)
+	require.Equal(t, 5, got.Active)
+	require.Equal(t, 1, got.Reached)
+	require.Equal(t, 2, got.PassedOver, "A and D")
+	require.Equal(t, 1, got.PassedPromised)
+	require.Equal(t, 2, got.Waiting, "C and E")
+	require.Equal(t, 4, got.Could, "suite's two, D, and the global one web's session could have had")
+	require.Equal(t, 1, got.CouldReached)
+
+	rows, err := PassedOverMemories(ctx, db, now.Add(-90*day), flows, 50)
+	require.NoError(t, err)
+	require.Len(t, rows, got.PassedOver, "the list is as long as its count")
+	require.Equal(t, "A", rows[0].ID)
+	require.Equal(t, 1, rows[0].Sessions)
+	require.Equal(t, "D", rows[1].ID)
+
+	scopes, err := ProjectsWithSessions(ctx, db, now.Add(-7*day), flows)
+	require.NoError(t, err)
+	require.True(t, scopes.Could("suite"))
+	require.True(t, scopes.Could("peer"))
+	surfaced, could := ReachOver([]ProjectReach{
+		{Project: "suite", Surfaced: 1, Active: 2, Rules: 1},
+		{Project: "peer", Surfaced: 2, Active: 5, Rules: 3, RulesSurfaced: 1},
+		{Project: "", Surfaced: 0, Active: 1},
+	}, scopes)
+	require.Equal(t, 5, could, "suite's two, peer's two that are no rule, the global one")
+	require.Equal(t, 2, surfaced)
+
+	// Sealed projects alone at work: no global memory could have reached one.
+	scopes, err = ProjectsWithSessions(ctx, db, now.Add(-36*time.Hour), flows)
+	require.NoError(t, err)
+	require.False(t, scopes.Any)
+	require.False(t, scopes.Could("suite"))
 }
 
 func TestAskedAndMissing_GroupsBoundsAndCounts(t *testing.T) {
@@ -199,7 +265,7 @@ func TestReachOver_OnlyWhereASessionRan(t *testing.T) {
 		{Project: "", Surfaced: 1, Active: 4},
 	}
 
-	week, err := ProjectsWithSessions(ctx, db, now.Add(-7*day))
+	week, err := ProjectsWithSessions(ctx, db, now.Add(-7*day), MemoryFlows{})
 	require.NoError(t, err)
 	require.True(t, week.Could("ops"))
 	require.False(t, week.Could("idle"))
@@ -209,12 +275,12 @@ func TestReachOver_OnlyWhereASessionRan(t *testing.T) {
 	require.Equal(t, 14, could, "idle's 90 could not have reached anyone this week")
 
 	// All time differs for a reason: idle had a session once.
-	ever, err := ProjectsWithSessions(ctx, db, time.Time{})
+	ever, err := ProjectsWithSessions(ctx, db, time.Time{}, MemoryFlows{})
 	require.NoError(t, err)
 	_, could = ReachOver(rows, ever)
 	require.Equal(t, 104, could)
 
-	none, err := ProjectsWithSessions(ctx, db, now.Add(time.Hour))
+	none, err := ProjectsWithSessions(ctx, db, now.Add(time.Hour), MemoryFlows{})
 	require.NoError(t, err)
 	require.False(t, none.Any)
 	_, could = ReachOver(rows, none)
@@ -254,19 +320,21 @@ func TestLedgerCauses_QueryPlans(t *testing.T) {
 		require.NotContains(t, p, "SCAN "+alias+"\n")
 	}
 
-	tally := plan("MemoryLedger", ledgerStartedCTE+`
-		SELECT m.project, COUNT(*), COALESCE(c.sessions, 0) FROM memories_index m
+	edges, noGlobal, err := MemoryFlows{Edges: []MemoryFlow{{From: "ops", To: "web", Rules: true}}, NoGlobal: []string{"vault"}}.args()
+	require.NoError(t, err)
+	tally := plan("MemoryLedger", ledgerCouldCTE+`
+		SELECT m.project, COUNT(*), COALESCE(MAX(c.sessions), 0) FROM memories_index m
 		LEFT JOIN retrieval_stats rs ON rs.item_id = m.id
-		LEFT JOIN could c ON c.project = m.project
-		WHERE m.invalid_at IS NULL GROUP BY m.project`, since)
+		LEFT JOIN could c ON c.project = m.project AND c.rule = `+ledgerRule+`
+		WHERE m.invalid_at IS NULL GROUP BY m.project`, since, edges, noGlobal)
 	sessionsByIndex(tally)
 	require.Contains(t, tally, "INDEX sqlite_autoindex_retrieval_stats_1 (item_id=?)")
 
-	rows := plan("PassedOverMemories", ledgerStartedCTE+`
-		SELECT m.id FROM could c JOIN memories_index m ON m.project = c.project
+	rows := plan("PassedOverMemories", ledgerCouldCTE+`
+		SELECT m.id FROM could c JOIN memories_index m ON m.project = c.project AND c.rule = `+ledgerRule+`
 		LEFT JOIN retrieval_stats rs ON rs.item_id = m.id
 		WHERE m.invalid_at IS NULL AND m.created_at < c.last_start AND COALESCE(rs.inject_count, 0) = 0
-		ORDER BY m.project, m.name LIMIT ?2`, since, 50)
+		ORDER BY m.project, m.name LIMIT ?4`, since, edges, noGlobal, 50)
 	sessionsByIndex(rows)
 	require.Contains(t, rows, "SEARCH m USING INDEX idx_memories_", "the memories are read by an index, never scanned")
 

@@ -59,15 +59,15 @@ func (s *Service) scopedActiveMemories(ctx context.Context, project string, extr
 // sealed compartment reads none (store.CanRead). Requiring the push side too
 // would starve every compartment of its family for no fence: what it receives
 // is the family's own content, which the family lets into its compartments.
-func (s *Service) familyPeers(ctx context.Context, project string, peers []string) ([]string, error) {
-	self, err := store.FenceOf(ctx, s.db, project)
+func familyPeers(ctx context.Context, r familyReader, project string, peers []string) ([]string, error) {
+	self, err := r.fence(ctx, project)
 	if err != nil {
 		return nil, err
 	}
 	kept := make([]string, 0, len(peers))
 	for _, peer := range peers {
 		// pull: the peer's knowledge entering this briefing.
-		pull, err := store.CanRead(ctx, s.db, project, peer)
+		pull, err := r.canRead(ctx, project, peer)
 		if err != nil {
 			return nil, err
 		}
@@ -75,7 +75,7 @@ func (s *Service) familyPeers(ctx context.Context, project string, peers []strin
 			continue
 		}
 		if self.Family != "" {
-			pf, err := store.FenceOf(ctx, s.db, peer)
+			pf, err := r.fence(ctx, peer)
 			if err != nil {
 				return nil, err
 			}
@@ -87,7 +87,7 @@ func (s *Service) familyPeers(ctx context.Context, project string, peers []strin
 		// push: this project's knowledge reaching a briefing assembled for the
 		// peer. A confidential caller passes the pull check (its inbound side is
 		// open) and must still be dropped here.
-		push, err := store.CanRead(ctx, s.db, peer, project)
+		push, err := r.canRead(ctx, peer, project)
 		if err != nil {
 			return nil, err
 		}

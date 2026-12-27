@@ -302,20 +302,22 @@ func (s *Service) needKnowledge(ctx context.Context, in needsInput) []attnCard {
 		out = append(out, c)
 	}
 	if in.staleUnseen > 0 {
-		// The stale memories themselves: Retrieval's quiet-knowledge list (the
-		// Memories library has no stale filter).
+		// The stale memories themselves, by the same predicate and horizon:
+		// the Memories library's going-stale filter (skyCuts.stale). Review
+		// has a row for a quiet memory only while the gardener suggests
+		// archiving it.
 		out = append(out, attnCard{
 			Kind: needStale, Sev: "info", Icon: "timer",
 			Title: plural(in.staleUnseen, "memory going stale", "memories going stale"),
 			Sub:   "not updated, not read and reached no agent in " + strconv.Itoa(in.staleDays) + "d · " + s.staleNext(ctx, in, proposed),
-			Href:  "/console/gardener#lg-quiet",
+			Href:  memoryListHref(libQuery{Type: libTypeMemories, Sort: libDefaultSort}, memoryView{Stale: true}),
 		})
 	}
 	return out
 }
 
-// staleNext is what the stale line says to do. Its count is Retrieval's
-// rows and stays so; when a pending gardener proposal already acts on some
+// staleNext is what the stale line says to do. Its count is the going-stale
+// list's rows and stays so; when a pending gardener proposal already acts on some
 // of those memories (proposed, by memory id), the line says how many, so
 // they are not taken for work beyond the proposals line. A failed read
 // costs that count, never the line.

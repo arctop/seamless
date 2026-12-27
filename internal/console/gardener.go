@@ -878,7 +878,8 @@ func (s *Service) gardenerDetail(w http.ResponseWriter, r *http.Request) {
 	s.render(w, r, "gardener", pageData{Title: "Proposal " + card.Label, Active: "gardener", Data: data})
 }
 
-// parseGardenerFilters validates ?group= and ?src=, defaulting both to "all".
+// parseGardenerFilters validates ?group= and ?src=, defaulting both to "all",
+// and what the address opens of the ledger (parseLedgerOpens).
 // An unknown value is a 400 naming the valid ones rather than a silent default,
 // so an agent driving the console by URL sees the fix. ok=false means the
 // response was already written.
@@ -900,6 +901,10 @@ func (s *Service) parseGardenerFilters(w http.ResponseWriter, r *http.Request) (
 	if !slices.Contains(srcFilterKeys, srcFilter) {
 		s.badRequest(w, r, fmt.Sprintf("invalid src %q: valid values are %s",
 			srcFilter, strings.Join(srcFilterKeys, ", ")))
+		return "", "", false
+	}
+	if err := parseLedgerOpens(q); err != nil {
+		s.badRequest(w, r, err.Error())
 		return "", "", false
 	}
 	return typeFilter, srcFilter, true

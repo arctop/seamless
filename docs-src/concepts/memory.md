@@ -195,8 +195,8 @@ page name the skipped entry, and `seamlessd doctor` lists it. A supersede
 copies no trigger to the replacement, and a gardener merge keeps the
 survivor's, so a retired memory's rules stop with it.
 
-Which memory needs a trigger is computed: while the feature is on, the
-[Gardener](/concepts/gardener/#what-it-looks-for) screen names each memory with
+Which memory needs a trigger is computed: while the feature is on,
+[Review](/reference/console/#gardener) names each memory with
 none that agents' mishap reports keep naming. The rule itself is written by an
 agent that knows the command, and the impact review on
 [Mishaps](/reference/console/#mishaps) suggests one.

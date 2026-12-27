@@ -686,7 +686,7 @@ once.
 
 **Where triggers come from.** An agent writes them (`memory_write`,
 `memory_edit`), or the owner edits a memory's file. While the feature is on,
-the [Gardener](https://thereisnospoon.org/docs/concepts/gardener/#what-it-looks-for) screen names each memory
+[Review](https://thereisnospoon.org/docs/reference/console/#gardener) names each memory
 with no trigger that at least three mishap reports of the last 30 days named,
 and the impact review on [Mishaps](https://thereisnospoon.org/docs/reference/console/#mishaps) suggests the
 rule.
