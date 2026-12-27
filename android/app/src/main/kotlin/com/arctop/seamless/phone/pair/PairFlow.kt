@@ -86,7 +86,7 @@ fun PairFlow(pairer: Pairer, scanner: Scanner?, suggested: String, done: () -> U
                     if (trouble == Trouble.NotKnown) Warning(stringResource(R.string.trouble_unknown))
                     if (pairer.needsUpdate.collectAsState().value) Warning(stringResource(R.string.fail_version))
                     Button(stringResource(R.string.paired_done), "done", onClick = done)
-                    Act(pairer, stringResource(R.string.paired_unpair), "unpair", quiet = true) { unpair() }
+                    Unpair(pairer)
                 }
                 is Standing.OtherCertificate -> Changed(pairer, scanner, now)
             }
@@ -248,7 +248,23 @@ private fun Changed(pairer: Pairer, scanner: Scanner?, now: Standing.OtherCertif
             }
         }
     }
-    Act(pairer, stringResource(R.string.paired_unpair), "unpair", quiet = true) { unpair() }
+    Unpair(pairer)
+}
+
+/**
+ * Unpairing ends the pairing on this phone at once, and pairing again takes the step in a terminal on the server: one
+ * press says so and unpairs nothing, the second does it.
+ */
+@Composable
+private fun Unpair(pairer: Pairer) {
+    var asked by remember { mutableStateOf(false) }
+    if (!asked) {
+        Button(stringResource(R.string.paired_unpair), "unpair", quiet = true) { asked = true }
+        return
+    }
+    Warning(stringResource(R.string.unpair_sure))
+    Button(stringResource(R.string.unpair_no), "unpair-no") { asked = false }
+    Act(pairer, stringResource(R.string.unpair_yes), "unpair-yes", quiet = true) { unpair() }
 }
 
 @Composable

@@ -23,7 +23,9 @@ import kotlin.coroutines.resume
  * the system outside this app.
  */
 internal class Touch(private val context: Context) {
-    suspend fun sign(key: PrivateKey, message: ByteArray, title: String, text: String): Signed {
+    suspend fun sign(key: PrivateKey, handed: ByteArray, title: String, text: String): Signed {
+        // The bytes as they are when the prompt comes up: the touch signs these, whatever becomes of the caller's array.
+        val message = handed.copyOf()
         val signature = try {
             Signature.getInstance(AndroidVault.ALGORITHM).apply { initSign(key) }
         } catch (_: KeyPermanentlyInvalidatedException) {

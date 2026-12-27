@@ -59,7 +59,11 @@ class PairFlowTest {
             forgotten = true
         }
 
-        override suspend fun unpair() = Unit
+        @Volatile var unpaired = false
+
+        override suspend fun unpair() {
+            unpaired = true
+        }
     }
 
     private val asked = Asked()
@@ -151,6 +155,25 @@ class PairFlowTest {
         assertTrue(!asked.forgotten)
         rule.onNodeWithTag("set-aside").performScrollTo().performClick()
         until { asked.forgotten }
+    }
+
+    @Test
+    fun unpairingTakesASecondPress() {
+        asked.standing.value =
+            Standing.Paired(Server("https://seamless.example.test:8443", "01PH0NE0000000000000000000", "01CRED", "AAAA-BBBB-CCCC-DDDD", "phone-one", true))
+        show()
+        rule.onNodeWithTag("unpair").performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText(words(R.string.unpair_sure)).assertExists()
+        repeat(5) { rule.mainClock.advanceTimeByFrame() }
+        assertTrue("one press unpairs nothing", !asked.unpaired)
+        rule.onNodeWithTag("unpair-no").performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText(words(R.string.unpair_sure)).assertDoesNotExist()
+        assertTrue(!asked.unpaired)
+        rule.onNodeWithTag("unpair").performScrollTo().performClick()
+        rule.onNodeWithTag("unpair-yes").performScrollTo().performClick()
+        until { asked.unpaired }
     }
 
     @Test
