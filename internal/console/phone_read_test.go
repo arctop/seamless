@@ -86,7 +86,7 @@ func apiServe(t *testing.T, db *sql.DB, rec *events.Recorder, cs *Service, view 
 	ctx, stop := context.WithCancel(context.Background())
 	watch := notify.New(ctx, notify.Config{DB: db, Events: rec, Sources: cs.PhoneSources, Logger: quiet})
 	edge := devices.New(devices.Config{DB: db, Events: rec, Phones: &devices.PhonesConfig{}, Logger: quiet})
-	api, err := ownerapi.New(ownerapi.Config{Backend: cs, Watch: watch, Logger: quiet})
+	api, err := ownerapi.New(ownerapi.Config{Backend: cs, Watch: watch, Paired: edge.PhonePaired, Logger: quiet})
 	require.NoError(t, err)
 	mux := http.NewServeMux()
 	api.Register(mux)

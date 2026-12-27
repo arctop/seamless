@@ -386,7 +386,7 @@ func (r Reader) items(rw rows) []Item {
 		}
 		out = append(out, item(Locks, "", l.ID, "", l.Title(), l.CreatedAt, asker(l.CreatedBy, l.Account), facts(
 			text("lock", string(l.Kind)), text("name", l.Name), text("host", l.Host), list("refs", l.Refs), text("slots", slots),
-			text("sum", lockSum(l)),
+			text("sum", LockSum(l)),
 		)))
 	}
 	for _, t := range rw.gates {
@@ -565,8 +565,8 @@ func heldWords(content string) Fact {
 	return f
 }
 
-// lockSum is the digest of a lock's declaration.
-func lockSum(l core.RepoLock) string {
+// LockSum is the digest of a lock's declaration.
+func LockSum(l core.RepoLock) string {
 	aliases := make([]string, 0, 2*len(l.Aliases))
 	for _, a := range l.Aliases {
 		aliases = append(aliases, string(a.Kind), a.Alias)

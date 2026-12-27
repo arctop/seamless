@@ -33,7 +33,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/arctop/seamless/internal/core"
@@ -138,15 +137,18 @@ func keyHashOf(b []byte) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// printableWord reports whether s is at most limit bytes of printable ASCII
-// without a space at either end: what the app's report of itself may hold,
-// since a terminal prints it.
-func printableWord(s string, limit int) bool {
-	if len(s) > limit || s != strings.TrimSpace(s) {
+// reportedWord reports whether s is at most limit bytes of what an
+// application id or a version is written with: letters, digits, '.', '_',
+// '-' and '+'. No space and no other mark: the Devices page and the terminal
+// step print it inside a sentence of their own, and whoever asked to pair
+// wrote it, before anybody paired them.
+func reportedWord(s string, limit int) bool {
+	if len(s) > limit {
 		return false
 	}
 	for i := 0; i < len(s); i++ {
-		if s[i] < 0x20 || s[i] > 0x7e {
+		c := s[i]
+		if (c < 'a' || c > 'z') && (c < 'A' || c > 'Z') && (c < '0' || c > '9') && c != '.' && c != '_' && c != '-' && c != '+' {
 			return false
 		}
 	}
@@ -168,8 +170,8 @@ func (p NewPhone) validate() error {
 	if string(p.TransportPoint) == string(p.ApproverKey) {
 		return fmt.Errorf("%w: a phone's two keys differ", ErrInvalidDevice)
 	}
-	if !printableWord(p.AppID, MaxPhoneAppIDLen) || !printableWord(p.AppVersion, MaxPhoneAppVersionLen) {
-		return fmt.Errorf("%w: the app's id and version are printable ASCII of at most %d and %d characters",
+	if !reportedWord(p.AppID, MaxPhoneAppIDLen) || !reportedWord(p.AppVersion, MaxPhoneAppVersionLen) {
+		return fmt.Errorf("%w: the app's id and version are letters, digits, '.', '_', '-' and '+', at most %d and %d of them",
 			ErrInvalidDevice, MaxPhoneAppIDLen, MaxPhoneAppVersionLen)
 	}
 	if p.AppSecurity != PhoneSecurityStrongBox && p.AppSecurity != PhoneSecurityTEE {

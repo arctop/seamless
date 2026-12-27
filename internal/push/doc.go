@@ -6,7 +6,7 @@
 //
 // The plaintext is the canonical form (RFC 8785, package jcs) of
 //
-//	{"id": the wake row's id, "kind": the item's kind, "ts": when, "v": 1}
+//	{"id": the wake row's id, "kind": the item's kind, "ts": when it was sent, "v": 1}
 //
 // and exactly these four members: no item, no project, no title, no count. The
 // id is that of the notify.Signal, reduced, so it says nothing of the item. It

@@ -199,6 +199,10 @@ type Config struct {
 	// door like every other address. nil is a server without push: the
 	// address then answers as an unknown path does.
 	Push http.Handler
+	// Paired reports whether a phone is still paired (devices.Service's
+	// PhonePaired): the stream asks it before every batch and at every
+	// heartbeat, and ends when it says no. nil asks nothing.
+	Paired func(ctx context.Context, p devices.Phone) bool
 	// Now is the clock, time.Now when nil.
 	Now    func() time.Time
 	Logger *slog.Logger

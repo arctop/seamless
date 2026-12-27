@@ -1197,7 +1197,34 @@ func ReleaseReapedRepoLocks(ctx context.Context, db *sql.DB, sessionID string, n
 // lock: the owner's decision, on the console. ErrRepoLockNotRequested when it
 // is already active, ErrRepoLockNotFound when the id names no lock.
 func ApproveRepoLock(ctx context.Context, db *sql.DB, id string, now time.Time) (core.RepoLock, error) {
-	res, err := db.ExecContext(ctx, `UPDATE repo_locks SET state = 'active', updated_at = ? WHERE id = ? AND state = 'requested'`,
+	return ApproveRepoLockAs(ctx, db, id, now, nil)
+}
+
+// ErrRepoLockChanged is a declaration that is not the one a decision was made
+// on: it gained an alias or a project since.
+var ErrRepoLockChanged = errors.New("the lock's declaration changed")
+
+// ApproveRepoLockAs is ApproveRepoLock for a decision made on one reading of
+// the declaration: same judges the declaration as it stands inside the
+// approving transaction, and one it refuses is ErrRepoLockChanged, nothing
+// written. nil approves whatever stands.
+func ApproveRepoLockAs(ctx context.Context, db *sql.DB, id string, now time.Time, same func(core.RepoLock) bool) (core.RepoLock, error) {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return core.RepoLock{}, fmt.Errorf("store.ApproveRepoLock: begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }() // no-op after Commit
+	before, ok, err := lkLockByID(ctx, tx, id, now)
+	if err != nil {
+		return core.RepoLock{}, fmt.Errorf("store.ApproveRepoLock: %w", err)
+	}
+	if !ok {
+		return core.RepoLock{}, fmt.Errorf("store.ApproveRepoLock: %w: %q", ErrRepoLockNotFound, id)
+	}
+	if before.State == core.RepoLockRequested && same != nil && !same(before) {
+		return before, fmt.Errorf("store.ApproveRepoLock: %w: %q", ErrRepoLockChanged, id)
+	}
+	res, err := tx.ExecContext(ctx, `UPDATE repo_locks SET state = 'active', updated_at = ? WHERE id = ? AND state = 'requested'`,
 		core.FormatTime(now.UTC()), id)
 	if err != nil {
 		return core.RepoLock{}, fmt.Errorf("store.ApproveRepoLock: %w", err)
@@ -1206,15 +1233,18 @@ func ApproveRepoLock(ctx context.Context, db *sql.DB, id string, now time.Time) 
 	if err != nil {
 		return core.RepoLock{}, fmt.Errorf("store.ApproveRepoLock: rows affected: %w", err)
 	}
-	cur, ok, err := lkLockByID(ctx, db, id, now)
+	if n == 0 {
+		return before, fmt.Errorf("store.ApproveRepoLock: %w: lock %q is %s", ErrRepoLockNotRequested, id, before.State)
+	}
+	cur, ok, err := lkLockByID(ctx, tx, id, now)
 	if err != nil {
 		return core.RepoLock{}, fmt.Errorf("store.ApproveRepoLock: %w", err)
 	}
 	if !ok {
 		return core.RepoLock{}, fmt.Errorf("store.ApproveRepoLock: %w: %q", ErrRepoLockNotFound, id)
 	}
-	if n == 0 {
-		return cur, fmt.Errorf("store.ApproveRepoLock: %w: lock %q is %s", ErrRepoLockNotRequested, id, cur.State)
+	if err := tx.Commit(); err != nil {
+		return core.RepoLock{}, fmt.Errorf("store.ApproveRepoLock: commit: %w", err)
 	}
 	return cur, nil
 }

@@ -89,7 +89,7 @@ func TestOwnerAPIMount_OnRoutesThePrefix(t *testing.T) {
 // The two halves meet: with no pushes there is no owner API, and the address
 // internal/push serves is the one the owner API hands it.
 func TestOwnerAPIRoutes_FollowThePushes(t *testing.T) {
-	api, err := ownerAPIRoutes(nil, nil, pushQuiet())
+	api, err := ownerAPIRoutes(nil, nil, nil, pushQuiet())
 	require.NoError(t, err)
 	require.Nil(t, api, "a nil interface: daemonRoutes registers nothing")
 	require.Equal(t, ownerapi.Prefix+"/push", push.Path)

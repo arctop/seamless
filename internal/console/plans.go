@@ -1671,7 +1671,7 @@ func (s *Service) planApprove(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "files layer unavailable", http.StatusServiceUnavailable)
 		return
 	}
-	approved, task, created, err := s.approvePlanNote(ctx, planNote, slug)
+	approved, task, created, err := s.approvePlanNote(ctx, planNote, slug, "")
 	if err != nil {
 		s.serverError(w, r, err)
 		return
@@ -1704,7 +1704,7 @@ func (s *Service) planApprove(w http.ResponseWriter, r *http.Request) {
 // nothing and records nothing), and the task with whether it was created.
 // The route and a paired phone's signed decision (phone_apply.go) both end
 // here; the files layer must be there.
-func (s *Service) approvePlanNote(ctx context.Context, planNote core.Note, slug string) (approved bool, task core.Task, created bool, err error) {
+func (s *Service) approvePlanNote(ctx context.Context, planNote core.Note, slug, sum string) (approved bool, task core.Task, created bool, err error) {
 	// Read the note and retag it under the file's lock. The capture hook rewrites
 	// this same file on every plan-file save, and the retag renders the whole file
 	// from what the read returned -- unserialized, an approval racing a save
@@ -1715,6 +1715,12 @@ func (s *Service) approvePlanNote(ctx context.Context, planNote core.Note, slug 
 	note, err := s.cfg.Files.MutateNote(ctx, planNote.FilePath, func(_ context.Context, note core.Note) (core.Note, error) {
 		if plans.StatusFromTags(note.Tags) == plans.StatusApproved {
 			return note, files.ErrNoChange
+		}
+		// sum is the capture a signed decision was made on (its content
+		// hash; "" for the console's own route): a file saved again since is
+		// another plan, and is not approved in its place.
+		if sum != "" && note.ContentHash != sum {
+			return note, errPlanMoved
 		}
 		note.Tags = plans.SetStatusTag(note.Tags, plans.StatusApproved)
 		note.Description = plans.NoteDescription(plans.Basename(note.Slug), plans.NoteIteration(note), plans.StatusApproved)
@@ -1741,6 +1747,10 @@ func (s *Service) approvePlanNote(ctx context.Context, planNote core.Note, slug 
 	}
 	return approved, task, created, nil
 }
+
+// errPlanMoved is an approval of a capture that is no longer the one the
+// decision was made on.
+var errPlanMoved = errors.New("console: the plan was saved again")
 
 // errPlanAnswered marks a lookup that already wrote its answer.
 var errPlanAnswered = errors.New("console: plan lookup answered")
