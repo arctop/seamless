@@ -9,6 +9,7 @@ import com.arctop.seamless.phone.core.Item
 import com.arctop.seamless.phone.core.Refused
 import com.arctop.seamless.phone.core.Wording
 import com.arctop.seamless.phone.core.iso
+import com.arctop.seamless.phone.home.Times
 import com.arctop.seamless.phone.ui.folded
 import com.arctop.seamless.phone.ui.outsideAscii
 
@@ -120,6 +121,19 @@ internal object Words {
     )
 
     fun line(name: String): String = lines[name] ?: iso(name)
+
+    /** The names of a decision's result (internal/console/phone_apply.go), in the app's words. */
+    private val results = mapOf(
+        "expires_at" to "Until", "reviewed_at" to "Reviewed up to", "status" to "It is now", "state" to "It is now",
+        "access" to "Access", "denied" to "Denied", "batch_hash" to "The batch's hash", "new" to "Still new",
+    )
+
+    /** Any other name as words: its underscores read as spaces, and nothing else of it is changed. */
+    fun plainly(name: String): String = iso(name.replace('_', ' ').replaceFirstChar { it.uppercase() })
+
+    /** One line of what the server says became of a decision. A time is told in this phone's zone. */
+    fun result(name: String, value: String): String =
+        (results[name] ?: plainly(name)) + ": " + iso(if (name.endsWith("_at")) Times.local(value) else value)
 
     val digests = setOf("sum", "content_hash", "warrant_hash")
 

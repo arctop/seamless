@@ -177,6 +177,24 @@ class ShelfTest {
         job.cancelAndJoin()
     }
 
+    /** A proposal or a mishap report wakes nobody: a list that is followed is read again without a wake, and stays live. */
+    @Test
+    fun aListThatIsFollowedIsReadAgainNowAndThenWithoutAWake() = runBlocking {
+        val bench = Bench(Vectors.server("gate"))
+        val shelf = Shelf(LinkApi(bench.server), again = 40)
+        val job = CoroutineScope(Dispatchers.Unconfined).launch { shelf.follow() }
+        assertEquals(1, shelf.queue!!.rows.size)
+        bench.server.things += Vectors.thing("mishaps")
+        repeat(100) { if (shelf.queue!!.rows.size == 1) delay(20) }
+        assertEquals(2, shelf.queue!!.rows.size)
+        assertTrue(shelf.fresh)
+        assertEquals("one stream is held, however often the list is read", 1, bench.server.asked.count { it.startsWith("stream?") })
+        job.cancelAndJoin()
+        val read = shelf.readings
+        delay(120)
+        assertEquals("nothing is read once nobody follows", read, shelf.readings)
+    }
+
     @Test
     fun theCountIsTheServersAndNeverThePhones() = runBlocking {
         val bench = Bench(Vectors.server("gate", "held-write", "mishaps").apply { count = 7 })

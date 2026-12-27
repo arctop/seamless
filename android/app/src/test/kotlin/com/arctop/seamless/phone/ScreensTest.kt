@@ -806,6 +806,21 @@ class ScreensTest {
     }
 
     @Test
+    fun anAdvisoryApprovalSaysSoBeforeItIsSigned() {
+        val name = Vectors.items.keys.first { it.startsWith("access") && Vectors.thing(it).item.kind == "access" }
+        val plain = Vectors.server(name)
+        app.start(plain, TestApprover())
+        open(plain.things.single().item.id)
+        rule.onAllNodesWithTag("advisory", useUnmergedTree = true).assertCountEquals(0)
+
+        val server = FakeServer().apply { things += Vectors.thing(name, more = """"advisory":true""") }
+        app.start(server, TestApprover())
+        open(server.things.single().item.id)
+        says("advisory", "any process that holds the server's key can approve this too")
+        assertTrue("it stands before the decisions", top("advisory") < top("act approve"))
+    }
+
+    @Test
     fun whatIsNotLiveIsNotShownAsFresh() {
         val stale = Vectors.server("gate").apply { streamFails = true }
         app.start(stale, TestApprover())

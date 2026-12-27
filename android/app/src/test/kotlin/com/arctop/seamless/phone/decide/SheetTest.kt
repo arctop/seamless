@@ -9,6 +9,7 @@ import com.arctop.seamless.phone.core.Decisions
 import com.arctop.seamless.phone.core.Facts
 import com.arctop.seamless.phone.core.Item
 import com.arctop.seamless.phone.core.Wording
+import com.arctop.seamless.phone.core.iso
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -20,6 +21,21 @@ import org.junit.Test
 class SheetTest {
     private fun row(name: String): Row.Whole =
         Row.Whole(Item.read(Vectors.items.getValue(name)), read = true, facts = Vectors.facts[name]?.let { Facts.read(it) })
+
+    /** What became of a decision, and a proposal's members, are told in words: the server's own names are for programs. */
+    @Test
+    fun theServersNamesAreToldInWords() {
+        val told = Words.result("expires_at", "2026-12-26T15:00:00Z")
+        assertTrue(told, told.startsWith("Until: "))
+        assertFalse("a time is told in this phone's zone, not as it was written: $told", "T15:00:00Z" in told)
+        for (name in listOf("expires_at", "reviewed_at", "status", "state", "batch_hash", "a_name_of_a_later_release")) {
+            assertFalse(name, "_" in Words.result(name, "x"))
+        }
+        assertEquals(iso("A name of a later release"), Words.plainly("a_name_of_a_later_release"))
+        assertEquals(iso("Target.project"), Words.plainly("target.project"))
+        // A value is never changed: an id with an underscore stays that id.
+        assertTrue(Words.result("item", "some_name").contains("some_name"))
+    }
 
     @Test
     fun everyItemOfTheVectorsHasASheetMadeOfItsOwnBytes() {

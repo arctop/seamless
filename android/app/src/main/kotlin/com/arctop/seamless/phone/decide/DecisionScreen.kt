@@ -237,6 +237,12 @@ fun DecisionScreen(
             SignedPanel(sheet)
             UnsignedPanel(sheet, row.through)
         }
+        if (row.advisory) {
+            Notice(
+                "This server runs without peer_auth, so an approval is advisory: any process that holds the server's key can approve this too.",
+                icon = R.drawable.ic_warning, tag = "advisory",
+            )
+        }
         val unreadable = desk.shelf.unreadable[item.id]
         when {
             // Nothing is decided on half a reading: the facts and the detail come first.
@@ -487,7 +493,7 @@ private fun DonePanel(phase: Phase.Done) {
         }
         if (phase.result.isNotEmpty()) {
             Say("The server says (not signed):", style = Type.small)
-            for ((name, value) in phase.result) Say(iso(name) + ": " + iso(value), style = Type.body)
+            for ((name, value) in phase.result) if (value.isNotEmpty()) Say(Words.result(name, value), style = Type.body)
         }
     }
 }

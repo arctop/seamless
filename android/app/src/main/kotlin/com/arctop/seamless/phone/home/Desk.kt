@@ -76,7 +76,7 @@ class Desk private constructor(
     val approverKey: String?,
     hands: (Shelf, Stage) -> Pair<Deciding, Unlocking>,
 ) {
-    val shelf = Shelf(api, clock)
+    val shelf = Shelf(api, clock = clock)
     val stage = Stage()
     val decider: Deciding
     val unlocker: Unlocking

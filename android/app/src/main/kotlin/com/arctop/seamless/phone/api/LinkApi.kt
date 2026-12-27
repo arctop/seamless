@@ -340,6 +340,7 @@ class LinkApi(private val link: Link) : OwnerApi {
             ),
             page = one.text("page"),
             reportsMore = one.count("reports_more"),
+            advisory = one.flag("advisory"),
         )
     } catch (e: Refused) {
         Row.Unread(e.fault)
