@@ -1,7 +1,8 @@
+{{define "styles"}}<link rel="stylesheet" href="{{static "screen-access.css"}}">{{end}}
 {{define "content"}}
 {{with .Data}}{{$d := .}}
-<nav class="ax-crumb" aria-label="Where this is"><a href="/console/access">Access requests</a><span aria-hidden="true"> &rsaquo; </span><span class="mono">{{.Request.Short}}</span></nav>
-<article class="ax-request is-{{.Status}}" data-access-one="{{.Request.ID}}" aria-labelledby="ax-request-title">
+<nav class="ax-crumb ax-one-crumb" aria-label="Where this is"><a href="/console/access">Access requests</a><span aria-hidden="true"> &rsaquo; </span><span class="mono">{{.Request.Short}}</span></nav>
+<article class="ax-request ax-one is-{{.Status}}" data-access-one="{{.Request.ID}}" aria-labelledby="ax-request-title">
 {{with .Request}}
 <header class="ax-request-head">
   <div class="ax-request-top">
@@ -10,11 +11,11 @@
     <span class="ax-chips">{{if $d.LockedChip}}<span class="badge brand">locked</span>{{end}}{{if ne .Isolation "open"}}<span class="badge quiet">{{.Isolation}}</span>{{end}}{{if $d.Advisory}}<span class="ax-advisory"><span class="badge quiet">advisory</span>{{hintFor "the advisory tier" "Without peer_auth this approval is advisory: any process holding the bearer key can make it."}}</span>{{end}}</span>
     <span class="ax-request-state">{{if eq $d.Status "pending"}}{{timeLeft .ExpiresAt}}{{else}}<span class="badge {{if eq $d.Status "approved"}}ok{{else if eq $d.Status "denied"}}danger{{else}}quiet{{end}}">{{$d.Status}}</span>{{end}}<span class="ax-short"><span class="mono">{{.Short}}</span>{{copyBtn .Short}}</span></span>
   </div>
-  <p class="ax-ask">{{if .PID}}<span class="ax-prog">{{if $d.Who}}{{$d.Who}}{{else}}A process{{end}}</span>, pid {{.PID}},{{else if .Session}}Session <span class="ax-prog">{{.Session}}</span>{{else}}A session{{end}} asks to <strong>{{$d.Asks}}</strong> it{{if eq .Kind "grant"}}, for {{.From}}{{else if eq .Kind "move"}}, leaving {{if .From}}{{.From}}{{else}}the global scope{{end}}{{end}}.</p>
+  <p class="ax-ask">{{if .PID}}<span class="ax-prog">{{if $d.Who}}{{$d.Who}}{{else}}A process{{end}}</span>, pid {{.PID}},{{else if .Session}}Session <span class="ax-prog">{{.Session}}</span>{{else}}A session{{end}} asks to <strong>{{$d.Asks}}</strong> it{{if .Account}}, for one agent tab of the restricted account {{.Account}}{{else if eq .Kind "grant"}}, for {{.From}}{{else if eq .Kind "move"}}, leaving {{if .From}}{{.From}}{{else}}the global scope{{end}}{{end}}.</p>
 </header>
 
 {{if .Warnings}}
-<div class="ax-warnings" role="note" aria-label="Warnings">{{icon "triangle-alert"}}<ul>{{range $d.WarnLines}}<li>{{.}}</li>{{end}}</ul></div>
+<div class="ax-warnings" id="ax-warnings" role="note" aria-label="Warnings">{{icon "triangle-alert"}}<ul>{{range $d.WarnLines}}<li>{{.}}</li>{{end}}</ul></div>
 {{end}}
 
 <figure class="ax-reason">
@@ -27,8 +28,8 @@
     <h2 id="ax-checked-title" class="ax-kicker">{{icon "shield-check"}}Seamless checked</h2>
     <dl class="ax-facts">
       <dt>Program</dt><dd>{{if .PID}}{{if $d.Who}}<span class="ax-prog">{{$d.Who}}</span>, {{end}}pid {{.PID}}{{with .Program}}<code class="ax-path">{{.}}</code>{{end}}{{else}}none: without peer_auth the daemon knows no process{{end}}</dd>
-      {{if .PID}}<dt>Account</dt><dd>uid {{.UID}}</dd>{{end}}
-      <dt>Asks for</dt><dd>{{$d.Asks}}{{if eq .Kind "grant"}}, for sessions working in {{.From}}{{end}}</dd>
+      {{if .PID}}<dt>Account</dt><dd>uid {{.UID}}{{with .Account}}, the restricted account {{.}}{{end}}</dd>{{end}}
+      <dt>Asks for</dt><dd>{{$d.Asks}}{{if .Account}}, for one agent tab{{else if eq .Kind "grant"}}, for sessions working in {{.From}}{{end}}</dd>
       <dt>Kind</dt><dd>{{$d.KindWords}}</dd>
       {{if eq .Kind "move"}}<dt>Leaves</dt><dd>{{if .From}}{{.From}}{{else}}the global scope{{end}}</dd>{{end}}
       {{if eq .Kind "grant"}}<dt>Opens</dt><dd>{{with $d.Granted}}{{.Words}} <span class="faint">(approved)</span>{{else}}{{if eq .Access "read-write"}}read and write{{else}}read-only{{end}}{{if .AccessChoices}}, or read and write as you choose{{end}}{{end}}</dd>{{end}}
@@ -50,6 +51,7 @@
 
 {{if eq .Status "pending"}}
 <footer class="ax-decide" data-access-id="{{.Request.ID}}">
+<p class="ax-wait-note ax-recap">{{timeLeft .Request.ExpiresAt}}{{with .WarnLines}}<a href="#ax-warnings">{{icon "triangle-alert"}} {{plural (len .) "warning" "warnings"}} above</a>{{end}}</p>
 {{if .Advisory}}
   <form id="access-advisory" class="ax-decide-form" method="post" action="/console/access/{{.Request.ID}}/approve">
     <input type="hidden" name="digest" value="{{.Request.Digest}}">
@@ -75,20 +77,20 @@
     {{else if .PreFor}}
     <p class="ax-wait-note">Choose the access first: the passkey signs it with the duration.</p>
     {{else}}
-    <p class="ax-wait-note">{{icon "triangle-alert"}} The request changed while this page loaded. <a href="/console/access/{{.Request.ID}}?for={{.Selected}}{{if .Access}}&amp;access={{.Access}}{{end}}" data-seam-query>Look at it again</a>.</p>
+    <p class="ax-wait-note">{{icon "triangle-alert"}} <span>The request changed while this page loaded. <a href="/console/access/{{.Request.ID}}?for={{.Selected}}{{if .Access}}&amp;access={{.Access}}{{end}}" data-seam-query>Look at it again</a>.</span></p>
     {{end}}
     {{template "access-deny-button" .}}
     {{template "access-terminal" .}}
   </div>
   <p class="ax-note">Your passkey signs the {{if .Accesses}}access and the {{end}}duration selected, with the facts above. If the request changes, this page asks you to look again.</p>
-{{else if .PasskeyReady}}
-  <p class="ax-wait-note">{{icon "triangle-alert"}} A passkey works only on <a href="{{.Origin}}/console/access/{{.Request.ID}}?for={{.Selected}}{{if .Access}}&amp;access={{.Access}}{{end}}">{{.Origin}}</a>.</p>
+{{else if and .PasskeyReady (not .OriginAway)}}
+  <p class="ax-wait-note">{{icon "triangle-alert"}} <span>A passkey works only on <a href="{{.Origin}}/console/access/{{.Request.ID}}?for={{.Selected}}{{if .Access}}&amp;access={{.Access}}{{end}}">{{.Origin}}</a>.</span></p>
   <div class="ax-actions">
     {{template "access-deny-button" .}}
     {{template "access-terminal" .}}
   </div>
 {{else}}
-  <p class="ax-wait-note">No passkey is enrolled here, so approve it in your own terminal: <code>seam approve {{.Request.Short}}</code>{{copyBtn (printf "seam approve %s" .Request.Short)}}</p>
+  <p class="ax-wait-note">{{if .PasskeyReady}}The passkeys here work only in a browser on the server itself{{else}}No passkey is enrolled here{{end}}, so approve it in your own terminal: <code>seam approve {{.Request.Short}}</code>{{copyBtn (printf "seam approve %s" .Request.Short)}}</p>
   <div class="ax-actions">
     {{template "access-deny-button" .}}
   </div>

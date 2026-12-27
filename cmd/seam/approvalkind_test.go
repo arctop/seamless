@@ -210,3 +210,15 @@ func TestDecidable_ADeniedMove(t *testing.T) {
 	require.Equal(t, 1, rig.run("R-7F3K"))
 	require.Contains(t, rig.errb.String(), "R-7F3K was denied: nothing to decide (the agent stays in example-ops until it asks again)")
 }
+
+// A restricted account's agent tab asks to read and write: the terminal never
+// calls that a read-only grant.
+func TestApprove_ATabRequestSaysThatItWrites(t *testing.T) {
+	f := factsOf(reqA, "R-7F3K", "example-legal")
+	f.Kind, f.Access, f.From, f.Account = "grant", "read-write", "example-ops", "_example_talker"
+	rig := newApproveRig(t, routes(t, byRef(t, f)), "n\n")
+	rig.run("R-7F3K")
+	out := rig.out.String()
+	require.Contains(t, out, "  Kind            a grant to one agent tab of a restricted account, reading and writing\n")
+	require.NotContains(t, out, "read-only grant")
+}

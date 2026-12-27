@@ -735,7 +735,11 @@ choice reloads the page in place, and the passkey signs the duration selected
 (`seam approve --passkey` opens the page, and `--for` selects the duration). A
 grant that offers read and write asks its access too, with neither selected:
 no passkey signs it until you choose one. The page denies without a passkey,
-after asking in the page. `/console/access` lists every waiting request, then
+after asking in the page. The page fits a phone: a link opened there signs you
+in first when it must and comes back to the request, and a request already
+settled says what became of it. Opening it approves nothing. A phone's passkey
+needs the server's own https name: at a bare IP address the page can only deny.
+`/console/access` lists every waiting request, then
 everything open right now - live leases, read grants and console unlocks in one
 list, what ends first first, each with its time left and **Revoke** or **Lock
 again**.
