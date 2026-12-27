@@ -14,7 +14,13 @@ Rebuild them, once a change is meant (phones in use hold the old form):
 - The files are plain JSON in ASCII. Every other character is a `\u` escape, so none is invisible.
 - `bytes`, `message`, `signature`, keys and `der` are binary: base64url without padding.
 - A hash is `sha256:` and 64 lowercase hex digits. Two facts inside items are bare hex instead: a warrant's `warrant_hash` and a
-  plan's `sum`. A leaf is bare hex.
+  plan's `sum`. So is the `digest` of a request's facts. A leaf is bare hex.
+- Both keys are on P-256, in two forms. The transport `public_key` is a DER SubjectPublicKeyInfo, 91 bytes. The approver `public_key`
+  is the bare point, 65 bytes: `04`, x, y. A `private_key` is the 32 bytes of the number.
+- A key's `fingerprint` is the first 80 bits of the SHA-256 over those same `public_key` bytes: 16 symbols of Crockford's base32
+  (`0-9` and `A-Z` without I, L, O and U), in groups of four.
+- A signature is ECDSA over the SHA-256 of `message`, in ASN.1 DER. The pairing has two over one message: `signature` by the approver
+  key, `transport_signature` by the transport key. The session's is the transport key's, a decision's and an unlock's the approver key's.
 - `reads`, `members` and `body` are for reading and comparing. The bytes decide.
 
 ## The files
@@ -39,7 +45,8 @@ client verifies these signatures and never reproduces them.
 1. **Parse strictly.** Refuse a second member of one name (also one spelled with an escape), invalid UTF-8, a lone surrogate, anything
    before or after the object, and whatever RFC 8259 does not allow. Many platform parsers accept some of these.
 2. **Know the form.** Refuse a version (`v`) it does not know, a member it does not know, a missing one, and a value of another type.
-   An item's `v` is the number 1, a request's facts' the string `"1"`.
+   An item's and an entry's `v` is the number 1, a request's facts' the string `"1"`. An entry's `payload` is the one part without a
+   fixed list of members: it depends on the entry's `kind`, and it may hold numbers.
 3. **Hash the bytes it was handed,** never a copy it wrote again. An answer's own `hash` field is no evidence.
 4. **Match the facts to the item:** the facts' `id` is the item's `thing`, and their `project` the item's.
 5. **Draw what is signed from the parsed bytes alone.** Text is as stored, but for an item's lines marked `words`: a reason, a session, a

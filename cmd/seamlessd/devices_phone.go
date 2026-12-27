@@ -65,13 +65,20 @@ const phoneCheckName = "phones"
 // phoneChecks are doctor's rows for the phones feature: none unless the file
 // or the environment asks for it, so a default doctor reads exactly as
 // before. On, how a phone pairs, whether one can find this server, and how
-// many are paired and waiting; asked for and unable to start, why.
+// many are paired and waiting; asked for and unable to start, why. What a
+// pairing left half behind is said either way (phoneHalvesCheck), wherever
+// `seamlessd devices` answers, as the Devices page lists the phones of a
+// server that turned the feature off.
 func phoneChecks(ctx context.Context, cfg config.Config, db *sql.DB) []check {
 	if !features.Enabled(cfg.Features, features.Phones) {
-		return nil
+		if !pairingOn(cfg) {
+			return nil
+		}
+		return phoneHalvesCheck(ctx, db)
 	}
 	if why := phonesWhyOff(cfg); why != "" {
-		return []check{{statusWarn, phoneCheckName, "features.phones is on, but the feature did not start: " + why}}
+		return append([]check{{statusWarn, phoneCheckName, "features.phones is on, but the feature did not start: " + why}},
+			phoneHalvesCheck(ctx, db)...)
 	}
 	out := []check{{statusOK, phoneCheckName, "on: a phone pairs through the app, then waits until you pair it with " +
 		"`seamlessd devices phone` in a terminal here; it opens sessions under " + devices.OwnerAPIPrefix + " and nowhere else"}}
@@ -100,7 +107,54 @@ func phoneChecks(ctx context.Context, cfg config.Config, db *sql.DB) []check {
 		}
 		out = append(out, check{statusInfo, phoneCheckName, line}, pushCheck(ctx, db))
 	}
-	return out
+	return append(out, phoneHalvesCheck(ctx, db)...)
+}
+
+// phoneHalvesCheck is doctor's row about the halves of a pairing that stand
+// alone (store.PhoneHalves), with what ends each; none when there is none.
+// Only an earlier release, run on this database after a downgrade, leaves
+// one. `seamlessd devices revoke` ends a phone without its key. No verb ends a
+// key without its phone by itself: `approvers remove` refuses a phone's key,
+// and only `approvers reset`, which ends every credential, deletes it. So the
+// row says that the key does nothing where it is.
+func phoneHalvesCheck(ctx context.Context, db *sql.DB) []check {
+	if db == nil {
+		return nil
+	}
+	phones, keys, err := store.PhoneHalves(ctx, db)
+	if err != nil {
+		return []check{{statusFail, phoneCheckName, "paired phones and their keys: " + err.Error()}}
+	}
+	if len(phones) == 0 && len(keys) == 0 {
+		return nil
+	}
+	var parts []string
+	if n := len(phones); n > 0 {
+		parts = append(parts, fmt.Sprintf("%d paired phone(s) without an approver key: %s. Such a phone opens no session. "+
+			"End it with `seamlessd devices revoke %s`, then pair it again from its app", n, phoneHalvesList(phones), phones[0].ID))
+	}
+	if n := len(keys); n > 0 {
+		parts = append(parts, fmt.Sprintf("%d approver key(s) of a phone that is not paired: %s. Such a key approves nothing here "+
+			"and can stay. Only `seamlessd approvers reset --yes` removes it, with every passkey, Touch ID key and phone", n,
+			phoneHalvesList(keys)))
+	}
+	return []check{{statusWarn, phoneCheckName, strings.Join(parts, ". ") + ". An earlier release of Seamless left this, run on " +
+		"this database: revoke every phone before you go back to one"}}
+}
+
+// phoneHalvesShown is how many halves doctor's row names.
+const phoneHalvesShown = 3
+
+// phoneHalvesList names the first of halves, each with its id.
+func phoneHalvesList(halves []store.PhoneHalf) string {
+	var out []string
+	for _, h := range halves[:min(len(halves), phoneHalvesShown)] {
+		out = append(out, h.Name+" ("+h.ID+")")
+	}
+	if more := len(halves) - phoneHalvesShown; more > 0 {
+		out = append(out, fmt.Sprintf("and %d more", more))
+	}
+	return strings.Join(out, ", ")
 }
 
 // phoneFacts are what a phone needs to find this server, as a one-shot

@@ -61,7 +61,7 @@ out only once you sign the request, with a passkey or a hardware key.
 specification for that program: the warrant's canonical form, its passkey and
 SSH proofs, every check in order, and test vectors for any language.
 
-The last three are operational. [Import, back up & restore](/guides/data/) covers
+The last four are operational. [Import, back up & restore](/guides/data/) covers
 the daily backups a release install takes on its own and restoring one from the
 console, putting `~/.seamless` in git, what deleting `seam.db` actually costs
 (the record of sessions, tasks, trials and events, never a memory or note), and
@@ -69,7 +69,9 @@ moving to a new machine.
 [Share one daemon across your computers](/guides/network-install/) is the
 opt-in multi-computer shape: the Server's setup, each Client, pairing on the
 Devices page, approvals from any browser, and the daemon-side captures a
-remote device honestly does not get.
+remote device honestly does not get. [Decide from your phone](/guides/your-phone/)
+pairs a phone with that server: what it may decide, what each fingerprint touch
+signs, and how you revoke it.
 [Troubleshooting](/guides/troubleshooting/) is symptom-first, written for a
 system whose hooks deliberately fail open - where a broken install looks like
 silence, not an error message.

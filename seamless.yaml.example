@@ -900,9 +900,10 @@ update:
 #   # approves anything that opens one (a lock's access request or its
 #   # refresh, and a read grant, a tab request or a move whose target is
 #   # locked) and no phone unlocks one to read it: those stay with a passkey,
-#   # the Touch ID key and the terminal. A phone still decides everything
-#   # else it may, and still denies. It means something only under peer_auth,
-#   # where projects are locked.
+#   # the Touch ID key and the terminal. A phone decides nothing about
+#   # an item of a locked project then, a denial included, and still decides
+#   # everything else. It means something only under peer_auth, where projects
+#   # are locked.
 #   keep_out_of_locked_projects: false
 #   # Push servers of your own that a phone may be woken through (UnifiedPush).
 #   # Any public https host on port 443 works without an entry, and Google's push

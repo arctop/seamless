@@ -168,6 +168,8 @@ var c=q.get("client")||localStorage.getItem("clients")||"";var cs=c.split(",").f
         
         <li><a href="../../guides/network-install/">Share one daemon across your computers</a></li>
         
+        <li><a href="../../guides/your-phone/">Decide from your phone</a></li>
+        
         <li><a href="../../guides/peer-auth/">Lock projects behind your approval</a></li>
         
         <li><a href="../../guides/family-fences/">Fence a family of projects</a></li>
@@ -840,8 +842,8 @@ catalog's bound, and each catalog
 not know, so the example file leaves it commented out.</p>
 <h3 id="phones">Phones</h3>
 <p><code>features.phones</code> (<code>SEAMLESS_FEATURES_PHONES</code>) lets a phone with the Seamless
-app <a href="../../guides/network-install/#pair-a-phone">pair with this server</a> and open
-short sessions on its owner API (<code>/api/owner/v1</code>). It is off by default, and
+app <a href="../../guides/your-phone/">pair with this server</a> and open short sessions on its
+<a href="../../reference/owner-api/">owner API</a> (<code>/api/owner/v1</code>). It is off by default, and
 unlike the other <code>features:</code> keys it is no console switch: the file and the
 environment alone turn it on, no stored override covers it, and a restart
 applies it. It needs TLS on the daemon's own listener (<code>tls.cert_file</code> and
@@ -859,13 +861,14 @@ the SHA-256 fingerprint of a certificate's DER form: 64 hex digits, or what
 certificate the daemon's own listener serves is always accepted beside
 them. The first entry is the one the pairing text names, so list the
 certificate phones see now first, and the next one after it before a
-renewal. A proxy that ends TLS must dial the daemon over TLS too. Anything
-that is not such a fingerprint stops the daemon at startup.</li>
+renewal. A proxy that ends TLS must dial the daemon over TLS too, and has
+<a href="../../guides/your-phone/#behind-a-proxy">two more duties</a>. Anything that is not
+such a fingerprint stops the daemon at startup.</li>
 <li><code>keep_out_of_locked_projects</code> (default false) keeps every paired phone away
-from locked projects: no phone approves anything that opens one, and none
-unlocks one to read it. Those stay with a passkey, the Touch ID key and the
-terminal. A phone still decides everything else it may, and still denies. It
-means something only under <code>peer_auth</code>, where projects are locked.</li>
+from locked projects: none unlocks one to read it, and none decides anything
+about one, a denial included. Those stay with a passkey, the Touch ID key and
+the terminal. A phone still decides everything else it may. It means
+something only under <code>peer_auth</code>, where projects are locked.</li>
 <li><code>push_hosts</code> lists push servers of your own that a phone may be woken
 through (UnifiedPush): a host name or an address, with <code>:port</code> when that is
 not 443, or a range of a private network or a tailnet. Any public https host
@@ -2421,9 +2424,10 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # approves anything that opens one (a lock&#39;s access request or its</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # refresh, and a read grant, a tab request or a move whose target is</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # locked) and no phone unlocks one to read it: those stay with a passkey,</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="c">#   # the Touch ID key and the terminal. A phone still decides everything</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="c">#   # else it may, and still denies. It means something only under peer_auth,</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="c">#   # where projects are locked.</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # the Touch ID key and the terminal. A phone decides nothing about</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # an item of a locked project then, a denial included, and still decides</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # everything else. It means something only under peer_auth, where projects</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # are locked.</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   keep_out_of_locked_projects: false</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # Push servers of your own that a phone may be woken through (UnifiedPush).</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # Any public https host on port 443 works without an entry, and Google&#39;s push</span><span class="w">

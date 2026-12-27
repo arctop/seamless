@@ -168,6 +168,8 @@ var c=q.get("client")||localStorage.getItem("clients")||"";var cs=c.split(",").f
         
         <li><a href="../../guides/network-install/">Share one daemon across your computers</a></li>
         
+        <li><a href="../../guides/your-phone/">Decide from your phone</a></li>
+        
         <li><a href="../../guides/peer-auth/">Lock projects behind your approval</a></li>
         
         <li><a href="../../guides/family-fences/">Fence a family of projects</a></li>
@@ -700,7 +702,7 @@ nothing, and their rows say so.</p>
 <tr>
 <td>Revoke a device, or deny a pairing</td>
 <td><code>POST /console/devices/{id}/revoke</code></td>
-<td>Revokes a paired device: its credential is refused from its next request, and the requests it is making end. A pairing that waits is denied instead. A <a href="../../guides/network-install/#pair-a-phone">phone</a> is revoked or denied by the same route: its sessions end, its approver key is removed, and the leases and read grants that key approved end with it. Refused from an agent's process on the peer_auth socket, and from a paired device, peer_auth on or off.</td>
+<td>Revokes a paired device: its credential is refused from its next request, and the requests it is making end. A pairing that waits is denied instead. A <a href="../../guides/your-phone/#lost-phone">phone</a> is revoked or denied by the same route: its sessions end, its approver key is removed, and the leases and read grants that key approved end with it. Refused from an agent's process on the peer_auth socket, and from a paired device, peer_auth on or off.</td>
 </tr>
 <tr>
 <td>File a scope warrant's renewal</td>
@@ -6119,10 +6121,10 @@ minute per device, so a new one shows from that computer's first request
 carries them in each device's <code>builds</code> (<code>relay</code>, <code>seam</code>: <code>version</code>, <code>source</code>,
 <code>none</code>, <code>behind</code>, <code>seen_at</code>), and this server's release as <code>server_build</code>.</li>
 <li><strong>Phones</strong> - only while the server has the
-<a href="../../guides/network-install/#pair-a-phone">phones feature</a> on, or still holds
-a phone: the pairing text the app takes to find this server (its https
-address and its certificate's fingerprint, no secret), and the terminal
-command that pairs a phone, each with a copy button. <strong>Waiting for the
+<a href="../../guides/your-phone/">phones feature</a> on, or still holds a phone: the pairing
+text the app takes to find this server (its https address and its
+certificate's fingerprint, no secret), as text and as a QR code to scan, and
+the terminal command that pairs a phone, with copy buttons. <strong>Waiting for the
 terminal</strong> lists each phone that asked: its name, both key fingerprints,
 the address it asked from, until when it waits and what the app says of
 itself (its own report, which nothing checks), with <strong>Deny</strong>. <strong>Paired

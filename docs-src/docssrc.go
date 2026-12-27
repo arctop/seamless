@@ -23,4 +23,5 @@ import "embed"
 //go:embed guides/message-board.md guides/network-install.md guides/peer-auth.md
 //go:embed guides/plan-mode.md guides/research-trials.md guides/troubleshooting.md
 //go:embed guides/warrants.md guides/write-good-memories.md guides/write-screening.md
+//go:embed guides/your-phone.md
 var Help embed.FS

@@ -1089,3 +1089,66 @@ func TestCarriesPoint(t *testing.T) {
 	require.Equal(t, point, transportPoint(pairPhSPKI(point)))
 	require.Nil(t, transportPoint([]byte("short")))
 }
+
+// What one half of a pairing leaves without the other is found, by its id and
+// its name, and nothing else is: a whole pairing, a phone that waits, an ended
+// one, a computer and a passkey are no halves. This release writes none; the
+// statements are the ones of the release before migration 080.
+func TestPhoneHalves_FindsWhatAnEarlierReleaseLeaves(t *testing.T) {
+	ctx := context.Background()
+	db := deviceDB(t)
+	exec := func(q string, args ...any) {
+		res, err := db.ExecContext(ctx, q, args...)
+		require.NoError(t, err)
+		n, err := res.RowsAffected()
+		require.NoError(t, err)
+		require.EqualValues(t, 1, n)
+	}
+	none := func(why string) {
+		phones, keys, err := PhoneHalves(ctx, db)
+		require.NoError(t, err)
+		require.Empty(t, phones, why)
+		require.Empty(t, keys, why)
+	}
+	none("an empty database")
+	judgePairRelay(t, db, "example-laptop")
+	pairPhActive(t, db, "phone-whole", "whole", deviceT0)
+	gone, _ := pairPhActive(t, db, "phone-gone", "gone", deviceT0)
+	_, _, err := RevokeDeviceEndingAccess(ctx, db, gone.ID, DeviceByConsole, deviceT0)
+	require.NoError(t, err)
+	waits, _ := pairPhBegin(t, db, "phone-waits", "waits", "203.0.113.7", deviceT0)
+	none("whole pairings, a waiting phone and a revoked one")
+
+	// `approvers reset` deletes every credential and knows no phone.
+	reset, resetKey := pairPhActive(t, db, "phone-reset", "reset", deviceT0)
+	exec(`DELETE FROM approver_credentials WHERE id = ?`, resetKey.ID)
+	// A passkey approves any row that waits.
+	exec(`UPDATE devices SET status = ?, enrolled_at = ?, approved_by = ? WHERE id = ?`, DeviceActive, core.FormatTime(deviceT0),
+		"01PASSKEY", waits.ID)
+	// A revocation ends the row alone.
+	revoked, revokedKey := pairPhActive(t, db, "phone-revoked", "revoked", deviceT0)
+	exec(`UPDATE devices SET status = ?, revoked_at = ?, revoked_by = ? WHERE id = ?`, DeviceRevoked, core.FormatTime(deviceT0),
+		DeviceByConsole, revoked.ID)
+
+	phones, keys, err := PhoneHalves(ctx, db)
+	require.NoError(t, err)
+	require.ElementsMatch(t, []PhoneHalf{{ID: reset.ID, Name: "phone-reset"}, {ID: waits.ID, Name: "phone-waits"}}, phones)
+	require.Equal(t, []PhoneHalf{{ID: revokedKey.ID, Name: "phone-revoked"}}, keys)
+
+	// What doctor's row says ends each does: a revocation the phones, a reset
+	// the key.
+	for _, p := range phones {
+		_, _, err := RevokeDeviceEndingAccess(ctx, db, p.ID, DeviceByTerminal, deviceT0)
+		require.NoError(t, err)
+	}
+	phones, keys, err = PhoneHalves(ctx, db)
+	require.NoError(t, err)
+	require.Empty(t, phones)
+	require.Len(t, keys, 1)
+	_, _, err = RevokeDeviceEndingAccess(ctx, db, revoked.ID, DeviceByTerminal, deviceT0)
+	require.ErrorIs(t, err, ErrDeviceEnded, "a phone that ended is not revoked again")
+	require.ErrorIs(t, RemoveApprover(ctx, db, revokedKey.ID), ErrApproverOfPhone, "nor is its key removed by itself")
+	_, err = ResetApproversAll(ctx, db, deviceT0)
+	require.NoError(t, err)
+	none("after a reset")
+}

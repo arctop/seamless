@@ -40,7 +40,8 @@ type Phones struct {
 	// lock's access request or its refresh, and a read grant, a tab request
 	// or a move whose target is locked), and no phone unlocks one to read it.
 	// Those stay with a passkey, the Touch ID key and the terminal. A phone
-	// still decides everything else it may, and still denies. Off, the
+	// decides nothing about an item of a locked project then, a denial
+	// included, and still decides everything else. Off, the
 	// default, a phone approves and opens what a passkey does. It is for an
 	// owner who wants a phone for everyday decisions and keeps locked
 	// projects at the computer. It means something only under peer_auth,

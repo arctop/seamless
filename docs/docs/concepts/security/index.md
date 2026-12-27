@@ -19,7 +19,8 @@ plant for the sessions that come after it, and what it can open without you.
 
 The other risks are the usual ones for software that runs on your computer: a
 program elsewhere on your network, another account on the same computer, a
-release that is not what it claims to be, and lost data.
+release that is not what it claims to be, lost data, and, once you pair one, a
+[stolen phone](#phone).
 
 ## A fresh install {#fresh-install}
 
@@ -85,10 +86,11 @@ Everything else is something you set up or an agent asked for:
   Tailscale for the certificate.
 - **The Touch ID approver**, if you choose to install it: the app comes from
   GitHub, and so do its updates.
-- **A push service, once a phone registers for push**
-  ([below](#push)): one encrypted message when something begins to wait on you,
-  to Google's push service or to the UnifiedPush server you chose. With no phone
-  registered, nothing is sent.
+- **A push service, once a paired phone registers for one**
+  ([below](#push)): Google's, or the UnifiedPush server you chose. Your server
+  sends it a wake when something begins to wait on you: encrypted for that
+  phone, always of one length, with no project, title or agent in it. With no
+  phone registered, nothing is sent.
 
 The console adds nothing to this list. The daemon serves it whole: its pages,
 stylesheet, scripts and typefaces name no other host, and an image in text an
@@ -251,6 +253,44 @@ between ([networked Seamless](https://thereisnospoon.org/docs/concepts/networked
 Your own network or tailnet is the boundary. The public internet is not a
 supported one.
 
+## Your phone {#phone}
+
+A phone you pair can decide what waits on you
+([decide from your phone](https://thereisnospoon.org/docs/guides/your-phone/)). It is off by default. The phone
+holds two keys made in its secure hardware: one opens short sessions that only
+read, and one signs, one decision for each fingerprint touch. The server builds
+the signed message again from its own state, so a signature holds for that item,
+that choice and that phone, once. Only a terminal on the server pairs a phone,
+and no phone ever signs in to the console, changes a lock, restores a backup,
+enrolls a key or signs a warrant.
+
+- **A stolen phone, locked.** Its thief cannot take the keys out of it, and a
+  wake that arrives says no more than that something of a kind waits.
+- **A stolen phone, unlocked and in the app.** It reads what you read there:
+  what waits, the work, and a locked project you had opened, for the rest of its
+  3 hours at most. It decides nothing and opens nothing more: each decision
+  takes your fingerprint or face, and the PIN does not stand in for it. A finger
+  the thief adds ends the signing key for good. Somebody who can make you touch
+  it can decide what you can.
+- **A hostile push service.** It learns that this phone was woken, when, how
+  often, from which address and under which server key. It can hold a wake back
+  or send an old one again. It cannot read one or make one up, and no wake
+  decides anything.
+- **A hostile network.** It can cut the phone off. It cannot read along: the
+  phone holds the server to the certificate it paired with, or to a renewed one
+  that a public authority issued for the same name. An impostor who got such a
+  certificate wrongly could show the phone false content and no more. The phone
+  signs the certificate it saw into every session, so your server opens none for
+  the impostor. Anyone who reaches the server can ask to pair, and can crowd out
+  a phone that waits to be paired, never one that is paired
+  ([what they can do](https://thereisnospoon.org/docs/guides/your-phone/#who-else-can-ask)).
+
+Revoking a phone works at once, also when the phone cannot be reached. It ends
+the phone's access and every lease and read grant its key approved, and leaves
+[the rest it decided](https://thereisnospoon.org/docs/guides/your-phone/#what-stays). To keep phones out of
+locked projects altogether, set
+[`phones.keep_out_of_locked_projects`](https://thereisnospoon.org/docs/guides/your-phone/#keep-phones-out).
+
 ## Releases and updates {#releases-and-updates}
 
 - The installers check every archive against the release's `checksums.txt`,
@@ -296,6 +336,10 @@ default.
   session can start without its briefing.
 - **Your embeddings provider.** Text sent to be embedded is in the hands of
   the provider you configure ([above](#outbound)).
+- **The app on your phone.** The server checks every signature and trusts
+  nothing the app says of itself. But what you see before you touch is drawn by
+  the app, so a tampered one could spend your touch on another item that waits.
+  Get it from [the two places it comes from](https://thereisnospoon.org/docs/guides/your-phone/#get-the-app).
 - **Windows** has no `peer_auth`, relay or Server role.
 
 ## Choosing a setup {#choosing}
@@ -308,6 +352,7 @@ default.
 | A project even your own agents open only with your approval | `peer_auth`, then lock the project | [peer_auth](https://thereisnospoon.org/docs/guides/peer-auth/) |
 | Unattended agents with a narrower reach | A restricted agent account | [Restricted accounts](https://thereisnospoon.org/docs/guides/peer-auth/#restricted-local-accounts) |
 | One memory across your computers | Networked mode | [Network install](https://thereisnospoon.org/docs/guides/network-install/) |
+| To decide what waits while you are away from your computer | `features.phones`, then pair the phone | [Your phone](https://thereisnospoon.org/docs/guides/your-phone/) |
 
 ## Report a security problem {#report}
 

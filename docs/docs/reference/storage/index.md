@@ -35,6 +35,8 @@ restore/ Only around a restore: what it staged, and its result
 pending.json A restore staged or under way; while it exists, updates wait
 last.json The last restore's result, shown until dismissed
 {id}/ archive.tar.gz (the verified copy of the backup), new/ (the restored data, before the swap), previous/ (the data a replace set aside, until it is saved as a backup)
+push/ Only once a phone asked to be woken: 0700, in no backup
+vapid.pem The key this server names itself with to a push service, 0600
 update/ The update check's and the updater's record (release builds only)
 state.json Last check, cached release list, running daemon, automatic-update state
 update.lock The updater's lock; never delete it

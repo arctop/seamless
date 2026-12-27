@@ -593,3 +593,47 @@ func revokePhonesTx(ctx context.Context, tx *sql.Tx, by, at string) (int64, erro
 	}
 	return n, nil
 }
+
+// PhoneHalf is one half of a phone's pairing that stands without the other:
+// a paired phone by its device id, or an approver key by its credential id,
+// each with its name.
+type PhoneHalf struct{ ID, Name string }
+
+// PhoneHalves lists what a pairing leaves when only one half of it ended:
+// phones are the active phones without an enrolled approver key, keys the
+// phones' approver keys whose phone is not active. This release writes
+// neither: ActivatePhone makes both halves and a revocation ends both, each in
+// one transaction. A release from before migration 082, run on this database,
+// writes both kinds (the migration's paragraph on a rollback). Neither is
+// taken for a paired phone here: a phone without its key opens no session,
+// and a key without its phone verifies nothing.
+func PhoneHalves(ctx context.Context, db *sql.DB) (phones, keys []PhoneHalf, err error) {
+	const op = "store.PhoneHalves"
+	// One statement, so a phone that is paired or revoked meanwhile is seen
+	// whole.
+	rows, err := db.QueryContext(ctx, `SELECT 0 AS half, id, name FROM devices WHERE kind = ?1 AND status = ?2
+			AND id NOT IN (SELECT device_id FROM approver_credentials WHERE kind = ?3)
+		UNION ALL SELECT 1, id, name FROM approver_credentials WHERE kind = ?3
+			AND device_id NOT IN (SELECT id FROM devices WHERE kind = ?1 AND status = ?2)
+		ORDER BY half, id`, DevicePhoneKind, DeviceActive, ApproverPhone)
+	if err != nil {
+		return nil, nil, fmt.Errorf("%s: %w", op, err)
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var half int
+		var h PhoneHalf
+		if err := rows.Scan(&half, &h.ID, &h.Name); err != nil {
+			return nil, nil, fmt.Errorf("%s: %w", op, err)
+		}
+		if half == 0 {
+			phones = append(phones, h)
+		} else {
+			keys = append(keys, h)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, nil, fmt.Errorf("%s: %w", op, err)
+	}
+	return phones, keys, nil
+}

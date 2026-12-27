@@ -186,10 +186,11 @@ func (d deviceRow) Ident() string {
 	return d.Fingerprint
 }
 
-// ApprovedHow says what approved it.
+// ApprovedHow says what approved it: the credential that did may be a
+// passkey's or a paired phone's key.
 func (d deviceRow) ApprovedHow() string {
 	if d.ApprovedBy != "" {
-		return "your passkey"
+		return "your approval"
 	}
 	return "its one-time code"
 }
