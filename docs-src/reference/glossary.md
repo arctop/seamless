@@ -211,7 +211,7 @@ resolved from an explicit argument, a bound session, or the agent's cwd.
 
 **Proposal** - the Seamless gardener's output: a suggestion for the owner to
 review, applied only when someone decides to, with `gardener_apply` or from the
-console's Gardener inbox.
+console's Review.
 
 **Provenance** - the Seamless record of where knowledge came from and what
 replaced it: `source_session`, `superseded_by`, `invalid_at`.

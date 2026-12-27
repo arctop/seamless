@@ -199,7 +199,7 @@ func TestProjectIsolation_ProvenanceLine(t *testing.T) {
 			const line = "global memories originated in this project's sessions"
 			if tc.want {
 				require.Contains(t, out.String(), "12 "+line)
-				require.Contains(t, out.String(), "relocation proposals will be filed in the Gardener inbox")
+				require.Contains(t, out.String(), "relocation proposals will be filed in the console's Review")
 			} else {
 				require.NotContains(t, out.String(), line)
 			}

@@ -116,8 +116,9 @@ briefing, forever.
 
 So tightening runs a provenance audit: it traces global memories back through
 `source_session` to the sessions that wrote them, and for each one that belonged
-to this project it files a **relocate** proposal in the
-[Gardener inbox](/concepts/gardener/) offering to move it behind the fence.
+to this project it files a **relocate** proposal in
+[Review](/concepts/gardener/), the Gardener's queue, offering to move it behind
+the fence.
 
 Two things this deliberately is not. It does not move anything on its own -
 the gardener only ever proposes a relocate, and dismissing it is how you say the

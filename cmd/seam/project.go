@@ -271,7 +271,7 @@ func printIsolationProvenance(e *env, n int) {
 		return
 	}
 	fmt.Fprintf(e.stdout, "  %d global memories originated in this project's sessions; "+
-		"relocation proposals will be filed in the Gardener inbox\n", n)
+		"relocation proposals will be filed in the console's Review\n", n)
 }
 
 // printIsolationFiled reports what the apply actually did, as opposed to what
@@ -288,5 +288,5 @@ func printIsolationFiled(e *env, n int) {
 	if n == 1 {
 		noun = "relocation proposal"
 	}
-	fmt.Fprintf(e.stdout, "  filed %d %s in the Gardener inbox\n", n, noun)
+	fmt.Fprintf(e.stdout, "  filed %d %s in the console's Review\n", n, noun)
 }
