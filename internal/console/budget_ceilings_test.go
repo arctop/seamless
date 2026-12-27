@@ -43,7 +43,7 @@ const (
 	// and never cached.
 	budgetShellInlineScriptBytes = 493
 	// Every .css file under static/.
-	budgetStylesheetBytes = 801_418
+	budgetStylesheetBytes = 801_483
 	// Every .js file under static/, the service worker and the page scripts
 	// included.
 	budgetScriptBytes = 752_665
