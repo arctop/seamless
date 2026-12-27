@@ -75,6 +75,9 @@ interface Link {
     /** Throws [NoReply]. [body] is JSON. */
     suspend fun post(path: String, body: ByteArray): Reply
 
+    /** Throws [NoReply]. */
+    suspend fun delete(path: String): Reply
+
     /** The lines of a stream as they come, until it ends or the collector stops. Throws [NoReply]. */
     fun lines(path: String): Flow<String>
 }

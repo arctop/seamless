@@ -207,7 +207,7 @@ if [ -z "$DRY" ]; then
 		die "a local tag $TAG exists, and its manifest cannot take the app any more: git tag -d $TAG, run this, then scripts/release/macos.sh"
 	# The app's CI runs on a change to the app alone (.github/workflows/android.yml),
 	# so what counts is a green run on main that holds the last such change.
-	touched=$(git log -1 --format=%H HEAD -- android internal/phonemsg/testdata .github/workflows/android.yml)
+	touched=$(git log -1 --format=%H HEAD -- android internal/phonemsg/testdata internal/ownerapi/golden internal/push/testdata .github/workflows/android.yml)
 	gh run list --repo "$REPO" --workflow Android --branch main --limit 100 --json headSha,conclusion \
 		--jq '.[] | select(.conclusion == "success") | .headSha' >"$WORK/green.txt"
 	green=

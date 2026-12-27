@@ -151,6 +151,9 @@ internal class FakeServer(
         }
     }
 
+    /** The one address that is deleted is the push registration, and this server sends no pushes. */
+    override suspend fun delete(path: String): Reply = if (offline) throw NoReply(NoReply.Why.Offline) else problem(404, "path")
+
     override fun lines(path: String): Flow<String> = flow {
         if (offline || streamFails) throw NoReply(NoReply.Why.Offline)
         asked += path

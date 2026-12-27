@@ -41,6 +41,7 @@ import com.arctop.seamless.phone.ui.Space
 import com.arctop.seamless.phone.ui.Spread
 import com.arctop.seamless.phone.ui.Tone
 import com.arctop.seamless.phone.ui.Type
+import com.arctop.seamless.phone.wake.Notifications
 import kotlinx.coroutines.launch
 
 /** What is wrong with this phone's pairing, in words that say what the owner can do about it. */
@@ -109,6 +110,7 @@ fun ThisPhoneScreen(desk: Desk, now: Long, onBack: () -> Unit, onPair: (() -> Un
                 Say("Demo: this phone is paired with no server.", style = Type.strong)
                 Say("On a paired phone this screen names the server and the phone, shows the fingerprint of the key that signs, lists what is unlocked, and unpairs the phone.")
             }
+            Notifications(demo = true)
             return@Column
         }
         Panel(Modifier.semantics { testTag = "pairing" }) {
@@ -186,6 +188,8 @@ fun ThisPhoneScreen(desk: Desk, now: Long, onBack: () -> Unit, onPair: (() -> Un
             Say("When the server moved, or shows another certificate than the one this phone holds, scan its code again.", style = Type.small)
             Press("Scan the server's code again", onPair, Modifier.fillMaxWidth(), tag = "scan-again")
         }
+
+        Notifications(demo = false)
 
         Label("Unpair")
         if (upkeep == null) {

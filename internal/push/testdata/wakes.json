@@ -1,0 +1,69 @@
+{
+  "about": "What a phone is sent for each kind of thing that waits, made by internal/push's tests: PUSH_VECTORS=write go test ./internal/push -run TestWakeVectors_AreTheSenders -count=1. The keys are RFC 8291's own example and protect nothing. Binary values are base64url without padding.",
+  "phone": {
+    "private_key": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgq1dXpw3UpT5VOmu_cf_v6ih07Aems3njxI-JWgLcM96hRANCAAQlcbK-zf3jYFUarx7Q9M02bBHOvlVfiby3sYalMzkXMWjs4uvgGFl70wR5uG48j47O1XfKWRh-kkaZDbaCAIsO",
+    "p256dh": "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
+    "auth": "BTBZMqHH6r4Tts7J_aSIgg"
+  },
+  "wakes": [
+    {
+      "kind": "gates",
+      "message": "{\"id\":\"01MAQ000000000000000000000\",\"kind\":\"gates\",\"ts\":\"2026-12-26T12:00:00.123456789Z\",\"v\":1}",
+      "body": "wswdzmu3-zjUm7sbDOGm0QAAEABBBDh-_HjmX0JvyXOfxeYpADZjT11S8V-9QhsdN27fAg5nbt353eqLoFcSwTCc9ieCGhQH0buT0MTXirRwNXAWDocyExJWzQdECccr3DOZV9e4Lv_WuuX4lnOWfqdl2B7AQyzs7vljrDAifi7pxbmjRm_JqXWuXX-ksrFYuYRVkOKP-5WyNDzc-V1wyJAjZCrCSijqOOLmWdOinP9LsMZez_f0fX1f1BWzgp-3cGQVcTzWWjy79g6Up2XpOMRAkHRKdkCpOaaL0XbNMMWWNsdCz0HhpKGcKXvNSicx2NMuFnS1Ty8Qrw_WJeS0UOn2fzEjm4psWPg0PS1Cl_M53MXgnpXSr04NQaCfgZ6BSVO0QjDZePzNUGTJiryBX6gH6CfR58hGDtsjowxovOjStoobAgSmbpEOgbfDb38ZQ5nHlXJFjo0G6FErCd9QUCLEjhOFSA"
+    },
+    {
+      "kind": "access",
+      "message": "{\"id\":\"01MAQ000000000000000000001\",\"kind\":\"access\",\"ts\":\"2026-12-26T12:00:01.123456789Z\",\"v\":1}",
+      "body": "ijIuKjkLySi8ILAUea3MoQAAEABBBJHCajaEg_U-2v6G-2ZJuOAixx0elHb26mop0nqpwvnMnWJHsldYvnDynW7ey145UngMRZLcV6dPXpR9pbAotWOA5vb-D6sQk2PyIDT_0u6mOZm2YbmJ_DtAQD_kHt7k8AGKi3-ygXu-sJxERU0kaatvDx32MqW-MoL8ETPMPbi5y9mTWmH-TTadLGmjszDOLbhBFD3u1I8y46_nTrD_wWzk6hyD0ghfusnMCdl58Yg6kaEaVpCY5Rf9OPdeOIikllz87c0XR9j1vbEOJzDwKSZHYiI0gRUx_U0sRkOSkQmA_ydG3jonNJHIF0C94VNkBEWcInBRKpge6CMgqtRPKtuQQEfassb6qb_DIX3HiZ2cT8jxHDO_nLkFsQHG2UpeL-SgHE33vnupvozLpdMEWLQA7chDBaSpK3hwaKcHSAB305nCTN0cpDS_Seaspnio2A"
+    },
+    {
+      "kind": "held",
+      "message": "{\"id\":\"01MAQ000000000000000000002\",\"kind\":\"held\",\"ts\":\"2026-12-26T12:00:02.123456789Z\",\"v\":1}",
+      "body": "4yAOheq794lmWSvgLzZSawAAEABBBHFThlwUmWheaFjzLCZTmMKaGOH34h1vjtoGXjL1K3gWFmCRJd0eH-uVyNn4F_aLAiTa8GjKnTmOYjS91VyVZ6TIm7p0MWK1IApxUcOmVxQp4Vj9Vjb7DM2StxfnU69kDws8UXnVDWT4y8zjwx0GjQWWBJUnMQ6qCPtd_wBdnptHhcxAzvXtBd1SbDFK87CpBGvMCoHjFZZEmryubj_WDcS7tQG3fEjzIpXOsmEIbjUlie_GQhqCxhuz6NUISC7zaiUqUj92mbXZqTiO80CJqGpf9CX8B59mobccHcWMZ_YAO87TYU2ghZESOAMoN0elRFGhss9EhU50jLX8004VBrBW-PCatHvtML433WxzZQ4m28xg5fE6lVmlXOXCGtGu3afQBgshNfQBaX2BrGZZ7xRM5eALm70-RDtdrWW6RoxUY1n3t8XJoZYB2kmaJ8WDVQ"
+    },
+    {
+      "kind": "lock-declarations",
+      "message": "{\"id\":\"01MAQ000000000000000000003\",\"kind\":\"lock-declarations\",\"ts\":\"2026-12-26T12:00:03.123456789Z\",\"v\":1}",
+      "body": "DCfGzE1Ae9UnKWxAahHyYQAAEABBBNl2b1zio-QAeZreODjGbr7A9PKIBVSAsIETRxYkXEKF6IJdE6inrAFNO8aD-c96vWYIgpOrS1AR7_U8TR_vmZCAL6dMvlHGS9ecMieJnJ1jGHW66ldNJgPrPQBQG1gyIrADiv--TCbnauv56T4k8pWf7CIRn5nIH6MBl5frF7mEVapg1s5anW_izJ4MiY7UXKyIw2CW1Da1E1smBrjLkzohjEBmhtkl5uy6gc5hbnHSMPvQ40RRnUkHUqsl2whzAq0mltwkO4yP7A8FDzWrxDqWzG1TlHTkQ2XvYTZhIAJxaH8NphIASRIbMlikaKVIWUFhqNFeQyaOHMCScs2zL3ycZyA6v7vlqBbSgoapT7fzUn-LWyHewxj35Vg9pPXrZvaGOq4kmSx3XtyPNpykXSWSLKITtjBh5uXSY1k-xS_yZBRHpn__HIvmQndapm0SxA"
+    },
+    {
+      "kind": "step-approval",
+      "message": "{\"id\":\"01MAQ000000000000000000004\",\"kind\":\"step-approval\",\"ts\":\"2026-12-26T12:00:04.123456789Z\",\"v\":1}",
+      "body": "9JBAKcjeeRULf9TPvc4_HgAAEABBBLI-3hfBR67VizPK4nd6W9kU2NBJwwnDXfg-RGTJLJiOymZqiXPLU_bjOECzqMov4oHSDVXGOsaLcIdrZSY6ju8_un1wSWQQd0Whi91IaZqDeBHLMksN4bvO_8ggmc4bAKG1yk0DgKI3R4KCnkDvzFgqXXrKv4FQG-b49x0QCvueC4il5gfaQF7_MPiWVDS2DbCId5OG2IpJxz4vND0uCRDxkj5j4aB2x96booNTrGBQ7Af4ZIgILwqpk1H7YW4s6fpTS79rcTyZXL2tVD4J5aoYofdW-fV_-ENNs__S2UpyeNLhbyLT8W5xemPOqdXvqTw9VqmpULvJoJELLSczbP-MUbkb9tVPOjaFJPywlY2njoyLahD4EWcnLaWfD0jglDKpBjFgiQItvuSz1cIqu_LGW0LUCW96rzUR-DaUpZ5kLxWRV9tzq5o0EEotxkAGaQ"
+    },
+    {
+      "kind": "warrant-signature",
+      "message": "{\"id\":\"01MAQ000000000000000000005\",\"kind\":\"warrant-signature\",\"ts\":\"2026-12-26T12:00:05.123456789Z\",\"v\":1}",
+      "body": "y-wtO_CKbuJ42cYzWcx7EAAAEABBBCX6_te3UlU_cxRYwbEXelvWKg-si2SYyOxhkkWECl_66VwOEnCGKo8349pKtIHjdDVyrAqUxedwoH1EglC9k7vSE01NVts6hKmcOkjS_dHMC2QqWuKD8FlGQeGe0ZxaGKv425YXPZ0Big05ZZt76vxTPyKn19fY5LH_f4B12GolQrUzPlo95j5mXExwZsFvwBu-MdDOVbhkYxWZxa9ZZUoKEbaYjrXAUH18ZbjSty0TNnvkzBKsIfq3OQl_cvRA_sWsI_ci4YkN-RhqFyAT-aUOcasmV0nAT1KDwnA0bTW8fXEBWJM8WrM_hTK-MaxIOv3KaamBfxtum9NBWRLyePlP6Pmr8mO7OlIeN7m_Q3Kdo-Wao-4SgEf6o2FJVWoh2V6pgIcnpECRpSzoaTosyC9yONYe7ErhzwYmCY6CCY4wCvOx_eR54eZ5I15CZ_CtUQ"
+    },
+    {
+      "kind": "plan-approval",
+      "message": "{\"id\":\"01MAQ000000000000000000006\",\"kind\":\"plan-approval\",\"ts\":\"2026-12-26T12:00:06.123456789Z\",\"v\":1}",
+      "body": "qvVz4n7-hI4uNy5hRE6avQAAEABBBLoxpOYlAenoOTmQJjpskfxtF0YoDu_R6Eh1bxU1CZQfDcpo009vLoHbBI7_3yC6SlI7HRlOEGKSefGpWuOAIu-SiNhVlBesglZXTyvAS1USEQdPUIdxja3u68V9CUkOyRDb34_v4qTS-BayWvmuMbwFqVZ8oetlzjGTgvPYEWSOKmHOHNMkEKAP2cTBzYoNNv9iU3bdI3Iwq5cmuHqGBdbyRbeOd-lxuVU0yzaLusAFS5F8phWnVu57rOkn-p5RSG8abS3CkfUqemq-lJcHzWSsJwty-dH3QVhimlIKvGQL58DF2JszIMQHjiyi82qYVki-nYhQPS9WWAGIRiQmWNIs9Q-KgC7-sum4poXwogZhA9Tp07TeVEjxw1CfAPvWKJgoJclB7-7VAkEX_TeWFpsqZkC7QUnRu4zQxo0BEl9QXYGjmyBI6Ev6NJYjKjl5Lg"
+    },
+    {
+      "kind": "claims-lapsed",
+      "message": "{\"id\":\"01MAQ000000000000000000007\",\"kind\":\"claims-lapsed\",\"ts\":\"2026-12-26T12:00:07.123456789Z\",\"v\":1}",
+      "body": "fI_g65Y32qQIlRDkn6XFWAAAEABBBLOGUrKuUxRaK-CNV84gmS_vYduKVCOTlOsvm42GPVkVuCD1Xgdfq4UJnZt_x7APqClHlIlTlUpZ0955cuoPNYUoDBa89yRABf2qlh_OCQPSut0zybhaDRg24KrAQow0rn0dxj3FNWJkA-LUa4hirGFxYD7UQ0RXsl_W0aivnqWLWNDbUIW8YbhIwyIFX8iu0Bye5tjkPXvBZ7w1n_9J2WK4yDPEq-iUT1zyWQmxlgQx7cNr1kbcOggpMpiBdPgmKnrPawC_9Lh0SFzjZr-Jo0ZqY5r6V4aLUlp8x8B9MvHOk5ZslcS-_HATo6rI7SIhIF5gSMO2nuwMR7g0ONHcyrI-JxGzNBpRlA20AtLnKgVrBlCauYKmSWNiCNhmbw-2yL-e8clfqA8skHARW-zA1LNgmK23XFED2RUeFXJVPdRv26YP-HCFZdfFej4Ohq4YVA"
+    },
+    {
+      "kind": "claims-unclaimed",
+      "message": "{\"id\":\"01MAQ000000000000000000008\",\"kind\":\"claims-unclaimed\",\"ts\":\"2026-12-26T12:00:08.123456789Z\",\"v\":1}",
+      "body": "RY6ZTEK1DY6LJ6EgXidIAAAAEABBBL_WJRsk63oXeeSLRmLahXY560_fB9fgPxnqqzxMTjo1OkUqCEXgrjbroN4mcBuB9vpw0DcVRIxwJhzeRwqRrJi1-a7LIu8Wtlp7W5fOFgb7kj5nsyDKg0au4CP_q0aKpIe0sIBrKZXTGsQ4d3mSwymENVnqYLi3hV-NkAQY4-A9PlpwXzwuXsdwulfbYz5egqUExvPVJ-NapUb3gG6w2jHOhIG_4nrjdotUihbgc6UfrcaBaieFaeNkq-CgYX_4meL0iDlAVj_PwiOUw4Z-o2XGsKEToZs2-jqgulw_hjJt30CpIOv8J-KiO1KvWL3meGlfkOdWjyUjBwU4zo6FDBIeGaK8RQHmwRbO-OA-HCwjGcO5IguR-gV9MMH_aD3uRh6tmPfvHmYcbbbeoCr2JFzIqIgGXRrT33ryzvxUNLIsUIjBrvS5tpUcOtZB0kzKJg"
+    },
+    {
+      "kind": "board-conversation",
+      "message": "{\"id\":\"01MAQ000000000000000000009\",\"kind\":\"board-conversation\",\"ts\":\"2026-12-26T12:00:09.123456789Z\",\"v\":1}",
+      "body": "Ya4HGJCB4dbqDme2enB1WwAAEABBBPfbm_wzikAhb0nFEgKrsoU248hNclYKJcr4Fp2cuW2a6Byq7my67NaLw14jHA0B_L4noy4OrjfWePcgQPHdKPxFyBT32ub81MyUqB2A534cqIi91qJ0n2mi0Y3fmhvsH0Ot2iqWAxddTinzwcVFmKb_UaxJwQEcPbXp3G0EVczkQRaB4rzguTSQOmByMN_0RFADHcIBiN1NKYlMVEaysjPmpoNsBCd1CY7Tuev1rBfzIUid-kvkYzA6K8CwHeLt9Z6lJY3oMpFusPM66joT8KcuC4Pf6RjeWO2nDJx1eGiW9VqlSymESax4yvjQDfQ4-SUdOoFOeK6euJExOnAoL7NJQmuO1cR-Wc03ZhktIIxWMMclGI1vpWpKtlkxjHWy90BzexTA6uk7HeEs8-_KDC782oX4PjZs76WGphFGc6_fd7H-n36oRj6sOqO6Qf64QA"
+    },
+    {
+      "kind": "device-pairing",
+      "message": "{\"id\":\"01MAQ00000000000000000000A\",\"kind\":\"device-pairing\",\"ts\":\"2026-12-26T12:00:10.123456789Z\",\"v\":1}",
+      "body": "Ok1TuaEdHKRyHQ1hXdlDJgAAEABBBPxHV-hhUhfPPj3bl-uT5mNxdkWCXJKfzyFs0uwIeoTKRL3y2TKDB7YsDfs1Kisey1kOHqKPczOQFbRk4Xev7-egPBvL1q0mijASNr-t-UvqZV301P9xx_RQ5KcY7OFzI31YfVUhwq270mpLeQ-__5BV8BXBRif3FEFoC-b2TKOA0sbvfr3OqmGaEcD8qAAhZ-gPxtNf2972JU3db8FLUt_GVGw0dUh6ZGxv-0G8fIKWCATf8w4wsGOfG5WTzTgjHp5Tei4oakLLIJRHT_sImI68F9BSt9VHP-x45RCde3l7CaN1GTMB-CjchRJl83R8PzukbxI1-pySuFFwMJeTwyrC3rLATYxU8SHnk6i5ZXVoF7uo4Qt5HKqtKOWWfSM1Db31hr24yo9Qfuv45dbH6JohcRXegSZvp3VJJ2EXjXb1z8xHTKk1PojLN-jviH_9vw"
+    }
+  ],
+  "longest": {
+    "message": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "body": "TqrFJILBQbFyE5crHzhg8wAAEABBBApoVVUpr3KfemkFDXBHs7W5Jx4Hfhypm9gU02n8uCCFxAQht482oYAUbqLjH9xC5TJAxnC80ciK3UMive4ZVRu4SmlkevTsHhibsQnbAsFtXNmkF2P9Rhj-7Wxad8zirE-3OeLdeav-kVkQBlr7r6UyOAuRYlcJjm0oKzlngQRKbrCwbMxD_rsSp3C-A7ruwuYbVve0shd6U87daXKhXsGzA-HLo-o-AgvoEpionC69ePZLe-h8miA9mI3_30SeVZ0eIy_VwE4FmylP157Bbnoc4snDQZcdK9JXzVSagCIEzwphPKkzZAFkQs_4-rcrcTNHaitYusiJs3hHg-M0EVReBDkHhAmRIbmqZ55qZJv7cNNR53j3K8v4Z9iuwUuCpUDw-oE5JVM7LZl7dAGhaq6N1aKblIRxv2ERBGULGkNrhEGOv8Kvdxh77J8b5zhiuw"
+  }
+}

@@ -14,6 +14,7 @@ import com.arctop.seamless.phone.net.AndroidTrust
 import com.arctop.seamless.phone.net.Connector
 import com.arctop.seamless.phone.pair.Decoder
 import com.arctop.seamless.phone.pair.PairActivity
+import com.arctop.seamless.phone.wake.Wakes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -89,6 +90,7 @@ class PhoneApp : Application() {
         Halves.link = phone.link
         Halves.approver = phone.link
         Halves.upkeep = phone.link
+        Wakes.start(this, phone.link)
         Halves.pair = { startActivity(Intent(this, PairActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 }

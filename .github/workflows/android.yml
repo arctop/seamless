@@ -2,7 +2,7 @@ name: Android
 
 # The phone app (android/, Kotlin): both builds in debug, the tests of what a
 # phone does with bytes, the screens' tests, and lint. It runs on a change
-# under android/, to the vectors its tests read, or to this file, and on
+# under android/, to the server's files its tests read, or to this file, and on
 # nothing else: ci.yml builds nothing of the app, and this builds nothing of Go.
 #
 # A path filter needs its own workflow and cannot hold in a merge group, so
@@ -15,11 +15,15 @@ on:
     paths:
       - android/**
       - internal/phonemsg/testdata/**
+      - internal/ownerapi/golden/**
+      - internal/push/testdata/**
       - .github/workflows/android.yml
   pull_request:
     paths:
       - android/**
       - internal/phonemsg/testdata/**
+      - internal/ownerapi/golden/**
+      - internal/push/testdata/**
       - .github/workflows/android.yml
 
 permissions:
