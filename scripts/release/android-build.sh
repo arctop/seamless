@@ -40,9 +40,10 @@
 # other people's code, and it runs as you. Behind the fence it, and everything
 # it starts, however it hides, writes only into DIR and GRADLE_USER_HOME; reads
 # no file under /Users, /Volumes or the temporary folders but those two, the
-# SDK and the JDK; opens no terminal; and cannot signal another process,
-# attach to it or read its arguments and environment. The network stays open
-# to it, and Apple calls the tool, sandbox-exec, deprecated.
+# SDK and the JDK; opens no terminal and no smart card (a YubiKey's keys for
+# signing files are one); and cannot signal another process, attach to it or
+# read its arguments and environment. The network stays open to it, and Apple
+# calls the tool, sandbox-exec, deprecated.
 #
 # It needs git, go, a JDK (JAVA_HOME) and the Android SDK (ANDROID_HOME) with
 # the platform and build tools android/README.md names; by default those that
@@ -138,7 +139,7 @@ if [ -n "$FENCE" ]; then
 (deny job-creation)
 (deny appleevent-send)
 (deny lsopen)
-(deny mach-lookup (global-name-regex #"^com\.apple\.(pasteboard|SecurityServer|securityd)"))
+(deny mach-lookup (global-name-regex #"^com\.apple\.(pasteboard|SecurityServer|securityd|ctk|CryptoTokenKit)"))
 (deny network-outbound (remote unix-socket))
 (allow network-outbound (literal "/private/var/run/mDNSResponder"))
 EOF

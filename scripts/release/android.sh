@@ -29,9 +29,11 @@
 #      dist/android-<version>/play/*.aab to a Google Play test track by hand.
 #      The bundle is no asset of the release: no phone can install one
 #
-# Three keys, none in the repository, none on CI, each in a PKCS12 key store:
+# Three keys, none in the repository, none on CI, each in a PKCS12 key store,
+# the first one better in a hardware key (android-keys.sh, which also tries all
+# three without a release):
 #   apk           signs the APK beside the release: a phone's proof that an
-#                 update is this project's. It cannot be replaced
+#                 update is this project's. It stays for as long as the app
 #   upload        signs the bundle for Google Play, which checks who uploads
 #                 and signs what phones install with a key Google holds
 #   transparency  signs a list of the bundle's code (code transparency), so
@@ -44,7 +46,9 @@
 #                           KEY.store=, KEY.alias= and KEY.cert=, for KEY in
 #                           apk, upload and transparency
 #   SEAMLESS_ANDROID_<KEY>_STORE   the key store; a name without a slash in
-#                                  front is beside the settings file
+#                                  front is beside the settings file. For the
+#                                  apk key also pkcs11: and the full path of a
+#                                  hardware key's library
 #   SEAMLESS_ANDROID_<KEY>_ALIAS   the key's alias in it
 #   SEAMLESS_ANDROID_<KEY>_CERT    the SHA-256 of its certificate: what a
 #                                  release is held to, so a wrong store stops
@@ -61,6 +65,8 @@
 #     have ended and the comparison has passed;
 #   - before that, and again before each signature, this looks for processes
 #     the builds left running, and stops with their names if there is one;
+#   - neither build reaches a smart card, which is what a YubiKey that holds
+#     the apk key is to this Mac; and each signature with it wants a touch;
 #   - a password is in this shell and in the pipe to the tool that needs it: in
 #     no file, on no command line, in no environment, in no log; and the Java
 #     that reads it lets no debugger or other Java attach.
@@ -152,10 +158,10 @@ unset JAVA_TOOL_OPTIONS _JAVA_OPTIONS JDK_JAVA_OPTIONS CLASSPATH
 
 umask 077
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/seamless-android.XXXXXX")
-asking=
+stop_asking() { :; }
 group=
 finish() {
-	[ -z "$asking" ] || stty echo </dev/tty 2>/dev/null || true
+	stop_asking
 	if [ -n "$group" ]; then
 		say "stopping the build (process group $group)"
 		kill -TERM "-$group" 2>/dev/null || true
@@ -234,60 +240,18 @@ if [ -z "$DRY" ]; then
 fi
 
 # --- the three keys: where they are --------------------------------------------
-CONF=${SEAMLESS_ANDROID_CONF:-$HOME/.config/seamless-release/android.conf}
-# setting KEY WHAT: from the environment, else from the settings file, which is
-# read and never run.
-setting() {
-	name=SEAMLESS_ANDROID_$(printf '%s_%s' "$1" "$2" | tr '[:lower:]' '[:upper:]')
-	value=$(printenv "$name" || true)
-	if [ -z "$value" ] && [ -f "$CONF" ]; then
-		value=$(sed -n "s/^$1\.$2=//p" "$CONF" | head -1)
-	fi
-	printf '%s' "$value"
-}
-# find_key KEY: leaves <KEY>.store, .alias and .cert in $WORK, and opens
-# nothing.
-find_key() {
-	store=$(setting "$1" store)
-	alias=$(setting "$1" alias)
-	cert=$(setting "$1" cert | tr -d ': ' | tr '[:upper:]' '[:lower:]')
-	[ -n "$store" ] && [ -n "$alias" ] && [ -n "$cert" ] ||
-		die "the $1 key is not set up: $1.store, $1.alias and $1.cert in $CONF (android/RELEASE.md, 'Three keys')"
-	case $store in
-	/*) ;;
-	*) store=$(dirname "$CONF")/$store ;;
-	esac
-	[ -f "$store" ] || die "no $1 key store at $store"
-	[ ! -L "$store" ] || die "$store is a link; name the key store itself"
-	store=$(cd "$(dirname "$store")" && pwd -P)/$(basename "$store")
-	# The build may read some folders, and none of the rest of /Users and
-	# /Volumes.
-	for open in "$ROOT" "$GRADLE_USER_HOME" "$ANDROID_HOME" "$JAVA_HOME"; do
-		[ ! -d "$open" ] || open=$(cd "$open" && pwd -P)
-		case $store in
-		"$open"/*) die "the $1 key store is in $open, among what the build is made of; move it out" ;;
-		esac
+# How they are found, opened and signed with is a file of its own, which also
+# tries them without a release.
+. scripts/release/android-keys.sh
+# A dry run makes its keys later, when nothing of the build is left. A release
+# looks for them now, so that it does not build for nothing, and does without
+# those whose disk is not connected.
+if [ -z "$DRY" ]; then
+	find_keys
+	for key in apk upload transparency; do
+		! absent "$key" || say "the $key key's disk, $volume, is not connected. Leave it so: this asks for it after the builds"
 	done
-	case $store in
-	/Users/* | /Volumes/*) ;;
-	*) [ -n "$DRY" ] || die "$store is neither under /Users nor under /Volumes, where the build can read nothing; move it" ;;
-	esac
-	[ -z "$(find "$store" -perm +077)" ] || die "others on this Mac can read $store: chmod 600 it"
-	echo "$store" >"$WORK/$1.store"
-	echo "$alias" >"$WORK/$1.alias"
-	echo "$cert" >"$WORK/$1.cert"
-}
-find_keys() {
-	find_key apk
-	find_key upload
-	find_key transparency
-	# One key in two of the places would tie Google Play's build to the project's
-	# own, or let whoever may upload also vouch for what was uploaded.
-	[ "$(sort -u "$WORK/apk.cert" "$WORK/upload.cert" "$WORK/transparency.cert" | grep -c .)" -eq 3 ] ||
-		die "apk, upload and transparency must be three keys, and two of them are one"
-}
-# A dry run makes its keys later, when nothing of the build is left.
-[ -n "$DRY" ] || find_keys
+fi
 
 OUT=$ROOT/dist/android-$VERSION
 [ -z "$DRY" ] || OUT=$ROOT/dist/android-$VERSION-dry-run
@@ -425,24 +389,11 @@ git show HEAD:android/gradle/verification-metadata.xml >"$WORK/verification-meta
 	-out "$WORK/bundletool" >"$WORK/bundletool.classpath" || die "no bundletool to sign the bundle's code with"
 
 # --- the three keys: open them -------------------------------------------------------
-# The signing tools, without the wrapper scripts that would take another Java,
-# and closed to a debugger or another Java that wants to attach.
-closed=-XX:+DisableAttachMechanism
-apksigner() { "$JAVA_HOME/bin/java" "$closed" -Duser.language=en -jar "$BT/lib/apksigner.jar" "$@"; }
-keytool() { "$JAVA_HOME/bin/keytool" "-J$closed" -J-Duser.language=en "$@"; }
 jarsigner() { "$JAVA_HOME/bin/jarsigner" "-J$closed" -J-Duser.language=en "$@"; }
 bundletool() {
 	"$JAVA_HOME/bin/java" "$closed" -Duser.language=en -cp "$(cat "$WORK/bundletool.classpath")" \
 		com.android.tools.build.bundletool.BundleToolMain "$@"
 }
-# password KEY: a key store's password, for a pipe to a tool's stdin and
-# nothing else. printf is the shell's own, so no process has it as an argument.
-password() {
-	eval "printf '%s\n' \"\$password_$1\""
-}
-# A variable that came with the environment would go on into every tool's.
-unset secret password_apk password_upload password_transparency
-
 nothing_left "password is asked for"
 if [ -n "$DRY" ]; then
 	# Throwaway keys, gone when this ends. Nothing signed with them is the
@@ -454,9 +405,14 @@ if [ -n "$DRY" ]; then
 	for key in apk upload transparency; do
 		secret=$(random)
 		eval "password_$key=\$secret"
+		# The kinds of key android/RELEASE.md makes.
+		case $key in
+		apk) set -- -keyalg EC -groupname secp256r1 -sigalg SHA256withECDSA ;;
+		*) set -- -keyalg RSA -keysize 4096 -sigalg SHA256withRSA ;;
+		esac
 		# keytool asks for a new password twice.
 		{ password "$key" && password "$key"; } | keytool -genkeypair -keystore "$WORK/$key.p12" -storetype PKCS12 \
-			-alias "$key" -keyalg RSA -keysize 4096 -sigalg SHA256withRSA -validity 2 -dname "CN=Dry run - not a release" \
+			-alias "$key" "$@" -validity 2 -dname "CN=Dry run - not a release" \
 			>"$WORK/tool.log" 2>&1 || die "no throwaway $key key: $(cat "$WORK/tool.log")"
 		password "$key" | keytool -exportcert -keystore "$WORK/$key.p12" -storetype PKCS12 -alias "$key" \
 			-file "$WORK/$key.der" >/dev/null 2>&1 || die "the throwaway $key key does not open"
@@ -464,53 +420,18 @@ if [ -n "$DRY" ]; then
 			"$(shasum -a 256 "$WORK/$key.der" | cut -d' ' -f1)" >>"$CONF"
 	done
 	say "dry run: three throwaway keys, no draft"
-	find_keys
+else
+	connect
 fi
+find_keys
 
-# open_key KEY: ask for its password, and hold it to the digest that is
-# expected of it.
-open_key() {
-	store=$(cat "$WORK/$1.store")
-	alias=$(cat "$WORK/$1.alias")
-	for try in 1 2 3; do
-		if [ -z "$DRY" ]; then
-			[ -r /dev/tty ] || die "no terminal to ask for a password on: a release is an attended step"
-			# Silent before it asks: a password pasted at once is not shown either.
-			asking=1
-			stty -echo </dev/tty
-			printf 'android: password of the %s key store: ' "$1" >/dev/tty
-			IFS= read -r secret </dev/tty || true
-			stty echo </dev/tty
-			asking=
-			echo >/dev/tty
-			eval "password_$1=\$secret"
-		fi
-		if password "$1" | keytool -exportcert -keystore "$store" -storetype PKCS12 -alias "$alias" -file "$WORK/$1.der" >/dev/null 2>&1; then
-			break
-		fi
-		[ -z "$DRY" ] && [ "$try" -lt 3 ] ||
-			die "the $1 key store does not open: another password, or no key called $alias in $store"
-		say "the $1 key store does not open with that; once more"
-	done
-	secret=
-	got=$(shasum -a 256 "$WORK/$1.der" | cut -d' ' -f1)
-	[ "$got" = "$(cat "$WORK/$1.cert")" ] || die "$store holds a certificate $got, and $1.cert expects $(cat "$WORK/$1.cert")"
-}
 open_key apk
 open_key upload
 open_key transparency
 
 # --- the APK beside the release --------------------------------------------------
-# Schemes v2 and v3: the app starts at Android 11, which reads both, and the
-# old one (v1) would put files of its own into the APK. The alignment is kept
-# as it was built, so that the signature is all that is added.
 nothing_left "signature"
-password apk | quiet apksigner sign --ks "$(cat "$WORK/apk.store")" --ks-type PKCS12 --ks-key-alias "$(cat "$WORK/apk.alias")" \
-	--ks-pass stdin \
-	--v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled true --v4-signing-enabled false \
-	--alignment-preserved true --debuggable-apk-permitted false \
-	--out "$OUT/assets/$APK" "$WORK/built/free-unsigned.apk"
-password_apk=
+sign_apk "$WORK/built/free-unsigned.apk" "$OUT/assets/$APK" "$OUT/checks/tool.log"
 "$RK" compare-apk "$OUT/assets/$APK" "$WORK/built/free-unsigned.apk" >"$OUT/checks/signed.txt" ||
 	die "signing changed more of $APK than its signature"
 quiet "$BT/zipalign" -c -P 16 4 "$OUT/assets/$APK"

@@ -68,56 +68,67 @@ placeholder, which is what a fork that wants its own names starts from.
 Three, and never one for two purposes: the `apk` key must not reach Google, and whoever may upload must not be able to
 vouch for what was uploaded. `android.sh` refuses two that are one.
 
+**The `apk` key is made on an encrypted USB stick and never on this Mac's disk**, where a backup would carry it on and
+any program of yours could copy it. In Disk Utility, erase a stick as APFS (Encrypted), with a password of its own, and
+name it `SeamlessKey`. The other two are files in `~/.config/seamless-release`. For all three:
+
 ```bash
-mkdir -p -m 700 ~/.config/seamless-release
-cd ~/.config/seamless-release
-umask 077
-KEYTOOL="/Applications/Android Studio.app/Contents/jbr/Contents/Home/bin/keytool"
-for key in apk upload transparency; do
-  "$KEYTOOL" -genkeypair -keystore android-$key.p12 -storetype PKCS12 -alias $key \
-    -keyalg RSA -keysize 4096 -sigalg SHA256withRSA -validity 10950 -dname "CN=Seamless phone app"
-done
+( umask 077
+  STICK=/Volumes/SeamlessKey
+  [ -d "$STICK" ] || { echo "the stick SeamlessKey is not connected"; exit; }
+  mkdir -p ~/.config/seamless-release && cd ~/.config/seamless-release || exit
+  [ ! -e android.conf ] && [ ! -e "$STICK/android-apk.p12" ] || { echo "there are keys already"; exit; }
+  KEYTOOL="/Applications/Android Studio.app/Contents/jbr/Contents/Home/bin/keytool"
+  for key in apk upload transparency; do
+    if [ $key = apk ]; then dir=$STICK; set -- -keyalg EC -groupname secp256r1 -sigalg SHA256withECDSA
+    else dir=$PWD; set -- -keyalg RSA -keysize 4096 -sigalg SHA256withRSA; fi
+    echo "== $key: choose its password"
+    "$KEYTOOL" -genkeypair -keystore "$dir/android-$key.p12" -storetype PKCS12 -alias $key "$@" \
+      -validity 10950 -dname "CN=Seamless phone app" || exit
+    echo "== $key: the same password once more"
+    "$KEYTOOL" -exportcert -keystore "$dir/android-$key.p12" -alias $key -file android-$key.cer || exit
+    printf '%s.store=%s\n%s.alias=%s\n%s.cert=%s\n' $key "$dir/android-$key.p12" $key $key $key \
+      "$(shasum -a 256 android-$key.cer | cut -d' ' -f1)" >> android.conf
+  done
+  cat android.conf )
 ```
 
-- `keytool` asks for a password twice for each store. Use three long ones, from a password manager.
+- `keytool` asks for each password twice, and once more to read the certificate. Use three long ones, from a password
+  manager.
 - The name after `CN=` is public: it is in every APK. Put no person, company or account in it that should not be.
-- 30 years of validity: Google Play asks for one beyond 2033 **(check)**, and an APK key can never be replaced.
-- RSA, for all three. `bundletool` takes nothing else for `transparency`, and no less than 3,072 bits.
+- 30 years of validity: Google Play asks for one beyond 2033 **(check)**, and an APK key stays for as long as the app.
+- `apk` is on the curve P-256: every Android that runs the app reads it, and every YubiKey 5 can hold it ("The apk key
+  on a YubiKey", below). The other two are RSA: `bundletool` takes nothing else for `transparency`, and no less than
+  3,072 bits.
 
-Then the settings `android.sh` reads. They hold no password.
+`android.conf` is what `android.sh` reads. It holds no password. The `cert` lines are what every release is held to: a
+store swapped later stops the release. Keep a copy of the three digests somewhere else too, and never in this
+repository, an issue or a commit.
+
+**A second encrypted stick with `android-apk.p12`, and two copies of `android-transparency.p12` off this Mac, now**, and
+their passwords in another place than the files. Open each copy once, to know that it opens:
+`"$KEYTOOL" -list -keystore <copy>`. The stick is connected when a script asks for it and at no other time.
+
+The key stores are under `/Users` or on another volume, outside this repository: that is what the build cannot read
+("The build and the keys", below). `android.sh` refuses one anywhere else.
+
+**Try them**, without a release, now and whenever you want to know that they still open:
 
 ```bash
-for key in apk upload transparency; do
-  "$KEYTOOL" -exportcert -keystore android-$key.p12 -alias $key -file android-$key.cer
-  printf '%s.store=android-%s.p12\n%s.alias=%s\n%s.cert=%s\n' $key $key $key $key $key \
-    "$(shasum -a 256 android-$key.cer | cut -d' ' -f1)" >> android.conf
-done
-cat android.conf
+scripts/release/android-keys.sh
 ```
 
-The `cert` lines are what every release is held to: a store swapped later stops the release. Keep a copy of the three
-digests somewhere else too, and never in this repository, an issue or a commit.
-
-**Two copies of `android-apk.p12` and `android-transparency.p12`, off this Mac, now**, and their passwords in another
-place than the files. Open one of the copies once, to know that it opens: `"$KEYTOOL" -list -keystore <copy>`.
-
-Keep them under `/Users` or on another volume, outside this repository: that is what the build cannot read ("The build
-and the keys", below). `android.sh` refuses a key store anywhere else.
+It asks for each password, holds each key to its `cert` line, and has the `apk` key sign an APK that no phone installs.
 
 ### 3. The tools
 
 Android Studio (its Java is the JDK the release is built with), and in the Android SDK `platforms;android-37.0` and
 `build-tools;36.0.0`. go and gh, as for the rest of the release.
 
-**Gradle's checksum, before the first release.** Gradle checks every library, and nothing checks Gradle until its
-checksum is in the source. Open gradle.org/release-checksums, find the version that
-`gradle/wrapper/gradle-wrapper.properties` names (`gradle-9.6.0-bin.zip`: "Binary-only (-bin) ZIP Checksum"
-**(check the words)**), and add this line under `distributionUrl`, by pull request:
-
-    distributionSha256Sum=<the 64 hex digits>
-
-Until it is there no release is built, and `android-compare.sh` refuses too; a dry run says so and goes on. Whoever
-changes the version of Gradle changes this line with it.
+**Gradle's checksum.** Gradle checks every library, and what checks Gradle is `distributionSha256Sum` in
+`gradle/wrapper/gradle-wrapper.properties`: the "Binary-only (-bin) ZIP Checksum" that gradle.org/release-checksums has
+for the version that file names. Whoever changes the version of Gradle changes this line with it. Without it no release
+is built, and `android-compare.sh` refuses too; a dry run says so and goes on.
 
 A release has a Gradle home of its own, `~/.gradle-seamless-release`, because the checksum is compared only when Gradle
 is fetched: a Gradle that was unpacked before is taken as it is. So the first release needs a network and some minutes
@@ -131,8 +142,9 @@ the keys, and as the same user. `android.sh` keeps the two apart as far as a scr
 - Both builds run in a sandbox of macOS. In it, and in whatever a build leaves behind, no key store can be read, no
   terminal opened, no other process signaled or looked into, and nothing written but the build's folder and the release's
   Gradle home.
-- It asks for the passwords only after both builds have ended and the APK has passed the comparison. Before that, and
-  before each signature, it looks for processes a build left running. It names them and stops; you end them.
+- It asks for the passwords, and for a key's disk that is not connected, only after both builds have ended and the APK has
+  passed the comparison. Before that, and before each signature, it looks for processes a build left running. It names
+  them and stops; you end them.
 - A password goes to the signing tool through a pipe: never into a file, a command line, an environment or a log. The
   Java that reads it lets no debugger and no other Java attach. `bundletool`, which signs too and comes out of the
   Gradle home, runs from copies held to their checksums.
@@ -142,16 +154,58 @@ or in macOS, puts the key stores back in reach. The build keeps the network. Bot
 that changes it in the first one runs in the second too, and the comparison cannot see that. The search for processes
 finds the careless one, not the one that hides. And whatever else runs as the owner, an agent for one, is in no sandbox:
 it can copy the key stores and wait for a password. So release from a Mac that runs no agent as that user. The `apk` key
-can never be replaced, which is what makes this worth more than a script. Two ways remove it; neither is built:
+is worth more than a script, because nobody can call a copy of it back. Two ways take it out of reach:
 
-- **The build under another account of the Mac**, one that cannot read the owner's home. `android.sh` would start
-  `android-build.sh` through `sudo -u <that account>`, with a Gradle home and an SDK that account can read, take the
-  unsigned files from a folder both can reach, and end every process of that account before it asks for a password.
-- **The `apk` key on a hardware token**, where it can be used but not copied. `apksigner` signs through a PKCS#11
-  library (`--ks NONE --ks-type PKCS11 --provider-class sun.security.pkcs11.SunPKCS11 --provider-arg <its settings
-  file>` **(check, with the token)**). `android.conf` would need a `store.type` and that file's path, and the prompt
-  would be for the PIN. A program that runs as the owner could then still ask the token for a signature, with the PIN
-  and the touch, but not take the key away. The key has to be made there, or moved there before the first release.
+- **The `apk` key on a hardware key**, where it can be used but not copied: the next section. A program that runs as the
+  owner can still ask for a signature, with the PIN and the touch, or put another file in front of the one you mean to
+  sign. It cannot take the key away.
+- **The build under another account of the Mac**, one that cannot read the owner's home. This is not built. `android.sh`
+  would start `android-build.sh` through `sudo -u <that account>`, with a Gradle home and an SDK that account can read,
+  take the unsigned files from a folder both can reach, and end every process of that account before it asks for a
+  password.
+
+### The apk key on a YubiKey
+
+Not needed for the first release: the same key can go into a YubiKey later, and no phone notices. `android.sh` and
+`android-keys.sh` can sign with it. That was tried with a token made of software, and **not yet with a YubiKey**: the
+commands for loading one are written, and reviewed, when the first one is loaded. What they have to do, and in which
+order:
+
+1. **Two YubiKeys for this alone**, firmware 5.7 or newer, and not the ones with the release key that signs
+   `checksums.txt`. That one is in the FIDO part and this one would be in the smart card part (PIV), so neither breaks
+   the other; but one reset too many takes both. Firmware before 5.7 has a weakness by which somebody who holds the
+   YubiKey, and has a laboratory, can work out a key on a curve (Yubico's advisory YSA-2024-03), and no update takes it
+   away.
+2. **macOS does not get to pair it with your login:** `sc_auth pairing_ui -s disable` before, and `sc_auth list` empty
+   after. The PIN of a paired card can count for more than a signature.
+3. **A new PIN, a new PUK and a new management key**, in that order, on each, before the key goes in. A YubiKey comes
+   with ones that everybody knows. Three wrong PINs in a row lock the smart card part.
+4. **The key goes from the stick into slot 82** of the one YubiKey that is connected: a retired slot, which no login and
+   no mail program looks at. PIN policy `once`, touch policy `always`. Never onto the Mac's disk on the way.
+5. **The same with the second one.** A key comes out of neither. The stick stays the last copy, apart from both.
+
+Then `android.conf` says where the key is. `apk.cert` stays as it is, because it is the same key:
+
+    apk.store=pkcs11:/opt/homebrew/lib/libykcs11.dylib
+    apk.alias=X.509 Certificate for Retired Key 1
+
+`scripts/release/android-keys.sh` tries it, once with each. From then on:
+
+- The PIN is asked for once a run. When it is wrong the run ends, so that no script locks the card.
+- Each signature wants a touch, two for an APK. If it blinks and you did not start a release, do not touch it.
+- `libykcs11.dylib` comes with `brew install yubico-piv-tool` and gets the PIN. Whoever can replace it, a file of yours,
+  can replace these scripts as well. So it changes nothing in what the Mac has to be: one without an agent as that user.
+
+### Another apk key
+
+As long as the old key is there, it can name a new one, and phones follow. Tried on Android 17 with an app of two lines:
+an update signed with the new key and carrying the old one's word installs, and the same update without that word does
+not; after it, that phone takes nothing more from the old key. Android has read this since version 9 (signature scheme
+v3), and the app starts at 11.
+
+It is `apksigner rotate` and then `apksigner sign --lineage`, with `--rotation-min-sdk-version 28`, so that it goes into
+scheme v3 and not into v3.1, which Android 11 and 12 do not read, and with v2 off, which wants the old key at every
+release. `android.sh` does not do this: it would have to learn it first. It helps nobody who has lost the key.
 
 ### 4. Google Play
 
@@ -202,13 +256,13 @@ On the owner's Mac, on the release's commit (`docs: prepare vX.Y.Z`, on main, gr
    ```
 
    It builds, builds the APK a second time in another folder and compares, for a few minutes. **Then** it asks for the
-   three passwords, signs and checks. If it stops because a process of the build still runs, find out what that is
-   before you end it and start again: no build of this app should leave one. What it checks, on the finished files: the
-   application id, the version, the permissions against `store/permissions.txt`, that nothing is debuggable, the
-   signature schemes v2 and v3, the certificate against `android.conf`, that signing changed nothing but the signature,
-   the bundle's signature and its code transparency. Then it puts two files on the tag's draft,
-   `seamless-phone_X.Y.Z_android.apk` and `seamless-phone_X.Y.Z_play-transparency.pem`, and leaves the bundle in
-   `dist/android-X.Y.Z/play/`.
+   stick with the `apk` key and for the three passwords, signs and checks. If it stops because a process of the build
+   still runs, find out what that is before you end it and start again: no build of this app should leave one. What it
+   checks, on the finished files: the application id, the version, the permissions against `store/permissions.txt`, that
+   nothing is debuggable, the signature schemes v2 and v3, the certificate against `android.conf`, that signing changed
+   nothing but the signature, the bundle's signature and its code transparency. Then it puts two files on the tag's
+   draft, `seamless-phone_X.Y.Z_android.apk` and `seamless-phone_X.Y.Z_play-transparency.pem`, and leaves the bundle in
+   `dist/android-X.Y.Z/play/`. Take the stick out again.
 3. **The macOS half, on the same commit:** `scripts/release/macos.sh vX.Y.Z`. It takes the two files over into the one
    manifest, and writes that into the signed tag. From here on the app is like every other asset: CI holds the draft to
    the tag, `checksums.txt` lists the app, and the owner's hardware key signs that. The bytes on the draft are held to
@@ -355,10 +409,10 @@ What to do, in this order:
 1. **Revoke every phone, at the computer:** Revoke on the console's Devices page, or `seamlessd devices revoke <name>`
    on the server. It works from the phone's next request on. It ends the phone's session and its unlocks, and the access
    to locked projects that its key had approved. The keys of a revoked phone are worth nothing.
+   It also lists the computers and key devices that this phone approved, and offers to revoke them in the same step
+   (`--with-approved` in the terminal). Take that offer.
 2. **Undo what was decided from it.** The revocation undoes nothing else, so go through these by hand:
-   - **A computer or key device that the phone paired stays paired.** The console's Devices page lists every one. In the
-     event log, `access.device_paired` names the key that approved it (`credential`); the phone's own pairing names the
-     same key. Revoke each of those, and any you do not know.
+   - **A computer or key device you do not know:** the console's Devices page lists every one. Revoke it.
    - **Every other signed decision stands**: a cleared gate, an approved plan or batch of tasks, a released held write,
      an applied proposal, an approved lock. Each is in the event log with the phone's name (`access.phone_decision`; an
      unlock is `access.console_unlocked`). Take back what you did not decide.
@@ -373,8 +427,9 @@ What to do, in this order:
    - `upload`: ask for a new one in the Play Console **(check: under app signing, "request upload key reset")**. The key
      that signs for phones is not affected.
    - `transparency`: a new one, and the reason in the release notes.
-   - `apk`: there is no recall. An APK can name a successor key, but a phone that has not seen it goes on trusting the
-     old one. A new application id, a new key, a new registration with Google, and every phone removes the old app.
+   - `apk`: there is no recall. An update that names a new key ("Another apk key", above) closes every phone that takes
+     it to the old one, and a phone that has not taken it goes on trusting the thief's. To be sure of all of them: a new
+     application id, a new key, a new registration with Google, and every phone removes the old app.
 5. **Pair again,** with a build whose APK or code transparency has been checked as above.
 
 A theft shows in two places only if somebody looks: Google's copy (above), and the list of what was decided from each
