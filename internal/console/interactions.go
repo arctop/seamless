@@ -89,9 +89,7 @@ func toInteractionRow(e core.Event, sessOf func(string) core.Session) interactio
 		row.SessionName, row.Ambient = sess.Name, sess.Ambient
 		row.Harness, row.Model = harnessOf(sess), sess.Model
 	}
-	if d, ok := p["duration_ms"].(float64); ok {
-		row.DurationMS = int64(d)
-	}
+	row.DurationMS = int64(payloadInt(p, "duration_ms"))
 	switch e.Kind {
 	case core.EventToolCall:
 		row.Label = payloadStr(p, "tool")
@@ -133,8 +131,7 @@ func toInteractionRow(e core.Event, sessOf func(string) core.Session) interactio
 
 // repeatedWords says what a tool.repeated event counts.
 func repeatedWords(p map[string]any) string {
-	n, _ := p["repeats"].(float64)
-	words := "asked " + plural(int(n), "more time", "more times") + ", same answer"
+	words := "asked " + plural(payloadInt(p, "repeats"), "more time", "more times") + ", same answer"
 	since, err := core.ParseTime(payloadStr(p, "since"))
 	if err != nil {
 		return words
