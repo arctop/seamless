@@ -54,7 +54,8 @@ import kotlinx.coroutines.launch
  * Pairing, from the server's line to the paired phone, and the two things that follow from a pairing: the
  * certificate that changed, and unpairing. It draws what [pairer] says and decides nothing itself.
  *
- * [scanner] reads the line with the camera where there is one; without it the line is typed or pasted.
+ * [scanner] reads the line with the camera where the phone has one; without it the line is typed or pasted. What it
+ * reads is put where a typed line stands, and goes no further than that until the owner presses on.
  * [suggested] is a name to start from. [keptOff] says whether Android keeps this app off the phone's network. [done]
  * is called when the owner leaves a finished pairing.
  */
@@ -94,7 +95,7 @@ fun PairFlow(
                     before = {
                         Title(stringResource(R.string.other_title))
                         Warning(stringResource(R.string.other_text))
-                        Words(stringResource(R.string.other_more, now.server.url))
+                        Words(stringResource(if (scanner != null) R.string.other_more_scan else R.string.other_more, now.server.url))
                     },
                     after = { Unpair(pairer) },
                 )
@@ -111,17 +112,20 @@ private fun Enter(pairer: Pairer, scanner: Scanner?, suggested: String, keptOff:
     var failure by remember { mutableStateOf<Failure?>(null) }
     var badLine by remember { mutableStateOf(false) }
     var fitted by remember { mutableStateOf(false) }
-    var scanning by remember { mutableStateOf(false) }
+    // A turn of the screen while the phone is held up to the code does not end the scan.
+    var scanning by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val allowed = rememberLocalNetwork(keptOff)
 
     if (scanning && scanner != null) {
-        scanner.Scan(
-            onText = {
+        Scanning(
+            scanner,
+            read = {
                 line = it
+                badLine = false
                 scanning = false
             },
-            onClose = { scanning = false },
+            close = { scanning = false },
         )
         return
     }
@@ -146,7 +150,7 @@ private fun Enter(pairer: Pairer, scanner: Scanner?, suggested: String, keptOff:
         Trouble.KeysMissing -> Warning(stringResource(R.string.trouble_keys))
         Trouble.NotKnown, null -> Unit
     }
-    Words(stringResource(R.string.pair_intro))
+    Words(stringResource(if (scanner != null) R.string.pair_intro_scan else R.string.pair_intro))
     Field(stringResource(R.string.pair_code_label), line, "line", mono = true) {
         line = it
         badLine = false
@@ -224,7 +228,7 @@ private fun Paired(pairer: Pairer, scanner: Scanner?, keptOff: () -> Boolean, no
             pairer, scanner, keptOff,
             before = {
                 Title(stringResource(R.string.again_title))
-                Words(stringResource(R.string.again_text, now.server.url))
+                Words(stringResource(if (scanner != null) R.string.again_text_scan else R.string.again_text, now.server.url))
             },
             after = { Button(stringResource(R.string.again_back), "again-back", quiet = true) { again = false } },
             stood = { again = false },
@@ -254,16 +258,18 @@ private fun Rescan(
     var busy by remember { mutableStateOf(false) }
     var failure by remember { mutableStateOf<Failure?>(null) }
     var badLine by remember { mutableStateOf(false) }
-    var scanning by remember { mutableStateOf(false) }
+    var scanning by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val allowed = rememberLocalNetwork(keptOff)
     if (scanning && scanner != null) {
-        scanner.Scan(
-            onText = {
+        Scanning(
+            scanner,
+            read = {
                 line = it
+                badLine = false
                 scanning = false
             },
-            onClose = { scanning = false },
+            close = { scanning = false },
         )
         return
     }
@@ -298,6 +304,30 @@ private fun Rescan(
         }
     }
     after()
+}
+
+/**
+ * The camera in place of the form, until it has read a pairing text ([read]) or the owner would rather type
+ * ([close]). What the scanner hands over is judged here as a typed line is, by the same judge, and by nothing else.
+ * A pairing text is put where the typed line stands, as it was read; the owner still presses on, and the press
+ * judges it again. Any other text is not shown, goes nowhere, and the scanner reads on.
+ */
+@Composable
+private fun Scanning(scanner: Scanner, read: (String) -> Unit, close: () -> Unit) {
+    var stray by remember { mutableStateOf(false) }
+    Title(stringResource(R.string.scan_title))
+    Words(stringResource(R.string.scan_text))
+    scanner.Scan { text ->
+        val pairing = try {
+            PairingText.parse(text)
+            true
+        } catch (_: PairingText.Refused) {
+            false
+        }
+        if (pairing) read(text) else stray = true
+    }
+    if (stray) Warning(stringResource(R.string.scan_stray))
+    Button(stringResource(R.string.scan_type_instead), "type-instead", quiet = true, onClick = close)
 }
 
 /**
@@ -363,7 +393,7 @@ private fun Small(text: String) = BasicText(
 )
 
 @Composable
-private fun Warning(text: String) = BasicText(
+internal fun Warning(text: String) = BasicText(
     text = text,
     modifier = Modifier
         .fillMaxWidth()
@@ -408,7 +438,7 @@ private fun Field(label: String, value: String, tag: String, mono: Boolean = fal
     }
 
 @Composable
-private fun Button(text: String, tag: String, quiet: Boolean = false, onClick: () -> Unit) {
+internal fun Button(text: String, tag: String, quiet: Boolean = false, onClick: () -> Unit) {
     val shape = RoundedCornerShape(10.dp)
     val color = colorResource(R.color.brand)
     BasicText(

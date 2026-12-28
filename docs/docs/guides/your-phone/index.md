@@ -147,7 +147,9 @@ same APK from the source and compare the two, and how to check Google's copy.
    under **Phones**, as a QR code to scan and as text to copy. In a terminal on
    the server, `seamlessd devices phone` prints the text. It starts with
    `seamless-pair:` and is no secret: it names the server's address and its
-   certificate, and pairs nothing.
+   certificate, and pairs nothing. **Scan the code** in the app opens the
+   camera. The app asks for it then and not before, reads QR codes only, and
+   keeps no picture. You can always type or paste the text instead.
 2. **Name the phone** in the app: lower-case letters, digits, `-`, `_` and `.`,
    as in `phone-one`. The app checks that the server shows the certificate the
    text names. Then it makes two keys and asks for your fingerprint once. On

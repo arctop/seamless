@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The words of pairing, of the certificate that changed, and of the prompt for a touch (step B2). -->
+<!-- The words of pairing, of the scan of the server's code, of the certificate that changed, and of the prompt for a touch (step B2). -->
 <resources>
     <string name="touch_cancel">Cancel</string>
 
@@ -10,8 +10,21 @@
     <string name="pair_name_rule">Lower-case letters, digits, - _ and .</string>
     <string name="pair_name_fitted">The server takes lower-case letters, digits, - _ and . in a name, so what you typed was changed to fit.</string>
     <string name="pair_continue">Continue</string>
+    <string name="pair_intro_scan">On your server, open Devices in the console. Under Phones it shows a code, and beside it a line that starts with seamless-pair: and is no secret. Scan the code, or type or paste the line here. In a terminal, seamlessd devices phone prints the line.</string>
     <string name="pair_scan">Scan the code</string>
+
+    <string name="scan_title">Scan the server\'s code</string>
+    <string name="scan_text">On your server, open Devices in the console. Hold this phone so that the whole code under Phones is in the picture.</string>
     <string name="scan_type_instead">Type the line instead</string>
+    <string name="scan_stray">That is a code, but not a server\'s pairing code. The one this app reads is on the Devices page of your server\'s console, under Phones.</string>
+    <string name="scan_refused">This app may not use the camera, so it cannot scan. Allow the camera, or type the line instead.</string>
+    <string name="scan_ask">Ask for the camera again</string>
+    <string name="scan_refused_lasting">This app may not use the camera. To scan, allow it in the phone\'s settings, on this app\'s page: Permissions, Camera. Or type the line instead.</string>
+    <string name="scan_no_camera">This phone has no camera that this app can use. Type the line instead.</string>
+    <string name="scan_taken">The camera is not free: another app uses it, or the phone keeps it turned off. Close the other app and try again, or type the line instead.</string>
+    <string name="scan_failed">The camera did not start, or it stopped. Try again, or type the line instead.</string>
+    <string name="scan_again">Try the camera again</string>
+
     <string name="pair_working">Checking the server, then making this phone\'s two keys. Android asks for your fingerprint once, to sign the pairing.</string>
     <string name="pair_bad_line">That is not a pairing line. Copy the whole line from the server: it starts with seamless-pair:1?url= and ends with 64 hex digits.</string>
 
@@ -31,6 +44,7 @@
     <string name="paired_done">Done</string>
     <string name="again_title">Scan the server\'s code again</string>
     <string name="again_text">For when %1$s shows another certificate than the one this phone holds. This phone stays paired as it is, with its keys, until the server at the certificate of the new line has shown that it knows this phone. Type or paste the server\'s pairing line.</string>
+    <string name="again_text_scan">For when %1$s shows another certificate than the one this phone holds. This phone stays paired as it is, with its keys, until the server at the certificate of the new code has shown that it knows this phone. Scan the server\'s code, or type or paste its pairing line.</string>
     <string name="again_back">Back</string>
     <string name="paired_unpair">Unpair this phone</string>
     <string name="unpair_sure">Unpair this phone? It stops working with the server at once. Pairing it again takes the step in a terminal on the server.</string>
@@ -40,6 +54,7 @@
     <string name="other_title">The server\'s certificate changed</string>
     <string name="other_text">The server\'s certificate changed. Scan its code again.</string>
     <string name="other_more">Until then this phone asks %1$s nothing. Its keys stay as they are: type or paste the server\'s new pairing line.</string>
+    <string name="other_more_scan">Until then this phone asks %1$s nothing. Its keys stay as they are: scan the server\'s new code, or type or paste its new pairing line.</string>
 
     <string name="ended_revoked">This phone was unpaired on the server.</string>
     <string name="ended_key">A fingerprint or a face was added on this phone, so Android ended its approver key for good. Pair it again.</string>

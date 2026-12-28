@@ -77,7 +77,7 @@ android {
             isIncludeAndroidResources = true
             // The server's own files, where its tests write them (src/test/.../Vectors.kt): never a copy.
             all {
-                for (server in listOf("phonemsg/testdata/vectors", "ownerapi/golden", "push/testdata")) {
+                for (server in listOf("phonemsg/testdata/vectors", "ownerapi/golden", "push/testdata", "qr/testdata")) {
                     it.inputs.dir(rootDir.resolve("../internal/$server").canonicalFile).withPropertyName(server)
                         .withPathSensitivity(PathSensitivity.RELATIVE)
                 }
@@ -113,6 +113,8 @@ dependencies {
     implementation(platform(libs.compose.bom))
     implementation(libs.activity.compose)
     implementation(libs.compose.foundation)
+    // Reads the QR code on the server's page: the decoder alone. The camera is the platform's own.
+    implementation(libs.zxing)
     // Not asked for, but brought by the above in several versions: one is chosen here, by name.
     constraints { libs.bundles.held.app.get().forEach { implementation(it) } }
 
@@ -261,7 +263,7 @@ fun modules(root: ResolvedComponentResult): Set<String> {
     return seen.mapNotNull { it.id as? ModuleComponentIdentifier }.map { "${it.group}:${it.module}" }.toSet()
 }
 
-val librariesOfEveryBuild = setOf("androidx", "org.jetbrains", "org.jspecify")
+val librariesOfEveryBuild = setOf("androidx", "com.google.zxing", "org.jetbrains", "org.jspecify")
 val librariesOfThePlayBuild = emptySet<String>()
 
 val listedPermissions = providers.fileContents(rootProject.layout.projectDirectory.file("store/permissions.txt")).asText

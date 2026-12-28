@@ -34,6 +34,7 @@ rows there. A row whose feature is not in the release is struck out, together wi
 | P4 | Pair again, and answer `N`; then deny it on the Devices page; and once more, and let 10 minutes pass | After `N` the terminal says until when the phone waits, and the phone waits on. After Deny it says it was refused. After 10 minutes it says that the time is over. It stays "Not paired" |
 | P5 | Scan a code with a letter of `leaf` changed | The app refuses before it sends its keys: the certificate is not the one in the code |
 | P6 | Pair a second phone under the first one's name | The terminal refuses, names the first phone, and says the two ways on. The first phone still works |
+| P7 | Scan off a monitor at arm's length, dim and bright, upright and on each side. Refuse the camera once, then twice. Scan while another app holds the camera | It reads within a second or two, and the picture is upright and not stretched. Each refusal is said in words, with "Type the line instead" beside it. A camera that is not free is said as well, with "Try the camera again" |
 
 ## The app lock
 

@@ -1,216 +1,307 @@
 package com.arctop.seamless.phone.pair
 
 import android.Manifest
-import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
-import android.graphics.ImageFormat
+import android.graphics.Matrix
 import android.graphics.SurfaceTexture
-import android.hardware.camera2.CameraAccessException
-import android.hardware.camera2.CameraCaptureSession
-import android.hardware.camera2.CameraCharacteristics
-import android.hardware.camera2.CameraDevice
-import android.hardware.camera2.CameraManager
-import android.hardware.camera2.CaptureRequest
-import android.hardware.camera2.params.OutputConfiguration
-import android.hardware.camera2.params.SessionConfiguration
-import android.media.ImageReader
-import android.os.Handler
-import android.os.HandlerThread
-import android.os.Looper
 import android.view.Surface
 import android.view.TextureView
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.arctop.seamless.phone.R
-import java.io.Closeable
-import java.util.concurrent.Executor
 
 /**
- * Reads a code out of one frame of the camera: [luma] is the brightness of every pixel, row by row, [width] times
- * [height] bytes. Null when the frame shows no code it can read.
+ * How a [TextureView] must draw the camera's picture so that it stands upright and is not stretched: scaled by
+ * [scaleX] and [scaleY] about its middle, then turned by [degrees].
+ */
+internal data class Fit(val scaleX: Float, val scaleY: Float, val degrees: Float)
+
+/** Whether the screen is turned on its side: [rotation] is the display's, as [android.view.Display.getRotation] says it. */
+private fun onItsSide(rotation: Int): Boolean = rotation == Surface.ROTATION_90 || rotation == Surface.ROTATION_270
+
+/**
+ * The picture's width over its height as the owner sees it. Android hands a [TextureView] the camera's picture
+ * upright for a phone held the way it was made to be held; on a screen turned on its side it is as wide as it was
+ * high.
+ */
+internal fun Sight.Picture.shape(rotation: Int): Float {
+    val upright = if (turn % 180 != 0) height.toFloat() / width else width.toFloat() / height
+    return if (onItsSide(rotation)) 1 / upright else upright
+}
+
+/**
+ * The [Fit] of [picture] in a view of [viewWidth] by [viewHeight] on a screen turned by [rotation]. A view stretches
+ * what it is given to its own shape, upright for a screen that is not turned: this undoes the stretch, fills the view
+ * (what is over is cut off, evenly on both sides) and turns the picture back by as much as the screen is turned.
+ */
+internal fun fit(viewWidth: Int, viewHeight: Int, picture: Sight.Picture, rotation: Int): Fit {
+    val swapped = picture.turn % 180 != 0
+    val width = (if (swapped) picture.height else picture.width).toFloat()
+    val height = (if (swapped) picture.width else picture.height).toFloat()
+    val side = onItsSide(rotation)
+    val scale = maxOf(viewWidth / (if (side) height else width), viewHeight / (if (side) width else height))
+    return Fit(width * scale / viewWidth, height * scale / viewHeight, (-90 * rotation).toFloat())
+}
+
+/**
+ * Keeps the camera open exactly while there is a surface to draw on and the screen is in view, and tells the view how
+ * to draw. The main thread's alone.
  *
- * The app has none yet. It is one class around a decoder library once that is among the app's libraries; nobody
- * writes a decoder of their own here.
+ * One camera at a time: the next is opened only when the one before has let go of all it held, and a surface the
+ * view gives up is released only when no camera draws on it any more. A camera that failed is not tried again by
+ * this one: the next try is another [Eye].
  */
-fun interface Decoder {
-    fun decode(luma: ByteArray, width: Int, height: Int): String?
-}
+internal class Eye(
+    private val context: Context,
+    private val decoder: Decoder,
+    private val sees: (Sight) -> Unit,
+    private val found: (String) -> Unit,
+) : TextureView.SurfaceTextureListener {
+    private class Open(val camera: CameraFrames, val texture: SurfaceTexture)
 
-/**
- * The camera's frames, handed to a [Decoder] one after the other until it reads a text. The platform's camera2 and
- * nothing else. What was read is text and no more: the pairing screens judge it as they judge a typed line.
- */
-internal class CameraFrames(private val context: Context, private val decoder: Decoder, private val found: (String) -> Unit) : Closeable {
-    private val thread = HandlerThread("scanner").apply { start() }
-    private val handler = Handler(thread.looper)
-    private var device: CameraDevice? = null
-    private var reader: ImageReader? = null
+    private var view: TextureView? = null
+    private var texture: SurfaceTexture? = null
+    private var inView = false
+    private var done = false
+    private var open: Open? = null
+    private var picture: Sight.Picture? = null
+    private var rotation = -1
 
-    @Volatile
-    private var over = false
+    /** Cameras that were closed and have not let go yet, and the surfaces that wait for them. */
+    private var closing = 0
+    private val orphans = mutableListOf<SurfaceTexture>()
 
-    /** Opens the camera on the back. [texture] gets what the owner sees while aiming; without one nothing is drawn. */
-    @SuppressLint("MissingPermission") // The caller holds the camera permission: Scan asks for it before this runs.
-    fun start(texture: SurfaceTexture?) {
-        val manager = context.getSystemService(CameraManager::class.java) ?: return
-        try {
-            val id = manager.cameraIdList.firstOrNull {
-                manager.getCameraCharacteristics(it).get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_BACK
-            } ?: manager.cameraIdList.firstOrNull() ?: return
-            val sizes = manager.getCameraCharacteristics(id).get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
-                ?.getOutputSizes(ImageFormat.YUV_420_888).orEmpty()
-            // Enough for a code held before the lens, and no more: a frame is copied and read many times a second.
-            val size = sizes.filter { it.width >= 640 && it.height >= 480 }.minByOrNull { it.width * it.height }
-                ?: sizes.maxByOrNull { it.width * it.height } ?: return
-            val frames = ImageReader.newInstance(size.width, size.height, ImageFormat.YUV_420_888, 2)
-            reader = frames
-            frames.setOnImageAvailableListener(::read, handler)
-            texture?.setDefaultBufferSize(size.width, size.height)
-            val targets = listOfNotNull(texture?.let(::Surface), frames.surface)
-            manager.openCamera(
-                id,
-                object : CameraDevice.StateCallback() {
-                    override fun onOpened(camera: CameraDevice) {
-                        if (over) return camera.close()
-                        device = camera
-                        show(camera, targets)
-                    }
-
-                    override fun onDisconnected(camera: CameraDevice) = camera.close()
-
-                    override fun onError(camera: CameraDevice, error: Int) = camera.close()
-                },
-                handler,
-            )
-        } catch (_: CameraAccessException) {
-        } catch (_: SecurityException) {
-        }
+    /** The view that shows the picture. */
+    fun draws(on: TextureView) {
+        view = on
+        on.surfaceTextureListener = this
+        on.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> fit() }
     }
 
-    private fun show(camera: CameraDevice, targets: List<Surface>) {
-        val executor = Executor { handler.post(it) }
-        val watcher = object : CameraCaptureSession.StateCallback() {
-            override fun onConfigured(session: CameraCaptureSession) {
-                if (over) return
-                try {
-                    val request = camera.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW)
-                    targets.forEach(request::addTarget)
-                    request.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)
-                    session.setRepeatingRequest(request.build(), null, handler)
-                } catch (_: CameraAccessException) {
-                } catch (_: IllegalStateException) {
+    /** The screen came into view, or left it: an app that is not seen holds no camera. */
+    fun inView(now: Boolean) {
+        inView = now
+        settle()
+    }
+
+    /** The screen is gone for good. */
+    fun leave() {
+        done = true
+        settle()
+    }
+
+    override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {
+        texture = surface
+        settle()
+    }
+
+    override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
+        if (texture === surface) texture = null
+        settle()
+        // While a camera may still draw on it, it is this class that lets it go, afterwards.
+        if (closing == 0) return true
+        orphans += surface
+        return false
+    }
+
+    override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) = fit()
+
+    /** Every frame the view draws. A screen turned from one side to the other tells nobody, so it is looked at here. */
+    override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {
+        if (view?.display?.rotation != rotation) fit()
+    }
+
+    private fun settle() {
+        val on = texture
+        val wanted = on != null && inView && !done
+        val now = open
+        if (now != null && (!wanted || now.texture !== on)) {
+            open = null
+            closing++
+            now.camera.close {
+                if (--closing == 0) {
+                    orphans.forEach { it.release() }
+                    orphans.clear()
                 }
+                settle()
             }
-
-            override fun onConfigureFailed(session: CameraCaptureSession) = Unit
         }
-        try {
-            camera.createCaptureSession(
-                SessionConfiguration(SessionConfiguration.SESSION_REGULAR, targets.map(::OutputConfiguration), executor, watcher),
-            )
-        } catch (_: CameraAccessException) {
-        } catch (_: IllegalStateException) {
+        if (on != null && wanted && open == null && closing == 0) {
+            val camera = CameraFrames(context, decoder, ::heard, found)
+            open = Open(camera, on)
+            camera.start(on)
         }
     }
 
-    private fun read(source: ImageReader) {
-        val image = try {
-            source.acquireLatestImage()
-        } catch (_: IllegalStateException) {
-            null
-        } ?: return
-        try {
-            if (over) return
-            val width = image.width
-            val height = image.height
-            val plane = image.planes[0]
-            val pixels = plane.buffer
-            val luma = ByteArray(width * height)
-            // A row in the camera's buffer may be longer than the picture is wide.
-            for (row in 0 until height) {
-                pixels.position(row * plane.rowStride)
-                pixels.get(luma, row * width, minOf(width, pixels.remaining()))
+    private fun heard(sight: Sight) {
+        when (sight) {
+            is Sight.Picture -> {
+                picture = sight
+                fit()
             }
-            val text = decoder.decode(luma, width, height) ?: return
-            over = true
-            Handler(Looper.getMainLooper()).post { found(text) }
-        } finally {
-            image.close()
+            // It holds nothing any more, and is closed here: the next try starts from nothing.
+            is Sight.Blind -> leave()
         }
+        sees(sight)
     }
 
-    override fun close() {
-        over = true
-        handler.post {
-            device?.close()
-            reader?.close()
-            thread.quitSafely()
-        }
-    }
-}
-
-/** The scanner the pairing screens show when the app has a [Decoder]. */
-class CameraScanner(private val decoder: Decoder) : Scanner {
-    @Composable
-    override fun Scan(onText: (String) -> Unit, onClose: () -> Unit) {
-        val context = LocalContext.current
-        var granted by remember {
-            mutableStateOf(context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
-        }
-        // Asked for when the owner chose to scan, and not before. Without it the line is typed.
-        val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { yes ->
-            if (yes) granted = true else onClose()
-        }
-        LaunchedEffect(Unit) { if (!granted) ask.launch(Manifest.permission.CAMERA) }
-        if (!granted) return
-        val frames = remember { CameraFrames(context.applicationContext, decoder, onText) }
-        DisposableEffect(Unit) { onDispose { frames.close() } }
-        AndroidView(
-            modifier = Modifier.fillMaxWidth().aspectRatio(3f / 4f).testTag("camera"),
-            factory = { made ->
-                TextureView(made).apply {
-                    surfaceTextureListener = object : TextureView.SurfaceTextureListener {
-                        override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) = frames.start(texture)
-
-                        override fun onSurfaceTextureSizeChanged(texture: SurfaceTexture, width: Int, height: Int) = Unit
-
-                        override fun onSurfaceTextureDestroyed(texture: SurfaceTexture): Boolean {
-                            frames.close()
-                            return true
-                        }
-
-                        override fun onSurfaceTextureUpdated(texture: SurfaceTexture) = Unit
-                    }
-                }
+    private fun fit() {
+        val on = view ?: return
+        val shown = picture ?: return
+        if (on.width == 0 || on.height == 0) return
+        rotation = on.display?.rotation ?: Surface.ROTATION_0
+        val fit = fit(on.width, on.height, shown, rotation)
+        on.setTransform(
+            Matrix().apply {
+                setScale(fit.scaleX, fit.scaleY, on.width / 2f, on.height / 2f)
+                postRotate(fit.degrees, on.width / 2f, on.height / 2f)
             },
         )
-        BasicText(
-            text = stringResource(R.string.scan_type_instead),
-            modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClose).padding(vertical = 14.dp).testTag("type-instead"),
-            style = TextStyle(color = colorResource(R.color.brand), fontSize = 16.sp),
-        )
+    }
+}
+
+/** This phone's scanner. A phone without a camera has none, and is offered no scanning: its line is typed. */
+internal fun scannerOf(context: Context, decoder: Decoder): Scanner? =
+    if (context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) CameraScanner(decoder) else null
+
+/** The scanner the pairing screens show on a phone with a camera: the camera's picture, read by a [Decoder]. */
+class CameraScanner(private val decoder: Decoder) : Scanner {
+    @Composable
+    override fun Scan(onText: (String) -> Unit) {
+        val context = LocalContext.current
+        val activity = LocalActivity.current
+        val lifecycle = LocalLifecycleOwner.current.lifecycle
+        var allowed by remember { mutableStateOf(allowed(context)) }
+        // Asked for when the owner chose to scan, and not before. The question outlives a turn of the screen: it is
+        // asked once, and its answer is waited for.
+        var question by rememberSaveable { mutableIntStateOf(NOT_ASKED) }
+        val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { yes ->
+            allowed = yes || allowed(context)
+            question = ANSWERED
+        }
+        LaunchedEffect(Unit) {
+            if (!allowed && question == NOT_ASKED) {
+                question = ASKED
+                ask.launch(Manifest.permission.CAMERA)
+            }
+        }
+        // The owner may have been to the phone's settings and back.
+        DisposableEffect(lifecycle) {
+            val watch = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_START) allowed = allowed(context) }
+            lifecycle.addObserver(watch)
+            onDispose { lifecycle.removeObserver(watch) }
+        }
+        when {
+            allowed -> Camera(onText)
+            // Android's own question is on the screen.
+            question != ANSWERED -> Unit
+            // Android asks a second time and then no more. It says which by whether it wants the reason explained.
+            activity?.shouldShowRequestPermissionRationale(Manifest.permission.CAMERA) == true -> {
+                Warning(stringResource(R.string.scan_refused))
+                Button(stringResource(R.string.scan_ask), "camera-ask", quiet = true) {
+                    question = ASKED
+                    ask.launch(Manifest.permission.CAMERA)
+                }
+            }
+            else -> Warning(stringResource(R.string.scan_refused_lasting))
+        }
+    }
+
+    @Composable
+    private fun Camera(onText: (String) -> Unit) {
+        val context = LocalContext.current
+        val lifecycle = LocalLifecycleOwner.current.lifecycle
+        val rotation = LocalView.current.display?.rotation ?: Surface.ROTATION_0
+        val heard by rememberUpdatedState(onText)
+        var picture by remember { mutableStateOf<Sight.Picture?>(null) }
+        var blind by remember { mutableStateOf<Sight.Blind?>(null) }
+        // One for each try: a camera that failed is done with.
+        var tries by remember { mutableIntStateOf(0) }
+        val again: () -> Unit = {
+            blind = null
+            picture = null
+            tries++
+        }
+        val eye = remember(tries) {
+            Eye(
+                context.applicationContext,
+                decoder,
+                sees = { sight ->
+                    when (sight) {
+                        is Sight.Picture -> picture = sight
+                        is Sight.Blind -> blind = sight
+                    }
+                },
+                found = { heard(it) },
+            )
+        }
+        DisposableEffect(eye, lifecycle) {
+            val watch = LifecycleEventObserver { _, event ->
+                when (event) {
+                    // Coming back to a camera that was not free is a new try: the other app may be closed by now.
+                    Lifecycle.Event.ON_START -> if (blind == Sight.Blind.Taken) again() else eye.inView(true)
+                    Lifecycle.Event.ON_STOP -> eye.inView(false)
+                    else -> Unit
+                }
+            }
+            // An observer that is added late is told what it missed: a screen in view says so at once.
+            lifecycle.addObserver(watch)
+            onDispose {
+                lifecycle.removeObserver(watch)
+                eye.leave()
+            }
+        }
+        when (val why = blind) {
+            null -> AndroidView(
+                modifier = Modifier.fillMaxWidth().aspectRatio((picture ?: UNKNOWN).shape(rotation)).testTag("camera"),
+                factory = { TextureView(it).also(eye::draws) },
+            )
+            else -> {
+                Warning(
+                    stringResource(
+                        when (why) {
+                            Sight.Blind.NoCamera -> R.string.scan_no_camera
+                            Sight.Blind.Taken -> R.string.scan_taken
+                            Sight.Blind.Failed -> R.string.scan_failed
+                        },
+                    ),
+                )
+                if (why != Sight.Blind.NoCamera) Button(stringResource(R.string.scan_again), "camera-again", quiet = true) { again() }
+            }
+        }
+    }
+
+    private companion object {
+        const val NOT_ASKED = 0
+        const val ASKED = 1
+        const val ANSWERED = 2
+
+        /** Until the camera says what it sends: the shape most of them have. */
+        val UNKNOWN = Sight.Picture(4, 3, 90)
+
+        fun allowed(context: Context): Boolean = context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
     }
 }
