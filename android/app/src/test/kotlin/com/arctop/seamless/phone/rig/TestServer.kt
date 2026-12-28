@@ -9,6 +9,7 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
+import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLSocket
 
 /** One request as a server read it. */
@@ -37,6 +38,8 @@ class TestServer(
     val leaf: Leaf get() = Leaf.of(identity.certificate.encoded)
 
     init {
+        val tls = SSLContext.getInstance("TLS").provider.name
+        check(tls == "SunJSSE") { "TLS comes from $tls here, not from Java: see src/test/resources/robolectric.properties" }
         Thread {
             while (true) {
                 val socket = try {
@@ -64,7 +67,9 @@ class TestServer(
             socket.outputStream.write(answer(request))
             socket.outputStream.flush()
             socket.close()
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            // Some tests mean a connection to fail. In the others, the report of the test then says why it did.
+            e.printStackTrace()
         } finally {
             try {
                 plain.close()
