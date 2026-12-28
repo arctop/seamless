@@ -108,7 +108,7 @@ func (r *pwRig) start() {
 	watch := notify.New(ctx, notify.Config{DB: read, Events: r.rec, Logger: logger, Sources: func(context.Context) ownerneeds.Sources {
 		return ownerneeds.Sources{Access: true}
 	}})
-	sender := newSender(SenderConfig{Keys: NewKeys(r.dir)}, outside{lookup: r.net.lookup, dial: r.net.dial, roots: r.svc.roots})
+	sender := newSender(SenderConfig{Keys: NewKeys(r.dir), Hosts: ppHosts(r.t, ppUsual...)}, outside{lookup: r.net.lookup, dial: r.net.dial, roots: r.svc.roots})
 	r.pwDaemon = &pwDaemon{watch: watch, stop: stop, read: read,
 		worker: New(Config{Watch: watch, Store: r.store, Sender: sender, Logger: logger, Enabled: r.on})}
 	r.worker.Run(ctx)
@@ -766,7 +766,7 @@ func TestWorker_TheLogNamesTheHostAlone(t *testing.T) {
 			r.pass(2 * time.Hour)
 		}
 		names := r.net.names
-		for _, to := range []map[string][]string{{}, {"push.example.net": {"10.0.0.7"}}} {
+		for _, to := range []map[string][]string{{}, {"push.example.net": {"127.0.0.1"}}} {
 			r.net.mu.Lock()
 			r.net.names = to
 			r.net.mu.Unlock()
@@ -809,7 +809,7 @@ func TestWorker_EndToEnd(t *testing.T) {
 	defer func() { require.NoError(t, db.Close()) }()
 	_, err = store.EnsureProject(t.Context(), db, pwLocked, pwLocked)
 	require.NoError(t, err)
-	r := ppNewRig(t)
+	r := ppNewRig(t, ppUsual...)
 	mem := NewMemoryStore(r.sub(KindFCM, "https://fcm.googleapis.com/wp/abc"))
 	rec := events.NewRecorder(db)
 	ctx, stop := context.WithCancel(context.Background())

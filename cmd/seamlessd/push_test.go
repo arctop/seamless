@@ -140,7 +140,9 @@ func TestStartPhonePush_ANewAddressIsInTheEventLog(t *testing.T) {
 	d, phone, token := pairPhDaemon(t)
 	rec := events.NewRecorder(d.db)
 	ctx, stop := context.WithCancel(context.Background())
-	p, err := startPhonePush(ctx, pushRig(t).cfg, d.db, rec, ownerneeds.Daemon{}, pushQuiet())
+	cfg := pushRig(t).cfg
+	cfg.Phones.PushHosts = []string{"push.example.net"} // the file's list is the one that is asked
+	p, err := startPhonePush(ctx, cfg, d.db, rec, ownerneeds.Daemon{}, pushQuiet())
 	require.NoError(t, err)
 	defer func() { stop(); p.wait() }()
 	key, err := ecdh.P256().GenerateKey(rand.Reader)

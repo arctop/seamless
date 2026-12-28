@@ -49,8 +49,7 @@ func ppNewRig(t *testing.T, listed ...string) *ppRig {
 	svc := ppServe(t, ln, googlePush, "push.example.net", "push.example.lan", "10.0.0.7")
 	n := &ppNet{
 		names: map[string][]string{googlePush: {"8.8.8.8"}, "push.example.net": {"8.8.4.4"}, "push.example.lan": {"10.0.0.7"},
-			"bad-cert.example.net": {"8.8.4.4"}, "rebind.example.net": {"8.8.4.4", "127.0.0.1"},
-			"mixed.example.lan": {"10.0.0.7", "10.0.1.7"}},
+			"bad-cert.example.net": {"8.8.4.4"}, "rebind.example.net": {"8.8.4.4", "127.0.0.1"}},
 		to: func(ctx context.Context, _ string) (net.Conn, error) {
 			return (&net.Dialer{}).DialContext(ctx, "tcp", ln.Addr().String())
 		},
@@ -65,7 +64,7 @@ func (r *ppRig) sub(kind, endpoint string) Subscription {
 }
 
 func TestSend_TheRequestWhole(t *testing.T) {
-	r := ppNewRig(t)
+	r := ppNewRig(t, ppUsual...)
 	before := time.Now()
 	res := r.Send(t.Context(), r.sub(KindUnifiedPush, "https://push.example.net/up/abc?token=x%2Fy"), ppSignal)
 	require.Equal(t, Sent, res.Outcome)
@@ -103,7 +102,7 @@ func TestSend_TheRequestWhole(t *testing.T) {
 }
 
 func TestSend_EveryStatusHasItsOutcome(t *testing.T) {
-	r := ppNewRig(t)
+	r := ppNewRig(t, ppUsual...)
 	sub := r.sub(KindFCM, "https://fcm.googleapis.com/wp/abc")
 	for status, want := range map[int]Outcome{
 		200: Sent, 201: Sent, 202: Sent, 204: Sent,
@@ -127,7 +126,7 @@ func TestSend_EveryStatusHasItsOutcome(t *testing.T) {
 // A redirect is an answer like any other: it is not followed, whether it stays
 // on the host or leaves it.
 func TestSend_ARedirectIsNotFollowed(t *testing.T) {
-	r := ppNewRig(t)
+	r := ppNewRig(t, ppUsual...)
 	for _, to := range []string{"/elsewhere", "https://push.example.net/elsewhere", "https://fcm.googleapis.com/elsewhere", "http://127.0.0.1/"} {
 		for _, status := range []int{301, 302, 303, 307, 308} {
 			before := len(r.svc.requests())
@@ -143,7 +142,7 @@ func TestSend_ARedirectIsNotFollowed(t *testing.T) {
 
 // An answer's body is not read, however it goes on.
 func TestSend_NoBodyIsRead(t *testing.T) {
-	r := ppNewRig(t)
+	r := ppNewRig(t, ppUsual...)
 	written := make(chan error, 1)
 	r.svc.answer = func(_ int, w http.ResponseWriter) {
 		w.WriteHeader(http.StatusCreated)
@@ -184,7 +183,7 @@ func TestSend_NoBodyIsReadOverHTTP1(t *testing.T) {
 		}()
 		return near, nil
 	}
-	s := newSender(SenderConfig{Keys: NewKeys(t.TempDir())}, outside{lookup: n.lookup, dial: n.dial, roots: roots})
+	s := newSender(SenderConfig{Keys: NewKeys(t.TempDir()), Hosts: ppHosts(t, ppUsual...)}, outside{lookup: n.lookup, dial: n.dial, roots: roots})
 	sub := Subscription{ID: "01REG", Device: "01PHONE", Registration: ppNewPhone(t).registration(KindUnifiedPush, "https://push.example.net/up")}
 	require.Equal(t, Sent, s.Send(t.Context(), sub, ppSignal).Outcome)
 	require.Error(t, <-wrote)
@@ -192,7 +191,7 @@ func TestSend_NoBodyIsReadOverHTTP1(t *testing.T) {
 
 // An answer whose headers have no end is cut off.
 func TestSend_HeadersAreBounded(t *testing.T) {
-	r := ppNewRig(t)
+	r := ppNewRig(t, ppUsual...)
 	r.svc.answer = func(_ int, w http.ResponseWriter) {
 		w.Header().Set("X-Long", strings.Repeat("x", 4*maxAnswer))
 		w.WriteHeader(http.StatusCreated)
@@ -201,8 +200,9 @@ func TestSend_HeadersAreBounded(t *testing.T) {
 	require.Equal(t, Result{At: res.At, Outcome: Later, Why: WhyConnection}, res)
 }
 
-// Where a push may go, asked again at every push: an address the guard refuses
-// is not dialed, and a host the kind may not use not even looked up.
+// Where a push may go, asked again at every push: to what the owner lists and
+// nowhere else. An address the guard refuses is not dialed, and a host the list
+// does not hold not even looked up.
 func TestSend_WhereItMayGo(t *testing.T) {
 	for _, c := range []struct {
 		name, kind, endpoint string
@@ -210,22 +210,18 @@ func TestSend_WhereItMayGo(t *testing.T) {
 		why                  string
 		dialed               []string
 	}{
-		{"google", KindFCM, "https://fcm.googleapis.com/wp/x", nil, "", []string{"8.8.8.8:443"}},
-		{"a public host", KindUnifiedPush, "https://push.example.net/x", nil, "", []string{"8.8.4.4:443"}},
-		{"a private host", KindUnifiedPush, "https://push.example.lan/x", nil, WhyAddress, nil},
+		{"google that is listed", KindFCM, "https://fcm.googleapis.com/wp/x", []string{googlePush}, "", []string{"8.8.8.8:443"}},
+		{"google, not listed", KindFCM, "https://fcm.googleapis.com/wp/x", nil, WhyEndpoint, nil},
+		{"google beside a listed host", KindFCM, "https://fcm.googleapis.com/wp/x", []string{"push.example.net"}, WhyEndpoint, nil},
+		{"a public host that is listed", KindUnifiedPush, "https://push.example.net/x", []string{"push.example.net"}, "", []string{"8.8.4.4:443"}},
+		{"a public host, not listed", KindUnifiedPush, "https://push.example.net/x", nil, WhyEndpoint, nil},
+		{"a public address, not listed", KindUnifiedPush, "https://8.8.4.4/x", nil, WhyEndpoint, nil},
+		{"a private host", KindUnifiedPush, "https://push.example.lan/x", nil, WhyEndpoint, nil},
 		{"a private host that is listed", KindUnifiedPush, "https://push.example.lan/x", []string{"push.example.lan"}, "", []string{"10.0.0.7:443"}},
 		{"a private host listed on its port", KindUnifiedPush, "https://push.example.lan:8443/x", []string{"push.example.lan:8443"}, "", []string{"10.0.0.7:8443"}},
-		{"a private host listed on another port", KindUnifiedPush, "https://push.example.lan/x", []string{"push.example.lan:8443"}, WhyAddress, nil},
+		{"a private host listed on another port", KindUnifiedPush, "https://push.example.lan/x", []string{"push.example.lan:8443"}, WhyEndpoint, nil},
 		{"a private address", KindUnifiedPush, "https://10.0.0.7/x", nil, WhyEndpoint, nil},
 		{"a private address that is listed", KindUnifiedPush, "https://10.0.0.7/x", []string{"10.0.0.7"}, "", []string{"10.0.0.7:443"}},
-		{"one private address among public ones", KindUnifiedPush, "https://rebind.example.net/x", nil, WhyAddress, nil},
-		{"a private host in a listed range", KindUnifiedPush, "https://push.example.lan/x", []string{"10.0.0.0/24"}, "", []string{"10.0.0.7:443"}},
-		{"a private host outside the listed range", KindUnifiedPush, "https://push.example.lan/x", []string{"10.0.1.0/24"}, WhyAddress, nil},
-		{"a private address in a listed range", KindUnifiedPush, "https://10.0.0.7/x", []string{"10.0.0.0/24"}, "", []string{"10.0.0.7:443"}},
-		{"a listed range on another port", KindUnifiedPush, "https://push.example.lan:8443/x", []string{"10.0.0.0/24"}, WhyEndpoint, nil},
-		{"google's name in a listed range", KindFCM, "https://fcm.googleapis.com/wp/x", []string{"10.0.0.0/24"}, "", []string{"8.8.8.8:443"}},
-		{"one address outside the listed range", KindUnifiedPush, "https://mixed.example.lan/x", []string{"10.0.0.0/24"}, WhyAddress, nil},
-		{"a public host beside a listed range", KindUnifiedPush, "https://push.example.net/x", []string{"10.0.0.0/24"}, "", []string{"8.8.4.4:443"}},
 		{"a listed name that leads to this computer", KindUnifiedPush, "https://rebind.example.net/x", []string{"rebind.example.net"}, WhyAddress, nil},
 		{"another port", KindUnifiedPush, "https://push.example.net:8443/x", nil, WhyEndpoint, nil},
 		{"google's kind on another host", KindFCM, "https://push.example.net/x", nil, WhyEndpoint, nil},
@@ -254,7 +250,7 @@ func TestSend_WhereItMayGo(t *testing.T) {
 // Without an answer the reason is a fixed word: nothing an error says of the
 // endpoint, and nothing the server says of itself.
 func TestSend_WithoutAnAnswer(t *testing.T) {
-	r := ppNewRig(t)
+	r := ppNewRig(t, ppUsual...)
 	push := func(ctx context.Context, endpoint string) Result {
 		res := r.Send(ctx, r.sub(KindUnifiedPush, endpoint), ppSignal)
 		require.NoError(t, res.cause)
@@ -283,7 +279,7 @@ func TestSend_WithoutAnAnswer(t *testing.T) {
 // What stands in the way on this side is not sent and not retried, and says
 // why without the phone's secrets.
 func TestSend_WhatCannotBeSent(t *testing.T) {
-	r := ppNewRig(t)
+	r := ppNewRig(t, ppUsual...)
 	sub := r.sub(KindUnifiedPush, "https://push.example.net/up")
 	broken := sub
 	broken.Auth = "short"
@@ -326,27 +322,23 @@ func TestOrigin(t *testing.T) {
 		"https://[fd00::5]:8443/up":           "https://[fd00::5]:8443",
 		"https://[2606:2800:220:1::1]:443/up": "https://[2606:2800:220:1::1]",
 	} {
-		u, err := parseEndpoint(KindUnifiedPush, endpoint, ppHosts(t, "push.example.lan:8443", "[fd00::5]:8443"))
+		u, err := parseEndpoint(KindUnifiedPush, endpoint, ppHosts(t, "push.example.net", "push.example.lan:8443", "[fd00::5]:8443", "2606:2800:220:1::1"))
 		require.NoError(t, err)
 		require.Equal(t, want, origin(u))
 	}
 }
 
-// Where a name in a listed range leads is asked once: the addresses judged are
-// the ones dialed, whatever its DNS says a moment later.
-func TestSend_ANameInARangeIsLookedUpOnce(t *testing.T) {
+// The dial goes by the list too, whatever asked for it.
+func TestGuarded_DialsNothingThatIsNotListed(t *testing.T) {
 	r := ppNewRig(t)
-	asked := 0
-	r.Sender = newSender(SenderConfig{Keys: NewKeys(r.dir), Hosts: ppHosts(t, "10.0.0.0/24")}, outside{dial: r.net.dial, roots: r.svc.roots,
-		lookup: func(context.Context, string) ([]net.IPAddr, error) {
-			asked++
-			if asked == 1 {
-				return []net.IPAddr{{IP: net.IPv4(10, 0, 0, 7)}}, nil
-			}
-			return []net.IPAddr{{IP: net.IPv4(10, 0, 9, 9)}}, nil
-		}})
-	res := r.Send(t.Context(), r.sub(KindUnifiedPush, "https://push.example.lan/x"), ppSignal)
-	require.Equal(t, Sent, res.Outcome, res.Why)
-	require.Equal(t, 1, asked)
-	require.Equal(t, []string{"10.0.0.7:443"}, r.net.dialed())
+	dial := guarded(ppHosts(t, "push.example.lan"), outside{lookup: r.net.lookup, dial: r.net.dial})
+	for _, addr := range []string{"push.example.net:443", "push.example.lan:8443", "10.0.0.7:443", "push.example.lan"} {
+		_, err := dial(t.Context(), "tcp", addr)
+		require.ErrorIs(t, err, errUnlisted, addr)
+	}
+	require.Empty(t, r.net.lookups)
+	require.Empty(t, r.net.dialed())
+	conn, err := dial(t.Context(), "tcp", "push.example.lan:443")
+	require.NoError(t, err)
+	require.NoError(t, conn.Close())
 }

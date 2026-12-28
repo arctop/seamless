@@ -135,12 +135,12 @@ your server.
 - **The phone learns** a kind, an id and a time, for an item in a
   [locked project](#locked) it has not opened too: that something of this kind
   began to wait at this time. Never which project, and never its content.
-- **Where a push may go** is held to the phone's kind: Google's push host, or
-  for UnifiedPush any https host with a public address on port 443. A push server
-  on your own network is reached only once you list it, or a range that holds
-  all of its addresses, in the config file (`phones.push_hosts`). No redirect is
-  followed, no proxy is used, and what the push service answers is not read
-  beyond its status.
+- **Where a push may go** is your list alone: the push servers you name, one by
+  one, in the config file (`phones.push_hosts`). It is empty by default, so no
+  push leaves your server until you name one, and Google's push host needs an
+  entry like any other. A phone that names another host is refused, and the list
+  is asked again at every push. No redirect is followed, no proxy is used, and
+  what the push service answers is not read beyond its status.
 - **When a phone names a new address**, the event log says so
   (`access.phone_push`): which phone, and the host its pushes go to from then on.
 

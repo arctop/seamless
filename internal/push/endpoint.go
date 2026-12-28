@@ -1,18 +1,14 @@
 package push
 
 import (
-	"context"
 	"crypto/ecdh"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
-	"net"
-	"net/netip"
 	"net/url"
 	"strings"
 
-	"github.com/arctop/seamless/internal/capture"
 	"github.com/arctop/seamless/internal/push/pushcfg"
 )
 
@@ -36,15 +32,16 @@ var (
 	ErrKind = errors.New("push: unknown kind of registration")
 	// ErrEndpoint: the endpoint is not a plain https address, or too long.
 	ErrEndpoint = errors.New("push: the endpoint is not a plain https address")
-	// ErrHost: the kind does not go to that host or port.
-	ErrHost = errors.New("push: the endpoint's host is not one this kind of registration may use")
+	// ErrHost: the kind does not go to that host or port, or the owner does not
+	// list it.
+	ErrHost = errors.New("push: the endpoint's host is not one this kind of registration may use, or phones.push_hosts does not list it")
 	// ErrPhoneKey: p256dh is not a point on P-256, or auth not 16 bytes.
 	ErrPhoneKey = errors.New("push: p256dh or auth is not a push key")
 )
 
-// parseEndpoint holds endpoint to its form and to the host rule of kind. It
-// resolves no name: where a name leads is judged at each dial. An endpoint
-// whose host is itself an address is judged here.
+// parseEndpoint holds endpoint to its form, to the host rule of kind and to the
+// owner's list: a host that is not on it is refused, Google's too. It resolves
+// no name: where a listed one leads is judged at each dial (guarded).
 func parseEndpoint(kind, endpoint string, hosts pushcfg.Hosts) (*url.URL, error) {
 	if kind != KindFCM && kind != KindUnifiedPush {
 		return nil, ErrKind
@@ -69,39 +66,10 @@ func parseEndpoint(kind, endpoint string, hosts pushcfg.Hosts) (*url.URL, error)
 		return nil, ErrEndpoint
 	}
 	host := u.Hostname()
-	if kind == KindFCM {
-		if !strings.EqualFold(host, googlePush) || port != httpsPort {
-			return nil, ErrHost
-		}
-		return u, nil
-	}
-	if hosts.Has(host, port) {
-		return u, nil
-	}
-	if port != httpsPort || !publicIfAddress(host) {
+	if !hosts.Has(host, port) || kind == KindFCM && (!strings.EqualFold(host, googlePush) || port != httpsPort) {
 		return nil, ErrHost
 	}
 	return u, nil
-}
-
-var errReached = errors.New("the guard lets it pass")
-
-// publicIfAddress reports whether the guard would dial host, if host is an
-// address; for a name it is true, because only a lookup says. It asks the guard
-// itself, with a dialer that dials nothing.
-func publicIfAddress(host string) bool {
-	addr, err := netip.ParseAddr(host)
-	if err != nil {
-		return true
-	}
-	guard := capture.GuardedDialer(capture.DialerConfig{
-		Lookup: func(context.Context, string) ([]net.IPAddr, error) {
-			return []net.IPAddr{{IP: net.IP(addr.AsSlice())}}, nil
-		},
-		Dial: func(context.Context, string, string) (net.Conn, error) { return nil, errReached },
-	})
-	_, err = guard(context.Background(), "tcp", net.JoinHostPort(host, httpsPort))
-	return errors.Is(err, errReached)
 }
 
 // Registration is what a phone registers: where it is woken, and the two values

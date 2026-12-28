@@ -870,10 +870,12 @@ from locked projects: none unlocks one to read it, and none decides anything
 about one, a denial included. Those stay with a passkey, the Touch ID key and
 the terminal. A phone still decides everything else it may. It means
 something only under <code>peer_auth</code>, where projects are locked.</li>
-<li><code>push_hosts</code> lists push servers of your own that a phone may be woken
-through (UnifiedPush): a host name or an address, with <code>:port</code> when that is
-not 443, or a range of a private network or a tailnet. Any public https host
-on port 443 works without an entry, and Google's push service needs none.</li>
+<li><code>push_hosts</code> lists the push servers a phone may be woken through, and no other
+is used. Each entry is one host, by its name or its address, with <code>:port</code> when
+that is not 443; there are no patterns and no ranges. Empty, the default,
+allows none, so no push leaves this server. A push server on your own network
+keeps wake-ups off the internet; a public one, Google's (<code>fcm.googleapis.com</code>)
+included, works only with an entry of its own.</li>
 <li><code>push_contact</code> is what every push tells the push service of you, a <code>mailto:</code>
 or <code>https:</code> address. Empty, the default, tells it nothing.</li>
 </ul>
@@ -2436,14 +2438,13 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # The first version of the phone app registers for no push, so the two keys</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # below change nothing yet.</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   #</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="c">#   # Push servers of your own that a phone may be woken through (UnifiedPush).</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="c">#   # Any public https host on port 443 works without an entry, and Google&#39;s push</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="c">#   # service needs none. Listed, a server may be on your own network, which a</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="c">#   # phone could otherwise make this server dial. An entry is a host name or an</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="c">#   # address, with &#34;:port&#34; when that is not 443, or a range of a private network</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="c">#   # or a tailnet, on port 443: a name all of whose addresses are in it is</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="c">#   # allowed. This computer&#39;s own addresses are never in a range.</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="c">#   push_hosts: []   # [&#34;push.example.lan&#34;, &#34;push.example.lan:8443&#34;, &#34;10.20.0.0/16&#34;]</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # The push servers a phone may be woken through, and no other is used. Empty,</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # the default, allows none: no push leaves this server. A push server of your</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # own (UnifiedPush) keeps wake-ups on your network; a public one, Google&#39;s</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # (fcm.googleapis.com) included, works only when it is listed. An entry is one</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # host, by its name or its address, with &#34;:port&#34; when that is not 443: no</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # patterns and no ranges.</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   push_hosts: []   # [&#34;push.example.lan&#34;, &#34;push.example.lan:8443&#34;]</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # What every push tells the push service of you: a mailto: or https: address.</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # Empty tells it nothing; set it only if your push service refuses a push</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # without one.</span><span class="w">

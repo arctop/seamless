@@ -397,12 +397,12 @@ encrypted for the phone, and every message has the same length.</li>
 <li><strong>The phone learns</strong> a kind, an id and a time, for an item in a
 <a href="#locked">locked project</a> it has not opened too: that something of this kind
 began to wait at this time. Never which project, and never its content.</li>
-<li><strong>Where a push may go</strong> is held to the phone's kind: Google's push host, or
-for UnifiedPush any https host with a public address on port 443. A push server
-on your own network is reached only once you list it, or a range that holds
-all of its addresses, in the config file (<code>phones.push_hosts</code>). No redirect is
-followed, no proxy is used, and what the push service answers is not read
-beyond its status.</li>
+<li><strong>Where a push may go</strong> is your list alone: the push servers you name, one by
+one, in the config file (<code>phones.push_hosts</code>). It is empty by default, so no
+push leaves your server until you name one, and Google's push host needs an
+entry like any other. A phone that names another host is refused, and the list
+is asked again at every push. No redirect is followed, no proxy is used, and
+what the push service answers is not read beyond its status.</li>
 <li><strong>When a phone names a new address</strong>, the event log says so
 (<code>access.phone_push</code>): which phone, and the host its pushes go to from then on.</li>
 </ul>

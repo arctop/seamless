@@ -245,10 +245,11 @@ server at that moment: on a tailnet, only while it is connected. An agent's
 request for access runs out, so one can be over before you hear of it.
 
 **There is no push in the first version of the app.** The server can already
-send one, through Google's push service or a
-[UnifiedPush](https://unifiedpush.org) server, to a phone that registers for it.
-This version registers for none, so nothing is sent, and `phones.push_hosts` and
-`phones.push_contact` change nothing yet. What a push would give away is in
+send one to a phone that registers for it, but only through a push server you
+list in `phones.push_hosts`, such as a [UnifiedPush](https://unifiedpush.org)
+server on your own network. This version registers for none, so nothing is sent,
+and `phones.push_hosts` and `phones.push_contact` change nothing yet. What a push
+would give away is in
 [Security and privacy](/concepts/security/#push).
 
 ## What each touch signs {#what-a-touch-signs}
