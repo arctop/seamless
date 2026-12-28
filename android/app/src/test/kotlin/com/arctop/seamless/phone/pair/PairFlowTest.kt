@@ -146,6 +146,46 @@ class PairFlowTest {
         assertEquals("https://seamless.example.test:8443" to "pixel-8", asked.paired)
     }
 
+    /** The server's address stands percent-encoded in the line, and a code can hold space that pushes the line out of sight. */
+    @Test
+    fun theServerThatALineNamesIsReadableBeforeThePress() {
+        scan()
+        reads("\n\n\n\n$line \r\n")
+        rule.onNodeWithTag("line").assertTextEquals(line)
+        rule.onNodeWithTag("line-server").assertTextEquals("https://seamless.example.test:8443")
+        rule.onNodeWithTag("line").performTextReplacement(line.dropLast(1))
+        rule.onNodeWithTag("line-server").assertDoesNotExist()
+        rule.onNodeWithTag("line").performTextReplacement(line.replace("seamless.example", "elsewhere.example"))
+        rule.onNodeWithTag("line-server").assertTextEquals("https://elsewhere.example.test:8443")
+        assertNull(asked.paired)
+    }
+
+    /** A server that Android vouched for, and that shows another certificate now: the scan holds the phone to that one. */
+    @Test
+    fun aScanThatPinsAPairingSaysSo() {
+        val vouched = Server("https://seamless.example.test:8443", "01PH0NE0000000000000000000", "01CRED", "AAAA-BBBB-CCCC-DDDD", "phone-one", false)
+        val pinned = vouched.copy(pinned = true)
+        val stands = { now: Standing ->
+            rule.runOnUiThread { asked.standing.value = now }
+            rule.waitForIdle()
+        }
+        // One that was pinned from the start says nothing new.
+        asked.standing.value = Standing.OtherCertificate(pinned)
+        show()
+        stands(Standing.Paired(pinned))
+        rule.onNodeWithText(words(R.string.paired_pinned)).assertDoesNotExist()
+        for (before in listOf(Standing.OtherCertificate(vouched), Standing.Paired(vouched))) {
+            stands(before)
+            rule.onNodeWithText(words(R.string.paired_pinned)).assertDoesNotExist()
+            stands(Standing.Paired(pinned))
+            rule.onNodeWithText(words(R.string.paired_pinned)).assertExists()
+            // The next pairing is another one.
+            stands(Standing.NotPaired())
+            stands(Standing.Paired(pinned))
+            rule.onNodeWithText(words(R.string.paired_pinned)).assertDoesNotExist()
+        }
+    }
+
     @Test
     fun aScannedTextThatIsNoPairingTextGoesNowhereAndTheScannerReadsOn() {
         scan()

@@ -32,6 +32,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.arctop.seamless.phone.R
+import com.arctop.seamless.phone.lock.LocalAppLock
 
 /**
  * How a [TextureView] must draw the camera's picture so that it stands upright and is not stretched: scaled by
@@ -235,6 +236,7 @@ class CameraScanner(private val decoder: Decoder) : Scanner {
         val context = LocalContext.current
         val lifecycle = LocalLifecycleOwner.current.lifecycle
         val rotation = LocalView.current.display?.rotation ?: Surface.ROTATION_0
+        val lock = LocalAppLock.current
         val heard by rememberUpdatedState(onText)
         var picture by remember { mutableStateOf<Sight.Picture?>(null) }
         var blind by remember { mutableStateOf<Sight.Blind?>(null) }
@@ -261,8 +263,14 @@ class CameraScanner(private val decoder: Decoder) : Scanner {
         DisposableEffect(eye, lifecycle) {
             val watch = LifecycleEventObserver { _, event ->
                 when (event) {
-                    // Coming back to a camera that was not free is a new try: the other app may be closed by now.
-                    Lifecycle.Event.ON_START -> if (blind == Sight.Blind.Taken) again() else eye.inView(true)
+                    Lifecycle.Event.ON_START -> when {
+                        // The app came back shut, and the lock screen is about to take this one's place: no camera
+                        // behind it. When the owner has opened the lock, the pairing screens start from their first page.
+                        lock?.closed() == true -> Unit
+                        // Coming back to a camera that was not free is a new try: the other app may be closed by now.
+                        blind == Sight.Blind.Taken -> again()
+                        else -> eye.inView(true)
+                    }
                     Lifecycle.Event.ON_STOP -> eye.inView(false)
                     else -> Unit
                 }

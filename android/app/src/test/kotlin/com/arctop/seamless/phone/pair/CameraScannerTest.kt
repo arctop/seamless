@@ -8,6 +8,7 @@ import android.graphics.Matrix
 import android.graphics.SurfaceTexture
 import android.hardware.camera2.CameraManager
 import android.os.Looper
+import android.os.SystemClock
 import android.view.Surface
 import android.view.TextureView
 import android.view.View
@@ -31,9 +32,19 @@ import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import com.arctop.seamless.phone.Installed
 import com.arctop.seamless.phone.R
+import com.arctop.seamless.phone.link.Link
+import com.arctop.seamless.phone.link.Reply
+import com.arctop.seamless.phone.link.Server
 import com.arctop.seamless.phone.link.Standing
 import com.arctop.seamless.phone.link.Trouble
+import com.arctop.seamless.phone.lock.AppLock
+import com.arctop.seamless.phone.lock.BehindLock
+import com.arctop.seamless.phone.lock.ChoiceFile
+import com.arctop.seamless.phone.lock.Knock
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
@@ -43,6 +54,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.ExternalResource
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
@@ -71,6 +83,9 @@ class CameraScannerTest {
             throw AssertionError("the screens are gone and the scanner's threads are not: ${scannerThreads()}")
         }
     }
+
+    @get:Rule(order = 0)
+    val folder = TemporaryFolder()
 
     @get:Rule(order = 1)
     internal val installed = Installed()
@@ -341,6 +356,58 @@ class CameraScannerTest {
         until("the camera is let go with the screen") { scannerThreads().isEmpty() }
         assertTrue(rule.runOnUiThread<Boolean> { view.surfaceTextureListener!!.onSurfaceTextureDestroyed(next) })
         assertFalse(next.givenUp)
+    }
+
+    /** A paired phone left in the middle of "scan again": the app comes back shut, and no camera runs behind the lock. */
+    @Test
+    fun anAppThatComesBackShutOpensNoCameraUntilTheOwnerOpensTheLock() {
+        allow()
+        manager.put("0", 1280 to 960)
+        val paired = Standing.Paired(Server("https://seamless.example.test:8443", "01PH0NE0000000000000000000", "01CRED", "AAAA-BBBB-CCCC-DDDD", "phone-one", true))
+        val link = object : Link {
+            override val standing = MutableStateFlow<Standing>(paired)
+            override suspend fun get(path: String): Reply = throw AssertionError("nothing is asked")
+            override suspend fun post(path: String, body: ByteArray): Reply = throw AssertionError("nothing is asked")
+            override suspend fun delete(path: String): Reply = throw AssertionError("nothing is asked")
+            override fun lines(path: String): Flow<String> = emptyFlow()
+        }
+        val pairer = Nobody().apply { standing.value = paired }
+        // The owner's finger, when the test gives it.
+        var finger = CompletableDeferred<Knock>(Knock.Opened)
+        lateinit var lock: AppLock
+        rule.runOnUiThread {
+            lock = AppLock(link, ChoiceFile(folder.root), { _, _ -> finger.await() }, { SystemClock.elapsedRealtime() })
+            lock.watch(rule.activity)
+            rule.activity.setContent { BehindLock(lock, paired) { PairFlow(pairer, scanner, suggested = "pixel-8") {} } }
+        }
+        until("the lock opened") { !lock.closed() && shown("scan-again") }
+        press("scan-again")
+        press("scan")
+        surface()
+        until("the camera is open") { lastCamera() != null && scannerThreads().size == 2 }
+        val first = lastCamera()!!
+        away()
+        until("out of view, the camera is let go") { first.isClosed() && scannerThreads().isEmpty() }
+
+        finger = CompletableDeferred()
+        // In steps: at the start the screens of before are still there, and the lock is shut already.
+        rule.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
+        assertTrue(lock.closed())
+        assertTrue("no thread for a camera behind the lock", scannerThreads().isEmpty())
+        back()
+        until("the lock screen stands") { shown("lock-screen") }
+        assertSame("no camera is opened behind the lock", first, lastCamera())
+        assertTrue(scannerThreads().isEmpty())
+
+        finger.complete(Knock.Opened)
+        until("the lock opened again, on the first page") { !lock.closed() && shown("scan-again") }
+        assertFalse(shown("camera"))
+        press("scan-again")
+        press("scan")
+        surface()
+        until("and the camera with it") { lastCamera() !== first && lastCamera()?.isClosed() == false }
+        press("type-instead")
+        until("the camera is let go with the screen") { scannerThreads().isEmpty() }
     }
 
     @Test

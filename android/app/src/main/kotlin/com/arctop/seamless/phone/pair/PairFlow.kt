@@ -69,6 +69,17 @@ fun PairFlow(
 ) {
     val standing by pairer.standing.collectAsState()
     val trouble by pairer.trouble.collectAsState()
+    // Whether this pairing was one that the system's authorities vouched for while these screens stood: a scan can
+    // end that and hold the phone to one exact certificate, which it then says.
+    var vouched by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(standing) {
+        when (val now = standing) {
+            is Standing.Paired -> if (!now.server.pinned) vouched = true
+            is Standing.OtherCertificate -> if (!now.server.pinned) vouched = true
+            is Standing.NotPaired, is Standing.Waiting -> vouched = false
+            Standing.Starting -> Unit
+        }
+    }
     Box(
         modifier = Modifier.fillMaxSize().background(colorResource(R.color.paper)).safeDrawingPadding(),
         contentAlignment = Alignment.Center,
@@ -89,7 +100,7 @@ fun PairFlow(
                 Standing.Starting -> Unit
                 is Standing.NotPaired -> Enter(pairer, scanner, suggested, keptOff, now.why, trouble)
                 is Standing.Waiting -> Waiting(pairer, now)
-                is Standing.Paired -> Paired(pairer, scanner, keptOff, now, trouble, done)
+                is Standing.Paired -> Paired(pairer, scanner, keptOff, now, trouble, vouched && now.server.pinned, done)
                 is Standing.OtherCertificate -> Rescan(
                     pairer, scanner, keptOff,
                     before = {
@@ -155,6 +166,7 @@ private fun Enter(pairer: Pairer, scanner: Scanner?, suggested: String, keptOff:
         line = it
         badLine = false
     }
+    Names(line)
     if (scanner != null) Button(stringResource(R.string.pair_scan), "scan", quiet = true) { scanning = true }
     Field(stringResource(R.string.pair_name_label), name, "name") {
         // The server takes a name of a few signs only: what is typed is made to fit, and the line below says why.
@@ -217,11 +229,20 @@ private fun Waiting(pairer: Pairer, now: Standing.Waiting) {
 
 /**
  * A paired phone. The server's code can be scanned again from here whatever the pairing's standing ("This phone"
- * leads here for that): the pairing stays as it is until the server at the scanned certificate has shown that it
- * knows this phone, and the scan is never the way out of the pairing.
+ * leads here for that): the pairing stays as it is until the server at the scanned certificate lists this phone, its
+ * credential and both keys. None of these is a secret, so what the owner trusts is the code, and the screen says so:
+ * it is taken from the owner's own server. The scan is never the way out of the pairing.
  */
 @Composable
-private fun Paired(pairer: Pairer, scanner: Scanner?, keptOff: () -> Boolean, now: Standing.Paired, trouble: Trouble?, done: () -> Unit) {
+private fun Paired(
+    pairer: Pairer,
+    scanner: Scanner?,
+    keptOff: () -> Boolean,
+    now: Standing.Paired,
+    trouble: Trouble?,
+    newlyPinned: Boolean,
+    done: () -> Unit,
+) {
     var again by rememberSaveable { mutableStateOf(false) }
     if (again) {
         Rescan(
@@ -237,6 +258,7 @@ private fun Paired(pairer: Pairer, scanner: Scanner?, keptOff: () -> Boolean, no
     }
     Title(stringResource(R.string.paired_title))
     Words(stringResource(R.string.paired_text, now.server.url, now.server.name))
+    if (newlyPinned) Warning(stringResource(R.string.paired_pinned))
     if (trouble == Trouble.NotKnown) Warning(stringResource(R.string.trouble_unknown))
     if (pairer.needsUpdate.collectAsState().value) Warning(stringResource(R.string.fail_version))
     Button(stringResource(R.string.paired_done), "done", onClick = done)
@@ -278,6 +300,7 @@ private fun Rescan(
         line = it
         badLine = false
     }
+    Names(line)
     if (scanner != null) Button(stringResource(R.string.pair_scan), "scan", quiet = true) { scanning = true }
     if (badLine) Warning(stringResource(R.string.pair_bad_line))
     failure?.let { Warning(words(it)) }
@@ -306,10 +329,24 @@ private fun Rescan(
     after()
 }
 
+/** The server that a whole pairing [line] names, as an address one can read; nothing while the line is not one. */
+@Composable
+private fun Names(line: String) {
+    val url = remember(line) {
+        try {
+            PairingText.parse(line).origin.url
+        } catch (_: PairingText.Refused) {
+            null
+        }
+    }
+    if (url != null) Fact(stringResource(R.string.pair_names), url, "line-server")
+}
+
 /**
  * The camera in place of the form, until it has read a pairing text ([read]) or the owner would rather type
  * ([close]). What the scanner hands over is judged here as a typed line is, by the same judge, and by nothing else.
- * A pairing text is put where the typed line stands, as it was read; the owner still presses on, and the press
+ * A pairing text is put where the typed line stands, in the server's one spelling and with no space around it that
+ * could push it out of sight; the owner still presses on, and the press
  * judges it again. Any other text is not shown, goes nowhere, and the scanner reads on.
  */
 @Composable
@@ -320,11 +357,10 @@ private fun Scanning(scanner: Scanner, read: (String) -> Unit, close: () -> Unit
     scanner.Scan { text ->
         val pairing = try {
             PairingText.parse(text)
-            true
         } catch (_: PairingText.Refused) {
-            false
+            null
         }
-        if (pairing) read(text) else stray = true
+        if (pairing != null) read(pairing.text) else stray = true
     }
     if (stray) Warning(stringResource(R.string.scan_stray))
     Button(stringResource(R.string.scan_type_instead), "type-instead", quiet = true, onClick = close)

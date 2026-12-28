@@ -341,8 +341,9 @@ private fun accessLines(
     signed += if (facts.agent.isEmpty()) Stated("Agent", "unknown", own = true) else Stated("Agent", facts.agent)
     signed += if (facts.session.isEmpty()) Stated("Session", "none named", own = true) else Stated("Session", facts.session, mono = true, plain = true)
     signed += if (facts.account.isEmpty()) Stated("Account", "the owner's own", own = true) else Stated("Account", facts.account, plain = true)
-    if (facts.pid.isEmpty()) {
-        // A server without peer_auth knows no process, and its user id 0 is no user: least of all the administrator.
+    if (facts.pid in NO_PROCESS && facts.uid in NO_PROCESS && facts.program.isEmpty()) {
+        // A server without peer_auth knows no process and writes 0 for it, and its user id 0 is no user: least of all
+        // the administrator. Where it knows any one of the three, all of them stand as they were signed.
         signed += Stated("Process", "This server does not know which program asks, nor which account runs it", own = true)
     } else {
         signed += Stated("User id", facts.uid, mono = true)
@@ -357,6 +358,9 @@ private fun accessLines(
     if (facts.repo.isNotEmpty()) reported += Stated("Repository", facts.repo, reported = true, plain = true)
     if (facts.model.isNotEmpty()) reported += Stated("Model", facts.model, reported = true, plain = true)
 }
+
+/** How the facts write a process, or a user, that the server does not know. */
+private val NO_PROCESS = setOf("", "0")
 
 private class Held(val names: Set<String>, val said: List<Said>, val stated: List<Stated>, val mismatched: List<String>)
 
