@@ -194,6 +194,8 @@ type bcPageData struct {
 	Action          string
 	// Terminal is the owner's terminal command for it.
 	Terminal string
+	// PhoneReady says a paired phone can open it (approval.Service.Ways).
+	PhoneReady bool
 }
 
 // boardConversationOne is the JSON seam approve reads: the facts, the
@@ -259,6 +261,7 @@ func (s *Service) boardConversationPage(w http.ResponseWriter, r *http.Request) 
 	d := bcPageData{F: f, Requested: f.State == store.BoardConversationRequested,
 		Open: f.State == store.BoardConversationOpen, Ready: ready, Choices: durationChoicesOf(f.Durations, f.MaxLease),
 		CapNote: axCapNote(f.MaxLease), Action: boardConversationsPath + c.ID, Terminal: "seam approve " + f.Short}
+	d.PhoneReady = d.Requested && s.cfg.Approvals.Ways(r.Context(), c.ID).Phone
 	d.Selected = f.Default
 	if d.Selected == "" {
 		d.Selected = f.Duration

@@ -90,7 +90,7 @@
     {{template "access-terminal" .}}
   </div>
 {{else}}
-  <p class="ax-wait-note">{{if .PasskeyReady}}The passkeys here work only in a browser on the server itself{{else}}No passkey is enrolled here{{end}}, so approve it in your own terminal: <code>seam approve {{.Request.Short}}</code>{{copyBtn (printf "seam approve %s" .Request.Short)}}</p>
+  <p class="ax-wait-note">{{if .PasskeyReady}}The passkeys here work only in a browser on the server itself{{else}}No passkey is enrolled here{{end}}, so approve it {{if .PhoneReady}}on your paired phone, or {{end}}in your own terminal: <code>seam approve {{.Request.Short}}</code>{{copyBtn (printf "seam approve %s" .Request.Short)}}</p>
   <div class="ax-actions">
     {{template "access-deny-button" .}}
   </div>
