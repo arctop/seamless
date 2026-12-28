@@ -13,7 +13,9 @@ import (
 
 	"github.com/arctop/seamless/internal/access"
 	"github.com/arctop/seamless/internal/approval"
+	"github.com/arctop/seamless/internal/config"
 	"github.com/arctop/seamless/internal/core"
+	"github.com/arctop/seamless/internal/events"
 	"github.com/arctop/seamless/internal/passkey"
 	"github.com/arctop/seamless/internal/store"
 )
@@ -215,4 +217,62 @@ func TestAccessPhone_TheStylesheet(t *testing.T) {
 	require.Contains(t, a11yRule(t, phone, ".ax-one .set-seg input:checked + span"), "2px var(--brand)", "the choice that is signed")
 	require.Contains(t, a11yRule(t, phone, ".ax-page .hint-pop"), "width: auto;", "a hint never widens the page")
 	require.Contains(t, a11yRule(t, css, ".ax-page .ax-cards"), "minmax(0, 1fr)")
+}
+
+// Where a request's page and a conversation's have no button that approves,
+// they name the ways there are. A paired phone is one, and is named exactly
+// when it may approve (approval.Service.Ways): not without the feature, not
+// before one is paired, and not for a locked project it is kept out of.
+func TestAccessPhone_APageWithNoPasskeyNamesThePairedPhone(t *testing.T) {
+	ctx := context.Background()
+	for _, tc := range []struct {
+		name                          string
+		on, paired, keptOut           bool
+		wantRequest, wantConversation bool
+	}{
+		{name: "no phones feature"},
+		{name: "none paired", on: true},
+		{name: "paired", on: true, paired: true, wantRequest: true, wantConversation: true},
+		{name: "kept out of locked projects", on: true, paired: true, keptOut: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newAccessFixture(t)
+			svc := f.svc
+			if tc.on {
+				svc = unlockPhoneApprovals(t, f.db, tc.keptOut)
+			}
+			if tc.paired {
+				unlockPhonePair(t, f.db, "phone-one")
+			}
+			cs, err := New(Config{DB: f.db, Events: events.NewRecorder(f.db), APIKey: testKey, Level: "advanced", Approvals: svc,
+				Features: config.Features{MessageBoard: true}})
+			require.NoError(t, err)
+			mux := http.NewServeMux()
+			cs.Register(mux)
+
+			now := time.Now()
+			a, err := store.CreateAccessApproval(ctx, f.db, store.AccessRequest{Project: "example-finance", Kind: store.AccessKindRequest,
+				Lease: time.Hour, TTL: 15 * time.Minute, PeerUID: 501, PeerPID: accAgent.PID, ProcessKey: accAgent.Key(), Program: "/opt/example/claude"}, now)
+			require.NoError(t, err)
+			page := axHTML(t, mux, "/console/access/"+a.ID)
+			require.Contains(t, page, "No passkey is enrolled here, so approve it ")
+			require.Contains(t, page, "in your own terminal: <code>seam approve ")
+			require.Equal(t, tc.wantRequest, strings.Contains(page, "so approve it on your paired phone, or in your own terminal"))
+
+			_, err = store.EnsureProject(ctx, f.db, "example-ops", "example-ops")
+			require.NoError(t, err)
+			id, err := core.NewID()
+			require.NoError(t, err)
+			require.NoError(t, store.CreateSession(ctx, f.db, core.Session{ID: id, Name: "cc/ops-a", ProjectSlug: "example-ops",
+				Status: core.SessionActive, CreatedAt: now, UpdatedAt: now}))
+			c, _, err := store.RequestBoardConversation(ctx, f.db, store.BoardConversationRequest{Project: "example-finance",
+				Reason: "compare the rotation notes", Duration: approval.ForSession,
+				Requester: store.BoardConversationParty{Session: id, Home: "example-ops"}, TTL: approval.RequestTTL}, now)
+			require.NoError(t, err)
+			page = axHTML(t, mux, "/console/board/conversations/"+c.ID)
+			require.Contains(t, page, "data-approval-passkey-needed")
+			require.Equal(t, tc.wantConversation, strings.Contains(page, "Or open it on your paired phone, or run <code>seam approve "))
+			require.Equal(t, !tc.wantConversation, strings.Contains(page, "Or run <code>seam approve "))
+		})
+	}
 }

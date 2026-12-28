@@ -300,6 +300,10 @@ type accessOneData struct {
 	// says it.
 	PasskeyReady bool   `json:"-"`
 	ForWords     string `json:"-"`
+	// PhoneReady says a paired phone can approve the pending request (the
+	// phones feature on, one paired, and the owner's switch not keeping phones
+	// from it): the page then names the phone where it can only name a way.
+	PhoneReady bool `json:"-"`
 	// Choices are the duration radios, the default first, each worded as
 	// durationWords says it: a choice max_lease cuts short reads as the cap.
 	Choices []durationChoice `json:"-"`
@@ -1056,11 +1060,17 @@ func (s *Service) accessOne(w http.ResponseWriter, r *http.Request) {
 			d.OriginAway = loopbackAddr(u.Host) && !loopbackAddr(r.Host)
 		}
 	}
+	var ways access.Ways
+	if status == store.ApprovalPending {
+		// The remedies' own rule (approval.Service.Ways): a passkey counts with
+		// passkeys set up, an origin to verify them on, and one enrolled -- so
+		// the page never offers a passkey the remedy does not, nor a link with
+		// no origin -- and a paired phone where one may approve this request.
+		ways = s.cfg.Approvals.Ways(r.Context(), a.ID)
+		d.PhoneReady = ways.Phone
+	}
 	if status == store.ApprovalPending && s.cfg.Approvals.PasskeysOn() {
-		// The remedies' own rule (approval.Service.Ways): passkeys set up, an
-		// origin to verify them on, and one enrolled -- so the page never
-		// offers a passkey the remedy does not, nor a link with no origin.
-		d.PasskeyReady = s.cfg.Approvals.Ways(r.Context(), "").Passkey
+		d.PasskeyReady = ways.Passkey
 		// The options sign the duration the page shows selected (Selected),
 		// with the facts it shows (Addendum 6). A move no lock covers signs
 		// the default.
