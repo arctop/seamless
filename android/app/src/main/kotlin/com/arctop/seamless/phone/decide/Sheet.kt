@@ -180,7 +180,8 @@ internal object Words {
 /**
  * The sheet of one item.
  *
- * @param fold show no more than so many characters of the title, and say how many more there are; 0 shows all.
+ * @param fold for a row of a list: show no more than so many characters of the title, say how many more there are, and
+ * name the asking program by its name. 0, the item's own screen, shows all, the path of the program included.
  */
 fun sheetOf(row: Row.Whole, fold: Int = 0): Sheet {
     val item = row.item
@@ -225,7 +226,7 @@ fun sheetOf(row: Row.Whole, fold: Int = 0): Sheet {
         kind = item.kind,
         kindWord = Words.kind(item.kind),
         title = title(item, facts, fold),
-        who = who(item, facts),
+        who = who(item, facts, list = fold > 0),
         whoOdd = listOf(item.asker.name, item.asker.account, item.asker.program).any(::outsideAscii),
         project = item.project,
         warnings = facts?.warnings.orEmpty(),
@@ -296,12 +297,33 @@ private fun title(item: Item, facts: Facts?, fold: Int): String = when {
     else -> shown(item.title, fold)
 }
 
-private fun who(item: Item, facts: Facts?): String {
+/** Who asks. In a [list] the program is named shortly; the item's own screen has its path. */
+private fun who(item: Item, facts: Facts?, list: Boolean): String {
     val name = facts?.session?.ifEmpty { null } ?: item.asker.name.ifEmpty { null }
     val account = facts?.account?.ifEmpty { null } ?: item.asker.account.ifEmpty { null }
-    val program = (facts?.agent?.ifEmpty { null } ?: item.asker.program.ifEmpty { null })
+    val program = facts?.agent?.ifEmpty { null } ?: item.asker.program.ifEmpty { null }?.let { if (list) programName(it) else it }
     return listOfNotNull(name?.let(::iso), account?.let { "account " + iso(it) }, program.takeIf { name == null }?.let(::iso))
         .joinToString(", ")
+}
+
+/** A version as Claude Code's own install names its binary by (internal/approval/anchor.go). */
+private val VERSION = Regex("[0-9]+\\.[0-9]+\\.[0-9]+([-+.][0-9A-Za-z][0-9A-Za-z.+-]{0,24})?")
+
+/**
+ * A program's name for a row of the list, as the console has it: the last part of its path. Claude Code's own install
+ * ends in a version, by which nobody knows it, so it gets its name; a path that ends in nothing with a letter in it is
+ * told whole. The result is a handed value like the path itself: it goes through [iso].
+ */
+private fun programName(path: String): String {
+    val parts = path.split('/')
+    val last = parts.last()
+    val above = parts.dropLast(1).takeLast(2)
+    val claude = parts.size == 1 || (above.size == 2 && above[0].equals("claude", ignoreCase = true) && above[1] == "versions")
+    return when {
+        claude && VERSION.matches(last) -> "Claude Code $last"
+        last.any(Char::isLetter) -> last
+        else -> path
+    }
 }
 
 /** An access request is drawn from its facts: what the server found out, not what the agent asked for. */
