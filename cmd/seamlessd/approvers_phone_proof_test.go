@@ -9,6 +9,7 @@ import (
 	"io"
 	"log/slog"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -144,7 +145,8 @@ func TestApproversList_SaysWhatAPairedPhonesKeyIs(t *testing.T) {
 	// A reset revokes the phone with its key, and says so.
 	reset, err := run(on, "reset", "--yes")
 	require.NoError(t, err)
-	require.Contains(t, reset, "Revoked 1 phone(s), each with its key")
+	require.Contains(t, reset, "Revoked 1 phone(s), paired or waiting, each with its key")
+	require.Equal(t, 1, strings.Count(reset, "phone(s)"), "said once")
 	after, err := run(on, "list")
 	require.NoError(t, err)
 	require.Equal(t, plain, after)

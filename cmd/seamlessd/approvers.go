@@ -329,15 +329,11 @@ func (cmd approversCmd) runWith(ctx context.Context, db *sql.DB, cfg config.Conf
 			return err
 		}
 		fmt.Fprintf(out, "Removed %d credential(s) and revoked %d live lease(s).\n", r.Credentials, r.Leases)
-		if r.Phones > 0 {
-			fmt.Fprintf(out, "Revoked %d phone(s), paired or waiting: each one's approver key was a credential too. A phone pairs again.\n",
-				r.Phones)
-		}
 		if r.SignIns > 0 || r.Enrollments > 0 {
 			fmt.Fprintf(out, "Signed out %d browser(s) and dropped %d passkey(s) waiting for approval.\n", r.SignIns, r.Enrollments)
 		}
 		if r.Phones > 0 {
-			fmt.Fprintf(out, "Revoked %d phone(s), each with its key: a phone pairs again to get one (seamlessd devices phone).\n", r.Phones)
+			fmt.Fprintf(out, "Revoked %d phone(s), paired or waiting, each with its key: a phone pairs again to get one (seamlessd devices phone).\n", r.Phones)
 		}
 		return nil
 	}
