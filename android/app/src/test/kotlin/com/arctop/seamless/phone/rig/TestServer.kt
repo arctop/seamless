@@ -37,20 +37,32 @@ class TestServer(
 
     val leaf: Leaf get() = Leaf.of(identity.certificate.encoded)
 
+    private val acceptor: Thread
+
+    @Volatile
+    private var closed = false
+
     init {
         val tls = SSLContext.getInstance("TLS").provider.name
         check(tls == "SunJSSE") { "TLS comes from $tls here, not from Java: see src/test/resources/robolectric.properties" }
-        Thread {
+        acceptor = Thread {
             while (true) {
                 val socket = try {
                     listener.accept()
                 } catch (_: Exception) {
                     break
                 }
+                if (closed) {
+                    socket.close()
+                    break
+                }
                 connections.incrementAndGet()
                 Thread { serve(socket) }.apply { isDaemon = true }.start()
             }
-        }.apply { isDaemon = true }.start()
+        }.apply {
+            isDaemon = true
+            start()
+        }
     }
 
     private fun serve(plain: Socket) {
@@ -94,7 +106,16 @@ class TestServer(
         return Request(method, path, headers, body, leaf)
     }
 
-    override fun close() = listener.close()
+    /**
+     * After it nobody is answered. By Java's source (NioSocketImpl, read and not reproduced), a listener closed while a
+     * thread waits in accept may still hand that thread one connection more, on Linux: it is hung up, and the thread is
+     * waited for.
+     */
+    override fun close() {
+        closed = true
+        listener.close()
+        acceptor.join(10_000)
+    }
 
     companion object {
         /** A whole answer with its length. */
