@@ -484,7 +484,7 @@ func (s *Seeder) injections(sessions []sessRec, mems []memRec) {
 		ids := s.pickInjected(pool, sess.project, sess.start, 3+s.rng.Intn(6))
 		if len(ids) > 0 {
 			s.Event(sess.start.Add(2*time.Second), core.EventInjected, sess.id, sess.project, "", map[string]any{
-				"hook": "SessionStart", "item_ids": ids, "content": Pick(s.rng, briefingPreviews),
+				"hook": "session-start", "item_ids": ids, "content": Pick(s.rng, briefingPreviews),
 			})
 			for _, id := range ids {
 				injected[id] = true
@@ -524,7 +524,7 @@ func (s *Seeder) injections(sessions []sessRec, mems []memRec) {
 				rids := s.pickInjected(pool, sess.project, t, 1+s.rng.Intn(3))
 				if len(rids) > 0 {
 					s.Event(t, core.EventInjected, sess.id, sess.project, "", map[string]any{
-						"hook": "UserPromptSubmit", "prompt": prompt, "item_ids": rids,
+						"hook": "user-prompt-submit", "prompt": prompt, "item_ids": rids,
 					})
 					for _, id := range rids {
 						injected[id] = true
@@ -532,7 +532,7 @@ func (s *Seeder) injections(sessions []sessRec, mems []memRec) {
 				}
 			} else {
 				s.Event(t, core.EventHookPrompt, sess.id, sess.project, "", map[string]any{
-					"hook": "UserPromptSubmit", "prompt": prompt,
+					"hook": "user-prompt-submit", "prompt": prompt,
 				})
 			}
 		}
@@ -585,7 +585,7 @@ func (s *Seeder) coverage(sessions []sessRec, mems []memRec) {
 				continue
 			}
 			s.Event(at, core.EventInjected, r.id, r.project, "", map[string]any{
-				"hook": "SessionStart", "item_ids": []string{m.id}, "content": Pick(s.rng, briefingPreviews),
+				"hook": "session-start", "item_ids": []string{m.id}, "content": Pick(s.rng, briefingPreviews),
 			})
 			s.injected[m.id] = true
 			covered = true
@@ -870,7 +870,7 @@ func (s *Seeder) recentBurst(sessions []sessRec, mems []memRec) {
 		func() { // 25m ago: the replay-step session started with a briefing
 			t := s.now.Add(-25 * time.Minute)
 			s.Event(t.Add(2*time.Second), core.EventInjected, worker, "orbital", "", map[string]any{
-				"hook": "SessionStart", "item_ids": mark(replayIDs), "content": briefingPreviews[0],
+				"hook": "session-start", "item_ids": mark(replayIDs), "content": briefingPreviews[0],
 			})
 		},
 		func() { // 24m ago: it claimed the replay-protection step
@@ -902,7 +902,7 @@ func (s *Seeder) recentBurst(sessions []sessRec, mems []memRec) {
 		func() { // 8m ago: a prompt with no recall match
 			t := s.now.Add(-8 * time.Minute)
 			s.Event(t, core.EventHookPrompt, tokens, "orbital-web", "", map[string]any{
-				"hook": "UserPromptSubmit", "prompt": "migrate the data-table component to generated tokens",
+				"hook": "user-prompt-submit", "prompt": "migrate the data-table component to generated tokens",
 			})
 		},
 		func() { // 4m ago: memory_write that supersedes edge-cache-gotcha (v1)
