@@ -1,5 +1,5 @@
 // Package pushcfg is what the config file says of the pushes: which push
-// servers the owner allows beyond the public ones (phones.push_hosts) and what
+// servers the owner allows, and no other is used (phones.push_hosts), and what
 // a push tells its push service of the owner (phones.push_contact).
 // internal/config checks both when it reads the file and internal/push goes by
 // them, and config is below push: so they are here, over the standard library
@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
-	"slices"
 	"strconv"
 	"strings"
 )
@@ -28,47 +27,25 @@ var ErrHosts = errors.New("not a push host")
 // ErrContact is CheckContact's refusal.
 var ErrContact = errors.New("a push contact is a mailto: or an https: address")
 
-// ownRanges are the ranges an entry's must lie in: the private networks and the
-// shared range a tailnet uses, which are what capture.GuardedDialer may let a
-// listed host be at. A public address needs no entry.
-var ownRanges = []netip.Prefix{
-	netip.MustParsePrefix("10.0.0.0/8"), netip.MustParsePrefix("172.16.0.0/12"), netip.MustParsePrefix("192.168.0.0/16"),
-	netip.MustParsePrefix("100.64.0.0/10"), netip.MustParsePrefix("fc00::/7"),
-}
-
-// Hosts are the push servers the owner lists. A listed one may be on the
-// owner's own network; it is a grant that only the file gives. The zero value
-// lists none.
+// Hosts are the push servers the owner lists. No push goes anywhere else. A
+// listed one may be on the owner's own network; it is a grant that only the
+// file gives. The zero value lists none, so nothing is sent.
 type Hosts struct {
-	named  map[string]bool // by hostPort
-	ranges []netip.Prefix
+	named map[string]bool // by hostPort
 }
 
-// ParseHosts reads the list. An entry is one of three:
-//
-//   - a host name or an address, with ":port" when it is not 443 (an IPv6
-//     address in brackets then). A name may lead to any address of a private
-//     network; to this computer itself or a link's own range it never does, and
-//     only an entry that is that address reaches one.
-//   - a range, as in 10.20.0.0/16: every host all of whose addresses are in the
-//     ranges listed, on port 443. It lies in a private network or in the range
-//     a tailnet uses.
+// ParseHosts reads the list. An entry is one host: its name or its address, with
+// ":port" when that is not 443 (an IPv6 address in brackets then). There is no
+// pattern and no range: a phone names its push server, and only one the owner
+// wrote down is used, or even looked up. A name may lead to any address of a
+// private network; to this computer itself or a link's own range it never does,
+// and only an entry that is that address reaches one.
 func ParseHosts(entries []string) (Hosts, error) {
 	if len(entries) > MaxHosts {
 		return Hosts{}, fmt.Errorf("%w: %d entries, at most %d", ErrHosts, len(entries), MaxHosts)
 	}
 	h := Hosts{named: map[string]bool{}}
 	for _, e := range entries {
-		if strings.Contains(e, "/") {
-			r, err := netip.ParsePrefix(e)
-			if err != nil || r != r.Masked() || !slices.ContainsFunc(ownRanges, func(own netip.Prefix) bool {
-				return own.Bits() <= r.Bits() && own.Contains(r.Addr())
-			}) {
-				return Hosts{}, fmt.Errorf("%w: %q is no range of a private network, written from its first address (10.20.0.0/16)", ErrHosts, e)
-			}
-			h.ranges = append(h.ranges, r)
-			continue
-		}
 		host, port := e, HTTPSPort
 		if _, err := netip.ParseAddr(e); err != nil {
 			if name, p, err := net.SplitHostPort(e); err == nil {
@@ -83,28 +60,8 @@ func ParseHosts(entries []string) (Hosts, error) {
 	return h, nil
 }
 
-// Has reports whether the owner listed host on port, however either is written:
-// by itself, or as an address in a listed range.
-func (h Hosts) Has(host, port string) bool {
-	if h.named[hostPort(host, port)] {
-		return true
-	}
-	addr, err := netip.ParseAddr(host)
-	return err == nil && port == HTTPSPort && h.inRanges(addr)
-}
-
-// HasAll reports whether a host at addrs, all of its addresses, is in the
-// listed ranges on port.
-func (h Hosts) HasAll(addrs []net.IPAddr, port string) bool {
-	return port == HTTPSPort && len(addrs) > 0 && !slices.ContainsFunc(addrs, func(a net.IPAddr) bool {
-		addr, ok := netip.AddrFromSlice(a.IP)
-		return !ok || !h.inRanges(addr)
-	})
-}
-
-func (h Hosts) inRanges(addr netip.Addr) bool {
-	return slices.ContainsFunc(h.ranges, func(r netip.Prefix) bool { return r.Contains(addr.Unmap()) })
-}
+// Has reports whether the owner listed host on port, however either is written.
+func (h Hosts) Has(host, port string) bool { return h.named[hostPort(host, port)] }
 
 // hostPort is the one form of a host and its port.
 func hostPort(host, port string) string {

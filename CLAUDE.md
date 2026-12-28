@@ -386,8 +386,8 @@ The `commits:` block (off by default; docs-src/guides/security-monitor.md) offer
 session_end and tasks_update a `commits` argument (`record`) and writes the
 commit-matching snapshot to `snapshot_file`.
 The `phones:` block (file only) is read with `features.phones` on:
-`certificates`, `push_hosts` (push servers of the owner's own a phone may be woken
-through: hosts, or ranges of a private network) and `push_contact`.
+`certificates`, `push_hosts` (the push servers a phone may be woken through, and no
+other: single hosts; empty sends nothing) and `push_contact`.
 `console.sign_in: passkey` (off by default; file only) signs browsers in to the
 console with an enrolled passkey instead of the key; a device adds its passkey
 on `/console/passkeys/add` and the owner approves the code it shows with

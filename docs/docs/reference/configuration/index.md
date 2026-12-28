@@ -564,10 +564,12 @@ The keys of the `phones:` block are read from the file alone:
   about one, a denial included. Those stay with a passkey, the Touch ID key and
   the terminal. A phone still decides everything else it may. It means
   something only under `peer_auth`, where projects are locked.
-- `push_hosts` lists push servers of your own that a phone may be woken
-  through (UnifiedPush): a host name or an address, with `:port` when that is
-  not 443, or a range of a private network or a tailnet. Any public https host
-  on port 443 works without an entry, and Google's push service needs none.
+- `push_hosts` lists the push servers a phone may be woken through, and no other
+  is used. Each entry is one host, by its name or its address, with `:port` when
+  that is not 443; there are no patterns and no ranges. Empty, the default,
+  allows none, so no push leaves this server. A push server on your own network
+  keeps wake-ups off the internet; a public one, Google's (`fcm.googleapis.com`)
+  included, works only with an entry of its own.
 - `push_contact` is what every push tells the push service of you, a `mailto:`
   or `https:` address. Empty, the default, tells it nothing.
 
@@ -1645,14 +1647,13 @@ update:
 #   # The first version of the phone app registers for no push, so the two keys
 #   # below change nothing yet.
 #   #
-#   # Push servers of your own that a phone may be woken through (UnifiedPush).
-#   # Any public https host on port 443 works without an entry, and Google's push
-#   # service needs none. Listed, a server may be on your own network, which a
-#   # phone could otherwise make this server dial. An entry is a host name or an
-#   # address, with ":port" when that is not 443, or a range of a private network
-#   # or a tailnet, on port 443: a name all of whose addresses are in it is
-#   # allowed. This computer's own addresses are never in a range.
-#   push_hosts: []   # ["push.example.lan", "push.example.lan:8443", "10.20.0.0/16"]
+#   # The push servers a phone may be woken through, and no other is used. Empty,
+#   # the default, allows none: no push leaves this server. A push server of your
+#   # own (UnifiedPush) keeps wake-ups on your network; a public one, Google's
+#   # (fcm.googleapis.com) included, works only when it is listed. An entry is one
+#   # host, by its name or its address, with ":port" when that is not 443: no
+#   # patterns and no ranges.
+#   push_hosts: []   # ["push.example.lan", "push.example.lan:8443"]
 #   # What every push tells the push service of you: a mailto: or https: address.
 #   # Empty tells it nothing; set it only if your push service refuses a push
 #   # without one.

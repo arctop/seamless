@@ -45,7 +45,9 @@ type HandlerConfig struct {
 //   - GET answers its registration, or null: the kind and the endpoint's host;
 //     what became of the newest push; the public key an endpoint has to be made
 //     for (Keys.Public, a web push client's applicationServerKey) and the kinds
-//     taken. The first GET makes this install's key pair. A phone whose
+//     taken: KindFCM only while the owner lists Google's host, so an app that
+//     asks first tells Google nothing for a server that would not take it. The
+//     first GET makes this install's key pair. A phone whose
 //     endpoint was made for another key makes a new one and registers it: no
 //     push can reach it at the old one.
 //   - POST registers {"auth","endpoint","kind","p256dh"} in place of the
@@ -120,7 +122,7 @@ func (h *handler) show(w http.ResponseWriter, r *http.Request, device string) {
 		h.failed(w, r, err)
 		return
 	}
-	view := stateView{Kinds: []string{KindFCM, KindUnifiedPush}}
+	view := stateView{Kinds: h.kinds()}
 	if view.PublicKey, err = h.cfg.Keys.Public(); err != nil {
 		h.failed(w, r, err)
 		return
@@ -133,6 +135,15 @@ func (h *handler) show(w http.ResponseWriter, r *http.Request, device string) {
 		}
 	}
 	reply(w, http.StatusOK, view)
+}
+
+// kinds are the kinds of registration this server takes. Which hosts
+// KindUnifiedPush may name is the owner's list, asked at each registration.
+func (h *handler) kinds() []string {
+	if h.cfg.Hosts.Has(googlePush, httpsPort) {
+		return []string{KindFCM, KindUnifiedPush}
+	}
+	return []string{KindUnifiedPush}
 }
 
 func (h *handler) register(w http.ResponseWriter, r *http.Request, device string) {

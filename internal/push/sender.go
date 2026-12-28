@@ -139,26 +139,18 @@ func newSender(cfg SenderConfig, out outside) *Sender {
 	}}
 }
 
-// guarded is the address guard with what the owner lists. A host in a listed
-// range has no name in the list, so its name is looked up here, once, and the
-// guard judges and dials those addresses and no others.
+// errUnlisted is a dial to a host the owner's list does not hold.
+var errUnlisted = errors.New("push: the owner's list does not hold that host")
+
+// guarded is the address guard, for what the owner lists and nothing else: a
+// host that is not on the list is not even looked up.
 func guarded(hosts pushcfg.Hosts, out outside) func(ctx context.Context, network, addr string) (net.Conn, error) {
-	lookup := out.lookup
-	if lookup == nil {
-		lookup = net.DefaultResolver.LookupIPAddr
-	}
+	guard := capture.GuardedDialer(capture.DialerConfig{Ports: []int{443}, Listed: hosts.Has, Lookup: out.lookup, Dial: out.dial})
 	return func(ctx context.Context, network, addr string) (net.Conn, error) {
-		host, _, err := net.SplitHostPort(addr)
-		if err != nil {
-			return nil, err
+		if host, port, err := net.SplitHostPort(addr); err != nil || !hosts.Has(host, port) {
+			return nil, errUnlisted
 		}
-		found, failed := lookup(ctx, host)
-		return capture.GuardedDialer(capture.DialerConfig{
-			Ports:  []int{443},
-			Listed: func(host, port string) bool { return hosts.Has(host, port) || hosts.HasAll(found, port) },
-			Lookup: func(context.Context, string) ([]net.IPAddr, error) { return found, failed },
-			Dial:   out.dial,
-		})(ctx, network, addr)
+		return guard(ctx, network, addr)
 	}
 }
 
@@ -258,7 +250,7 @@ func unanswered(err error) Result {
 	var untrusted *tls.CertificateVerificationError
 	var request *url.Error
 	switch {
-	case errors.Is(err, capture.ErrPrivateIP), errors.Is(err, capture.ErrDisallowedPort):
+	case errors.Is(err, errUnlisted), errors.Is(err, capture.ErrPrivateIP), errors.Is(err, capture.ErrDisallowedPort):
 		return Result{Outcome: NotSent, Why: WhyAddress}
 	case errors.As(err, &untrusted):
 		return Result{Outcome: Later, Why: WhyCertificate}

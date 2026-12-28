@@ -22,9 +22,9 @@ func TestPhonesPush_FileOnlyAndValidated(t *testing.T) {
 	require.Empty(t, Defaults().Phones.PushContact)
 	t.Setenv("SEAMLESS_PHONES_PUSH_HOSTS", "push.example.org")
 	t.Setenv("SEAMLESS_PHONES_PUSH_CONTACT", "mailto:env@example.com")
-	cfg, err := load("  push_hosts: [push.example.lan, \"push.example.lan:8443\", 10.20.0.0/16]\n  push_contact: mailto:push@example.com\n")
+	cfg, err := load("  push_hosts: [push.example.lan, \"push.example.lan:8443\"]\n  push_contact: mailto:push@example.com\n")
 	require.NoError(t, err)
-	require.Equal(t, []string{"push.example.lan", "push.example.lan:8443", "10.20.0.0/16"}, cfg.Phones.PushHosts)
+	require.Equal(t, []string{"push.example.lan", "push.example.lan:8443"}, cfg.Phones.PushHosts)
 	require.Equal(t, "mailto:push@example.com", cfg.Phones.PushContact)
 	cfg, err = load("  certificates: []\n")
 	require.NoError(t, err)
@@ -33,8 +33,7 @@ func TestPhonesPush_FileOnlyAndValidated(t *testing.T) {
 
 	for block, says := range map[string]string{
 		"  push_hosts: [\"https://push.example.lan\"]\n": "phones.push_hosts",
-		"  push_hosts: [0.0.0.0/0]\n":                    "phones.push_hosts",
-		"  push_hosts: [127.0.0.0/8]\n":                  "phones.push_hosts",
+		"  push_hosts: [10.20.0.0/16]\n":                 "phones.push_hosts",
 		"  push_contact: push@example.com\n":             "phones.push_contact",
 		"  push_host: []\n":                              "push_host",
 	} {

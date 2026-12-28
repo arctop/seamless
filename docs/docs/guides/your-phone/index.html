@@ -497,10 +497,11 @@ phone there is none until you open the app. And the phone has to reach your
 server at that moment: on a tailnet, only while it is connected. An agent's
 request for access runs out, so one can be over before you hear of it.</p>
 <p><strong>There is no push in the first version of the app.</strong> The server can already
-send one, through Google's push service or a
-<a href="https://unifiedpush.org">UnifiedPush</a> server, to a phone that registers for it.
-This version registers for none, so nothing is sent, and <code>phones.push_hosts</code> and
-<code>phones.push_contact</code> change nothing yet. What a push would give away is in
+send one to a phone that registers for it, but only through a push server you
+list in <code>phones.push_hosts</code>, such as a <a href="https://unifiedpush.org">UnifiedPush</a>
+server on your own network. This version registers for none, so nothing is sent,
+and <code>phones.push_hosts</code> and <code>phones.push_contact</code> change nothing yet. What a push
+would give away is in
 <a href="../../concepts/security/#push">Security and privacy</a>.</p>
 <h2 id="what-a-touch-signs">What each touch signs</h2>
 <p>The phone holds two keys. Both are made in its secure hardware and never leave

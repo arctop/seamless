@@ -164,7 +164,7 @@ func (r *phRig) stored(t *testing.T, device string) (store.PhonePush, bool) {
 // and not before, registers, sees what became of a push, registers another
 // address, and forgets it. Another phone sees nothing of it.
 func TestHandler_APhoneRegistersSeesAndForgets(t *testing.T) {
-	r := phNew(t)
+	r := phNew(t, ppUsual...)
 	p, other := r.phone(t, "phone-one"), r.phone(t, "phone-two")
 	keyFile := filepath.Join(r.dir, "push", "vapid.pem")
 	require.NoFileExists(t, keyFile, "two phones paired, and none has asked")
@@ -236,10 +236,28 @@ func TestHandler_APhoneRegistersSeesAndForgets(t *testing.T) {
 	require.Equal(t, map[string]any{KindUnifiedPush: "push.example.net", KindFCM: "fcm.googleapis.com"}, named)
 }
 
+// The kinds an app is told: Google's only while the owner lists its host, so
+// that an app tells Google nothing for a server that would not take it.
+func TestHandler_TheKindsItTakes(t *testing.T) {
+	for _, c := range []struct {
+		listed []string
+		kinds  string
+	}{
+		{nil, `"kinds":["unifiedpush"]`},
+		{[]string{"push.example.lan"}, `"kinds":["unifiedpush"]`},
+		{[]string{"FCM.googleapis.com"}, `"kinds":["fcm","unifiedpush"]`},
+	} {
+		r := phNew(t, c.listed...)
+		status, got, _ := r.ask(t, r.phone(t, "phone-one").token, http.MethodGet, "")
+		require.Equal(t, http.StatusOK, status)
+		require.Contains(t, got, c.kinds)
+	}
+}
+
 // A registration that breaks a rule is refused with a word the phone can go
 // by, and nothing of it is kept, quoted or logged.
 func TestHandler_RefusesARegistration(t *testing.T) {
-	r := phNew(t, "push.example.lan:8443", "10.20.0.0/16")
+	r := phNew(t, "push.example.lan:8443", "push.example.net", "10.20.0.7")
 	p := r.phone(t, "phone-one")
 	good := p.push.registration(KindUnifiedPush, "https://push.example.net/SECRET")
 	with := func(change func(*Registration)) string {
@@ -253,7 +271,9 @@ func TestHandler_RefusesARegistration(t *testing.T) {
 		"http":                    {with(func(r *Registration) { r.Endpoint = "http://push.example.net/SECRET" }), "endpoint"},
 		"a user in it":            {with(func(r *Registration) { r.Endpoint = "https://SECRET@push.example.net/" }), "endpoint"},
 		"a private address":       {with(func(r *Registration) { r.Endpoint = "https://10.0.0.7/SECRET" }), "host"},
+		"a public address":        {with(func(r *Registration) { r.Endpoint = "https://93.184.216.34/SECRET" }), "host"},
 		"another port":            {with(func(r *Registration) { r.Endpoint = "https://push.example.net:8443/SECRET" }), "host"},
+		"google, not listed":      {with(func(r *Registration) { r.Kind, r.Endpoint = KindFCM, "https://fcm.googleapis.com/wp/SECRET" }), "host"},
 		"google's kind elsewhere": {with(func(r *Registration) { r.Kind = KindFCM }), "host"},
 		"no key":                  {with(func(r *Registration) { r.P256dh = strings.Repeat("A", 87) }), "key"},
 		"a short auth":            {with(func(r *Registration) { r.Auth = "SECRET" }), "key"},
@@ -293,7 +313,7 @@ func TestHandler_RefusesARegistration(t *testing.T) {
 // Only a paired phone's session gets anywhere: no other request reads, writes
 // or makes the key.
 func TestHandler_OnlyAPhonesSession(t *testing.T) {
-	r := phNew(t)
+	r := phNew(t, ppUsual...)
 	p := r.phone(t, "phone-one")
 	body := phBody(t, p.push.registration(KindFCM, "https://fcm.googleapis.com/fcm/send/x"))
 	refused := func(what, token string) {
@@ -340,7 +360,7 @@ func TestHandler_OnlyAPhonesSession(t *testing.T) {
 // row. (That no order of the two leaves one is the store's:
 // TestPhonePush_RacesARevocation.)
 func TestHandler_ARevocationWinsOverARegistration(t *testing.T) {
-	r := phNew(t)
+	r := phNew(t, ppUsual...)
 	p := r.phone(t, "phone-one")
 	r.matched = func() {
 		if _, err := store.RevokeDevice(context.Background(), r.db, p.id, store.DeviceByConsole, time.Now()); err != nil {
@@ -357,7 +377,7 @@ func TestHandler_ARevocationWinsOverARegistration(t *testing.T) {
 // A key file that is not this install's own is no key: the phone is told to try
 // again, the log names the file, and neither says what is in it.
 func TestHandler_AKeyFileThatCannotBeUsed(t *testing.T) {
-	r := phNew(t)
+	r := phNew(t, ppUsual...)
 	p := r.phone(t, "phone-one")
 	require.NoError(t, os.Mkdir(filepath.Join(r.dir, "push"), 0o700))
 	require.NoError(t, os.WriteFile(filepath.Join(r.dir, "push", "vapid.pem"), []byte("SECRET"), 0o600))
@@ -372,8 +392,8 @@ func TestHandler_AKeyFileThatCannotBeUsed(t *testing.T) {
 // something begins to wait, and the push service gets one message, which the
 // other phone can read.
 func TestHandler_ARegisteredPhoneIsWoken(t *testing.T) {
-	r := phNew(t)
-	service := ppNewRig(t)
+	r := phNew(t, ppUsual...)
+	service := ppNewRig(t, ppUsual...)
 	ctx, stop := context.WithCancel(context.Background())
 	watch := notify.New(ctx, notify.Config{DB: r.db, Events: r.rec, Sources: func(context.Context) ownerneeds.Sources {
 		return ownerneeds.Sources{Access: true}

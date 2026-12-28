@@ -24,13 +24,15 @@
 //
 // A phone chooses its endpoint, so an endpoint is an address somebody else
 // wrote. Registration.Check is the rule, and the Sender asks it again before
-// every push: https; for KindFCM Google's push host and no other; for
-// KindUnifiedPush any host on port 443, and what the owner lists in the config
-// file (package pushcfg). The dial then goes through the address guard of
-// internal/capture: public addresses only, except that a listed host, or one
-// all of whose addresses are in a listed range, may be on the owner's own
-// network. No redirect is followed, no proxy is used, no answer's body is
-// read, and no cookie is kept.
+// every push: https, and a host the owner lists in the config file (package
+// pushcfg), for KindFCM Google's push host and no other. Nothing is listed by
+// default, Google's host neither, so no push leaves an install whose owner
+// named no push server. The list holds single hosts, never a range or a pattern:
+// a phone would otherwise choose which names this server looks up. Every dial
+// goes through the address guard of internal/capture, where a listed host may be
+// on the owner's own network.
+// No redirect is followed, no proxy is used, no answer's body is read, and no
+// cookie is kept.
 //
 // An endpoint is a secret of the phone's: whoever holds it may be able to wake
 // it. So no answer, no event, no log line and no Result holds more of it than

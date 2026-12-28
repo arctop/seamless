@@ -48,12 +48,12 @@ type Phones struct {
 	// where projects are locked. Like every key here it is read from the file
 	// alone, once, when the daemon starts.
 	KeepOutOfLockedProjects bool `yaml:"keep_out_of_locked_projects"`
-	// PushHosts are the push servers a phone may be woken through beyond the
-	// public ones (UnifiedPush): each a host with its port when that is not
-	// 443, or a range of a private network (pushcfg.ParseHosts). Listed, a
-	// server may be on the owner's own network. Empty, the default, allows
-	// public ones alone. Google's push service has a host of its own and
-	// needs no entry.
+	// PushHosts are the push servers a phone may be woken through, and no other
+	// is used: each one host, with its port when that is not 443
+	// (pushcfg.ParseHosts). Listed, a server may be on the owner's own
+	// network. Empty, the default, allows none, so no push leaves
+	// this server; Google's push service (fcm.googleapis.com) needs an entry
+	// like any other.
 	PushHosts []string `yaml:"push_hosts"`
 	// PushContact is what every push tells its push service of the owner, a
 	// mailto: or an https: address (RFC 8292's subject). Empty, the default,
