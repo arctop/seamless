@@ -56,6 +56,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.io.File
 import java.time.Duration
 
 /** The screens as they are drawn and pressed, over a server in memory and the vectors' items. No phone, no emulator. */
@@ -859,6 +860,23 @@ class ScreensTest {
         app.start(FakeServer(), TestApprover())
         rule.waitForIdle()
         tag("empty").assertExists()
+    }
+
+    /** The licenses of what the app holds ask that their text goes with it: it does, whole, and Seamless's own is the repository's. */
+    @Test
+    fun thisPhoneShowsTheLicensesWhenAsked() {
+        app.start(Vectors.server("gate"), TestApprover())
+        tag("this-phone-open").performClick()
+        rule.waitForIdle()
+        tag("licenses-text").assertDoesNotExist()
+        reach("licenses").performClick()
+        rule.waitForIdle()
+        val own = generateSequence(File("").absoluteFile) { it.parentFile }.map { File(it, "LICENSE") }.first { it.isFile }
+        says("licenses-text", own.readText().trim())
+        says("licenses-text", "END OF TERMS AND CONDITIONS")
+        reach("licenses").performClick()
+        rule.waitForIdle()
+        tag("licenses-text").assertDoesNotExist()
     }
 
     @Test

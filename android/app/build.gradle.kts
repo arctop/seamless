@@ -229,8 +229,18 @@ abstract class CheckLibraries : DefaultTask() {
     @get:Input
     abstract val allowed: SetProperty<String>
 
+    /** The text the app shows with the terms of every library in it. */
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val licenses: RegularFileProperty
+
     @TaskAction
     fun check() {
+        val text = licenses.get().asFile.readText()
+        val silent = allowed.get().filter { "\n- $it: " !in text }
+        if (silent.isNotEmpty()) {
+            throw GradleException("res/raw/licenses.txt says nothing of: ${silent.sorted().joinToString()}")
+        }
         val other = libraries.get().filter { library ->
             allowed.get().none { library.startsWith("$it:") || library.startsWith("$it.") }
         }
@@ -291,6 +301,7 @@ androidComponents {
             group = "verification"
             description = "Holds the ${variant.name} libraries to the ones that were decided on."
             libraries = variant.runtimeConfiguration.incoming.resolutionResult.rootComponent.map(::modules)
+            licenses = layout.projectDirectory.file("src/main/res/raw/licenses.txt")
             allowed = librariesOfEveryBuild + if (variant.flavorName == "play") librariesOfThePlayBuild else emptySet()
         }
         val names = tasks.register<CheckNames>("checkNames$name") {
