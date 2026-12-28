@@ -702,7 +702,7 @@ nothing, and their rows say so.</p>
 <tr>
 <td>Revoke a device, or deny a pairing</td>
 <td><code>POST /console/devices/{id}/revoke</code></td>
-<td>Revokes a paired device: its credential is refused from its next request, and the requests it is making end. A pairing that waits is denied instead. A <a href="../../guides/your-phone/#lost-phone">phone</a> is revoked or denied by the same route: its sessions end, its approver key is removed, and the leases and read grants that key approved end with it. Refused from an agent's process on the peer_auth socket, and from a paired device, peer_auth on or off.</td>
+<td>Revokes a paired device: its credential is refused from its next request, and the requests it is making end. A pairing that waits is denied instead. A <a href="../../guides/your-phone/#lost-phone">phone</a> is revoked or denied by the same route: its sessions end, its approver key is removed, and the leases and read grants that key approved end with it. Each <code>with</code> in the form names a computer that phone had approved, by id, and is revoked in the same step, also when the phone has ended already; one it did not approve refuses the whole request. Refused from an agent's process on the peer_auth socket, and from a paired device, peer_auth on or off.</td>
 </tr>
 <tr>
 <td>File a scope warrant's renewal</td>

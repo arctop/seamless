@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 
@@ -429,6 +430,86 @@ func (s *Service) Revoke(ctx context.Context, id, by string) (store.Device, erro
 			"reason": store.LeaseRevokedDevice, "leases": endedAccess.Leases, "grants": endedAccess.Grants}})
 	}
 	return d, nil
+}
+
+// ErrNotThatPhones is a computer asked to be revoked with a phone that never
+// approved it.
+var ErrNotThatPhones = errors.New("the phone did not approve that computer")
+
+// ApprovedByPhone returns those of computers that the phone approved and that
+// are still paired.
+func ApprovedByPhone(computers []store.Device, phone string) []store.Device {
+	var out []store.Device
+	for _, d := range computers {
+		if phone != "" && d.ApprovedByPhone == phone && d.Status == store.DeviceActive {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+// Revoked is what RevokeWith ended.
+type Revoked struct {
+	// Device is the device that was named, as it now stands.
+	Device store.Device
+	// Ended says it had ended before: a phone whose computers alone were
+	// revoked now.
+	Ended bool
+	// With are the computers revoked with a phone that had approved them, and
+	// Left those it approved that are still paired.
+	With, Left []store.Device
+}
+
+// RevokeWith is Revoke, and of a phone it also revokes those computers it had
+// approved that with names, by id. Whoever held a lost phone may have let one
+// in, and a computer outlives the phone that approved it. A phone that ended
+// before, by its own hand too, is no error while with names a computer.
+//
+// The phone goes first, so nothing it still signs lets another computer in, and
+// what it approved is read after that: Left is all that remains. A computer it
+// did not approve is ErrNotThatPhones, and then nothing is revoked. Where a
+// computer's own revocation fails, the error comes with what was ended so far.
+func (s *Service) RevokeWith(ctx context.Context, id, by string, with []string) (Revoked, error) {
+	const op = "devices.RevokeWith"
+	if len(with) > 0 {
+		computers, err := s.List(ctx)
+		if err != nil {
+			return Revoked{}, err
+		}
+		for _, w := range with {
+			if id == "" || !slices.ContainsFunc(computers, func(d store.Device) bool { return d.ID == w && d.ApprovedByPhone == id }) {
+				return Revoked{}, fmt.Errorf("%s: %w", op, ErrNotThatPhones)
+			}
+		}
+	}
+	var out Revoked
+	var err error
+	if out.Device, err = s.Revoke(ctx, id, by); errors.Is(err, store.ErrDeviceEnded) && len(with) > 0 {
+		out.Ended = true
+		out.Device, err = store.DeviceByID(ctx, s.cfg.DB, id)
+	}
+	if err != nil || out.Device.Kind != store.DevicePhoneKind {
+		return out, err
+	}
+	computers, err := s.List(ctx)
+	if err != nil {
+		return out, err
+	}
+	for _, c := range ApprovedByPhone(computers, id) {
+		if !slices.Contains(with, c.ID) {
+			out.Left = append(out.Left, c)
+			continue
+		}
+		d, err := s.Revoke(ctx, c.ID, by)
+		if errors.Is(err, store.ErrDeviceEnded) {
+			continue // somebody else was quicker
+		}
+		if err != nil {
+			return out, fmt.Errorf("%s: %s is still paired: %w", op, c.Name, err)
+		}
+		out.With = append(out.With, d)
+	}
+	return out, nil
 }
 
 // DenyPending denies the pairing of the relay or key device id while it is

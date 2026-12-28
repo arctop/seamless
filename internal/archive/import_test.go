@@ -946,6 +946,7 @@ func TestImport_MergeAnArchiveFromBefore039(t *testing.T) {
 		`DROP TABLE session_usage`,
 		// What 054 added (the tasks' earlier bodies).
 		`DROP TABLE task_body_revisions`,
+		// What 084 added (the phone that approved a computer) goes with devices.
 		// What 083 added (where a paired phone is woken).
 		`DROP TABLE phone_push`,
 		// What 055 added (who decided a gardener proposal).

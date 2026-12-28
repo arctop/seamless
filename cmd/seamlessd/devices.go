@@ -5,6 +5,7 @@ package main
 // server's setup prints, and `seamlessd devices`.
 
 import (
+	"bufio"
 	"context"
 	"crypto/x509"
 	"database/sql"
@@ -283,6 +284,9 @@ const devicesPhoneUsage = `  phone [--code XXXX-XXXX]
                          print what the app needs to find this server, then pair the phone
                          that shows the code: it shows the phone's name and both key
                          fingerprints and asks first, so it runs only at a terminal
+  revoke <phone> [--with-approved]
+                         revoke a phone, then name the computers it approved that are still
+                         paired and ask whether they go too; with the flag they go unasked
 `
 
 // devicesCmd is one verb with its arguments checked.
@@ -292,6 +296,12 @@ type devicesCmd struct {
 	ref    string
 	// code is the phone verb's --code.
 	code string
+	// withApproved is revoke's --with-approved: of a phone, the computers it
+	// had approved go too, and nothing is asked.
+	withApproved bool
+	// tty is where revoke asks about those computers; its zero value asks
+	// nothing.
+	tty unlockTerminal
 }
 
 // parseDevices checks a verb and its arguments and touches nothing.
@@ -310,10 +320,19 @@ func parseDevices(args []string) (devicesCmd, error) {
 		}
 		cmd.asJSON = *asJSON
 	case "revoke":
-		if len(args) != 2 || strings.HasPrefix(args[1], "-") {
+		for _, arg := range args[1:] {
+			switch {
+			case arg == "--with-approved":
+				cmd.withApproved = true
+			case cmd.ref != "" || arg == "" || strings.HasPrefix(arg, "-"):
+				return cmd, errors.New("revoke takes one device: its id or its name")
+			default:
+				cmd.ref = arg
+			}
+		}
+		if cmd.ref == "" {
 			return cmd, errors.New("revoke takes one device: its id or its name")
 		}
-		cmd.ref = args[1]
 	case "phone":
 		// Parsed for every install, so the refusal on one without the feature
 		// can say what the verb needs (runDevices); it has no flag that
@@ -371,6 +390,7 @@ func runDevices(args []string) error {
 		}
 		return nil
 	}
+	cmd.tty = stdioUnlockTerminal()
 	if err := cmd.run(context.Background(), db, cfg, os.Stdout); err != nil {
 		return fmt.Errorf("seamlessd.devices: %w", err)
 	}
@@ -441,23 +461,97 @@ func (c devicesCmd) run(ctx context.Context, db *sql.DB, cfg config.Config, out 
 		if err != nil {
 			return err
 		}
-		d, err := svc.Revoke(ctx, id, store.DeviceByTerminal)
-		if err != nil {
-			return err
-		}
-		if d.Status == store.DeviceDenied {
-			fmt.Fprintf(out, "Denied the pairing of %s (%s).\n", d.Name, d.ID)
-			return nil
-		}
-		if d.Kind == store.DevicePhoneKind {
-			fmt.Fprintf(out, "Revoked phone %s (%s): it is refused from its next request, its approver key is removed, and the leases "+
-				"and read grants that key approved ended.\n", d.Name, d.ID)
-			return nil
-		}
-		fmt.Fprintf(out, "Revoked %s (%s): it is refused from its next request.\n", d.Name, d.ID)
-		return nil
+		return c.revoke(ctx, svc, id, out)
 	}
 	return fmt.Errorf("unknown verb %q", c.verb)
+}
+
+// revoke revokes the device id. A phone goes at once; the computers it had
+// approved that are still paired are named then, and revoked too when
+// --with-approved or the owner at the terminal says so. Enter is a yes: whoever
+// held a lost phone may have let one in, and a computer revoked in error pairs
+// again. A phone that ended before is taken for its computers alone.
+func (c devicesCmd) revoke(ctx context.Context, svc *devices.Service, id string, out io.Writer) error {
+	revoked, err := svc.RevokeWith(ctx, id, store.DeviceByTerminal, nil)
+	d := revoked.Device
+	switch {
+	case errors.Is(err, store.ErrDeviceEnded):
+		computers, listErr := svc.List(ctx)
+		if listErr != nil {
+			return listErr
+		}
+		if revoked.Left = devices.ApprovedByPhone(computers, id); len(revoked.Left) == 0 {
+			return err
+		}
+		fmt.Fprintln(out, "That phone had ended before.")
+	case err != nil:
+		return err
+	case d.Status == store.DeviceDenied:
+		fmt.Fprintf(out, "Denied the pairing of %s (%s).\n", d.Name, d.ID)
+		return nil
+	case d.Kind != store.DevicePhoneKind:
+		fmt.Fprintf(out, "Revoked %s (%s): it is refused from its next request.\n", d.Name, d.ID)
+		return nil
+	default:
+		fmt.Fprintf(out, "Revoked phone %s (%s): it is refused from its next request, its approver key is removed, and the leases "+
+			"and read grants that key approved ended.\n", d.Name, d.ID)
+	}
+	if len(revoked.Left) == 0 {
+		return nil
+	}
+	fmt.Fprintln(out, "It had approved these computers, which are still paired:")
+	with := make([]string, len(revoked.Left))
+	for i, left := range revoked.Left {
+		with[i] = left.ID
+		seen := "not seen yet"
+		if left.LastUsedAt != nil {
+			seen = "last seen " + left.LastUsedAt.Local().Format("2006-01-02 15:04")
+		}
+		fmt.Fprintf(out, "  %s (%s, %s), paired %s, %s\n", left.Name, deviceKindWord(left.Kind), left.ID, deviceDay(left.EnrolledAt), seen)
+	}
+	if !c.withApproved {
+		fmt.Fprintln(out, "If the phone was lost or stolen, revoke them too: whoever held it may have let one in.")
+		yes := false
+		if c.tty.interactive {
+			if yes, err = yesUnlessNo(c.tty.in, out, "Revoke them too [Y/n]: "); err != nil {
+				return err
+			}
+		}
+		if !yes {
+			fmt.Fprintf(out, "They stay paired. To revoke them all: seamlessd devices revoke %s --with-approved. To revoke one: "+
+				"seamlessd devices revoke <id>.\n", id)
+			return nil
+		}
+	}
+	done, err := svc.RevokeWith(ctx, id, store.DeviceByTerminal, with)
+	for _, gone := range done.With {
+		fmt.Fprintf(out, "Revoked %s (%s): it is refused from its next request.\n", gone.Name, gone.ID)
+	}
+	return err
+}
+
+// deviceDay is the day a pairing began, in the terminal's own time.
+func deviceDay(at *time.Time) string {
+	if at == nil {
+		return "at an unknown time"
+	}
+	return at.Local().Format("2006-01-02")
+}
+
+// yesUnlessNo asks question and takes Enter for a yes. An input that ends
+// before an answer is a no.
+func yesUnlessNo(in io.Reader, out io.Writer, question string) (bool, error) {
+	fmt.Fprint(out, question)
+	answer, err := bufio.NewReader(in).ReadString('\n')
+	if err != nil && !errors.Is(err, io.EOF) {
+		return false, err
+	}
+	if err != nil && answer == "" {
+		fmt.Fprintln(out)
+		return false, nil
+	}
+	a := strings.ToLower(strings.TrimSpace(answer))
+	return a == "" || a == "y" || a == "yes", nil
 }
 
 // deviceRef resolves a device id, or the name of a live device, to its id: a
