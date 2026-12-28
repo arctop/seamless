@@ -15,10 +15,12 @@
 #                                               install and try before the tag. No approver,
 #                                               draft or tag; its checks only warn, but for
 #                                               a clean tree. Output: dist/local-<version>-<commit>/
-#   scripts/release/macos.sh vX.Y.Z --sign      only the tag, over what a run on this commit
+#   scripts/release/macos.sh vX.Y.Z --sign SUM  only the tag, over what a run on this commit
 #                                               built and put on the draft: for when the tag's
 #                                               signature failed, say because the PIN's prompt
-#                                               ended before anyone answered
+#                                               ended before anyone answered. That run prints
+#                                               this command, with the sha256 of the message
+#                                               it was to sign
 #
 # A --local build carries the release's own version, so it runs exactly as the
 # release will: a version with a -suffix is a development build to the
@@ -76,7 +78,7 @@ say() {
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$ROOT"
 
-[ $# -ge 1 ] || die "usage: scripts/release/macos.sh vX.Y.Z [--dry-run] [--adhoc] [--local] | --sign"
+[ $# -ge 1 ] || die "usage: scripts/release/macos.sh vX.Y.Z [--dry-run] [--adhoc] [--local] | --sign SUM"
 TAG=$1
 shift
 DRY=
@@ -88,10 +90,15 @@ for arg in "$@"; do
 	--dry-run) DRY=1 ;;
 	--adhoc) ADHOC=1 ;;
 	--local) LOCAL=1 ;;
-	--sign) SIGN=1 ;;
-	*) die "unknown option $arg" ;;
+	--sign) SIGN=wanted ;;
+	*)
+		[ "$SIGN" = wanted ] || die "unknown option $arg"
+		printf '%s\n' "$arg" | grep -Eq '^[0-9a-f]{64}$' || die "--sign takes the sha256 the failed run printed, not $arg"
+		SIGN=$arg
+		;;
 	esac
 done
+[ "$SIGN" != wanted ] || die "--sign takes the sha256 the failed run printed: scripts/release/macos.sh $TAG --sign SUM"
 [ -z "$LOCAL" ] || [ -z "$DRY" ] || die "--local uploads nothing and tags nothing already; drop --dry-run"
 [ -z "$SIGN" ] || [ -z "$DRY$ADHOC$LOCAL" ] || die "--sign signs what an earlier run built, and takes no other option"
 case $TAG in
@@ -202,6 +209,13 @@ esac
 OUT=$ROOT/dist/macos-$VERSION
 [ -z "$LOCAL" ] || OUT=$ROOT/dist/local-$VERSION-$(git rev-parse --short HEAD)
 
+# message_sum is the sha256 of the message the tag is to carry. MESSAGE_SUM is
+# what it was when this run wrote it, or what --sign was given: the owner's own
+# terminal holds it between two runs, and nothing under dist/ can stand in.
+message_sum() {
+	shasum -a 256 <"$OUT/tag-message.txt" | cut -d ' ' -f 1
+}
+
 # tag_release: hold the draft to the manifest, sign the tag over it, check what
 # was made. It is the run's last part, and all that --sign does.
 #
@@ -212,6 +226,7 @@ tag_release() {
 	# Read the draft back the way release.yml will, and hold it to the manifest.
 	scripts/release/fetch-draft.sh "$TAG" "$OUT/draft" "$REPO"
 	"$RK" check-darwin -tag "$TAG" -tag-object "$OUT/tag-message.txt" -assets "$OUT/draft" >/dev/null
+	[ "$(message_sum)" = "$MESSAGE_SUM" ] || die "$OUT/tag-message.txt is not the message that was to be signed; nothing was signed"
 
 	# The tag: SSH-signed and annotated, with the manifest.
 	signed=1
@@ -224,10 +239,10 @@ tag_release() {
 	fi
 	if [ -z "$signed" ]; then
 		if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
-			die "the signing failed, yet a tag $TAG was made: do not push it. git tag -d $TAG, then scripts/release/macos.sh $TAG --sign"
+			die "the signing failed, yet a tag $TAG was made: do not push it. git tag -d $TAG, then scripts/release/macos.sh $TAG --sign $MESSAGE_SUM"
 		fi
 		die "$TAG was not signed and no tag was made. What was built stays good: sign it with
-  scripts/release/macos.sh $TAG --sign
+  scripts/release/macos.sh $TAG --sign $MESSAGE_SUM
 (a run without --sign builds other binaries). A wrong PIN counts against the key"
 	fi
 	[ "$(git rev-parse "$TAG^{commit}")" = "$HEAD" ] || die "the tag $TAG does not name $HEAD; git tag -d $TAG, and run again"
@@ -254,7 +269,12 @@ if [ -n "$SIGN" ]; then
 	[ "$(cat "$OUT/built-commit.txt" 2>/dev/null)" = "$HEAD" ] ||
 		die "$OUT holds no finished build of $HEAD: run scripts/release/macos.sh $TAG"
 	[ -n "$DRAFT_ID" ] || die "there is no draft release $TAG on $REPO: run scripts/release/macos.sh $TAG"
+	MESSAGE_SUM=$SIGN
+	[ "$(message_sum)" = "$MESSAGE_SUM" ] || die "$OUT/tag-message.txt is not the message with that sha256; nothing was signed"
+	# Built anew from HEAD: the one that lies there has been out of sight.
 	RK=$OUT/releasekit
+	rm -f "$RK"
+	go build -o "$RK" ./cmd/releasekit
 	"$RK" check-darwin -tag "$TAG" -tag-object "$OUT/tag-message.txt" -assets "$OUT/assets" >/dev/null
 	rm -rf "$OUT/draft"
 	tag_release
@@ -417,6 +437,7 @@ fi
 	cat "$OUT/manifest.txt"
 } >"$OUT/tag-message.txt"
 "$RK" check-darwin -tag "$TAG" -tag-object "$OUT/tag-message.txt" -assets "$OUT/assets" >/dev/null
+MESSAGE_SUM=$(message_sum)
 # The message is signed byte for byte, so it must be text git's clean-up
 # leaves alone (the helper refuses anything else): printable ASCII lines,
 # none starting with #, no trailing space, no blank line first, last or twice
