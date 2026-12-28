@@ -130,7 +130,7 @@ fun ThisPhoneScreen(desk: Desk, now: Long, onBack: () -> Unit, onPair: (() -> Un
                 Foreign(server.fingerprint, Modifier.semantics { testTag = "transport-key" }, Type.mono.copy(color = palette.ink))
             }
             val approver: @Composable () -> Unit = {
-                val key = desk.approverKey
+                val key = remember(server) { desk.approverKey() }
                 if (key.isNullOrEmpty()) {
                     Say("none on this phone", Modifier.semantics { testTag = "approver-key" }, Type.small)
                 } else {

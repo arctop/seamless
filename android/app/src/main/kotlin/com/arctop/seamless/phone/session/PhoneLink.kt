@@ -417,7 +417,8 @@ class PhoneLink internal constructor(
                 if (answer.status == 410) updates.value = true
                 return Reply(answer.status, answer.body)
             }
-            return last?.let { Reply(it.status, it.body) } ?: throw CertificateRefused(CertificateRefused.Fault.Tls)
+            // Another certificate at every turn than the one the session was opened on.
+            return last?.let { Reply(it.status, it.body) } ?: throw NoReply(NoReply.Why.Certificate)
         } catch (e: Exception) {
             throw failed(e, pairing)
         }
@@ -476,6 +477,12 @@ class PhoneLink internal constructor(
         if (troubles.value == Trouble.NotKnown) troubles.value = null
     }
 
+    /**
+     * The handshake ended before a certificate was judged. A tunnel or a forwarded port does that while the server
+     * behind it is down: it takes the connection, then drops it. It is no connection, and no word on the certificate.
+     */
+    private fun unjudged(e: CertificateRefused): Boolean = e.fault == CertificateRefused.Fault.Tls
+
     /** What a failed request means for the pairing, and what its caller is told. */
     private suspend fun failed(e: Exception, pairing: Pairing): NoReply = when (e) {
         is CancellationException -> throw e
@@ -487,7 +494,7 @@ class PhoneLink internal constructor(
                     if (now != null && now.device == pairing.device && !now.waiting) state.value = Standing.OtherCertificate(server(now))
                 }
             }
-            NoReply(NoReply.Why.Certificate, e)
+            NoReply(if (unjudged(e)) NoReply.Why.Offline else NoReply.Why.Certificate, e)
         }
         is Disowned -> {
             gate.withLock { if (record.pairing?.device == pairing.device) end(Ended.Revoked, tell = true) }
@@ -645,7 +652,7 @@ class PhoneLink internal constructor(
         is CertificateRefused -> when (e.fault) {
             CertificateRefused.Fault.NotScanned, CertificateRefused.Fault.Changed -> Failure.OtherCertificate
             CertificateRefused.Fault.Expired, CertificateRefused.Fault.NotYetValid -> Failure.CertificateDates
-            else -> Failure.Connection
+            else -> if (unjudged(e)) Failure.Offline else Failure.Connection
         }
         is SessionRefused -> when (e.word) {
             "signature" -> Failure.NotKnown
