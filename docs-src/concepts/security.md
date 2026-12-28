@@ -141,6 +141,8 @@ your server.
   all of its addresses, in the config file (`phones.push_hosts`). No redirect is
   followed, no proxy is used, and what the push service answers is not read
   beyond its status.
+- **When a phone names a new address**, the event log says so
+  (`access.phone_push`): which phone, and the host its pushes go to from then on.
 
 One phone gets at most one push in ten seconds, whatever begins to wait.
 

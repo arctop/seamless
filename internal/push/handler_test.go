@@ -59,7 +59,7 @@ func phNew(t *testing.T, listed ...string) *phRig {
 		Server: devices.ServerFacts{URL: "https://example-server.example.net", TLS: true}, Phones: &devices.PhonesConfig{}})
 	require.NoError(t, err)
 	h := NewHandler(HandlerConfig{DB: db, Keys: NewKeys(dir), Hosts: ppHosts(t, listed...),
-		Changed: func() { r.changed.Add(1) }, Logger: slog.New(slog.NewTextHandler(&r.log, nil))})
+		Changed: func() { r.changed.Add(1) }, Events: r.rec, Logger: slog.New(slog.NewTextHandler(&r.log, nil))})
 	mux := http.NewServeMux()
 	mux.HandleFunc(Path, func(w http.ResponseWriter, req *http.Request) {
 		if r.matched != nil {
@@ -222,6 +222,18 @@ func TestHandler_APhoneRegistersSeesAndForgets(t *testing.T) {
 	for _, secret := range []string{"SECRET", reg.P256dh, reg.Auth} {
 		require.NotContains(t, log, secret)
 	}
+
+	// The event log names each new address once, by its host.
+	evs, err := r.rec.ByKinds(t.Context(), []core.EventKind{core.EventPhonePush}, "", "", 10)
+	require.NoError(t, err)
+	require.Len(t, evs, 2, "not the same again, and not the forgetting")
+	named := map[string]any{}
+	for _, e := range evs {
+		require.Equal(t, p.id, e.ItemID)
+		require.Len(t, e.Payload, 2)
+		named[e.Payload["kind"].(string)] = e.Payload["host"]
+	}
+	require.Equal(t, map[string]any{KindUnifiedPush: "push.example.net", KindFCM: "fcm.googleapis.com"}, named)
 }
 
 // A registration that breaks a rule is refused with a word the phone can go
