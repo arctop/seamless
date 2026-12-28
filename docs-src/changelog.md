@@ -15,6 +15,71 @@ bumps) filtered out. Each heading links the release's downloads and checksums.
 Install with one command ([quickstart](/quickstart/)), or update an existing
 install in place with `seamlessd update`.
 
+## v0.14.5 {#v0-14-5}
+
+Released 2026-12-28 - [downloads and notes](https://github.com/arctop/seamless/releases/tag/v0.14.5)
+
+### Features
+
+- feat(android): the app has a look of its own
+- feat(console): what ends by itself comes first in the queue and on the phone
+- feat(android): the app shows the licenses of what is in it
+- feat(android): the app scans the server's pairing code
+- feat(phone): the owner API says what Work and the Diary had to guess
+- feat(android): one notification says that something waits
+- feat(android): the app opens with a fingerprint
+- feat(android): Work and the Diary, to read
+- feat(android): Home, and a screen for each decision, drawn from what is signed
+- feat(console): the Devices page draws the pairing text as a QR code
+- feat(phone): the Devices page lists phones, and what ends a phone ends its key
+- feat(phone): a wake reaches the phone's push service
+- feat(phone): the owner API, version 1
+- feat(phone): a paired phone signs the owner's decisions
+- feat(phone): a paired phone's key approves access, where a passkey does
+- feat(release): the phone app can be released, signed on the owner's Mac
+- feat(android): the phone pairs, holds two keys, and trusts one server
+- feat(phone): a phone opens a locked project for itself, with one touch
+- feat(devices): a phone pairs itself, and one terminal step makes it real
+- feat(android): the phone app's skeleton, held to the server's own vectors
+- feat(push): a sender that wakes a phone and says nothing
+- feat(phonemsg): what a phone shows is what it signs, with vectors to prove it
+- feat(console): one access request fits a phone, and a tab's is worded truly
+- feat(phonemsg): the four messages a paired phone signs, in one place
+- feat(notify): wake signals, what begins to wait on the owner, resumed by id
+
+### Fixes
+
+- fix(android): the tests take Java's own TLS on every machine
+- fix(locks): a session that ended is refused a wait instead of waiting unseen
+- fix(console): a live row shows its numbers as the page does after a reload
+- fix(android): Home names the asking program by its name, not its path
+- fix(android): a server that is down is not a changed certificate
+- fix(console): a request's page names the paired phone as a way to approve
+- fix(android): a conversation's prompt says what its signature decides
+- fix(android): what the third review of the app found
+- fix(notify): a counted repeat is no reason to look for owner work
+- fix(android): what releasing a held write does has words
+- fix(android): Home reads the list at once when the local network is allowed
+- fix(android): names in words, reviews that stay current, and why nothing loads
+- fix(console): four small points the phone's first run brought up
+- fix(phone): the phone's list is in Home's order, and its approvals carry its name
+- fix(android): what the first run against a real server found
+- fix(phone): what the last look at the owner API found
+- fix(android): the approver key signs only what the app's core made
+- fix(android): what the second pass of the app's security review found
+- fix(release): the phone app is built away from its keys, and every asset is checked
+- fix(phones): what the second security review found
+- fix(android): a keystore that gives no answer is no fingerprint on This phone
+- fix(phone): a phone denies a pairing only while it waits, and its decisions show
+- fix(android): what the first pass of the app's security review found
+- fix(phone): what the second pass of the phone's security review found
+- fix: what the first pass of the phone's security review found
+- fix(needs): a pairing whose kind of device is not named is no phone's
+
+### Other
+
+- build(android): the libraries' checksums, Gradle's own, and lint's first run
+
 ## v0.14.4 {#v0-14-4}
 
 Released 2026-12-27 - [downloads and notes](https://github.com/arctop/seamless/releases/tag/v0.14.4)
