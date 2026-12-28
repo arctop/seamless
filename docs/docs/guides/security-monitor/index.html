@@ -517,6 +517,24 @@ not:</p>
 <td><code>blocked</code></td>
 </tr>
 <tr>
+<td><code>access.device_paired</code></td>
+<td><code>auth</code></td>
+<td><code>high</code></td>
+<td><code>success</code></td>
+</tr>
+<tr>
+<td><code>access.device_pending</code>, <code>access.device_revoked</code>, <code>access.relay_decision</code></td>
+<td><code>auth</code></td>
+<td><code>medium</code></td>
+<td><code>success</code></td>
+</tr>
+<tr>
+<td><code>access.device_code</code></td>
+<td><code>auth</code></td>
+<td><code>low</code></td>
+<td><code>success</code></td>
+</tr>
+<tr>
 <td><code>access.phone_refused</code></td>
 <td><code>auth</code></td>
 <td><code>medium</code></td>
@@ -585,8 +603,8 @@ not:</p>
 <tr>
 <td><code>update.failed</code></td>
 <td><code>config</code></td>
-<td><code>medium</code></td>
-<td><code>failure</code></td>
+<td><code>high</code> when the owner's signature that <code>update.release_signers</code> asks for was missing or wrong, else <code>medium</code></td>
+<td><code>blocked</code> for that signature, else <code>failure</code></td>
 </tr>
 <tr>
 <td><code>backup.restored</code></td>
