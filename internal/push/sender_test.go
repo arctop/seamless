@@ -174,6 +174,31 @@ func TestSend_NoConnectionIsLeftForTheNextPush(t *testing.T) {
 	require.Len(t, r.svc.requests(), 1)
 }
 
+// The same of a connection that is there when the push ends: it is closed with
+// the push, whoever still holds it.
+func TestSend_ItsConnectionEndsWithIt(t *testing.T) {
+	r := ppNewRig(t, ppUsual...)
+	dial, closed := r.net.to, make(chan struct{})
+	r.net.to = func(ctx context.Context, addr string) (net.Conn, error) {
+		c, err := dial(ctx, addr)
+		return &ppClosing{Conn: c, closed: closed}, err
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	goOn := make(chan struct{})
+	r.svc.answer = func(int, http.ResponseWriter) {
+		cancel()
+		<-goOn // the stream stays open at the other end
+	}
+	defer close(goOn)
+	require.NotEqual(t, Sent, r.Send(ctx, r.sub(KindUnifiedPush, "https://push.example.net/up"), ppSignal).Outcome)
+	select {
+	case <-closed:
+	default:
+		t.Fatal("the push has ended and its connection has not")
+	}
+}
+
 // ppClosing says when it is closed.
 type ppClosing struct {
 	net.Conn
