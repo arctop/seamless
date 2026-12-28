@@ -716,7 +716,16 @@ func TestPromptRecall(t *testing.T) {
 // failure test deliberately provokes a Warn.
 func promptCorpusSvc(t *testing.T) (*Service, *sql.DB) {
 	t.Helper()
-	db := setupDB(t)
+	path := filepath.Join(t.TempDir(), "seam.db")
+	fresh, err := storetest.OpenFresh(t, path)
+	require.NoError(t, err)
+	require.NoError(t, fresh.Close())
+	// store.Open's handle has read pools beside its one connection, and a
+	// rebuild reads through them: a test that holds the connection would hold
+	// back nothing. OpenExisting's has that one connection alone.
+	db, err := store.OpenExisting(path)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
 	insMem(t, db, "01A", "gotcha", "chroma-boot-race", "chroma container health check startup race", "p")
 	return New(db, nil, budgets(), slog.New(slog.DiscardHandler)), db
 }
@@ -778,7 +787,7 @@ func TestPromptCorpus_WarmFreshDoesNotRebuild(t *testing.T) {
 
 // An expired lookup serves the stale corpus without waiting for the rebuild, and
 // the rebuild lands behind it. The store is made unreachable for the duration of
-// the stale read -- store.Open caps the pool at one connection, so holding it
+// the stale read -- promptCorpusSvc's store has one connection, so holding it
 // means any lookup that touched the store would block instead of returning.
 func TestPromptCorpus_ExpiredServesStaleThenRefreshes(t *testing.T) {
 	svc, db := promptCorpusSvc(t)
