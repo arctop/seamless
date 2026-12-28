@@ -75,6 +75,9 @@ object Wording {
         else -> wrap(word)
     }
 
+    /** Whether content may cross the fence with a conversation: anything but a yes is a no. */
+    fun crossing(release: String): String = if (release == "yes") "content may cross" else "words only"
+
     /** What an access request asks, from its facts: a sentence of the app's with the server's names set apart in it. */
     fun asks(facts: Facts, wrap: (String) -> String = ::iso): String = when (facts.kind) {
         "request" -> "Open ${wrap(facts.project)}"

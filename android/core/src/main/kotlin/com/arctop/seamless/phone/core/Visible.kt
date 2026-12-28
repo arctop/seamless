@@ -78,3 +78,25 @@ fun iso(value: String): String = buildString {
     append(reveal(value).text)
     appendCodePoint(POP)
 }
+
+/** How much of a name a prompt takes whole, and what it keeps of the start and the end of a longer one. */
+private const val WHOLE = 48
+private const val START = 24
+private const val END = 12
+
+/**
+ * A name inside the words of a prompt, its hidden characters written out. The system gives a prompt a few lines, so a
+ * name is never long enough to push out what comes after it: a longer one is its start and its end, with the gap in
+ * view and the length of the whole behind it.
+ */
+fun brief(name: String): String {
+    val whole = reveal(name).text
+    if (whole.length <= WHOLE) return whole
+    val pieces = name.codePoints().toArray().map { reveal(String(Character.toChars(it))).text }
+    fun taken(from: List<String>, most: Int): List<String> {
+        var left = most
+        return from.takeWhile { left -= it.length; left >= 0 }
+    }
+    return taken(pieces, START).joinToString("") + "..." + taken(pieces.asReversed(), END).asReversed().joinToString("") +
+        " (${pieces.size} characters)"
+}

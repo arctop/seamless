@@ -153,12 +153,34 @@ class Choice(
                 val count = (params["entries"] as? Json.Arr)?.values?.size ?: 0
                 Pair("$label $count ${if (count == 1) "proposal" else "proposals"}", "The review of proposals")
             }
+            item.kind == "board-conversation" -> talk(label, param("counterpart"), param("duration"), param("release"))
             else -> Pair(
                 label,
                 listOf(Wording.kinds[item.kind] ?: plain(item.kind), plain(item.project), plain(item.title))
                     .filter { it.isNotEmpty() }.joinToString(", "),
             )
         }
+    }
+
+    /**
+     * The words over a board conversation: everything its signature decides, what matters most first, since the system
+     * gives a prompt a few lines. The projects, how long, whether content may cross, and then the two sessions. All of it
+     * is signed: the choices are members of the message, and the rest is in the item whose hash is one. The session it is
+     * opened with is signed by its id. It has a name here only when the item itself gives it one: the names of the
+     * server's live list are not signed, and stay on the screen.
+     */
+    private fun talk(label: String, counterpart: String, duration: String, release: String): Pair<String, String> {
+        fun line(name: String) = item.line(name)?.value.orEmpty()
+        fun plain(text: String) = reveal(text).text
+        val projects = brief(item.project) + " with " + line("requester_home").let { if (it.isEmpty()) "the global scope" else brief(it) }
+        val asker = brief(item.asker.name.ifEmpty { "session " + item.asker.session })
+        if (decision != "open") return Pair("$label a conversation", "$projects, asked for by $asker")
+        val named = if (counterpart == line("suggested")) line("suggested_name") else ""
+        val other = brief(named.ifEmpty { "session $counterpart" })
+        return Pair(
+            "$label a conversation",
+            "$projects, ${Wording.duration(duration, ::plain)}, ${Wording.crossing(release)}, between $asker and $other",
+        )
     }
 
     /** What the server alone knows is held to its form, and a device's key to the fingerprint on the screen. */
