@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -192,6 +193,74 @@ func TestStream_ResumesAndResets(t *testing.T) {
 		require.Equal(t, 400, refused.status, bad)
 		require.Contains(t, refused.next().raw, `"reason":"input"`)
 	}
+	r.idle()
+}
+
+// TestStream_ABacklogIsAskedForAtEveryBatch: what ends a stream ends a long
+// backlog too, at the batch it happens in. Not one more row is told, however
+// many wait, and none is read for a phone that may not have it.
+func TestStream_ABacklogIsAskedForAtEveryBatch(t *testing.T) {
+	const waiting = 3*streamBatch - 50
+	for _, tc := range []struct {
+		name string
+		// then is what happens while the first batch is written.
+		then   func(r *apiRig, p *apiPhone)
+		reason string
+		// left is what the session has left on the handler's clock, 0 for all.
+		left time.Duration
+	}{
+		{"the project is locked again", func(r *apiRig, p *apiPhone) {
+			require.NoError(r.t, r.fake.PhoneUnlockEnd(context.Background(), devicesPhone(p), apiFinance))
+		}, endUnlock, 0},
+		{"another process revoked the phone", func(r *apiRig, _ *apiPhone) { r.paired.Store(false) }, endSession, 0},
+		{"the session ran out", func(*apiRig, *apiPhone) { time.Sleep(1100 * time.Millisecond) }, endSession, time.Second},
+		{"the stream was ended", func(r *apiRig, p *apiPhone) { r.h.endStreams(p.id, endDisplaced) }, endDisplaced, 0},
+		{"the reach cannot be read", func(r *apiRig, _ *apiPhone) { r.fake.fail(errAPIBoom, nil, nil) }, endServer, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newAPIRig(t, Limits{})
+			p := r.pair("phone-one")
+			r.unlock(p, apiFinance)
+			if tc.left > 0 {
+				r.ahead.Store(int64(15*time.Minute - tc.left))
+			}
+			r.fake.expire(p.id, apiFinance, apiNow.Add(time.Hour))
+			for i := range waiting {
+				r.wakes.add(fmt.Sprintf("01JPH0NE00000000000%07d", i), needs.Gates, apiSecret, apiFinance, apiNow.Add(-time.Minute))
+			}
+			var once sync.Once
+			r.wakes.during(func() { once.Do(func() { tc.then(r, p) }) })
+			s := r.stream(p, "?after=0", nil)
+			s.want(eventOpen)
+			for range streamBatch {
+				require.Contains(t, s.want(eventWake).data, `"item"`)
+			}
+			require.JSONEq(t, `{"reason":"`+tc.reason+`"}`, s.want(eventEnd).data)
+			require.Equal(t, "closed", s.next().name)
+			r.idle()
+		})
+	}
+	// After a reset the questions are asked again, too.
+	r := newAPIRig(t, Limits{})
+	p := r.pair("phone-one")
+	r.rows(3)
+	r.wakes.during(func() { r.paired.Store(false) })
+	s := r.stream(p, "?after=01JPH0NE0000000000000000ZZ", nil)
+	s.want(eventOpen)
+	s.want(eventReset)
+	require.JSONEq(t, `{"reason":"session"}`, s.want(eventEnd).data)
+	r.idle()
+
+	// The control: nothing happens, and every row comes.
+	r = newAPIRig(t, Limits{})
+	p = r.pair("phone-one")
+	r.rows(waiting)
+	s = r.stream(p, "?after=0", nil)
+	s.want(eventOpen)
+	for range waiting {
+		s.want(eventWake)
+	}
+	s.cancel()
 	r.idle()
 }
 
