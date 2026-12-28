@@ -466,7 +466,7 @@ func TestSsJSON_KeepsEveryFieldAndAddsSectionStatus(t *testing.T) {
 	}
 	want := []string{"briefing", "briefingOverridden", "budgets", "bylineHidden", "consoleLevel", "consoleLevelOverridden", "consoleLevelSource",
 		"dataDir", "database", "embeddings", "families", "familyEditors", "familyOptions", "features", "featuresConfig",
-		"featuresOverridden", "gardener", "gardenerSwitches", "projects", "repoMap", "sectionStatus", "unboundRepos",
+		"featuresOverridden", "gardener", "gardenerSwitches", "phones", "projects", "repoMap", "sectionStatus", "unboundRepos",
 		"utilityReady", "utilityRows", "workspaces"}
 	first := raw("")
 	require.Equal(t, want, keys(first))

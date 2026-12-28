@@ -849,9 +849,10 @@ environment alone turn it on, no stored override covers it, and a restart
 applies it. It needs TLS on the daemon's own listener (<code>tls.cert_file</code> and
 <code>tls.key_file</code>), since nothing of a phone's is served over plain http,
 loopback included. Asked for where it cannot start, it stays off, and
-<code>seamlessd doctor</code> (<code>phones</code>) and one line at startup say why. Off, the owner
-API does not exist and no phone pairs or opens a session; no phone is
-deleted, and the ones the server still holds stay listed and revocable.</p>
+<code>seamlessd doctor</code> (<code>phones</code>), <strong>Settings &gt; Features</strong> in the console and one
+line at startup say why. Off, the owner API does not exist and no phone pairs
+or opens a session; no phone is deleted, and the ones the server still holds
+stay listed and revocable.</p>
 <p>The keys of the <code>phones:</code> block are read from the file alone:</p>
 <ul>
 <li><code>certificates</code> lists the server certificates a phone may see where TLS ends
@@ -1803,11 +1804,11 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># itself (tls.cert_file and tls.key_file): nothing of a phone&#39;s crosses</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># plain http, loopback included, so a proxy that ends TLS must dial this</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># daemon over TLS too (the phones block below). Asked for where it cannot</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># start, it stays off, and `seamlessd doctor` and one line at startup say</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># why. Off, no phone pairs or opens a session and the owner API does not</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># exist; no phone is deleted. The key is new in this release and older</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># releases refuse config keys they do not know, so it is left commented out</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># here.</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># start, it stays off, and `seamlessd doctor`, the console&#39;s Settings &gt;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># Features and one line at startup say why. Off, no phone pairs or opens a</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># session and the owner API does not exist; no phone is deleted. The key is</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># new after v0.14.4 and older releases refuse config keys they do not know,</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># so it is left commented out here.</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># env: SEAMLESS_FEATURES_PHONES</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># phones: false</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">
@@ -2407,7 +2408,7 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 </span></span></span><span class="line"><span class="cl"><span class="c"># Paired phones (features.phones: off by default, and turned on in this file</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c"># or the environment only). Every key of this block is read from the file</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c"># alone, once, when the daemon starts: none has an environment override and</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="c"># the console changes none. The block is new in this release and older</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c"># the console changes none. The block is new after v0.14.4 and older</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c"># releases refuse config keys they do not know, so it is left commented out</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c"># here.</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c"># phones:</span><span class="w">

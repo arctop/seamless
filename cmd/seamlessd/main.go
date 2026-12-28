@@ -847,7 +847,8 @@ func runServe(args []string) error {
 		Budgets: cfg.Budgets, GardenerCfg: cfg.Gardener, BriefingCfg: cfg.Briefing,
 		// The file/env optional-features base; the console layers its own stored
 		// override on top per request (same precedence as BriefingCfg).
-		Features: cfg.Features,
+		Features:     cfg.Features,
+		PhonesWhyOff: phonesWhyOff(cfg),
 		// Home's getting-started path names a client whose hooks are missing.
 		HookSetup: firstRunHooks(cfg),
 		// The file/env console level base, layered the same way. Presentation

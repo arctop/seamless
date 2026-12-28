@@ -35,13 +35,16 @@ type settingsData struct {
 	// row is in force (the console save or the grandfather migration wrote it).
 	// This trio is the contract `seam doctor` reads to compute how many MCP
 	// tools a daemon should be exposing.
-	Features           []featureCard       `json:"features"`
-	FeaturesConfig     config.Features     `json:"featuresConfig"`
-	FeaturesOverridden bool                `json:"featuresOverridden"`
-	Embeddings         embeddingsPanel     `json:"embeddings"`
-	Database           databasePanel       `json:"database"`
-	UtilityRows        []utilityProjectRow `json:"utilityRows"`
-	UtilityReady       [3]int              `json:"utilityReady"` // thresholds: events, memories, age days
+	Features           []featureCard   `json:"features"`
+	FeaturesConfig     config.Features `json:"featuresConfig"`
+	FeaturesOverridden bool            `json:"featuresOverridden"`
+	// Phones is the one feature the registry does not list, shown under them
+	// without a switch (settings_phones.go).
+	Phones       phonesRow           `json:"phones"`
+	Embeddings   embeddingsPanel     `json:"embeddings"`
+	Database     databasePanel       `json:"database"`
+	UtilityRows  []utilityProjectRow `json:"utilityRows"`
+	UtilityReady [3]int              `json:"utilityReady"` // thresholds: events, memories, age days
 	// UtilityCountedAt is when UtilityRows' demand was counted: the
 	// gardener's last upkeep pass (store.GetUtilityDemand). Absent while the
 	// gardener has not counted, when this request counted it itself.
@@ -227,6 +230,7 @@ func (s *Service) settings(w http.ResponseWriter, r *http.Request) {
 			s.cfg.RestrictedAccounts), s.cfg.PeerAuth),
 		FeaturesConfig:     featuresCfg,
 		FeaturesOverridden: featuresOverridden,
+		Phones:             phonesRowFor(s.cfg.Features.Phones, s.cfg.PhonesWhyOff),
 		UtilityRows:        utilityRows,
 		UtilityReady:       [3]int{store.UtilityReadyMinEvents, store.UtilityReadyMinMemories, store.UtilityReadyMinAgeDays},
 		UtilityCountedAt:   utilityCountedAt,

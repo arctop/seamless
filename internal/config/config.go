@@ -437,8 +437,8 @@ type Features struct {
 	// and the environment turn it on, the console's override row never
 	// carries it (json "-"), and it is read once, when the daemon starts. It
 	// needs a server that pairs devices and serves TLS itself: without that
-	// it stays off, and doctor and a line at the start say why. The phones:
-	// block holds its settings.
+	// it stays off, and doctor, the console's Settings > Features and a line
+	// at the start say why. The phones: block holds its settings.
 	Phones bool `yaml:"phones" json:"-"`
 }
 

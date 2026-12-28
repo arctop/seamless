@@ -9,7 +9,8 @@ Seamless app shows what waits and lets you decide it with a fingerprint, one
 decision at a time.
 
 It is optional and off by default. A server that never turns it on has no
-address for phones, no row for them on a page, and nothing that sends to one.
+address for phones and nothing that sends to one. Its console says so under
+**Settings > Features**, and nowhere else.
 There is no Seamless account and no service in between: the phone talks to your
 server itself, over TLS.
 
@@ -71,7 +72,8 @@ features:
 ```
 
 `SEAMLESS_FEATURES_PHONES=true` in the daemon's environment does the same. The
-console has no switch for it. Restart the daemon
+console shows how it stands under **Settings > Features**, and has no switch
+for it. Restart the daemon
 ([how](/reference/service/)), then ask doctor:
 
 ```bash

@@ -544,9 +544,10 @@ environment alone turn it on, no stored override covers it, and a restart
 applies it. It needs TLS on the daemon's own listener (`tls.cert_file` and
 `tls.key_file`), since nothing of a phone's is served over plain http,
 loopback included. Asked for where it cannot start, it stays off, and
-`seamlessd doctor` (`phones`) and one line at startup say why. Off, the owner
-API does not exist and no phone pairs or opens a session; no phone is
-deleted, and the ones the server still holds stay listed and revocable.
+`seamlessd doctor` (`phones`), **Settings > Features** in the console and one
+line at startup say why. Off, the owner API does not exist and no phone pairs
+or opens a session; no phone is deleted, and the ones the server still holds
+stay listed and revocable.
 
 The keys of the `phones:` block are read from the file alone:
 

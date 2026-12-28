@@ -125,6 +125,9 @@ type Config struct {
 	// this plus the store's override row, resolved live per request (see
 	// effectiveFeatures) so a Settings save applies without a restart.
 	Features config.Features
+	// PhonesWhyOff is why phones did not start although Features asks for
+	// them; "" when they started, and when nobody asked.
+	PhonesWhyOff string
 	// Version is the daemon's build version (seamlessd's buildVersion), shown
 	// on the Home health strip and in Settings -> Your setup. Empty omits it.
 	Version string
