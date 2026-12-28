@@ -1224,6 +1224,30 @@ func phoneSessionOfEdge(ctx context.Context) (string, bool) {
 	return p.DeviceID, ok
 }
 
+// phoneHere judges where a proof of the paired phone device is offered, for
+// every ceremony that takes one (provePhone, verifyPhoneDecision): the phones
+// feature is on, or a phone's proof is none (ErrNoProof); and the request is
+// in a session of that same phone, with no relay's or key device's credential
+// and no socket caller beside it (ErrPhoneProofElsewhere). It says nothing of
+// the signature.
+func (s *Service) phoneHere(ctx context.Context, device string) error {
+	if !s.cfg.Phones {
+		return ErrNoProof
+	}
+	if _, ok := devices.CredentialOf(ctx); ok {
+		return ErrPhoneProofElsewhere
+	}
+	if v, ok := access.FromContext(ctx); ok {
+		if who := v.Principal(); who.Socket || who.Relay != "" || v.Account() != "" {
+			return ErrPhoneProofElsewhere
+		}
+	}
+	if session, ok := s.cfg.PhoneSession(ctx); !ok || session != device {
+		return ErrPhoneProofElsewhere
+	}
+	return nil
+}
+
 // provePhone is prove for a paired phone's proof (ProofPhone; plan:phone-app,
 // design sections 5 and 6). It is accepted for a lock's lease and its
 // refresh, a read grant (read-only and read and write), a move and a tab
@@ -1253,23 +1277,12 @@ func phoneSessionOfEdge(ctx context.Context) (string, bool) {
 // request, its challenge, the facts, the access and the duration) and, beyond
 // them, the canonical facts the phone drew and the item it showed.
 func (s *Service) provePhone(ctx context.Context, a store.AccessApproval, facts Facts, d Decision, word string, now time.Time) (string, error) {
-	if !s.cfg.Phones {
-		return "", ErrNoProof
-	}
 	p := d.Proof.Phone
 	if p == nil || p.Device == "" {
 		return "", ErrNoProof
 	}
-	if _, device := devices.CredentialOf(ctx); device {
-		return "", ErrPhoneProofElsewhere
-	}
-	if v, ok := access.FromContext(ctx); ok {
-		if who := v.Principal(); who.Socket || who.Relay != "" || v.Account() != "" {
-			return "", ErrPhoneProofElsewhere
-		}
-	}
-	if session, ok := s.cfg.PhoneSession(ctx); !ok || session != p.Device {
-		return "", ErrPhoneProofElsewhere
+	if err := s.phoneHere(ctx, p.Device); err != nil {
+		return "", err
 	}
 	if s.cfg.PhonesKeptOut && phoneTargetLocked(a, facts) {
 		return "", ErrPhoneKeptOut

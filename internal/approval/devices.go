@@ -204,7 +204,8 @@ func (a *DeviceApprovals) FinishInPlaceApproval(ctx context.Context, id, ticket 
 // the phone's signed decision on that device, which binds what the passkey's
 // challenge binds: the fingerprint both ends show, the stored key (its hash,
 // "" while a key device has none) and whether it is the approval in place
-// (verifyPhoneDecision). The store's compare-and-set then makes it single
+// (verifyPhoneDecision), and it is taken with the phones feature on and in a
+// session of that phone alone. The store's compare-and-set then makes it single
 // use, as it does a passkey's. Whether a relay is offered the approval in
 // place is the pairing service's to judge (devices.Service.InPlace), as for
 // a passkey.
@@ -230,7 +231,7 @@ func (a *DeviceApprovals) ApproveWithPhone(ctx context.Context, id string, inPla
 		return store.Device{}, fmt.Errorf("%s: %w", op, ErrPhoneRow)
 	}
 	now := a.svc.cfg.Now()
-	cred, err := verifyPhoneDecision(ctx, a.svc.cfg.DB, proof, needs.Device, needs.Approve, []string{d.ID}, PhoneDeviceBind(d, inPlace), now)
+	cred, err := a.svc.verifyPhoneDecision(ctx, proof, needs.Device, needs.Approve, []string{d.ID}, PhoneDeviceBind(d, inPlace))
 	if err != nil {
 		return store.Device{}, fmt.Errorf("%s: %w", op, err)
 	}
