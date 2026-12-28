@@ -15,8 +15,8 @@ pages and from memory (2026-12). Nobody has opened the pages from here. Each suc
 page before you rely on it, then take the mark out.
 
 Nothing is published for others to install before the security review of the app and its release path is done and the
-owner has said yes to it (plan `phone-app`, steps B5 and F3). Until the owner has chosen the names, a release has no app
-in it at all.
+owner has said yes to it (plan `phone-app`, steps B5 and F3). Until `android.sh` has run for a tag, with the three keys
+below, that release has no app in it at all.
 
 ## The version
 
@@ -45,9 +45,17 @@ after its tag is published. A bundle with a fault needs a new tag.
 
 ### 1. The three names
 
-In `gradle.properties`: `seamless.phone.id.play`, `seamless.phone.id.free` and `seamless.phone.name`. They are the
-owner's to choose and cannot be changed once a phone or a store has them. `checkNames` and `android.sh` refuse a release
-while one is a placeholder. The change is a pull request like any other.
+In `gradle.properties`, chosen by the owner:
+
+| | |
+|---|---|
+| `seamless.phone.id.play` | `com.arctop.seamless.phone` |
+| `seamless.phone.id.free` | `com.arctop.seamless.phone.free` |
+| `seamless.phone.name` | `Seamless`, under the icon and as the store's title |
+
+The two ids cannot be changed once a phone or a store has them: another id is another app. The name can, by a pull
+request like any other and in the store's listing. `checkNames` and `android.sh` refuse a release while one is a
+placeholder, which is what a fork that wants its own names starts from.
 
 ### 2. Three keys
 
@@ -225,7 +233,7 @@ scripts/release/android.sh vX.Y.Z --dry-run
 
 This does all of it, with three throwaway keys in a temporary folder that is gone at the end, and stops before the
 draft. It asks GitHub nothing. Its output is in `dist/android-X.Y.Z-dry-run/`, a name `macos.sh` never looks at. The
-names come from `gradle.properties`; while those are placeholders, give some on the command line, never in a file:
+names come from `gradle.properties`; to try others, give them on the command line, never in a file:
 
 ```bash
 scripts/release/android.sh vX.Y.Z --dry-run -Pseamless.phone.id.play=dev.sample.phone \

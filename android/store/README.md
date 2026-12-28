@@ -8,8 +8,8 @@
 | `permissions.txt` | Nowhere by itself: the list a release is held to, so that the answers stay true |
 | `device-checklist.md` | The owner, before a release |
 
-The app's name is not here. It is the owner's to choose (`seamless.phone.name` in `../gradle.properties`, at most 30
-characters for the store), and the same name goes into the listing.
+The app's name is not here. It is `seamless.phone.name` in `../gradle.properties` (at most 30 characters for the store),
+and the same name goes into the listing.
 
 ## Before the words go up
 
