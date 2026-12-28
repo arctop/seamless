@@ -92,7 +92,7 @@ func lqWait(ctx context.Context, e *env, cli *mcpclient.Client, args map[string]
 	for k, v := range args {
 		ask[k] = v
 	}
-	label, position := "the lock", 0
+	label, position, said := "the lock", 0, false
 	down := outage{e: e, name: "seam lock acquire"}
 	for {
 		askCtx, cancel := context.WithTimeout(asks, lqAskTimeout)
@@ -121,8 +121,8 @@ func lqWait(ctx context.Context, e *env, cli *mcpclient.Client, args map[string]
 				fmt.Fprintln(e.stdout, lkAcquiredLine(out))
 				return out, nil
 			}
-			if p := int(num(out["position"])); p != position {
-				position = p
+			if p := int(num(out["position"])); p != position || !said {
+				position, said = p, true
 				fmt.Fprintln(e.stderr, lqQueuedLine(l, position))
 			}
 		}
@@ -148,7 +148,10 @@ func lqWait(ctx context.Context, e *env, cli *mcpclient.Client, args map[string]
 // lqQueuedLine is the progress line a wait prints when its place changes:
 // the lock, the place, and the next waiter where the server named it.
 func lqQueuedLine(l map[string]any, position int) string {
-	line := fmt.Sprintf("queued for %s: number %d of %d", lkTitle(l), position, int(num(l["waiting"])))
+	line := fmt.Sprintf("queued for %s: %s, %d waiting", lkTitle(l), lqPlaceWords(0), int(num(l["waiting"])))
+	if position > 0 {
+		line = fmt.Sprintf("queued for %s: number %d of %d", lkTitle(l), position, int(num(l["waiting"])))
+	}
 	if next := str(l["next_waiter_session"]); next != "" && position > 1 {
 		line += ", next " + next
 	}
@@ -162,6 +165,15 @@ func lqQueuedLine(l map[string]any, position int) string {
 		line += "; held by " + who
 	}
 	return line
+}
+
+// lqPlaceWords says a waiter's place in a queue. A session that is not live has
+// none and is passed over, so a wait with no number says that and is not silent.
+func lqPlaceWords(position int) string {
+	if position == 0 {
+		return "no number yet"
+	}
+	return fmt.Sprintf("number %d", position)
 }
 
 // lqLeave gives up the session's place: locks_release names the same lock and

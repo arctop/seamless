@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -67,6 +68,34 @@ func TestLockWait_AsksUntilItHoldsTheLock(t *testing.T) {
 		require.Equal(t, "cc/example-agent", c.args["session"])
 		require.Equal(t, "01KLOCKLOCKLOCKLOCKLOCKLOC", c.args["id"])
 	}
+}
+
+// A wait the queue gives no number says so once, then its number.
+func TestLockWait_SaysWhenItHasNoPlace(t *testing.T) {
+	lqFastRetry(t)
+	answers := func(last string) func(int64) string {
+		return func(n int64) string {
+			switch {
+			case n < 3:
+				return `{"lock":` + lrGateJSON(1, 3) + `,"acquired":false,"queued":true,"position":0}`
+			case n < 5:
+				return `{"lock":` + lrGateJSON(1, 3) + `,"acquired":false,"queued":true,"position":3}`
+			}
+			return last
+		}
+	}
+	fx := lrFixture(t, true, answers(lrAcquired(0)))
+	_, stderr, code := lrRun(t, fx, nil, "lock", "run", "--host-lock", "gate", "--", "true")
+	require.Equal(t, 0, code, stderr)
+	const run = "seam lock run: waiting for HOST example-host gate: busy, 1 of 1 slots held, 3 waiting "
+	require.Contains(t, stderr, run+"(no number yet)\n"+run+"(number 3)\n")
+	require.Equal(t, 2, strings.Count(stderr, "waiting for"), "a line per place, never per ask")
+
+	fx = lrFixture(t, true, answers(lrAcquired(0)))
+	_, stderr, code = fx.run(t, "lock", "acquire", "--host-lock", "gate", "--wait")
+	require.Equal(t, 0, code, stderr)
+	require.Contains(t, stderr, "queued for HOST example-host gate: no number yet, 3 waiting")
+	require.Equal(t, 2, strings.Count(stderr, "queued for"))
 }
 
 // --timeout ends a wait that never got the lock: the wait leaves the queue (a
