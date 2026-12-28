@@ -37,7 +37,8 @@ CI (`.github/workflows/android.yml`) runs the same on a change here or to those 
 - **The manifest** (`checkManifest`): no backup and no transfer to another phone, no cleartext, nothing exported but the
   launcher's start, no URL scheme, no permission that is not on the list.
 - **The libraries** (`checkLibraries`): only from the groups on the list. No analytics, no crash reports, no Firebase,
-  and nothing of Google's services in the `free` build.
+  and nothing of Google's services in the `free` build. Each group has its line in `res/raw/licenses.txt`, which the app
+  shows at the end of "This phone".
 - **The names** (`checkNames`), for a release alone: the application ids and the app's name are the owner's to choose,
   in `gradle.properties`. They cannot be changed once a store has them. Until then a release is not built.
 - **Every file from elsewhere**, by its SHA-256 (`gradle/verification-metadata.xml`).

@@ -20,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.dp
@@ -111,6 +112,7 @@ fun ThisPhoneScreen(desk: Desk, now: Long, onBack: () -> Unit, onPair: (() -> Un
                 Say("On a paired phone this screen names the server and the phone, shows the fingerprint of the key that signs, lists what is unlocked, and unpairs the phone.")
             }
             Notifications(demo = true)
+            Licenses()
             return@Column
         }
         Panel(Modifier.semantics { testTag = "pairing" }) {
@@ -212,5 +214,20 @@ fun ThisPhoneScreen(desk: Desk, now: Long, onBack: () -> Unit, onPair: (() -> Un
                 Press("Keep it paired", { confirm = false }, Modifier.fillMaxWidth(), enabled = !unpairing, tag = "unpair-no", minHeight = 64.dp)
             }
         }
+
+        Licenses()
+    }
+}
+
+/** What the app is made of and under which terms. The text is in the app, and is read when somebody asks for it. */
+@Composable
+private fun Licenses() {
+    var shown by remember { mutableStateOf(false) }
+    Label("Licenses")
+    Press(if (shown) "Hide the licenses" else "Show the licenses", { shown = !shown }, Modifier.fillMaxWidth(), tag = "licenses")
+    if (shown) {
+        val resources = LocalResources.current
+        val text = remember(resources) { resources.openRawResource(R.raw.licenses).bufferedReader().use { it.readText() } }
+        Say(text, Modifier.semantics { testTag = "licenses-text" }, Type.small)
     }
 }
