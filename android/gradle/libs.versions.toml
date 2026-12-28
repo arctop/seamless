@@ -16,6 +16,7 @@ tracing = "1.2.0"
 material3 = "1.4.0"
 navigation = "2.9.8"
 biometric = "1.1.0"
+zxing = "3.5.3"
 
 junit = "4.13.2"
 robolectric = "4.16.1"
@@ -46,6 +47,7 @@ lifecycle-viewmodel-savedstate = { module = "androidx.lifecycle:lifecycle-viewmo
 savedstate = { module = "androidx.savedstate:savedstate", version.ref = "savedstate" }
 startup = { module = "androidx.startup:startup-runtime", version.ref = "startup" }
 tracing = { module = "androidx.tracing:tracing", version.ref = "tracing" }
+zxing = { module = "com.google.zxing:core", version.ref = "zxing" }
 
 # In use by nothing yet. A library that is wanted goes into app/build.gradle.kts, and its checksums into
 # verification-metadata.xml (README.md).

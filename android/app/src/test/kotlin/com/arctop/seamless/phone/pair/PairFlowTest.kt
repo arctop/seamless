@@ -4,6 +4,18 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.view.WindowManager
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
+import androidx.compose.runtime.saveable.SaveableStateRegistry
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -14,6 +26,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import com.arctop.seamless.phone.Installed
 import com.arctop.seamless.phone.R
+import com.arctop.seamless.phone.Vectors
+import com.arctop.seamless.phone.Vectors.text
 import com.arctop.seamless.phone.link.Ended
 import com.arctop.seamless.phone.link.Server
 import com.arctop.seamless.phone.link.Standing
@@ -81,6 +95,131 @@ class PairFlowTest {
     private fun show() {
         rule.runOnUiThread { rule.activity.setContent { PairFlow(asked, scanner = null, suggested = "pixel-8") {} } }
         rule.waitForIdle()
+    }
+
+    /** A scanner that reads what the test holds before it, while it is on the screen. */
+    private class Held : Scanner {
+        var read: ((String) -> Unit)? = null
+
+        @Composable
+        override fun Scan(onText: (String) -> Unit) {
+            val now by rememberUpdatedState(onText)
+            DisposableEffect(Unit) {
+                read = { now(it) }
+                onDispose { read = null }
+            }
+            Box(Modifier.testTag("held"))
+        }
+    }
+
+    private val held = Held()
+
+    /** The screens of a phone with a camera, with the scan chosen. */
+    private fun scan(content: @Composable (@Composable () -> Unit) -> Unit = { it() }) {
+        rule.runOnUiThread { rule.activity.setContent { content { PairFlow(asked, held, suggested = "pixel-8") {} } } }
+        rule.waitForIdle()
+        rule.onNodeWithTag("scan").performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("held").assertExists()
+        rule.onNodeWithTag("line").assertDoesNotExist()
+    }
+
+    private fun reads(text: String) {
+        rule.runOnUiThread { held.read!!(text) }
+        rule.waitForIdle()
+    }
+
+    /** The scanned text is the pairing's trust root: it goes where a typed line goes, and no further by itself. */
+    @Test
+    fun aScannedPairingTextStandsWhereATypedLineStandsAndStartsNothing() {
+        scan()
+        reads(line)
+        rule.onNodeWithTag("held").assertDoesNotExist()
+        assertNull("the scanner is let go", held.read)
+        rule.onNodeWithTag("line").assertTextEquals(line)
+        repeat(5) { rule.mainClock.advanceTimeByFrame() }
+        assertNull("no server is called by a scan", asked.paired)
+        assertNull("and nothing is asked of Android", shadowOf(rule.activity).lastRequestedPermission)
+        // The press that sends a typed line sends this one, through the same judge.
+        rule.onNodeWithTag("continue").performScrollTo().performClick()
+        until { asked.paired != null }
+        assertEquals("https://seamless.example.test:8443" to "pixel-8", asked.paired)
+    }
+
+    @Test
+    fun aScannedTextThatIsNoPairingTextGoesNowhereAndTheScannerReadsOn() {
+        scan()
+        rule.onNodeWithText(words(R.string.scan_stray)).assertDoesNotExist()
+        for (refused in Vectors.noPairingTexts) {
+            reads(refused.text("text"))
+            assertTrue(refused.text("name"), held.read != null)
+        }
+        reads("https://seamless.example.test:8443")
+        rule.onNodeWithTag("held").assertExists()
+        rule.onNodeWithText(words(R.string.scan_stray)).assertExists()
+        assertNull(asked.paired)
+        // The line can still be typed, and none of what was read stands in it.
+        rule.onNodeWithTag("type-instead").performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("held").assertDoesNotExist()
+        rule.onNodeWithTag("line").assertTextEquals("")
+        assertNull(asked.paired)
+        assertNull(shadowOf(rule.activity).lastRequestedPermission)
+    }
+
+    @Test
+    fun aPairedPhoneScansTheCodeAgainWithTheCameraAndTheSameJudge() {
+        asked.standing.value = Standing.Paired(Server("https://seamless.example.test:8443", "01PH0NE0000000000000000000", "01CRED", "AAAA-BBBB-CCCC-DDDD", "phone-one", true))
+        rule.runOnUiThread { rule.activity.setContent { PairFlow(asked, held, suggested = "pixel-8") {} } }
+        rule.waitForIdle()
+        rule.onNodeWithTag("scan-again").performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("scan").performScrollTo().performClick()
+        rule.waitForIdle()
+        reads("seamless-pair:2?url=https%3A%2F%2Fseamless.example.test%3A8443&leaf=" + "ab".repeat(32))
+        rule.onNodeWithTag("held").assertExists()
+        rule.onNodeWithText(words(R.string.scan_stray)).assertExists()
+        reads(line)
+        rule.onNodeWithTag("line").assertTextEquals(line)
+        assertNull("the pairing stands until the press", asked.rescanned)
+        rule.onNodeWithTag("continue").performScrollTo().performClick()
+        until { asked.rescanned != null }
+        assertEquals("ab".repeat(32), asked.rescanned)
+        assertTrue(!asked.unpaired && !asked.forgotten)
+    }
+
+    /** A phone held up to a monitor is turned: Android then draws the screens anew, from what they saved. */
+    @Test
+    fun aTurnOfTheScreenDoesNotEndTheScan() {
+        var drawn by mutableStateOf(true)
+        var registry by mutableStateOf(SaveableStateRegistry(null) { true })
+        scan { content -> if (drawn) CompositionLocalProvider(LocalSaveableStateRegistry provides registry) { content() } }
+        val saved = rule.runOnUiThread<Map<String, List<Any?>>> { registry.performSave().also { drawn = false } }
+        rule.waitForIdle()
+        assertNull("the screens are gone, and the scanner with them", held.read)
+        rule.runOnUiThread {
+            registry = SaveableStateRegistry(saved) { true }
+            drawn = true
+        }
+        rule.waitForIdle()
+        rule.onNodeWithTag("held").assertExists()
+        rule.onNodeWithTag("line").assertDoesNotExist()
+        reads(line)
+        rule.onNodeWithTag("line").assertTextEquals(line)
+    }
+
+    @Test
+    fun aPhoneWithoutACameraIsOfferedNoScan() {
+        val features = shadowOf(rule.activity.packageManager)
+        features.setSystemFeature(PackageManager.FEATURE_CAMERA_ANY, false)
+        assertNull(scannerOf(rule.activity) { _, _, _ -> null })
+        features.setSystemFeature(PackageManager.FEATURE_CAMERA_ANY, true)
+        assertTrue(scannerOf(rule.activity) { _, _, _ -> null } is CameraScanner)
+        // Without one, nothing on the screens speaks of scanning.
+        show()
+        rule.onNodeWithTag("line").assertExists()
+        rule.onNodeWithTag("scan").assertDoesNotExist()
+        rule.onNodeWithText(words(R.string.pair_intro)).assertExists()
     }
 
     /** What the owner answers to Android's own question. */

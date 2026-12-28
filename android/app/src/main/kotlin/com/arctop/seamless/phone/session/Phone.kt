@@ -14,6 +14,7 @@ import com.arctop.seamless.phone.net.AndroidTrust
 import com.arctop.seamless.phone.net.Connector
 import com.arctop.seamless.phone.pair.Decoder
 import com.arctop.seamless.phone.pair.PairActivity
+import com.arctop.seamless.phone.pair.QrDecoder
 import com.arctop.seamless.phone.wake.Wakes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -67,11 +68,8 @@ class Phone internal constructor(application: Application, vault: Vault) {
             made ?: Phone(application, AndroidVault(application)).also { made = it }
         }
 
-        /**
-         * What reads a code out of the camera's frames. None yet: the app holds no decoder library, so the pairing
-         * screens offer no scanning and the line is typed. With the library this is one line and one small class.
-         */
-        val decoder: Decoder? = null
+        /** What reads the server's code out of the camera's frames: QR codes, and nothing else. */
+        val decoder: Decoder = QrDecoder()
 
         /** A name the server would take, from what this phone calls itself: "pixel-8" for "Pixel 8". */
         fun suggestedName(): String = Build.MODEL.orEmpty().lowercase().map { if (it in 'a'..'z' || it in '0'..'9') it else '-' }

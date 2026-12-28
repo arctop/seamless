@@ -19,7 +19,7 @@ has it. The rows of `device-checklist.md` are how you know.
 
 | The listing says | True once this is in the app | Rows |
 |---|---|---|
-| Pairing takes the phone and one command at the server's computer | Pairing (B2) | P1 to P6 |
+| Pairing takes the phone and one command at the server's computer | Pairing (B2) | P1 to P7 |
 | Two keys, made in the phone's secure hardware; one works only with the fingerprint, each time | Both keys (B2) | P3, D2, D9 |
 | Another fingerprint added: paired again | The key check at every return (B2) | F1, F2 |
 | See what waits, read it, decide it, say no | Home and the decision screens (B3) | D1 to D12 |

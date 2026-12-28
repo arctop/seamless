@@ -28,9 +28,10 @@ class PairActivity : ComponentActivity() {
         val phone = Phone.of(application)
         // A phone that is paired already keeps its server's name and the way out of the pairing behind the app lock.
         val lock = Locks.of(application, phone.link).also { it.watch(this) }
+        val scanner = scannerOf(this, Phone.decoder)
         setContent {
             BehindLock(lock, phone.link.standing.collectAsState().value) {
-                PairFlow(phone.link, Phone.decoder?.let(::CameraScanner), suggested = Phone.suggestedName(), done = ::finish)
+                PairFlow(phone.link, scanner, suggested = Phone.suggestedName(), done = ::finish)
             }
         }
     }
