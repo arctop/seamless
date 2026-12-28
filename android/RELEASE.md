@@ -107,7 +107,12 @@ repository, an issue or a commit.
 
 **A second encrypted stick with `android-apk.p12`, and two copies of `android-transparency.p12` off this Mac, now**, and
 their passwords in another place than the files. Open each copy once, to know that it opens:
-`"$KEYTOOL" -list -keystore <copy>`. The stick is connected when a script asks for it and at no other time.
+
+```bash
+"/Applications/Android Studio.app/Contents/jbr/Contents/Home/bin/keytool" -list -keystore <copy>
+```
+
+The stick is connected when a script asks for it and at no other time.
 
 The key stores are under `/Users` or on another volume, outside this repository: that is what the build cannot read
 ("The build and the keys", below). `android.sh` refuses one anywhere else.
