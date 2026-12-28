@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/arctop/seamless/internal/capture"
@@ -96,9 +97,12 @@ type SenderConfig struct {
 
 // Sender makes one request to a push service.
 type Sender struct {
-	cfg    SenderConfig
-	client *http.Client
+	cfg   SenderConfig
+	guard dialer // where a connection may go (guarded)
+	roots *x509.CertPool
 }
+
+type dialer func(ctx context.Context, network, addr string) (net.Conn, error)
 
 // NewSender returns a Sender. It dials nothing, and reads no key before the
 // first push.
@@ -113,30 +117,68 @@ type outside struct {
 }
 
 func newSender(cfg SenderConfig, out outside) *Sender {
-	guard := guarded(cfg.Hosts, out)
-	return &Sender{cfg: cfg, client: &http.Client{
+	return &Sender{cfg: cfg, guard: guarded(cfg.Hosts, out), roots: out.roots}
+}
+
+// wire is the connections of one push. Where a push may go is judged when it
+// dials, so none goes out on a connection made for another. A transport of its
+// own is not enough for that to leave nothing open: a dial outlives the request
+// it was for, and what it brings would wait for a next one.
+type wire struct {
+	guard dialer
+
+	mu    sync.Mutex
+	ended bool
+	conns []net.Conn
+}
+
+func (w *wire) dial(ctx context.Context, network, addr string) (net.Conn, error) {
+	// The dial does not end with its request, so it has an end of its own.
+	ctx, cancel := context.WithTimeout(ctx, dialTimeout)
+	defer cancel()
+	c, err := w.guard(ctx, network, addr)
+	if err != nil {
+		return nil, err
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.ended {
+		_ = c.Close() //nolint:errcheck // nobody waits for it
+		return nil, net.ErrClosed
+	}
+	w.conns = append(w.conns, c)
+	return c, nil
+}
+
+// end closes what the push dialed, and what still comes.
+func (w *wire) end() {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.ended = true
+	for _, c := range w.conns {
+		_ = c.Close() //nolint:errcheck // the answer is in hand, or none will come
+	}
+}
+
+// client is one push's, over its wire.
+func (s *Sender) client(w *wire) *http.Client {
+	return &http.Client{
 		Timeout: sendTimeout,
 		// The answer is the redirect itself, a status like any other.
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		Transport: &http.Transport{
 			// Never the environment's: the guard would judge the proxy and not
 			// the push host (capture.GuardedDialer).
-			Proxy: nil,
-			// A dial does not end with the request it is for, so it has an end
-			// of its own.
-			DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
-				ctx, cancel := context.WithTimeout(ctx, dialTimeout)
-				defer cancel()
-				return guard(ctx, network, addr)
-			},
-			TLSClientConfig:        &tls.Config{RootCAs: out.roots, MinVersion: tls.VersionTLS12},
+			Proxy:                  nil,
+			DialContext:            w.dial,
+			TLSClientConfig:        &tls.Config{RootCAs: s.roots, MinVersion: tls.VersionTLS12},
 			TLSHandshakeTimeout:    dialTimeout,
 			MaxResponseHeaderBytes: maxAnswer,
 			ForceAttemptHTTP2:      true,
 			// No Accept-Encoding: no body is read.
 			DisableCompression: true,
 		},
-	}}
+	}
 }
 
 // errUnlisted is a dial to a host the owner's list does not hold.
@@ -191,8 +233,7 @@ func (s *Sender) send(ctx context.Context, sub Subscription, sig notify.Signal) 
 	if err != nil { // not err itself: it quotes the endpoint
 		return Result{Outcome: NotSent, Why: WhyEndpoint, cause: ErrEndpoint}
 	}
-	// Each push is dialed, and so judged, anew; and a connection that is not
-	// used again has no reason to read on in a body.
+	// A connection that is not used again has no reason to read on in a body.
 	req.Close = true
 	req.Header = http.Header{
 		"Authorization":    {authorization},
@@ -203,7 +244,9 @@ func (s *Sender) send(ctx context.Context, sub Subscription, sig notify.Signal) 
 		"Urgency":          {"high"},
 		"User-Agent":       {userAgent},
 	}
-	resp, err := s.client.Do(req)
+	w := &wire{guard: s.guard}
+	defer w.end()
+	resp, err := s.client(w).Do(req)
 	if err != nil {
 		return unanswered(err)
 	}
