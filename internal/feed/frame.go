@@ -180,12 +180,15 @@ var frameFields = []struct {
 	{"duration_ms", "duration_ms", tNumber},
 	{"repeats", "repeats", tNumber},
 	{"items", "items", tNumber},
+	{"was_days", "was_days", tNumber},
+	{"days", "days", tNumber},
 	{"safe", "safe", tNumber},
 	{"flagged", "flagged", tNumber},
 	{"suppressed", "suppressed", tNumber},
 	{"original_item_count", "item_count", tNumber},
 	{"emitted_estimated_tokens", "emitted_tokens", tNumber},
 	{"held", "held", tBool},
+	{"deletes_more", "deletes_more", tBool},
 	{"quarantined", "quarantined", tBool},
 	{"baseline", "baseline", tBool},
 	{"on", "on", tBool},
@@ -305,6 +308,7 @@ var shapes = map[core.EventKind]eventShape{
 	core.EventSessionTainted:          {"agent", "low", "success"},
 	core.EventSessionCleared:          {"agent", "low", "success"},
 	core.EventFeaturesChanged:         {"config", "medium", "success"},
+	core.EventInjectedTextDays:        {"config", "low", "success"},
 	core.EventProjectIsolationChanged: {"config", "medium", "success"},
 	core.EventHookError:               {"agent", "low", "failure"},
 	core.EventUpdateAvailable:         {"config", "info", "success"},
@@ -534,6 +538,14 @@ func (m *mapper) frame(e core.Event, sess session) Frame {
 					f.Fields["feature_"+k] = b
 				}
 			}
+		}
+	case core.EventInjectedTextDays:
+		// It takes words out of the record of what reached agents.
+		if more, _ := f.Fields["deletes_more"].(bool); more {
+			f.Severity = "high"
+		}
+		if t, ok := frameTime(p["holds_from"]); ok {
+			f.Fields["holds_from"] = t
 		}
 	case core.EventCorpusDrift:
 		if p["change"] == "missing" {

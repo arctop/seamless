@@ -13,6 +13,29 @@ import (
 	"github.com/arctop/seamless/internal/store/storetest"
 )
 
+// The owner's choice of how long the text that reached agents is kept reaches a
+// frame as its numbers, when it holds and whether it deletes more, which reads
+// high: a monitor's rule can tell the owner of a click that was not theirs.
+func TestFrame_InjectedTextChoice(t *testing.T) {
+	m := &mapper{host: "testhost", key: []byte(strings.Repeat("k", 32))}
+	for _, more := range []bool{true, false} {
+		fr := m.frame(core.Event{ID: "01KX0000000000000000000011", TS: time.Date(2026, 12, 28, 12, 0, 0, 0, time.UTC),
+			Kind: core.EventInjectedTextDays, Payload: map[string]any{"was_days": 0, "days": 90, "deletes_more": more,
+				"holds_from": "2026-12-29T12:00:00.000000000Z", "source": "console", "by": "console"}}, session{})
+		require.NoError(t, fr.validate())
+		require.Equal(t, "settings_injected_text_changed", fr.Activity)
+		require.Equal(t, "config", fr.Class)
+		require.Equal(t, map[bool]string{true: "high", false: "low"}[more], fr.Severity)
+		require.Equal(t, "user", fr.Actor.Kind)
+		holds, err := time.Parse(time.RFC3339, fr.Fields["holds_from"].(string))
+		require.NoError(t, err)
+		require.True(t, holds.Equal(time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC)))
+		delete(fr.Fields, "holds_from")
+		require.Equal(t, map[string]any{"event_id": "01KX0000000000000000000011", "was_days": 0, "days": 90, "deletes_more": more,
+			"via": "console", "by": "console"}, fr.Fields)
+	}
+}
+
 // FF6: the console's family change and task approval events reach a frame
 // as fixed words, ids and hashes. A release reads high; a family's name, a
 // member's slug and a task's text never reach the frame, even when a payload

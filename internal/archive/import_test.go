@@ -21,6 +21,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/arctop/seamless/internal/access"
+	"github.com/arctop/seamless/internal/config"
 	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/events"
 	"github.com/arctop/seamless/internal/files"
@@ -464,9 +465,10 @@ func TestImport_FreshRoundTrip(t *testing.T) {
 	// MERGE deliberately leaves alone, which is exactly why a restore has to
 	// carry them.
 	srcCounts, dstCounts := countsOf(t, src), countsOf(t, dst)
+	srcCounts["settings"]++ // the day before anything here deletes the text that came back (store.RestartInjectedTextWait)
 	require.Equal(t, srcCounts, dstCounts)
 	require.Equal(t, 1, dstCounts["embeddings"])
-	require.Equal(t, 1, dstCounts["settings"])
+	require.Equal(t, 2, dstCounts["settings"])
 	require.Equal(t, 2, dstCounts["session_usage"], "the usage ledger travels in the snapshot")
 	require.Equal(t, 1, dstCounts["task_body_revisions"], "so do the tasks' earlier bodies")
 	require.Equal(t, specA.settingVal, settingOf(t, dst, "repo_project_map"))
@@ -582,7 +584,7 @@ func TestImport_Merge(t *testing.T) {
 }
 
 // A merge can bring in injections older than what the upkeep has already been
-// through, so it has the next upkeep look from the log's start again.
+// through, so it has the next upkeep look, and count, from the log's start again.
 func TestImport_MergeHasOldInjectedTextLookedForAgain(t *testing.T) {
 	ctx := context.Background()
 	src := seedIndexed(t, specA)
@@ -599,15 +601,20 @@ func TestImport_MergeHasOldInjectedTextLookedForAgain(t *testing.T) {
 	db = openLockDB(t, dst)
 	_, err = events.NewRecorder(db).TrimInjectedText(ctx, cutoff)
 	require.NoError(t, err)
+	require.NoError(t, store.CountInjectedText(ctx, db, cutoff, time.Time{}))
 	require.NoError(t, db.Close())
 	dry, err := Import(ctx, ImportOptions{DataDir: dst, Src: bytes.NewReader(data), DryRun: true})
 	require.NoError(t, err)
 	require.Equal(t, ModeMerge, dry.Mode)
 	require.NotEmpty(t, settingOf(t, dst, store.SettingInjectedTextTrimmed), "a dry run changes nothing")
+	require.NotEmpty(t, settingOf(t, dst, store.SettingInjectedTextSizes), "a dry run changes nothing")
 	_, err = Import(ctx, ImportOptions{DataDir: dst, Src: bytes.NewReader(data)})
 	require.NoError(t, err)
 
 	db = openLockDB(t, dst)
+	_, counted, err := store.ReadInjectedTextSizes(ctx, db)
+	require.NoError(t, err)
+	require.False(t, counted, "the count did not know of what came in")
 	rec := events.NewRecorder(db)
 	n, err := rec.TrimInjectedText(ctx, cutoff)
 	require.NoError(t, err)
@@ -617,6 +624,57 @@ func TestImport_MergeHasOldInjectedTextLookedForAgain(t *testing.T) {
 	require.True(t, ok)
 	require.NotContains(t, ev.Payload, "content")
 	require.Equal(t, []any{"M1"}, ev.Payload["item_ids"])
+}
+
+// How long the text that reached agents is kept is chosen on the install it is
+// deleted from: an archive carries no choice, into an empty data dir as little
+// as into one that has its own. In an empty one an age in the config file then
+// waits a day, with every text kept, and is put on record in the log that came:
+// the archive may have been brought back for text the age would delete.
+func TestImport_NeverCarriesTheChoiceOfHowLongTextIsKept(t *testing.T) {
+	ctx := context.Background()
+	at := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	choose := func(dir string, days int) config.InjectedTextOverride {
+		o := config.InjectedTextOverride{Days: &days, ChosenAt: at}
+		db := openLockDB(t, dir)
+		require.NoError(t, store.SetInjectedTextOverride(ctx, db, o))
+		require.NoError(t, store.SetAnnouncedInjectedTextDays(ctx, db, days))
+		require.NoError(t, db.Close())
+		return o
+	}
+	src := seedIndexed(t, specA)
+	choose(src, 30)
+	data := exportOf(t, src)
+	// after imports the archive into dir and answers what dir then holds.
+	after := func(dir string, mode Mode) (o config.InjectedTextOverride, found bool, said int) {
+		t.Helper()
+		rep, err := Import(ctx, ImportOptions{DataDir: dir, Src: bytes.NewReader(data)})
+		require.NoError(t, err)
+		require.Equal(t, mode, rep.Mode)
+		db := openLockDB(t, dir)
+		defer func() { require.NoError(t, db.Close()) }()
+		o, found, err = store.InjectedTextOverride(ctx, db)
+		require.NoError(t, err)
+		said, err = store.AnnouncedInjectedTextDays(ctx, db)
+		require.NoError(t, err)
+		return o, found, said
+	}
+
+	o, _, said := after(filepath.Join(t.TempDir(), "restored"), ModeFresh)
+	require.Nil(t, o.Days)
+	require.Zero(t, o.Was)
+	require.WithinDuration(t, time.Now(), o.ChosenAt, time.Minute)
+	require.Zero(t, said)
+
+	_, found, said := after(seedIndexed(t, specB), ModeMerge)
+	require.False(t, found)
+	require.Zero(t, said)
+
+	own := seedIndexed(t, specB)
+	owns := choose(own, 365)
+	o, _, said = after(own, ModeMerge)
+	require.Equal(t, owns, o)
+	require.Equal(t, 365, said)
 }
 
 func TestImport_MergePathCollisionLeavesTheDestinationFile(t *testing.T) {

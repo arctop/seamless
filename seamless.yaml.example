@@ -444,10 +444,13 @@ gardener:
   # event log: a session's or a subagent's briefing, and what a prompt matched.
   # Which memories it held, for which session and when is kept for good, and so
   # are the prompt, and the text of one that was cut short to fit, which alone
-  # says what got through. 0 keeps every text; otherwise at least 30. Commented
-  # out here: a release older than this key would refuse it.
+  # says what got through. 0, the default, deletes nothing; otherwise at least
+  # 30. Settings > Backups in the console shows what each age would save here,
+  # and a choice made there wins over this one. An age set here holds from the
+  # next start. Commented out here: a release older than this key would refuse
+  # it.
   # env: SEAMLESS_GARDENER_INJECTED_TEXT_DAYS
-  # injected_text_days: 90
+  # injected_text_days: 0
   # Days after which a captured Claude Code plan still in draft/presented is
   # proposed for abandonment (retag plan-status:abandoned). 0 disables the pass.
   # env: SEAMLESS_GARDENER_STALE_PLAN_DAYS

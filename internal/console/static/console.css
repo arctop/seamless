@@ -4828,7 +4828,7 @@ a.pv-fnode:focus-visible { outline: none; }
 .pv-step .more a { justify-self: start; display: inline-flex; gap: 6px; align-items: center; font-weight: 600; }
 .bk-card h2 .ico { flex: none; width: 15px; height: 15px; margin-right: 7px; vertical-align: -2px; color: var(--brand); }
 .bk-card h2 .h2-meta { font-family: var(--font-sans); font-size: var(--text-xs); font-weight: 400; }
-.bk-actions form { margin: 0; }
+.bk-actions form, .bk-row-acts form { margin: 0; }
 .bk-actions .btn:disabled, .bk-row-acts .btn:disabled { opacity: 0.5; cursor: not-allowed; box-shadow: none; }
 .bk-foot .ico { width: 13px; height: 13px; vertical-align: -2px; }
 .bk-wait:empty { display: none; }
@@ -4840,14 +4840,13 @@ a.pv-fnode:focus-visible { outline: none; }
 .bk-chip .ico { width: 13px; height: 13px; color: var(--faint); }
 .bk-chip.is-current .ico { color: var(--brand); }
 .bk-row {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 14px; padding: 11px 12px;
+  display: grid; grid-template-columns: minmax(0, 1fr) fit-content(60%); gap: 6px 14px; padding: 11px 12px;
   border: 1px solid var(--border); border-radius: var(--radius-md); background: color-mix(in oklab, var(--ink) 3%, transparent);
 }
 .bk-row-main p { margin: 0; }
 .bk-row-main .bk-row-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 4px; color: var(--muted); font-size: var(--text-xs); }
 .bk-row-main .bk-note { display: flex; align-items: flex-start; gap: 6px; margin-top: 5px; color: var(--role-wait); font-size: var(--text-xs); }
 .bk-note .ico { flex: none; width: 13px; height: 13px; margin-top: 1px; }
-.bk-row-acts form { margin: 0; }
 .bk-details summary { color: var(--muted); font-weight: 600; cursor: pointer; }
 .bk-details summary:hover { color: var(--ink); }
 .bk-details[open] summary { margin-bottom: 8px; }

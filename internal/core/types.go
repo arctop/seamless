@@ -887,6 +887,14 @@ const (
 	// the end of Home's getting-started path; payload: features, by).
 	EventFeaturesChanged EventKind = "settings.features_changed"
 
+	// The owner chose how long the text that reached agents is kept, or handed
+	// the choice back to the config file (console Settings -> Backups), or the
+	// upkeep found an age in the config file that deletes more (payload:
+	// was_days and days, the ages before and after, 0 for every text;
+	// deletes_more; holds_from, when days holds; source, console, config or
+	// default: whose age days is; by).
+	EventInjectedTextDays EventKind = "settings.injected_text_changed"
+
 	// Project isolation: the owner moved a project's agent-facing fence.
 	EventProjectIsolationChanged EventKind = "project.isolation.changed" // (payload: slug, from, to, families + parent detached by a tighten, by)
 

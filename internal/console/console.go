@@ -712,6 +712,8 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("GET /console/settings/backups/folder", s.auth(ownerHands(s.settingsBackupsFolder)))
 	post("POST /console/settings/backups", formBodySmall, ownerHands(s.settingsBackupsSave))
 	post("POST /console/settings/backups/reset", formBodySmall, ownerHands(s.settingsBackupsReset))
+	post("POST /console/settings/injected-text", formBodySmall, ownerHands(s.settingsInjectedTextSave))
+	post("POST /console/settings/injected-text/reset", formBodySmall, ownerHands(s.settingsInjectedTextReset))
 	post("POST /console/settings/backups/now", formBodySmall, ownerHands(s.settingsBackupsNow))
 	post("POST /console/settings/backups/delete", formBodySmall, ownerHands(s.settingsBackupsDelete))
 	post("POST /console/settings/backups/restore/begin", formBodySmall, ownerHands(s.settingsBackupsRestoreBegin))

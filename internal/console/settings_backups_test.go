@@ -358,7 +358,7 @@ func TestBackupsSection_StatusCard(t *testing.T) {
 // the source chip's hint says the build decided.
 func TestBackupsSection_OffOnASourceBuild(t *testing.T) {
 	bc := newBackupsConsole(t, &fakeBackups{})
-	sec := sectionOf(t, bc.page(t, ""))
+	sec, _, _ := strings.Cut(sectionOf(t, bc.page(t, "")), `id="injected-text"`)
 	require.Contains(t, sec, `<p class="bk-hero-sub">Automatic backups are off</p>`)
 	require.Contains(t, sec, `<article class="card bk-hero is-quiet"`)
 	require.Contains(t, sec, ">No backup yet<")

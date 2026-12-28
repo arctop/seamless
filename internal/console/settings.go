@@ -104,6 +104,9 @@ type settingsData struct {
 	// Backups is the Backups section's view of the backup service, filled
 	// only for that section, like Updates.
 	Backups backupsPanel `json:"-"`
+	// InjectedText is that section's card on how long the text that reached
+	// agents is kept, with what each choice would save here.
+	InjectedText injectedTextPanel `json:"-"`
 	// PreviewProjects are the projects the Briefing section's preview offers
 	// (registered and live, in slug order), and PreviewProject the one it
 	// opens on: where the owner's agents worked last, else the first. Filled
@@ -208,8 +211,10 @@ func (s *Service) settings(w http.ResponseWriter, r *http.Request) {
 		updates = s.updatesPanelAt(time.Now())
 	}
 	var backups backupsPanel
+	var injectedText injectedTextPanel
 	if section.ID == "backups" && !wantsJSON(r) {
 		backups = s.backupsPanelFor(r, time.Now())
+		injectedText = s.injectedTextPanelFor(ctx)
 	}
 	var locked lockedPanel
 	if section.ID == lockedSection && !wantsJSON(r) {
@@ -255,6 +260,7 @@ func (s *Service) settings(w http.ResponseWriter, r *http.Request) {
 		Setup:                  s.setupData(ctx),
 		Updates:                updates,
 		Backups:                backups,
+		InjectedText:           injectedText,
 		Locked:                 locked,
 		PreviewProjects:        previewProjects,
 		PreviewProject:         previewProject,

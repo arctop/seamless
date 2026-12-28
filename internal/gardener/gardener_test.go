@@ -2,6 +2,7 @@ package gardener
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -155,6 +156,220 @@ func TestTrimInjectedText_GoesByTheConfiguredAge(t *testing.T) {
 	require.Equal(t, "words", text("01NEW"))
 	pass(90, now.AddDate(0, 0, 2))
 	require.Nil(t, text("01NEW"))
+}
+
+// The console's choice wins over the configured age and is read at each pass,
+// and one that deletes more than what held before it, a reset included, holds
+// only a day after it was made. One that cannot be read, or was made in the
+// future, removes nothing more. Each pass brings the count the console
+// estimates from up to date.
+func TestTrimInjectedText_TheConsolesChoiceWins(t *testing.T) {
+	ctx := context.Background()
+	db, err := storetest.OpenFresh(t, filepath.Join(t.TempDir(), "seam.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	rec := events.NewRecorder(db)
+	now := time.Date(2026, 12, 28, 12, 0, 0, 0, time.UTC)
+	for _, days := range []int{500, 300, 150, 100, 60, 1} {
+		_, err := rec.Record(ctx, core.Event{TS: now.AddDate(0, 0, -days), Kind: core.EventInjected,
+			Payload: map[string]any{"hook": "session-start", "content": "words", "item_ids": []string{"M1"}}})
+		require.NoError(t, err)
+	}
+	const file = 90
+	g := New(db, nil, nil, rec, Config{InjectedTextDays: file}, slog.Default())
+	g.now = func() time.Time { return now }
+	// left runs the upkeep and answers how many deliveries still have their
+	// text, by the events and by the count.
+	left := func() int {
+		t.Helper()
+		g.trimInjectedText(ctx)
+		ids, err := store.InjectionsWithText(ctx, db, time.Time{}, now)
+		require.NoError(t, err)
+		sizes, found, err := store.ReadInjectedTextSizes(ctx, db)
+		require.NoError(t, err)
+		require.True(t, found)
+		require.Equal(t, int64(len(ids)*len(`"words"`)), sizes.Estimate(0).Now)
+		return len(ids)
+	}
+	choose := func(days *int) (before, after InjectedTextDays) {
+		t.Helper()
+		before, after, err := ChooseInjectedTextDays(ctx, db, days, file, now)
+		require.NoError(t, err)
+		return before, after
+	}
+	day := config.InjectedTextWait
+
+	// A row nobody here wrote: nothing goes, though the file says 90. Whoever
+	// chooses next is measured by that.
+	require.NoError(t, store.SetSetting(ctx, db, store.SettingInjectedTextConfig, `{"days":30}`))
+	require.Equal(t, 6, left())
+	before, after := choose(new(365))
+	require.Equal(t, 0, before.Days)
+	require.Equal(t, InjectedTextDays{Days: 0, Source: SourceConsole, Next: 365, From: now.Add(day)}, after)
+	require.True(t, after.Waits())
+	require.Equal(t, 6, left(), "chosen, and it does not hold yet")
+
+	// Taken back: at once, and nothing has gone.
+	_, after = choose(new(0))
+	require.Equal(t, InjectedTextDays{Source: SourceConsole}, after)
+	now = now.Add(day)
+	require.Equal(t, 6, left())
+
+	// It holds a day after it was made, not a moment sooner; another one in
+	// between is measured by what is in force and starts a day of its own.
+	choose(new(180))
+	now = now.Add(day - time.Second)
+	require.Equal(t, 6, left())
+	_, after = choose(new(365))
+	require.Equal(t, now.Add(day), after.From)
+	now = now.Add(time.Second)
+	require.Equal(t, 6, left(), "the 180 days were replaced before they held")
+	now = now.Add(day)
+	require.Equal(t, 5, left())
+
+	// Meanwhile the choice before goes on: only the difference waits.
+	before, after = choose(new(120))
+	require.Equal(t, 365, before.Days)
+	require.Equal(t, 365, after.Days)
+	require.Equal(t, 5, left())
+	now = now.Add(day)
+	require.Equal(t, 3, left(), "150 and 300 days old")
+
+	// A reset to a file that deletes more waits like any other choice.
+	_, after = choose(nil)
+	require.Equal(t, InjectedTextDays{Days: 120, Source: SourceConfig, Next: file, From: now.Add(day)}, after)
+	require.Equal(t, 3, left())
+	now = now.Add(day)
+	require.Equal(t, 2, left())
+	d, err := ReadInjectedTextDays(ctx, db, file, now)
+	require.NoError(t, err)
+	require.Equal(t, InjectedTextDays{Days: file, Source: SourceConfig, Next: file}, d)
+
+	// Keeping longer holds at once, and the reset of a shorter choice does too,
+	// leaving no row.
+	choose(new(30))
+	now = now.Add(day)
+	require.Equal(t, 1, left())
+	_, after = choose(new(60))
+	require.False(t, after.Waits())
+	require.Equal(t, 60, after.Days)
+	_, after = choose(nil)
+	require.Equal(t, InjectedTextDays{Days: file, Source: SourceConfig, Next: file}, after)
+	_, found, err := store.InjectedTextOverride(ctx, db)
+	require.NoError(t, err)
+	require.False(t, found)
+
+	// A choice made in the future has not happened yet.
+	require.NoError(t, store.SetInjectedTextOverride(ctx, db, config.InjectedTextOverride{Days: new(30), Was: 0, ChosenAt: now.AddDate(1, 0, 0)}))
+	d, err = ReadInjectedTextDays(ctx, db, file, now)
+	require.NoError(t, err)
+	require.Equal(t, 0, d.Days)
+	require.True(t, d.Waits())
+
+	require.NoError(t, store.ClearInjectedTextOverride(ctx, db))
+	d, err = ReadInjectedTextDays(ctx, db, 0, now)
+	require.NoError(t, err)
+	require.Equal(t, InjectedTextDays{Source: SourceDefault}, d, "nothing chosen anywhere: every text is kept")
+}
+
+// An age that deletes more is on record before the upkeep goes by it, whoever
+// set it: one from the config file once, when it is first seen and again when
+// it changes, and one the console could not record. What cannot be recorded
+// removes nothing.
+func TestTrimInjectedText_TheConfigFilesAgeIsOnRecord(t *testing.T) {
+	ctx := context.Background()
+	db, err := storetest.OpenFresh(t, filepath.Join(t.TempDir(), "seam.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	rec := events.NewRecorder(db)
+	now := time.Date(2026, 12, 28, 12, 0, 0, 0, time.UTC)
+	_, err = rec.Record(ctx, core.Event{TS: now.AddDate(0, 0, -200), Kind: core.EventInjected,
+		Payload: map[string]any{"hook": "session-start", "content": "words", "item_ids": []string{"M1"}}})
+	require.NoError(t, err)
+	// said runs the upkeep of a daemon whose file has the age, twice, and
+	// answers what it put on record.
+	seen := 0
+	said := func(file int) (out []string) {
+		t.Helper()
+		g := New(db, nil, nil, rec, Config{InjectedTextDays: file}, slog.Default())
+		g.now = func() time.Time { return now }
+		g.trimInjectedText(ctx)
+		g.trimInjectedText(ctx)
+		es, err := rec.ByKinds(ctx, []core.EventKind{core.EventInjectedTextDays}, "", "", 50)
+		require.NoError(t, err)
+		for _, e := range es[:len(es)-seen] {
+			p := e.Payload
+			require.Equal(t, core.FormatTime(now), p["holds_from"], "it holds from the start")
+			require.Equal(t, true, p["deletes_more"])
+			out = append(out, fmt.Sprintf("%v->%v %v by %v", p["was_days"], p["days"], p["source"], p["by"]))
+		}
+		seen = len(es)
+		return out
+	}
+	texts := func() int {
+		ids, err := store.InjectionsWithText(ctx, db, time.Time{}, now)
+		require.NoError(t, err)
+		return len(ids)
+	}
+
+	require.Empty(t, said(0), "every text is kept: nothing to say")
+	_, err = db.ExecContext(ctx, `CREATE TRIGGER full BEFORE INSERT ON events BEGIN SELECT RAISE(ABORT, 'the disk is full'); END`)
+	require.NoError(t, err)
+	require.Empty(t, said(90))
+	require.Equal(t, 1, texts(), "it could not say so, so nothing went")
+	_, err = db.ExecContext(ctx, `DROP TRIGGER full`)
+	require.NoError(t, err)
+	require.Equal(t, []string{"0->90 config by daemon"}, said(90))
+	require.Zero(t, texts())
+	require.Empty(t, said(365), "keeping longer needs no word")
+	require.Equal(t, []string{"365->30 config by daemon"}, said(30))
+	require.Empty(t, said(0))
+	require.Equal(t, []string{"0->30 config by daemon"}, said(30))
+
+	// A choice of the console's is on record already; one that is not, is now.
+	_, after, err := ChooseInjectedTextDays(ctx, db, new(0), 30, now)
+	require.NoError(t, err)
+	require.NoError(t, AnnounceInjectedTextDays(ctx, db, rec, 30, after, now, "console"))
+	seen++
+	require.Empty(t, said(30))
+	require.NoError(t, store.SetInjectedTextOverride(ctx, db, config.InjectedTextOverride{Days: new(60), Was: 60, ChosenAt: now}))
+	require.Equal(t, []string{"0->60 console by daemon"}, said(30))
+}
+
+// After an archive brought text back, the age here waits a day, whether it is a
+// choice or the config file's, and the log is told from when it holds.
+func TestTrimInjectedText_WaitsADayAfterARestore(t *testing.T) {
+	ctx := context.Background()
+	for _, chosen := range []*int{new(30), nil} {
+		db, err := storetest.OpenFresh(t, filepath.Join(t.TempDir(), "seam.db"))
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = db.Close() })
+		rec := events.NewRecorder(db)
+		now := time.Date(2026, 12, 28, 12, 0, 0, 0, time.UTC)
+		_, err = rec.Record(ctx, core.Event{TS: now.AddDate(0, 0, -200), Kind: core.EventInjected,
+			Payload: map[string]any{"hook": "session-start", "content": "words", "item_ids": []string{"M1"}}})
+		require.NoError(t, err)
+		if chosen != nil {
+			require.NoError(t, store.SetInjectedTextOverride(ctx, db, config.InjectedTextOverride{Days: chosen, ChosenAt: now.AddDate(0, 0, -9)}))
+		}
+		require.NoError(t, store.RestartInjectedTextWait(ctx, db, now))
+		g := New(db, nil, nil, rec, Config{InjectedTextDays: 90}, slog.Default())
+		left := func(at time.Time) int {
+			g.now = func() time.Time { return at }
+			g.trimInjectedText(ctx)
+			ids, err := store.InjectionsWithText(ctx, db, time.Time{}, at)
+			require.NoError(t, err)
+			return len(ids)
+		}
+		holds := now.Add(config.InjectedTextWait)
+		require.Equal(t, 1, left(now))
+		require.Equal(t, 1, left(holds.Add(-time.Second)))
+		require.Equal(t, 0, left(holds))
+		es, err := rec.ByKinds(ctx, []core.EventKind{core.EventInjectedTextDays}, "", "", 10)
+		require.NoError(t, err)
+		require.Len(t, es, 1, "said once")
+		require.Equal(t, core.FormatTime(holds), es[0].Payload["holds_from"])
+	}
 }
 
 // Forensics retention (write screening): retrieval.injected is a domain

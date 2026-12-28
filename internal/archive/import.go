@@ -446,6 +446,15 @@ func importFresh(ctx context.Context, a *archiveReader, opts ImportOptions, choi
 	if err := revokeRestoredDevices(ctx, db, rep); err != nil {
 		return err
 	}
+	// How long the text that reached agents is kept is chosen here, never by an
+	// archive: what a choice deletes does not come back. An age in the config
+	// file here waits a day before it goes by what came in.
+	if err := store.ClearInjectedTextOverride(ctx, db); err != nil {
+		return fmt.Errorf("archive.Import: %w", err)
+	}
+	if err := store.RestartInjectedTextWait(ctx, db, time.Now()); err != nil {
+		return fmt.Errorf("archive.Import: %w", err)
+	}
 	// The whole database is the archive's, so its console locks are the
 	// archive's. The manifest adds what the snapshot could not hold: the
 	// exporting config's force locks, or every lock of a --no-db archive.

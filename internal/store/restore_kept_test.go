@@ -15,6 +15,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/arctop/seamless/internal/config"
 	"github.com/arctop/seamless/internal/core"
 )
 
@@ -65,6 +66,37 @@ func ensureFenced(t *testing.T, db *sql.DB, slug string, state core.Isolation) {
 	require.NoError(t, SetProjectIsolation(ctx, db, slug, state))
 }
 
+// A backup restored for the text today's age has deleted keeps it for a day: the
+// age waits again, with every text kept, and the restored log, which may never
+// have named it, is told of it.
+func TestApplyKeptState_TheAgeOfInjectedTextWaitsAgain(t *testing.T) {
+	ctx := context.Background()
+	now := time.Date(2026, 12, 28, 12, 0, 0, 0, time.UTC)
+	for _, tc := range []struct{ name, today, want string }{
+		{"today's choice", `{"days":30,"was":90,"chosen_at":"2026-12-01T00:00:00Z"}`, `{"days":30,"was":0,"chosen_at":"2026-12-28T12:00:00Z"}`},
+		{"no choice today", "", `{"was":0,"chosen_at":"2026-12-28T12:00:00Z"}`},
+		{"one that cannot be read", `{"days":1}`, `{"days":1}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			today, restored := openTestDB(t), openTestDB(t)
+			if tc.today != "" {
+				require.NoError(t, SetSetting(ctx, today, SettingInjectedTextConfig, tc.today))
+			}
+			require.NoError(t, SetAnnouncedInjectedTextDays(ctx, today, 30))
+			require.NoError(t, SetAnnouncedInjectedTextDays(ctx, restored, 365))
+			kept, err := ReadKeptState(ctx, today)
+			require.NoError(t, err)
+			_, err = ApplyKeptState(ctx, restored, kept, ApplyKeptOptions{Now: now})
+			require.NoError(t, err)
+			raw, _ := setting(t, restored, SettingInjectedTextConfig)
+			require.JSONEq(t, tc.want, raw)
+			said, err := AnnouncedInjectedTextDays(ctx, restored)
+			require.NoError(t, err)
+			require.Zero(t, said)
+		})
+	}
+}
+
 func TestApplyKeptState_TodaysSecurityAndSettingsWin(t *testing.T) {
 	ctx := context.Background()
 	now := time.Date(2026, 11, 11, 14, 0, 0, 0, time.UTC)
@@ -75,6 +107,8 @@ func TestApplyKeptState_TodaysSecurityAndSettingsWin(t *testing.T) {
 	require.NoError(t, SetSetting(ctx, today, SettingFeaturesConfig, `{"today":true}`))
 	require.NoError(t, SetSetting(ctx, today, approverUserHandleKey, "handle-today"))
 	require.NoError(t, SetSetting(ctx, today, SettingBackupConfig, `{"dir":"/today"}`))
+	// Today nobody has chosen how long the text given to agents is kept; the
+	// backup is from when somebody had.
 	addApprover(t, today, "01APPTODAY", "today's key")
 	ensureFenced(t, today, "alpha", core.IsolationSealed)
 	ensureFenced(t, today, "beta", core.IsolationConfidential)
@@ -92,6 +126,7 @@ func TestApplyKeptState_TodaysSecurityAndSettingsWin(t *testing.T) {
 	// confidential with a child, beta open, gamma sealed, its own repo route.
 	restored := openTestDB(t)
 	require.NoError(t, SetSetting(ctx, restored, SettingFeaturesConfig, `{"backup":true}`))
+	require.NoError(t, SetInjectedTextOverride(ctx, restored, config.InjectedTextOverride{Days: new(30), ChosenAt: now.AddDate(0, -1, 0)}))
 	require.NoError(t, SetSetting(ctx, restored, approverUserHandleKey, "handle-backup"))
 	require.NoError(t, SetSetting(ctx, restored, SettingProjectFamilies, `{"fam":["gamma","omega"]}`))
 	addApprover(t, restored, "01APPREMOVED", "removed since")
@@ -121,6 +156,10 @@ func TestApplyKeptState_TodaysSecurityAndSettingsWin(t *testing.T) {
 	require.Equal(t, "handle-today", v, "the passkey user handle stays today's")
 	v, _ = setting(t, restored, SettingBackupConfig)
 	require.Equal(t, `{"dir":"/today"}`, v)
+	choice, _, err := InjectedTextOverride(ctx, restored)
+	require.NoError(t, err)
+	require.Equal(t, config.InjectedTextOverride{ChosenAt: now}, choice,
+		"a backup brings back no choice that deletes, and an age in the config file waits a day")
 	v, _ = setting(t, restored, SettingProjectFamilies)
 	require.Equal(t, `{"fam":["gamma","omega"]}`, v, "families come back with the data")
 
