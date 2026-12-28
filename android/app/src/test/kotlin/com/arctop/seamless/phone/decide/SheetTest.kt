@@ -10,6 +10,7 @@ import com.arctop.seamless.phone.core.Facts
 import com.arctop.seamless.phone.core.Item
 import com.arctop.seamless.phone.core.Wording
 import com.arctop.seamless.phone.core.iso
+import com.arctop.seamless.phone.home.rowWords
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -207,6 +208,39 @@ class SheetTest {
         // What it does know is never hidden behind these words.
         assertTrue(labels(drawn("0", "501", "")).containsAll(three))
         assertTrue(labels(drawn("0", "0", "claude")).containsAll(three))
+    }
+
+    /** Home's row of a request that no session is named for: the program alone, by the name the console gives it. */
+    @Test
+    fun aRowNamesAProgramByItsNameAndTheItemsScreenByItsWholePath() {
+        val name = Vectors.items.keys.single { Vectors.items.getValue(it).decodeToString().contains("/usr/local/bin/example-tool") }
+        fun asked(program: String) = Row.Whole(
+            Item.read(Vectors.items.getValue(name).decodeToString().replace("/usr/local/bin/example-tool", program).toByteArray()),
+        )
+        fun row(program: String) = rowWords(asked(program), 0).sub.substringBefore(", asks")
+
+        assertEquals(iso("example-tool"), row("/usr/local/bin/example-tool"))
+        assertEquals(iso("claude"), row("/Users/one/a/very/long/way/to/bin/claude"))
+        // Claude Code's own install names the binary by its version alone, which says nothing.
+        assertEquals(iso("Claude Code 2.1.319"), row("/home/one/.local/share/claude/versions/2.1.319"))
+        assertEquals(iso("Claude Code 2.1.319"), row("2.1.319"))
+        // What has no name at its end is told whole, and so is a version of something else.
+        for (odd in listOf("/opt/tool/", "/", "/opt/tool/1.2.3", "/opt/tool/versions/2.1.319", "/opt/tool/ ", "/opt/tool/..", "tool")) assertEquals(iso(odd), row(odd))
+        // The name goes through what every handed value goes through: nothing in it is hidden, or turns the words after it.
+        assertEquals(iso("claude\u202e\u200b"), row("/opt/claude\u202e\u200b"))
+        assertTrue(row("/opt/claude\u202e"), "<U+202E>" in row("/opt/claude\u202e") && "\u202e" !in row("/opt/claude\u202e"))
+        assertEquals(iso("/opt/\u202e"), row("/opt/\u202e"))
+
+        // The request's own screen has the path, whole.
+        assertEquals(iso("/usr/local/bin/example-tool"), sheetOf(asked("/usr/local/bin/example-tool")).who)
+    }
+
+    /** A session's name, and what the server itself made of the program, come before the path. */
+    @Test
+    fun aRowOfARequestWithASessionNamesTheSession() {
+        val whole = row("access-grant-read-only")
+        assertTrue(whole.item.asker.program.contains('/'))
+        assertEquals(iso(whole.item.asker.name), rowWords(Row.Whole(whole.item), 0).sub.substringBefore(", asks"))
     }
 
     /** What the server's live detail names (internal/needs/detail.go) reads as words, not as a member of an answer. */
