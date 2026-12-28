@@ -1297,6 +1297,11 @@ func (s *Server) lkHandleAcquire(ctx context.Context, req mcp.CallToolRequest) (
 		return lkErrResult("locks_acquire", err)
 	}
 	if got.Queued {
+		if got.Position == 0 {
+			if err := s.lkEndedWaiter(ctx, got.Lock, who, now); err != nil {
+				return errResult("locks_acquire", err)
+			}
+		}
 		if target.PlaceOf(who) != 0 {
 			stillStands(ctx, fmt.Sprintf("queued %d of %d", got.Position, len(got.Lock.Waiters)))
 		}
@@ -1338,6 +1343,23 @@ func (s *Server) lkHandleAcquire(ctx context.Context, req mcp.CallToolRequest) (
 		}
 	}
 	return jsonResult(out)
+}
+
+// lkEndedWaiter refuses the wait of a session that ended: a place counts only
+// while its session is live (core.RepoLock.Waiters), nothing brings an ended
+// one back, and its wait would last until the queue happened to be empty. It is
+// nil for a session that is active, whose heartbeat the next ask makes again,
+// and for one that could not be read.
+func (s *Server) lkEndedWaiter(ctx context.Context, lock core.RepoLock, who core.RepoLockActor, now time.Time) error {
+	sess, ok, err := sessionByID(ctx, s.cfg.DB, who.Session)
+	if err != nil || !ok || sess.Status == core.SessionActive {
+		return nil
+	}
+	if _, _, err := store.LeaveRepoLockQueueAs(ctx, s.cfg.DB, lock.ID, who, now); err != nil {
+		s.logger.Warn("locks_acquire: leave the queue for an ended session", "session_id", who.Session, "error", err)
+	}
+	return fmt.Errorf("session %s has ended, so it has no place in the queue of %s: wait as a session that is active "+
+		"(session=<cc/... or cx/... or ULID>), or leave session out to wait as this connection's own", sess.Name, lock.Title())
 }
 
 // lkQueuedAnswer is an acquire with wait that did not take the lock: who holds

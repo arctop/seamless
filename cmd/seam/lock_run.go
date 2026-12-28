@@ -535,7 +535,7 @@ func lrStartSession(ctx context.Context, cli *mcpclient.Client) (string, error) 
 func (w *lrWait) acquire(ctx context.Context, cli *mcpclient.Client, ask, target map[string]any, run string) error {
 	waiting := maps.Clone(ask)
 	waiting["wait"] = true
-	for {
+	for said := false; ; said = true {
 		var out map[string]any
 		err := w.ask(ctx, func(ctx context.Context) (err error) {
 			out, _, err = lkCallRun(ctx, cli, "locks_acquire", waiting, run)
@@ -546,7 +546,7 @@ func (w *lrWait) acquire(ctx context.Context, cli *mcpclient.Client, ask, target
 		}
 		if err == nil {
 			l, _ := out["lock"].(map[string]any)
-			if p := int(num(out["position"])); p != w.position {
+			if p := int(num(out["position"])); p != w.position || !said {
 				w.position = p
 				fmt.Fprintln(w.e.stderr, lrWaitingLine(l, w.title, p))
 			}
@@ -589,7 +589,7 @@ func lrWaitingLine(l map[string]any, title string, position int) string {
 	} else if l["held"] != true {
 		busy = "free, its queue first"
 	}
-	return fmt.Sprintf("seam lock run: waiting for %s: %s, %d waiting (number %d)", title, busy, int(num(l["waiting"])), position)
+	return fmt.Sprintf("seam lock run: waiting for %s: %s, %d waiting (%s)", title, busy, int(num(l["waiting"])), lqPlaceWords(position))
 }
 
 // lrHeartbeat refreshes the hold every quarter of its lease until the returned

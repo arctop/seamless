@@ -121,7 +121,8 @@ and asks again every few seconds until the lock is the session's:
   again within two minutes loses its place, and so does one whose session ended
   or is no longer live, so a killed or interrupted wait never blocks the
   sessions behind it. A waiter that asks again after losing its place joins at
-  the back.
+  the back. A session that has ended cannot wait: its wait is refused, with the
+  reason, and has to name an active one.
 - **A daemon that cannot answer has refused nothing.** While it restarts, or is
   too loaded to read what it needs, a wait asks again, a little longer apart
   each time, and says so once on stderr. Its place is kept when the daemon is

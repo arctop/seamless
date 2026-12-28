@@ -163,3 +163,33 @@ func TestLocksReach_HostLockShowsARestrictedReaderCountsAndItsOwnProjects(t *tes
 	isErr, _ = callErr(t, ctx, r.agent, "locks_declare", map[string]any{"kind": "host", "name": "other"})
 	require.True(t, isErr, "and must list a project it may write")
 }
+
+// A session that ended has no place in a queue: a place counts only while its
+// session is live. Its wait is refused with the reason, whether it ended before
+// it asked or while it waited, and it holds nobody up.
+func TestLocksTools_AnEndedSessionDoesNotWait(t *testing.T) {
+	ctx := context.Background()
+	url, db := newServer(t)
+	seedAmbient(t, ctx, db, "cc/lh-agent-a", "demo")
+	b := seedAmbient(t, ctx, db, "cc/lh-agent-b", "demo")
+	seedAmbient(t, ctx, db, "cc/lh-agent-c", "demo")
+	cli := lhDial(t, ctx, url, "example-host")
+	callJSON(t, ctx, cli, "locks_declare", map[string]any{"kind": "host", "name": "gate"})
+	as := func(session string, wait bool) map[string]any {
+		return map[string]any{"kind": "host", "name": "gate", "session": session, "wait": wait}
+	}
+	require.Equal(t, true, callJSON(t, ctx, cli, "locks_acquire", as("cc/lh-agent-a", false))["acquired"])
+	require.Equal(t, float64(1), callJSON(t, ctx, cli, "locks_acquire", as("cc/lh-agent-b", true))["position"])
+
+	for _, status := range []string{"expired", "completed"} {
+		_, err := db.ExecContext(ctx, `UPDATE sessions SET status = ? WHERE id = ?`, status, b)
+		require.NoError(t, err)
+		isErr, text := callErr(t, ctx, cli, "locks_acquire", as("cc/lh-agent-b", true))
+		require.True(t, isErr, "%s: %s", status, text)
+		require.Contains(t, text, "session cc/lh-agent-b has ended, so it has no place in the queue of HOST example-host gate")
+		require.Contains(t, text, "session=")
+	}
+	next := callJSON(t, ctx, cli, "locks_acquire", as("cc/lh-agent-c", true))
+	require.Equal(t, float64(1), next["position"])
+	require.Equal(t, float64(1), lqLock(t, next["lock"])["waiting"], "the one that ended is not in line")
+}
