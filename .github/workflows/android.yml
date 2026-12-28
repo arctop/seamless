@@ -77,3 +77,16 @@ jobs:
           :app:testPlayDebugUnitTest :app:testFreeDebugUnitTest
           assemblePlayDebug assembleFreeDebug
           :app:lintPlayDebug :app:lintFreeDebug
+
+      # The log names a failed test and little more. What it wrote, and the
+      # server inside it, stand in the reports.
+      - name: keep the reports of a red run
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-reports
+          path: |
+            android/*/build/reports/
+            android/*/build/test-results/**/*.xml
+          retention-days: 7
+          if-no-files-found: ignore
