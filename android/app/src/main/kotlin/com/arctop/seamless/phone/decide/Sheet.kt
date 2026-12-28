@@ -40,7 +40,19 @@ data class Stated(
     val time: Boolean = false,
     /** What this line and the ones after it are about, where a long list has parts. */
     val part: String = "",
-)
+) {
+    /** What has to stand beside it: see [Sheet.marks]. */
+    val marks: List<String> get() = buildList {
+        if (cut) add(MORE)
+        if (plain && (outsideAscii(value) || values.any(::outsideAscii))) add("Holds characters outside plain ASCII")
+    }
+}
+
+private const val MORE = "There is more than is shown here"
+
+/** What is said of a line whose live detail is not what the signed digest is of. */
+internal fun mismatch(name: String): String =
+    "$name, as the server sends it now, does not match the digest in the signed part. Do not rely on it."
 
 /** Somebody's own words. */
 data class Said(
@@ -51,7 +63,14 @@ data class Said(
     val altered: Boolean = false,
     /** It differs from the stored text in some other way (a sum stands beside it, and neither mark). */
     val differs: Boolean = false,
-)
+) {
+    /** What has to stand beside it: see [Sheet.marks]. */
+    val marks: List<String> get() = buildList {
+        if (cut) add(MORE)
+        if (altered) add(if (text.isEmpty()) "It held hidden characters alone, and nothing to read" else "Hidden characters were dropped from this text")
+        if (differs) add("Shown on one line: the stored text has line breaks or other spacing")
+    }
+}
 
 /** Something the owner may do with the item. */
 data class Act(
@@ -89,7 +108,19 @@ class Sheet(
     val acts: List<Act>,
     /** The item's own hash, which every decision binds. */
     val hash: String,
-)
+) {
+    /** What has to stand beside the asker: see [marks]. */
+    val whoMarks: List<String> get() = if (whoOdd) listOf("The asker's name holds characters outside plain ASCII") else emptyList()
+
+    /**
+     * Everything the owner is warned of beside the signed part: a name that may look like another, a text that is not
+     * all here or not as it is stored, live detail that does not hold. The item's own screen draws each mark where it
+     * belongs, and a list lets no item with a mark be ticked ([listsWhole]). The whole text, once it is read and holds,
+     * stands in place of the part of it in the sealed line.
+     */
+    val marks: List<String> get() = whoMarks + (heldSaid.ifEmpty { said }).flatMap { it.marks } + (signed + held).flatMap { it.marks } +
+        mismatched.map(::mismatch)
+}
 
 /** The screens' own words. Those a prompt says too are :core's ([Wording]), which writes the prompt from them. */
 internal object Words {

@@ -114,10 +114,8 @@ private fun WatchEnds(state: LazyListState, onEnd: (String) -> Unit) {
 
 private const val ROW = "row "
 
-/** Whether a list's row shows all of a task's text: nothing cut and nothing dropped, or the whole text read and held. */
-internal fun listsWhole(row: Waiting.Whole): Boolean = sheetOf(row).let { sheet ->
-    sheet.heldSaid.isNotEmpty() || sheet.said.none { it.cut || it.altered }
-}
+/** Whether a list may show a task to tick: only one whose own screen would draw no mark ([Sheet.marks]). */
+internal fun listsWhole(row: Waiting.Whole): Boolean = sheetOf(row).marks.isEmpty()
 
 /** The proposed tasks that wait, to approve several with one signature. */
 @Composable
@@ -127,8 +125,8 @@ fun BatchScreen(desk: Desk, onBack: () -> Unit) {
     val picking = remember { Picking(Decisions.APPROVALS_MAX) }
     val state = rememberLazyListState()
     val byId = rows.associateBy { it.item.id }
-    // A task is whole here when the list shows all of its text: the sealed line has it all, or the whole text was
-    // read from the server and holds to the digest in the sealed line.
+    // A task is whole here when nothing has to be marked on it: the sealed line has its text as it is stored, or the
+    // whole text was read from the server and holds to the digest in the sealed line, and no name in it looks odd.
     val whole = remember(rows) { rows.filter(::listsWhole).map { it.item.id }.toSet() }
     LaunchedEffect(byId.keys) { picking.keep(byId.keys) }
     DisposableEffect(Unit) { onDispose { desk.stage.clear() } }
@@ -168,8 +166,10 @@ fun BatchScreen(desk: Desk, onBack: () -> Unit) {
                         Foreign(said.text, style = Type.body, lines = true)
                     }
                     if (id !in whole) {
+                        val reading = !row.read && desk.shelf.unreadable[id] == null
+                        if (!reading) Marks(sheet.marks)
                         Chip(
-                            if (!row.read && desk.shelf.unreadable[id] == null) "Reading its whole text" else "Not all of its text is here: approve it on its own screen",
+                            if (reading) "Reading its whole text" else "Approve it on its own screen",
                             palette.wait, palette.waitSoft, Modifier.semantics { testTag = "not-whole $id" },
                         )
                     }
