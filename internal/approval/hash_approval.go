@@ -22,7 +22,6 @@ package approval
 import (
 	"context"
 	"crypto/sha256"
-	"database/sql"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -212,10 +211,12 @@ func (s *Service) FinishHashApproval(ctx context.Context, id string, purpose Has
 // ceremony was begun and none is kept, because the message itself is single
 // use (its ticket). A family change is never a phone's: ErrPhoneRow.
 //
+// It is taken with the phones feature on and in a session of that phone, and
+// nowhere else (phoneHere).
+//
 // hash is the one the caller computed from the world as it stands; what it
 // covers is judged again by the store inside the write it guards.
-func VerifyPhoneHash(ctx context.Context, db *sql.DB, purpose HashPurpose, hash string, things []string, proof *PhoneProof,
-	now time.Time) (store.ApproverCredential, error) {
+func (s *Service) VerifyPhoneHash(ctx context.Context, purpose HashPurpose, hash string, things []string, proof *PhoneProof) (store.ApproverCredential, error) {
 	const op = "approval.VerifyPhoneHash"
 	if err := refuseRestricted(ctx); err != nil {
 		return store.ApproverCredential{}, fmt.Errorf("%s: %w", op, err)
@@ -232,7 +233,7 @@ func VerifyPhoneHash(ctx context.Context, db *sql.DB, purpose HashPurpose, hash 
 	default:
 		return store.ApproverCredential{}, fmt.Errorf("%s: %w: purpose %q", op, ErrPhoneRow, purpose)
 	}
-	cred, err := verifyPhoneDecision(ctx, db, proof, kind, decision, things, map[string]string{member: hash}, now)
+	cred, err := s.verifyPhoneDecision(ctx, proof, kind, decision, things, map[string]string{member: hash})
 	if err != nil {
 		return store.ApproverCredential{}, fmt.Errorf("%s: %w", op, err)
 	}

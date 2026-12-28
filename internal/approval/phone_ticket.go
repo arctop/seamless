@@ -35,7 +35,6 @@ import (
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
-	"database/sql"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -335,17 +334,21 @@ func (t *PhoneTickets) Claim(o PhoneOpened) error {
 
 // verifyPhoneDecision is the proof of a paired phone inside a ceremony that
 // is not a request's own (a board conversation, a batch of proposed tasks, a
-// device's pairing): proof's message must decide exactly this, decision on
-// the things of kind, in any order and no other, and bind each member of
-// bind to its value; then its signature must verify with the key of the
-// phone it names (VerifyPhone, the one verifying function). It returns that
-// phone's credential. A proof that is about something else is refused as a
-// signature that does not verify: a signature over another decision is none
-// over this one.
-func verifyPhoneDecision(ctx context.Context, db *sql.DB, proof *PhoneProof, kind, decision string, things []string,
-	bind map[string]string, now time.Time) (store.ApproverCredential, error) {
+// device's pairing). The proof is offered where a phone's comes from, with
+// the feature on (phoneHere), as for a request. Its message must decide
+// exactly this, decision on the things of kind, in any order and no other,
+// and bind each member of bind to its value; then its signature must verify
+// with the key of the phone it names (VerifyPhone, the one verifying
+// function). It returns that phone's credential. A proof that is about
+// something else is refused as a signature that does not verify: a signature
+// over another decision is none over this one.
+func (s *Service) verifyPhoneDecision(ctx context.Context, proof *PhoneProof, kind, decision string, things []string,
+	bind map[string]string) (store.ApproverCredential, error) {
 	if proof == nil || proof.Device == "" || len(proof.Signature) == 0 {
 		return store.ApproverCredential{}, fmt.Errorf("%w: no phone's proof", ErrPhoneSignature)
+	}
+	if err := s.phoneHere(ctx, proof.Device); err != nil {
+		return store.ApproverCredential{}, err
 	}
 	d := proof.Decision
 	other := fmt.Errorf("%w: the signed decision is another one", ErrPhoneSignature)
@@ -377,7 +380,7 @@ func verifyPhoneDecision(ctx context.Context, db *sql.DB, proof *PhoneProof, kin
 	if err != nil {
 		return store.ApproverCredential{}, fmt.Errorf("%w: %w", ErrPhoneSignature, err)
 	}
-	cred, err := VerifyPhone(ctx, db, proof.Device, message, proof.Signature, now)
+	cred, err := VerifyPhone(ctx, s.cfg.DB, proof.Device, message, proof.Signature, s.cfg.Now())
 	if err != nil {
 		return store.ApproverCredential{}, err
 	}

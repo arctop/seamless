@@ -297,13 +297,27 @@ func (s *Service) phoneGateClear(ctx context.Context, d *phoneDecision) (map[str
 	return map[string]string{"task": res.Task.ID, "status": string(res.Task.Status)}, nil
 }
 
+// phoneHashVerifier is what takes a phone's proof of a hash-bound approval:
+// the approval service, or the read grants on a server without peer_auth.
+type phoneHashVerifier interface {
+	VerifyPhoneHash(ctx context.Context, purpose approval.HashPurpose, hash string, things []string, proof *approval.PhoneProof) (store.ApproverCredential, error)
+}
+
+var (
+	_ phoneHashVerifier = (*approval.Service)(nil)
+	_ phoneHashVerifier = (*approval.Grants)(nil)
+)
+
 // phoneTasksApprove approves a batch of proposed tasks: taskApproveFinish's
 // body. The phone's proof stands where the passkey's assertion over the
-// batch's hash does (approval.VerifyPhoneHash), and the store judges every
+// batch's hash does (approval.Service.VerifyPhoneHash), and the store judges every
 // task's content hash again inside the approval.
 func (s *Service) phoneTasksApprove(ctx context.Context, d *phoneDecision) (map[string]string, error) {
-	cred, err := approval.VerifyPhoneHash(ctx, s.writeDB(), approval.HashTaskApprovals, d.batch.BatchHash, d.batch.IDs, d.proof,
-		time.Now().UTC())
+	verifier, ok := s.core().(phoneHashVerifier)
+	if !ok {
+		return nil, phoneCannot(approval.PhoneCannotOff)
+	}
+	cred, err := verifier.VerifyPhoneHash(ctx, approval.HashTaskApprovals, d.batch.BatchHash, d.batch.IDs, d.proof)
 	if err != nil {
 		return nil, err
 	}

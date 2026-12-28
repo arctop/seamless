@@ -580,7 +580,7 @@ func (s *Service) ApproveConversation(ctx context.Context, d ConversationDecisio
 		}
 		by = cred.ID
 	case ProofPhone:
-		cred, err := VerifyPhoneHash(ctx, s.cfg.DB, HashConversationOpen, d.Hash, []string{d.ID}, d.Phone, s.cfg.Now())
+		cred, err := s.VerifyPhoneHash(ctx, HashConversationOpen, d.Hash, []string{d.ID}, d.Phone)
 		if err != nil {
 			return store.BoardConversation{}, fmt.Errorf("%s: %w", op, err)
 		}

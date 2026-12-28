@@ -415,6 +415,12 @@ func (g *Grants) LeaseLength(choice string) (time.Duration, error) { return g.sv
 // tier.
 func (g *Grants) Page(id string) string { return g.svc.Page(id) }
 
+// VerifyPhoneHash is Service.VerifyPhoneHash, for a server without peer_auth
+// too: there a phone's key is the one proof it has.
+func (g *Grants) VerifyPhoneHash(ctx context.Context, purpose HashPurpose, hash string, things []string, proof *PhoneProof) (store.ApproverCredential, error) {
+	return g.svc.VerifyPhoneHash(ctx, purpose, hash, things, proof)
+}
+
 // Ways is Service.Ways under peer_auth. The advisory tier has neither Touch
 // ID nor passkeys (its decision is the bearer key's), so none of those: only
 // a paired phone, where the phones feature is on and one may approve.

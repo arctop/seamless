@@ -380,17 +380,18 @@ func decideBatch(p decidePhone, hash string, ids ...string) phonemsg.Decision {
 // anything else is no proof of this.
 func TestVerifyPhoneHash_TheSignedDecisionIsThisOne(t *testing.T) {
 	f := newFixture(t)
-	ctx := context.Background()
+	decidePhonesOn(f)
 	one := decidePairPhone(t, f.db, "phone-one", f.now)
+	ctx := decideIn(context.Background(), one.id)
 	two := decidePairPhone(t, f.db, "phone-two", f.now)
 	hash := decideHash("the batch")
 	things := []string{"01TASKA", "01TASKB"}
 
-	cred, err := VerifyPhoneHash(ctx, f.db, HashTaskApprovals, hash, things, decideProof(t, one, decideBatch(one, hash, things...)), f.now)
+	cred, err := f.svc.VerifyPhoneHash(ctx, HashTaskApprovals, hash, things, decideProof(t, one, decideBatch(one, hash, things...)))
 	require.NoError(t, err)
 	require.Equal(t, one.cred.ID, cred.ID)
 	// The things in another order are the same things.
-	_, err = VerifyPhoneHash(ctx, f.db, HashTaskApprovals, hash, things, decideProof(t, one, decideBatch(one, hash, "01TASKB", "01TASKA")), f.now)
+	_, err = f.svc.VerifyPhoneHash(ctx, HashTaskApprovals, hash, things, decideProof(t, one, decideBatch(one, hash, "01TASKB", "01TASKA")))
 	require.NoError(t, err)
 
 	change := func(change func(*phonemsg.Decision)) *PhoneProof {
@@ -432,34 +433,108 @@ func TestVerifyPhoneHash_TheSignedDecisionIsThisOne(t *testing.T) {
 		"a proof that names another phone":          namesAnother,
 		"the message signed by another phone's key": resigned,
 	} {
-		_, err := VerifyPhoneHash(ctx, f.db, HashTaskApprovals, hash, things, proof, f.now)
+		in := ctx
+		if proof != nil {
+			// In the session of the phone it names: refused for what is signed.
+			in = decideIn(ctx, proof.Device)
+		}
+		_, err := f.svc.VerifyPhoneHash(in, HashTaskApprovals, hash, things, proof)
 		require.ErrorIs(t, err, ErrPhoneSignature, why)
 	}
 	// Signed for the batch, and asked of another hash or other things.
 	good := decideProof(t, one, decideBatch(one, hash, things...))
-	_, err = VerifyPhoneHash(ctx, f.db, HashTaskApprovals, decideHash("another batch"), things, good, f.now)
+	_, err = f.svc.VerifyPhoneHash(ctx, HashTaskApprovals, decideHash("another batch"), things, good)
 	require.ErrorIs(t, err, ErrPhoneSignature)
-	_, err = VerifyPhoneHash(ctx, f.db, HashTaskApprovals, hash, []string{"01TASKA"}, good, f.now)
+	_, err = f.svc.VerifyPhoneHash(ctx, HashTaskApprovals, hash, []string{"01TASKA"}, good)
 	require.ErrorIs(t, err, ErrPhoneSignature)
-	_, err = VerifyPhoneHash(ctx, f.db, HashTaskApprovals, hash, nil, good, f.now)
+	_, err = f.svc.VerifyPhoneHash(ctx, HashTaskApprovals, hash, nil, good)
 	require.ErrorIs(t, err, ErrPhoneSignature)
 	// For a conversation it is no proof: another kind, decision and member.
-	_, err = VerifyPhoneHash(ctx, f.db, HashConversationOpen, hash, things, good, f.now)
+	_, err = f.svc.VerifyPhoneHash(ctx, HashConversationOpen, hash, things, good)
 	require.ErrorIs(t, err, ErrPhoneSignature)
 
 	// A purpose no phone proves, a hash that is none, a restricted caller.
-	_, err = VerifyPhoneHash(ctx, f.db, HashFamilyChange, hash, things, good, f.now)
+	_, err = f.svc.VerifyPhoneHash(ctx, HashFamilyChange, hash, things, good)
 	require.ErrorIs(t, err, ErrPhoneRow)
-	_, err = VerifyPhoneHash(ctx, f.db, HashTaskApprovals, "the batch", things, good, f.now)
+	_, err = f.svc.VerifyPhoneHash(ctx, HashTaskApprovals, "the batch", things, good)
 	require.Error(t, err)
 	g := newGrantFixture(t)
 	rctx := access.WithView(ctx, restrictedView(t, g, bridge, agent, shell))
-	_, err = VerifyPhoneHash(rctx, f.db, HashTaskApprovals, hash, things, good, f.now)
+	_, err = f.svc.VerifyPhoneHash(rctx, HashTaskApprovals, hash, things, good)
 	require.ErrorIs(t, err, ErrRestricted)
 
 	// The control, after every refusal: the proof is still one.
-	_, err = VerifyPhoneHash(ctx, f.db, HashTaskApprovals, hash, things, good, f.now)
+	_, err = f.svc.VerifyPhoneHash(ctx, HashTaskApprovals, hash, things, good)
 	require.NoError(t, err)
+}
+
+// The proof is one only with the phones feature on and in a session of the
+// phone it names (phoneHere), as a request's is: whoever calls it, and on a
+// server without peer_auth too.
+func TestVerifyPhoneHash_OnlyInThatPhonesSession(t *testing.T) {
+	f := newFixture(t)
+	decidePhonesOn(f)
+	plain := context.Background()
+	one := decidePairPhone(t, f.db, "phone-one", f.now)
+	two := decidePairPhone(t, f.db, "phone-two", f.now)
+	hash := decideHash("the batch")
+	things := []string{"01TASKA"}
+	good := decideProof(t, one, decideBatch(one, hash, things...))
+	advisory := NewGrants(GrantsConfig{DB: f.db, Phones: true, PhoneSession: proofSessionOf, Now: func() time.Time { return f.now }})
+	require.True(t, advisory.Advisory())
+	for name, verify := range map[string]func(context.Context, HashPurpose, string, []string, *PhoneProof) (store.ApproverCredential, error){
+		"with peer_auth": f.svc.VerifyPhoneHash, "without it": advisory.VerifyPhoneHash,
+	} {
+		for why, ctx := range decideElsewhere(plain, one.id, two.id) {
+			_, err := verify(ctx, HashTaskApprovals, hash, things, good)
+			require.ErrorIs(t, err, ErrPhoneProofElsewhere, "%s: %s", name, why)
+		}
+	}
+	require.Nil(t, proofLastUsed(t, f.db, one.cred.ID), "refused before the signature is looked at")
+
+	in := decideIn(plain, one.id)
+	for why, off := range map[string]func(context.Context, HashPurpose, string, []string, *PhoneProof) (store.ApproverCredential, error){
+		"the service": New(Config{DB: f.db, PhoneSession: proofSessionOf}).VerifyPhoneHash,
+		"the grants":  NewGrants(GrantsConfig{DB: f.db, PhoneSession: proofSessionOf}).VerifyPhoneHash,
+	} {
+		_, err := off(in, HashTaskApprovals, hash, things, good)
+		require.ErrorIs(t, err, ErrNoProof, "%s with the phones feature off", why)
+	}
+	// The daemon's own reading is the edge's mark, which this test cannot make.
+	_, err := New(Config{DB: f.db, Phones: true}).VerifyPhoneHash(in, HashTaskApprovals, hash, things, good)
+	require.ErrorIs(t, err, ErrPhoneProofElsewhere)
+	require.Nil(t, proofLastUsed(t, f.db, one.cred.ID))
+
+	// The control: that phone's own session.
+	for _, verify := range []func(context.Context, HashPurpose, string, []string, *PhoneProof) (store.ApproverCredential, error){
+		f.svc.VerifyPhoneHash, advisory.VerifyPhoneHash,
+	} {
+		cred, err := verify(in, HashTaskApprovals, hash, things, good)
+		require.NoError(t, err)
+		require.Equal(t, one.cred.ID, cred.ID)
+	}
+}
+
+// decidePhonesOn turns the phones feature on for f's service, whose phone's
+// session is the one decideIn names.
+func decidePhonesOn(f *fixture) {
+	f.svc.cfg.Phones, f.svc.cfg.PhoneSession = true, proofSessionOf
+}
+
+// decideIn is ctx as a request in a session of the phone device.
+func decideIn(ctx context.Context, device string) context.Context {
+	return context.WithValue(ctx, proofSessionKey{}, device)
+}
+
+// decideElsewhere are requests in which a proof of the phone one is none.
+func decideElsewhere(plain context.Context, one, two string) map[string]context.Context {
+	in := decideIn(plain, one)
+	return map[string]context.Context{
+		"no phone's session":      plain,
+		"another phone's session": decideIn(plain, two),
+		"through a relay":         devices.WithCredential(in, devices.Credential{DeviceID: "01JDEVICE", Kind: store.DeviceRelayKind, Name: "example-host"}),
+		"through a key device":    devices.WithCredential(in, devices.Credential{DeviceID: one, Kind: store.DeviceKeyKind, Name: "example-host"}),
+	}
 }
 
 // decideDeviceProof is the decision a phone signs to approve d's pairing.
@@ -480,8 +555,9 @@ func decideDeviceProof(t *testing.T, p decidePhone, d store.Device, inPlace bool
 // another device's proof never, a restricted caller never.
 func TestApproveWithPhone_ARelaysPairingAndNoPhones(t *testing.T) {
 	f := deviceNewFixture(t)
-	ctx := context.Background()
+	decidePhonesOn(f.fixture)
 	phone := decidePairPhone(t, f.db, "phone-one", f.now)
+	ctx := decideIn(context.Background(), phone.id)
 	relay := f.devicePending(t, "example-laptop")
 	other := f.devicePending(t, "example-desktop")
 
@@ -532,8 +608,22 @@ func TestApproveWithPhone_ARelaysPairingAndNoPhones(t *testing.T) {
 	require.ErrorIs(t, err, ErrRestricted)
 	pending(relay.ID)
 
-	// The control: the device's own proof pairs it, once.
+	// The phone's own proof of this device, offered anywhere but in its session,
+	// and with the phones feature off.
 	proof := decideDeviceProof(t, phone, relay, false)
+	used := proofLastUsed(t, f.db, phone.cred.ID)
+	for why, elsewhere := range decideElsewhere(context.Background(), phone.id, "01JOTHERPHONE") {
+		_, err = f.approvals.ApproveWithPhone(elsewhere, relay.ID, false, proof)
+		require.ErrorIs(t, err, ErrPhoneProofElsewhere, why)
+	}
+	f.svc.cfg.Phones = false
+	_, err = f.approvals.ApproveWithPhone(ctx, relay.ID, false, proof)
+	require.ErrorIs(t, err, ErrNoProof)
+	f.svc.cfg.Phones = true
+	require.Equal(t, used, proofLastUsed(t, f.db, phone.cred.ID), "refused before the signature is looked at")
+	pending(relay.ID)
+
+	// The control: the device's own proof pairs it, once.
 	approved, err := f.approvals.ApproveWithPhone(ctx, relay.ID, false, proof)
 	require.NoError(t, err)
 	require.Equal(t, store.DeviceActive, approved.Status)
