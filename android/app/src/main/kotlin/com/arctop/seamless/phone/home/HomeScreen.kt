@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.arctop.seamless.phone.R
 import com.arctop.seamless.phone.api.Queue
 import com.arctop.seamless.phone.api.Row as Waiting
@@ -51,24 +52,31 @@ import com.arctop.seamless.phone.decide.Phase
 import com.arctop.seamless.phone.decide.Step
 import com.arctop.seamless.phone.decide.Stop
 import com.arctop.seamless.phone.decide.Words
+import com.arctop.seamless.phone.decide.endsIn
 import com.arctop.seamless.phone.decide.sheetOf
 import com.arctop.seamless.phone.decide.stopWords
 import com.arctop.seamless.phone.decide.timeWords
 import com.arctop.seamless.phone.pair.keptOffLocalNetwork
 import com.arctop.seamless.phone.pair.rememberLocalNetwork
+import com.arctop.seamless.phone.ui.Chip
 import com.arctop.seamless.phone.ui.Foreign
 import com.arctop.seamless.phone.ui.Glyph
 import com.arctop.seamless.phone.ui.Heading
 import com.arctop.seamless.phone.ui.Label
 import com.arctop.seamless.phone.ui.LocalPalette
 import com.arctop.seamless.phone.ui.Notice
+import com.arctop.seamless.phone.ui.OnSeam
 import com.arctop.seamless.phone.ui.Panel
 import com.arctop.seamless.phone.ui.Press
 import com.arctop.seamless.phone.ui.Say
 import com.arctop.seamless.phone.ui.Space
 import com.arctop.seamless.phone.ui.Spread
+import com.arctop.seamless.phone.ui.Tile
 import com.arctop.seamless.phone.ui.Tone
 import com.arctop.seamless.phone.ui.Type
+import com.arctop.seamless.phone.ui.disc
+import com.arctop.seamless.phone.ui.kindIcon
+import com.arctop.seamless.phone.ui.seam
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -76,7 +84,7 @@ import kotlinx.coroutines.launch
  * What one row of Home says: who asks, what for, and how long it has waited or has left. All from the sealed bytes,
  * and all of it the app's text with the handed values set apart: drawn as it is.
  */
-data class RowWords(val kind: String, val title: String, val sub: String, val time: String)
+data class RowWords(val kind: String, val title: String, val sub: String, val time: String, val ends: Boolean = false)
 
 fun rowWords(row: Waiting.Whole, now: Long): RowWords {
     val item = row.item
@@ -104,6 +112,7 @@ fun rowWords(row: Waiting.Whole, now: Long): RowWords {
         title = sheet.title,
         sub = listOf(sheet.who, project, what).filter { it.isNotEmpty() }.joinToString(", "),
         time = timeWords(row, now).removePrefix("waiting "),
+        ends = endsIn(row, now).isNotEmpty(),
     )
 }
 
@@ -153,12 +162,12 @@ fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(Space.m),
     ) {
         item(key = "head") {
-            Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
                 if (pull > 0f) {
                     Say(if (pull >= threshold) "Let go to read it again" else "Pull to read it again", style = Type.small)
                     Box(Modifier.height(with(LocalDensity.current) { (pull / 2).toDp() }))
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
                     Heading("Home", Modifier.weight(1f))
                     Box(
                         Modifier.size(Space.target).clip(CircleShape)
@@ -166,18 +175,20 @@ fun HomeScreen(
                             .semantics {
                                 contentDescription = "Read the list again"
                                 testTag = "refresh"
-                            },
+                            }
+                            .disc(),
                         contentAlignment = Alignment.Center,
-                    ) { Glyph(R.drawable.ic_refresh, if (shelf.reading) palette.faint else palette.ink2, size = 22.dp) }
+                    ) { Glyph(R.drawable.ic_refresh, if (shelf.reading) palette.faint else palette.ink2) }
                     Box(
                         Modifier.size(Space.target).clip(CircleShape)
                             .clickable(role = Role.Button, onClickLabel = "This phone") { desk.go(Place.ThisPhone) }
                             .semantics {
                                 contentDescription = "This phone"
                                 testTag = "this-phone-open"
-                            },
+                            }
+                            .disc(),
                         contentAlignment = Alignment.Center,
-                    ) { Glyph(R.drawable.ic_phone, palette.ink2, size = 22.dp) }
+                    ) { Glyph(R.drawable.ic_phone, palette.ink2) }
                 }
                 // What is wrong with the pairing, a renewed certificate, an update that is due: before anything that waits.
                 UpkeepLines(desk.upkeep) { desk.go(Place.ThisPhone) }
@@ -226,17 +237,7 @@ fun HomeScreen(
 /** The count, and whether what is listed is as the server has it now. */
 @Composable
 private fun Freshness(shelf: Shelf, queue: Queue?, now: Long) {
-    val palette = LocalPalette.current
-    if (queue != null) {
-        Row(Modifier.semantics(mergeDescendants = true) { testTag = "count" }, verticalAlignment = Alignment.CenterVertically) {
-            Say(queue.count.toString(), style = Type.strong.copy(color = if (queue.count > 0) palette.count else palette.ink2))
-            Say(if (queue.count == 1) " waits on you" else " wait on you", Modifier.weight(1f), Type.body)
-            if (shelf.fresh) {
-                Box(Modifier.size(8.dp).background(palette.ok, CircleShape))
-                Say("  Live", style = Type.small)
-            }
-        }
-    }
+    if (queue != null) Count(queue.count, shelf.fresh)
     val failed = shelf.failed
     when {
         queue == null && failed == null -> Say("Reading what waits.", style = Type.body)
@@ -249,6 +250,50 @@ private fun Freshness(shelf: Shelf, queue: Queue?, now: Long) {
             "Not live. What is listed was read at ${Times.ofDay(shelf.readAt)}; it may have changed since.",
             icon = R.drawable.ic_clock, tag = "stale",
         )
+    }
+}
+
+/** How many things wait: the one number of this screen, on the mark's own surface. With none it is a plain line. */
+@Composable
+private fun Count(count: Int, fresh: Boolean) {
+    val palette = LocalPalette.current
+    val counted = Modifier.semantics(mergeDescendants = true) { testTag = "count" }
+    if (count == 0) {
+        Row(counted, verticalAlignment = Alignment.CenterVertically) {
+            Say("0 wait on you", Modifier.weight(1f))
+            if (fresh) Live(palette.ok, palette.muted)
+        }
+        return
+    }
+    val large = LocalDensity.current.fontScale > 1.3f
+    // The panel past the seam holds nothing: the words end before it.
+    val place = counted.fillMaxWidth().clip(RoundedCornerShape(Space.block)).seam().padding(start = 20.dp, end = if (large) 76.dp else 100.dp)
+        .padding(vertical = Space.l)
+    val words: @Composable (Modifier) -> Unit = {
+        Column(it) {
+            Say(if (count == 1) "waits on you" else "wait on you", style = Type.strong.copy(color = OnSeam, fontSize = 18.sp, lineHeight = 24.sp))
+            if (fresh) Live(OnSeam, OnSeam)
+        }
+    }
+    if (large) {
+        Column(place) {
+            Say(count.toString(), style = Type.number.copy(color = OnSeam))
+            words(Modifier)
+        }
+    } else {
+        Row(place, horizontalArrangement = Arrangement.spacedBy(Space.m), verticalAlignment = Alignment.CenterVertically) {
+            Say(count.toString(), style = Type.number.copy(color = OnSeam))
+            words(Modifier.weight(1f))
+        }
+    }
+}
+
+/** The list is held open to the server: what changes there changes here. */
+@Composable
+private fun Live(dot: Color, ink: Color) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(7.dp).background(dot, CircleShape))
+        Say("  Live", style = Type.small.copy(color = ink))
     }
 }
 
@@ -288,20 +333,35 @@ private fun readingFailed(why: Why?): String = when (why) {
 private fun ItemRow(row: Waiting.Whole, now: Long, onOpen: () -> Unit) {
     val palette = LocalPalette.current
     val words = remember(row.item.hash, row.facts?.hash, now / 60_000) { rowWords(row, now) }
-    val shape = RoundedCornerShape(Space.radius)
-    Column(
-        Modifier.fillMaxWidth().defaultMinSize(minHeight = 72.dp).clip(shape).background(palette.surface, shape)
-            .border(1.dp, palette.borderStrong, shape)
-            .clickable(role = Role.Button, onClickLabel = "Read and decide", onClick = onOpen)
-            .semantics(mergeDescendants = true) { testTag = "row " + row.item.id }
-            .padding(Space.l),
-        verticalArrangement = Arrangement.spacedBy(Space.xs),
-    ) {
-        Spread(first = { Label(words.kind, it, palette.wait) }) {
-            if (words.time.isNotEmpty()) Say(words.time, style = Type.small.copy(fontWeight = FontWeight.SemiBold))
+    val shape = RoundedCornerShape(Space.block)
+    // Amber is what waits on the owner: housekeeping does not, and has no color.
+    val ink = if (row.item.blocks) palette.wait else palette.muted
+    val fill = if (row.item.blocks) palette.waitSoft else palette.surface3
+    val texts: @Composable (Modifier) -> Unit = { place ->
+        Column(place, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Spread(first = { Say(words.kind, it, Type.small.copy(color = ink, fontWeight = FontWeight.SemiBold)) }) {
+                if (words.ends) Chip(words.time, palette.wait, palette.waitSoft) else if (words.time.isNotEmpty()) Say(words.time, style = Type.small)
+            }
+            Say(words.title, style = Type.strong.copy(fontSize = 17.sp, lineHeight = 23.sp))
+            if (words.sub.isNotEmpty()) Say(words.sub, style = Type.small)
         }
-        Say(words.title, style = Type.strong)
-        if (words.sub.isNotEmpty()) Say(words.sub, style = Type.small)
+    }
+    val place = Modifier.fillMaxWidth().defaultMinSize(minHeight = 72.dp).clip(shape).background(palette.card, shape)
+        .border(1.dp, if (words.ends) palette.wait.copy(alpha = 0.45f) else palette.border, shape)
+        .clickable(role = Role.Button, onClickLabel = "Read and decide", onClick = onOpen)
+        .semantics(mergeDescendants = true) { testTag = "row " + row.item.id }
+        .padding(Space.l)
+    // At the largest text the words have the whole width, and the tile stands over them.
+    if (LocalDensity.current.fontScale <= 1.3f) {
+        Row(place, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Tile(kindIcon(row.item.kind), ink, fill)
+            texts(Modifier.weight(1f))
+        }
+    } else {
+        Column(place, verticalArrangement = Arrangement.spacedBy(Space.s)) {
+            Tile(kindIcon(row.item.kind), ink, fill)
+            texts(Modifier)
+        }
     }
 }
 
@@ -311,7 +371,10 @@ private fun Locked(desk: Desk, queue: Queue, now: Long) {
     val palette = LocalPalette.current
     val unlocker = desk.unlocker
     Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
-        Label("Locked projects", Modifier.padding(top = Space.s))
+        Column(Modifier.padding(top = Space.s), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+            Label("Locked projects")
+            if (queue.locked.isNotEmpty()) Say("Opening one lets you read it on this phone. It answers no request.", style = Type.small)
+        }
         val phase = unlocker.phase
         if (phase is Phase.Stopped) {
             Notice(
@@ -326,29 +389,25 @@ private fun Locked(desk: Desk, queue: Queue, now: Long) {
             )
         }
         for (open in queue.open) {
-            Panel(Modifier.semantics { testTag = "open " + open.project }, line = palette.ok) {
-                Spread(
-                    first = { place ->
-                        Row(place, horizontalArrangement = Arrangement.spacedBy(Space.s), verticalAlignment = Alignment.CenterVertically) {
-                            Glyph(R.drawable.ic_lock_open, palette.ok)
-                            Foreign(open.project, Modifier.weight(1f), Type.strong)
-                        }
-                    },
-                ) { Say(Times.left(open.until, now), style = Type.small) }
-                Say("Open on this phone. What you read of it is kept in memory only, and dropped when it locks.", style = Type.small)
-                Press("Lock again", { desk.scope.launch { unlocker.lockAgain(open.project) } }, Modifier.fillMaxWidth(), tag = "lock " + open.project, icon = R.drawable.ic_lock)
+            Panel(Modifier.semantics { testTag = "open " + open.project }, line = palette.ok.copy(alpha = 0.5f)) {
+                val left = listOf("Open here", Times.left(open.until, now)).filter { it.isNotEmpty() }.joinToString(", ")
+                Project(open.project, R.drawable.ic_lock_open, palette.ok, palette.okSoft, left) {
+                    Press(
+                        "Lock again", { desk.scope.launch { unlocker.lockAgain(open.project) } }, it,
+                        tag = "lock " + open.project, minHeight = Space.target,
+                    )
+                }
+                Say("What you read of it is kept in memory only, and dropped when it locks.", style = Type.small)
             }
         }
         for (name in queue.locked) {
             Panel(Modifier.semantics { testTag = "locked $name" }) {
-                Row(horizontalArrangement = Arrangement.spacedBy(Space.s), verticalAlignment = Alignment.CenterVertically) {
-                    Glyph(R.drawable.ic_lock, palette.muted)
-                    Foreign(name, Modifier.weight(1f), Type.strong)
+                Project(name, R.drawable.ic_lock, palette.muted, palette.surface3, "Locked") {
+                    Press(
+                        "Open", { desk.scope.launch { unlocker.open(name) } }, it, Tone.Plain,
+                        enabled = phase !is Phase.Working, tag = "unlock $name", minHeight = Space.target,
+                    )
                 }
-                Press(
-                    "Open", { desk.scope.launch { unlocker.open(name) } }, Modifier.fillMaxWidth(), Tone.Plain,
-                    enabled = phase !is Phase.Working, tag = "unlock $name", icon = R.drawable.ic_fingerprint,
-                )
             }
         }
         if (queue.reduced.isNotEmpty()) {
@@ -361,6 +420,29 @@ private fun Locked(desk: Desk, queue: Queue, now: Long) {
                 Modifier.semantics { testTag = "reduced" }, Type.small,
             )
         }
+    }
+}
+
+/** A locked project's name and state, and the one press on it: beside them, or under them at the largest text. */
+@Composable
+private fun Project(name: String, icon: Int, ink: Color, fill: Color, state: String, press: @Composable (Modifier) -> Unit) {
+    val words: @Composable (Modifier) -> Unit = { place ->
+        Row(place, horizontalArrangement = Arrangement.spacedBy(Space.m), verticalAlignment = Alignment.CenterVertically) {
+            Tile(icon, ink, fill, size = 40.dp)
+            Column(Modifier.weight(1f)) {
+                Foreign(name, style = Type.strong)
+                Say(state, style = Type.small)
+            }
+        }
+    }
+    if (LocalDensity.current.fontScale <= 1.3f) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.m), verticalAlignment = Alignment.CenterVertically) {
+            words(Modifier.weight(1f))
+            press(Modifier)
+        }
+    } else {
+        words(Modifier)
+        press(Modifier.fillMaxWidth())
     }
 }
 

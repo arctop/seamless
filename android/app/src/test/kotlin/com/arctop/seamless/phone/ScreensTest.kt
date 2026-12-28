@@ -875,6 +875,8 @@ class ScreensTest {
         val own = generateSequence(File("").absoluteFile) { it.parentFile }.map { File(it, "LICENSE") }.first { it.isFile }
         says("licenses-text", own.readText().trim())
         says("licenses-text", "END OF TERMS AND CONDITIONS")
+        // Each typeface with its authors, and the license they share.
+        for (words in listOf("The Fraunces Project Authors", "The Instrument Sans Project Authors", "SIL OPEN FONT LICENSE Version 1.1")) says("licenses-text", words)
         reach("licenses").performClick()
         rule.waitForIdle()
         tag("licenses-text").assertDoesNotExist()

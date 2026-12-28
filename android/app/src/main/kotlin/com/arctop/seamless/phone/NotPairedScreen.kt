@@ -17,16 +17,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.dp
-import com.arctop.seamless.phone.link.Ended
 import com.arctop.seamless.phone.home.UpkeepLines
+import com.arctop.seamless.phone.link.Ended
 import com.arctop.seamless.phone.link.Standing
 import com.arctop.seamless.phone.link.Upkeep
 import com.arctop.seamless.phone.ui.Foreign
 import com.arctop.seamless.phone.ui.Heading
 import com.arctop.seamless.phone.ui.Label
 import com.arctop.seamless.phone.ui.LocalPalette
+import com.arctop.seamless.phone.ui.Mark
 import com.arctop.seamless.phone.ui.Notice
-import com.arctop.seamless.phone.ui.Panel
 import com.arctop.seamless.phone.ui.PhoneTheme
 import com.arctop.seamless.phone.ui.Press
 import com.arctop.seamless.phone.ui.Say
@@ -37,17 +37,18 @@ import com.arctop.seamless.phone.ui.Type
 // What a phone draws while it belongs to no server, waits for one, or no longer trusts the one it has. None of these
 // screens holds anything a server said of the owner's work.
 
-/** One calm panel in the middle of the page. */
+/** One calm page: the mark, what is so, and what can be done about it. */
 @Composable
 private fun Alone(tag: String, content: @Composable () -> Unit) {
     PhoneTheme {
         Box(Modifier.fillMaxSize().safeDrawingPadding().semantics { testTag = tag }, contentAlignment = Alignment.Center) {
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp).widthIn(max = 480.dp).fillMaxWidth()) {
-                Panel(padding = Space.xl) {
-                    Say(stringResource(R.string.app_name), style = Type.small.copy(color = LocalPalette.current.brand))
-                    content()
-                    Say(BuildConfig.VERSION_NAME, style = Type.small)
-                }
+            Column(
+                Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = Space.xl).widthIn(max = 480.dp).fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(Space.m),
+            ) {
+                Mark(Modifier.padding(bottom = Space.s), size = 64.dp)
+                content()
+                Say(stringResource(R.string.app_name) + " " + BuildConfig.VERSION_NAME, Modifier.padding(top = Space.s), Type.small)
             }
         }
     }

@@ -52,6 +52,7 @@ import com.arctop.seamless.phone.ui.Say
 import com.arctop.seamless.phone.ui.Space
 import com.arctop.seamless.phone.ui.Tone
 import com.arctop.seamless.phone.ui.Type
+import com.arctop.seamless.phone.ui.disc
 import com.arctop.seamless.phone.ui.iso
 import kotlinx.coroutines.launch
 
@@ -216,9 +217,10 @@ internal fun Again(page: Page<*>, what: String, again: () -> Unit) {
             .semantics {
                 contentDescription = "Read $what again"
                 testTag = "refresh"
-            },
+            }
+            .disc(),
         contentAlignment = Alignment.Center,
-    ) { Glyph(R.drawable.ic_refresh, if (page.reading) palette.faint else palette.ink2, size = 22.dp) }
+    ) { Glyph(R.drawable.ic_refresh, if (page.reading) palette.faint else palette.ink2) }
 }
 
 /** A pull at the top of a list. */

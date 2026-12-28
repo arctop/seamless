@@ -2,7 +2,6 @@ package com.arctop.seamless.phone.pair
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,7 +12,6 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -31,14 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -47,6 +38,16 @@ import com.arctop.seamless.phone.R
 import com.arctop.seamless.phone.link.Ended
 import com.arctop.seamless.phone.link.Standing
 import com.arctop.seamless.phone.link.Trouble
+import com.arctop.seamless.phone.ui.Heading
+import com.arctop.seamless.phone.ui.LocalPalette
+import com.arctop.seamless.phone.ui.Mark
+import com.arctop.seamless.phone.ui.PhoneTheme
+import com.arctop.seamless.phone.ui.Press
+import com.arctop.seamless.phone.ui.Say
+import com.arctop.seamless.phone.ui.Space
+import com.arctop.seamless.phone.ui.Tone
+import com.arctop.seamless.phone.ui.Type
+import com.arctop.seamless.phone.ui.dawn
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -80,36 +81,34 @@ fun PairFlow(
             Standing.Starting -> Unit
         }
     }
-    Box(
-        modifier = Modifier.fillMaxSize().background(colorResource(R.color.paper)).safeDrawingPadding(),
-        contentAlignment = Alignment.Center,
-    ) {
-        val panel = RoundedCornerShape(16.dp)
-        Column(
-            modifier = Modifier
-                .verticalScroll(rememberScrollState())
-                .padding(20.dp)
-                .widthIn(max = 480.dp)
-                .fillMaxWidth()
-                .background(colorResource(R.color.surface), panel)
-                .border(1.dp, colorResource(R.color.border_strong), panel)
-                .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+    PhoneTheme {
+        Box(
+            modifier = Modifier.fillMaxSize().background(LocalPalette.current.paper).dawn().safeDrawingPadding(),
+            contentAlignment = Alignment.Center,
         ) {
-            when (val now = standing) {
-                Standing.Starting -> Unit
-                is Standing.NotPaired -> Enter(pairer, scanner, suggested, keptOff, now.why, trouble)
-                is Standing.Waiting -> Waiting(pairer, now)
-                is Standing.Paired -> Paired(pairer, scanner, keptOff, now, trouble, vouched && now.server.pinned, done)
-                is Standing.OtherCertificate -> Rescan(
-                    pairer, scanner, keptOff,
-                    before = {
-                        Title(stringResource(R.string.other_title))
-                        Warning(stringResource(R.string.other_text))
-                        Words(stringResource(if (scanner != null) R.string.other_more_scan else R.string.other_more, now.server.url))
-                    },
-                    after = { Unpair(pairer) },
-                )
+            Column(
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = Space.xl)
+                    .widthIn(max = 480.dp)
+                    .fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(Space.m),
+            ) {
+                when (val now = standing) {
+                    Standing.Starting -> Unit
+                    is Standing.NotPaired -> Enter(pairer, scanner, suggested, keptOff, now.why, trouble)
+                    is Standing.Waiting -> Waiting(pairer, now)
+                    is Standing.Paired -> Paired(pairer, scanner, keptOff, now, trouble, vouched && now.server.pinned, done)
+                    is Standing.OtherCertificate -> Rescan(
+                        pairer, scanner, keptOff,
+                        before = {
+                            Title(stringResource(R.string.other_title))
+                            Warning(stringResource(R.string.other_text))
+                            Words(stringResource(if (scanner != null) R.string.other_more_scan else R.string.other_more, now.server.url))
+                        },
+                        after = { Unpair(pairer) },
+                    )
+                }
             }
         }
     }
@@ -352,7 +351,7 @@ private fun Names(line: String) {
 @Composable
 private fun Scanning(scanner: Scanner, read: (String) -> Unit, close: () -> Unit) {
     var stray by remember { mutableStateOf(false) }
-    Title(stringResource(R.string.scan_title))
+    Title(stringResource(R.string.scan_title), mark = false)
     Words(stringResource(R.string.scan_text))
     scanner.Scan { text ->
         val pairing = try {
@@ -407,89 +406,63 @@ private fun words(failure: Failure): String = stringResource(
 )
 
 // ---------------------------------------------------------------------------------------------------------------------
-// The few shapes these screens are made of, in the skeleton's colors.
+// The few shapes these screens are made of: the app's own parts, by the names this half calls them.
 
 @Composable
-private fun Title(text: String) = BasicText(
-    text = text,
-    modifier = Modifier.semantics { heading() },
-    style = TextStyle(color = colorResource(R.color.ink), fontSize = 28.sp, lineHeight = 34.sp),
-)
+private fun Title(text: String, mark: Boolean = true) {
+    if (mark) Mark(Modifier.padding(bottom = Space.s))
+    Heading(text)
+}
 
 @Composable
-private fun Words(text: String) = BasicText(
-    text = text,
-    style = TextStyle(color = colorResource(R.color.ink_2), fontSize = 16.sp, lineHeight = 24.sp),
-)
+private fun Words(text: String) = Say(text)
 
 @Composable
-private fun Small(text: String) = BasicText(
-    text = text,
-    style = TextStyle(color = colorResource(R.color.muted), fontSize = 13.sp, lineHeight = 19.sp),
-)
+private fun Small(text: String) = Say(text, style = Type.small)
 
 @Composable
-internal fun Warning(text: String) = BasicText(
-    text = text,
-    modifier = Modifier
-        .fillMaxWidth()
-        .border(1.dp, colorResource(R.color.border_strong), RoundedCornerShape(10.dp))
-        .padding(12.dp)
-        .testTag("warning"),
-    style = TextStyle(color = colorResource(R.color.ink), fontSize = 15.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium),
-)
-
-@Composable
-private fun Fact(label: String, value: String, tag: String) = Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-    Small(label)
-    BasicText(
-        text = value,
-        modifier = Modifier.testTag(tag),
-        style = TextStyle(color = colorResource(R.color.ink), fontSize = 18.sp, lineHeight = 26.sp, fontFamily = FontFamily.Monospace),
+internal fun Warning(text: String) {
+    val palette = LocalPalette.current
+    Say(
+        text,
+        Modifier.fillMaxWidth().background(palette.waitSoft, RoundedCornerShape(Space.radius)).padding(Space.m).testTag("warning"),
+        Type.body.copy(color = palette.ink),
     )
 }
 
 @Composable
+private fun Fact(label: String, value: String, tag: String) = Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Small(label)
+    Say(value, Modifier.testTag(tag), Type.mono.copy(color = LocalPalette.current.ink, fontSize = 18.sp, lineHeight = 26.sp))
+}
+
+@Composable
 private fun Field(label: String, value: String, tag: String, mono: Boolean = false, change: (String) -> Unit) =
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+        val palette = LocalPalette.current
+        val shape = RoundedCornerShape(Space.radius)
         Small(label)
         BasicTextField(
             value = value,
             onValueChange = change,
             modifier = Modifier
                 .fillMaxWidth()
-                .border(1.dp, colorResource(R.color.border_strong), RoundedCornerShape(10.dp))
-                .padding(12.dp)
+                .background(palette.card, shape)
+                .border(1.dp, palette.borderStrong, shape)
+                .padding(horizontal = Space.l, vertical = 14.dp)
                 .testTag(tag),
-            textStyle = TextStyle(
-                color = colorResource(R.color.ink), fontSize = 16.sp, lineHeight = 22.sp,
-                fontFamily = if (mono) FontFamily.Monospace else FontFamily.Default,
-            ),
+            textStyle = (if (mono) Type.mono.copy(fontSize = 16.sp, lineHeight = 22.sp) else Type.body).copy(color = palette.ink),
             // What is typed here is an address and a name: nothing to correct, and nothing for a keyboard to learn.
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, keyboardType = KeyboardType.Ascii,
             ),
-            cursorBrush = SolidColor(colorResource(R.color.brand)),
+            cursorBrush = SolidColor(palette.brand),
         )
     }
 
 @Composable
-internal fun Button(text: String, tag: String, quiet: Boolean = false, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(10.dp)
-    val color = colorResource(R.color.brand)
-    BasicText(
-        text = text,
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(if (quiet) Modifier.border(1.dp, color, shape) else Modifier.background(color, shape))
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp)
-            .testTag(tag),
-        style = TextStyle(
-            color = if (quiet) color else colorResource(R.color.surface), fontSize = 16.sp, fontWeight = FontWeight.Medium,
-        ),
-    )
-}
+internal fun Button(text: String, tag: String, quiet: Boolean = false, onClick: () -> Unit) =
+    Press(text, onClick, Modifier.fillMaxWidth(), if (quiet) Tone.Plain else Tone.Primary, tag = tag)
 
 /** A button for one thing the pairing half does. */
 @Composable

@@ -148,12 +148,12 @@ fun Spread(modifier: Modifier = Modifier, first: @Composable (Modifier) -> Unit,
 @Composable
 fun Panel(
     modifier: Modifier = Modifier,
-    line: Color = LocalPalette.current.borderStrong,
-    fill: Color = LocalPalette.current.surface,
+    line: Color = LocalPalette.current.border,
+    fill: Color = LocalPalette.current.card,
     padding: Dp = Space.l,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(Space.radius)
+    val shape = RoundedCornerShape(Space.block)
     Column(
         modifier.fillMaxWidth().background(fill, shape).border(1.dp, line, shape).padding(padding),
         verticalArrangement = Arrangement.spacedBy(Space.m),
@@ -185,14 +185,14 @@ fun Press(
     val shape = RoundedCornerShape(Space.radius)
     val (fill, ink, line) = when (tone) {
         Tone.Primary -> Triple(palette.brand, palette.brandInk, palette.brand)
-        Tone.Plain -> Triple(palette.surface, palette.ink, palette.borderStrong)
-        Tone.Danger -> Triple(palette.surface, palette.danger, palette.danger)
+        Tone.Plain -> Triple(if (palette.dark) palette.surface3 else palette.surface, palette.ink, palette.borderStrong)
+        Tone.Danger -> Triple(palette.dangerSoft, palette.danger, palette.danger.copy(alpha = 0.55f))
         Tone.Quiet -> Triple(Color.Transparent, palette.brand, Color.Transparent)
     }
     val shown = when {
         !enabled -> palette.surface3
         pressed && tone == Tone.Primary -> palette.brand.copy(alpha = 0.8f)
-        pressed -> palette.surface3
+        pressed -> palette.brandSoft
         else -> fill
     }
     Row(
@@ -268,7 +268,7 @@ fun Option(
             .fillMaxWidth()
             .defaultMinSize(minHeight = 56.dp)
             .clip(shape)
-            .background(if (chosen) palette.brandSoft else palette.surface, shape)
+            .background(if (chosen) palette.brandSoft else palette.card, shape)
             .border(if (chosen) 2.dp else 1.dp, if (chosen) palette.brand else palette.borderStrong, shape)
             .selectable(chosen, role = Role.RadioButton, onClick = onChoose)
             .semantics { if (tag.isNotEmpty()) testTag = tag }
@@ -338,7 +338,7 @@ fun Field(value: String, onChange: (String) -> Unit, hint: String, modifier: Mod
         modifier = modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 96.dp)
-            .background(palette.surface, shape)
+            .background(palette.card, shape)
             .border(1.dp, palette.borderStrong, shape)
             .semantics {
                 contentDescription = hint

@@ -243,6 +243,14 @@ class SheetTest {
         assertEquals(iso(whole.item.asker.name), rowWords(Row.Whole(whole.item), 0).sub.substringBefore(", asks"))
     }
 
+    /** Several tasks take one signature: what is said of it afterwards counts them. */
+    @Test
+    fun aDecisionOverSeveralTasksIsToldAsSeveral() {
+        assertEquals("Approve the task", doneWords("step-approval", "approve", 1))
+        assertEquals("Approve 3 tasks", doneWords("step-approval", "approve", 3))
+        assertEquals("Deny", doneWords("access", "deny", 1))
+    }
+
     /** What the server's live detail names (internal/needs/detail.go) reads as words, not as a member of an answer. */
     @Test
     fun theNamesOfTheLiveDetailHaveWords() {

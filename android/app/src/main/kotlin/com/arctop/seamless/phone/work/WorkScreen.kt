@@ -10,9 +10,11 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -113,7 +115,7 @@ private fun Scope(desk: Desk, projects: List<ProjectCount>, locked: List<String>
     var choosing by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(Space.radius)
     Row(
-        Modifier.fillMaxWidth().defaultMinSize(minHeight = Space.target).clip(shape).background(palette.surface, shape)
+        Modifier.fillMaxWidth().defaultMinSize(minHeight = Space.target).clip(shape).background(palette.card, shape)
             .border(1.dp, palette.borderStrong, shape)
             .clickable(role = Role.Button, onClickLabel = if (choosing) "Close the list of projects" else "Choose a project") { choosing = !choosing }
             .semantics {
@@ -163,7 +165,7 @@ internal fun <T> Segments(all: List<Pair<T, String>>, chosen: T, onChoose: (T) -
             val inner = RoundedCornerShape(11.dp)
             Box(
                 Modifier.weight(1f).defaultMinSize(minHeight = Space.target).clip(inner)
-                    .background(if (on) palette.surface else Color.Transparent, inner)
+                    .background(if (on) (if (palette.dark) palette.surface3 else palette.surface) else Color.Transparent, inner)
                     .border(1.dp, if (on) palette.borderStrong else Color.Transparent, inner)
                     .selectable(on, role = Role.Tab) { onChoose(one) }
                     .semantics { testTag = "see $word" }
@@ -246,8 +248,18 @@ private fun PlanCard(desk: Desk, row: PlanRow, now: Long, onOpen: () -> Unit) {
             if (row.status.isEmpty()) "" else "from plan mode, " + iso(row.status),
         )
         Say(facts.filter { it.isNotEmpty() }.joinToString(", "), style = Type.small)
+        if (row.steps.total > 0) Progress(row.steps.done.toFloat() / row.steps.total)
         CopyId("plan:" + row.plan, "the plan's tag", whole = true)
         ToItem(desk, row.item)
+    }
+}
+
+/** How much of a plan is done, as a line; the words over it say the same. */
+@Composable
+private fun Progress(share: Float) {
+    val palette = LocalPalette.current
+    Box(Modifier.padding(vertical = Space.xs).fillMaxWidth().height(4.dp).clip(CircleShape).background(palette.surface3)) {
+        Box(Modifier.fillMaxWidth(share.coerceIn(0f, 1f)).height(4.dp).background(palette.ok, CircleShape))
     }
 }
 
@@ -301,13 +313,13 @@ internal fun Card(
     tag: String,
     opens: String,
     onOpen: () -> Unit,
-    line: Color = LocalPalette.current.borderStrong,
+    line: Color = LocalPalette.current.border,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val palette = LocalPalette.current
     val shape = RoundedCornerShape(Space.radius)
     Column(
-        Modifier.padding(bottom = Space.m).fillMaxWidth().clip(shape).background(palette.surface, shape).border(1.dp, line, shape)
+        Modifier.padding(bottom = Space.m).fillMaxWidth().clip(shape).background(palette.card, shape).border(1.dp, line, shape)
             .clickable(role = Role.Button, onClickLabel = opens, onClick = onOpen)
             .semantics(mergeDescendants = true) { testTag = tag }
             .padding(start = Space.l, end = Space.l, top = Space.l, bottom = Space.s),

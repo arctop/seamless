@@ -67,6 +67,10 @@ sealed interface Phase {
     data class Stopped(val why: Stop, val detail: String = "", val until: String = "") : Phase
 }
 
+/** What was decided, for the words "done" after it: several proposed tasks take one signature, and are counted. */
+internal fun doneWords(kind: String, decision: String, count: Int): String =
+    if (count > 1 && kind == "step-approval") "Approve $count tasks" else Wording.act(kind, decision)
+
 enum class Step { Asking, Touch, Sending }
 
 enum class Stop {
@@ -275,7 +279,7 @@ class Decider(
             }
         }
         if (items.none { it.kind == "proposals" }) shelf.remove(items.map { it.id })
-        return Phase.Done(Wording.act(items.first().kind, ask.decision), done.result)
+        return Phase.Done(doneWords(items.first().kind, ask.decision, items.size), done.result)
     }
 
     private suspend fun refused(ask: Ask, e: Refusal): Phase = when (e.why) {

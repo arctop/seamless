@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -24,6 +25,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.arctop.seamless.phone.R
 import com.arctop.seamless.phone.decide.TopBar
 import com.arctop.seamless.phone.link.Trouble
@@ -42,6 +44,7 @@ import com.arctop.seamless.phone.ui.Space
 import com.arctop.seamless.phone.ui.Spread
 import com.arctop.seamless.phone.ui.Tone
 import com.arctop.seamless.phone.ui.Type
+import com.arctop.seamless.phone.ui.dawn
 import com.arctop.seamless.phone.wake.Notifications
 import kotlinx.coroutines.launch
 
@@ -93,11 +96,11 @@ fun ThisPhoneScreen(desk: Desk, now: Long, onBack: () -> Unit, onPair: (() -> Un
     val renewed = remember(upkeep) { upkeep?.certificateRenewed?.value == true }
     LaunchedEffect(upkeep, renewed) { if (renewed) upkeep?.renewalSeen() }
     Column(
-        Modifier.fillMaxSize().background(palette.paper).safeDrawingPadding().verticalScroll(rememberScrollState())
+        Modifier.fillMaxSize().background(palette.paper).dawn().safeDrawingPadding().verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp).padding(bottom = Space.xl).semantics { testTag = "this-phone" },
         verticalArrangement = Arrangement.spacedBy(Space.l),
     ) {
-        TopBar(onBack, "This phone")
+        TopBar(onBack)
         Heading("This phone")
         UpkeepLines(upkeep)
         if (renewed) {
@@ -138,14 +141,16 @@ fun ThisPhoneScreen(desk: Desk, now: Long, onBack: () -> Unit, onPair: (() -> Un
                 }
             }
             if (LocalDensity.current.fontScale <= 1.3f) {
-                // As the terminal prints them: the two names in one column, the two fingerprints in the next.
-                Row(horizontalArrangement = Arrangement.spacedBy(Space.m)) {
-                    Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                        Say("transport key", style = Type.mono)
-                        Say("approver key", style = Type.mono)
-                    }
-                    Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                // As the terminal prints them: the two names in one column, the two fingerprints in the next. Each stands
+                // beside its own name also where a narrow screen breaks it in two.
+                val column = Modifier.width(with(LocalDensity.current) { 112.sp.toDp() })
+                Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                        Say("transport key", column, Type.mono)
                         transport()
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                        Say("approver key", column, Type.mono)
                         approver()
                     }
                 }
