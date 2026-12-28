@@ -403,6 +403,8 @@ on your own network is reached only once you list it, or a range that holds
 all of its addresses, in the config file (<code>phones.push_hosts</code>). No redirect is
 followed, no proxy is used, and what the push service answers is not read
 beyond its status.</li>
+<li><strong>When a phone names a new address</strong>, the event log says so
+(<code>access.phone_push</code>): which phone, and the host its pushes go to from then on.</li>
 </ul>
 <p>One phone gets at most one push in ten seconds, whatever begins to wait.</p>
 <p>Two things are outside Seamless's reach: what it puts in an agent's context

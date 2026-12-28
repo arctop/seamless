@@ -291,6 +291,7 @@ var shapes = map[core.EventKind]eventShape{
 	core.EventRelayDecision:           {"auth", "medium", "success"},
 	core.EventPhoneRefused:            {"auth", "medium", "blocked"},
 	core.EventPhoneDecision:           {"auth", "medium", "success"},
+	core.EventPhonePush:               {"auth", "medium", "success"},
 	core.EventAccessRefused:           {"auth", "medium", "blocked"},
 	core.EventCorpusDrift:             {"file", "high", "blocked"},
 	core.EventCorpusReviewed:          {"finding", "info", "success"},

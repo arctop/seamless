@@ -53,7 +53,7 @@ func startPhonePush(ctx context.Context, cfg config.Config, db *sql.DB, rec *eve
 	keys := push.NewKeys(cfg.DataDir)
 	p.worker = push.New(push.Config{Watch: p.wakes, Store: push.NewStore(db), Logger: logger,
 		Sender: push.NewSender(push.SenderConfig{Keys: keys, Hosts: hosts, Contact: cfg.Phones.PushContact})})
-	p.handler = push.NewHandler(push.HandlerConfig{DB: db, Keys: keys, Hosts: hosts, Changed: p.worker.Changed, Logger: logger})
+	p.handler = push.NewHandler(push.HandlerConfig{DB: db, Keys: keys, Hosts: hosts, Changed: p.worker.Changed, Events: rec, Logger: logger})
 	p.worker.Run(ctx)
 	revoked, leave := rec.Subscribe()
 	go func() {

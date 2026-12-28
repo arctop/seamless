@@ -165,6 +165,7 @@ not:
 | `access.refused` | `auth` | `medium` | `blocked` |
 | `access.phone_refused` | `auth` | `medium` | `blocked` |
 | `access.phone_decision` | `auth` | `medium` | `success` |
+| `access.phone_push` | `auth` | `medium` | `success` |
 | `access.expired` | `auth` | `low` | `success` |
 | `access.unanchored` | `auth` | `medium` | `success` |
 | `access.reach_changed` | `config` | `high` when a list gained a project, `low` for the first start's record, else `medium` | `success` |

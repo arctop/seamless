@@ -1,6 +1,7 @@
 package push
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -10,7 +11,9 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/devices"
+	"github.com/arctop/seamless/internal/events"
 	"github.com/arctop/seamless/internal/push/pushcfg"
 	"github.com/arctop/seamless/internal/store"
 	"github.com/arctop/seamless/jcs"
@@ -30,7 +33,9 @@ type HandlerConfig struct {
 	Hosts pushcfg.Hosts
 	// Changed is Worker.Changed.
 	Changed func()
-	Logger  *slog.Logger
+	// Events records access.phone_push; nil records none.
+	Events *events.Recorder
+	Logger *slog.Logger
 }
 
 // NewHandler returns what a paired phone asks at Path, for itself alone: the
@@ -49,7 +54,7 @@ type HandlerConfig struct {
 //     there was none.
 //
 // Whoever holds an endpoint may be able to wake the phone, so it is in no
-// answer and no log line: they name its host.
+// answer, no log line and no event: they name its host.
 func NewHandler(cfg HandlerConfig) http.Handler {
 	if cfg.Logger == nil {
 		cfg.Logger = slog.Default()
@@ -153,9 +158,22 @@ func (h *handler) register(w http.ResponseWriter, r *http.Request, device string
 	}
 	if changed {
 		h.cfg.Logger.Info("push: a phone registered", "phone", device, "kind", reg.Kind, "host", reg.Host())
+		h.record(r.Context(), device, reg)
 		h.cfg.Changed()
 	}
 	reply(w, http.StatusOK, registeredView{Kind: reg.Kind, Host: reg.Host()})
+}
+
+// record puts the new address into the event log: from here on this server
+// sends to a place it did not before.
+func (h *handler) record(ctx context.Context, device string, reg Registration) {
+	if h.cfg.Events == nil {
+		return
+	}
+	if _, err := h.cfg.Events.Record(context.WithoutCancel(ctx), core.Event{Kind: core.EventPhonePush, ItemID: device,
+		Payload: map[string]any{"kind": reg.Kind, "host": reg.Host()}}); err != nil {
+		h.cfg.Logger.Warn("push: record event", "kind", core.EventPhonePush, "error", err)
+	}
 }
 
 // readRegistration reads a registration as strictly as the pairing routes read
