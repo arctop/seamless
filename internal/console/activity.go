@@ -322,8 +322,8 @@ func eventSummary(e core.Event) string {
 		return "milestone reached"
 	case core.EventRecordBroken:
 		if label := payloadStr(p, "label"); label != "" {
-			if n, ok := p["n"].(float64); ok {
-				return fmt.Sprintf("new record: %s (%d)", label, int(n))
+			if n := payloadInt(p, "n"); n != 0 {
+				return fmt.Sprintf("new record: %s (%d)", label, n)
 			}
 			return "new record: " + label
 		}
@@ -392,8 +392,8 @@ func eventSummary(e core.Event) string {
 		return "mishap: " + snippet(desc, 120)
 	case core.EventPlanCaptured:
 		s := "captured plan " + payloadStr(p, "basename")
-		if it, ok := p["iteration"].(float64); ok {
-			s += fmt.Sprintf(" (iter %d)", int(it))
+		if it := payloadInt(p, "iteration"); it != 0 {
+			s += fmt.Sprintf(" (iter %d)", it)
 		}
 		return s
 	case core.EventPlanPresented:

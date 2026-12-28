@@ -26,6 +26,12 @@ func TestRepeatedCalls_ReadAsWhatTheyCount(t *testing.T) {
 	require.Contains(t, row.Request, "T1")
 	require.Equal(t, "tool", volCategory(string(e.Kind)))
 	require.Equal(t, "asked 1 more time, same answer", repeatedWords(map[string]any{"repeats": float64(1)}))
+	// A live row's event was never stored, so its numbers are Go's own.
+	require.Equal(t, "asked 3 more times, same answer", repeatedWords(map[string]any{"repeats": 3}))
+	require.EqualValues(t, 12, toInteractionRow(core.Event{Kind: core.EventToolCall, Payload: map[string]any{"tool": "recall",
+		"duration_ms": int64(12)}}, nil).DurationMS)
+	require.Equal(t, "captured plan p (iter 2)", eventSummary(core.Event{Kind: core.EventPlanCaptured, Payload: map[string]any{"basename": "p", "iteration": 2}}))
+	require.Equal(t, "new record: calls (40)", eventSummary(core.Event{Kind: core.EventRecordBroken, Payload: map[string]any{"label": "calls", "n": 40}}))
 
 	db, svc := newTestService(t)
 	ctx := context.Background()
