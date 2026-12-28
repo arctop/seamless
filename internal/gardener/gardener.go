@@ -58,10 +58,11 @@ type Config struct {
 	// days on each pass. 0 disables pruning -- deliberately not defaulted,
 	// since 0 means "keep forever".
 	ToolEventRetentionDays int
-	// InjectedTextDays removes the text of what reached agents (briefings and
-	// what a prompt matched) from events older than this many days, which stay
-	// (events.TrimInjectedText). 0 keeps every text -- same contract as
-	// ToolEventRetentionDays.
+	// InjectedTextDays is gardener.injected_text_days as the file and the
+	// environment have it: the text of what reached agents (briefings and what
+	// a prompt matched) goes from events older than this many days, which stay
+	// (events.TrimInjectedText). 0 keeps every text. The console's stored
+	// choice wins over it, read at each pass (ReadInjectedTextDays).
 	InjectedTextDays int
 	// StalePlanDays proposes abandoning captured Claude Code plans still in
 	// draft/presented after this many days. 0 disables the pass -- deliberately
@@ -512,22 +513,40 @@ func (s *Service) pruneToolEvents(ctx context.Context) {
 }
 
 // trimInjectedText removes the text of what reached agents longer ago than the
-// configured age (events.TrimInjectedText); which memories it held stays. A
-// pass that removed any leaves an event of its own: how many, and from before
-// when. A non-positive age or a nil recorder disables it. Best-effort: a
-// failure is logged, not returned.
+// age in force (ReadInjectedTextDays, asked at every pass;
+// events.TrimInjectedText); which memories it held stays. A pass that removed
+// any leaves an event of its own: how many, and from before when. No age, one
+// that cannot be read, or a nil recorder removes nothing. It then brings the
+// count of the text that is left up to date (store.CountInjectedText), which
+// Settings > Backups estimates from. Best-effort: a failure is logged, not
+// returned.
 func (s *Service) trimInjectedText(ctx context.Context) {
-	if s.events == nil || s.cfg.InjectedTextDays <= 0 {
+	if s.events == nil || s.db == nil {
 		return
 	}
-	cutoff := s.now().UTC().AddDate(0, 0, -s.cfg.InjectedTextDays)
-	n, err := s.events.TrimInjectedText(ctx, cutoff)
+	now := s.now().UTC()
+	var trimmed time.Time
+	choice, err := ReadInjectedTextDays(ctx, s.db, s.cfg.InjectedTextDays, now)
 	if err != nil {
-		s.logger.Warn("gardener: trim injected text", "error", err)
+		s.logger.Warn("gardener: how long to keep the text that reached agents is unreadable; removing none", "error", err)
+	} else if s.announceInjectedTextDays(ctx, choice, now) && choice.Days > 0 {
+		cutoff := now.AddDate(0, 0, -choice.Days)
+		n, err := s.events.TrimInjectedText(ctx, cutoff)
+		if n > 0 {
+			trimmed = cutoff
+			s.record(ctx, "", map[string]any{"action": ActionTrimInjectedText, "deliveries": n, "before": core.FormatTime(cutoff)})
+			s.logger.Info("gardener removed the text of old deliveries to agents", "deliveries", n, "older_than_days", choice.Days)
+		}
+		if err != nil {
+			s.logger.Warn("gardener: trim injected text", "error", err)
+			// Some of it went and some did not: count it all again.
+			if err := store.DeleteSetting(ctx, s.db, store.SettingInjectedTextSizes); err != nil {
+				s.logger.Warn("gardener: trim injected text", "error", err)
+			}
+		}
 	}
-	if n > 0 {
-		s.record(ctx, "", map[string]any{"action": ActionTrimInjectedText, "deliveries": n, "before": core.FormatTime(cutoff)})
-		s.logger.Info("gardener removed the text of old deliveries to agents", "deliveries", n, "older_than_days", s.cfg.InjectedTextDays)
+	if err := store.CountInjectedText(ctx, s.db, now, trimmed); err != nil {
+		s.logger.Warn("gardener: count injected text", "error", err)
 	}
 }
 

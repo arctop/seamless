@@ -43,6 +43,9 @@ var RestoreKeptSettings = []string{
 	SettingEmbedderMode,
 	SettingUpdateConfig,
 	SettingBackupConfig,
+	// How long the text that reached agents is kept: the owner's choice, which
+	// a backup from before it must not undo.
+	SettingInjectedTextConfig,
 	// The gardener's switches are the owner's choice of who may decide and
 	// what applies by itself (settings_gardener.go in the console).
 	SettingGardenerConfig,
@@ -83,6 +86,11 @@ var restoredSettings = []string{
 	// Up to when the event log's injections have had their text removed: true
 	// of the log being restored, whose older ones may still have theirs.
 	SettingInjectedTextTrimmed,
+	// What the log being restored holds of that text, by day.
+	SettingInjectedTextSizes,
+	// What that log last said of how long the text is kept. An import drops it
+	// all the same, so that the age in force here is put on record in it.
+	SettingInjectedTextAnnounced,
 }
 
 // keptTables are the tables a restore replaces wholesale with today's rows: who
@@ -301,6 +309,11 @@ func ApplyKeptState(ctx context.Context, db *sql.DB, kept KeptState, opts ApplyK
 		opts.Now = time.Now()
 	}
 	if err := applyKeptRows(ctx, db, kept); err != nil {
+		return rep, fmt.Errorf("%s: %w", op, err)
+	}
+	// The backup may have brought back text that today's age deletes, or be
+	// restored for it: the owner gets a day to choose otherwise.
+	if err := RestartInjectedTextWait(ctx, db, opts.Now); err != nil {
 		return rep, fmt.Errorf("%s: %w", op, err)
 	}
 	// Today's grants came in with the history, some of them live: a restore

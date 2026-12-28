@@ -144,6 +144,8 @@ nothing, and their rows say so.
 | Restore a backup | `POST /console/settings/backups/restore` | `ref=` and `mode=replace` or `merge`. Verifies the backup and prepares the restore while Seamless serves, then restarts to finish it. A replace saves today's data as a backup first. Refused while a backup, another restore or an update is under way. Under the passkey gate it also needs the ceremony's `id` and `response`, and the file's digest must still match. |
 | Cancel a staged restore | `POST /console/settings/backups/restore/cancel` | Drops a restore that is waiting for its restart. Nothing changes. |
 | Dismiss a restore's result | `POST /console/settings/backups/restore/dismiss` | Hides the last restore's result card. Changes no data. |
+| Choose how long the text given to agents is kept | `POST /console/settings/injected-text` | `days=` 30 or more, or `0` for all of it. Stores the console's choice, which wins over `gardener.injected_text_days` in the config file. One that deletes more holds after 24 hours, and until then posting the age in use takes it back; the card asks first. The owner's own decision: an agent's process and a paired device are refused. |
+| Reset how long that text is kept | `POST /console/settings/injected-text/reset` | Clears that choice, so the config file decides again (or, without one, nothing is deleted). When the config file deletes more, this too holds after 24 hours. |
 | Save a project family | `POST /console/families/save` | Creates an open family or replaces one family's name and member set - the same `project_families` setting `seamlessd family` manages. Members come from a closed picker of registered projects, so a typo cannot create an inert member; a project a fenced family holds, or one that is itself confidential or sealed, is refused. With `level=confidential` or `level=sealed` (a new family, with [family fences](#family-fences) on) it saves nothing and answers with that fence's preview. Lands back on the Families screen, or on the family's page when the form was there (`return=`). |
 | Delete a project family | `POST /console/families/delete` | Removes a whole open family, after a confirm. Its projects lose what the family shared; nothing else about them changes. A fenced family is dissolved by its **Unfence**, never here. |
 | Change a fenced family | `POST /console/families/{name}/change` | Only with [family fences](#family-fences) on. The change the family page previewed - `kind=` `fence`, `attach`, `detach`, `role`, `level`, `flow_add`, `flow_end` or `unfence`, its fields, `hash=` the preview's hash and `confirm=1`, the in-page confirm - applied by `store.ApplyFamilyChange`, which reads the change again and refuses a hash that moved (409, or back to a fresh preview with a notice) and a change something blocks. A pure tightening takes the confirm, from you or from your agent's process. A release - anything that opens a fence or lets more through - takes, without peer_auth, the proof bringing a project's fence down takes - refused from an agent's process and from a paired device, then your confirm - and under peer_auth your passkey (the two routes below; this route refuses it). Records a `family.changed` event (item: the change; payload: its `kind`, `preview_hash`, `release`, `proof` and `by`, never the family or its members). |
@@ -4566,6 +4568,44 @@ data was saved, and anything the restore kept of today (a stricter privacy
 setting, locked projects the backup did not have), with **Undo this restore** -
 the confirm card for the safety backup - and **Dismiss**. A restore that did
 not finish, expired or stopped partway says so there instead.
+
+#### Text given to agents
+
+The last card is about what makes the database, and so every backup, grow: the
+event log keeps the exact wording of every briefing, and of the memories a
+prompt brought up, as the agent got it. The card says how much of that text
+there is, how much comes in a day, and what it would come to in a year. Then
+one row a choice: **30 days**, **90 days**, **6 months**, **1 year** or
+**everything**, each with what it deletes and what it saves in a year.
+The numbers are your own: Seamless counts the text by day, and a day's worth
+is the average of your last 30 days. With less than a week to go by it
+estimates nothing.
+
+Nothing is deleted until you choose. **Choose** says how much goes and asks
+first, since deleted text comes back only from a backup. A choice that deletes
+more than the one before it then waits 24 hours: its row says from when it
+holds, the age in use goes on meanwhile, and **Take it back** undoes it with one
+click. After that the upkeep deletes the older text, and whatever grows older
+later. Keeping text longer holds at once. Which memories reached
+which session, and when, always stays on record, and so do your prompts. Text
+that was cut short to fit, or that lists no memories, stays too, and is not
+counted here.
+
+The source chip says who decided: **Config file**
+(`gardener.injected_text_days`, or no one yet) or **Set here**, whose **Reset**
+hands the choice back to the config file, and waits a day too when that deletes
+more. An age set in the config file holds from the start, without a wait, and
+shows among the five when it is not one of them.
+
+A restore keeps today's choice, and an archive never brings one. After a restore
+that replaces your data the 24 hours start again, for an age in the config file
+too, so text that came back is there for a day at least. Choose **everything** to keep
+it longer.
+
+Each choice is a `settings.injected_text_changed` event with the ages before and
+after it and from when it holds, and so is an age in the config file that deletes
+more than the one before, before anything goes by it. A
+[security monitor](/guides/security-monitor/) gets them too.
 
 Elsewhere:
 

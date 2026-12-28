@@ -128,6 +128,9 @@ console settings stay as they are now:
   after the backup does not come back;
 - the repo routes, the briefing, features, level, embeddings, update and backup
   settings stay this machine's;
+- so does [how long the text given to agents is kept](#keep-them-small), but it
+  waits a day before it deletes anything again: if you restored a backup for
+  text it had deleted, choose **Keep everything** within that day;
 - every agent lease, console unlock and read grant the backup held is ended,
   so each agent and browser asks again;
 - with [isolation requests](/reference/configuration/#isolation-requests) on,
@@ -141,6 +144,16 @@ console settings stay as they are now:
 Under [peer_auth](/guides/peer-auth/#restore) with a project locked, a console
 restore needs a passkey, and without one the card shows the terminal command
 instead. [`seamlessd restore`](#restore) is the same restore without a browser.
+
+### Keep them small {#keep-them-small}
+
+What grows a database most over the years is wording nobody reads twice: the
+event log keeps the exact text of every briefing and of the memories a prompt
+brought up. The section's last card, **Text given to agents**, shows how much of
+it you have and what deleting it after 30 days, 90 days, 6 months or a year
+would save you in a year, worked out from your own use. Nothing is deleted until
+you choose, and for a day after that you can take it back; which memories reached which session stays on record either way. See
+[Text given to agents](/reference/console/#text-given-to-agents).
 
 ## What is precious, and what is not
 

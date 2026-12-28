@@ -669,9 +669,6 @@ type PlanCapture struct {
 	InjectRelated bool `yaml:"inject_related"`
 }
 
-// MinInjectedTextDays is the shortest age gardener.injected_text_days may name.
-const MinInjectedTextDays = 30
-
 // Gardener configures the maintenance passes, their ticker, and who may apply
 // what they propose (AgentsMayApply, AutoApply; gardener.go).
 type Gardener struct {
@@ -692,9 +689,11 @@ type Gardener struct {
 	// InjectedTextDays is the age beyond which the gardener removes the text
 	// that reached an agent from the event log: a session's or a subagent's
 	// briefing, and what a prompt matched. Which memories it held, for which
-	// session and when is kept regardless, and so is the prompt. 0 keeps every
-	// text; below MinInjectedTextDays it is refused, so that what an agent read
-	// is still there when someone looks into something that went wrong.
+	// session and when is kept regardless, and so is the prompt. 0, the
+	// default, keeps every text; below MinInjectedTextDays it is refused, so
+	// that what an agent read is still there when someone looks into something
+	// that went wrong. The console's choice (Settings > Backups) wins over it
+	// (gardener.ReadInjectedTextDays).
 	InjectedTextDays int `yaml:"injected_text_days"`
 	// StalePlanDays is the age beyond which a captured, never-approved Claude
 	// Code plan (plan-status draft/presented) is proposed for abandonment.
@@ -801,7 +800,6 @@ func Defaults() Config {
 			DedupThreshold:         0.88,
 			StalenessDays:          90,
 			ToolEventRetentionDays: 30,
-			InjectedTextDays:       90,
 			StalePlanDays:          14,
 			StaleStageDays:         14,
 			SessionIdleMinutes:     45,
@@ -1068,11 +1066,8 @@ func (c Config) Validate() error {
 	if int64(c.Gardener.ToolEventRetentionDays) > maxDurationDays {
 		return fmt.Errorf("config: gardener.tool_event_retention_days must be <= %d", maxDurationDays)
 	}
-	if d := c.Gardener.InjectedTextDays; d != 0 && d < MinInjectedTextDays {
-		return fmt.Errorf("config: gardener.injected_text_days must be 0 (keep every text) or at least %d", MinInjectedTextDays)
-	}
-	if int64(c.Gardener.InjectedTextDays) > maxDurationDays {
-		return fmt.Errorf("config: gardener.injected_text_days must be <= %d", maxDurationDays)
+	if err := validateInjectedTextDays(c.Gardener.InjectedTextDays); err != nil {
+		return err
 	}
 	if c.Gardener.StalePlanDays < 0 {
 		return fmt.Errorf("config: gardener.stale_plan_days must be >= 0")

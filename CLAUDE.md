@@ -376,6 +376,9 @@ override). On a client computer (role: client), `update.auto` and
 `update.check` decide whether its seam and seamlessd follow the server's
 release at a session start (unset follows; either false stops it). The `backup:` block (auto, every, keep, dir) drives scheduled backups; unset auto is on for release builds and off for source
 builds, and its console override (Settings -> Backups) simply wins until reset.
+`gardener.injected_text_days` (default 0: every text is kept) is the age past
+which the text that reached agents is deleted from the event log; the choice on
+Settings -> Backups wins over it until reset, read at every upkeep.
 Durations are `config.Duration` ("6h"; a bare
 number other than 0 is refused). The `peer_auth:` block (off by default; see
 docs-src/guides/peer-auth.md) adds a Unix-socket listener whose callers are

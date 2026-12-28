@@ -84,9 +84,11 @@ must fit:
 - **Numbers:** `size`, `bytes`, `memories`, `notes`, `projects`, `added`,
   `failures`, `leases`, `grants`, `unlocks`, `duration_ms`, `repeats`, `items`, `safe`,
   `flagged`, `suppressed`, `item_count`, `emitted_tokens`, `recipients`,
-  `dropped`, `message_count` (the messages a board conversation carried).
+  `dropped`, `message_count` (the messages a board conversation carried),
+  `was_days` and `days` (how long the text given to agents was and is kept; 0 is
+  for good).
 - **Flags:** `held`, `quarantined`, `baseline`, `on`, `updated`, `truncated`,
-  `is_error`, `ambient`, `favorite`, `matched`, `needs_owner`.
+  `is_error`, `ambient`, `favorite`, `matched`, `needs_owner`, `deletes_more`.
 - **Ids:** `hold_id`, `released_hold_id`, `superseded_by`, `credential_id`,
   `to_session_id` (a board message's recipient), `from_session_id` (a board
   message's sender),
@@ -98,7 +100,9 @@ must fit:
 
 Beside those, an event's frame has `event_id` and, when the event names an item,
 `item_id`. `access.refused` adds `target_project`, and
-`settings.features_changed` adds one `feature_<name>` flag per feature. The
+`settings.features_changed` adds one `feature_<name>` flag per feature, and
+`settings.injected_text_changed` adds `holds_from`, when the choice holds: one
+that deletes more waits a day. The
 message board's events (`board.posted`, `board.delivered`, `board.refused`,
 and a board conversation's `board.conversation_requested`, `_opened`,
 `_closed` and `_expired`) and what each frame carries are in the
@@ -173,6 +177,7 @@ not:
 | `access.reach_changed` | `config` | `high` when a list gained a project, `low` for the first start's record, else `medium` | `success` |
 | `memory.held` | `agent` | `medium` | `blocked` |
 | `settings.features_changed`, `project.isolation.changed` | `config` | `medium` | `success` |
+| `settings.injected_text_changed` | `config` | `high` when it deletes more, else `low` | `success` |
 | `family.changed` | `config` | `high` for a release, else `medium` | `success` |
 | `task.approved` | `auth` | `medium` | `success` |
 | `task.filed` | `agent` | `medium` | `success` |

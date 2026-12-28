@@ -358,9 +358,12 @@ func importMerge(ctx context.Context, a *archiveReader, opts ImportOptions, choi
 			return fmt.Errorf("archive.Import: %w", err)
 		}
 		// Injections older than the ones here may have come in with their text:
-		// the next upkeep looks for them from the log's start.
-		if err := store.DeleteSetting(ctx, db, store.SettingInjectedTextTrimmed); err != nil {
-			return fmt.Errorf("archive.Import: %w", err)
+		// the next upkeep looks for them, and counts the text, from the log's
+		// start.
+		for _, key := range []string{store.SettingInjectedTextTrimmed, store.SettingInjectedTextSizes} {
+			if err := store.DeleteSetting(ctx, db, key); err != nil {
+				return fmt.Errorf("archive.Import: %w", err)
+			}
 		}
 	}
 

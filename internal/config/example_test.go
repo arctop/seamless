@@ -82,8 +82,8 @@ func TestExampleConfigLoads(t *testing.T) {
 	require.NotContains(t, "\n"+text, "\n  stalled_plan_days:", "the stalled-plan key stays commented out")
 
 	// So is the age of the text that reached agents, for the same reason.
-	require.Contains(t, text, "  # env: SEAMLESS_GARDENER_INJECTED_TEXT_DAYS\n  # injected_text_days: 90\n")
-	require.Equal(t, 90, Defaults().Gardener.InjectedTextDays, "the example shows the default")
+	require.Contains(t, text, "  # env: SEAMLESS_GARDENER_INJECTED_TEXT_DAYS\n  # injected_text_days: 0\n")
+	require.Zero(t, Defaults().Gardener.InjectedTextDays, "the example shows the default: nothing is deleted unasked")
 	require.NotContains(t, "\n"+text, "\n  injected_text_days:", "the injected-text key stays commented out")
 
 	// It offers no key the daemon no longer reads: doctor names each one a file

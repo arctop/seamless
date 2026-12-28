@@ -855,6 +855,16 @@ nothing, and their rows say so.</p>
 <td>Hides the last restore's result card. Changes no data.</td>
 </tr>
 <tr>
+<td>Choose how long the text given to agents is kept</td>
+<td><code>POST /console/settings/injected-text</code></td>
+<td><code>days=</code> 30 or more, or <code>0</code> for all of it. Stores the console's choice, which wins over <code>gardener.injected_text_days</code> in the config file. One that deletes more holds after 24 hours, and until then posting the age in use takes it back; the card asks first. The owner's own decision: an agent's process and a paired device are refused.</td>
+</tr>
+<tr>
+<td>Reset how long that text is kept</td>
+<td><code>POST /console/settings/injected-text/reset</code></td>
+<td>Clears that choice, so the config file decides again (or, without one, nothing is deleted). When the config file deletes more, this too holds after 24 hours.</td>
+</tr>
+<tr>
 <td>Save a project family</td>
 <td><code>POST /console/families/save</code></td>
 <td>Creates an open family or replaces one family's name and member set - the same <code>project_families</code> setting <code>seamlessd family</code> manages. Members come from a closed picker of registered projects, so a typo cannot create an inert member; a project a fenced family holds, or one that is itself confidential or sealed, is refused. With <code>level=confidential</code> or <code>level=sealed</code> (a new family, with <a href="#family-fences">family fences</a> on) it saves nothing and answers with that fence's preview. Lands back on the Families screen, or on the family's page when the form was there (<code>return=</code>).</td>
@@ -6009,6 +6019,38 @@ data was saved, and anything the restore kept of today (a stricter privacy
 setting, locked projects the backup did not have), with <strong>Undo this restore</strong> -
 the confirm card for the safety backup - and <strong>Dismiss</strong>. A restore that did
 not finish, expired or stopped partway says so there instead.</p>
+<h4 id="text-given-to-agents">Text given to agents</h4>
+<p>The last card is about what makes the database, and so every backup, grow: the
+event log keeps the exact wording of every briefing, and of the memories a
+prompt brought up, as the agent got it. The card says how much of that text
+there is, how much comes in a day, and what it would come to in a year. Then
+one row a choice: <strong>30 days</strong>, <strong>90 days</strong>, <strong>6 months</strong>, <strong>1 year</strong> or
+<strong>everything</strong>, each with what it deletes and what it saves in a year.
+The numbers are your own: Seamless counts the text by day, and a day's worth
+is the average of your last 30 days. With less than a week to go by it
+estimates nothing.</p>
+<p>Nothing is deleted until you choose. <strong>Choose</strong> says how much goes and asks
+first, since deleted text comes back only from a backup. A choice that deletes
+more than the one before it then waits 24 hours: its row says from when it
+holds, the age in use goes on meanwhile, and <strong>Take it back</strong> undoes it with one
+click. After that the upkeep deletes the older text, and whatever grows older
+later. Keeping text longer holds at once. Which memories reached
+which session, and when, always stays on record, and so do your prompts. Text
+that was cut short to fit, or that lists no memories, stays too, and is not
+counted here.</p>
+<p>The source chip says who decided: <strong>Config file</strong>
+(<code>gardener.injected_text_days</code>, or no one yet) or <strong>Set here</strong>, whose <strong>Reset</strong>
+hands the choice back to the config file, and waits a day too when that deletes
+more. An age set in the config file holds from the start, without a wait, and
+shows among the five when it is not one of them.</p>
+<p>A restore keeps today's choice, and an archive never brings one. After a restore
+that replaces your data the 24 hours start again, for an age in the config file
+too, so text that came back is there for a day at least. Choose <strong>everything</strong> to keep
+it longer.</p>
+<p>Each choice is a <code>settings.injected_text_changed</code> event with the ages before and
+after it and from when it holds, and so is an age in the config file that deletes
+more than the one before, before anything goes by it. A
+<a href="../../guides/security-monitor/">security monitor</a> gets them too.</p>
 <p>Elsewhere:</p>
 <ul>
 <li><strong>Settings &gt; Your setup</strong> has a <strong>Backups</strong> row: the Backups section's state

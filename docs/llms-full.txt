@@ -9837,6 +9837,9 @@ console settings stay as they are now:
   after the backup does not come back;
 - the repo routes, the briefing, features, level, embeddings, update and backup
   settings stay this machine's;
+- so does [how long the text given to agents is kept](#keep-them-small), but it
+  waits a day before it deletes anything again: if you restored a backup for
+  text it had deleted, choose **Keep everything** within that day;
 - every agent lease, console unlock and read grant the backup held is ended,
   so each agent and browser asks again;
 - with [isolation requests](/reference/configuration/#isolation-requests) on,
@@ -9850,6 +9853,16 @@ console settings stay as they are now:
 Under [peer_auth](/guides/peer-auth/#restore) with a project locked, a console
 restore needs a passkey, and without one the card shows the terminal command
 instead. [`seamlessd restore`](#restore) is the same restore without a browser.
+
+### Keep them small {#keep-them-small}
+
+What grows a database most over the years is wording nobody reads twice: the
+event log keeps the exact text of every briefing and of the memories a prompt
+brought up. The section's last card, **Text given to agents**, shows how much of
+it you have and what deleting it after 30 days, 90 days, 6 months or a year
+would save you in a year, worked out from your own use. Nothing is deleted until
+you choose, and for a day after that you can take it back; which memories reached which session stays on record either way. See
+[Text given to agents](/reference/console/#text-given-to-agents).
 
 ## What is precious, and what is not
 
@@ -15053,10 +15066,14 @@ that serves the same kind of monitor.
 recall or a recall answer gave which session - is never pruned: the retention
 pass only ever removes transport events (`tool.call`, `tool.repeated`,
 `hook.prompt`, `recall.miss`, `hook.error`) and lock renewals. The wording
-of what reached an agent goes after `gardener.injected_text_days` (90); the ids
-of the memories it held do not. One that was cut short to fit keeps its wording,
-because its list may name a memory that did not get through. Each removal is a
-`gardener.action` event of its own, with how many and from before when. So when a memory turns out poisoned, the
+of what reached an agent is kept as well, unless you choose an age for it (30
+days or more) in [Settings > Backups](/reference/console/#text-given-to-agents)
+or with `gardener.injected_text_days`. Older wording then goes; the ids of the
+memories it held do not. One that was cut short to fit keeps its wording,
+because its list may name a memory that did not get through, and so does one
+that lists none. Your choice, and each removal with how many and from before
+when, are events of their own, and a choice that deletes more holds only after a
+day, in which you can take it back. So when a memory turns out poisoned, the
 sessions it reached are on record back to its first injection. The Held
 screen shows them beside each flagged or quarantined memory.
 
@@ -15192,9 +15209,11 @@ must fit:
 - **Numbers:** `size`, `bytes`, `memories`, `notes`, `projects`, `added`,
   `failures`, `leases`, `grants`, `unlocks`, `duration_ms`, `repeats`, `items`, `safe`,
   `flagged`, `suppressed`, `item_count`, `emitted_tokens`, `recipients`,
-  `dropped`, `message_count` (the messages a board conversation carried).
+  `dropped`, `message_count` (the messages a board conversation carried),
+  `was_days` and `days` (how long the text given to agents was and is kept; 0 is
+  for good).
 - **Flags:** `held`, `quarantined`, `baseline`, `on`, `updated`, `truncated`,
-  `is_error`, `ambient`, `favorite`, `matched`, `needs_owner`.
+  `is_error`, `ambient`, `favorite`, `matched`, `needs_owner`, `deletes_more`.
 - **Ids:** `hold_id`, `released_hold_id`, `superseded_by`, `credential_id`,
   `to_session_id` (a board message's recipient), `from_session_id` (a board
   message's sender),
@@ -15206,7 +15225,9 @@ must fit:
 
 Beside those, an event's frame has `event_id` and, when the event names an item,
 `item_id`. `access.refused` adds `target_project`, and
-`settings.features_changed` adds one `feature_<name>` flag per feature. The
+`settings.features_changed` adds one `feature_<name>` flag per feature, and
+`settings.injected_text_changed` adds `holds_from`, when the choice holds: one
+that deletes more waits a day. The
 message board's events (`board.posted`, `board.delivered`, `board.refused`,
 and a board conversation's `board.conversation_requested`, `_opened`,
 `_closed` and `_expired`) and what each frame carries are in the
@@ -15281,6 +15302,7 @@ not:
 | `access.reach_changed` | `config` | `high` when a list gained a project, `low` for the first start's record, else `medium` | `success` |
 | `memory.held` | `agent` | `medium` | `blocked` |
 | `settings.features_changed`, `project.isolation.changed` | `config` | `medium` | `success` |
+| `settings.injected_text_changed` | `config` | `high` when it deletes more, else `low` | `success` |
 | `family.changed` | `config` | `high` for a release, else `medium` | `success` |
 | `task.approved` | `auth` | `medium` | `success` |
 | `task.filed` | `agent` | `medium` | `success` |
@@ -24808,7 +24830,7 @@ rejected until one is set - `seamlessd doctor` reports it as a warning.
 | `gardener.dedup_threshold` | float64 | `0.88` |
 | `gardener.staleness_days` | int | `90` |
 | `gardener.tool_event_retention_days` | int | `30` |
-| `gardener.injected_text_days` | int | `90` |
+| `gardener.injected_text_days` | int | - |
 | `gardener.stale_plan_days` | int | `14` |
 | `gardener.stale_stage_days` | int | `14` |
 | `gardener.session_idle_minutes` | int | `45` |
@@ -25321,10 +25343,13 @@ gardener:
   # event log: a session's or a subagent's briefing, and what a prompt matched.
   # Which memories it held, for which session and when is kept for good, and so
   # are the prompt, and the text of one that was cut short to fit, which alone
-  # says what got through. 0 keeps every text; otherwise at least 30. Commented
-  # out here: a release older than this key would refuse it.
+  # says what got through. 0, the default, deletes nothing; otherwise at least
+  # 30. Settings > Backups in the console shows what each age would save here,
+  # and a choice made there wins over this one. An age set here holds from the
+  # next start. Commented out here: a release older than this key would refuse
+  # it.
   # env: SEAMLESS_GARDENER_INJECTED_TEXT_DAYS
-  # injected_text_days: 90
+  # injected_text_days: 0
   # Days after which a captured Claude Code plan still in draft/presented is
   # proposed for abandonment (retag plan-status:abandoned). 0 disables the pass.
   # env: SEAMLESS_GARDENER_STALE_PLAN_DAYS
@@ -27704,6 +27729,8 @@ nothing, and their rows say so.
 | Restore a backup | `POST /console/settings/backups/restore` | `ref=` and `mode=replace` or `merge`. Verifies the backup and prepares the restore while Seamless serves, then restarts to finish it. A replace saves today's data as a backup first. Refused while a backup, another restore or an update is under way. Under the passkey gate it also needs the ceremony's `id` and `response`, and the file's digest must still match. |
 | Cancel a staged restore | `POST /console/settings/backups/restore/cancel` | Drops a restore that is waiting for its restart. Nothing changes. |
 | Dismiss a restore's result | `POST /console/settings/backups/restore/dismiss` | Hides the last restore's result card. Changes no data. |
+| Choose how long the text given to agents is kept | `POST /console/settings/injected-text` | `days=` 30 or more, or `0` for all of it. Stores the console's choice, which wins over `gardener.injected_text_days` in the config file. One that deletes more holds after 24 hours, and until then posting the age in use takes it back; the card asks first. The owner's own decision: an agent's process and a paired device are refused. |
+| Reset how long that text is kept | `POST /console/settings/injected-text/reset` | Clears that choice, so the config file decides again (or, without one, nothing is deleted). When the config file deletes more, this too holds after 24 hours. |
 | Save a project family | `POST /console/families/save` | Creates an open family or replaces one family's name and member set - the same `project_families` setting `seamlessd family` manages. Members come from a closed picker of registered projects, so a typo cannot create an inert member; a project a fenced family holds, or one that is itself confidential or sealed, is refused. With `level=confidential` or `level=sealed` (a new family, with [family fences](#family-fences) on) it saves nothing and answers with that fence's preview. Lands back on the Families screen, or on the family's page when the form was there (`return=`). |
 | Delete a project family | `POST /console/families/delete` | Removes a whole open family, after a confirm. Its projects lose what the family shared; nothing else about them changes. A fenced family is dissolved by its **Unfence**, never here. |
 | Change a fenced family | `POST /console/families/{name}/change` | Only with [family fences](#family-fences) on. The change the family page previewed - `kind=` `fence`, `attach`, `detach`, `role`, `level`, `flow_add`, `flow_end` or `unfence`, its fields, `hash=` the preview's hash and `confirm=1`, the in-page confirm - applied by `store.ApplyFamilyChange`, which reads the change again and refuses a hash that moved (409, or back to a fresh preview with a notice) and a change something blocks. A pure tightening takes the confirm, from you or from your agent's process. A release - anything that opens a fence or lets more through - takes, without peer_auth, the proof bringing a project's fence down takes - refused from an agent's process and from a paired device, then your confirm - and under peer_auth your passkey (the two routes below; this route refuses it). Records a `family.changed` event (item: the change; payload: its `kind`, `preview_hash`, `release`, `proof` and `by`, never the family or its members). |
@@ -32196,6 +32223,44 @@ setting, locked projects the backup did not have), with **Undo this restore** -
 the confirm card for the safety backup - and **Dismiss**. A restore that did
 not finish, expired or stopped partway says so there instead.
 
+#### Text given to agents
+
+The last card is about what makes the database, and so every backup, grow: the
+event log keeps the exact wording of every briefing, and of the memories a
+prompt brought up, as the agent got it. The card says how much of that text
+there is, how much comes in a day, and what it would come to in a year. Then
+one row a choice: **30 days**, **90 days**, **6 months**, **1 year** or
+**everything**, each with what it deletes and what it saves in a year.
+The numbers are your own: Seamless counts the text by day, and a day's worth
+is the average of your last 30 days. With less than a week to go by it
+estimates nothing.
+
+Nothing is deleted until you choose. **Choose** says how much goes and asks
+first, since deleted text comes back only from a backup. A choice that deletes
+more than the one before it then waits 24 hours: its row says from when it
+holds, the age in use goes on meanwhile, and **Take it back** undoes it with one
+click. After that the upkeep deletes the older text, and whatever grows older
+later. Keeping text longer holds at once. Which memories reached
+which session, and when, always stays on record, and so do your prompts. Text
+that was cut short to fit, or that lists no memories, stays too, and is not
+counted here.
+
+The source chip says who decided: **Config file**
+(`gardener.injected_text_days`, or no one yet) or **Set here**, whose **Reset**
+hands the choice back to the config file, and waits a day too when that deletes
+more. An age set in the config file holds from the start, without a wait, and
+shows among the five when it is not one of them.
+
+A restore keeps today's choice, and an archive never brings one. After a restore
+that replaces your data the 24 hours start again, for an age in the config file
+too, so text that came back is there for a day at least. Choose **everything** to keep
+it longer.
+
+Each choice is a `settings.injected_text_changed` event with the ages before and
+after it and from when it holds, and so is an age in the config file that deletes
+more than the one before, before anything goes by it. A
+[security monitor](/guides/security-monitor/) gets them too.
+
 Elsewhere:
 
 - **Settings > Your setup** has a **Backups** row: the Backups section's state
@@ -35083,12 +35148,14 @@ so losing `seam.db` loses them:
   like the rest: only the transport events and lock renewals are pruned
   (`gardener.tool_event_retention_days`). The text
   that reached an agent - a session's or a subagent's briefing, and what a
-  prompt matched - is deleted after 90 days (`gardener.injected_text_days`):
-  the event keeps the ids of the memories it held, their number, its size and
-  the prompt. One that was cut short to fit keeps its text too, which alone
-  says what got through. The space is used again rather than given back, so
-  the database file stops growing by it instead of shrinking; a backup is
-  smaller at once. A tool call that repeats its caller's
+  prompt matched - is kept too, until you choose an age for it in
+  [Settings > Backups](/reference/console/#text-given-to-agents) or set
+  `gardener.injected_text_days`. Older text is then deleted: the event keeps
+  the ids of the memories it held, their number, its size and the prompt. One
+  that was cut short to fit keeps its text, which alone says what got through,
+  and so does one that lists no memories. The space is used again rather than
+  given back, so the database file stops growing by it instead of shrinking; a
+  backup is smaller from the next one. A tool call that repeats its caller's
   last one and is answered the same is [counted, not
   logged](/reference/console/#repeated-calls).
 - `retrieval_stats` - inject/read counters plus the per-memory time-decayed

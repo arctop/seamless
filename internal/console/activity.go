@@ -334,6 +334,8 @@ func eventSummary(e core.Event) string {
 			return "optional features reset to the file configuration"
 		}
 		return "optional features changed" + featureStateSuffix(p)
+	case core.EventInjectedTextDays:
+		return "text given to agents kept " + injectedTextFor(payloadInt(p, "days")) + ", before " + injectedTextFor(payloadInt(p, "was_days"))
 	case eventLevelChanged:
 		return levelChangeSummary(p)
 	case core.EventUpdateAvailable:

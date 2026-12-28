@@ -162,7 +162,32 @@
   {{else}}
   <p class="updates-note">{{icon "info"}}<span>Backups are not running in this process, so there is nothing to show or change here.</span></p>
   {{end}}{{end}}
+  {{template "injected-text" .InjectedText}}
 </section>
+{{end}}
+
+{{/* How long the text given to agents is kept (settings_injected_text.go): one
+     row a choice, with what it deletes now and saves in a year, each its own
+     form, so a choice works without script; one that deletes asks first. */}}
+{{define "injected-text"}}
+<article class="card bk-card" id="injected-text" aria-labelledby="injected-text-title">
+  <h2 id="injected-text-title">{{icon "file-text"}}Text given to agents{{hintFor "Text given to agents" "The exact wording of every briefing, and of the memories a prompt brought up, as the agent got it. It takes room in the database and in every backup. Which memories reached which session, and when, always stays on record, and so do your prompts."}}{{with .Total}}<span class="h2-meta">{{.}} now</span>{{end}}</h2>
+  <p class="bk-lead">{{if .PerDay}}About {{.PerDay}} a day comes in here, which makes about {{.YearOn}} in a year if none of it is deleted.{{else if .Counted}}There is not yet a week to estimate a year from.{{else}}Seamless counts this text within the hour, then shows what each choice would save.{{end}}</p>
+  {{if .Unreadable}}<p class="updates-error">{{icon "triangle-alert"}}<span>The stored choice cannot be read, so nothing is deleted. Choose again to replace it.</span></p>{{end}}
+  <ul class="bk-rows">
+    {{range .Rows}}<li class="bk-row{{if .InUse}} is-open{{end}}" data-injected-days="{{.Days}}">
+      <div class="bk-row-main">
+        <p class="bk-row-when">{{.Label}}</p>
+        {{if .Deletes}}<p class="bk-row-meta"><span>deletes {{.Deletes}}</span>{{with .Saves}}<span>saves {{.}} in a year</span>{{end}}</p>{{end}}
+        {{if .Waits}}<p class="bk-note">{{icon "clock"}}<span>Holds from {{clockDate $.From}}. Until then nothing more is deleted.</span></p>{{end}}
+      </div>
+      <div class="bk-row-acts">{{if .InUse}}<span class="badge ok">In use</span>{{else}}{{if .Waits}}<span class="badge">Waiting</span>{{end}}<form method="post" action="/console/settings/injected-text"><input type="hidden" name="days" value="{{if .Waits}}{{$.InUse}}{{else}}{{.Days}}{{end}}">{{if .Waits}}<button class="btn small" type="submit">Take it back</button>{{else}}<button class="btn small" type="submit" aria-label="Choose: {{.Label}}"{{with .Confirm}} data-confirm="{{.}}" data-confirm-label="Delete it"{{end}}>Choose</button>{{end}}</form>{{end}}</div>
+    </li>
+    {{end}}
+  </ul>
+  <p class="bk-foot">A choice that deletes more waits a day, so you can take it back. The database then uses the room again: its file stops growing rather than shrinks, and backups get smaller. {{template "source-chip" (sourceChip .ChipSource .SourceNote "injected-text-reset")}}</p>
+  {{if eq .ChipSource "override"}}<form id="injected-text-reset" method="post" action="/console/settings/injected-text/reset"></form>{{end}}
+</article>
 {{end}}
 
 {{/* The confirm card Restore… opens (?restore=<ref>): inside the row it is
