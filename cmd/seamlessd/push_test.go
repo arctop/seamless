@@ -2,6 +2,9 @@ package main
 
 import (
 	"context"
+	"crypto/ecdh"
+	"crypto/rand"
+	"encoding/base64"
 	"io"
 	"log/slog"
 	"net/http"
@@ -129,6 +132,32 @@ func TestStartPhonePush_WakesARegisteredPhone(t *testing.T) {
 	require.Eventually(t, func() bool { return now().Last.Outcome != "" }, time.Minute, 10*time.Millisecond)
 	last := now().Last
 	require.Equal(t, [2]string{"not-sent", "endpoint"}, [2]string{last.Outcome, last.Why})
+}
+
+// The daemon's handler writes into the daemon's own event log: a phone that
+// names an address, through the edge and in its own session, is in it.
+func TestStartPhonePush_ANewAddressIsInTheEventLog(t *testing.T) {
+	d, phone, token := pairPhDaemon(t)
+	rec := events.NewRecorder(d.db)
+	ctx, stop := context.WithCancel(context.Background())
+	p, err := startPhonePush(ctx, pushRig(t).cfg, d.db, rec, ownerneeds.Daemon{}, pushQuiet())
+	require.NoError(t, err)
+	defer func() { stop(); p.wait() }()
+	key, err := ecdh.P256().GenerateKey(rand.Reader)
+	require.NoError(t, err)
+	b64 := base64.RawURLEncoding.EncodeToString
+	req := httptest.NewRequest(http.MethodPost, "https://example-server"+push.Path, strings.NewReader(`{"kind":"unifiedpush",`+
+		`"endpoint":"https://push.example.net/up/PATH","p256dh":"`+b64(key.PublicKey().Bytes())+`","auth":"`+b64(make([]byte, 16))+`"}`))
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", "application/json")
+	rr := httptest.NewRecorder()
+	d.pairing.Edge(p.handler).ServeHTTP(rr, req)
+	require.Equal(t, http.StatusOK, rr.Code, rr.Body.String())
+	evs, err := rec.ByKinds(ctx, []core.EventKind{core.EventPhonePush}, "", "", 10)
+	require.NoError(t, err)
+	require.Len(t, evs, 1)
+	require.Equal(t, phone.ID, evs[0].ItemID)
+	require.Equal(t, map[string]any{"kind": "unifiedpush", "host": "push.example.net"}, evs[0].Payload)
 }
 
 // A device this daemon revokes is told to the worker; nothing else is.

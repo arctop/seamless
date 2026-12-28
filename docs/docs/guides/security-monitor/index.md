@@ -162,6 +162,9 @@ not:
 | `access.console_lock_changed` | `config` | `high` | `success` |
 | `access.console_lock_failed` | `auth` | `high` when the ceremony's approval was sent for another project or direction (`reason` `mismatch`), or its passkey's counter did not increase (`counter`); `medium` otherwise | `failure` |
 | `access.refused` | `auth` | `medium` | `blocked` |
+| `access.device_paired` | `auth` | `high` | `success` |
+| `access.device_pending`, `access.device_revoked`, `access.relay_decision` | `auth` | `medium` | `success` |
+| `access.device_code` | `auth` | `low` | `success` |
 | `access.phone_refused` | `auth` | `medium` | `blocked` |
 | `access.phone_decision` | `auth` | `medium` | `success` |
 | `access.phone_push` | `auth` | `medium` | `success` |
@@ -173,7 +176,7 @@ not:
 | `family.changed` | `config` | `high` for a release, else `medium` | `success` |
 | `task.approved` | `auth` | `medium` | `success` |
 | `task.filed` | `agent` | `medium` | `success` |
-| `update.failed` | `config` | `medium` | `failure` |
+| `update.failed` | `config` | `high` when the owner's signature that `update.release_signers` asks for was missing or wrong, else `medium` | `blocked` for that signature, else `failure` |
 | `backup.restored` | `file` | `high` | `success` |
 | `backup.failed`, `backup.restore_failed` | `file` | `medium` | `failure` |
 | `backup.deleted` | `file` | `low` | `success` |
