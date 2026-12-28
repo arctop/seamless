@@ -15,6 +15,10 @@
 #                                               install and try before the tag. No approver,
 #                                               draft or tag; its checks only warn, but for
 #                                               a clean tree. Output: dist/local-<version>-<commit>/
+#   scripts/release/macos.sh vX.Y.Z --sign      only the tag, over what a run on this commit
+#                                               built and put on the draft: for when the tag's
+#                                               signature failed, say because the PIN's prompt
+#                                               ended before anyone answered
 #
 # A --local build carries the release's own version, so it runs exactly as the
 # release will: a version with a -suffix is a development build to the
@@ -72,21 +76,24 @@ say() {
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$ROOT"
 
-[ $# -ge 1 ] || die "usage: scripts/release/macos.sh vX.Y.Z [--dry-run] [--adhoc] [--local]"
+[ $# -ge 1 ] || die "usage: scripts/release/macos.sh vX.Y.Z [--dry-run] [--adhoc] [--local] | --sign"
 TAG=$1
 shift
 DRY=
 ADHOC=
 LOCAL=
+SIGN=
 for arg in "$@"; do
 	case $arg in
 	--dry-run) DRY=1 ;;
 	--adhoc) ADHOC=1 ;;
 	--local) LOCAL=1 ;;
+	--sign) SIGN=1 ;;
 	*) die "unknown option $arg" ;;
 	esac
 done
 [ -z "$LOCAL" ] || [ -z "$DRY" ] || die "--local uploads nothing and tags nothing already; drop --dry-run"
+[ -z "$SIGN" ] || [ -z "$DRY$ADHOC$LOCAL" ] || die "--sign signs what an earlier run built, and takes no other option"
 case $TAG in
 *[!A-Za-z0-9.-]* | '') die "$TAG is not a release tag (vX.Y.Z or vX.Y.Z-pre)" ;;
 esac
@@ -194,6 +201,66 @@ esac
 
 OUT=$ROOT/dist/macos-$VERSION
 [ -z "$LOCAL" ] || OUT=$ROOT/dist/local-$VERSION-$(git rev-parse --short HEAD)
+
+# tag_release: hold the draft to the manifest, sign the tag over it, check what
+# was made. It is the run's last part, and all that --sign does.
+#
+# A signature that failed ends the script, and --sign is a run of its own: the
+# ended try can leave an ssh-keygen on this terminal, which would read the next
+# try's PIN. Between two runs the shell takes the terminal back.
+tag_release() {
+	# Read the draft back the way release.yml will, and hold it to the manifest.
+	scripts/release/fetch-draft.sh "$TAG" "$OUT/draft" "$REPO"
+	"$RK" check-darwin -tag "$TAG" -tag-object "$OUT/tag-message.txt" -assets "$OUT/draft" >/dev/null
+
+	# The tag: SSH-signed and annotated, with the manifest.
+	signed=1
+	if [ "$SIGNER" = none ]; then
+		git tag -s "$TAG" -F "$OUT/tag-message.txt" "$HEAD" || signed=
+	elif [ -n "$SIGNER_KEY" ]; then
+		/usr/bin/env -i "$SIGNER" tag "$ROOT" "$TAG" "$HEAD" --key "$SIGNER_KEY" -F "$OUT/tag-message.txt" || signed=
+	else
+		/usr/bin/env -i "$SIGNER" tag "$ROOT" "$TAG" "$HEAD" -F "$OUT/tag-message.txt" || signed=
+	fi
+	if [ -z "$signed" ]; then
+		if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+			die "the signing failed, yet a tag $TAG was made: do not push it. git tag -d $TAG, then scripts/release/macos.sh $TAG --sign"
+		fi
+		die "$TAG was not signed and no tag was made. What was built stays good: sign it with
+  scripts/release/macos.sh $TAG --sign
+(a run without --sign builds other binaries). A wrong PIN counts against the key"
+	fi
+	[ "$(git rev-parse "$TAG^{commit}")" = "$HEAD" ] || die "the tag $TAG does not name $HEAD; git tag -d $TAG, and run again"
+	verify_tag "$TAG" ||
+		die "$TAG does not verify against scripts/release/tag_signers (with /usr/bin/ssh-keygen); git tag -d $TAG, and run again"
+	git cat-file tag "$TAG" >"$OUT/tag-object.txt"
+	"$RK" check-darwin -tag "$TAG" -tag-object "$OUT/tag-object.txt" -assets "$OUT/draft" >/dev/null
+
+	say "ready: the draft $TAG holds the macOS assets, and the signed tag $TAG names them:"
+	cat "$OUT/manifest.txt" >&2
+	cat >&2 <<EOF
+release: next, push the tag on its own (never together with main):
+  git push origin $TAG
+then approve the release environment in the run: https://github.com/$REPO/actions/workflows/release.yml
+once its goreleaser job has filled the draft, sign it with your hardware key
+(with the same SEAMLESS_RELEASE_SIGNER):
+  scripts/release/sign.sh $TAG
+then approve the run's publish job, and once it has published:
+  scripts/release/cask.sh $TAG
+EOF
+}
+
+if [ -n "$SIGN" ]; then
+	[ "$(cat "$OUT/built-commit.txt" 2>/dev/null)" = "$HEAD" ] ||
+		die "$OUT holds no finished build of $HEAD: run scripts/release/macos.sh $TAG"
+	[ -n "$DRAFT_ID" ] || die "there is no draft release $TAG on $REPO: run scripts/release/macos.sh $TAG"
+	RK=$OUT/releasekit
+	"$RK" check-darwin -tag "$TAG" -tag-object "$OUT/tag-message.txt" -assets "$OUT/assets" >/dev/null
+	rm -rf "$OUT/draft"
+	tag_release
+	exit 0
+fi
+
 rm -rf "$OUT"
 mkdir -p "$OUT/assets"
 
@@ -389,35 +456,7 @@ while IFS= read -r name; do
 done <"$OUT/draft-assets.txt"
 gh release upload "$TAG" --repo "$REPO" --clobber "$OUT"/assets/*
 say "uploaded $(cd "$OUT/assets" && echo *)"
-# Read the draft back the way release.yml will, and hold it to the manifest.
-scripts/release/fetch-draft.sh "$TAG" "$OUT/draft" "$REPO"
-"$RK" check-darwin -tag "$TAG" -tag-object "$OUT/tag-message.txt" -assets "$OUT/draft" >/dev/null
+# What --sign may take up again: this commit's build, all of it on the draft.
+printf '%s\n' "$HEAD" >"$OUT/built-commit.txt"
 
-# --- the tag: SSH-signed and annotated, with the manifest -------------------
-if [ "$SIGNER" = none ]; then
-	git tag -s "$TAG" -F "$OUT/tag-message.txt" "$HEAD"
-elif [ -n "$SIGNER_KEY" ]; then
-	/usr/bin/env -i "$SIGNER" tag "$ROOT" "$TAG" "$HEAD" --key "$SIGNER_KEY" -F "$OUT/tag-message.txt" ||
-		die "the release signing helper did not sign $TAG"
-else
-	/usr/bin/env -i "$SIGNER" tag "$ROOT" "$TAG" "$HEAD" -F "$OUT/tag-message.txt" ||
-		die "the release signing helper did not sign $TAG"
-fi
-[ "$(git rev-parse "$TAG^{commit}")" = "$HEAD" ] || die "the tag $TAG does not name $HEAD; git tag -d $TAG, and run again"
-verify_tag "$TAG" ||
-	die "$TAG does not verify against scripts/release/tag_signers (with /usr/bin/ssh-keygen); git tag -d $TAG, and run again"
-git cat-file tag "$TAG" >"$OUT/tag-object.txt"
-"$RK" check-darwin -tag "$TAG" -tag-object "$OUT/tag-object.txt" -assets "$OUT/draft" >/dev/null
-
-say "ready: the draft $TAG holds the macOS assets, and the signed tag $TAG names them:"
-cat "$OUT/manifest.txt" >&2
-cat >&2 <<EOF
-release: next, push the tag on its own (never together with main):
-  git push origin $TAG
-then approve the release environment in the run: https://github.com/$REPO/actions/workflows/release.yml
-once its goreleaser job has filled the draft, sign it with your hardware key
-(with the same SEAMLESS_RELEASE_SIGNER):
-  scripts/release/sign.sh $TAG
-then approve the run's publish job, and once it has published:
-  scripts/release/cask.sh $TAG
-EOF
+tag_release

@@ -119,7 +119,10 @@ the repository root, an OpenSSH allowed_signers file in the namespace
      `/usr/bin/ssh-keygen`.
 
    Its output is in `dist/macos-<version>/`. Notarization usually takes a few
-   minutes.
+   minutes, and the prompt for the PIN comes after it. If nobody answers, the
+   prompt ends and so does the script, with no tag made. Then run
+   `scripts/release/macos.sh vX.Y.Z --sign`: it signs what was built. A run
+   without `--sign` would build other binaries.
 3. **Push the tag on its own:** `git push origin vX.Y.Z`. Never push it in the
    same command as main.
 4. **Approve the build.** The run waits for the owner to approve its
