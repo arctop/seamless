@@ -198,6 +198,9 @@ abstract class CheckManifest : DefaultTask() {
         for (one in asked.map { it.android("name") }) {
             want(one in permissions.get(), "the permission $one: not one this app has a reason for")
         }
+        for (one in permissions.get() - asked.map { it.android("name") }.toSet()) {
+            want(false, "the permission $one: listed in store/permissions.txt, and not asked for")
+        }
 
         val rules = read(extractionRules)
         want(rules.all("include").isEmpty(), "data extraction rules: something is included")

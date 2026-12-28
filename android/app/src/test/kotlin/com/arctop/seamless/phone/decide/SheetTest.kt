@@ -188,13 +188,25 @@ class SheetTest {
     fun aServerThatKnowsNoProcessIsNotDrawnAsTheAdministrators() {
         val asked = row("access-grant-read-only")
         val known = String(Vectors.facts.getValue("access-grant-read-only"))
-        val none = known.replace(Regex("\"pid\":\"[0-9]*\""), "\"pid\":\"\"").replace(Regex("\"uid\":\"[0-9]*\""), "\"uid\":\"0\"")
-        assertNotEquals(known, none)
+        val drawn = { pid: String, uid: String, program: String ->
+            val facts = listOf("pid" to pid, "uid" to uid, "program" to program).fold(known) { text, (member, value) ->
+                text.replace(Regex("\"$member\":\"[^\"]*\""), "\"$member\":\"$value\"")
+            }
+            assertNotEquals(known, facts)
+            sheetOf(Row.Whole(asked.item, read = true, facts = Facts.read(facts.toByteArray())))
+        }
         val labels = { sheet: Sheet -> sheet.signed.map { it.label } }
-        assertTrue(labels(sheetOf(asked)).containsAll(listOf("User id", "Program", "Process")))
-        val sheet = sheetOf(Row.Whole(asked.item, read = true, facts = Facts.read(none.toByteArray())))
-        assertFalse("User id" in labels(sheet))
-        assertTrue(sheet.signed.single { it.label == "Process" }.value.contains("does not know"))
+        val three = listOf("User id", "Program", "Process")
+        assertTrue(labels(sheetOf(asked)).containsAll(three))
+        // The server writes a number in any case (internal/approval/phone_facts.go): 0 for a process it does not know.
+        for (sheet in listOf(drawn("0", "0", ""), drawn("", "0", ""))) {
+            assertFalse("User id" in labels(sheet))
+            assertFalse("Program" in labels(sheet))
+            assertTrue(sheet.signed.single { it.label == "Process" }.value.contains("does not know"))
+        }
+        // What it does know is never hidden behind these words.
+        assertTrue(labels(drawn("0", "501", "")).containsAll(three))
+        assertTrue(labels(drawn("0", "0", "claude")).containsAll(three))
     }
 
     /** What the server's live detail names (internal/needs/detail.go) reads as words, not as a member of an answer. */

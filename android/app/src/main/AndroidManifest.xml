@@ -20,8 +20,12 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <!-- The camera, to read the server's pairing code. Asked for when you choose to scan, never before; the line can
-         always be typed instead. No phone needs a camera to install this app. -->
+         always be typed instead. No phone needs a camera to install this app: a store that reads the permission as a need
+         for a back camera is told so too. -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
     <uses-feature
         android:name="android.hardware.camera.any"
         android:required="false" />

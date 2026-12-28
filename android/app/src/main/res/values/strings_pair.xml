@@ -6,6 +6,7 @@
     <string name="pair_title">Pair this phone</string>
     <string name="pair_intro">On your server, open Devices in the console, or run seamlessd devices phone in a terminal. Either shows a line that starts with seamless-pair: and is no secret. Type or paste it here.</string>
     <string name="pair_code_label">The server\'s pairing line</string>
+    <string name="pair_names">It names this server</string>
     <string name="pair_name_label">A name for this phone</string>
     <string name="pair_name_rule">Lower-case letters, digits, - _ and .</string>
     <string name="pair_name_fitted">The server takes lower-case letters, digits, - _ and . in a name, so what you typed was changed to fit.</string>
@@ -41,10 +42,11 @@
 
     <string name="paired_title">Paired</string>
     <string name="paired_text">This phone is paired with %1$s as %2$s.</string>
+    <string name="paired_pinned">Android no longer vouches for this server\'s certificate, so this phone now holds itself to the exact one of the code you took. When the server gets another certificate, scan its code again.</string>
     <string name="paired_done">Done</string>
     <string name="again_title">Scan the server\'s code again</string>
-    <string name="again_text">For when %1$s shows another certificate than the one this phone holds. This phone stays paired as it is, with its keys, until the server at the certificate of the new line has shown that it knows this phone. Type or paste the server\'s pairing line.</string>
-    <string name="again_text_scan">For when %1$s shows another certificate than the one this phone holds. This phone stays paired as it is, with its keys, until the server at the certificate of the new code has shown that it knows this phone. Scan the server\'s code, or type or paste its pairing line.</string>
+    <string name="again_text">For when %1$s shows another certificate than the one this phone holds. Take the line from your own server only: from then on this phone trusts the certificate it names. Until the server there lists this phone, the phone stays paired as it is, with its keys. Type or paste the server\'s pairing line.</string>
+    <string name="again_text_scan">For when %1$s shows another certificate than the one this phone holds. Take the code from your own server only: from then on this phone trusts the certificate it names. Until the server there lists this phone, the phone stays paired as it is, with its keys. Scan the server\'s code, or type or paste its pairing line.</string>
     <string name="again_back">Back</string>
     <string name="paired_unpair">Unpair this phone</string>
     <string name="unpair_sure">Unpair this phone? It stops working with the server at once. Pairing it again takes the step in a terminal on the server.</string>
