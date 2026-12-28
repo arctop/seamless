@@ -652,6 +652,9 @@ type apiWakes struct {
 	sigs      []apiSig
 	followers map[*apiFollower]struct{}
 	follows   int
+	// batch runs at every After, once its rows are chosen: what happens while
+	// a stream writes them.
+	batch func()
 }
 
 type apiFollower struct {
@@ -713,9 +716,19 @@ func (f *apiFollower) Now(context.Context) (notify.Moment, error) {
 	return m, nil
 }
 
+// during sets what runs while a stream writes a batch.
+func (w *apiWakes) during(batch func()) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.batch = batch
+}
+
 func (f *apiFollower) After(_ context.Context, cursor string, limit int) ([]notify.Signal, error) {
 	f.w.mu.Lock()
 	defer f.w.mu.Unlock()
+	if f.w.batch != nil {
+		defer f.w.batch()
+	}
 	start := 0
 	if cursor != notify.Beginning {
 		i := slices.IndexFunc(f.w.sigs, func(s apiSig) bool { return s.ID == cursor })
@@ -759,6 +772,8 @@ type apiRig struct {
 	// ahead is how far the handler's clock is ahead of the edge's, which
 	// stands at apiNow: a test moves it to bring a session's end near.
 	ahead atomic.Int64
+	// paired is what the store says of every phone (Config.Paired).
+	paired atomic.Bool
 }
 
 // newAPIRig starts a server with the phones feature on. The clock stands at
@@ -773,8 +788,10 @@ func newAPIRig(t testing.TB, lim Limits) *apiRig {
 	r := &apiRig{t: t, db: db, fake: newAPIFake(t), wakes: &apiWakes{}, now: now, push: &apiPush{}}
 	r.svc = devices.New(devices.Config{DB: db, Events: events.NewRecorder(db), Phones: &devices.PhonesConfig{}, Now: now, Logger: quiet})
 	r.h, err = New(Config{Backend: r.fake, Wakes: r.wakes, Push: r.push, Logger: quiet, Limits: lim,
-		Now: func() time.Time { return apiNow.Add(time.Duration(r.ahead.Load())) }})
+		Now:    func() time.Time { return apiNow.Add(time.Duration(r.ahead.Load())) },
+		Paired: func(context.Context, devices.Phone) bool { return r.paired.Load() }})
 	require.NoError(t, err)
+	r.paired.Store(true)
 	mux := http.NewServeMux()
 	r.h.Register(mux)
 	r.srv = httptest.NewUnstartedServer(r.svc.Edge(mux))

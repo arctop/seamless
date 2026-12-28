@@ -266,6 +266,20 @@ func (h *Handler) serveStream(q *request) {
 		}
 		return true
 	}
+	// over asks, before a batch of a backlog is read, what the wait below
+	// asks between two backlogs: a long one is not told past the stream's end.
+	over := func() bool {
+		select {
+		case <-ctx.Done():
+		case <-st.end:
+			end(st.reason)
+		case <-deadline.C:
+			end(untilReason)
+		default:
+			return !look()
+		}
+		return true
+	}
 	for {
 		select {
 		case <-ctx.Done():
@@ -289,10 +303,10 @@ func (h *Handler) serveStream(q *request) {
 				end(endServer)
 				return
 			}
-			if !look() {
-				return
-			}
 			for {
+				if over() {
+					return
+				}
 				sigs, err := f.After(ctx, cursor, streamBatch)
 				if errors.Is(err, notify.ErrUnknownCursor) {
 					// What was missed cannot be told: the phone loads its
