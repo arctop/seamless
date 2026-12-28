@@ -52,6 +52,78 @@ class SigningTest {
         assertTrue((signing.title + signing.text).codePoints().noneMatch(::hides))
     }
 
+    /** The conversation of the vectors with other texts in its sealed lines and its asker: whoever wrote those chose them. */
+    private fun conversation(vararg values: Pair<String, String>): Item {
+        var text = sealed("conversation")
+        for ((name, value) in values) {
+            val member = if (name == "asker") Regex("(\"asker\":\\{\"account\":\"[^\"]*\",\"name\":)\"[^\"]*\"")
+            else Regex("(\"name\":\"$name\",\"sum\":\"[^\"]*\",\"value\":)\"[^\"]*\"")
+            assertEquals("the conversation has one $name", 1, member.findAll(text).count())
+            text = text.replace(member) { it.groupValues[1] + "\"$value\"" }
+        }
+        return Item.read(text.toByteArray())
+    }
+
+    private val suggested = "01MA0000000000000000000002"
+    private val unnamed = "01MA0000000000000000000003"
+
+    private fun opened(item: Item, with: String, duration: String, release: String): Signing {
+        val params = mapOf("counterpart" to with, "duration" to duration, "release" to release).mapValues { Json.Text(it.value) }
+        val answer = Ticket(ticket.ticket, ticket.challenge, mapOf("open" to "sha256:" + "ab".repeat(32)))
+        val choice = Choice(listOf(item), "open", params)
+        return choice.signing(answer, device, credential).also { assertArrayEquals(choice.message(answer, device, credential), it.message()) }
+    }
+
+    @Test
+    fun aConversationsPromptNamesTheProjectsTheTimeWhatMayCrossAndBothSessions() {
+        val item = conversation("requester_home" to "example-ops", "asker" to "cc/one", "suggested_name" to "cc/two")
+        val words = opened(item, suggested, "2h", "no")
+        assertEquals("Open a conversation", words.title)
+        assertEquals("example-finance with example-ops, 2 hours, words only, between cc/one and cc/two", words.text)
+        // Whether content may cross is the choice that matters most: each answer has words of its own.
+        assertEquals(
+            "example-finance with example-ops, This session, content may cross, between cc/one and cc/two",
+            opened(item, suggested, "session", "yes").text,
+        )
+        // Without a home the requester works in the global scope.
+        assertTrue(opened(conversation("requester_home" to ""), suggested, "1h", "no").text.contains(" with the global scope, 1 hour, "))
+    }
+
+    @Test
+    fun aSessionNobodySignedTheNameOfIsNamedByTheIdThatIsSigned() {
+        // The name beside a session of the server's live list is no part of the message. Its id is.
+        val item = conversation("asker" to "cc/one", "suggested_name" to "cc/two")
+        assertTrue(opened(item, unnamed, "1h", "no").text.endsWith(", between cc/one and session $unnamed"))
+    }
+
+    @Test
+    fun oddCharactersInAConversationsNamesAreWrittenOut() {
+        val item = conversation("requester_home" to "ex" + cp(0x202e) + "ops", "asker" to "cc/" + cp(0x200b) + "one", "suggested_name" to "cc/" + cp(0x05d0))
+        val words = opened(item, suggested, "4h", "no").text
+        assertTrue(words, words.contains(" with ex<U+202E>ops, 4 hours, words only, between cc/<U+200B>one and cc/" + cp(0x05d0)))
+        assertTrue(words.codePoints().noneMatch(::hides))
+    }
+
+    @Test
+    fun aLongNameIsShortenedInViewAndTakesNothingAfterItAway() {
+        val long = "example-" + "x".repeat(200) + cp(0x202e) + "tail"
+        val item = conversation("requester_home" to long, "asker" to long, "suggested_name" to long)
+        val words = opened(item, suggested, "2h", "yes").text
+        val short = "example-" + "x".repeat(16) + "...<U+202E>tail (213 characters)"
+        assertEquals("example-finance with $short, 2 hours, content may cross, between $short and $short", words)
+        // One that fits is whole.
+        val fits = "a".repeat(48)
+        assertTrue(opened(conversation("asker" to fits), suggested, "2h", "yes").text.contains(" between $fits and "))
+    }
+
+    @Test
+    fun aDeniedConversationIsNamedOnce() {
+        val item = conversation("requester_home" to "example-ops", "asker" to "cc/one")
+        val words = Choice(listOf(item), "deny").signing(ticket, device, credential)
+        assertEquals("Deny a conversation", words.title)
+        assertEquals("example-finance with example-ops, asked for by cc/one", words.text)
+    }
+
     @Test
     fun anUnlockAndAPairingSayWhatTheirMessagesSay() {
         val unlock = UnlockMessage(

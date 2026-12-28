@@ -10,6 +10,7 @@ import com.arctop.seamless.phone.core.Refused
 import com.arctop.seamless.phone.core.Ticket
 import com.arctop.seamless.phone.diary.Day
 import com.arctop.seamless.phone.diary.dayOf
+import com.arctop.seamless.phone.home.Times
 import com.arctop.seamless.phone.link.Link
 import com.arctop.seamless.phone.link.NoReply
 import com.arctop.seamless.phone.link.Reply
@@ -124,8 +125,11 @@ class LinkApi(private val link: Link) : OwnerApi {
                     count = first.count("count"),
                     rows = rows,
                     // A wake row without an item is all this phone is told of something that waits where it cannot look.
-                    reduced = wake.list("waiting").map { Reading(it) }.filter { it.text("item").isEmpty() }
-                        .map { Reduced(it.text("kind"), it.text("id"), it.text("ts")) },
+                    reduced = hidden(
+                        wake.list("waiting").map { Reading(it) }.filter { it.text("item").isEmpty() }
+                            .map { Reduced(it.text("kind"), it.text("id"), it.text("ts")) },
+                        rows, first.texts("locked"),
+                    ),
                     locked = first.texts("locked"),
                     open = open.filter { it.project in unlocked },
                     cursor = wake.text("cursor"),
@@ -467,4 +471,28 @@ internal class Reading(val value: Json) {
     }
 
     private fun wrong(): Nothing = throw Refusal(Why.Answer)
+}
+
+/** An id as the server names it in a wake row. Whatever else a thing is called, the row leaves out. */
+private val NAMED = Regex("[0-7][0-9A-HJKMNP-TV-Z]{25}", RegexOption.IGNORE_CASE)
+
+/**
+ * What waits inside a locked project, of the wake rows that name no item ([nameless]).
+ *
+ * The server leaves the item out for three reasons and the row does not say which: its project is locked to this
+ * phone, it is a board conversation, or its id is no ULID. The last two are in the list ([rows]) like every other
+ * item, so each of those there takes one row of its kind with it: the first that is not older than its own wait. What
+ * is left is what this phone cannot look at. Where no project is closed ([locked]) there is no such thing.
+ */
+internal fun hidden(nameless: List<Reduced>, rows: List<Row>, locked: List<String>): List<Reduced> {
+    if (locked.isEmpty()) return emptyList()
+    val left = nameless.toMutableList()
+    val unnamed = rows.filterIsInstance<Row.Whole>().map { it.item }
+        .filter { it.kind == "board-conversation" || !NAMED.matches(it.thing) }
+    for (item in unnamed.sortedBy { Times.instant(it.since) }) {
+        val since = Times.instant(item.since) ?: continue
+        val own = left.filter { it.kind == item.kind && Times.instant(it.at)?.isBefore(since) == false }.minByOrNull { Times.instant(it.at)!! }
+        if (own != null) left -= own
+    }
+    return left
 }

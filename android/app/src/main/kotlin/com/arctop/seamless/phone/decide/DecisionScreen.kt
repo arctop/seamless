@@ -446,7 +446,7 @@ private fun ColumnScope.Choices(row: Waiting.Whole, chosen: Chosen) {
         for ((id, name, suggested) in all) {
             Option(
                 name, chosen.counterpart == id, { chosen.counterpart = id }, foreign = true,
-                note = if (suggested) "Suggested by the requester, in the signed part" else "From the server's live list, not signed",
+                note = if (suggested) "Suggested by the requester, in the signed part" else "You sign its id: ${iso(id)}. The name is from the server's live list, not signed",
                 tag = "counterpart $id",
             )
         }

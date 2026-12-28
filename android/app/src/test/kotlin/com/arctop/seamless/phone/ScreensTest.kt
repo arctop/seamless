@@ -345,6 +345,18 @@ class ScreensTest {
     }
 
     @Test
+    fun aSessionTheRequesterDidNotNameStandsThereWithTheIdThatIsSigned() {
+        val more = """"detail":[],"choices":{"durations":["1h"],"counterparts":[{"session":"01MA0000000000000000000007","name":"cc/7g8h","project":"p"}]}"""
+        val server = Vectors.server().apply { things += Vectors.thing("conversation", more) }
+        app.start(server, TestApprover())
+        open(server.things.single().item.id)
+        reach("counterpart 01MA0000000000000000000007")
+        says("counterpart 01MA0000000000000000000007", "cc/7g8h")
+        // The prompt names it by its id, since nothing signed holds its name: so the id is here, beside the name.
+        says("counterpart 01MA0000000000000000000007", "01MA0000000000000000000007")
+    }
+
+    @Test
     fun aMoveThatIsForGoodOffersNoTimeAndSaysSo() {
         val case = Vectors.decision("approve-access-move")
         val server = Vectors.serverFor(case)
