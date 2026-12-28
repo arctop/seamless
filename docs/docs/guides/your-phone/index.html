@@ -272,7 +272,8 @@ of a plan, for an answer only you have. With this feature on, a phone with the
 Seamless app shows what waits and lets you decide it with a fingerprint, one
 decision at a time.</p>
 <p>It is optional and off by default. A server that never turns it on has no
-address for phones, no row for them on a page, and nothing that sends to one.
+address for phones and nothing that sends to one. Its console says so under
+<strong>Settings &gt; Features</strong>, and nowhere else.
 There is no Seamless account and no service in between: the phone talks to your
 server itself, over TLS.</p>
 <h2 id="what-it-does">What the phone can and cannot do</h2>
@@ -348,7 +349,8 @@ itself, never through a computer's relay. The public internet is
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="nt">phones</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="w">
 </span></span></span></code></pre></div>
 <p><code>SEAMLESS_FEATURES_PHONES=true</code> in the daemon's environment does the same. The
-console has no switch for it. Restart the daemon
+console shows how it stands under <strong>Settings &gt; Features</strong>, and has no switch
+for it. Restart the daemon
 (<a href="../../reference/service/">how</a>), then ask doctor:</p>
 <div class="code-block" data-lang="bash"><pre class="chroma"><code><span class="line"><span class="cl">seamlessd doctor
 </span></span></code></pre></div>

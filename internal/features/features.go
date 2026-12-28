@@ -149,9 +149,10 @@ const Warrants Key = "warrants"
 // short sessions on the owner API with a hardware-bound key.
 //
 // It is a feature of another kind than the ones above, and it is NOT in the
-// registry: Registry and Get do not list it, so it has no Settings row, no
-// first-run line and no console switch, and an install that never turned it
-// on shows no word of it. It opens a new way in at the network edge, so only
+// registry: Registry and Get do not list it, so it has no console switch and
+// no first-run line. Settings > Features shows it in a row of its own that
+// says how it stands and where it is turned on, and an install that never
+// turned it on shows no other word of it. It opens a new way in at the network edge, so only
 // the config file or the environment turns it on (config.Features.Phones is
 // not part of the console's override row), and the daemon reads it once, as
 // it starts. Enabled answers it like any other key. It also needs a server

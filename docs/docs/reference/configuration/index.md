@@ -542,9 +542,10 @@ environment alone turn it on, no stored override covers it, and a restart
 applies it. It needs TLS on the daemon's own listener (`tls.cert_file` and
 `tls.key_file`), since nothing of a phone's is served over plain http,
 loopback included. Asked for where it cannot start, it stays off, and
-`seamlessd doctor` (`phones`) and one line at startup say why. Off, the owner
-API does not exist and no phone pairs or opens a session; no phone is
-deleted, and the ones the server still holds stay listed and revocable.
+`seamlessd doctor` (`phones`), **Settings > Features** in the console and one
+line at startup say why. Off, the owner API does not exist and no phone pairs
+or opens a session; no phone is deleted, and the ones the server still holds
+stay listed and revocable.
 
 The keys of the `phones:` block are read from the file alone:
 
@@ -1012,11 +1013,11 @@ features:
   # itself (tls.cert_file and tls.key_file): nothing of a phone's crosses
   # plain http, loopback included, so a proxy that ends TLS must dial this
   # daemon over TLS too (the phones block below). Asked for where it cannot
-  # start, it stays off, and `seamlessd doctor` and one line at startup say
-  # why. Off, no phone pairs or opens a session and the owner API does not
-  # exist; no phone is deleted. The key is new in this release and older
-  # releases refuse config keys they do not know, so it is left commented out
-  # here.
+  # start, it stays off, and `seamlessd doctor`, the console's Settings >
+  # Features and one line at startup say why. Off, no phone pairs or opens a
+  # session and the owner API does not exist; no phone is deleted. The key is
+  # new after v0.14.4 and older releases refuse config keys they do not know,
+  # so it is left commented out here.
   # env: SEAMLESS_FEATURES_PHONES
   # phones: false
 
@@ -1616,7 +1617,7 @@ update:
 # Paired phones (features.phones: off by default, and turned on in this file
 # or the environment only). Every key of this block is read from the file
 # alone, once, when the daemon starts: none has an environment override and
-# the console changes none. The block is new in this release and older
+# the console changes none. The block is new after v0.14.4 and older
 # releases refuse config keys they do not know, so it is left commented out
 # here.
 # phones:

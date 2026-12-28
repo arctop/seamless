@@ -50,6 +50,18 @@
         </details>
         {{end}}
         {{end}}
+        {{/* Phones: no switch, so nothing here posts (settings_phones.go). */ -}}
+        {{with .Phones}}
+        <div class="feature-row" data-feature="phones" data-phones-state="{{.State}}" id="feature-phones">
+          <span class="feature-row-ico" aria-hidden="true">{{icon .Icon}}</span>
+          <div class="feature-row-text">
+            <div class="feature-row-head"><strong class="feature-row-name">Phones</strong><span class="badge compact quiet">{{.Badge}}</span></div>
+            <p class="feature-row-line">Decide what waits on you from your phone, with a fingerprint each time.</p>
+            <p class="feature-row-needs">{{.Note}}</p>
+          </div>
+          <span class="feature-row-screens"><a class="btn small" href="{{.Href}}">{{.Link}} {{icon "arrow-right"}}</a></span>
+        </div>
+        {{end}}
         <div class="feature-rows-save"><button class="btn small primary" type="submit">{{icon "check"}} Save features</button></div>
       </form>
       {{if .FeaturesOverridden}}<form id="features-reset" method="post" action="/console/settings/features/reset"></form>{{end}}

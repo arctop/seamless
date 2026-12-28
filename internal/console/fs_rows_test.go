@@ -120,8 +120,8 @@ func TestFsFeaturesSection_RowsThatSaveAtOnce(t *testing.T) {
 	require.Equal(t, []string{`<form class="feature-rows" method="post" action="/console/settings/features" data-features-form data-autosave data-autosave-note="Agents see it from their next session.">`},
 		forms, "one form, saving at once; the reset form is drawn only with an override")
 	form := sec[strings.Index(sec, "<form "):strings.Index(sec, "</form>")]
-	require.Len(t, regexp.MustCompile(`<div class="feature-row(?: is-on)?" data-feature="`).FindAllString(sec, -1), len(features.Registry()),
-		"one row per feature")
+	require.Len(t, regexp.MustCompile(`<div class="feature-row(?: is-on)?" data-feature="`).FindAllString(sec, -1), len(features.Registry())+1,
+		"one row per feature, and the phones' own, which has no switch")
 	require.Equal(t, len(features.Registry()), strings.Count(form, `type="checkbox" role="switch"`), "every switch is in the one form")
 
 	for _, f := range features.Registry() {
