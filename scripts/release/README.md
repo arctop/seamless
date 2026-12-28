@@ -217,6 +217,8 @@ version), except that the tree must be clean. The archives and their
 `android/RELEASE.md` has all of it: the keys, Google Play, the version code, and
 what to do when a key is stolen. In short, for a release that carries the app:
 
+- **`scripts/release/android-keys.sh` tries the three keys** without a release,
+  any time.
 - **`scripts/release/android.sh vX.Y.Z` runs before `macos.sh`,** on the same
   commit. It builds the APK and Google Play's bundle from the commit, builds the
   APK a second time in another folder and compares, asks for the keys'
