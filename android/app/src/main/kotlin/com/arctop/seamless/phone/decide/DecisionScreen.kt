@@ -73,7 +73,6 @@ import com.arctop.seamless.phone.ui.dawn
 import com.arctop.seamless.phone.ui.disc
 import com.arctop.seamless.phone.ui.grouped
 import com.arctop.seamless.phone.ui.kindIcon
-import com.arctop.seamless.phone.ui.outsideAscii
 import kotlinx.coroutines.launch
 
 /** What the owner chose on one screen. It lives as long as the screen shows this very item, and no longer. */
@@ -217,7 +216,7 @@ fun DecisionScreen(
             // The title and the asker are the app's sentences, with the handed values in them set apart (Sheet).
             Say(sheet.title, Modifier.semantics { testTag = "title" }, Type.title)
             if (sheet.who.isNotEmpty()) Say("Asked by " + sheet.who, style = Type.small)
-            if (sheet.whoOdd) Chip("The asker's name holds characters outside plain ASCII", LocalPalette.current.wait, LocalPalette.current.waitSoft)
+            Marks(sheet.whoMarks)
         }
         if (!desk.shelf.fresh) {
             Notice(
@@ -361,14 +360,17 @@ private fun SaidBlock(said: Said) {
             when {
                 said.text.isNotEmpty() ->
                     Foreign(said.text, place.semantics { testTag = "said " + said.label }, Type.body.copy(color = palette.ink, fontSize = 17.sp, lineHeight = 25.sp), lines = true)
-                said.altered -> Say("It held hidden characters alone, and nothing to read.", place)
-                else -> Say("Nothing was said.", place)
+                !said.altered -> Say("Nothing was said.", place)
             }
         }
-        if (said.cut) Chip("There is more than is shown here", palette.wait, palette.waitSoft)
-        if (said.altered && said.text.isNotEmpty()) Chip("Hidden characters were dropped from this text", palette.wait, palette.waitSoft)
-        if (said.differs) Chip("Shown on one line: the stored text has line breaks or other spacing", palette.wait, palette.waitSoft)
+        Marks(said.marks)
     }
+}
+
+/** What has to stand beside a value ([Sheet.marks]). */
+@Composable
+internal fun Marks(marks: List<String>) {
+    for (mark in marks) Chip(mark, LocalPalette.current.wait, LocalPalette.current.waitSoft)
 }
 
 /** Facts one under the other, a hairline between two, and over a part of them what it is about. */
@@ -427,10 +429,7 @@ private fun StatedValue(stated: Stated) {
         }
     }
     if (stated.value.isEmpty() && stated.values.isEmpty()) Say("none", style = style.copy(color = palette.faint))
-    if (stated.cut) Chip("There is more than is shown here", palette.wait, palette.waitSoft)
-    if (stated.plain && (outsideAscii(stated.value) || stated.values.any(::outsideAscii))) {
-        Chip("Holds characters outside plain ASCII", palette.wait, palette.waitSoft)
-    }
+    Marks(stated.marks)
 }
 
 /** What the answer says beside the signed part. It looks different on purpose. */
@@ -453,8 +452,7 @@ private fun UnsignedPanel(sheet: Sheet, through: String) {
         if (through.isNotEmpty()) Say("Read through your unlock of ${iso(through)}. Kept in memory only, and dropped when it ends.", style = Type.small)
         for (name in sheet.mismatched) {
             Notice(
-                "$name, as the server sends it now, does not match the digest in the signed part. Do not rely on it.",
-                ink = palette.danger, fill = palette.dangerSoft, icon = R.drawable.ic_warning, tag = "mismatch",
+                mismatch(name), ink = palette.danger, fill = palette.dangerSoft, icon = R.drawable.ic_warning, tag = "mismatch",
             )
         }
         for (said in sheet.unsignedSaid) SaidBlock(said)

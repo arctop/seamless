@@ -2,11 +2,13 @@ package com.arctop.seamless.phone.decide
 
 import com.arctop.seamless.phone.FakeServer
 import com.arctop.seamless.phone.Vectors
+import com.arctop.seamless.phone.api.Extra
 import com.arctop.seamless.phone.api.LinkApi
 import com.arctop.seamless.phone.api.Row
 import com.arctop.seamless.phone.core.Base64Url
 import com.arctop.seamless.phone.core.Decisions
 import com.arctop.seamless.phone.core.Facts
+import com.arctop.seamless.phone.core.Hash
 import com.arctop.seamless.phone.core.Item
 import com.arctop.seamless.phone.core.Wording
 import com.arctop.seamless.phone.core.iso
@@ -278,6 +280,37 @@ class SheetTest {
     fun aTaskWhoseTextIsCutIsNotWholeInAList() {
         assertTrue(listsWhole(row("step-approval")))
         assertFalse(listsWhole(row("step-approval-long-body")))
+    }
+
+    /** Whatever a task's own screen warns of keeps it out of a list, which says none of it. */
+    @Test
+    fun aTaskWithAnyMarkIsNotWholeInAList() {
+        val plain = Vectors.items.getValue("step-approval").decodeToString()
+        fun changed(from: String, to: String): Row.Whole {
+            assertTrue(from, from in plain)
+            return Row.Whole(Item.read(plain.replaceFirst(from, to).toByteArray()), read = true)
+        }
+        // A Cyrillic letter that looks like the Latin one.
+        val twin = Char(0x0430)
+        val sum = Hash.sum(listOf("Keep 30" + Char(10) + "days.")).text
+        val body = "\"name\":\"body\",\"sum\":\"\""
+        for ((row, mark) in listOf(
+            changed("\"name\":\"cx/9f\"", "\"name\":\"cx/9f$twin\"") to "The asker's name holds characters outside plain ASCII",
+            changed("_example_dispatch", "_ex${twin}mple_dispatch") to "The asker's name holds characters outside plain ASCII",
+            changed("\"program\":\"\"", "\"program\":\"/opt/${twin}gent\"") to "The asker's name holds characters outside plain ASCII",
+            changed("\"project\":\"example-ops\"", "\"project\":\"ex${twin}mple-ops\"") to "Holds characters outside plain ASCII",
+            changed(body, "\"name\":\"body\",\"sum\":\"$sum\"") to "Shown on one line: the stored text has line breaks or other spacing",
+        )) {
+            assertEquals(listOf(mark), sheetOf(row).marks)
+            assertFalse(mark, listsWhole(row))
+        }
+        assertEquals(emptyList<String>(), sheetOf(changed("example-ops", "example-two")).marks)
+
+        // The stored text with its line break, read whole: it stands in place of the one line, and nothing is left to say.
+        val item = changed(body, "\"name\":\"body\",\"sum\":\"$sum\"").item
+        val whole = { text: String -> Row.Whole(item, read = true, detail = listOf(Extra("body", text, check = "body"))) }
+        assertTrue(listsWhole(whole("Keep 30" + Char(10) + "days.")))
+        assertFalse("a text that does not hold is no whole one", listsWhole(whole("Keep 3" + Char(10) + "days.")))
     }
 
     @Test
