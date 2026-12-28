@@ -113,6 +113,7 @@ func TestLoadFrom_EnvOnlyNoFile(t *testing.T) {
 	t.Setenv("SEAMLESS_GARDENER_DEDUP_THRESHOLD", "0.91")
 	t.Setenv("SEAMLESS_TOOL_EVENT_MAX_CHARS", "4096")
 	t.Setenv("SEAMLESS_TOOL_EVENT_RETENTION_DAYS", "7")
+	t.Setenv("SEAMLESS_GARDENER_INJECTED_TEXT_DAYS", "120")
 	t.Setenv("SEAMLESS_PLAN_CAPTURE_ENABLED", "false")
 	t.Setenv("SEAMLESS_PLAN_CAPTURE_AUTO_TASK", "false")
 	t.Setenv("SEAMLESS_PLAN_CAPTURE_INJECT_RELATED", "false")
@@ -128,6 +129,7 @@ func TestLoadFrom_EnvOnlyNoFile(t *testing.T) {
 	require.Equal(t, 0.91, cfg.Gardener.DedupThreshold)
 	require.Equal(t, 4096, cfg.Budgets.ToolEventMaxChars)
 	require.Equal(t, 7, cfg.Gardener.ToolEventRetentionDays)
+	require.Equal(t, 120, cfg.Gardener.InjectedTextDays)
 	require.Equal(t, 21, cfg.Gardener.StalePlanDays)
 	require.False(t, cfg.PlanCapture.Enabled)
 	require.False(t, cfg.PlanCapture.AutoTask)
@@ -219,6 +221,8 @@ func TestLoadFrom_ExplicitInvalidNumericDoesNotDefault(t *testing.T) {
 		{"zero gardener dedup threshold", "gardener:\n  dedup_threshold: 0\n", "gardener.dedup_threshold"},
 		{"zero gardener staleness", "gardener:\n  staleness_days: 0\n", "gardener.staleness_days"},
 		{"zero session idle", "gardener:\n  session_idle_minutes: 0\n", "gardener.session_idle_minutes"},
+		{"injected text kept too short a time", "gardener:\n  injected_text_days: 29\n", "gardener.injected_text_days"},
+		{"negative injected text age", "gardener:\n  injected_text_days: -1\n", "gardener.injected_text_days"},
 		{"NaN gardener dedup threshold", "gardener:\n  dedup_threshold: .nan\n", "gardener.dedup_threshold"},
 		{"infinite semantic floor", "search:\n  semantic_floor: .inf\n", "search.semantic_floor"},
 		{"NaN briefing utility", "briefing:\n  utility_weight: .nan\n", "briefing.utility_weight"},
@@ -250,9 +254,10 @@ func TestLoadFrom_ExplicitInvalidNumericDoesNotDefault(t *testing.T) {
 	})
 
 	t.Run("zero disabling windows remain valid", func(t *testing.T) {
-		cfg, err := LoadFrom(writeConfig(t, "gardener:\n  tool_event_retention_days: 0\n  stale_plan_days: 0\n  stale_stage_days: 0\n"))
+		cfg, err := LoadFrom(writeConfig(t, "gardener:\n  tool_event_retention_days: 0\n  injected_text_days: 0\n  stale_plan_days: 0\n  stale_stage_days: 0\n"))
 		require.NoError(t, err)
 		require.Zero(t, cfg.Gardener.ToolEventRetentionDays)
+		require.Zero(t, cfg.Gardener.InjectedTextDays)
 		require.Zero(t, cfg.Gardener.StalePlanDays)
 		require.Zero(t, cfg.Gardener.StaleStageDays)
 	})

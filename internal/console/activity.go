@@ -11,6 +11,7 @@ import (
 	"github.com/arctop/seamless/internal/approval"
 	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/features"
+	"github.com/arctop/seamless/internal/gardener"
 	"github.com/arctop/seamless/internal/store"
 )
 
@@ -708,6 +709,8 @@ func gardenerSummary(p map[string]any) string {
 		return "retargeted a move"
 	case "swap":
 		return "swapped which memory a merge keeps"
+	case gardener.ActionTrimInjectedText:
+		return "removed the text of " + plural(payloadInt(p, "deliveries"), "old delivery", "old deliveries") + " to agents"
 	case "utility_armed":
 		if proj := payloadStr(p, "project"); proj != "" {
 			return "armed ranking by use for " + proj

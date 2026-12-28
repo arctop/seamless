@@ -1224,6 +1224,11 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 <td><code>30</code></td>
 </tr>
 <tr>
+<td><code>gardener.injected_text_days</code></td>
+<td>int</td>
+<td><code>90</code></td>
+</tr>
+<tr>
 <td><code>gardener.stale_plan_days</code></td>
 <td>int</td>
 <td><code>14</code></td>
@@ -1970,6 +1975,14 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># events and pending notices are never pruned.</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># env: SEAMLESS_TOOL_EVENT_RETENTION_DAYS</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="nt">tool_event_retention_days</span><span class="p">:</span><span class="w"> </span><span class="m">30</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># Age (days) beyond which the text that reached an agent is deleted from the</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># event log: a session&#39;s or a subagent&#39;s briefing, and what a prompt matched.</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># Which memories it held, for which session and when is kept for good, and so</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># are the prompt, and the text of one that was cut short to fit, which alone</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># says what got through. 0 keeps every text; otherwise at least 30. Commented</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># out here: a release older than this key would refuse it.</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># env: SEAMLESS_GARDENER_INJECTED_TEXT_DAYS</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># injected_text_days: 90</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># Days after which a captured Claude Code plan still in draft/presented is</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># proposed for abandonment (retag plan-status:abandoned). 0 disables the pass.</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># env: SEAMLESS_GARDENER_STALE_PLAN_DAYS</span><span class="w">

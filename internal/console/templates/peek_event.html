@@ -30,6 +30,14 @@
     </section>
     {{end}}
 
+    {{if .TextRemoved}}
+    <section class="card event-memory-card">
+      <header class="event-card-head">
+        <div><span class="event-card-eyebrow">Reached the agent</span><h2>The text is no longer kept</h2><p>Seamless deletes the wording of what reached agents long ago. {{if .Items}}The memories this one held are listed below.{{else}}This one is recorded as holding no memories.{{end}}</p></div>
+      </header>
+    </section>
+    {{end}}
+
     {{if .Items}}
     <section class="card event-memory-card">
       <header class="event-card-head">
@@ -76,7 +84,7 @@
     </section>
     {{end}}
 
-    {{if not (or .Trace.Request .Trace.Response .Items .Subjects)}}
+    {{if not (or .Trace.Request .Trace.Response .TextRemoved .Items .Subjects)}}
     <section class="card event-empty-card">
       <span>{{icon (evtIcon .Event.Kind)}}</span>
       {{if .FieldsHidden}}<div><strong>More was recorded</strong><p>The Advanced level shows this event's fields.</p></div>{{else}}<div><strong>Nothing more was recorded</strong><p>The details beside this are the whole event.</p></div>{{end}}

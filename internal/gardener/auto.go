@@ -23,6 +23,10 @@ const (
 	// gardener's switches on Settings (by: console).
 	ActionSwitches      = "switches"
 	ActionSwitchesReset = "switches_reset"
+	// ActionTrimInjectedText: the upkeep removed the text of what reached
+	// agents long ago (payload: deliveries, how many; before, the time they
+	// were older than).
+	ActionTrimInjectedText = "trim_injected_text"
 	// ActionRunNow: someone asked for a pass. It only proposes.
 	// ActionRequest and ActionSplit are recorded by nothing now: an earlier
 	// release's events, for proposals asked for in words and for a split

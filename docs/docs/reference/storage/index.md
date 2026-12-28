@@ -225,7 +225,14 @@ so losing `seam.db` loses them:
   retrieval stats. A `rule.matched` event (tool-time rules) names the memory,
   the tool, the trigger's mode and the outcome, never the command, and is kept
   like the rest: only the transport events and lock renewals are pruned
-  (`gardener.tool_event_retention_days`). A tool call that repeats its caller's
+  (`gardener.tool_event_retention_days`). The text
+  that reached an agent - a session's or a subagent's briefing, and what a
+  prompt matched - is deleted after 90 days (`gardener.injected_text_days`):
+  the event keeps the ids of the memories it held, their number, its size and
+  the prompt. One that was cut short to fit keeps its text too, which alone
+  says what got through. The space is used again rather than given back, so
+  the database file stops growing by it instead of shrinking; a backup is
+  smaller at once. A tool call that repeats its caller's
   last one and is answered the same is [counted, not
   logged](https://thereisnospoon.org/docs/reference/console/#repeated-calls).
 - `retrieval_stats` - inject/read counters plus the per-memory time-decayed

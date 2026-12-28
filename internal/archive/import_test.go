@@ -581,6 +581,44 @@ func TestImport_Merge(t *testing.T) {
 	require.Equal(t, after, countsOf(t, dst), "an idempotent merge changes no count")
 }
 
+// A merge can bring in injections older than what the upkeep has already been
+// through, so it has the next upkeep look from the log's start again.
+func TestImport_MergeHasOldInjectedTextLookedForAgain(t *testing.T) {
+	ctx := context.Background()
+	src := seedIndexed(t, specA)
+	old := time.Date(2025, 1, 2, 0, 0, 0, 0, time.UTC)
+	cutoff := old.AddDate(1, 0, 0)
+	db := openLockDB(t, src)
+	id, err := events.NewRecorder(db).Record(ctx, core.Event{TS: old, Kind: core.EventInjected, Payload: map[string]any{
+		"hook": "session-start", "content": "<seam-briefing>old words</seam-briefing>", "item_ids": []string{"M1"}}})
+	require.NoError(t, err)
+	require.NoError(t, db.Close())
+	data := exportOf(t, src)
+
+	dst := seedIndexed(t, specB)
+	db = openLockDB(t, dst)
+	_, err = events.NewRecorder(db).TrimInjectedText(ctx, cutoff)
+	require.NoError(t, err)
+	require.NoError(t, db.Close())
+	dry, err := Import(ctx, ImportOptions{DataDir: dst, Src: bytes.NewReader(data), DryRun: true})
+	require.NoError(t, err)
+	require.Equal(t, ModeMerge, dry.Mode)
+	require.NotEmpty(t, settingOf(t, dst, store.SettingInjectedTextTrimmed), "a dry run changes nothing")
+	_, err = Import(ctx, ImportOptions{DataDir: dst, Src: bytes.NewReader(data)})
+	require.NoError(t, err)
+
+	db = openLockDB(t, dst)
+	rec := events.NewRecorder(db)
+	n, err := rec.TrimInjectedText(ctx, cutoff)
+	require.NoError(t, err)
+	require.Equal(t, int64(1), n)
+	ev, ok, err := rec.ByID(ctx, id)
+	require.NoError(t, err)
+	require.True(t, ok)
+	require.NotContains(t, ev.Payload, "content")
+	require.Equal(t, []any{"M1"}, ev.Payload["item_ids"])
+}
+
 func TestImport_MergePathCollisionLeavesTheDestinationFile(t *testing.T) {
 	ctx := context.Background()
 	src := seedIndexed(t, specA)

@@ -12,6 +12,7 @@ import (
 
 	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/events"
+	"github.com/arctop/seamless/internal/gardener"
 	"github.com/arctop/seamless/internal/store"
 )
 
@@ -80,6 +81,11 @@ func TestInjectedEventItemIDs_BothPayloadShapes(t *testing.T) {
 	require.Equal(t, []string{"a", "b"}, injectedEventItemIDs(stored))
 	require.Equal(t, []string{"a", "b"}, toEventRow(live).ItemIDs, "the live row names what reached the agent")
 	require.Nil(t, toEventRow(core.Event{Kind: core.EventMemoryWritten, ItemID: "x"}).ItemIDs, "only injections carry the list")
+}
+
+func TestGardenerSummary_SaysHowManyDeliveriesLostTheirText(t *testing.T) {
+	require.Equal(t, "removed the text of 12 old deliveries to agents", gardenerSummary(map[string]any{"action": gardener.ActionTrimInjectedText, "deliveries": 12.0}))
+	require.Equal(t, "removed the text of 1 old delivery to agents", gardenerSummary(map[string]any{"action": gardener.ActionTrimInjectedText, "deliveries": 1.0}))
 }
 
 // Every proposal kind the store can hold reads as words in the ledger, so a

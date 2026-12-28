@@ -15,10 +15,11 @@
 // raised it, in the name "auto", and stays undoable.
 //
 // The same schedule also does the daemon's upkeep (Housekeep): it refreshes
-// retrieval stats, latches utility ranking, prunes old tool events, reaps idle
-// sessions and settles moot proposals. Upkeep runs whatever gardener.enabled
-// says; the proposal passes (Propose) run only while it is on, on the schedule
-// or when the owner asks for one (RunNow).
+// retrieval stats, latches utility ranking, prunes old tool events, removes the
+// text of what reached agents long ago, reaps idle sessions and settles moot
+// proposals. Upkeep runs whatever gardener.enabled says; the proposal passes
+// (Propose) run only while it is on, on the schedule or when the owner asks for
+// one (RunNow).
 package gardener
 
 import (
@@ -57,6 +58,11 @@ type Config struct {
 	// days on each pass. 0 disables pruning -- deliberately not defaulted,
 	// since 0 means "keep forever".
 	ToolEventRetentionDays int
+	// InjectedTextDays removes the text of what reached agents (briefings and
+	// what a prompt matched) from events older than this many days, which stay
+	// (events.TrimInjectedText). 0 keeps every text -- same contract as
+	// ToolEventRetentionDays.
+	InjectedTextDays int
 	// StalePlanDays proposes abandoning captured Claude Code plans still in
 	// draft/presented after this many days. 0 disables the pass -- deliberately
 	// not defaulted, mirroring ToolEventRetentionDays.
@@ -133,6 +139,7 @@ func FromConfig(g config.Gardener) Config {
 		StalenessDays:          g.StalenessDays,
 		Interval:               time.Duration(g.IntervalMinutes) * time.Minute,
 		ToolEventRetentionDays: g.ToolEventRetentionDays,
+		InjectedTextDays:       g.InjectedTextDays,
 		StalePlanDays:          g.StalePlanDays,
 		StaleStageDays:         g.StaleStageDays,
 		StaleTaskDays:          g.StaleTaskDays,
@@ -328,9 +335,10 @@ func (r PassResult) OK() bool { return len(r.Failed) == 0 }
 
 // Housekeep is the daemon's upkeep, run on the schedule whether or not the
 // proposal passes are on: it refreshes retrieval stats, latches utility
-// ranking, prunes old tool events, reaps idle sessions, records the tab
-// grants' expiries and settles the pending proposals that went moot. Each step is best-effort: a failure is logged and
-// the next step runs.
+// ranking, prunes old tool events, removes the text of what reached agents long
+// ago, reaps idle sessions, records the tab grants' expiries and settles the
+// pending proposals that went moot. Each step is best-effort: a failure is
+// logged and the next step runs.
 func (s *Service) Housekeep(ctx context.Context) {
 	// Staleness reads last-injected/last-read from retrieval_stats, a projection
 	// of the event log, and so do the console and usage_summary; refresh it
@@ -346,6 +354,9 @@ func (s *Service) Housekeep(ctx context.Context) {
 	// retention window. It never touches domain events, so retrieval stats
 	// (built above) are unaffected.
 	s.pruneToolEvents(ctx)
+
+	// What reached agents long ago keeps who got what and loses its wording.
+	s.trimInjectedText(ctx)
 
 	// Bound claim_notices the same way: a delivered notice is never read
 	// again.
@@ -497,6 +508,26 @@ func (s *Service) pruneToolEvents(ctx context.Context) {
 	n += renewals
 	if n > 0 {
 		s.logger.Info("gardener pruned tool events", "deleted", n, "older_than_days", s.cfg.ToolEventRetentionDays)
+	}
+}
+
+// trimInjectedText removes the text of what reached agents longer ago than the
+// configured age (events.TrimInjectedText); which memories it held stays. A
+// pass that removed any leaves an event of its own: how many, and from before
+// when. A non-positive age or a nil recorder disables it. Best-effort: a
+// failure is logged, not returned.
+func (s *Service) trimInjectedText(ctx context.Context) {
+	if s.events == nil || s.cfg.InjectedTextDays <= 0 {
+		return
+	}
+	cutoff := s.now().UTC().AddDate(0, 0, -s.cfg.InjectedTextDays)
+	n, err := s.events.TrimInjectedText(ctx, cutoff)
+	if err != nil {
+		s.logger.Warn("gardener: trim injected text", "error", err)
+	}
+	if n > 0 {
+		s.record(ctx, "", map[string]any{"action": ActionTrimInjectedText, "deliveries": n, "before": core.FormatTime(cutoff)})
+		s.logger.Info("gardener removed the text of old deliveries to agents", "deliveries", n, "older_than_days", s.cfg.InjectedTextDays)
 	}
 }
 

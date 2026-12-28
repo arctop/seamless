@@ -110,6 +110,53 @@ func TestPruneToolEvents_OnlyOldTransport(t *testing.T) {
 	require.Len(t, got2, 2)
 }
 
+// The upkeep takes the text of a delivery past the configured age, on the pass
+// that finds a day's worth due, and with an age of 0 it takes none.
+func TestTrimInjectedText_GoesByTheConfiguredAge(t *testing.T) {
+	ctx := context.Background()
+	db, err := storetest.OpenFresh(t, filepath.Join(t.TempDir(), "seam.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	rec := events.NewRecorder(db)
+	now := time.Date(2026, 12, 28, 0, 0, 0, 0, time.UTC)
+	for id, days := range map[string]int{"01OLD": 91, "01NEW": 89} {
+		_, err := rec.Record(ctx, core.Event{ID: id, TS: now.AddDate(0, 0, -days), Kind: core.EventInjected,
+			Payload: map[string]any{"hook": "session-start", "content": "words", "item_ids": []string{"M1"}}})
+		require.NoError(t, err)
+	}
+	text := func(id string) any {
+		e, ok, err := rec.ByID(ctx, id)
+		require.NoError(t, err)
+		require.True(t, ok)
+		require.Equal(t, []any{"M1"}, e.Payload["item_ids"])
+		return e.Payload["content"]
+	}
+	pass := func(days int, at time.Time) {
+		g := New(db, nil, nil, rec, Config{InjectedTextDays: days}, slog.Default())
+		g.now = func() time.Time { return at }
+		g.trimInjectedText(ctx)
+	}
+	runs := func() (out []map[string]any) {
+		es, err := rec.ByKinds(ctx, []core.EventKind{core.EventGardenerAction}, "", "", 10)
+		require.NoError(t, err)
+		for _, e := range es {
+			out = append(out, e.Payload)
+		}
+		return out
+	}
+	pass(0, now)
+	require.Equal(t, "words", text("01OLD"), "0 keeps every text")
+	require.Empty(t, runs())
+	pass(90, now)
+	require.Nil(t, text("01OLD"))
+	pass(90, now.Add(time.Hour)) // nothing due: no event either
+	require.Equal(t, []map[string]any{{"action": ActionTrimInjectedText, "deliveries": 1.0,
+		"before": core.FormatTime(now.AddDate(0, 0, -90))}}, runs())
+	require.Equal(t, "words", text("01NEW"))
+	pass(90, now.AddDate(0, 0, 2))
+	require.Nil(t, text("01NEW"))
+}
+
 // Forensics retention (write screening): retrieval.injected is a domain
 // event, so the retention prune never takes it, however old -- the record that
 // answers "which sessions received memory M" when M turns out poisoned -- and
