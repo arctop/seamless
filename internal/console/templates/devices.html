@@ -180,7 +180,8 @@
       <strong>{{.Name}}</strong>
       <small>transport key <code>{{.Fingerprint}}</code> &middot; approver key <code>{{.ApproverFingerprint}}</code></small>
       <small>paired {{with .EnrolledAt}}{{clockDate .}}{{end}} in the terminal &middot; {{if .LastUsedAt}}last seen {{clockDate .LastUsedAt}}{{else}}not seen yet{{end}} &middot; it says of itself: {{.Reported}}</small>
-      <form method="post" action="/console/devices/{{.ID}}/revoke">
+      <form{{if .Approved}} class="access-form"{{end}} method="post" action="/console/devices/{{.ID}}/revoke">
+        {{template "phone-approved" .}}
         <button class="btn" type="submit">Revoke</button>
       </form>
     </li>
@@ -198,6 +199,12 @@
       <span class="badge">Phone</span>
       <strong>{{.Name}}</strong>
       <small>{{.Now}}{{with .RevokedAt}} {{clockDate .}}{{end}}{{with .RevokedBy}} from the {{.}}{{end}} &middot; transport key <code>{{.Fingerprint}}</code></small>
+      {{if .Approved}}
+      <form class="access-form" method="post" action="/console/devices/{{.ID}}/revoke">
+        {{template "phone-approved" .}}
+        <button class="btn" type="submit">Revoke the ticked computers</button>
+      </form>
+      {{end}}
     </li>
     {{end}}
   </ul>
@@ -225,6 +232,17 @@
   </div>
 </div>
 {{end}}
+
+{{/* The computers a phone (phoneRow) approved that are still paired, each
+ticked: nothing where it approved none. */}}
+{{define "phone-approved"}}{{if .Approved}}
+<p class="held-sub">This phone approved {{if eq (len .Approved) 1}}a computer that is{{else}}{{len .Approved}} computers that are{{end}} still paired. If it was lost or stolen, revoke {{if eq (len .Approved) 1}}it{{else}}them{{end}} too: whoever held the phone may have let one in. Take the tick off a computer you want to keep.</p>
+<fieldset data-phone-approved="{{.ID}}">
+  <legend>Computers it approved</legend>
+  {{range .Approved}}<label><input type="checkbox" name="with" value="{{.ID}}" checked> <strong>{{.Name}}</strong> <small>{{.KindLabel}}, paired {{with .EnrolledAt}}{{clockDate .}}{{end}}, {{if .LastUsedAt}}last seen {{clockDate .LastUsedAt}}{{else}}not seen yet{{end}}</small></label>
+  {{end}}
+</fieldset>
+{{end}}{{end}}
 
 {{define "scripts"}}
 {{template "settings-frame-scripts"}}

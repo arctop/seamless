@@ -10940,8 +10940,8 @@ seamlessd devices revoke <id or name>
 
 The phone's sessions end, its approver key is removed, and the leases and read
 grants that key approved end, in one step. A phone that waits is denied instead.
-A computer whose pairing the phone approved stays paired: revoke it by itself.
-The guide says [what else stays](/guides/your-phone/#what-stays), and why you
+The computers that phone approved are named, and
+[go with it if you say so](/guides/your-phone/#lost-phone). The guide says [what else stays](/guides/your-phone/#what-stays), and why you
 revoke every phone
 [before you go back to an earlier release](/guides/your-phone/#before-a-downgrade).
 
@@ -11800,6 +11800,17 @@ seamlessd devices revoke phone-one
 When another device has the same name, one that only waits included, the command
 refuses: give it the id from the list instead.
 
+**The computers that phone approved go too, if you say so.** Whoever held a lost
+phone may have let a computer in, and that computer stays paired without the
+phone. So both places name each computer the phone approved, with the day it was
+paired. The page has a tick beside each: take it off a computer you want to
+keep, then press **Revoke**. The terminal revokes the phone first and then asks
+once for all of them, and Enter is a yes; with `--with-approved` it does not
+ask. A phone you only replace needs none of this: keep its computers.
+
+The page goes on listing them under a phone that has ended, also one that
+unpaired itself, until each is revoked.
+
 Under peer_auth, as the daemon's account:
 
 ```bash
@@ -11826,10 +11837,10 @@ phone pairs from the start.
 
 A revocation ends access. It does not take back what was decided:
 
-- **A computer whose pairing the phone approved stays paired.** A
+- **A computer the phone approved stays paired, if you kept it.** A
   [key device](/guides/network-install/#devices) reaches what you reach over the
-  network, so go through the list of paired computers on the same page and
-  revoke each one you do not recognize.
+  network, so revoke with the phone [every one](#lost-phone) you do not
+  recognize.
 - **An agent it moved into a project stays there.** A move is for good. Only the
   lease that opened the project's lock ends.
 - **A conversation it opened between two agents** runs to its own end. Close it
@@ -11863,7 +11874,8 @@ Devices page still lists the phone: revoke it there if you are unsure.
 ### Resets and restores {#resets}
 
 - `seamlessd approvers reset --yes` removes every approver credential, and
-  revokes every phone with them.
+  revokes every phone with them. The computers those phones approved stay paired:
+  the Devices page lists them under each phone.
 - `seamlessd import` of an archive revokes every phone the archive held, as it
   does every computer.
 - [`seamlessd restore`](/guides/data/#restore) and the console's restore keep
@@ -23761,7 +23773,7 @@ supplies them all.
 ```bash
 seamlessd devices code [--json]
 seamlessd devices list [--json]
-seamlessd devices revoke <id|name>
+seamlessd devices revoke <id|name> [--with-approved]
 seamlessd devices phone [--code XXXX-XXXX]
 ```
 
@@ -23770,7 +23782,7 @@ The computers paired with this server: relays (macOS and Linux clients) and key 
 - `code` mints a one-time pairing code (10 minutes, one computer; only its hash is stored) and prints what the other computer needs: this server's address, its certificate's SHA-256 fingerprint (as `openssl x509 -noout -fingerprint -sha256` prints it), the code and the client one-liners, which carry the fingerprint (`SEAMLESS_SERVER_FINGERPRINT`) so the other computer's setup compares it before it sends the code. The code works once, so the line left in that computer's shell history is dead after use. Where `server_url` is plain http to another host it refuses (`pairing needs TLS here`) and mints nothing. Where `server_url` names a user it refuses too (`server_url names a user: remove it, Seamless uses none`), giving both reasons when both hold, and mints nothing; the address it prints never carries a user. Where the address is this computer's loopback (no `server_url` on a wildcard bind) it mints the code, for a client on this computer, and says another computer cannot use the one-liners and that `server_url` is the fix; `--json` adds `"loopback": true`. Without peer_auth the code is the approval; under it the pairing waits for your passkey on the console's Devices page.
 - `list` prints every device: id, name, kind, status, fingerprint or key prefix, last seen. Where the server holds [phones](/guides/your-phone/), they follow in a table of their own, each with both key fingerprints; `--json` lists them after the computers, with `kind` `phone` and `approver_fingerprint`.
 - `revoke` revokes a paired device (refused from its next request; the daemon ends its running requests within 30 seconds, and a relay's leases, read grants and waiting access requests at once) or denies a pairing that waits, named by its id or by a live device's name. [The Devices page](/guides/network-install/#devices) does the same in the console.
-  A phone is revoked the same way: its sessions end, its approver key is removed, and the leases and read grants that key approved end, in one step. [What stays](/guides/your-phone/#what-stays) is in the guide. A name that more than one live device has (a phone that waits holds none of its own) is refused, with their ids.
+  A phone is revoked the same way: its sessions end, its approver key is removed, and the leases and read grants that key approved end, in one step. Then the command names the computers that phone had approved that are still paired, and at a terminal asks whether they go too (`[Y/n]`); `--with-approved` revokes them unasked, and without a terminal they stay and it says how to go on. It does the same for a phone that has ended already. [What stays](/guides/your-phone/#what-stays) is in the guide. A name that more than one live device has (a phone that waits holds none of its own) is refused, with their ids.
 - `phone`, only with the [phones feature](/guides/your-phone/#pair) on (`features.phones`, and TLS on the daemon's own listener; elsewhere it refuses and says which is missing), is the one step that pairs a phone. Without `--code` it prints the pairing text the app takes to find this server (the server's https address and its certificate's fingerprint, no secret), and at a terminal asks for the code the phone then shows. With a code it shows the phone that code names (its name, both keys' fingerprints, the address it asked from, until when it waits, and what the app says of itself, which nothing checks), asks `[y/N]`, and on a yes pairs the phone and enrolls its approver key in one transaction; any other answer, or the end of input, changes nothing. Anyone who reaches the server can ask to pair, so a code someone sends you names their phone: say yes only when the name and both fingerprints are the ones your own phone shows. Because it asks, it runs only at a terminal (over ssh, `ssh -t`), with or without `--code`, and no flag skips the question. A phone waits 10 minutes. When another device has the phone's name, the command names it and changes nothing: revoke that device and run the command again, or pair the phone again under another name.
 
 ## seamlessd relay {#seamlessd_relay}
@@ -27648,7 +27660,7 @@ nothing, and their rows say so.
 | Get a pairing code | `POST /console/devices/code` | Only on a server that serves other computers (TLS, a bind beyond loopback, or a `server_url` naming another host). Mints a one-time pairing code, valid for 10 minutes and for one computer, and shows it once, in this answer, with the client one-liners, which carry the server certificate's fingerprint when it serves TLS; only its hash is stored. Without peer_auth the code is the approval; under peer_auth the pairing it starts waits for a passkey. At most 16 codes wait at once. Refused (409, `pairing needs TLS here`) where the server's address is plain http to another host. Refused (409, `server_url names a user`) where it names a user. Refused from an agent's process on the peer_auth socket, and from a paired device, peer_auth on or off. |
 | Begin a device approval | `POST /console/devices/{id}/approve/begin` | Only under peer_auth, from a signed-in browser, for a pairing that waits, or for a relay that waits for its approval in place: active, paired with its one-time code alone, and mapped in `peer_auth.relays`. Never for a phone: no passkey pairs one (409, and the answer names `seamlessd devices phone`). Returns the WebAuthn challenge, bound to that device's id, kind, name, fingerprint and key (and, in place, to its status and that purpose), and a ticket. Writes nothing. |
 | Approve a device | `POST /console/devices/{id}/approve/finish` | Verifies the passkey assertion for that ticket over the device as it stands, records the passkey's use, and pairs the device: a relay's certificate is accepted from its next request, and a key device collects its own key, once, on its next status. A relay waiting in place is approved where it stands, the same device id and certificate, in one compare-and-set that refuses a relay revoked meanwhile; its requests are judged from the next one on, and an `access.device_paired` event marked `in_place` records it. |
-| Revoke a device, or deny a pairing | `POST /console/devices/{id}/revoke` | Revokes a paired device: its credential is refused from its next request, and the requests it is making end. A pairing that waits is denied instead. A [phone](/guides/your-phone/#lost-phone) is revoked or denied by the same route: its sessions end, its approver key is removed, and the leases and read grants that key approved end with it. Refused from an agent's process on the peer_auth socket, and from a paired device, peer_auth on or off. |
+| Revoke a device, or deny a pairing | `POST /console/devices/{id}/revoke` | Revokes a paired device: its credential is refused from its next request, and the requests it is making end. A pairing that waits is denied instead. A [phone](/guides/your-phone/#lost-phone) is revoked or denied by the same route: its sessions end, its approver key is removed, and the leases and read grants that key approved end with it. Each `with` in the form names a computer that phone had approved, by id, and is revoked in the same step, also when the phone has ended already; one it did not approve refuses the whole request. Refused from an agent's process on the peer_auth socket, and from a paired device, peer_auth on or off. |
 | File a scope warrant's renewal | `POST /console/warrants/{id}/renew` | **File the renewal** on a scope warrant's [Renew form](#warrant-renewals): files, as the owner, a renewal of the chain's newest signed or expired warrant with the scope the form gives (anything wider than the warrant it renews is filed and flagged), an optional `attach=` note this console shows, bound by the SHA-256 of its body, and optional words. Writes no signature: it goes on to the renewal's page. Refused (409) while a renewal of the chain already waits, for a revoked chain, and for a note this console does not show; a warrant of a project it does not show is a 404. Refused from an agent's process on the peer_auth socket, and from a paired device. Records `warrant.requested`. |
 | Ready a renewal for your signature | `POST /console/warrants/{id}/renewal/sign` | **Go to sign this renewal** on a [renewal's page](#warrant-renewals), carrying `note.<id>=` the SHA-256 of each digest note body the page showed. Writes no signature. A note whose body changed since the page was drawn sends you back to read it again (409 for a JSON caller). A renewal filed more than five minutes ago, or one whose note changed since it was filed, is made again - a new id, nonce and expiry running from now, binding the bodies you read - and supersedes the one you read (`warrant.superseded` with reason `renewal_refreshed`, then `warrant.requested`). Then on to the warrant's own page, whose ceremony signs it. Refused for a renewal no longer waiting, one with a note this console does not show, from an agent's process on the peer_auth socket, and from a paired device. |
 | Save briefing settings | `POST /console/settings/briefing` | Writes the briefing knobs as a runtime **override row** in the DB. It never writes the config file. |

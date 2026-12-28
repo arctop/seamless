@@ -160,7 +160,8 @@ func TestMigration082_RebuildsBothTablesAndKeepsEveryRow(t *testing.T) {
 	require.Equal(t, approversBefore, approversAfter[:len(approversBefore)], "every column of approver_credentials carries across")
 	require.Equal(t, []string{"approver_key|BLOB|null||", "approver_key_hash|TEXT|null||", "code_hash|TEXT|not null|''|",
 		"remote_addr|TEXT|not null|''|", "app_id|TEXT|not null|''|", "app_version|TEXT|not null|''|",
-		"app_security|TEXT|not null|''|"}, devicesAfter[len(devicesBefore):])
+		"app_security|TEXT|not null|''|", "approved_by_phone|TEXT|not null|''|"}, devicesAfter[len(devicesBefore):],
+		"the last one is migration 084's")
 	require.Equal(t, []string{"device_id|TEXT|not null|''|"}, approversAfter[len(approversBefore):])
 	for name, before := range indexesBefore {
 		require.Equal(t, before, wgTableSQL(t, db, "index", name), name)

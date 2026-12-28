@@ -628,6 +628,7 @@ func TestApproveWithPhone_ARelaysPairingAndNoPhones(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, store.DeviceActive, approved.Status)
 	require.Equal(t, phone.cred.ID, approved.ApprovedBy)
+	require.Equal(t, phone.id, approved.ApprovedByPhone, "the phone is kept beside its key, which goes with it")
 	_, err = f.approvals.ApproveWithPhone(ctx, relay.ID, false, proof)
 	require.ErrorIs(t, err, ErrDeviceNotWaiting)
 	pending(other.ID)

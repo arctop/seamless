@@ -703,8 +703,8 @@ seamlessd devices revoke <id or name>
 
 The phone's sessions end, its approver key is removed, and the leases and read
 grants that key approved end, in one step. A phone that waits is denied instead.
-A computer whose pairing the phone approved stays paired: revoke it by itself.
-The guide says [what else stays](https://thereisnospoon.org/docs/guides/your-phone/#what-stays), and why you
+The computers that phone approved are named, and
+[go with it if you say so](https://thereisnospoon.org/docs/guides/your-phone/#lost-phone). The guide says [what else stays](https://thereisnospoon.org/docs/guides/your-phone/#what-stays), and why you
 revoke every phone
 [before you go back to an earlier release](https://thereisnospoon.org/docs/guides/your-phone/#before-a-downgrade).
 

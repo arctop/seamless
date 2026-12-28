@@ -12,14 +12,17 @@ package console
 // peer_auth): no passkey, no button and no route here does, and the passkey
 // approval's routes refuse a phone's id (devices.ErrPhoneApproval). What the
 // page does is deny a phone that waits and revoke one that is paired, through
-// the route every device is revoked by.
+// the route every device is revoked by. A revocation offers to take the
+// computers the phone had approved with it: whoever held a lost phone may have
+// let one in. The offer stays on a phone that has ended, because it can unpair
+// itself with no touch.
 //
 // The section exists with the feature on, and also on a server that still
 // holds a phone after the feature was turned off: a phone no list showed
 // could not be revoked. A server with neither shows no word of it.
 
 import (
-	"context"
+	"strings"
 	"time"
 
 	"github.com/arctop/seamless/internal/devices"
@@ -36,6 +39,9 @@ type phoneRow struct {
 	// Now is its status as of the request (a waiting one past its deadline
 	// reads as expired).
 	Now string `json:"status_now"`
+	// Approved are the computers this phone approved that are still paired:
+	// the page offers to revoke them with it, and once it has ended, without.
+	Approved []deviceRow `json:"approved,omitempty"`
 }
 
 // From names the address its pairing came from.
@@ -112,20 +118,19 @@ type phonesData struct {
 	Ended   []phoneRow `json:"ended"`
 }
 
-// phonesFor assembles the phone section at now: nil when the feature is off
-// and the server holds no phone.
-func (s *Service) phonesFor(ctx context.Context, now time.Time) (*phonesData, error) {
+// phonesFor assembles the phone section at now, of the server's phones and
+// computers: nil when the feature is off and the server holds no phone.
+func (s *Service) phonesFor(phones []store.Phone, computers []store.Device, now time.Time) *phonesData {
 	facts, on := s.cfg.Devices.PhoneFacts()
-	list, err := s.cfg.Devices.ListPhones(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if !on && len(list) == 0 {
-		return nil, nil
+	if !on && len(phones) == 0 {
+		return nil
 	}
 	p := &phonesData{On: on, Facts: facts, QR: newPhoneQR(facts.Text), Command: s.daemonCommand("devices phone")}
-	for _, phone := range list {
+	for _, phone := range phones {
 		row := phoneRow{Phone: phone, Now: phone.StatusAt(now)}
+		for _, c := range devices.ApprovedByPhone(computers, phone.ID) {
+			row.Approved = append(row.Approved, deviceRow{Device: c, Now: c.StatusAt(now)})
+		}
 		switch row.Now {
 		case store.DevicePending:
 			// A waiting phone means something only while one can be paired.
@@ -140,5 +145,38 @@ func (s *Service) phonesFor(ctx context.Context, now time.Time) (*phonesData, er
 			p.Ended = append(p.Ended, row)
 		}
 	}
-	return p, nil
+	return p
+}
+
+// revokedView is a revocation's JSON: the device as it now stands, and for a
+// phone the computers revoked with it and those it approved that are still
+// paired.
+type revokedView struct {
+	deviceRow
+	With []store.Device `json:"revoked_with,omitempty"`
+	Left []store.Device `json:"still_paired,omitempty"`
+}
+
+// phoneRevokedNotice says what a phone's revocation ended, and which of the
+// computers it had approved are left.
+func phoneRevokedNotice(r devices.Revoked) string {
+	names := func(list []store.Device) string {
+		out := make([]string, len(list))
+		for i, d := range list {
+			out[i] = d.Name
+		}
+		return strings.Join(out, ", ")
+	}
+	notice := "Revoked phone " + r.Device.Name + ": it is refused from its next request, its approver key is removed, and the leases " +
+		"and read grants that key approved ended."
+	if r.Ended {
+		notice = "Phone " + r.Device.Name + " had ended before."
+	}
+	if len(r.With) > 0 {
+		notice += " Revoked with it, since it had approved them: " + names(r.With) + "."
+	}
+	if len(r.Left) > 0 {
+		notice += " Still paired, though it approved them: " + names(r.Left) + "."
+	}
+	return notice
 }

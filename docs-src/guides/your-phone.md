@@ -333,6 +333,17 @@ seamlessd devices revoke phone-one
 When another device has the same name, one that only waits included, the command
 refuses: give it the id from the list instead.
 
+**The computers that phone approved go too, if you say so.** Whoever held a lost
+phone may have let a computer in, and that computer stays paired without the
+phone. So both places name each computer the phone approved, with the day it was
+paired. The page has a tick beside each: take it off a computer you want to
+keep, then press **Revoke**. The terminal revokes the phone first and then asks
+once for all of them, and Enter is a yes; with `--with-approved` it does not
+ask. A phone you only replace needs none of this: keep its computers.
+
+The page goes on listing them under a phone that has ended, also one that
+unpaired itself, until each is revoked.
+
 Under peer_auth, as the daemon's account:
 
 ```bash
@@ -359,10 +370,10 @@ phone pairs from the start.
 
 A revocation ends access. It does not take back what was decided:
 
-- **A computer whose pairing the phone approved stays paired.** A
+- **A computer the phone approved stays paired, if you kept it.** A
   [key device](/guides/network-install/#devices) reaches what you reach over the
-  network, so go through the list of paired computers on the same page and
-  revoke each one you do not recognize.
+  network, so revoke with the phone [every one](#lost-phone) you do not
+  recognize.
 - **An agent it moved into a project stays there.** A move is for good. Only the
   lease that opened the project's lock ends.
 - **A conversation it opened between two agents** runs to its own end. Close it
@@ -396,7 +407,8 @@ Devices page still lists the phone: revoke it there if you are unsure.
 ### Resets and restores {#resets}
 
 - `seamlessd approvers reset --yes` removes every approver credential, and
-  revokes every phone with them.
+  revokes every phone with them. The computers those phones approved stay paired:
+  the Devices page lists them under each phone.
 - `seamlessd import` of an archive revokes every phone the archive held, as it
   does every computer.
 - [`seamlessd restore`](/guides/data/#restore) and the console's restore keep

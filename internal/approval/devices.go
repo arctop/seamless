@@ -238,10 +238,10 @@ func (a *DeviceApprovals) ApproveWithPhone(ctx context.Context, id string, inPla
 	payload := map[string]any{"kind": d.Kind, "name": d.Name, "proof": ProofPhone, "credential": cred.ID}
 	var approved store.Device
 	if inPlace {
-		approved, err = store.ApproveDeviceInPlace(ctx, a.svc.cfg.DB, d.ID, d.Fingerprint, cred.ID)
+		approved, err = store.ApproveDeviceInPlaceByPhone(ctx, a.svc.cfg.DB, d.ID, d.Fingerprint, cred.ID, cred.DeviceID)
 		payload["in_place"] = true
 	} else {
-		approved, err = store.ApproveDevice(ctx, a.svc.cfg.DB, d.ID, d.Fingerprint, cred.ID, now)
+		approved, err = store.ApproveDeviceByPhone(ctx, a.svc.cfg.DB, d.ID, d.Fingerprint, cred.ID, cred.DeviceID, now)
 	}
 	if errors.Is(err, store.ErrDeviceNotPending) || errors.Is(err, store.ErrDeviceNotCodeOnly) {
 		return store.Device{}, fmt.Errorf("%s: %w", op, ErrDeviceNotWaiting)

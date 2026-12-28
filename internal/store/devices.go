@@ -168,12 +168,16 @@ type Device struct {
 	CreatedAt    time.Time  `json:"created_at"`
 	PendingUntil time.Time  `json:"pending_until"`
 	EnrolledAt   *time.Time `json:"enrolled_at,omitempty"`
-	// ApprovedBy is the passkey that approved it; "" for a pairing the code
-	// alone approved, and DeviceApprovedTerminal for a phone.
-	ApprovedBy string     `json:"approved_by,omitempty"`
-	LastUsedAt *time.Time `json:"last_used_at,omitempty"`
-	RevokedAt  *time.Time `json:"revoked_at,omitempty"`
-	RevokedBy  string     `json:"revoked_by,omitempty"`
+	// ApprovedBy is the approver credential that approved it, a passkey's or
+	// a paired phone's; "" for a pairing the code alone approved, and
+	// DeviceApprovedTerminal for a phone.
+	ApprovedBy string `json:"approved_by,omitempty"`
+	// ApprovedByPhone is the phone whose key that was, by its device id, ""
+	// for none (migration 084). It outlives the phone and its credential.
+	ApprovedByPhone string     `json:"approved_by_phone,omitempty"`
+	LastUsedAt      *time.Time `json:"last_used_at,omitempty"`
+	RevokedAt       *time.Time `json:"revoked_at,omitempty"`
+	RevokedBy       string     `json:"revoked_by,omitempty"`
 	// OwnerUID is a relay's owner's uid on its computer, as the relay named
 	// it when it paired (migration 050): without peer_auth the edge serves
 	// that uid alone through the relay. 0 when none is recorded: a key
@@ -459,7 +463,7 @@ func CountOpenPairingCodes(ctx context.Context, db *sql.DB, now time.Time) (int,
 
 const deviceCols = `id, kind, name, status, fingerprint, public_key, key_hash, key_prefix, code_id, created_at, pending_until,
 	enrolled_at, approved_by, last_used_at, revoked_at, revoked_by, owner_uid, relay_build, relay_build_seen_at, seam_build,
-	seam_build_seen_at`
+	seam_build_seen_at, approved_by_phone`
 
 func scanDevice(row interface{ Scan(...any) error }) (Device, error) {
 	return scanDeviceWith(row)
@@ -479,7 +483,7 @@ func scanDeviceWith(row interface{ Scan(...any) error }, more ...any) (Device, e
 	)
 	dest := append([]any{&d.ID, &d.Kind, &d.Name, &d.Status, &d.Fingerprint, &publicKey, &keyHash, &d.KeyPrefix, &d.CodeID,
 		&created, &pending, &enrolled, &d.ApprovedBy, &used, &revokedAt, &d.RevokedBy, &ownerUID, &d.RelayBuild, &relaySeen,
-		&d.SeamBuild, &seamSeen}, more...)
+		&d.SeamBuild, &seamSeen, &d.ApprovedByPhone}, more...)
 	if err := row.Scan(dest...); err != nil {
 		return Device{}, err
 	}
@@ -747,14 +751,36 @@ func explainDevice(ctx context.Context, db *sql.DB, id string, notThere error) e
 // pairing, which enrolls an approver key (ActivatePhone, the terminal step,
 // is the one thing that does).
 func ApproveDevice(ctx context.Context, db *sql.DB, id, fingerprint, credential string, now time.Time) (Device, error) {
+	return approveDevice(ctx, db, id, fingerprint, credential, "", now)
+}
+
+// ApproveDeviceByPhone is ApproveDevice for credential, the approver key of the
+// phone: the device keeps which phone let it in. It holds the phone to be paired
+// still, in the same write: once a revocation has removed the key, a proof
+// checked a moment before approves nothing.
+func ApproveDeviceByPhone(ctx context.Context, db *sql.DB, id, fingerprint, credential, phone string, now time.Time) (Device, error) {
+	return approveDevice(ctx, db, id, fingerprint, credential, phone, now)
+}
+
+// phoneStillApproves is the condition a phone's approval adds to its write: the
+// credential is that phone's and still enrolled. An approval that is no phone's
+// passes "" for the phone. Its arguments are phoneApproves'.
+const phoneStillApproves = ` AND (? = '' OR EXISTS (SELECT 1 FROM approver_credentials WHERE id = ? AND kind = ? AND device_id = ?))`
+
+func phoneApproves(credential, phone string) []any {
+	return []any{phone, credential, ApproverPhone, phone}
+}
+
+func approveDevice(ctx context.Context, db *sql.DB, id, fingerprint, credential, phone string, now time.Time) (Device, error) {
 	const op = "store.ApproveDevice"
 	if strings.TrimSpace(credential) == "" {
 		return Device{}, fmt.Errorf("%s: %w: an approval names the credential that proved it", op, ErrInvalidDevice)
 	}
 	at := core.FormatTime(now)
-	res, err := db.ExecContext(ctx, `UPDATE devices SET status = ?, enrolled_at = ?, approved_by = ?
-		WHERE id = ? AND kind IN (?, ?) AND status = ? AND pending_until > ? AND fingerprint = ?`,
-		DeviceActive, at, credential, id, DeviceRelayKind, DeviceKeyKind, DevicePending, at, fingerprint)
+	res, err := db.ExecContext(ctx, `UPDATE devices SET status = ?, enrolled_at = ?, approved_by = ?, approved_by_phone = ?
+		WHERE id = ? AND kind IN (?, ?) AND status = ? AND pending_until > ? AND fingerprint = ?`+phoneStillApproves,
+		append([]any{DeviceActive, at, credential, phone, id, DeviceRelayKind, DeviceKeyKind, DevicePending, at, fingerprint},
+			phoneApproves(credential, phone)...)...)
 	if err != nil {
 		return Device{}, fmt.Errorf("%s: %w", op, err)
 	}
@@ -779,15 +805,25 @@ func ApproveDevice(ctx context.Context, db *sql.DB, id, fingerprint, credential 
 // compare-and-set on the row still an active relay, still unapproved, never
 // revoked and still showing fingerprint, the fingerprint the owner's assertion
 // was bound to, so a revocation, an expiry or another approval racing it
-// leaves nothing to approve: ErrDeviceNotCodeOnly. Only approved_by moves.
+// leaves nothing to approve: ErrDeviceNotCodeOnly. Only who approved it moves.
 func ApproveDeviceInPlace(ctx context.Context, db *sql.DB, id, fingerprint, credential string) (Device, error) {
+	return approveDeviceInPlace(ctx, db, id, fingerprint, credential, "")
+}
+
+// ApproveDeviceInPlaceByPhone is ApproveDeviceInPlace for a phone's approval, as
+// ApproveDeviceByPhone is ApproveDevice's.
+func ApproveDeviceInPlaceByPhone(ctx context.Context, db *sql.DB, id, fingerprint, credential, phone string) (Device, error) {
+	return approveDeviceInPlace(ctx, db, id, fingerprint, credential, phone)
+}
+
+func approveDeviceInPlace(ctx context.Context, db *sql.DB, id, fingerprint, credential, phone string) (Device, error) {
 	const op = "store.ApproveDeviceInPlace"
 	if strings.TrimSpace(credential) == "" {
 		return Device{}, fmt.Errorf("%s: %w: an approval names the credential that proved it", op, ErrInvalidDevice)
 	}
-	res, err := db.ExecContext(ctx, `UPDATE devices SET approved_by = ?
-		WHERE id = ? AND kind = ? AND status = ? AND approved_by = '' AND revoked_at IS NULL AND fingerprint = ?`,
-		credential, id, DeviceRelayKind, DeviceActive, fingerprint)
+	res, err := db.ExecContext(ctx, `UPDATE devices SET approved_by = ?, approved_by_phone = ?
+		WHERE id = ? AND kind = ? AND status = ? AND approved_by = '' AND revoked_at IS NULL AND fingerprint = ?`+phoneStillApproves,
+		append([]any{credential, phone, id, DeviceRelayKind, DeviceActive, fingerprint}, phoneApproves(credential, phone)...)...)
 	if err != nil {
 		return Device{}, fmt.Errorf("%s: %w", op, err)
 	}

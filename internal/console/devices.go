@@ -38,7 +38,9 @@ import (
 type DevicesView interface {
 	List(ctx context.Context) ([]store.Device, error)
 	MintCode(ctx context.Context, by string) (devices.Code, error)
-	Revoke(ctx context.Context, id, by string) (store.Device, error)
+	// RevokeWith revokes a device, and with a phone the computers it had
+	// approved that with names.
+	RevokeWith(ctx context.Context, id, by string, with []string) (devices.Revoked, error)
 	// DenyPending denies a relay's or a key device's pairing while it waits,
 	// and never ends a device that is paired: a phone's denial.
 	DenyPending(ctx context.Context, id, by string) (store.Device, error)
@@ -81,6 +83,8 @@ type deviceRow struct {
 	// InPlace is an active relay its one-time code alone paired that waits
 	// for the owner's approval in place (DevicesView.InPlace).
 	InPlace bool `json:"in_place,omitempty"`
+	// OnPhone names the phone its pairing was approved on, "" for none.
+	OnPhone string `json:"-"`
 	// Builds are the builds it last reported, as the page words them.
 	Builds deviceBuilds `json:"builds"`
 }
@@ -189,6 +193,9 @@ func (d deviceRow) Ident() string {
 // ApprovedHow says what approved it: the credential that did may be a
 // passkey's or a paired phone's key.
 func (d deviceRow) ApprovedHow() string {
+	if d.OnPhone != "" {
+		return "your approval on the phone " + d.OnPhone
+	}
 	if d.ApprovedBy != "" {
 		return "your approval"
 	}
@@ -262,6 +269,14 @@ func (s *Service) devicesFor(r *http.Request, code *devices.Code) (devicesData, 
 	if err != nil {
 		return devicesData{}, err
 	}
+	phones, err := s.cfg.Devices.ListPhones(ctx)
+	if err != nil {
+		return devicesData{}, err
+	}
+	phoneNames := map[string]string{}
+	for _, p := range phones {
+		phoneNames[p.ID] = p.Name
+	}
 	now := time.Now()
 	server := s.cfg.Devices.Server()
 	d := devicesData{Server: server.Shown(), PeerAuth: s.cfg.Devices.PeerAuth(), Code: code,
@@ -274,7 +289,8 @@ func (s *Service) devicesFor(r *http.Request, code *devices.Code) (devicesData, 
 		d.ServerBuild = "v" + own.String()
 	}
 	for _, dev := range list {
-		row := deviceRow{Device: dev, Now: dev.StatusAt(now), Builds: devicesBuildsOf(dev, own, release)}
+		row := deviceRow{Device: dev, Now: dev.StatusAt(now), Builds: devicesBuildsOf(dev, own, release),
+			OnPhone: phoneNames[dev.ApprovedByPhone]}
 		switch row.Now {
 		case store.DevicePending:
 			d.Pending = append(d.Pending, row)
@@ -289,9 +305,7 @@ func (s *Service) devicesFor(r *http.Request, code *devices.Code) (devicesData, 
 			d.Ended = append(d.Ended, row)
 		}
 	}
-	if d.Phones, err = s.phonesFor(ctx, now); err != nil {
-		return devicesData{}, err
-	}
+	d.Phones = s.phonesFor(phones, list, now)
 	d.Renewal = devices.RenewalDue(server.CertNotAfter, list, now)
 	shown := devicesCodePlaceholder
 	if code != nil {
@@ -364,13 +378,19 @@ func (s *Service) devicesCode(w http.ResponseWriter, r *http.Request) {
 }
 
 // devicesRevoke is POST /console/devices/{id}/revoke: an active device is
-// revoked, a pending pairing denied.
+// revoked, a pending pairing denied. For a phone, each `with` names a computer
+// the phone had approved that is revoked in the same step; the phone may have
+// ended before.
 func (s *Service) devicesRevoke(w http.ResponseWriter, r *http.Request) {
 	if s.devicesOff(w, r) {
 		return
 	}
-	d, err := s.cfg.Devices.Revoke(r.Context(), r.PathValue("id"), store.DeviceByConsole)
+	revoked, err := s.cfg.Devices.RevokeWith(r.Context(), r.PathValue("id"), store.DeviceByConsole, r.PostForm["with"])
+	d := revoked.Device
 	switch {
+	case errors.Is(err, devices.ErrNotThatPhones):
+		s.formError(w, r, http.StatusConflict, "that phone did not approve every computer named: nothing was revoked; load the page again")
+		return
 	case errors.Is(err, store.ErrDeviceNotFound):
 		s.notFound(w, r, "no such device")
 		return
@@ -382,7 +402,7 @@ func (s *Service) devicesRevoke(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if wantsJSON(r) {
-		writeJSON(w, http.StatusOK, deviceRow{Device: d, Now: d.Status})
+		writeJSON(w, http.StatusOK, revokedView{deviceRow: deviceRow{Device: d, Now: d.Status}, With: revoked.With, Left: revoked.Left})
 		return
 	}
 	notice := "Revoked " + d.Name + ": it is refused from its next request."
@@ -390,8 +410,7 @@ func (s *Service) devicesRevoke(w http.ResponseWriter, r *http.Request) {
 	case d.Status == store.DeviceDenied:
 		notice = "Denied the pairing of " + d.Name + "."
 	case d.Kind == store.DevicePhoneKind:
-		notice = "Revoked phone " + d.Name + ": it is refused from its next request, its approver key is removed, and the leases " +
-			"and read grants that key approved ended."
+		notice = phoneRevokedNotice(revoked)
 	}
 	http.Redirect(w, r, devicesPath+"?notice="+url.QueryEscape(notice), http.StatusSeeOther)
 }

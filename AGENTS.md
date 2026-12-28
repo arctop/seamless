@@ -1256,7 +1256,11 @@ any of it.
   ends its sessions and, in one transaction, its approver credential and the
   leases and read grants that credential approved (`endPhoneAccessTx`:
   whatever else hangs on a phone ends there); `approvers reset` and a fresh
-  import revoke every phone. Requests without a credential are limited per
+  import revoke every phone. A computer it approved stays paired and keeps its
+  id (`devices.approved_by_phone`, migration 084, written with the approval,
+  which the same statement refuses once the phone's key is gone): the Devices
+  page and `devices revoke` offer to revoke those too (`Service.RevokeWith`),
+  also after the phone has ended, since it can unpair itself. Requests without a credential are limited per
   source address, never per phone, and refusals record `access.phone_refused`
   coalesced (`Service.NotePhoneRefusal`), with ids and fixed words only.
 - **The relay forwards and judges nothing** (plan networked-relay;

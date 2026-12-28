@@ -593,6 +593,15 @@ terminal on the server:</p>
 </span></span></code></pre></div>
 <p>When another device has the same name, one that only waits included, the command
 refuses: give it the id from the list instead.</p>
+<p><strong>The computers that phone approved go too, if you say so.</strong> Whoever held a lost
+phone may have let a computer in, and that computer stays paired without the
+phone. So both places name each computer the phone approved, with the day it was
+paired. The page has a tick beside each: take it off a computer you want to
+keep, then press <strong>Revoke</strong>. The terminal revokes the phone first and then asks
+once for all of them, and Enter is a yes; with <code>--with-approved</code> it does not
+ask. A phone you only replace needs none of this: keep its computers.</p>
+<p>The page goes on listing them under a phone that has ended, also one that
+unpaired itself, until each is revoked.</p>
 <p>Under peer_auth, as the daemon's account:</p>
 <div class="code-block" data-lang="bash"><pre class="chroma"><code><span class="line"><span class="cl">/usr/bin/sudo -k -u _seamless /usr/bin/env <span class="nv">SEAMLESS_CONFIG</span><span class="o">=</span>/opt/seamless/etc/seamless.yaml <span class="se">\
 </span></span></span><span class="line"><span class="cl">  /opt/seamless/bin/seamlessd devices revoke phone-one
@@ -614,10 +623,10 @@ phone pairs from the start.</p>
 <h3 id="what-stays">What stays after a revocation</h3>
 <p>A revocation ends access. It does not take back what was decided:</p>
 <ul>
-<li><strong>A computer whose pairing the phone approved stays paired.</strong> A
+<li><strong>A computer the phone approved stays paired, if you kept it.</strong> A
 <a href="../../guides/network-install/#devices">key device</a> reaches what you reach over the
-network, so go through the list of paired computers on the same page and
-revoke each one you do not recognize.</li>
+network, so revoke with the phone <a href="#lost-phone">every one</a> you do not
+recognize.</li>
 <li><strong>An agent it moved into a project stays there.</strong> A move is for good. Only the
 lease that opened the project's lock ends.</li>
 <li><strong>A conversation it opened between two agents</strong> runs to its own end. Close it
@@ -646,7 +655,8 @@ Devices page still lists the phone: revoke it there if you are unsure.</p>
 <h3 id="resets">Resets and restores</h3>
 <ul>
 <li><code>seamlessd approvers reset --yes</code> removes every approver credential, and
-revokes every phone with them.</li>
+revokes every phone with them. The computers those phones approved stay paired:
+the Devices page lists them under each phone.</li>
 <li><code>seamlessd import</code> of an archive revokes every phone the archive held, as it
 does every computer.</li>
 <li><a href="../../guides/data/#restore"><code>seamlessd restore</code></a> and the console's restore keep
