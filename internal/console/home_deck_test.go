@@ -503,6 +503,57 @@ func TestHome_ALongLaneIsGroupedByProject(t *testing.T) {
 	require.Equal(t, strings.Join(ids, " "), html.UnescapeString(order[1]), "the order drawn is the order the keys walk")
 }
 
+// What ends by itself comes first, the next to end on top: a request that is
+// good for a quarter of an hour is no use under questions that are weeks old.
+// The rail and the paired phone read the one order. In a lane that is long
+// enough to be by project, these head it whatever their project, and each
+// goes on saying which that is.
+func TestHome_WhatEndsByItselfComesFirst(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Second)
+	item := func(kind, project string, age, left time.Duration) needs.Item {
+		it := needs.Item{ID: needs.ItemID(kind, project+age.String()), Kind: kind, Thing: age.String(), Project: project, Blocks: true,
+			Title: project, Since: now.Add(-age)}
+		if left > 0 {
+			end := now.Add(left)
+			it.Evidence = []needs.Fact{{Name: "expires", At: &end}}
+		}
+		return it
+	}
+	ids := func(items []needs.Item) []string {
+		var out []string
+		for _, it := range items {
+			out = append(out, it.ID)
+		}
+		return out
+	}
+	old := item(needs.Gates, "example-ops", 30*24*time.Hour, 0)
+	held := item(needs.Held, "example-ops", time.Hour, 0)
+	lapsed := item(needs.Lapsed, "example-ops", 60*24*time.Hour, 0)
+	access := item(needs.Access, "example-legal", time.Minute, 14*time.Minute)
+	talk := item(needs.Conversation, "example-finance", 10*time.Minute, 5*time.Minute)
+	review := item(needs.Mishaps, "", 90*24*time.Hour, 0)
+	order := homeOrder([]needs.Item{review, lapsed, old, held, access, talk})
+	require.Equal(t, ids([]needs.Item{talk, access, old, held, lapsed, review}), ids(order))
+	// A line that names no time ends nothing.
+	bare := item(needs.Warrants, "example-web", 2*time.Hour, 0)
+	bare.Evidence = []needs.Fact{{Name: "expires"}}
+	require.Equal(t, ids([]needs.Item{old, bare}), ids(homeOrder([]needs.Item{bare, old})))
+
+	items := []needs.Item{talk, access}
+	for i := range homeGroupOver {
+		items = append(items, item(needs.Gates, "example-ops", time.Duration(i+2)*24*time.Hour, 0))
+	}
+	groups := homeGroups(homeLaneWaiting, homeRows(items))
+	require.Len(t, groups, 2)
+	require.Equal(t, homeEndsGroup, groups[0].Label)
+	require.Equal(t, talk.ID, groups[0].Rows[0].ID)
+	require.Equal(t, access.ID, groups[0].Rows[1].ID)
+	require.Equal(t, "Access to example-legal", groups[0].Rows[1].Title, "under no project's head, the row says the project")
+	require.Equal(t, "example-ops", groups[1].Label)
+	require.Len(t, groups[1].Rows, homeGroupOver)
+	require.Nil(t, homeGroups(homeLaneWaiting, homeRows(items[:homeGroupOver])), "a short lane stays one list")
+}
+
 // A held write's card leads with what the write says: its description as the
 // ask, its text under it, and why it was held in the console's words. The
 // file as it would land, with its fields, is behind one fold, still on the

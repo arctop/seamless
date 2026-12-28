@@ -156,7 +156,8 @@ func TestHome_TheHeadIsTheOneCount(t *testing.T) {
 	}
 }
 
-// The lanes: what an agent or a plan waits on the owner for, oldest first;
+// The lanes: what an agent or a plan waits on the owner for, oldest first
+// after what ends by itself (TestHome_WhatEndsByItselfComesFirst);
 // the loose ends; the gates on someone else, one line; and housekeeping, one
 // line per group. Each row is a link to its own address with a stable id, and
 // none is open on the bare address.

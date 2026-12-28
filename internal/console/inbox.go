@@ -412,7 +412,7 @@ func homeDom(id string) string {
 
 // homeRead is what one request reads of the model.
 type homeRead struct {
-	// rows is the rail's rows: Waiting, then Loose ends, each oldest first;
+	// rows is the rail's rows: Waiting, then Loose ends, each in homeOrder;
 	// items is the items they are drawn from.
 	rows  []homeRow
 	items []needs.Item
@@ -473,10 +473,12 @@ func (s *Service) homeQueueWith(r *http.Request, pick func([]needs.Item) string)
 }
 
 // homeRows is the rail's rows for items: the Waiting lane, then
-// Loose ends, each with what has waited longest first. A lane longer than
-// homeGroupOver is by project, the project with the most rows first, and
-// oldest first within it. The order moves only when something arrives or
-// goes: an age is no part of it beyond the instant the wait began.
+// Loose ends, each with what ends by itself first, then what has waited
+// longest. A lane longer than homeGroupOver is by project after what ends by
+// itself, the project with the most rows first, and oldest first within it.
+// The order moves only when something arrives or goes: an age is no part of
+// it beyond the instant the wait began, and an end no more than the instant
+// it names.
 func homeRows(items []needs.Item) []homeRow {
 	var waiting, loose []homeRow
 	for _, it := range homeOrder(items) {
@@ -485,6 +487,10 @@ func homeRows(items []needs.Item) []homeRow {
 			ID: it.ID, Dom: homeDom(it.ID), Href: homeItemHref(it.ID), Kind: it.Kind, Label: homeLabel(it), Icon: k.Icon,
 			Title: homeTitle(it), Sub: homeSub(it, false), Since: it.Since, Blocking: it.Blocks,
 			Group: it.Project, In: homeSub(it, true),
+		}
+		if _, ends := homeEnds(it); ends {
+			// It heads its lane whatever its project, so it goes on saying which.
+			row.Group, row.In = homeEndsGroup, row.Sub
 		}
 		if k.Lane == homeLaneLoose {
 			loose = append(loose, row)
@@ -495,8 +501,8 @@ func homeRows(items []needs.Item) []homeRow {
 	return append(homeLaneOrder(waiting), homeLaneOrder(loose)...)
 }
 
-// homeLaneOrder puts one lane's rows, which come oldest first (homeOrder), in
-// the order the rail draws them. A lane it leaves flat names no group.
+// homeLaneOrder puts one lane's rows, which come in homeOrder, in the order
+// the rail draws them. A lane it leaves flat names no group.
 func homeLaneOrder(rows []homeRow) []homeRow {
 	if len(rows) <= homeGroupOver {
 		for i := range rows {
@@ -509,7 +515,8 @@ func homeLaneOrder(rows []homeRow) []homeRow {
 		size[r.Group]++
 	}
 	slices.SortStableFunc(rows, func(a, b homeRow) int {
-		return cmp.Or(cmp.Compare(size[b.Group], size[a.Group]), cmp.Compare(a.Group, b.Group))
+		return cmp.Or(cmp.Compare(btoi(b.Group == homeEndsGroup), btoi(a.Group == homeEndsGroup)),
+			cmp.Compare(size[b.Group], size[a.Group]), cmp.Compare(a.Group, b.Group))
 	})
 	return rows
 }
@@ -533,14 +540,32 @@ func homeGroups(lane string, rows []homeRow) []homeGroup {
 	return out
 }
 
-// homeNoProject heads the rows of a long lane that are in no project.
-const homeNoProject = "No project"
+const (
+	// homeNoProject heads the rows of a long lane that are in no project.
+	homeNoProject = "No project"
+	// homeEndsGroup heads the ones that end by themselves (homeEnds). It is no
+	// project's name: a slug has no space in it.
+	homeEndsGroup = "Ends by itself"
+)
+
+// homeEnds is when an item ends by itself, and whether it does: a request
+// that expires (needs.Reader's "expires" line). The deck's order asks the
+// same of it (homeTierEnds).
+func homeEnds(it needs.Item) (time.Time, bool) {
+	f, ok := it.Fact("expires")
+	if !ok || f.At == nil || f.At.IsZero() {
+		return time.Time{}, false
+	}
+	return *f.At, true
+}
 
 // homeOrder is items in Home's order: the Waiting lane, then Loose ends, each
-// with what has waited longest first, then the reviews of Housekeeping. The
-// rail and the paired phone's list (PhoneItems) both read it here; the rail
-// alone then puts a long lane by project (homeLaneOrder), since the phone
-// draws no project heads.
+// with what ends by itself first, the next to end on top, and then what has
+// waited longest; then the reviews of Housekeeping. A request for access is
+// good for minutes, and under questions that are weeks old nobody sees it in
+// time. The rail and the paired phone's list (PhoneItems) both read it here;
+// the rail alone then puts a long lane by project (homeLaneOrder), since the
+// phone draws no project heads.
 func homeOrder(items []needs.Item) []needs.Item {
 	lane := func(it needs.Item) int {
 		switch homeKinds[it.Kind].Lane {
@@ -553,7 +578,10 @@ func homeOrder(items []needs.Item) []needs.Item {
 	}
 	out := slices.Clone(items)
 	slices.SortStableFunc(out, func(a, b needs.Item) int {
-		return cmp.Or(cmp.Compare(lane(a), lane(b)), a.Since.Compare(b.Since), cmp.Compare(a.ID, b.ID))
+		aEnd, aEnds := homeEnds(a)
+		bEnd, bEnds := homeEnds(b)
+		return cmp.Or(cmp.Compare(lane(a), lane(b)), cmp.Compare(btoi(bEnds), btoi(aEnds)), aEnd.Compare(bEnd),
+			a.Since.Compare(b.Since), cmp.Compare(a.ID, b.ID))
 	})
 	return out
 }

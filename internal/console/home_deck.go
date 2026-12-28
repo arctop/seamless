@@ -142,8 +142,8 @@ func (rk homeRanker) of(it needs.Item) homeRank {
 			r.Touched = r.PlanMoved
 		}
 	}
-	if f, ok := it.Fact("expires"); ok && f.At != nil && f.At.After(rk.now) {
-		r.Ends = *f.At
+	if end, ok := homeEnds(it); ok && end.After(rk.now) {
+		r.Ends = end
 	}
 	// A claim that lapsed holds nobody up: its asker is who held it, and may
 	// be at work on something else.

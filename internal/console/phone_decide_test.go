@@ -1048,8 +1048,9 @@ func TestPhoneDecide_TheConsoleNamesThePhoneThatApproved(t *testing.T) {
 	require.Equal(t, "phone phone-one", who(leases[0].decidedBy))
 }
 
-// The phone's list is Home's: the same items in the same order, what has
-// waited longest first within Waiting and Loose ends, the reviews last.
+// The phone's list is Home's: the same items in the same order, what ends by
+// itself and then what has waited longest first within Waiting and Loose ends,
+// the reviews last.
 func TestPhoneItems_AreInHomesOrder(t *testing.T) {
 	r := decideNew(t)
 	// Seeded against the kinds' own order (needs.Kinds), each at its own
