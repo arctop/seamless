@@ -39,15 +39,15 @@ func phonesRowFor(asked bool, whyOff string) phonesRow {
 	switch {
 	case asked && whyOff == "":
 		row.State, row.Badge = phonesOn, "On"
-		row.Note = "Turned on in the server's config file, which alone turns it off again."
+		row.Note = "Turned on in the server's config file or its environment, and only turned off there."
 		row.Link, row.Href = "Open Devices", devicesPath
 	case asked:
 		row.State, row.Badge, row.Why = phonesStopped, "Did not start", whyOff
-		row.Note = "The server's config file asks for it, but it did not start: " + whyOff + "."
+		row.Note = "The server's config file or its environment asks for it, but it did not start: " + whyOff + "."
 		row.Link = "How to set it up"
 	default:
 		row.State, row.Badge = phonesOff, "Off"
-		row.Note = "It has no switch here: it lets phones reach this server, so only the server's config file turns it on."
+		row.Note = "It has no switch here: it lets phones reach this server, so only the server's config file or its environment turns it on."
 		row.Link = "How to turn it on"
 	}
 	return row

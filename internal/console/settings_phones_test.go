@@ -49,8 +49,8 @@ func TestPhonesRow_SaysHowPhonesStandAndHasNoSwitch(t *testing.T) {
 		state, says string
 		href        string
 	}{
-		"off":           {false, "", "off", "so only the server&#39;s config file turns it on.", "/console/help/guides/your-phone"},
-		"on":            {true, "", "on", "Turned on in the server&#39;s config file", "/console/devices"},
+		"off":           {false, "", "off", "so only the server&#39;s config file or its environment turns it on.", "/console/help/guides/your-phone"},
+		"on":            {true, "", "on", "Turned on in the server&#39;s config file or its environment", "/console/devices"},
 		"did not start": {true, "set tls.cert_file", "stopped", "asks for it, but it did not start: set tls.cert_file.", "/console/help/guides/your-phone"},
 	} {
 		t.Run(name, func(t *testing.T) {
