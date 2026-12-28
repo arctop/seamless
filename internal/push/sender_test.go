@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -138,6 +139,51 @@ func TestSend_ARedirectIsNotFollowed(t *testing.T) {
 			require.Len(t, r.net.dialed(), dials+1)
 		}
 	}
+}
+
+// A dial outlives the push it was for, and what it brings is closed and not
+// kept: the next push would go out on a connection judged for an earlier one.
+func TestSend_NoConnectionIsLeftForTheNextPush(t *testing.T) {
+	r := ppNewRig(t, ppUsual...)
+	sub := r.sub(KindUnifiedPush, "https://push.example.net/up")
+	dial := r.net.to
+	asked, goOn, closed := make(chan struct{}), make(chan struct{}), make(chan struct{})
+	r.net.to = func(ctx context.Context, addr string) (net.Conn, error) {
+		close(asked)
+		<-goOn
+		c, err := dial(ctx, addr)
+		return &ppClosing{Conn: c, closed: closed}, err
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	go func() {
+		<-asked
+		cancel()
+	}()
+	require.NotEqual(t, Sent, r.Send(ctx, sub, ppSignal).Outcome)
+	close(goOn)
+	select {
+	case <-closed:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the connection of a push that had ended is kept")
+	}
+
+	r.net.to = dial
+	require.Equal(t, Sent, r.Send(t.Context(), sub, ppSignal).Outcome)
+	require.Len(t, r.net.dialed(), 2)
+	require.Len(t, r.svc.requests(), 1)
+}
+
+// ppClosing says when it is closed.
+type ppClosing struct {
+	net.Conn
+	once   sync.Once
+	closed chan struct{}
+}
+
+func (c *ppClosing) Close() error {
+	c.once.Do(func() { close(c.closed) })
+	return c.Conn.Close()
 }
 
 // An answer's body is not read, however it goes on.
