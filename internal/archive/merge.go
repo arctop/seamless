@@ -357,6 +357,11 @@ func importMerge(ctx context.Context, a *archiveReader, opts ImportOptions, choi
 		if err := store.RebuildRetrievalStats(ctx, db); err != nil {
 			return fmt.Errorf("archive.Import: %w", err)
 		}
+		// Injections older than the ones here may have come in with their text:
+		// the next upkeep looks for them from the log's start.
+		if err := store.DeleteSetting(ctx, db, store.SettingInjectedTextTrimmed); err != nil {
+			return fmt.Errorf("archive.Import: %w", err)
+		}
 	}
 
 	rep.Warnings = append(rep.Warnings, embeddingWarnings(a.manifest, opts.Embedder, ModeMerge)...)

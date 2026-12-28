@@ -77,6 +77,47 @@ func TestEventDetail_InjectionContentAndItems(t *testing.T) {
 	require.Contains(t, body, `href="/console/interactions"`)
 }
 
+// A delivery whose text the retention took says so, and still lists what the
+// session was given and shows the prompt it answered.
+func TestEventDetail_SaysWhenTheTextIsGone(t *testing.T) {
+	db, mux := newConsole(t)
+	ctx := context.Background()
+	rec := events.NewRecorder(db)
+	old := time.Now().UTC().AddDate(0, 0, -100)
+	ids := map[string]string{}
+	for name, items := range map[string][]any{"some": {"GONEMEMORY"}, "none": {}} {
+		id, err := rec.Record(ctx, core.Event{TS: old, Kind: core.EventInjected, ProjectSlug: "seamless", Payload: map[string]any{
+			"hook": "user-prompt-submit", "prompt": "what the owner asked", "content": "<seam-recall>the words</seam-recall>", "item_ids": items}})
+		require.NoError(t, err)
+		ids[name] = id
+	}
+	page := func(id string) string {
+		req := httptest.NewRequest(http.MethodGet, "/console/events/"+id, nil)
+		req.Header.Set("Authorization", "Bearer "+testKey)
+		rr := do(mux, req)
+		require.Equal(t, http.StatusOK, rr.Code)
+		return rr.Body.String()
+	}
+	require.NotContains(t, page(ids["some"]), "The text is no longer kept")
+	_, err := rec.TrimInjectedText(ctx, time.Now().UTC().AddDate(0, 0, -90))
+	require.NoError(t, err)
+
+	var d eventDetailData
+	getJSON(t, mux, "/console/events/"+ids["some"]+"?format=json", &d)
+	require.True(t, d.TextRemoved)
+	require.Empty(t, d.Content)
+	require.Len(t, d.Items, 1)
+	for _, f := range d.Fields {
+		require.NotEqual(t, core.InjectedTextRemoved, f.Key, "said once, in words")
+	}
+	body := page(ids["some"])
+	require.Contains(t, body, "The text is no longer kept")
+	require.Contains(t, body, "The memories this one held are listed below.")
+	body = page(ids["none"])
+	require.Contains(t, body, "This one is recorded as holding no memories.")
+	require.Contains(t, body, "what the owner asked")
+}
+
 func TestEventDetail_ToolCallPromotesRequestAndResponse(t *testing.T) {
 	db, mux := newConsole(t)
 	ctx := context.Background()

@@ -402,7 +402,11 @@ that serves the same kind of monitor.
 `retrieval.injected` - the record of which memories a briefing, a prompt
 recall or a recall answer gave which session - is never pruned: the retention
 pass only ever removes transport events (`tool.call`, `tool.repeated`,
-`hook.prompt`, `recall.miss`, `hook.error`) and lock renewals. So when a memory turns out poisoned, the
+`hook.prompt`, `recall.miss`, `hook.error`) and lock renewals. The wording
+of what reached an agent goes after `gardener.injected_text_days` (90); the ids
+of the memories it held do not. One that was cut short to fit keeps its wording,
+because its list may name a memory that did not get through. Each removal is a
+`gardener.action` event of its own, with how many and from before when. So when a memory turns out poisoned, the
 sessions it reached are on record back to its first injection. The Held
 screen shows them beside each flagged or quarantined memory.
 

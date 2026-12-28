@@ -1025,6 +1025,11 @@ const (
 // such events alone, so the caller's words never become a task anywhere.
 const RecallFiledAway = "filed_away"
 
+// InjectedTextRemoved is the payload key that marks a retrieval.injected event
+// (true) as one whose text the retention took (gardener.injected_text_days):
+// the ids of what reached the session stay.
+const InjectedTextRemoved = "text_removed"
+
 // Event is one entry in the append-only log. Payload carries kind-specific
 // detail (e.g. which memory names were injected).
 type Event struct {

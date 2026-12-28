@@ -583,7 +583,14 @@ holder and its waiters that server's sessions.</li>
 retrieval stats. A <code>rule.matched</code> event (tool-time rules) names the memory,
 the tool, the trigger's mode and the outcome, never the command, and is kept
 like the rest: only the transport events and lock renewals are pruned
-(<code>gardener.tool_event_retention_days</code>). A tool call that repeats its caller's
+(<code>gardener.tool_event_retention_days</code>). The text
+that reached an agent - a session's or a subagent's briefing, and what a
+prompt matched - is deleted after 90 days (<code>gardener.injected_text_days</code>):
+the event keeps the ids of the memories it held, their number, its size and
+the prompt. One that was cut short to fit keeps its text too, which alone
+says what got through. The space is used again rather than given back, so
+the database file stops growing by it instead of shrinking; a backup is
+smaller at once. A tool call that repeats its caller's
 last one and is answered the same is <a href="../../reference/console/#repeated-calls">counted, not
 logged</a>.</li>
 <li><code>retrieval_stats</code> - inject/read counters plus the per-memory time-decayed

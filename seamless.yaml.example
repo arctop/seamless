@@ -440,6 +440,14 @@ gardener:
   # events and pending notices are never pruned.
   # env: SEAMLESS_TOOL_EVENT_RETENTION_DAYS
   tool_event_retention_days: 30
+  # Age (days) beyond which the text that reached an agent is deleted from the
+  # event log: a session's or a subagent's briefing, and what a prompt matched.
+  # Which memories it held, for which session and when is kept for good, and so
+  # are the prompt, and the text of one that was cut short to fit, which alone
+  # says what got through. 0 keeps every text; otherwise at least 30. Commented
+  # out here: a release older than this key would refuse it.
+  # env: SEAMLESS_GARDENER_INJECTED_TEXT_DAYS
+  # injected_text_days: 90
   # Days after which a captured Claude Code plan still in draft/presented is
   # proposed for abandonment (retag plan-status:abandoned). 0 disables the pass.
   # env: SEAMLESS_GARDENER_STALE_PLAN_DAYS

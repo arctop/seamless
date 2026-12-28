@@ -80,6 +80,9 @@ var restoredSettings = []string{
 	// When the owner last pressed Caught up: a point in the event log being
 	// restored, so it comes back with it.
 	SettingLastSeen,
+	// Up to when the event log's injections have had their text removed: true
+	// of the log being restored, whose older ones may still have theirs.
+	SettingInjectedTextTrimmed,
 }
 
 // keptTables are the tables a restore replaces wholesale with today's rows: who

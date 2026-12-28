@@ -44,7 +44,10 @@ type eventDetailData struct {
 	Trace    interactionRow `json:"trace"`             // rich request/response + session attribution
 	Prompt   string         `json:"prompt,omitempty"`  // user prompt that triggered the event, if any
 	Content  string         `json:"content,omitempty"` // verbatim injected/large text, if any
-	Items    []eventItem    `json:"items,omitempty"`   // resolved memories the event referenced
+	// TextRemoved says the text that reached the agent is one the retention
+	// took (gardener.injected_text_days).
+	TextRemoved bool        `json:"textRemoved,omitempty"`
+	Items       []eventItem `json:"items,omitempty"` // resolved memories the event referenced
 	// Subjects are what the event is about (its ItemID, by kind), and for a
 	// gardener proposal the items the proposal names: see eventSubject.
 	Subjects []eventSubject `json:"subjects,omitempty"`
@@ -129,6 +132,7 @@ func (s *Service) eventDetail(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 	}
+	data.TextRemoved, _ = ev.Payload[core.InjectedTextRemoved].(bool)
 	data.Headline = eventHeadline(ev, data.Event.Summary, subjects)
 	data.Fields = scalarFields(ev.Payload, eventBodyPayloadKeys(ev.Kind)...)
 
@@ -553,7 +557,7 @@ func eventBodyPayloadKeys(kind core.EventKind) []string {
 	case core.EventHookPrompt:
 		return []string{"prompt"}
 	case core.EventInjected:
-		return []string{"content", "item_ids", "prompt"}
+		return []string{"content", "item_ids", "prompt", core.InjectedTextRemoved}
 	case core.EventRecallMiss:
 		return []string{"query"}
 	case core.EventHookError:
