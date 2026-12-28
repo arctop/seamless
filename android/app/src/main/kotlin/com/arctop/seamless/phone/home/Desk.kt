@@ -72,8 +72,11 @@ class Desk private constructor(
     val link: Link?,
     /** The pairing's upkeep, where the pairing half has one; null in the demo. */
     val upkeep: Upkeep?,
-    /** The approver key's fingerprint, as the server's terminal shows it; null for none, and in the demo. */
-    val approverKey: String?,
+    /**
+     * The approver key's fingerprint, as the server's terminal shows it; null for none, and in the demo. It is asked
+     * for as the page is drawn: a desk is made before the pairing is read from the disk, and outlives it.
+     */
+    val approverKey: () -> String?,
     hands: (Shelf, Stage) -> Pair<Deciding, Unlocking>,
 ) {
     val shelf = Shelf(api, clock = clock)
@@ -142,7 +145,7 @@ class Desk private constructor(
             upkeep: Upkeep? = null,
         ): Desk {
             val server = { (link.standing.value as? Standing.Paired)?.server }
-            return Desk(api, false, server, clock, scope, link, upkeep, approver.fingerprint) { shelf, stage ->
+            return Desk(api, false, server, clock, scope, link, upkeep, { approver.fingerprint }) { shelf, stage ->
                 // One prompt at a time: a decision and the opening of a project share the turn.
                 val turn = Turn()
                 Decider(api, approver, server, shelf, stage, turn) to Unlocker(api, approver, server, shelf, turn)
@@ -152,7 +155,7 @@ class Desk private constructor(
         /** The demo's desk: made-up items, and decisions that go nowhere. It takes no link and no key. */
         fun demo(scope: CoroutineScope = mainScope()): Desk {
             val api = DemoApi()
-            return Desk(api, true, { null }, { DemoApi.NOW }, scope, null, null, null) { shelf, stage ->
+            return Desk(api, true, { null }, { DemoApi.NOW }, scope, null, null, { null }) { shelf, stage ->
                 DemoDeciding(api, shelf, stage) to DemoUnlocking(api, shelf)
             }
         }

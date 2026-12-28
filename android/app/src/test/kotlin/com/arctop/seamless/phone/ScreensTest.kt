@@ -36,6 +36,7 @@ import com.arctop.seamless.phone.core.Json
 import com.arctop.seamless.phone.decide.Ask
 import com.arctop.seamless.phone.decide.Phase
 import com.arctop.seamless.phone.decide.Stop
+import com.arctop.seamless.phone.link.Approver
 import com.arctop.seamless.phone.link.Ended
 import com.arctop.seamless.phone.link.Standing
 import com.arctop.seamless.phone.link.Trouble
@@ -909,6 +910,27 @@ class ScreensTest {
         assertEquals(1, upkeep.unpaired)
         tag("not-paired").assertExists()
         says("ended", "You unpaired this phone.")
+    }
+
+    @Test
+    fun theApproverKeysFingerprintIsReadWhenThePageIsDrawnNotWhenTheAppIsMade() {
+        // At a cold start the desk is made before the pairing is read from the disk: there is no key to name yet.
+        var known: String? = null
+        val approver = object : Approver by TestApprover() {
+            override val fingerprint: String? get() = known
+        }
+        app.start(Vectors.server("gate"), approver)
+        known = "AAAA-BBBB-CCCC-DDDD"
+        tag("this-phone-open").performClick()
+        rule.waitForIdle()
+        tag("approver-key").assertTextContains("AAAA-BBBB-CCCC-DDDD")
+
+        // And one app may see two pairings: the page names the key of the one that stands.
+        tag("back").performClick()
+        known = "EEEE-FFFF-GGGG-HHHH"
+        tag("this-phone-open").performClick()
+        rule.waitForIdle()
+        tag("approver-key").assertTextContains("EEEE-FFFF-GGGG-HHHH")
     }
 
     @Test

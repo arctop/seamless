@@ -37,7 +37,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.io.IOException
 import java.net.InetAddress
+import java.net.ServerSocket
 import java.security.KeyFactory
 import java.security.Signature
 import java.security.spec.X509EncodedKeySpec
@@ -325,6 +327,37 @@ class PhoneLinkTest {
         assertEquals(NoReply.Why.Offline, why { link.get("needs") }.why)
         assertTrue(link.standing.value is Standing.Paired)
         assertEquals(1, vault.ids().size)
+    }
+
+    @Test
+    fun aConnectionDroppedBeforeACertificateStoodIsNoConnectionAndNoWordOnTheCertificate() = runBlocking {
+        val server = server()
+        val link = link()
+        pair(link, server)
+        val line = code(server)
+        server.close()
+        // What a tunnel or a forwarded port does while the server behind it is down: it takes the connection, hears
+        // the phone's first words, and hangs up.
+        ServerSocket(server.port, 50, InetAddress.getLoopbackAddress()).use { tunnel ->
+            Thread {
+                while (true) {
+                    val phone = try {
+                        tunnel.accept()
+                    } catch (_: IOException) {
+                        break
+                    }
+                    phone.use {
+                        it.getInputStream().read()
+                        while (it.getInputStream().available() > 0) it.getInputStream().skip(it.getInputStream().available().toLong())
+                    }
+                }
+            }.apply { isDaemon = true }.start()
+            assertEquals(NoReply.Why.Offline, why { link.get("needs") }.why)
+            assertTrue(link.standing.value is Standing.Paired)
+            // And to a phone that pairs, or that scans the code again, the server is away.
+            assertEquals(Failure.Offline, link.rescan(line))
+            assertEquals(Failure.Offline, link(folder.newFolder(), FakeVault()).pair(line, "phone-two"))
+        }
     }
 
     @Test
