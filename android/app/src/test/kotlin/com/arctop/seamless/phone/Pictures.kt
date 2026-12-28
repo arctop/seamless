@@ -1,5 +1,6 @@
 package com.arctop.seamless.phone
 
+import android.app.Application
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -7,6 +8,8 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
 import android.os.Looper
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -15,6 +18,20 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
+import com.arctop.seamless.phone.link.Ended
+import com.arctop.seamless.phone.pair.Failure
+import com.arctop.seamless.phone.pair.Pairer
+import com.arctop.seamless.phone.link.Standing
+import com.arctop.seamless.phone.link.Trouble
+import com.arctop.seamless.phone.lock.AppLock
+import com.arctop.seamless.phone.lock.ChoiceFile
+import com.arctop.seamless.phone.lock.Knock
+import com.arctop.seamless.phone.lock.Locks
+import com.arctop.seamless.phone.lock.TestDoor
+import com.arctop.seamless.phone.pair.PairFlow
+import com.arctop.seamless.phone.pair.Scanner
+import com.arctop.seamless.phone.pair.PairingText
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
@@ -227,6 +244,72 @@ class Pictures {
         }
     }
 
+    /** The phones and text sizes that a screen is drawn at. */
+    private val phones = listOf(
+        Triple("small-light", "w320dp-h568dp-notnight-xhdpi", 1f),
+        Triple("small-dark", "w320dp-h568dp-night-xhdpi", 1f),
+        Triple("large-light", "w411dp-h891dp-notnight-xhdpi", 1f),
+        Triple("large-dark", "w411dp-h891dp-night-xhdpi", 1f),
+        Triple("small-largest-text", "w320dp-h568dp-notnight-xhdpi", 2f),
+        Triple("large-largest-text-dark", "w411dp-h891dp-night-xhdpi", 2f),
+    )
+
+    /** The lock screen, which stands before a paired phone's screens, and what it says when the prompt did not open. */
+    @Test
+    fun theLockScreen() {
+        assumeTrue("SCREENS_OUT names no folder", out != null)
+        val door = TestDoor()
+        // A choice of its own, which nobody made: the lock is on.
+        val folder = File(ApplicationProvider.getApplicationContext<Application>().cacheDir, "locked").apply { mkdirs() }
+        Locks.make = { _, link -> AppLock(link, ChoiceFile(folder), door, { 1_000_000L }) }
+        for ((name, qualifiers, scale) in phones + Triple("on-its-side", "w891dp-h411dp-land-notnight-xhdpi", 1f)) {
+            for ((state, knock) in listOf("lock" to null, "lock-locked-out" to Knock.LockedOut)) {
+                set(qualifiers, scale)
+                door.answer = knock
+                app.newProcess()
+                app.start(Vectors.server("gate"), TestApprover())
+                pass(600)
+                save(app.picture(), "phone/$name/$state.png")
+            }
+        }
+    }
+
+    /** The pairing's screens, over a pairing half that does nothing. */
+    @Test
+    fun pairing() {
+        assumeTrue("SCREENS_OUT names no folder", out != null)
+        val prints = List(2) { i -> List(4) { "ABCD-EFGH-JKMN-PQRS".substring(5 * ((i + it) % 4), 5 * ((i + it) % 4) + 4) }.joinToString("-") }
+        val states = mapOf(
+            "pair" to Standing.NotPaired(),
+            "pair-key-ended" to Standing.NotPaired(Ended.KeyEnded),
+            "pair-waiting" to Standing.Waiting("https://seamless.example", "pixel-9", "K7QF-2MXD", prints[0], prints[1]),
+        )
+        for ((name, qualifiers, scale) in phones) {
+            for ((state, standing) in states) {
+                set(qualifiers, scale)
+                app.start(null)
+                val pairer = object : Pairer {
+                    override val standing = MutableStateFlow(standing)
+                    override val trouble = MutableStateFlow<Trouble?>(null)
+                    override val needsUpdate = MutableStateFlow(false)
+                    override fun validName(name: String) = true
+                    override suspend fun pair(code: PairingText, name: String): Failure? = null
+                    override suspend fun look(): Failure? = null
+                    override suspend fun rescan(code: PairingText): Failure? = null
+                    override suspend fun forget() {}
+                    override suspend fun unpair() {}
+                }
+                val scanner = object : Scanner {
+                    @Composable
+                    override fun Scan(onText: (String) -> Unit) {}
+                }
+                rule.runOnUiThread { app.activity().setContent { PairFlow(pairer, scanner, suggested = "pixel-9", keptOff = { false }) {} } }
+                pass(100)
+                save(app.picture(), "phone/$name/$state.png")
+            }
+        }
+    }
+
     @Test
     fun theScreensThatHoldTheMostAsWholePagesOnASmallPhoneAtTheLargestText() {
         assumeTrue("SCREENS_OUT names no folder", out != null)
@@ -256,14 +339,6 @@ class Pictures {
     fun everyScreenAsAPhoneShowsIt() {
         assumeTrue("SCREENS_OUT names no folder", out != null)
         val only = System.getenv("SCREENS_ONLY").orEmpty()
-        val phones = listOf(
-            Triple("small-light", "w320dp-h568dp-notnight-xhdpi", 1f),
-            Triple("small-dark", "w320dp-h568dp-night-xhdpi", 1f),
-            Triple("large-light", "w411dp-h891dp-notnight-xhdpi", 1f),
-            Triple("large-dark", "w411dp-h891dp-night-xhdpi", 1f),
-            Triple("small-largest-text", "w320dp-h568dp-notnight-xhdpi", 2f),
-            Triple("large-largest-text-dark", "w411dp-h891dp-night-xhdpi", 2f),
-        )
         val thumbs = mutableListOf<Pair<String, Bitmap>>()
         for (scene in scenes()) {
             if (only.isNotEmpty() && only !in scene.name) continue

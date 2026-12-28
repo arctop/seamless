@@ -5,17 +5,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import com.arctop.seamless.phone.R
 
 // The console's design language on a phone: its tokens by their own names (the [data-theme] blocks at the top of
 // internal/console/static/console.css), its three voices of type, and its one rule of color. Amber is what waits on
-// the owner and nothing else; a kind has a word, never a color of its own. A color that changes there changes here by
-// hand, and in res/values/colors.xml, which paints the window before the first frame.
+// the owner and nothing else; a kind has a word and an icon, never a color of its own. A color that changes there
+// changes here by hand, and the page's own in res/values/colors.xml, which paints the window before the first frame.
 
 /** One theme's colors. */
 class Palette(
@@ -41,7 +45,13 @@ class Palette(
     val waitSoft: Color,
     val danger: Color,
     val dangerSoft: Color,
-)
+    /** The two panels of the seam mark, a shade deeper at night. */
+    val near: Color,
+    val far: Color,
+) {
+    /** What a block of the page is made of: at night a step above the page's black, by day the paper's white. */
+    val card: Color get() = if (dark) surface2 else surface
+}
 
 val Daylight = Palette(
     dark = false,
@@ -66,6 +76,8 @@ val Daylight = Palette(
     waitSoft = Color(0xfff5ead3),
     danger = Color(0xffac2740),
     dangerSoft = Color(0xfff8e3e4),
+    near = Color(0xff3f56e8),
+    far = Color(0xff2c3ec6),
 )
 
 val Night = Palette(
@@ -91,16 +103,40 @@ val Night = Palette(
     waitSoft = Color(0x21f7c065),
     danger = Color(0xffff7486),
     dangerSoft = Color(0x24ff7486),
+    near = Color(0xff3447cc),
+    far = Color(0xff2534a4),
 )
 
 /** The three voices: titles and numbers, everything else, and what is copied letter by letter. */
 class Faces(val serif: FontFamily, val sans: FontFamily, val mono: FontFamily)
 
-/** The phone's own faces. The console's files are woff2, which Android's resources do not take (see the report). */
-val PlatformFaces = Faces(FontFamily.Serif, FontFamily.SansSerif, FontFamily.Monospace)
+/** Fraunces as the console sets its titles: a little softened, and drawn for the size it stands at. */
+@OptIn(ExperimentalTextApi::class)
+private fun fraunces(weight: FontWeight) = Font(
+    R.font.fraunces, weight,
+    variationSettings = FontVariation.Settings(
+        FontVariation.weight(weight.weight), FontVariation.Setting("opsz", 40f), FontVariation.Setting("SOFT", 60f),
+    ),
+)
+
+@OptIn(ExperimentalTextApi::class)
+private fun instrument(weight: FontWeight) = Font(
+    R.font.instrument_sans, weight, variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)),
+)
+
+/**
+ * The console's faces (internal/console/static/fonts, unpacked from woff2, which Android's resources do not take).
+ * They hold the Latin letters: any other sign comes from the phone's own faces, as it does in the console. What is
+ * copied letter by letter is set in the phone's own mono.
+ */
+val SeamlessFaces = Faces(
+    FontFamily(fraunces(FontWeight.Normal), fraunces(FontWeight.Medium), fraunces(FontWeight.SemiBold)),
+    FontFamily(instrument(FontWeight.Normal), instrument(FontWeight.Medium), instrument(FontWeight.SemiBold), instrument(FontWeight.Bold)),
+    FontFamily.Monospace,
+)
 
 val LocalPalette = staticCompositionLocalOf { Daylight }
-val LocalFaces = staticCompositionLocalOf { PlatformFaces }
+val LocalFaces = staticCompositionLocalOf { SeamlessFaces }
 
 /**
  * The sizes, all in sp so that they grow with the system's setting: nothing is under 12, and a sentence the owner must
@@ -110,12 +146,19 @@ object Type {
     val title: TextStyle
         @Composable get() = TextStyle(
             color = LocalPalette.current.ink, fontFamily = LocalFaces.current.serif, fontWeight = FontWeight.Medium,
-            fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = (-0.01).em,
+            fontSize = 30.sp, lineHeight = 36.sp, letterSpacing = (-0.018).em,
+        )
+
+    /** One number that a screen is about. */
+    val number: TextStyle
+        @Composable get() = TextStyle(
+            color = LocalPalette.current.ink, fontFamily = LocalFaces.current.serif, fontWeight = FontWeight.Medium,
+            fontSize = 56.sp, lineHeight = 60.sp, letterSpacing = (-0.02).em, fontFeatureSettings = "lnum",
         )
     val section: TextStyle
         @Composable get() = TextStyle(
             color = LocalPalette.current.ink, fontFamily = LocalFaces.current.serif, fontWeight = FontWeight.Medium,
-            fontSize = 22.sp, lineHeight = 28.sp,
+            fontSize = 22.sp, lineHeight = 28.sp, letterSpacing = (-0.01).em,
         )
     val strong: TextStyle
         @Composable get() = TextStyle(
@@ -152,7 +195,9 @@ object Space {
 
     /** The least a finger is asked to hit. */
     val target = 48.dp
+    /** The corner of a button, and of a block of the page. */
     val radius = 14.dp
+    val block = 20.dp
 }
 
 @Composable

@@ -5,8 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -19,7 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -65,9 +65,14 @@ import com.arctop.seamless.phone.ui.Panel
 import com.arctop.seamless.phone.ui.Press
 import com.arctop.seamless.phone.ui.Say
 import com.arctop.seamless.phone.ui.Space
+import com.arctop.seamless.phone.ui.Spread
+import com.arctop.seamless.phone.ui.Tile
 import com.arctop.seamless.phone.ui.Tone
 import com.arctop.seamless.phone.ui.Type
+import com.arctop.seamless.phone.ui.dawn
+import com.arctop.seamless.phone.ui.disc
 import com.arctop.seamless.phone.ui.grouped
+import com.arctop.seamless.phone.ui.kindIcon
 import com.arctop.seamless.phone.ui.outsideAscii
 import kotlinx.coroutines.launch
 
@@ -146,10 +151,13 @@ internal fun counterparts(row: Waiting.Whole): List<Triple<String, String, Boole
     return out
 }
 
+/** What is left of an item that ends by itself; empty for one that waits as long as it takes. */
+internal fun endsIn(row: Waiting.Whole, now: Long): String =
+    Times.left(row.facts?.expiresAt ?: row.item.evidence.firstOrNull { it.name == "expires" }?.at.orEmpty(), now)
+
 /** How long it has waited, or what is left of it. */
 internal fun timeWords(row: Waiting.Whole, now: Long): String {
-    val until = row.facts?.expiresAt ?: row.item.evidence.firstOrNull { it.name == "expires" }?.at.orEmpty()
-    return Times.left(until, now).ifEmpty { Times.waited(row.item.since, now).let { if (it.isEmpty()) "" else "waiting $it" } }
+    return endsIn(row, now).ifEmpty { Times.waited(row.item.since, now).let { if (it.isEmpty()) "" else "waiting $it" } }
 }
 
 /**
@@ -200,11 +208,11 @@ fun DecisionScreen(
     LaunchedEffect(item.id, item.hash, desk.shelf.readings) { desk.shelf.read(item.id) }
 
     Column(
-        Modifier.fillMaxSize().background(LocalPalette.current.paper).safeDrawingPadding().verticalScroll(scroll)
+        Modifier.fillMaxSize().background(LocalPalette.current.paper).dawn().safeDrawingPadding().verticalScroll(scroll)
             .padding(horizontal = 20.dp).padding(bottom = Space.xl).semantics { testTag = "decision" },
         verticalArrangement = Arrangement.spacedBy(Space.l),
     ) {
-        TopBar(onBack, listOf(sheet.kindWord, timeWords(row, now)).filter { it.isNotEmpty() }.joinToString(" - "))
+        TopBar(onBack, sheet.kindWord, kindIcon(item.kind), timeWords(row, now), ends = endsIn(row, now).isNotEmpty())
         Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
             // The title and the asker are the app's sentences, with the handed values in them set apart (Sheet).
             Say(sheet.title, Modifier.semantics { testTag = "title" }, Type.title)
@@ -264,19 +272,35 @@ fun DecisionScreen(
     }
 }
 
+/** The way back, and what kind of thing the page is about. */
 @Composable
-internal fun TopBar(onBack: () -> Unit, label: String) {
-    Row(Modifier.fillMaxWidth().padding(top = Space.s), verticalAlignment = Alignment.CenterVertically) {
+internal fun TopBar(onBack: () -> Unit, label: String = "", icon: Int? = null, time: String = "", ends: Boolean = false) {
+    val palette = LocalPalette.current
+    Row(
+        Modifier.fillMaxWidth().padding(top = Space.s), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Space.m),
+    ) {
         Box(
-            Modifier.size(Space.target).clip(RoundedCornerShape(Space.radius))
+            Modifier.size(Space.target).clip(CircleShape)
                 .clickable(role = Role.Button, onClickLabel = "Back", onClick = onBack)
                 .semantics {
                     contentDescription = "Back"
                     testTag = "back"
-                },
-            contentAlignment = Alignment.CenterStart,
-        ) { Glyph(R.drawable.ic_back, LocalPalette.current.ink, size = 24.dp) }
-        Label(label, Modifier.weight(1f), LocalPalette.current.wait)
+                }
+                .disc(),
+            contentAlignment = Alignment.Center,
+        ) { Glyph(R.drawable.ic_back, palette.ink) }
+        Spread(
+            Modifier.weight(1f),
+            first = {
+                Row(it, horizontalArrangement = Arrangement.spacedBy(Space.s), verticalAlignment = Alignment.CenterVertically) {
+                    if (icon != null) Glyph(icon, palette.wait)
+                    Say(label, style = Type.strong.copy(color = palette.wait))
+                }
+            },
+        ) {
+            if (ends) Chip(time, palette.wait, palette.waitSoft) else if (time.isNotEmpty()) Say(time, style = Type.small)
+        }
     }
 }
 
@@ -284,10 +308,10 @@ internal fun TopBar(onBack: () -> Unit, label: String) {
 @Composable
 private fun SignedPanel(sheet: Sheet) {
     val palette = LocalPalette.current
-    Panel(Modifier.semantics { testTag = "signed" }, line = palette.brand) {
-        Row(horizontalArrangement = Arrangement.spacedBy(Space.s), verticalAlignment = Alignment.CenterVertically) {
-            Glyph(R.drawable.ic_fingerprint, palette.brand)
-            Label("What you sign", color = palette.brand)
+    Panel(Modifier.semantics { testTag = "signed" }, line = palette.brand.copy(alpha = 0.6f)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.m), verticalAlignment = Alignment.CenterVertically) {
+            Tile(R.drawable.ic_fingerprint, palette.brand, palette.brandSoft, size = 36.dp)
+            Heading("What you sign", Modifier.weight(1f), Type.section.copy(fontSize = 20.sp, lineHeight = 26.sp))
         }
         // Warnings stand before anybody's words. Their text is the server's and may be worded anew: shown, never matched.
         for (warning in sheet.warnings) {
@@ -304,20 +328,20 @@ private fun SignedPanel(sheet: Sheet) {
                 )
             }
         }
-        for (stated in sheet.signed) StatedRow(stated)
+        StatedRows(sheet.signed)
         if (sheet.reported.isNotEmpty()) {
             Hairline()
             Say("The agent's own report. In the signed part, and checked by nobody:", style = Type.small)
-            for (stated in sheet.reported) StatedRow(stated)
+            StatedRows(sheet.reported)
         }
         if (sheet.held.isNotEmpty() || sheet.heldSaid.isNotEmpty()) {
             Hairline()
             Say("Read from the server just now, and held by this phone to a digest in the signed part:", style = Type.small)
             for (said in sheet.heldSaid) SaidBlock(said)
-            for (stated in sheet.held) StatedRow(stated)
+            StatedRows(sheet.held)
         }
         Hairline()
-        Column {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Say("Item hash, which every decision binds", style = Type.small)
             Say(grouped(sheet.hash), Modifier.semantics { testTag = "hash" }, Type.mono)
         }
@@ -329,14 +353,14 @@ private fun SignedPanel(sheet: Sheet) {
 private fun SaidBlock(said: Said) {
     val palette = LocalPalette.current
     Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-        Label(said.label)
-        Row(Modifier.height(IntrinsicSize.Min)) {
-            Box(Modifier.width(3.dp).fillMaxHeight().background(palette.borderStrong))
+        Say(said.label, style = Type.small)
+        Row(Modifier.height(IntrinsicSize.Min).padding(vertical = 2.dp)) {
+            Box(Modifier.width(3.dp).fillMaxHeight().background(palette.wait, CircleShape))
             Spacer(Modifier.width(Space.m))
             val place = Modifier.weight(1f)
             when {
                 said.text.isNotEmpty() ->
-                    Foreign(said.text, place.semantics { testTag = "said " + said.label }, Type.body.copy(color = palette.ink), lines = true)
+                    Foreign(said.text, place.semantics { testTag = "said " + said.label }, Type.body.copy(color = palette.ink, fontSize = 17.sp, lineHeight = 25.sp), lines = true)
                 said.altered -> Say("It held hidden characters alone, and nothing to read.", place)
                 else -> Say("Nothing was said.", place)
             }
@@ -347,35 +371,65 @@ private fun SaidBlock(said: Said) {
     }
 }
 
+/** Facts one under the other, a hairline between two, and over a part of them what it is about. */
+@Composable
+private fun StatedRows(all: List<Stated>) {
+    if (all.isEmpty()) return
+    Column {
+        all.forEachIndexed { i, stated ->
+            if (stated.part.isNotEmpty()) Label(stated.part, Modifier.padding(top = Space.l, bottom = 2.dp)) else if (i > 0) Hairline()
+            StatedRow(stated)
+        }
+    }
+}
+
+/**
+ * One fact: its name, and beside it the value. A long value has the whole width under its name, and so has every one
+ * where the text is set large.
+ */
 @Composable
 private fun StatedRow(stated: Stated) {
+    val place = Modifier.fillMaxWidth().semantics(mergeDescendants = true) { }.padding(vertical = 9.dp)
+    val long = stated.value.length > 96 || stated.values.any { it.length > 48 }
+    if (LocalDensity.current.fontScale <= 1.3f && !long) {
+        Row(place, horizontalArrangement = Arrangement.spacedBy(Space.m)) {
+            Say(stated.label, Modifier.weight(0.38f).padding(top = 1.dp), Type.small)
+            Column(Modifier.weight(0.62f), verticalArrangement = Arrangement.spacedBy(2.dp)) { StatedValue(stated) }
+        }
+    } else {
+        Column(place, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Say(stated.label, style = Type.small)
+            StatedValue(stated)
+        }
+    }
+}
+
+@Composable
+private fun StatedValue(stated: Stated) {
     val palette = LocalPalette.current
-    Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { }) {
-        Say(stated.label, style = Type.small)
-        val style = if (stated.mono) Type.mono.copy(color = palette.ink) else Type.body.copy(color = palette.ink)
-        val time = if (stated.time) Times.instant(stated.value) else null
-        when {
-            stated.value.isEmpty() -> {}
-            // A time is read off this phone's clock, with the form it is written and signed in under it.
-            time != null -> {
-                Say(Times.whole(time), style = style)
-                Foreign(stated.value, style = Type.mono.copy(fontSize = 12.sp, color = palette.muted))
-            }
-            stated.own -> Say(stated.value, style = style)
-            stated.mono && stated.value.startsWith("sha256:") -> Foreign(grouped(stated.value), style = style)
-            else -> Foreign(stated.value, style = style)
+    val style = if (stated.mono) Type.mono.copy(color = palette.ink) else Type.body.copy(color = palette.ink, lineHeight = 22.sp)
+    val time = if (stated.time) Times.instant(stated.value) else null
+    when {
+        stated.value.isEmpty() -> {}
+        // A time is read off this phone's clock, with the form it is written and signed in under it.
+        time != null -> {
+            Say(Times.whole(time), style = style)
+            Foreign(stated.value, style = Type.mono.copy(fontSize = 12.sp, lineHeight = 16.sp, color = palette.muted))
         }
-        for (value in stated.values) {
-            Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-                Say("-", style = style)
-                Foreign(value, Modifier.weight(1f), style)
-            }
+        stated.own -> Say(stated.value, style = style)
+        stated.mono && stated.value.startsWith("sha256:") -> Foreign(grouped(stated.value), style = style)
+        else -> Foreign(stated.value, style = style)
+    }
+    for (value in stated.values) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+            Say("-", style = style.copy(color = palette.faint))
+            Foreign(value, Modifier.weight(1f), style)
         }
-        if (stated.value.isEmpty() && stated.values.isEmpty()) Say("none", style = style.copy(color = palette.faint))
-        if (stated.cut) Chip("There is more than is shown here", palette.wait, palette.waitSoft)
-        if (stated.plain && (outsideAscii(stated.value) || stated.values.any(::outsideAscii))) {
-            Chip("Holds characters outside plain ASCII", palette.wait, palette.waitSoft)
-        }
+    }
+    if (stated.value.isEmpty() && stated.values.isEmpty()) Say("none", style = style.copy(color = palette.faint))
+    if (stated.cut) Chip("There is more than is shown here", palette.wait, palette.waitSoft)
+    if (stated.plain && (outsideAscii(stated.value) || stated.values.any(::outsideAscii))) {
+        Chip("Holds characters outside plain ASCII", palette.wait, palette.waitSoft)
     }
 }
 
@@ -389,12 +443,12 @@ private fun UnsignedPanel(sheet: Sheet, through: String) {
         Modifier.fillMaxWidth()
             .drawBehind {
                 val dash = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()))
-                drawRoundRect(line, cornerRadius = CornerRadius(Space.radius.toPx()), style = Stroke(1.dp.toPx(), pathEffect = dash))
+                drawRoundRect(line, cornerRadius = CornerRadius(Space.block.toPx()), style = Stroke(1.dp.toPx(), pathEffect = dash))
             }
             .padding(Space.l).semantics { testTag = "unsigned" },
         verticalArrangement = Arrangement.spacedBy(Space.m),
     ) {
-        Label("Not signed")
+        Heading("Not signed", style = Type.section.copy(fontSize = 20.sp, lineHeight = 26.sp))
         Say("The server's live detail. No signature covers it: it may change, and your decision does not bind it.", style = Type.small)
         if (through.isNotEmpty()) Say("Read through your unlock of ${iso(through)}. Kept in memory only, and dropped when it ends.", style = Type.small)
         for (name in sheet.mismatched) {
@@ -404,7 +458,16 @@ private fun UnsignedPanel(sheet: Sheet, through: String) {
             )
         }
         for (said in sheet.unsignedSaid) SaidBlock(said)
-        for (stated in sheet.unsigned) StatedRow(stated)
+        StatedRows(sheet.unsigned)
+    }
+}
+
+/** One thing for the owner to choose or to write, and what it is. */
+@Composable
+private fun Choice(label: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s)) {
+        Heading(label, style = Type.strong.copy(fontSize = 17.sp))
+        content()
     }
 }
 
@@ -417,53 +480,59 @@ private fun ColumnScope.Choices(row: Waiting.Whole, chosen: Chosen) {
     }
     if (facts != null && item.offers("approve") && facts.kind in ACCESS_KINDS) {
         if (facts.accessChoices.isNotEmpty()) {
-            Label("If you approve: which access")
-            for (access in facts.accessChoices) {
-                Option(Wording.access(access), chosen.access == access, { chosen.access = access }, tag = "access $access")
+            Choice("If you approve: which access") {
+                for (access in facts.accessChoices) {
+                    Option(Wording.access(access), chosen.access == access, { chosen.access = access }, tag = "access $access")
+                }
             }
         }
         if (forGood(facts)) {
             Notice("If you approve, this move is for good. It does not end, and there is no time to choose.", icon = R.drawable.ic_warning, tag = "for-good")
         } else {
-            Label("If you approve: for how long")
-            if (facts.kind == "move") {
-                Notice("The time you choose is that of the opened lock alone. The move itself is for good.", icon = R.drawable.ic_warning, tag = "for-good")
-            }
-            for (duration in durations(row, listOf("session", "1h", "4h"))) {
-                Option(Wording.duration(duration), chosen.duration == duration, { chosen.duration = duration }, tag = "duration $duration")
+            Choice("If you approve: for how long") {
+                if (facts.kind == "move") {
+                    Notice("The time you choose is that of the opened lock alone. The move itself is for good.", icon = R.drawable.ic_warning, tag = "for-good")
+                }
+                for (duration in durations(row, listOf("session", "1h", "4h"))) {
+                    Option(Wording.duration(duration), chosen.duration == duration, { chosen.duration = duration }, tag = "duration $duration")
+                }
             }
         }
     }
     if (item.kind == "gates") {
-        Label("Your answer")
-        Say("The waiting agent reads this when it wakes. It may be left empty.", style = Type.small)
-        Field(chosen.note, { chosen.note = it }, "Write your answer", tag = "note")
+        Choice("Your answer") {
+            Say("The waiting agent reads this when it wakes. It may be left empty.", style = Type.small)
+            Field(chosen.note, { chosen.note = it }, "Write your answer", tag = "note")
+        }
     }
     if (item.kind == "board-conversation" && item.offers("open")) {
-        Label("If you open it: with whom")
-        val all = counterparts(row)
-        if (all.isEmpty()) Say("The server named no session to talk with. Open this one at the desk.", style = Type.small)
-        for ((id, name, suggested) in all) {
-            Option(
-                name, chosen.counterpart == id, { chosen.counterpart = id }, foreign = true,
-                note = if (suggested) "Suggested by the requester, in the signed part" else "You sign its id: ${iso(id)}. The name is from the server's live list, not signed",
-                tag = "counterpart $id",
-            )
+        Choice("If you open it: with whom") {
+            val all = counterparts(row)
+            if (all.isEmpty()) Say("The server named no session to talk with. Open this one at the desk.", style = Type.small)
+            for ((id, name, suggested) in all) {
+                Option(
+                    name, chosen.counterpart == id, { chosen.counterpart = id }, foreign = true,
+                    note = if (suggested) "Suggested by the requester, in the signed part" else "You sign its id: ${iso(id)}. The name is from the server's live list, not signed",
+                    tag = "counterpart $id",
+                )
+            }
         }
-        Label("For how long")
-        val asked = line(row, "duration")
-        for (duration in durations(row, if (converse(row)) listOf("session", "1h", "2h") else listOf("session", "1h", "2h", "4h"))) {
-            Option(
-                Wording.duration(duration), chosen.duration == duration, { chosen.duration = duration },
-                note = if (duration == asked) "What the requester asked for" else "", tag = "duration $duration",
-            )
+        Choice("For how long") {
+            val asked = line(row, "duration")
+            for (duration in durations(row, if (converse(row)) listOf("session", "1h", "2h") else listOf("session", "1h", "2h", "4h"))) {
+                Option(
+                    Wording.duration(duration), chosen.duration == duration, { chosen.duration = duration },
+                    note = if (duration == asked) "What the requester asked for" else "", tag = "duration $duration",
+                )
+            }
         }
         if (converse(row)) {
             Say("Content does not cross: a conversation of this reach never has a release.", style = Type.small)
         } else {
-            Label("May content cross the fence")
-            Option("No, words only", chosen.release == "no", { chosen.release = "no" }, tag = "release no")
-            Option("Yes, content may cross", chosen.release == "yes", { chosen.release = "yes" }, tag = "release yes")
+            Choice("May content cross the fence") {
+                Option("No, words only", chosen.release == "no", { chosen.release = "no" }, tag = "release no")
+                Option("Yes, content may cross", chosen.release == "yes", { chosen.release = "yes" }, tag = "release yes")
+            }
         }
     }
     if (item.kind == "mishaps") {
@@ -533,7 +602,7 @@ private fun Progress(phase: Phase) {
 fun OutcomeScreen(desk: Desk, onBack: () -> Unit) {
     val phase = desk.decider.phase
     Column(
-        Modifier.fillMaxSize().background(LocalPalette.current.paper).safeDrawingPadding().verticalScroll(rememberScrollState())
+        Modifier.fillMaxSize().background(LocalPalette.current.paper).dawn().safeDrawingPadding().verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp).padding(bottom = Space.xl).semantics { testTag = "outcome" },
         verticalArrangement = Arrangement.spacedBy(Space.l),
     ) {
@@ -586,9 +655,11 @@ private fun ColumnScope.Actions(
     Progress(phase)
     val signs = sheet.acts.filter { it.signs }
     val pages = sheet.acts.filter { !it.signs }
-    Label(if (signs.isEmpty()) "Decided elsewhere" else "Your decision")
-    if (signs.isNotEmpty()) {
-        Say((if (signs.size == 1) "It is" else "Each one is") + " signed with your fingerprint. The prompt names it before you touch.", style = Type.small)
+    Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+        Heading(if (signs.isEmpty()) "Decided elsewhere" else "Your decision", style = Type.section)
+        if (signs.isNotEmpty()) {
+            Say((if (signs.size == 1) "It is" else "Each one is") + " signed with your fingerprint. The prompt names it before you touch.", style = Type.small)
+        }
     }
     // The decision that says no stands first and apart; the two are never one above the other at arm's length of a
     // slip, and neither is made by the press alone: each opens the system's prompt, which names it.
@@ -636,5 +707,5 @@ private fun ColumnScope.Actions(
             enabled = !desk.demo, tag = "page " + act.decision, icon = R.drawable.ic_external,
         )
     }
-    Press("Not now", onBack, Modifier.fillMaxWidth().widthIn(min = Space.target), tag = "not-now", minHeight = 64.dp)
+    Press("Not now", onBack, Modifier.fillMaxWidth().widthIn(min = Space.target), Tone.Quiet, tag = "not-now", minHeight = 64.dp)
 }

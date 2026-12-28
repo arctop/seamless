@@ -458,7 +458,18 @@ class WorkScreensTest {
     fun everyTargetIsAFingerWideInBigType() {
         val demo = Desk.demo()
         rule.runOnUiThread { rule.activity.setContent { PhoneFrame(Standing.NotPaired(), null, demo, true, null, {}, {}, {}) } }
-        rule.runOnUiThread { demo.tab = Tab.Work }
+        assertTargets(8)
+        for (place in listOf(Place.ThisPhone, Place.Decide("held:01MA0000000000000000000301"), Place.Decide("access:01MA0000000000000000000101"))) {
+            rule.runOnUiThread {
+                demo.places.clear()
+                demo.places += place
+            }
+            assertTargets(3)
+        }
+        rule.runOnUiThread {
+            demo.places.clear()
+            demo.tab = Tab.Work
+        }
         for (view in View.entries) {
             rule.runOnUiThread { demo.reads.view = view }
             assertTargets(6)

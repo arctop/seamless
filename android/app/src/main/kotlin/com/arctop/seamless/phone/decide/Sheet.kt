@@ -38,6 +38,8 @@ data class Stated(
     val reported: Boolean = false,
     /** [value] is a time as the server writes one: drawn as the phone's clock reads it, with the written form under it. */
     val time: Boolean = false,
+    /** What this line and the ones after it are about, where a long list has parts. */
+    val part: String = "",
 )
 
 /** Somebody's own words. */
@@ -360,7 +362,7 @@ private fun accessLines(
         signed += Stated("It holds", values = carry.holds, plain = true)
         signed += Stated("It may write to", values = carry.writeTo, plain = true)
     }
-    signed += if (facts.agent.isEmpty()) Stated("Agent", "unknown", own = true) else Stated("Agent", facts.agent)
+    signed += if (facts.agent.isEmpty()) Stated("Agent", "unknown", own = true, part = "Who asks") else Stated("Agent", facts.agent, part = "Who asks")
     signed += if (facts.session.isEmpty()) Stated("Session", "none named", own = true) else Stated("Session", facts.session, mono = true, plain = true)
     signed += if (facts.account.isEmpty()) Stated("Account", "the owner's own", own = true) else Stated("Account", facts.account, plain = true)
     if (facts.pid in NO_PROCESS && facts.uid in NO_PROCESS && facts.program.isEmpty()) {
@@ -372,7 +374,7 @@ private fun accessLines(
         signed += Stated("Program", facts.program, mono = true, plain = true)
         signed += Stated("Process", facts.pid, mono = true)
     }
-    signed += Stated("Request", facts.shortId, mono = true)
+    signed += Stated("Request", facts.shortId, mono = true, part = "For the record")
     signed += Stated("Asked at", facts.requestedAt, time = true)
     signed += Stated("Runs out at", facts.expiresAt, time = true)
     signed += Stated("Facts digest", facts.digest, mono = true)

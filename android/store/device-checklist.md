@@ -53,7 +53,7 @@ gardener proposal.
 
 | Row | Do | What must be seen |
 |---|---|---|
-| D1 | Compare Home with the console's Home | The same things, the same order, the same number |
+| D1 | Compare Home with the console's full queue (`/console/inbox`; the console's Home shows a few of them as cards, in an order of its own) | The same things, the same order, the same number. The queue groups a long lane by project, the phone does not |
 | D2 | Open the access request, read it, approve it | Everything it asks for is there before the button. An agent's own words are marked as its own. Warnings come first. The access is never chosen beforehand; the time starts at "This session". One finger, one decision. The console shows it approved, with the phone's name |
 | D3 | Deny another one | "Not now" weighs as much as Approve. It asks for a finger too. The agent is told |
 | D4 | Decide one of every other kind | Each names what will happen before the finger. Each shows on the console with the phone's name |

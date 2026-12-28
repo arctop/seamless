@@ -4,12 +4,19 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -21,6 +28,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.arctop.seamless.phone.R
 import com.arctop.seamless.phone.link.Standing
@@ -29,6 +37,7 @@ import com.arctop.seamless.phone.ui.Heading
 import com.arctop.seamless.phone.ui.Label
 import com.arctop.seamless.phone.ui.LocalPalette
 import com.arctop.seamless.phone.ui.Notice
+import com.arctop.seamless.phone.ui.OnSeam
 import com.arctop.seamless.phone.ui.PhoneTheme
 import com.arctop.seamless.phone.ui.Press
 import com.arctop.seamless.phone.ui.Say
@@ -36,6 +45,7 @@ import com.arctop.seamless.phone.ui.Space
 import com.arctop.seamless.phone.ui.Ticked
 import com.arctop.seamless.phone.ui.Tone
 import com.arctop.seamless.phone.ui.Type
+import com.arctop.seamless.phone.ui.seam
 
 /** The lock the screens stand behind; null where there is none (the demo, a debug build's scene). */
 internal val LocalAppLock = staticCompositionLocalOf<AppLock?> { null }
@@ -73,20 +83,25 @@ private fun LockScreen(lock: AppLock) {
     LaunchedEffect(lock, lock.visit) { lock.greet(title, text) }
     PhoneTheme {
         val palette = LocalPalette.current
-        Box(
-            Modifier.fillMaxSize().background(palette.paper).safeDrawingPadding().semantics { testTag = "lock-screen" },
-            contentAlignment = Alignment.Center,
-        ) {
+        Column(Modifier.fillMaxSize().background(palette.paper).semantics { testTag = "lock-screen" }) {
+            // The mark, from edge to edge: it gives way to the words where a small phone or large text needs the room.
+            Box(Modifier.fillMaxWidth().weight(1f).seam(at = 0.5f, lean = 56.dp, stitch = 5.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(96.dp).background(OnSeam, CircleShape), contentAlignment = Alignment.Center) {
+                    Glyph(R.drawable.ic_lock, palette.far, size = 40.dp)
+                }
+            }
             Column(
-                Modifier.verticalScroll(rememberScrollState()).padding(20.dp).widthIn(max = 480.dp).fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(Space.l),
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+                    .padding(horizontal = 20.dp).padding(top = 28.dp, bottom = Space.xl)
+                    .wrapContentWidth().widthIn(max = 480.dp).fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.m),
             ) {
-                Glyph(R.drawable.ic_lock, palette.brand, size = 32.dp)
-                Heading(stringResource(R.string.lock_title))
-                Say(stringResource(R.string.lock_text))
+                Heading(stringResource(R.string.lock_title), style = Type.title.copy(textAlign = TextAlign.Center))
+                Say(stringResource(R.string.lock_text), style = Type.body.copy(textAlign = TextAlign.Center))
                 words(lock.said)?.let { Notice(it, icon = R.drawable.ic_warning, tag = "lock-said") }
                 Press(
-                    stringResource(R.string.lock_open), { lock.ask(title, text) }, Modifier.fillMaxWidth(), Tone.Primary,
+                    stringResource(R.string.lock_open), { lock.ask(title, text) }, Modifier.padding(top = Space.m).fillMaxWidth(), Tone.Primary,
                     tag = "lock-open", icon = R.drawable.ic_fingerprint, minHeight = 64.dp,
                 )
             }

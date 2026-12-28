@@ -13,12 +13,14 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,11 +29,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.arctop.seamless.phone.CertificateScreen
 import com.arctop.seamless.phone.NotPairedScreen
 import com.arctop.seamless.phone.R
@@ -47,10 +51,11 @@ import com.arctop.seamless.phone.ui.Glyph
 import com.arctop.seamless.phone.ui.LocalPalette
 import com.arctop.seamless.phone.ui.PhoneTheme
 import com.arctop.seamless.phone.ui.Press
-import com.arctop.seamless.phone.ui.Tone
 import com.arctop.seamless.phone.ui.Say
 import com.arctop.seamless.phone.ui.Space
+import com.arctop.seamless.phone.ui.Tone
 import com.arctop.seamless.phone.ui.Type
+import com.arctop.seamless.phone.ui.dawn
 import com.arctop.seamless.phone.work.WorkPlace
 import com.arctop.seamless.phone.work.WorkScreen
 import kotlinx.coroutines.delay
@@ -78,7 +83,7 @@ fun PhoneFrame(
     upkeep: Upkeep? = null,
 ) {
     PhoneTheme {
-        Box(Modifier.fillMaxSize().background(LocalPalette.current.paper)) {
+        Box(Modifier.fillMaxSize().background(LocalPalette.current.paper).dawn()) {
             when (standing) {
                 // The disk is being read, or the approver key checked: nothing is drawn yet, least of all something old.
                 Standing.Starting -> {}
@@ -188,24 +193,31 @@ private fun Tabs(current: Tab, count: Int, onChoose: (Tab) -> Unit) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
                 ) {
-                    Row(verticalAlignment = Alignment.Top) {
-                        Glyph(
-                            when (tab) {
-                                Tab.Home -> R.drawable.ic_home
-                                Tab.Work -> R.drawable.ic_work
-                                Tab.Diary -> R.drawable.ic_diary
-                            },
-                            color, size = 24.dp,
-                        )
+                    Box {
+                        Box(
+                            Modifier.width(56.dp).height(32.dp).background(if (chosen) palette.brandSoft else Color.Transparent, CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Glyph(
+                                when (tab) {
+                                    Tab.Home -> R.drawable.ic_home
+                                    Tab.Work -> R.drawable.ic_work
+                                    Tab.Diary -> R.drawable.ic_diary
+                                },
+                                color, size = 22.dp,
+                            )
+                        }
+                        // Beside the icon at every text size, never over it.
                         if (tab == Tab.Home && count > 0) {
                             Say(
                                 count.toString(),
-                                Modifier.background(palette.countSoft, RoundedCornerShape(999.dp)).padding(horizontal = 6.dp),
-                                Type.small.copy(color = palette.count, fontWeight = FontWeight.SemiBold),
+                                Modifier.offset(x = 38.dp).background(palette.surface, CircleShape)
+                                    .background(palette.countSoft, CircleShape).padding(horizontal = 6.dp),
+                                Type.small.copy(color = palette.count, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, lineHeight = 18.sp),
                             )
                         }
                     }
-                    Say(tab.word, style = Type.small.copy(color = color, fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Normal))
+                    Say(tab.word, style = Type.small.copy(color = color, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Normal))
                 }
             }
         }

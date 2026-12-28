@@ -16,8 +16,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
@@ -35,8 +35,8 @@ import com.arctop.seamless.phone.home.Desk
 import com.arctop.seamless.phone.ui.Chip
 import com.arctop.seamless.phone.ui.Foreign
 import com.arctop.seamless.phone.ui.Hairline
-import com.arctop.seamless.phone.ui.Label
 import com.arctop.seamless.phone.ui.Heading
+import com.arctop.seamless.phone.ui.Label
 import com.arctop.seamless.phone.ui.LocalPalette
 import com.arctop.seamless.phone.ui.Notice
 import com.arctop.seamless.phone.ui.Press
@@ -45,7 +45,9 @@ import com.arctop.seamless.phone.ui.Space
 import com.arctop.seamless.phone.ui.Ticked
 import com.arctop.seamless.phone.ui.Tone
 import com.arctop.seamless.phone.ui.Type
+import com.arctop.seamless.phone.ui.dawn
 import com.arctop.seamless.phone.ui.grouped
+import com.arctop.seamless.phone.ui.kindIcon
 import kotlinx.coroutines.launch
 
 // One signature over several things: proposed tasks (up to 200) and the review's entries (up to 50). The rule of both
@@ -137,7 +139,7 @@ fun BatchScreen(desk: Desk, onBack: () -> Unit) {
         }
     }
     val palette = LocalPalette.current
-    Column(Modifier.fillMaxSize().background(palette.paper).safeDrawingPadding().semantics { testTag = "batch" }) {
+    Column(Modifier.fillMaxSize().background(palette.paper).dawn().safeDrawingPadding().semantics { testTag = "batch" }) {
         LazyColumn(
             Modifier.weight(1f).fillMaxWidth(), state,
             contentPadding = PaddingValues(horizontal = 20.dp),
@@ -145,7 +147,7 @@ fun BatchScreen(desk: Desk, onBack: () -> Unit) {
         ) {
             item(key = "head") {
                 Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
-                    TopBar(onBack, "Proposed tasks")
+                    TopBar(onBack, "Proposed tasks", kindIcon("step-approval"))
                     Heading("Approve proposed tasks")
                     Say("A task can be ticked once you have read it to its end. One signature approves the ticked tasks and no other.")
                 }
@@ -229,7 +231,7 @@ fun ReviewScreen(row: Waiting.Whole, desk: Desk, onBack: () -> Unit) {
             if (desk.decider.phase is Phase.Done || (desk.decider.phase as? Phase.Stopped)?.why == Stop.Changed) desk.shelf.readReview()
         }
     }
-    Column(Modifier.fillMaxSize().background(palette.paper).safeDrawingPadding().semantics { testTag = "review" }) {
+    Column(Modifier.fillMaxSize().background(palette.paper).dawn().safeDrawingPadding().semantics { testTag = "review" }) {
         LazyColumn(
             Modifier.weight(1f).fillMaxWidth(), state,
             contentPadding = PaddingValues(horizontal = 20.dp),
@@ -237,7 +239,7 @@ fun ReviewScreen(row: Waiting.Whole, desk: Desk, onBack: () -> Unit) {
         ) {
             item(key = "head") {
                 Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
-                    TopBar(onBack, "Gardener proposals")
+                    TopBar(onBack, "Gardener proposals", kindIcon("proposals"))
                     Heading("Review the proposals")
                     Say("An entry can be ticked once you have read it to its end. One signature applies or dismisses the ticked entries and no other.")
                     if (review == null) Say("Reading the entries.", style = Type.small)
