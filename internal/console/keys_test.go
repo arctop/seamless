@@ -294,6 +294,22 @@ func TestKeys_ADecisionKeyPressesTheRowsOwnButton(t *testing.T) {
 	require.Contains(t, plan, `data-row-key="s" aria-keyshortcuts="s" type="submit" aria-pressed=`)
 }
 
+// Esc in an answer goes back to the row it was opened from. A plan step's
+// answer stands under the step, inside the plan's card, which is a row too:
+// the step is asked for first, or Esc would leave the plan's steps for its
+// card, and the next j would leave the plan.
+func TestKeys_EscInAStepsAnswerGoesBackToTheStep(t *testing.T) {
+	from := lvBody(t, string(rowsJS), "function answerFrom() {")
+	lvInOrder(t, from,
+		"if (!at.matches('input[name=\"note\"]')) return null;",
+		"var row = rowAt(at), step = at.closest('.step-item');",
+		"if (step && step.querySelector('details.step')) return target(step.querySelector('details.step'));",
+		"if (row) return row.id === 'home-card' ? null : target(row);")
+	plan := lvTemplate(t, "plan_shared.html")
+	lvInOrder(t, lvBetween(t, plan, `{{define "plan-step"}}`, `<div class="step-alert"`),
+		`<div class="step-item">`, `<details class="step `, "</details>", `{{- template "work-gate" $w}}`)
+}
+
 // Each control with a key says so: aria-keyshortcuts beside every key
 // attribute a template writes, and on the controls the shell's keys press.
 func TestKeys_ControlsNameTheirKeys(t *testing.T) {
