@@ -2431,11 +2431,11 @@ chosen to look unlike the faces of the sessions open at that moment: it
 stands on the tile color the fewest of them use, and differs from each of them
 in what reads from across a screen, its hair and its colors. So the agents at
 work together are told apart at a glance, and the agent you read as the
-red-capped face on teal on the Board is that face on Now. A session with no
-face stored wears the one its id picks, which is as stable but may look like
-another's: a session from before faces were stored, and the session a
-conversation goes on in after it moves to another project. The portrait says
-nothing about the agent: it is a random number, drawn.
+red-capped face on teal on the Board is that face on Now. A conversation that
+moves to another project keeps its face there. A session from before faces
+were stored wears the one its id picks, which is as stable but may look like
+another's. The portrait says nothing about the agent: it is a random number,
+drawn.
 
 `?project=<slug>` lists one project's sessions (`global` lists the global
 scope's), over all time unless a window is chosen, and every filter and sort

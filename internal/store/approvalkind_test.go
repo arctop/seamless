@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/arctop/seamless/internal/core"
+	"github.com/arctop/seamless/internal/face"
 )
 
 // The approvals of a move and of a leased grant (approvalkind.go): one owner
@@ -166,6 +167,41 @@ func TestMoveApproveWith_KeepsTheAgentsOwnFindings(t *testing.T) {
 			gone, _, err := SessionByID(ctx, db, done.Left.ID)
 			require.NoError(t, err)
 			require.Equal(t, tc.want, gone.Findings)
+		})
+	}
+}
+
+// A move is the conversation going on in another project: its child wears the
+// face the session it leaves is drawn with, in the answer and in the stored
+// row. That is the stored face, or, for a session from before faces were
+// stored, the one its id picks.
+func TestMoveApproveWith_TheChildKeepsTheConversationsFace(t *testing.T) {
+	for name, stored := range map[string]bool{"a stored face": true, "none stored": false} {
+		t.Run(name, func(t *testing.T) {
+			db := leaseDB(t)
+			ctx := context.Background()
+			home := moveHome(t, db, "example-ops", "")
+			if !stored {
+				_, err := db.ExecContext(ctx, `UPDATE sessions SET face = 0 WHERE id = ?`, home.ID)
+				require.NoError(t, err)
+			}
+			left, _, err := SessionByID(ctx, db, home.ID)
+			require.NoError(t, err)
+			want := left.Face
+			if stored {
+				require.NotZero(t, want, "the session got its face when it started")
+			} else {
+				require.Zero(t, want)
+				want = face.FromString(left.ID)
+			}
+			a, err := MoveRequestCreate(ctx, db, moveReq("example-finance", "example-ops"), migration039Now)
+			require.NoError(t, err)
+			done, err := MoveApproveWith(ctx, db, MoveDecision{ID: a.ID, Challenge: a.Challenge, DecidedBy: "bearer-key"}, migration039Now)
+			require.NoError(t, err)
+			require.Equal(t, want, done.Child.Face)
+			child, _, err := SessionByID(ctx, db, done.Child.ID)
+			require.NoError(t, err)
+			require.Equal(t, want, child.Face)
 		})
 	}
 }

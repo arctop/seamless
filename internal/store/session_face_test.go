@@ -67,8 +67,9 @@ func TestSessionFace_ChosenAtTheStartUnlikeTheOpenOnes(t *testing.T) {
 	}
 }
 
-// A face a caller names is kept as named (a fixture's), and only the open
-// sessions count as the room: a face an ended session wore may come up again.
+// A face a caller names is kept as named (a fixture's, a move's child), and
+// only the open sessions count as the room: a face an ended session wore may
+// come up again.
 func TestSessionFace_ANamedFaceIsKeptAndEndedSessionsLeaveTheRoom(t *testing.T) {
 	db := newTaskDB(t)
 	ctx := context.Background()
