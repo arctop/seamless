@@ -430,8 +430,8 @@
     if (panel) return panel;
     if (!at.matches('input[name="note"]')) return null;
     var row = rowAt(at), step = at.closest('.step-item');
-    if (row) return row.id === 'home-card' ? null : target(row);
     if (step && step.querySelector('details.step')) return target(step.querySelector('details.step'));
+    if (row) return row.id === 'home-card' ? null : target(row);
     return at.closest('.item-page') ? document.getElementById('main') : null;
   }
   K.register({
