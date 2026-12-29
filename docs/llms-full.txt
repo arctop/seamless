@@ -2393,6 +2393,46 @@ bumps) filtered out. Each heading links the release's downloads and checksums.
 Install with one command ([quickstart](/quickstart/)), or update an existing
 install in place with `seamlessd update`.
 
+## v0.14.6 {#v0-14-6}
+
+Released 2026-12-29 - [downloads and notes](https://github.com/arctop/seamless/releases/tag/v0.14.6)
+
+### Features
+
+- feat(console): an agent's face stands before its name wherever a line names it
+- feat(console): Right from a step a plan's card names opens the card on it
+- feat(console): a conversation that moves to another project keeps its face
+- feat(console): Now is a card per live agent, and an agent wears one stored face
+- feat(console): the owner chooses how long the text given to agents is kept
+- feat(gardener): the text that reached agents is deleted after 90 days
+- feat(devices): revoking a phone offers to revoke the computers it approved
+- feat(console): Settings &gt; Features shows phones, and where they are turned on
+- feat(push): the event log says when a phone names a push address
+
+### Fixes
+
+- fix(console-review): the walks follow the screens as they are drawn
+- fix(console): Esc in a plan step's answer goes back to the step
+- fix(console): Esc leaves the filter of a screen that was swapped in
+- fix(console): Help says what Plans draws now
+- fix(console): a session page's parts are named in the order the page has them
+- fix(push): a push goes out on a connection of its own
+- fix(console): the phones row names the environment beside the config file
+- fix(demo): the seeded log names its hooks as the hooks do
+- fix(push): a wake-up goes only to a push server the owner listed
+- fix(release): --sign takes the sum of the message it may sign
+- fix(release): a tag whose signature failed is signed without a new build
+- fix(android): a task with a mark on it is approved on its own screen
+- fix(cli): approvers reset names the revoked phones once
+- fix(approval): every ceremony judges itself where a phone's proof is offered
+- fix(ownerapi): a long backlog of wakes is asked for at every batch
+- fix(android): a test's server answers nobody once it was closed
+
+### Other
+
+- build(android): the apk key stays off the Mac, on a stick or in a YubiKey
+- build(android): the app has its names
+
 ## v0.14.5 {#v0-14-5}
 
 Released 2026-12-28 - [downloads and notes](https://github.com/arctop/seamless/releases/tag/v0.14.5)
