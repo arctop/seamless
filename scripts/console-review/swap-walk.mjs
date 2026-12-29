@@ -307,8 +307,9 @@ function jobs(out) {
       say(`(window.__peek = location.hash, 'reading ' + location.hash)`), { keys: 'j' }, until('location.hash !== window.__peek', 'j went on'),
       check('edges: Back onto an open panel finds its list again: j goes on', `SeamPanel.isOpen() && location.hash.startsWith('#peek=') && location.hash !== window.__peek && ${KEPT}`, 'location.hash'),
     ] },
-    // A second press while the view's script is still on its way.
-    { url: '/console/plans', name: 'edges-twice', probe: true, wait: 500, steps: [
+    // A second press while the view's script is still on its way: from a
+    // screen that has not loaded it (Plans has, for its own filter).
+    { url: '/console/sessions', name: 'edges-twice', probe: true, wait: 500, steps: [
       mark,
       say(`(() => { const put = document.body.appendChild; window.__let = null; document.body.appendChild = function (n) { if (n.tagName !== 'SCRIPT' || window.__let) return put.call(this, n); n.type = 'held'; put.call(this, n); window.__let = () => { n.remove(); n.removeAttribute('type'); put.call(this, n); }; return n; }; return 'the next script is held'; })()`),
       say(`(SeamConsole.go('/console/library?type=memories'), 'pressed once')`), until('window.__let', 'its script is on its way'),

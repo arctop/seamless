@@ -130,7 +130,7 @@ function decideOne(n) {
         { eval: `W.ok('item ${n}: Enter on the empty answer asks once more and posts nothing', W.armed() && SeamKeys.top() === 'confirm' && W.pane() === W.s.id && W.head() === W.s.head, SeamKeys.top())` },
       );
     } else {
-      steps.push({ eval: `(document.execCommand('insertText', false, 'Go ahead, walk ${n}'), W.typed += 'Go ahead, walk ${n}'.length, W.ok('item ${n}: a typed answer lifts the question', !document.querySelector('#lib-reader form[data-home-gate] button[data-confirm]')))` });
+      steps.push({ eval: `(document.execCommand('insertText', false, 'Go ahead, walk ${n}'), W.typed += 'Go ahead, walk ${n}'.length, W.ok('item ${n}: a typed answer lifts the question', ((b) => !b || !!(b.form.elements[b.getAttribute('data-confirm-unless')] || { value: '' }).value.trim())(document.querySelector('#lib-reader form[data-home-gate] button[data-confirm]'))))` });
     }
     steps.push({ key: 'Enter', after: 2800 });
   } else {
