@@ -390,10 +390,14 @@
     filterFrom = e.relatedTarget && e.relatedTarget !== e.target ? e.relatedTarget : null;
   });
   function leaveFilter(e) {
-    var back = shown(filterFrom) ? filterFrom : document.querySelector('.main');
+    var at = document.activeElement, main = document.querySelector('.main');
+    if (shown(filterFrom)) filterFrom.focus({ preventScroll: true });
     filterFrom = null;
-    if (back) back.focus({ preventScroll: true });
-    else document.activeElement.blur();
+    // What had the focus may take it no longer (the heading a swap gave it
+    // to, once the list drew it anew): the page takes it then.
+    if (document.activeElement !== at) return;
+    if (main) main.focus({ preventScroll: true });
+    else at.blur();
   }
 
   // The library's keys (keys.js; a list's row keys are rows.js's). j / k
