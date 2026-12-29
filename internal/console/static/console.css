@@ -5902,6 +5902,7 @@ a.item-step:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
 .item-sessions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; font-size: var(--text-xs); }
 .item-sessions a { padding: 1px 8px; border: 1px solid var(--border-strong); border-radius: var(--radius-pill); color: var(--ink-2); }
 .item-sessions a:hover { border-color: var(--brand); color: var(--ink); text-decoration: none; }
+.item-sessions .bd-avatar { margin-block: 0; }
 .item-fold { margin-top: 8px; font-size: var(--text-xs); }
 .item-fold > summary { width: max-content; color: var(--muted); cursor: pointer; }
 .item-fold > summary:hover { color: var(--ink); }
@@ -7792,6 +7793,11 @@ a.kit-tag.is-plain:hover { border-color: var(--border-strong); color: var(--bran
 }
 .bd-avatar img { display: block; width: 100%; height: 100%; border-radius: inherit; image-rendering: pixelated; }
 .bd-avatar.is-sm { width: 24px; height: 24px; border-radius: 5px; box-shadow: 0 0 0 1.5px var(--surface-solid); }
+/* Before a name in a line (agent-face-in): on the line's middle, in a flex
+   row too, and no taller than the line. .agent-in keeps a face and its name
+   together where a list of them wraps. */
+.bd-avatar.is-in { align-self: center; margin: -4px 5px -4px 1px; vertical-align: middle; }
+.agent-in { display: inline-block; white-space: nowrap; }
 
 .tone-brand { --bd-t: var(--brand); }
 .tone-flow { --bd-t: var(--brand); }

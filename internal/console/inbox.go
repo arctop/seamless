@@ -274,9 +274,11 @@ type homePane struct {
 	// AskedHref the asker's session. Waited is how long it has waited, in
 	// words ("waiting 3mo").
 	Asked, AskedHref string
-	Waited           string
-	Project, Plan    string
-	PlanHref         string
+	// AskedFace is the asker's face (agent_face.go), where it is linked.
+	AskedFace     *bdFace
+	Waited        string
+	Project, Plan string
+	PlanHref      string
 	// Question is what the agent asks the owner, in the agent's words.
 	Question *homeWords
 	// Warnings are what the owner should weigh first, one sentence each.
@@ -416,10 +418,12 @@ type homeRead struct {
 	// items is the items they are drawn from.
 	rows  []homeRow
 	items []needs.Item
-	// one is the open item, with its detail, when open is set.
-	one  needs.Item
-	open bool
-	now  time.Time
+	// one is the open item, with its detail, when open is set; asker is the
+	// face of the session that asks, where the request reads it.
+	one   needs.Item
+	open  bool
+	asker *bdFace
+	now   time.Time
 	// offer is what this request's level links to.
 	offer linkOffer
 	// others is the open gates that wait on someone else.
@@ -468,6 +472,7 @@ func (s *Service) homeQueueWith(r *http.Request, pick func([]needs.Item) string)
 	if ok && drawn(one) {
 		one.Asker = s.homeAskerNamed(ctx, one.Asker)
 		out.one, out.open = one, true
+		out.asker = faceIn(s.sessionNamer(ctx)(one.Asker.Session))
 	}
 	return out
 }
@@ -898,7 +903,9 @@ func homePaneOf(q homeRead) *homePane {
 	if p.Plan != "" {
 		p.PlanHref = planHref(it.Project, p.Plan)
 	}
-	p.Asked, p.AskedHref = homeAsker(it.Asker)
+	if p.Asked, p.AskedHref = homeAsker(it.Asker); p.AskedHref != "" {
+		p.AskedFace = q.asker
+	}
 	p.Waited = homeWaited(it.Since, q.now)
 	// The page of a thing that waits on the owner is offered at every level.
 	// Where the level's sidebar has no row for its screen (Repo locks at

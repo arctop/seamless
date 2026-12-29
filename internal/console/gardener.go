@@ -114,6 +114,8 @@ type proposalCard struct {
 	// while the gardener still read those.
 	FiledBy     string `json:"filedBy,omitempty"`
 	FiledByHref string `json:"-"`
+	// FiledByFace is that session's face (agent_face.go).
+	FiledByFace *bdFace `json:"-"`
 
 	// Archive
 	Archive *memBrief `json:"archive,omitempty"`
@@ -270,6 +272,8 @@ type memEvidence struct {
 	// model that produced it. Both "" when nothing was recorded.
 	Source     string
 	SourceHref string
+	// SourceFace is the writing session's face (agent_face.go).
+	SourceFace *bdFace
 	Model      string
 	// Injects is how many times briefings and recall delivered it, and
 	// LastInjected the latest; Delivered says both in words.
@@ -344,6 +348,8 @@ type decisionRow struct {
 	By      string `json:"by"`
 	ByTitle string `json:"-"`
 	ByHref  string `json:"byHref,omitempty"`
+	// ByFace is the deciding session's face (agent_face.go).
+	ByFace *bdFace `json:"-"`
 	// Produced links what an apply made: the note a digest wrote, the task a
 	// knowledge gap or an error pattern opened, when this console can show it.
 	Produced []producedLink `json:"produced,omitempty"`
@@ -1124,7 +1130,7 @@ func (s *Service) decisionRows(ctx context.Context, ps []store.Proposal) []decis
 			d = s.decider(ctx, p.ResolvedBy)
 			deciders[p.ResolvedBy] = d
 		}
-		row.By, row.ByTitle, row.ByHref = d.label, d.title, d.href
+		row.By, row.ByTitle, row.ByHref, row.ByFace = d.label, d.title, d.href, d.face
 		if p.Status == store.ProposalApplied {
 			row.Produced = s.produced(ctx, p.Result)
 		}
@@ -1145,7 +1151,12 @@ func outcomeWord(status string) string {
 
 // decider is who decided a proposal, in words: label for the row, title for
 // its tooltip, href to the deciding session's page.
-type decider struct{ label, title, href string }
+type decider struct {
+	label, title, href string
+	// face is the deciding session's face (agent_face.go), nil for anyone
+	// else.
+	face *bdFace
+}
 
 // decider turns resolved_by (gardener.By*, or a session's name) into words. A
 // session is named only when it resolves through the request's handle, so a
@@ -1154,28 +1165,28 @@ type decider struct{ label, title, href string }
 func (s *Service) decider(ctx context.Context, by string) decider {
 	switch by {
 	case "":
-		return decider{"unknown", "Decided before Seamless recorded who decides, or by a release that does not record it.", ""}
+		return decider{label: "unknown", title: "Decided before Seamless recorded who decides, or by a release that does not record it."}
 	case gardener.ByOwner:
-		return decider{"you", "You, on the console.", ""}
+		return decider{label: "you", title: "You, on the console."}
 	case gardener.ByGardener:
-		return decider{"the gardener", "Settled by the gardener's upkeep: what it was about had already gone inactive or moved on.", ""}
+		return decider{label: "the gardener", title: "Settled by the gardener's upkeep: what it was about had already gone inactive or moved on."}
 	case gardener.ByAuto:
-		return decider{"automatic apply", "Applied automatically.", ""}
+		return decider{label: "automatic apply", title: "Applied automatically."}
 	case gardener.ByAgent:
-		return decider{"an agent", "An agent whose call no session named.", ""}
+		return decider{label: "an agent", title: "An agent whose call no session named."}
 	}
 	name, ok := gardener.SessionNameOf(by)
 	if !ok {
-		return decider{"unknown", "", ""}
+		return decider{label: "unknown"}
 	}
 	sess, found, err := store.SessionByName(ctx, s.db(ctx), name)
 	if err != nil {
 		s.logger.Warn("console: gardener decider", "error", err)
 	}
 	if err != nil || !found {
-		return decider{"an agent session", "An agent session this console cannot show.", ""}
+		return decider{label: "an agent session", title: "An agent session this console cannot show."}
 	}
-	return decider{name, "An agent, in session " + name + ".", "/console/sessions/" + sess.ID}
+	return decider{label: name, title: "An agent, in session " + name + ".", href: "/console/sessions/" + sess.ID, face: faceIn(sess)}
 }
 
 // produced links what an apply made, read through the request's handle: the
@@ -1515,7 +1526,7 @@ func (s *Service) toProposalCard(ctx context.Context, p store.Proposal) proposal
 	c := proposalCardOf(p)
 	if by := payloadStr(p.Payload, gardener.PayloadProposedBy); gardener.IsAgentActor(by) {
 		d := s.decider(ctx, by)
-		c.FiledBy, c.FiledByHref = d.label, d.href
+		c.FiledBy, c.FiledByHref, c.FiledByFace = d.label, d.href, d.face
 	}
 	if p.Kind == store.ProposalDigest || p.Kind == store.ProposalConsolidate {
 		c.Body = s.renderBody(ctx, payloadStr(p.Payload, "body"), c.Project)
@@ -1903,7 +1914,7 @@ func (s *Service) memoryEvidence(ctx context.Context, id string) *memEvidence {
 		resolve := s.sourceSessionResolver(ctx)
 		ev.Source = sourceSessionLabel(resolve, m.SourceSession)
 		if sess := resolve(m.SourceSession); sess.ID != "" {
-			ev.SourceHref = "/console/sessions/" + sess.ID
+			ev.SourceHref, ev.SourceFace = "/console/sessions/"+sess.ID, faceIn(sess)
 		}
 	}
 	return ev

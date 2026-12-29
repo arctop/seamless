@@ -299,7 +299,7 @@ func TestWork_ACardSaysWhatCanBeDoneNow(t *testing.T) {
 	require.Contains(t, moving, `<details class="plan-fold" id="fold-plan-example-ops:moving">`, "shut")
 	require.Contains(t, moving, ` data-live-skip data-plan-steps="`, "its steps load when the card is opened")
 	require.NotContains(t, moving, `class="step`, "no step row is in the page")
-	require.Regexp(t, `<li class="wk-now-row" id="now-`+held+`" data-row tabindex="-1" data-work-row data-now="hand"><span class="wk-dot" data-trk="l"></span><a class="wk-now-t" href="/console/tasks/`+held+`">the held step</a><span class="wk-now-sub"><a href="/console/sessions/`+sess+`" title="cc/wk-live">cc/wk-live</a>`, moving)
+	require.Regexp(t, `<li class="wk-now-row" id="now-`+held+`" data-row tabindex="-1" data-work-row data-now="hand"><span class="wk-dot" data-trk="l"></span><a class="wk-now-t" href="/console/tasks/`+held+`">the held step</a><span class="wk-now-sub">`+afIn+`<a href="/console/sessions/`+sess+`" title="cc/wk-live">cc/wk-live</a>`, moving)
 	require.Regexp(t, `<li class="wk-now-row" id="now-`+free+`" data-row tabindex="-1" data-work-row data-now="next"><span class="wk-dot" data-trk="r"></span><a class="wk-now-t" href="/console/tasks/`+free+`">the free step</a><span class="wk-now-sub"><span data-unblocks>unblocks 1</span></span>`, moving)
 	require.Contains(t, moving, `data-copy="`+free+`" data-work-id data-claim="open"`, "the step that can start has its id to copy")
 	require.NotContains(t, moving, `id="now-`+after+`"`, "a step that waits for another is not offered")

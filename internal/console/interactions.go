@@ -59,14 +59,20 @@ type interactionRow struct {
 	Project     string    `json:"project,omitempty"`
 	SessionID   string    `json:"sessionId,omitempty"`
 	SessionName string    `json:"sessionName,omitempty"`
-	Ambient     bool      `json:"ambient,omitempty"`
-	Harness     string    `json:"harness,omitempty"` // client discriminator (claude-code|codex)
-	Model       string    `json:"model,omitempty"`   // model powering the session, verbatim
-	IsError     bool      `json:"isError,omitempty"`
-	DurationMS  int64     `json:"durationMs,omitempty"`
-	Request     string    `json:"request,omitempty"`  // pretty-JSON tool args, or prompt text
-	Response    string    `json:"response,omitempty"` // tool result / injected content / findings
-	Items       int       `json:"items,omitempty"`    // count of surfaced memories
+	// Face is the session's face (agent_face.go) for a row a template draws;
+	// FaceSrc and FaceIdent are its image and its tile's class, for the rows
+	// the feed's script draws (interactions.js).
+	Face       *bdFace `json:"-"`
+	FaceSrc    string  `json:"faceSrc,omitempty"`
+	FaceIdent  string  `json:"faceIdent,omitempty"`
+	Ambient    bool    `json:"ambient,omitempty"`
+	Harness    string  `json:"harness,omitempty"` // client discriminator (claude-code|codex)
+	Model      string  `json:"model,omitempty"`   // model powering the session, verbatim
+	IsError    bool    `json:"isError,omitempty"`
+	DurationMS int64   `json:"durationMs,omitempty"`
+	Request    string  `json:"request,omitempty"`  // pretty-JSON tool args, or prompt text
+	Response   string  `json:"response,omitempty"` // tool result / injected content / findings
+	Items      int     `json:"items,omitempty"`    // count of surfaced memories
 }
 
 // toInteractionRow projects an event into a feed row. sessOf resolves a session
@@ -88,6 +94,9 @@ func toInteractionRow(e core.Event, sessOf func(string) core.Session) interactio
 		sess := sessOf(e.SessionID)
 		row.SessionName, row.Ambient = sess.Name, sess.Ambient
 		row.Harness, row.Model = harnessOf(sess), sess.Model
+		if f := faceIn(sess); f != nil {
+			row.Face, row.FaceSrc, row.FaceIdent = f, f.Src, f.Ident
+		}
 	}
 	row.DurationMS = int64(payloadInt(p, "duration_ms"))
 	switch e.Kind {

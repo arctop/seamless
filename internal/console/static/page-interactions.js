@@ -253,12 +253,13 @@ window.SEAM_NO_LIVE_REFRESH = true; // this screen is the live feed -- it owns i
   }
 
   function refreshTabs() {
-    var counts = {}; var names = {}; var latest = {}; var none = 0;
+    var counts = {}; var names = {}; var faces = {}; var latest = {}; var none = 0;
     order.forEach(function (id) {
       var d = rows[id].data;
       if (!d.sessionId) { none++; return; }
       counts[d.sessionId] = (counts[d.sessionId] || 0) + 1;
       names[d.sessionId] = d.sessionName || shortId(d.sessionId);
+      if (d.faceSrc) faces[d.sessionId] = d;
       if (!latest[d.sessionId] || d.ts > latest[d.sessionId]) latest[d.sessionId] = d.ts;
     });
     var sids = Object.keys(counts).sort(function (a, b) {
@@ -279,6 +280,8 @@ window.SEAM_NO_LIVE_REFRESH = true; // this screen is the live feed -- it owns i
     tabs.forEach(function (t) {
       var b = el('button', filter === t.key ? 'on' : '', t.label);
       b.type = 'button';
+      // A session's choice wears the agent's face.
+      if (faces[t.key]) b.insertBefore(window.IX.faceOf(faces[t.key]), b.firstChild);
       b.setAttribute('data-ix-session', t.key);
       if (filter === t.key) b.setAttribute('aria-current', 'true');
       b.appendChild(el('small', '', String(t.n)));

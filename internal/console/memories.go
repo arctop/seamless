@@ -867,6 +867,8 @@ type surfacedSession struct {
 	Name  string
 	Times int
 	Last  time.Time
+	// Face is the session's face (agent_face.go), nil with no session.
+	Face *bdFace
 }
 
 // surfacedToOf reads the sessions memory id surfaced to, through the
@@ -882,6 +884,7 @@ func (s *Service) surfacedToOf(ctx context.Context, id string) *surfacedTo {
 		return nil
 	}
 	out := &surfacedTo{}
+	namer := s.sessionNamer(ctx)
 	if len(rows) == surfacedToListed {
 		if n, err := store.CountInjectedSessions(ctx, s.db(ctx), id); err != nil {
 			s.logger.Warn("console: memory surfaced count", "id", id, "error", err)
@@ -890,7 +893,7 @@ func (s *Service) surfacedToOf(ctx context.Context, id string) *surfacedTo {
 		}
 	}
 	for _, x := range rows {
-		ss := surfacedSession{ID: x.SessionID, Name: x.Name, Times: x.Times, Last: x.Last}
+		ss := surfacedSession{ID: x.SessionID, Name: x.Name, Times: x.Times, Last: x.Last, Face: faceIn(namer(x.SessionID))}
 		if ss.Name == "" && ss.ID != "" {
 			ss.Name = shortID(ss.ID)
 		}

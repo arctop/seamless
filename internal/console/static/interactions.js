@@ -235,6 +235,19 @@
     return c;
   }
 
+  // An agent's face (agent-face-in, kit_shared.html) from a row's faceSrc and
+  // faceIdent; null for a row of no session.
+  function faceOf(d) {
+    if (!d.faceSrc) return null;
+    var face = el('span', 'bd-avatar is-sm is-in ' + (d.faceIdent || ''));
+    face.title = d.sessionName || '';
+    face.setAttribute('aria-hidden', 'true');
+    var img = el('img');
+    img.src = d.faceSrc; img.alt = ''; img.loading = 'lazy';
+    face.appendChild(img);
+    return face;
+  }
+
   // ---- agent attribution pill ------------------------------------------------
   // Mirrors agentPill in internal/console/agent.go (tone classes, short labels,
   // model shortening), so live-feed rows match the server-rendered surfaces.
@@ -361,6 +374,9 @@
       if (d.label) sum.appendChild(el('span', 'ix-label mono', d.label));
       sum.appendChild(el('span', 'ix-sum', d.summary));
     }
+    // Whose event it is: the agent's face.
+    var face = faceOf(d);
+    if (face) sum.appendChild(face);
     var pill = agentPill(d.harness, d.model);
     if (pill) sum.appendChild(pill);
     if (d.isError) sum.appendChild(el('span', 'badge danger', 'error'));
@@ -371,7 +387,7 @@
     row.appendChild(sum);
 
     if (!expandable) {
-      sum.insertBefore(staticMeta(d), pill || null);
+      sum.insertBefore(staticMeta(d), face || pill || null);
       return row;
     }
 
@@ -768,6 +784,7 @@
     iconEl: iconEl,
     evtIcon: evtIcon,
     agentPill: agentPill,
+    faceOf: faceOf,
     setAgentPill: setAgentPill,
     catOf: catOf,
     renderValue: renderValue,

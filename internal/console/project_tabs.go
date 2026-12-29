@@ -510,7 +510,8 @@ type planLedgerVM struct {
 	StepTitle string
 	Session   string // session name, when the transition had an actor
 	SessionID string
-	Owner     bool // the console did it, not an agent
+	Face      *bdFace // that session's face (agent_face.go)
+	Owner     bool    // the console did it, not an agent
 	When      time.Time
 }
 
@@ -549,6 +550,9 @@ type planStepVM struct {
 
 	ClaimedBy   string // session name; the holder's short id when it resolved to none
 	ClaimedByID string // the session's id, for its link; "" when it resolved to none
+	// ClaimedFace is the holder's face (agent_face.go), nil when it resolved
+	// to none.
+	ClaimedFace *bdFace
 	LeaseLeft   string // server-rendered remaining lease, the no-JS fallback
 	LeaseExp    string // RFC3339 expiry, for the client ticker
 	LeaseLapsed bool   // held by a session whose lease ran out: reclaimable
@@ -735,6 +739,7 @@ func (s *Service) fillOverviewTab(r *http.Request, data *projectWorkspaceData, w
 		// The same sentence from the same session is one row with its count.
 		data.Recent = collapseRepeats(data.Recent)
 		data.Recent = data.Recent[:min(len(data.Recent), projectRecentRows)]
+		s.eventFaces(ctx, data.Recent)
 	}
 	return nil
 }
@@ -1171,7 +1176,7 @@ func (s *Service) planStep(ctx context.Context, t core.Task, pc planStepCtx) pla
 	// reads it.
 	if t.ClaimedBy != "" && t.Status == core.TaskInProgress {
 		if h := holderLink(t.ClaimedBy, pc.namer); h.ID != "" {
-			step.ClaimedBy, step.ClaimedByID = h.Name, h.ID
+			step.ClaimedBy, step.ClaimedByID, step.ClaimedFace = h.Name, h.ID, h.Face
 		} else {
 			step.ClaimedBy = shortID(t.ClaimedBy)
 		}
@@ -1548,7 +1553,7 @@ func (s *Service) planLedger(ctx context.Context, project string, steps map[stri
 			actor = payloadStr(e.Payload, "claimed_by")
 		}
 		if sess := namer(actor); sess.ID != "" {
-			row.Session, row.SessionID = sess.Name, sess.ID
+			row.Session, row.SessionID, row.Face = sess.Name, sess.ID, faceIn(sess)
 		}
 		out[step.PlanSlug] = append(out[step.PlanSlug], row)
 	}

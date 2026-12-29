@@ -73,6 +73,7 @@ type memoryDetail struct {
 	BodyIsEcho   bool         `json:"-"`
 	Source       string       `json:"sourceSession,omitempty"`   // session name
 	SourceID     string       `json:"sourceSessionId,omitempty"` // resolved ULID, for a link
+	SourceFace   *bdFace      `json:"-"`                         // that session's face (agent_face.go)
 	Model        string       `json:"model,omitempty"`           // producing model, as the provider names it
 	Harness      string       `json:"harness,omitempty"`         // producing client, resolved from the source session
 	Account      string       `json:"account,omitempty"`         // restricted account that wrote the content ("" = owner)
@@ -154,7 +155,7 @@ func (s *Service) memoryDetailData(ctx context.Context, m core.Memory) (memoryDe
 	// the harness half of the attribution pill.
 	resolve := s.sourceSessionResolver(ctx)
 	if sess := resolve(m.SourceSession); sess.ID != "" {
-		d.SourceID = sess.ID
+		d.SourceID, d.SourceFace = sess.ID, faceIn(sess)
 	}
 	d.Source = sourceSessionLabel(resolve, m.SourceSession)
 	d.Harness = harnessOfSource(resolve, m.SourceSession)
@@ -446,6 +447,8 @@ type taskRevisionView struct {
 	ReplacedAt     time.Time     `json:"replacedAt"`
 	ReplacedBy     string        `json:"replacedBy,omitempty"`
 	UpdatedAccount string        `json:"updatedAccount,omitempty"`
+	// Face is the face of the session that made the change (agent_face.go).
+	Face *bdFace `json:"-"`
 }
 
 // DependsOn counts every blocker the detail names: the readable ones and the
@@ -488,7 +491,8 @@ func (s *Service) taskDetailData(ctx context.Context, t core.Task) (taskDetail, 
 	for _, r := range revs {
 		d.Revisions = append(d.Revisions, taskRevisionView{Revision: r.Revision,
 			Body: s.renderBody(ctx, r.Body, t.ProjectSlug), BodyText: r.Body, Change: string(r.Change),
-			ReplacedAt: r.ReplacedAt, ReplacedBy: r.ReplacedBy, UpdatedAccount: r.UpdatedAccount})
+			ReplacedAt: r.ReplacedAt, ReplacedBy: r.ReplacedBy, UpdatedAccount: r.UpdatedAccount,
+			Face: faceIn(namer(r.ReplacedBy))})
 	}
 	if d.History, d.HistoryMore, err = s.taskHistory(ctx, t.ID, namer); err != nil {
 		return taskDetail{}, err

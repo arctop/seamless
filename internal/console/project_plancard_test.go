@@ -185,8 +185,8 @@ func TestPcHeadCountsBlockedAndWaiting(t *testing.T) {
 	require.Contains(t, card, ` data-cells="ddlwpwb" `, "a cell a step: the closed ones, then Now by what is in hand first, then what follows")
 	require.NotContains(t, head, "in flight", "the status count is gone: the words say what is true")
 	require.NotContains(t, card, `data-now="next"`, "nothing is claimable, so the card offers no step to start")
-	require.Contains(t, card, `data-now="hand"><span class="wk-dot" data-trk="l"></span><a class="wk-now-t" href="/console/tasks/`+held+`">pc three</a><span class="wk-now-sub"><a href="/console/sessions/`+sess+`" title="cc/pc-worker">cc/pc-worker</a>`,
-		"who works on what")
+	afNamed(t, card, `data-now="hand"><span class="wk-dot" data-trk="l"></span><a class="wk-now-t" href="/console/tasks/`+held+`">pc three</a><span class="wk-now-sub">`,
+		`<a href="/console/sessions/`+sess+`" title="cc/pc-worker">cc/pc-worker</a>`, "who works on what")
 }
 
 // planCounts words every unfinished row once, held first and people last,

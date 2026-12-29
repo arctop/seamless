@@ -50,6 +50,11 @@ type lkRow struct {
 	// HolderAccount is the restricted account the holding session belongs
 	// to, "" for the owner's own sessions.
 	HolderAccount string `json:"holder_account,omitempty"`
+	// HolderFace, NextWaiterFace and CreatedByFace are the faces of the
+	// sessions the row names (agent_face.go), each nil for one it does not.
+	HolderFace     *bdFace `json:"-"`
+	NextWaiterFace *bdFace `json:"-"`
+	CreatedByFace  *bdFace `json:"-"`
 	// Waiting is how many sessions wait for the lock; NextWaiter is the head
 	// of its queue, named only where this request's handle shows its session
 	// (NextWaiterHidden otherwise).
@@ -91,7 +96,9 @@ type lkEntryRow struct {
 	Submitter       string `json:"submitter,omitempty"`
 	SubmitterName   string `json:"submitter_session,omitempty"`
 	SubmitterHidden bool   `json:"submitter_hidden,omitempty"`
-	Task            string `json:"task,omitempty"`
+	// SubmitterFace is the submitter's face, nil for one the row does not name.
+	SubmitterFace *bdFace `json:"-"`
+	Task          string  `json:"task,omitempty"`
 }
 
 // ShortTip is the entry's tip as a line shows it.
@@ -116,6 +123,7 @@ type lkHoldRow struct {
 	HolderProject string    `json:"holder_project,omitempty"`
 	HolderAccount string    `json:"holder_account,omitempty"`
 	HolderHidden  bool      `json:"holder_hidden,omitempty"`
+	HolderFace    *bdFace   `json:"-"`
 	Since         time.Time `json:"since"`
 	Until         time.Time `json:"until"`
 	Lapsed        bool      `json:"lapsed,omitempty"`
@@ -166,6 +174,7 @@ func (s *Service) lkRowFor(ctx context.Context, l core.RepoLock, now time.Time) 
 			hr := lkHoldRow{Since: h.HeldSince, Until: h.LeaseExpiresAt, Lapsed: !h.Live(now), HolderHidden: !ok}
 			if ok {
 				hr.Holder, hr.HolderName, hr.HolderProject, hr.HolderAccount = h.Session, sess.Name, sess.ProjectSlug, sess.Account
+				hr.HolderFace = faceIn(sess)
 			}
 			row.Holds = append(row.Holds, hr)
 		}
@@ -184,6 +193,9 @@ func (s *Service) lkRowFor(ctx context.Context, l core.RepoLock, now time.Time) 
 			return lkRow{}, err
 		}
 		row.HolderName, row.HolderProject, row.HolderAccount, row.HolderHidden = sess.Name, sess.ProjectSlug, sess.Account, !ok
+		if ok {
+			row.HolderFace = faceIn(sess)
+		}
 	}
 	if next := l.NextWaiter(); next != "" {
 		sess, ok, err := s.lkSession(ctx, next)
@@ -192,13 +204,14 @@ func (s *Service) lkRowFor(ctx context.Context, l core.RepoLock, now time.Time) 
 		}
 		if ok {
 			row.NextWaiter, row.NextWaiterName, row.NextWaiterAccount = next, sess.Name, sess.Account
+			row.NextWaiterFace = faceIn(sess)
 		}
 		row.NextWaiterHidden = !ok
 	}
-	if name, _, ok, err := s.lkSessionName(ctx, l.CreatedBy); err != nil {
+	if sess, ok, err := s.lkSession(ctx, l.CreatedBy); err != nil {
 		return lkRow{}, err
 	} else if ok {
-		row.CreatedByName = name
+		row.CreatedByName, row.CreatedByFace = sess.Name, faceIn(sess)
 	}
 	return row, nil
 }
@@ -217,7 +230,7 @@ func (s *Service) lkEntries(ctx context.Context, lockID string) ([]lkEntryRow, e
 			return nil, err
 		}
 		if ok {
-			row.Submitter, row.SubmitterName = e.Session, sess.Name
+			row.Submitter, row.SubmitterName, row.SubmitterFace = e.Session, sess.Name, faceIn(sess)
 		}
 		row.SubmitterHidden = !ok
 		if e.Task != "" {

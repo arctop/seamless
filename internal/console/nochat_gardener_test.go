@@ -193,7 +193,7 @@ func TestNochatGardener_FiledByNamesTheAgent(t *testing.T) {
 	require.Contains(t, page, `id="rg-filed"`)
 	require.Contains(t, page, "3 filed by agents")
 	require.NotContains(t, row(page, bySession), "gardener-src-chip")
-	require.Contains(t, page, `<span class="fact">filed by <a href="/console/sessions/`+sessID+`" data-peek>cc/nochat-filer</a></span>`)
+	afNamed(t, page, `<span class="fact">filed by `, `<a href="/console/sessions/`+sessID+`" data-peek>cc/nochat-filer</a></span>`)
 	require.Contains(t, page, `<blockquote class="gardener-request-origin"><span>Filed with</span><p>&ldquo;retire nochat-by-session&rdquo;</p></blockquote>`)
 	require.Contains(t, page, "An agent asked for it to be archived.")
 	require.NotContains(t, page, "You asked for it to be archived.")

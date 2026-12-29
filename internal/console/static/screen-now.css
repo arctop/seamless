@@ -76,6 +76,11 @@
 .now-evt:last-child { border-bottom: 0; }
 .now-evt time { flex: none; width: 52px; color: var(--faint); font-variant-numeric: tabular-nums; }
 .now-evt .scope { flex: none; font-family: var(--font-mono); font-size: var(--text-2xs); color: var(--faint); }
+/* Whose event it is: the agent's face, in a column of its own once a row
+   has one, so the kinds line up with the rows the server speaks for. */
+.now-who { display: none; flex: none; align-self: flex-start; width: 24px; }
+.now-wire:has(.bd-avatar) .now-who { display: block; }
+.now-who .bd-avatar { display: block; margin: 1px 0 -4px; }
 .now-records .now-zone-head { margin-bottom: 8px; }
 .now-record-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 7px; }
 .now-record { display: flex; align-items: baseline; gap: 8px; font-size: var(--text-xs); }

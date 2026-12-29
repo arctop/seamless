@@ -298,8 +298,10 @@ func New(cfg Config) (*Service, error) {
 		return nil, err
 	}
 	// The Locks page parses with the layout like every page; it is listed here
-	// rather than in pageNames (locks.go).
-	locksPage, err := template.New("layout").Funcs(funcs).ParseFS(templateFS, "templates/layout.html", "templates/locks.html")
+	// rather than in pageNames (locks.go). The kit is beside it for the faces
+	// of the sessions it names.
+	locksPage, err := template.New("layout").Funcs(funcs).ParseFS(templateFS, "templates/layout.html", "templates/locks.html",
+		"templates/kit_shared.html")
 	if err != nil {
 		return nil, fmt.Errorf("console: parse locks: %w", err)
 	}

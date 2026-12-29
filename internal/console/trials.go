@@ -86,6 +86,7 @@ type trialDetailData struct {
 	Metrics     []kvPair      `json:"metrics,omitempty"`
 	SessionID   string        `json:"sessionId,omitempty"`
 	SessionName string        `json:"sessionName,omitempty"`
+	SessionFace *bdFace       `json:"-"`                 // the recording session's face (agent_face.go)
 	Account     string        `json:"account,omitempty"` // restricted account that recorded it ("" = owner)
 	Created     time.Time     `json:"created"`
 }
@@ -192,7 +193,7 @@ func (s *Service) trialDetailData(ctx context.Context, tr core.Trial) trialDetai
 		if sess, ok, serr := store.SessionByID(ctx, s.db(ctx), tr.SessionID); serr != nil {
 			s.logger.Warn("console: trial session", "id", tr.SessionID, "error", serr)
 		} else if ok {
-			d.SessionName = sess.Name
+			d.SessionName, d.SessionFace = sess.Name, faceIn(sess)
 		}
 	}
 	return d

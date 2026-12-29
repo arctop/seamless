@@ -33,7 +33,7 @@
   <dl class="peek-kv">
     <dt>Lab</dt><dd class="mono"><a href="{{labPath .Lab}}">{{.Lab}}</a></dd>
     <dt>Project</dt><dd>{{if .Project}}<a href="/console/projects/{{.Project}}" data-peek>{{.Project}}</a>{{else}}global{{end}}</dd>
-    {{if .SessionID}}<dt>Session</dt><dd class="mono"><a href="/console/sessions/{{.SessionID}}">{{if .SessionName}}{{.SessionName}}{{else}}{{shortID .SessionID}}{{end}}</a></dd>{{end}}
+    {{if .SessionID}}<dt>Session</dt><dd class="mono">{{template "agent-face-in" .SessionFace}}<a href="/console/sessions/{{.SessionID}}">{{if .SessionName}}{{.SessionName}}{{else}}{{shortID .SessionID}}{{end}}</a></dd>{{end}}
     <dt>Recorded</dt><dd>{{agoTime .Created}}</dd>
   </dl>
 

@@ -89,10 +89,12 @@ type mishapsInsights struct {
 // mishapInsight is one analysis, drawn.
 type mishapInsight struct {
 	ID, Model, Session, SessionID string
-	CreatedAt                     time.Time
-	Window, Scope                 string
-	Headline, Summary             string
-	Reports, Rated                int
+	// Face is the face of the session that saved it (agent_face.go).
+	Face              *bdFace
+	CreatedAt         time.Time
+	Window, Scope     string
+	Headline, Summary string
+	Reports, Rated    int
 	// IsLatest says the newest analysis is drawn; Latest links it otherwise.
 	IsLatest bool
 	Latest   string
@@ -278,7 +280,8 @@ func (s *Service) mishapInsight(ctx context.Context, q mishapsQuery, a store.Mis
 		Window: mishapWindowLabel(a.Since, a.Until), Scope: cmp.Or(p.Project, "every project"),
 		Headline: p.Headline, Summary: p.Summary, Reports: p.Stats.Reports, Rated: p.Stats.Rated}
 	if a.SessionID != "" {
-		ins.Session = cmp.Or(s.sourceSessionResolver(ctx)(a.SessionID).Name, a.SessionID)
+		sess := s.sourceSessionResolver(ctx)(a.SessionID)
+		ins.Session, ins.Face = cmp.Or(sess.Name, a.SessionID), faceIn(sess)
 	}
 	ins.IsLatest = len(analyses) > 0 && analyses[0].ID == a.ID
 	if !ins.IsLatest {

@@ -77,7 +77,7 @@
         <span class="search-kind">{{.Kind}}</span>
         <div class="search-result-body">
           <div class="search-result-titleline">
-            {{if .Favorite}}<span class="ri-star" title="Starred">{{icon "star"}}</span>{{end}}<strong><a href="{{.Href}}"{{if .Peek}} data-peek{{end}}>{{if eq .Kind "plan"}}{{planTitle .ID .Title}}{{else}}{{shownTitle .Title}}{{end}}</a></strong>{{if and .SnippetHTML .Description (eq .Kind "session")}}
+            {{template "agent-face-in" .Face}}{{if .Favorite}}<span class="ri-star" title="Starred">{{icon "star"}}</span>{{end}}<strong><a href="{{.Href}}"{{if .Peek}} data-peek{{end}}>{{if eq .Kind "plan"}}{{planTitle .ID .Title}}{{else}}{{shownTitle .Title}}{{end}}</a></strong>{{if and .SnippetHTML .Description (eq .Kind "session")}}
             <span class="search-state">{{.Description}}</span>{{end}}{{with .Retired}}
             <span class="badge search-retired">{{.}}</span>{{end}}{{with .SupersededBy}}<span class="search-successor">by <a href="{{.Href}}" data-peek>{{.Name}}</a></span>{{end}}
             {{if and .Identifier (ne .Identifier .Title)}}<span class="search-identifier">{{.Identifier}}</span>{{end}}

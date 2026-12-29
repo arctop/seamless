@@ -486,6 +486,7 @@ func (s *Service) buildNow(ctx context.Context, now time.Time, scope string) (no
 			break
 		}
 	}
+	s.eventFaces(ctx, data.Wire)
 
 	// The pulse: fleet-wide event volume over the last hour, all kinds -- the
 	// system's heartbeat, deliberately unfiltered by scope. Best-effort.

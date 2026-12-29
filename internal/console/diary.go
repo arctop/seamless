@@ -168,6 +168,7 @@ func (s *Service) diaryPage(w http.ResponseWriter, r *http.Request) {
 		data.View = buildDiaryView(data, slotMonth, dyViewContext{
 			now: now, today: today, day: day, railMonth: railMonth, research: research, locked: lockedProjects(ctx), first: first, says: says,
 		})
+		s.diaryFaces(ctx, data.View)
 	}
 	if part != "" && data.View != nil {
 		s.renderReader(w, r, "diary", "dy-part-"+part, data.View)
@@ -646,7 +647,9 @@ type dyMove struct {
 
 // dySession is one session's line: what it was about, linked to its page.
 type dySession struct {
-	ID          string // the row's element id, its list's prefix and the session's id
+	ID          string  // the row's element id, its list's prefix and the session's id
+	Session     string  // the session's id
+	Face        *bdFace // its face (agent_face.go), which diaryFaces reads
 	Pill        template.HTML
 	Account     string        // the restricted local account that started it, "" for the owner's
 	Link        template.HTML // the about sentence, a link to the session
@@ -662,6 +665,25 @@ type dySession struct {
 	Shared      bool
 	Started     bool
 	Ended       bool
+}
+
+// diaryFaces gives each session line of the day its agent's face: the one
+// read the view makes of its sessions, each once, through the request's
+// handle. A session the handle does not show keeps its line and no face.
+func (s *Service) diaryFaces(ctx context.Context, v *diaryView) {
+	namer := s.sessionNamer(ctx)
+	face := func(rows []dySession) {
+		for i := range rows {
+			rows[i].Face = faceIn(namer(rows[i].Session))
+		}
+	}
+	for _, threads := range [][]dyThread{v.Spotlight, v.Also.Head, v.Also.Rest} {
+		for i := range threads {
+			face(threads[i].Sessions)
+			face(threads[i].Rest)
+		}
+	}
+	face(v.Short.Sessions)
 }
 
 // runFigure is a run time or busy time in whole minutes, rounded, as the
@@ -1447,7 +1469,7 @@ func buildSession(sd diary.SessionDay, row string) dySession {
 		cls += " is-prompt"
 	}
 	out := dySession{
-		ID:   row + sd.Session.ID,
+		ID: row + sd.Session.ID, Session: sd.Session.ID,
 		Pill: agentPill(sd.Harness, sd.Model), Account: sd.Account, Link: refLinkAs(sd.Session, cls, about, title),
 		FromPrompt: sd.AboutFrom == diary.AboutPrompt,
 		Busy:       runFigure(sd.Busy), BusyTitle: runSplit(sd.Run), ByAgent: sd.BusyFromAgent,

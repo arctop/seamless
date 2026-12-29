@@ -371,7 +371,7 @@ func TestRwTaskReader_WordsHolderLease(t *testing.T) {
 		require.Contains(t, body, "Release the claim on this task?", path)
 	}
 	reader := getHTMLBody(t, mux, "/console/tasks/"+f.held)
-	require.Contains(t, reader, `created by `+sessLink, "the creator links to its session")
+	afNamed(t, reader, `created by `, sessLink, "the creator links to its session")
 
 	lapsed := getHTMLBody(t, mux, "/console/tasks/"+f.lapsed+"?peek=1")
 	require.Contains(t, lapsed, `data-word="claim-lapsed"`)

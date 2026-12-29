@@ -354,7 +354,7 @@
           {{- if .Hand}}
           <div data-plan-line="hand"><dt>In hand</dt><dd>
             {{- range .Hand}}
-            <p><a href="#{{.ID}}" data-jump>{{shownTitle .Title}}</a> <span class="muted">claimed by {{if .ClaimedByID}}<a href="/console/sessions/{{.ClaimedByID}}">{{.ClaimedBy}}</a>{{else}}{{.ClaimedBy}}{{end}}{{with .LeaseLeft}}, {{.}}{{end}}</span></p>
+            <p><a href="#{{.ID}}" data-jump>{{shownTitle .Title}}</a> <span class="muted">claimed by {{template "agent-face-in" .ClaimedFace}}{{if .ClaimedByID}}<a href="/console/sessions/{{.ClaimedByID}}">{{.ClaimedBy}}</a>{{else}}{{.ClaimedBy}}{{end}}{{with .LeaseLeft}}, {{.}}{{end}}</span></p>
             {{- end}}</dd></div>
           {{- end}}
           {{- with .Since}}

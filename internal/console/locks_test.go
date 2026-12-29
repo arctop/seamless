@@ -326,7 +326,7 @@ func TestLocksPage_ShowsTheQueueAndTheAccount(t *testing.T) {
 
 	page := lkGet(t, mux, "/console/locks")
 	require.Contains(t, page, `>_example_agent:cc/lk-agent</a> (account _example_agent)`)
-	require.Contains(t, page, `2 waiting, next <a href="/console/sessions/`+next+`">cc/lk-next</a>`)
+	afNamed(t, page, `2 waiting, next `, `<a href="/console/sessions/`+next+`">cc/lk-next</a>`)
 	var d lkPageData
 	getJSON(t, mux, "/console/locks", &d)
 	require.Equal(t, "_example_agent", d.Locks[0].HolderAccount)
@@ -474,7 +474,7 @@ func TestLocksPage_ShowsTheLandingQueue(t *testing.T) {
 
 	page := lkGet(t, mux, "/console/locks")
 	require.Contains(t, page, "landing queue: 2 queued, 0 in a batch")
-	require.Contains(t, page, `number 1: <code>refs/heads/land/ops</code> at <code>aaaaaaaaaaaa</code>, submitted by <a href="/console/sessions/`+shown+`">cc/ll-shown</a>`)
+	afNamed(t, page, `number 1: <code>refs/heads/land/ops</code> at <code>aaaaaaaaaaaa</code>, submitted by `, `<a href="/console/sessions/`+shown+`">cc/ll-shown</a>`)
 	require.Contains(t, page, "number 2: <code>refs/heads/land/"+taskID+"</code> at <code>bbbbbbbbbbbb</code>, submitted by a session this console does not show</small>")
 	require.NotContains(t, page, hidden)
 	require.NotContains(t, page, `href="/console/tasks/`+taskID, "a hidden project's task is not linked")

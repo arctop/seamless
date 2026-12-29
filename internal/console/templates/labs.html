@@ -127,7 +127,7 @@
     </h2>
     <div class="reader-facts">
       <span class="fact">recorded {{agoTime .Created}}</span>
-      {{if .SessionID}}<span class="fact">by <a href="/console/sessions/{{.SessionID}}">{{if .SessionName}}<span class="mono">{{.SessionName}}</span>{{else}}session {{shortID .SessionID}}{{end}}</a></span>{{end}}
+      {{if .SessionID}}<span class="fact">by {{template "agent-face-in" .SessionFace}}<a href="/console/sessions/{{.SessionID}}">{{if .SessionName}}<span class="mono">{{.SessionName}}</span>{{else}}session {{shortID .SessionID}}{{end}}</a></span>{{end}}
     </div>
   </header>
   {{if .Changes}}

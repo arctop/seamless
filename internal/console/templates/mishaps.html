@@ -232,7 +232,7 @@
           </div>
           {{end}}
           <div class="ms-meta">
-            {{if .SessionID}}<a class="mono-id" href="/console/sessions/{{.SessionID}}" data-peek title="The session that reported it">{{if .Session}}{{.Session}}{{else}}{{shortID .SessionID}}{{end}}</a>{{agentPill .Harness .Model}}{{end}}
+            {{if .SessionID}}{{template "agent-face-in" .Face}}<a class="mono-id" href="/console/sessions/{{.SessionID}}" data-peek title="The session that reported it">{{if .Session}}{{.Session}}{{else}}{{shortID .SessionID}}{{end}}</a>{{agentPill .Harness .Model}}{{end}}
             {{with .Attribution}}<span class="mishap-attribution" title="Relayed for another agent">for {{.}}</span>{{end}}
             {{range .Memories}}<span class="mishap-named">{{icon "database"}}{{if .Missing}}<span title="This memory is no longer in the index">{{shortID .ID}}</span>{{else}}<a href="/console/memories/{{.ID}}" data-peek title="A memory this report named">{{.Name}}</a>{{end}}</span>{{end}}
             <a href="{{.ProjectHref}}" data-seam-query title="Only this scope's reports">{{icon "folder-tree"}}{{if .Project}}{{.Project}}{{else}}global{{end}}</a>
@@ -270,7 +270,7 @@
 <section class="ms-hero" aria-labelledby="ms-hero-h">
   <div class="ms-hero-top">
     <span class="ms-eyebrow">{{icon "lightbulb"}}Analysis of {{.Window}} &middot; {{plural .Reports "report" "reports"}} &middot; {{.Scope}}</span>
-    <span class="ms-hero-by">saved {{agoTime .CreatedAt}}{{with .Session}} by {{if $a.SessionID}}<a href="/console/sessions/{{$a.SessionID}}" data-peek class="mono">{{.}}</a>{{else}}{{.}}{{end}}{{end}}{{with .Model}} &middot; {{.}}{{end}}</span>
+    <span class="ms-hero-by">saved {{agoTime .CreatedAt}}{{with .Session}} by {{template "agent-face-in" $a.Face}}{{if $a.SessionID}}<a href="/console/sessions/{{$a.SessionID}}" data-peek class="mono">{{.}}</a>{{else}}{{.}}{{end}}{{end}}{{with .Model}} &middot; {{.}}{{end}}</span>
   </div>
   {{if not .IsLatest}}<p class="ms-old">{{icon "history"}}An earlier analysis. <a href="{{.Latest}}" data-seam-query>See the latest</a></p>{{end}}
   <h2 id="ms-hero-h" class="ms-headline">{{.Headline}}</h2>

@@ -24,7 +24,18 @@ import (
 )
 
 // afFaceRe is an avatar: its tile's color and where its portrait is asked for.
-var afFaceRe = regexp.MustCompile(`<span class="bd-avatar(?: is-sm)? (bd-i[1-5])" aria-hidden="true"(?: title="[^"]*")?><img src="(/console/static/f/[0-9a-f]{8}\?v=[0-9a-f]{8})" alt="" loading="lazy"></span>`)
+var afFaceRe = regexp.MustCompile(`<span class="bd-avatar(?: is-sm)?(?: is-in)? (bd-i[1-5])" aria-hidden="true"(?: title="[^"]*")?><img src="(/console/static/f/[0-9a-f]{8}\?v=[0-9a-f]{8})" alt="" loading="lazy"></span>`)
+
+// afIn is the face a line of text draws before an agent's name
+// (agent-face-in), as a pattern: any agent's.
+const afIn = `<span class="bd-avatar is-sm is-in bd-i[1-5]" aria-hidden="true" title="[^"]*"><img src="/console/static/f/[0-9a-f]{8}\?v=[0-9a-f]{8}" alt="" loading="lazy"></span>`
+
+// afNamed holds html to a line that names an agent: before, the agent's
+// face, then after.
+func afNamed(t *testing.T, html, before, after string, msg ...any) {
+	t.Helper()
+	require.Regexp(t, regexp.QuoteMeta(before)+afIn+regexp.QuoteMeta(after), html, msg...)
+}
 
 // afIdent is the first avatar in html: its tile and its portrait, as one.
 func afIdent(t *testing.T, html, where string) string {
@@ -168,4 +179,119 @@ func TestAgentFace_TheImageIsServedByItsNumber(t *testing.T) {
 		require.Equal(t, http.StatusNotFound, get(facePrefix+bad).Code, bad)
 	}
 	require.Regexp(t, `^[0-9a-f]{8}$`, faceArt())
+}
+
+// Wherever a line names an agent without drawing its row, the agent's face
+// stands before the name, and it is the face its card on Now wears: who let a
+// claim lapse on Tasks, who holds a task on its page, who has a plan's step in
+// hand, a session among Search's results. On its own page it is drawn large.
+func TestAgentFace_StandsBeforeTheNameALineSays(t *testing.T) {
+	f := nwSeedFleet(t)
+	get := func(path string) string { return getHTMLBody(t, f.mux, path) }
+	now := get("/console/now")
+	in := func(session, handle string) string {
+		tile, src, _ := strings.Cut(afIdent(t, agRow(t, now, session), "the card of "+handle), " ")
+		return `<span class="bd-avatar is-sm is-in ` + tile + `" aria-hidden="true" title="` + handle + `"><img src="` + src + `" alt="" loading="lazy"></span>`
+	}
+	holder, lapser := in(f.holder, "cc/nwholder"), in(f.lapser, "cc/nwlapser")
+	require.NotEqual(t, holder, lapser, "two agents at work together have two faces")
+
+	require.Contains(t, tlRow(t, get("/console/tasks"), f.lapsed), "was "+lapser+"cc/nwlapser", "Tasks: whose claim lapsed")
+	link := `<a class="mono" href="/console/sessions/` + f.holder + `">cc/nwholder</a>`
+	require.Contains(t, get("/console/tasks/"+f.held), "claimed by "+holder+link, "a task's page: who holds it")
+	require.Contains(t, get("/console/tasks/"+f.held+"?peek=1"), "<dd data-holder>"+holder+link, "a task's panel: who holds it")
+	require.Contains(t, get("/console/plans"), holder+`<a href="/console/sessions/`+f.holder+`" title="cc/nwholder">cc/nwholder</a>`,
+		"Plans: who has the step in hand")
+	found := get("/console/search?scope=sessions&q=nwholder")
+	require.Contains(t, found, holder+`<strong><a href="/console/sessions/`+f.holder+`"`, "Search: the session found")
+	others := 0
+	for _, result := range strings.Split(get("/console/search?q=noted"), `<article class="search-result`)[1:] {
+		if !strings.Contains(result, `data-search-kind="session"`) {
+			others++
+			require.NotContains(t, result[:strings.Index(result, "</article>")], "bd-avatar", "what is no session wears no face")
+		}
+	}
+	require.NotZero(t, others, "the note is found")
+
+	large := strings.Replace(holder, " is-sm is-in", "", 1)
+	large = strings.Replace(large, ` title="cc/nwholder"`, "", 1)
+	page := get("/console/sessions/" + f.holder)
+	hero := page[strings.Index(page, `<header class="session-detail-hero">`):]
+	require.True(t, strings.HasPrefix(strings.TrimSpace(strings.TrimPrefix(hero, `<header class="session-detail-hero">`)), large),
+		"the session's page opens on its face, large")
+}
+
+// A session the request cannot read has a name, or an id, and no face: the
+// line that names it draws none, and an event's row carries none for the
+// feed's script.
+func TestAgentFace_ASessionTheRequestCannotReadHasNone(t *testing.T) {
+	require.Nil(t, faceIn(core.Session{}))
+	require.Nil(t, holderLink("01NOSUCHSESSION0000000000", func(string) core.Session { return core.Session{} }).Face)
+
+	sess := core.Session{ID: "01KNOWNSESSION00000000000", Name: "cc/0a1b2c3d-known", Face: 0x00c0ffee}
+	known := func(string) core.Session { return sess }
+	got := holderLink(sess.ID, known)
+	require.NotNil(t, got.Face)
+	require.Equal(t, bdFaceOf(sess), *got.Face)
+
+	row := toInteractionRow(core.Event{ID: "E1", Kind: core.EventToolCall, SessionID: sess.ID}, known)
+	require.Equal(t, faceSrc(sess.Face), row.FaceSrc)
+	require.Equal(t, faceIdent(sess.Face), row.FaceIdent)
+	row = toInteractionRow(core.Event{ID: "E2", Kind: core.EventToolCall, SessionID: "gone"}, func(string) core.Session { return core.Session{} })
+	require.Empty(t, row.FaceSrc)
+	require.Nil(t, row.Face)
+
+	// The feed's script draws the same markup from those two fields, in its
+	// rows and in the Session menu.
+	js := string(staticFiles["interactions.js"].body)
+	lvInOrder(t, lvBody(t, js, "function faceOf(d) {"),
+		"if (!d.faceSrc) return null;",
+		"var face = el('span', 'bd-avatar is-sm is-in ' + (d.faceIdent || ''));",
+		"img.src = d.faceSrc; img.alt = ''; img.loading = 'lazy';")
+	require.Contains(t, js, "var face = faceOf(d);")
+	require.Contains(t, string(staticFiles["page-interactions.js"].body), "if (faces[t.key]) b.insertBefore(window.IX.faceOf(faces[t.key]), b.firstChild);")
+}
+
+// afNoFace is the template lines that link a session's page and draw no face
+// on the line, each with why. A line that names a session anywhere else draws
+// its face (agent-face-in, or the row's own agent-face), so a screen added
+// later either does too or is listed here with its reason.
+var afNoFace = []struct{ file, has, why string }{
+	{"agent_shared.html", `data-href="/console/sessions/{{.ID}}" data-row`, "an agent's row and card: the face is their next line"},
+	{"agent_shared.html", `<a class="kit-title" href="/console/sessions/{{.ID}}"`, "the title of a row or a card that carries the face"},
+	{"home_shared.html", `<li class="home-agent"`, "Home's line of an agent: the face is its next line"},
+	{"board.html", `<p class="bd-byline">`, "a message's byline: the face stands in the gutter beside it"},
+	{"session.html", `/transcript" download`, "the session's own page: a download"},
+	{"session.html", `class="widen-acts"`, "the session's own page: its timeline's two halves"},
+	{"session.html", `data-timeline=`, "the session's own page: where its timeline is fetched"},
+	{"session.html", `class="mono conv-session"`, "the session's own conversation: every hop of it wears this page's face"},
+	{"session.html", `class="conv-way"`, "the session's own conversation, as above"},
+	{"library_item.html", `Open source session {{.Source}}</a>`, "a sentence whose link is the words; the face is beside the source under About"},
+	{"projectdetail.html", `<div class="ix-links">`, "an event's row, opened: the face is on the row's own line"},
+}
+
+func TestAgentFace_EveryLineThatNamesASessionDrawsItsFace(t *testing.T) {
+	entries, err := templateFS.ReadDir("templates")
+	require.NoError(t, err)
+	used := make([]bool, len(afNoFace))
+	for _, e := range entries {
+		raw, err := templateFS.ReadFile("templates/" + e.Name())
+		require.NoError(t, err)
+		for n, line := range strings.Split(string(raw), "\n") {
+			if !strings.Contains(line, `/console/sessions/{{`) || strings.Contains(line, `"agent-face`) {
+				continue
+			}
+			listed := false
+			for i, x := range afNoFace {
+				if x.file == e.Name() && strings.Contains(line, x.has) {
+					listed, used[i] = true, true
+				}
+			}
+			require.True(t, listed, "%s:%d links a session's page and draws no face: draw it (agent-face-in) or list the line in afNoFace with why\n%s",
+				e.Name(), n+1, strings.TrimSpace(line))
+		}
+	}
+	for i, x := range afNoFace {
+		require.True(t, used[i], "afNoFace lists a line of %s that is gone: %s", x.file, x.has)
+	}
 }
