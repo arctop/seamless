@@ -159,7 +159,7 @@ var screens = []screen{
 		Doc:     "reference/console#tasks", Words: []string{"waits on you", "Gate", "Claim", "claim lapsed", "Lease", "Ready"},
 		Min: levelBasic, NavRow: true, Scope: "tasks"},
 	{ID: "sessions", Label: "Sessions", Icon: "terminal", Href: "/console/sessions", Key: "s",
-		Purpose: "Every agent session, named by what it did. A session's page says what it was asked, what it was given, what it did, what it cost, and whether it went wrong.",
+		Purpose: "Every agent session, named by what it did. A session's page says what it was asked, what it did, what it was given, what it cost, and whether it went wrong.",
 		Doc:     "reference/console#sessions", Words: []string{"Session", "live", "idle", "Finding", "Briefing", "kept"},
 		Min: levelBasic, NavRow: true, Scope: "sessions"},
 	// The repo locks (locks.go): every lock on a repository's refs, and the

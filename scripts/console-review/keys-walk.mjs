@@ -234,7 +234,7 @@ function jobs(out) {
         shot('sessions-ring'),
         { press: 'Shift+Enter', after: 2000 },
         { eval: INIT },
-        check('Session: the page answers the five questions, in order', '[...document.querySelectorAll(".session-part")].map(e => e.id).join(" ") === "session-asked session-given session-did session-cost session-wrong"', '[...document.querySelectorAll(".session-part")].map(e => e.id).join(" ")'),
+        check('Session: the page answers the five questions, in order', '[...document.querySelectorAll(".session-part")].map(e => e.id).join(" ") === "session-asked session-did session-given session-cost session-wrong"', '[...document.querySelectorAll(".session-part")].map(e => e.id).join(" ")'),
         check('Session: the timeline is folded', '!document.getElementById("session-timeline").open'),
         { eval: 'document.querySelector("#session-timeline > summary").focus(), "on the timeline"' },
         { key: 'Enter', after: 400 },

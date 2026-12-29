@@ -2360,17 +2360,17 @@ claim left behind". Then the page answers five questions, in this order:
 1. **What it was asked**: its first prompt whole (its first 4,000 characters
    when it is longer), as text, with secrets redacted and hidden characters
    spelled out.
-2. **What it was given**: the memories and notes that reached it, the ones it
-   opened first, with how many of them it opened and a link to the first
-   event that carried them, its briefing as a rule. On a session longer than
-   its timeline it reads the events the timeline holds, and says so.
-3. **What it did**: its findings (rendered), the tasks it holds with their
+2. **What it did**: its findings (rendered), the tasks it holds with their
    leases, **Tasks moved** (each task it created, claimed, released, closed or
    reopened, with those moves in order), the notes and memories it wrote, and
    the trials it recorded. Only items this console still reads are listed,
    each linking to its page. With none, the section says what fits: a session
    at work has nothing durable yet, a finished one moved no task and wrote
    nothing.
+3. **What it was given**: the memories and notes that reached it, the ones it
+   opened first, with how many of them it opened and a link to the first
+   event that carried them, its briefing as a rule. On a session longer than
+   its timeline it reads the events the timeline holds, and says so.
 4. **What it cost**: its model tokens and their four parts, its
    [time at work](#diary-run-time) and how much of that was background
    commands alone, its first to last sign, and its tool calls. The counts here
