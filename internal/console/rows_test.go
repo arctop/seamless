@@ -501,7 +501,7 @@ func TestRowsTasks_AHeldStepsGateIsAnsweredInNeedsYou(t *testing.T) {
 	require.NotContains(t, tlGroupIDs(page, taskGroupInProgress), f.held)
 	row := tlRow(t, page, f.held)
 	require.Contains(t, row, "waits on you: choose the deploy color")
-	require.Contains(t, row, "claimed by cc/rows-holder")
+	afNamed(t, row, "claimed by ", "cc/rows-holder")
 	_, _, _, inAct := tlRowAction(row)
 	require.False(t, inAct, "the answer is the row's action: it offers no other")
 	ask := rowsAsk(page, f.held)

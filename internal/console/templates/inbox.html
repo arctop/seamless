@@ -277,7 +277,7 @@
       {{- with .What}}<span class="home-what">{{.}}</span>{{end}}
       {{- if .Project}}<a href="/console/projects/{{.Project}}">{{.Project}}</a>{{else if .What}}<span class="home-asked">global, read in every project</span>{{end}}
       {{- if .Plan}}<a class="mono" href="{{.PlanHref}}">plan:{{.Plan}}</a>{{end}}
-      {{- if .Asked}}<span class="home-asked">asked by {{if .AskedHref}}<a href="{{.AskedHref}}" data-peek>{{.Asked}}</a>{{else}}{{.Asked}}{{end}}</span>{{end}}
+      {{- if .Asked}}<span class="home-asked">asked by {{template "agent-face-in" .AskedFace}}{{if .AskedHref}}<a href="{{.AskedHref}}" data-peek>{{.Asked}}</a>{{else}}{{.Asked}}{{end}}</span>{{end}}
       {{- if and (not .Deck) .Waited}}<span class="home-asked">{{timeAs .Row.Since .Waited}}</span>{{end}}
     </div>
     <h2 class="reader-title"{{if .Deck}} id="home-card-title"{{end}}>{{.Row.Title}}</h2>

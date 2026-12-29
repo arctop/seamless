@@ -17,7 +17,7 @@
         <div class="event-detail-facts">
           <span>{{icon "timer"}}{{clockDate .Event.When}}<small>{{agoTime .Event.When}}</small></span>
           <span>{{icon "folder-tree"}}{{if .Event.Project}}<a href="/console/projects/{{.Event.Project}}" data-peek>{{.Event.Project}}</a>{{else}}global{{end}}</span>
-          {{if .Event.SessionID}}<span>{{icon "terminal"}}<a href="/console/sessions/{{.Event.SessionID}}" data-peek>{{if .Trace.SessionName}}{{.Trace.SessionName}}{{else}}{{shortID .Event.SessionID}}{{end}}</a></span>{{end}}
+          {{if .Event.SessionID}}<span>{{if .Trace.Face}}{{template "agent-face-in" .Trace.Face}}{{else}}{{icon "terminal"}}{{end}}<a href="/console/sessions/{{.Event.SessionID}}" data-peek>{{if .Trace.SessionName}}{{.Trace.SessionName}}{{else}}{{shortID .Event.SessionID}}{{end}}</a></span>{{end}}
           {{if .Items}}<span>{{icon "brain"}}{{len .Items}} memor{{if eq (len .Items) 1}}y{{else}}ies{{end}}</span>{{end}}
           {{if .Trace.DurationMS}}<span>{{icon "activity"}}{{.Trace.DurationMS}} ms</span>{{end}}
         </div>

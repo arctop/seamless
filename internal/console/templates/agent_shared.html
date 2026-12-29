@@ -66,14 +66,8 @@
 {{define "agent-claims"}}{{if or .Claims .Lapsed}}<div class="agent-claims">{{range .Claims}}<div class="agent-claim{{if $.Doing}} is-same{{end}}" data-row tabindex="-1" id="cl-{{.ID}}" data-href="/console/tasks/{{.ID}}" data-work-row>{{icon "list-checks"}}<a class="t" href="/console/tasks/{{.ID}}" title="{{shownTitle .Title}}" data-peek>{{if $.Doing}}Its task{{else}}{{shownTitle .Title}}{{end}}</a>{{if .LeaseExp}}<span class="lease" data-lease-exp="{{.LeaseExp}}">{{icon "timer"}}<span class="v">{{.LeaseLeft}}</span></span>{{end}}{{if .PlanSlug}}<a class="kit-tag" href="{{planHref .Project .PlanSlug}}" title="plan:{{.PlanSlug}}">plan:{{.PlanSlug}}</a>{{end}}{{template "work-id" .Work}}{{if $.Back}}{{template "work-gate" .Work.At $.Back}}{{end}}</div>{{end}}
 {{- range .Lapsed}}<div class="agent-claim is-lapsed" data-row tabindex="-1" id="cl-lapsed-{{.ID}}" data-href="/console/tasks/{{.ID}}" data-work-row>{{taskChip .Word}}{{with .LapsedAt}}{{timeAs . (agoPhrase .)}}{{end}}<a class="t" href="/console/tasks/{{.ID}}" title="{{shownTitle .Title}}" data-peek>{{shownTitle .Title}}</a>{{template "work-id" .Work}}</div>{{end}}</div>{{end}}{{end}}
 
-{{/* agent-face is an agent's avatar (a bdFace, agent_face.go): its pixel
-     portrait on a tile of its identity color (.bd-i1..5), the same on every
-     screen. The name always goes beside it, so it is hidden from a screen
-     reader. agent-face-sm is the 24px one for a row, a line of text and a
-     stack of faces; it says the handle on hover. Example: template
-     "agent-face" with an agentRow's .Face. */}}
-{{define "agent-face"}}<span class="bd-avatar {{.Ident}}" aria-hidden="true"><img src="{{.Src}}" alt="" loading="lazy"></span>{{end}}
-{{define "agent-face-sm"}}<span class="bd-avatar is-sm {{.Ident}}" aria-hidden="true" title="{{.Handle}}"><img src="{{.Src}}" alt="" loading="lazy"></span>{{end}}
+{{/* An agent's face is the kit's (agent-face, agent-face-sm and
+     agent-face-in, kit_shared.html): every page has it, these blocks draw it. */}}
 
 {{/* agent-name is a session's name as a chip: it shows what tells the name
      apart and copies the whole of it, the form an agent takes. Called with an

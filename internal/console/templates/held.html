@@ -60,7 +60,7 @@
         <span class="held-meta">{{if .Project}}{{.Project}}{{else}}global{{end}}{{with .At}} &middot; {{agoTime .}}{{end}}</span>
       </header>
       {{if .Codes}}<div class="held-why"><span class="held-why-k">The screens found</span><ul class="held-reasons" aria-label="What the screens found">{{range .Codes}}{{template "held-reason" .}}{{end}}</ul></div>{{else}}<p class="held-note">The screens found nothing in the changed text.</p>{{end}}
-      {{if .InjectedTotal}}<p class="held-note">Before it changed it reached {{.InjectedTotal}} session{{if ne .InjectedTotal 1}}s{{end}}:{{range .Injected}} <a class="mono" href="/console/sessions/{{.SessionID}}">{{agentHandle .Name}}</a>{{end}}</p>{{end}}
+      {{if .InjectedTotal}}<p class="held-note">Before it changed it reached {{.InjectedTotal}} session{{if ne .InjectedTotal 1}}s{{end}}:{{range .Injected}} <span class="agent-in">{{template "agent-face-in" .Face}}<a class="mono" href="/console/sessions/{{.SessionID}}">{{agentHandle .Name}}</a></span>{{end}}</p>{{end}}
       {{if .Preview}}
       <details class="held-preview-box" open>
         <summary>The file, as an agent would read it <small>(hidden characters spelled out, secrets redacted{{if .Marked}}; what each finding matched is marked in its color{{end}})</small></summary>
@@ -98,7 +98,7 @@
         <span class="held-meta">{{if .Project}}{{.Project}}{{else}}global{{end}}{{with .At}} &middot; reviewed {{agoTime .}}{{end}}</span>
       </header>
       <div class="held-why"><span class="held-why-k">The screens found</span><ul class="held-reasons" aria-label="What the screens found">{{range .Codes}}{{template "held-reason" .}}{{end}}</ul></div>
-      {{if .InjectedTotal}}<p class="held-note">Reached {{.InjectedTotal}} session{{if ne .InjectedTotal 1}}s{{end}}:{{range .Injected}} <a class="mono" href="/console/sessions/{{.SessionID}}">{{agentHandle .Name}}</a>{{end}}</p>{{end}}
+      {{if .InjectedTotal}}<p class="held-note">Reached {{.InjectedTotal}} session{{if ne .InjectedTotal 1}}s{{end}}:{{range .Injected}} <span class="agent-in">{{template "agent-face-in" .Face}}<a class="mono" href="/console/sessions/{{.SessionID}}">{{agentHandle .Name}}</a></span>{{end}}</p>{{end}}
       {{if .Preview}}
       <details class="held-preview-box">
         <summary>The item, as an agent would read it <small>(hidden characters spelled out, secrets redacted{{if .Marked}}; what each finding matched is marked in its color{{end}})</small></summary>
@@ -127,7 +127,7 @@
   <ul class="held-taints">
     {{range .Tainted}}
     <li class="held-taint" id="taint-{{.SessionID}}" data-taint="{{.SessionID}}">
-      <a class="mono" href="/console/sessions/{{.SessionID}}" title="{{.Name}}">{{agentHandle .Name}}</a>
+      {{template "agent-face-in" .Face}}<a class="mono" href="/console/sessions/{{.SessionID}}" title="{{.Name}}">{{agentHandle .Name}}</a>
       <span class="held-meta">{{if .Project}}{{.Project}}{{else}}global{{end}} &middot; {{.Status}} &middot; marked {{timeAs .Since (agoPhrase .Since)}} by <code>{{.Reason}}</code></span>
       <form method="post" action="/console/held/sessions/{{.SessionID}}/clear">
         <button class="btn small" type="submit" data-confirm="Clear the outside-text mark on this session? Its changes to binding rules will land without a hold." data-confirm-label="Clear it">Clear mark</button>

@@ -36,7 +36,7 @@
 
 {{define "memory-sessions"}}{{with .}}<div class="item-sessions">{{range .Listed}}{{template "memory-surfaced-session" .}} {{end}}{{if .Earlier}}<span class="faint">and {{.Earlier}} earlier</span>{{end}}</div>{{else}}<p class="item-card-sub">None that this console can name.</p>{{end}}{{end}}
 
-{{define "memory-surfaced-session"}}{{if .ID}}<a class="mono" href="/console/sessions/{{.ID}}" title="Reached this session {{.Times}}&times;, last {{ts .Last}}">{{agentHandle .Name}}</a>{{else}}<span class="faint" title="Reached an agent {{.Times}}&times; outside any session, last {{ts .Last}}">no session</span>{{end}}{{end}}
+{{define "memory-surfaced-session"}}{{if .ID}}<span class="agent-in">{{template "agent-face-in" .Face}}<a class="mono" href="/console/sessions/{{.ID}}" title="Reached this session {{.Times}}&times;, last {{ts .Last}}">{{agentHandle .Name}}</a></span>{{else}}<span class="faint" title="Reached an agent {{.Times}}&times; outside any session, last {{ts .Last}}">no session</span>{{end}}{{end}}
 
 {{/* The inactive banner of the reader and of the memory's own page: what it
      is, what replaced it, and Restore while it can be restored. */}}
@@ -120,7 +120,7 @@
         <h2 class="item-card-hd">About</h2>
         <dl class="item-dl">
           <dt>Written</dt>
-          <dd>{{agoTime .Created}}{{with agentPill .Harness .Model}} by {{.}}{{end}}{{if .Source}} <span class="item-source">in {{if .SourceID}}<a href="/console/sessions/{{.SourceID}}">{{.Source}}</a>{{else}}<span>{{.Source}}</span>{{end}}</span>{{end}}</dd>
+          <dd>{{agoTime .Created}}{{with agentPill .Harness .Model}} by {{.}}{{end}}{{if .Source}} <span class="item-source">in {{template "agent-face-in" .SourceFace}}{{if .SourceID}}<a href="/console/sessions/{{.SourceID}}">{{.Source}}</a>{{else}}<span>{{.Source}}</span>{{end}}</span>{{end}}</dd>
           {{- if .Tags}}
           <dt>Tags</dt>
           <dd>{{template "item-tags" .Tags}}</dd>

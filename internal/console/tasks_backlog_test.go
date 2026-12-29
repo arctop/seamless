@@ -325,7 +325,7 @@ func TestBkRowsSayWhereEachTaskStands(t *testing.T) {
 	row = tlRow(t, page, lapsed)
 	require.Contains(t, row, `data-word="claim-lapsed"`)
 	require.Contains(t, row, `data-tone="danger"`)
-	require.Contains(t, row, `data-word="claim-lapsed">claim lapsed &middot; was cc/bk-holder</span>`)
+	afNamed(t, row, `data-word="claim-lapsed">claim lapsed &middot; was `, `cc/bk-holder</span>`)
 	require.Regexp(t, `<span class="tk-age"><time [^>]*>lapsed 59m ago</time></span>`, row)
 	require.Equal(t, []string{lapsed}, tlGroupIDs(page, "needs"), "no live claim holds it: not in progress")
 	require.Contains(t, page, `>1 task needs you</a>`)
@@ -401,7 +401,7 @@ func TestBkHistoryListsTransitionsWithSessionNames(t *testing.T) {
 		body := getHTMLBody(t, mux, path)
 		strip := body[strings.Index(body, "data-history"):]
 		strip = strip[:strings.Index(strip, "</section>")]
-		require.Contains(t, strip, `<span class="th-who"><a class="mono" href="/console/sessions/`+maker+`">cc/bk-maker</a></span>`, path)
+		afNamed(t, strip, `<span class="th-who">`, `<a class="mono" href="/console/sessions/`+maker+`">cc/bk-maker</a></span>`, path)
 		require.Contains(t, strip, `<span class="th-times" title="3 in a row">&times;3</span>`, path)
 		require.Contains(t, strip, `<span class="th-who owner" title="An owner action from this console">you</span>`, path)
 		require.Contains(t, strip, `<span class="th-who"><span class="mono">cc-gone</span></span>`, path)

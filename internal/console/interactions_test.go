@@ -271,7 +271,7 @@ func TestInteractionsClient_SparseRowsHaveNoFalseDisclosure(t *testing.T) {
 
 	require.Contains(t, js, "var expandable = !!(d.request || d.response)")
 	require.Contains(t, js, "expandable ? 'details' : 'article'")
-	require.Contains(t, js, "sum.insertBefore(staticMeta(d), pill || null)")
+	require.Contains(t, js, "sum.insertBefore(staticMeta(d), face || pill || null)")
 	require.Contains(t, js, "'Details \\u2192'")
 	require.Contains(t, js, "function setAgentPill(row, harness, model)")
 	require.Contains(t, css, ".ix-static-meta")

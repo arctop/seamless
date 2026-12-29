@@ -71,6 +71,8 @@ type injectedRow struct {
 	Name      string    `json:"name"`
 	Times     int       `json:"times"`
 	Last      time.Time `json:"last"`
+	// Face is the session's face (agent_face.go), nil with no session.
+	Face *bdFace `json:"-"`
 }
 
 // corpusSections fills the part-2 sections of the Held screen.
@@ -141,6 +143,7 @@ func (s *Service) corpusRowOf(r *http.Request, rec store.CorpusRecord, codes []s
 			s.logger.Warn("console: injected sessions", "id", rec.ItemID, "error", err)
 		}
 		row.InjectedTotal = len(sessions)
+		namer := s.sessionNamer(r.Context())
 		for i, x := range sessions {
 			if i == heldInjectedLimit {
 				break
@@ -149,7 +152,7 @@ func (s *Service) corpusRowOf(r *http.Request, rec store.CorpusRecord, codes []s
 			if name == "" {
 				name = "(no session)"
 			}
-			row.Injected = append(row.Injected, injectedRow{SessionID: x.SessionID, Name: name, Times: x.Times, Last: x.Last})
+			row.Injected = append(row.Injected, injectedRow{SessionID: x.SessionID, Name: name, Times: x.Times, Last: x.Last, Face: faceIn(namer(x.SessionID))})
 		}
 	}
 	return row

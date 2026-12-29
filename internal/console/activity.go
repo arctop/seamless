@@ -32,6 +32,20 @@ type eventRow struct {
 	// once: the row is the newest of them, and Since the time of the oldest.
 	Times int       `json:"times,omitempty"`
 	Since time.Time `json:"since,omitzero"`
+	// Face is the face of the session the row speaks for (agent_face.go), on
+	// the feeds that say whose event each is (eventFaces): Now's wire and a
+	// project's recent activity.
+	Face *bdFace `json:"-"`
+}
+
+// eventFaces gives each row of a feed the face of its session, read through
+// the request's handle, each session once. A row of no session, or of one
+// the handle does not show, keeps none.
+func (s *Service) eventFaces(ctx context.Context, rows []eventRow) {
+	namer := s.sessionNamer(ctx)
+	for i := range rows {
+		rows[i].Face = faceIn(namer(rows[i].SessionID))
+	}
 }
 
 // source is who a feed's row speaks for: its session, else its project's

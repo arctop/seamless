@@ -4,12 +4,15 @@ package console
 //
 // An agent session is drawn with one avatar on every screen that shows it: a
 // pixel portrait (internal/face) on a tile in one of the five identity
-// colors (bdFace; the blocks "agent-face" and "agent-face-sm" of
-// templates/agent_shared.html, whose look is the core's .bd-avatar). The
-// Board's bubbles, the cards of Now, Home's lines, the rows of Sessions and
-// of a project's Sessions tab, a session's page and its panel all take it
-// from bdFaceOf, so the agent the Board draws as a red-capped face on teal is
-// that face wherever else it is named.
+// colors (bdFace; the blocks "agent-face", "agent-face-sm" and
+// "agent-face-in" of templates/kit_shared.html, whose look is the core's
+// .bd-avatar). The Board's bubbles, the cards of Now, Home's lines, the rows
+// of Sessions and of a project's Sessions tab, a session's page and its panel
+// all take it from bdFaceOf, so the agent the Board draws as a red-capped
+// face on teal is that face wherever else it is named. A line that names a
+// session without drawing its row (who holds a claim, who wrote a memory,
+// whose event a feed's row is) draws it before the name, from faceIn; a test
+// holds every template that links a session's page to one or the other.
 //
 // The face is the session's own: a number stored when the session starts
 // (store.CreateSession, migration 085), chosen there to look unlike the
@@ -35,6 +38,17 @@ func faceOf(sess core.Session) uint32 {
 		return sess.Face
 	}
 	return face.FromString(sess.ID)
+}
+
+// faceIn is the face beside a session's name in a line of text (the block
+// "agent-face-in"): nil for a session this request reads none of, which has a
+// name or an id and no face.
+func faceIn(sess core.Session) *bdFace {
+	if sess.ID == "" {
+		return nil
+	}
+	f := bdFaceOf(sess)
+	return &f
 }
 
 // facePrefix is the path a face's image is served under: with the static

@@ -167,6 +167,9 @@ type searchRow struct {
 	// hit's for a memory or a note, the index's for a task or a session.
 	MayContain []core.Stamp `json:"mayContain,omitempty"`
 	Peek       bool         `json:"peek"`
+	// Face is a session's face (agent_face.go), which searchFaces reads; nil
+	// for every other kind.
+	Face *bdFace `json:"-"`
 	// Retired is a superseded or archived memory's status ("superseded",
 	// "archived"); "" for everything live.
 	Retired string `json:"retired,omitempty"`
@@ -854,6 +857,7 @@ func (s *Service) searchPage(w http.ResponseWriter, r *http.Request) {
 	data.Filters = rd.Filters
 	data.setGroups(groups)
 	if !data.Fast {
+		s.searchFaces(ctx, data.Rows)
 		if data.Offers, err = s.searchOffers(ctx, data, rd); err != nil {
 			s.serverError(w, r, err)
 			return
@@ -900,6 +904,17 @@ func (s *Service) runSearch(ctx context.Context, d searchData, limit int) (searc
 		}
 	}
 	return rd, groups, nil
+}
+
+// searchFaces gives each session among the results its face, read through
+// the request's handle, each session once.
+func (s *Service) searchFaces(ctx context.Context, rows []searchRow) {
+	namer := s.sessionNamer(ctx)
+	for i := range rows {
+		if rows[i].Kind == core.ItemKindSession {
+			rows[i].Face = faceIn(namer(rows[i].ID))
+		}
+	}
 }
 
 // setGroups takes the search's groups: the totals, each cut group's way to

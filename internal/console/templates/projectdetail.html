@@ -70,7 +70,7 @@
       {{if .Recent}}
       <ul class="pj-acts">
         {{- range .Recent}}
-        <li id="{{.ID}}" class="row-link" data-href="/console/events/{{.ID}}"><a href="/console/events/{{.ID}}" title="{{.Kind}}">{{icon (evtIcon .Kind)}}{{evtLabel .Kind}}</a><span class="pj-act-says">{{if ne (evtLabel .Kind) (capitalize .Summary)}}{{.Summary}}{{end}}{{template "feed-times" .}}</span><span class="pj-act-at">{{agoTime .When}}</span></li>
+        <li id="{{.ID}}" class="row-link" data-href="/console/events/{{.ID}}"><a href="/console/events/{{.ID}}" title="{{.Kind}}">{{icon (evtIcon .Kind)}}{{evtLabel .Kind}}</a><span class="pj-act-says">{{template "agent-face-in" .Face}}{{if ne (evtLabel .Kind) (capitalize .Summary)}}{{.Summary}}{{end}}{{template "feed-times" .}}</span><span class="pj-act-at">{{agoTime .When}}</span></li>
         {{- end}}
       </ul>
       {{else}}<div class="empty">No recent activity for {{.Slug}}</div>{{end}}
@@ -230,7 +230,7 @@
   <div class="ix-feed" id="ix-pfeed">
     {{range .Interactions}}
     <details class="ix-row{{if .Tone}} tone-{{.Tone}}{{end}}{{if .IsError}} err{{end}}" data-sev="{{rowSev .Kind .IsError}}" data-id="{{.ID}}" data-ts="{{.TS.UnixMilli}}" data-kind="{{.Kind}}"{{if .IsError}} data-err="1"{{end}}{{if .SessionName}} data-session="{{.SessionName}}"{{end}}>
-      <summary><span class="ix-ico ix-type">{{icon (evtIcon .Kind)}}</span><span class="ix-when">{{ago .TS}}</span><span class="kind {{.Tone}}" title="{{.Kind}}">{{evtLabel .Kind}}</span>{{if .Label}}<span class="ix-label">{{.Label}}</span>{{end}}<span class="ix-sum">{{.Summary}}</span>{{agentPill .Harness .Model}}{{if .IsError}}<span class="badge danger">error</span>{{end}}{{if .Items}}<span class="ix-meta">{{.Items}} items</span>{{end}}</summary>
+      <summary><span class="ix-ico ix-type">{{icon (evtIcon .Kind)}}</span><span class="ix-when">{{ago .TS}}</span><span class="kind {{.Tone}}" title="{{.Kind}}">{{evtLabel .Kind}}</span>{{if .Label}}<span class="ix-label">{{.Label}}</span>{{end}}<span class="ix-sum">{{.Summary}}</span>{{template "agent-face-in" .Face}}{{agentPill .Harness .Model}}{{if .IsError}}<span class="badge danger">error</span>{{end}}{{if .Items}}<span class="ix-meta">{{.Items}} items</span>{{end}}</summary>
       <div class="ix-body">
         {{if or .SessionName .DurationMS .Items .IsError .Ambient}}
         <div class="ix-highlights">

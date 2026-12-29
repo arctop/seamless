@@ -60,6 +60,7 @@ type heldRow struct {
 	MemoryKind string       `json:"memoryKind,omitempty"`
 	Session    string       `json:"session,omitempty"`
 	SessionID  string       `json:"sessionId,omitempty"` // when this console reads the session: its link
+	Face       *bdFace      `json:"-"`                   // and its face (agent_face.go)
 	Reasons    []heldReason `json:"reasons"`
 	// What names the write in a few words ("constraint memory", "note").
 	What string `json:"what"`
@@ -125,6 +126,8 @@ type taintRow struct {
 	Status    string    `json:"status"`
 	Reason    string    `json:"reason"`
 	Since     time.Time `json:"since"`
+	// Face is the session's face (agent_face.go).
+	Face *bdFace `json:"-"`
 }
 
 type heldPageData struct {
@@ -205,9 +208,10 @@ func (s *Service) heldPage(w http.ResponseWriter, r *http.Request) {
 	for _, h := range recent {
 		data.Recent = append(data.Recent, s.heldRowOf(r, h, refs, false))
 	}
+	namer := s.sessionNamer(ctx)
 	for _, t := range tainted {
 		data.Tainted = append(data.Tainted, taintRow{SessionID: t.SessionID, Name: t.Name, Project: t.Project,
-			Status: string(t.Status), Reason: t.Reason, Since: t.TaintedAt})
+			Status: string(t.Status), Reason: t.Reason, Since: t.TaintedAt, Face: faceIn(namer(t.SessionID))})
 	}
 	s.render(w, r, "held", pageData{Title: "Held writes", Active: "held", Data: data})
 }
@@ -233,6 +237,7 @@ func (s *Service) heldRowOf(r *http.Request, h store.HeldWrite, refs map[string]
 		if row.Session == "" {
 			row.Session = h.SessionID
 		}
+		row.Face = faceIn(s.sessionNamer(r.Context())(h.SessionID))
 	}
 	row.Reasons, row.Accent = heldReasons(h.Reasons), screening.MostSerious(h.Reasons)
 	if screening.IsProposal(h.Reasons) {

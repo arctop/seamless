@@ -297,6 +297,13 @@ func agoPhraseAt(t, now time.Time) string {
 type taskSession struct {
 	ID   string `json:"id,omitempty"`
 	Name string `json:"name"`
+	// Face is its face beside the name (agent_face.go), nil with no id.
+	Face *bdFace `json:"-"`
+}
+
+// namedSession is a session the request reads, as a line names it.
+func namedSession(sess core.Session) *taskSession {
+	return &taskSession{ID: sess.ID, Name: sessionLabel(sess), Face: faceIn(sess)}
 }
 
 // holderLink resolves a claim's holder, a session id, through namer.
@@ -305,7 +312,7 @@ func holderLink(id string, namer func(string) core.Session) *taskSession {
 		return nil
 	}
 	if sess := namer(id); sess.ID != "" {
-		return &taskSession{ID: sess.ID, Name: sessionLabel(sess)}
+		return namedSession(sess)
 	}
 	return &taskSession{Name: id}
 }
@@ -318,10 +325,10 @@ func (s *Service) creatorLink(ctx context.Context, by string, namer func(string)
 		return nil
 	}
 	if sess, ok, err := store.SessionByName(ctx, s.db(ctx), by); err == nil && ok {
-		return &taskSession{ID: sess.ID, Name: sessionLabel(sess)}
+		return namedSession(sess)
 	}
 	if sess := namer(by); sess.ID != "" {
-		return &taskSession{ID: sess.ID, Name: sessionLabel(sess)}
+		return namedSession(sess)
 	}
 	return &taskSession{Name: by}
 }

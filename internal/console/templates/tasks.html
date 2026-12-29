@@ -170,11 +170,11 @@
      who it waits on. A ready task and a closed one say nothing here: their
      time stands in the age column. */}}
 {{define "task-row-line"}}
-{{- if eq .Need "gate"}}{{if .Kind}}gate &middot; {{end}}{{with .Gate}}waits on you: {{.What}}{{end}}{{if .ClaimLive}}{{with .Holder}} &middot; claimed by {{agentHandle .Name}}{{end}}{{else if .LeaseLapsed}}{{with .Holder}} &middot; claim lapsed, was {{agentHandle .Name}}{{end}}{{end}}{{if .Holds}} &middot; holds {{.Holds}} task{{if ne .Holds 1}}s{{end}}{{end}}
-{{- else if eq .Need "lapsed"}}claim lapsed{{with .Holder}} &middot; was {{agentHandle .Name}}{{end}}
+{{- if eq .Need "gate"}}{{if .Kind}}gate &middot; {{end}}{{with .Gate}}waits on you: {{.What}}{{end}}{{if .ClaimLive}}{{with .Holder}} &middot; claimed by {{template "agent-face-in" .Face}}{{agentHandle .Name}}{{end}}{{else if .LeaseLapsed}}{{with .Holder}} &middot; claim lapsed, was {{template "agent-face-in" .Face}}{{agentHandle .Name}}{{end}}{{end}}{{if .Holds}} &middot; holds {{.Holds}} task{{if ne .Holds 1}}s{{end}}{{end}}
+{{- else if eq .Need "lapsed"}}claim lapsed{{with .Holder}} &middot; was {{template "agent-face-in" .Face}}{{agentHandle .Name}}{{end}}
 {{- else if eq .Need "claimless"}}in progress, but nobody has claimed it
 {{- else if eq .Mark "proposed"}}<a href="/console/tasks/{{.ID}}#proposals" data-approve-link>waits for your approval</a>
-{{- else if eq .Mark "live"}}{{with .Holder}}{{agentHandle .Name}}{{end}}{{with .LeaseLeft}} &middot; {{timeAs $.LeaseExpiry (print "lease " .)}}{{end}}
+{{- else if eq .Mark "live"}}{{with .Holder}}{{template "agent-face-in" .Face}}{{agentHandle .Name}}{{end}}{{with .LeaseLeft}} &middot; {{timeAs $.LeaseExpiry (print "lease " .)}}{{end}}
 {{- else if eq .Mark "blocked"}}{{with .FirstBlocker}}blocked by <a href="/console/tasks/{{.ID}}" data-first-blocker="{{.ID}}">{{shownTitle .Title}}</a>{{if $.MoreBlockers}} (+{{$.MoreBlockers}}){{end}}{{end}}{{range .LockedIn}}{{if $.FirstBlocker}} &middot; {{end}}<span data-locked-blocker="{{.}}" title="Unlock {{.}} in the console to see the task">{{icon "lock"}} a task in locked project {{.}} blocks this one</span>{{end}}
 {{- else if eq .Mark "waiting"}}{{if .Kind}}gate &middot; {{end}}{{if and .Gate .Gate.Open}}<span data-gate-who="{{.Gate.Who}}">waits on {{.Gate.Who}}: {{.Gate.What}}</span>{{else}}{{with .WaitsOn}}waits on {{joinAnd .}}{{end}}{{with .FirstBlocker}} &middot; after <a href="/console/tasks/{{.ID}}" data-first-blocker="{{.ID}}">{{shownTitle .Title}}</a>{{end}}{{end}}{{if .Holds}} &middot; holds {{.Holds}} task{{if ne .Holds 1}}s{{end}}{{end}}{{range .LockedIn}} &middot; <span data-locked-blocker="{{.}}" title="Unlock {{.}} in the console to see the task">{{icon "lock"}} a task in locked project {{.}} blocks this one</span>{{end}}
 {{- end}}

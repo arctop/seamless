@@ -21,7 +21,7 @@
     <li class="kit-row lk-row" id="lock-{{.ID}}" data-lock="{{.ID}}"{{if eq .ID $.Data.Focus}} aria-current="true"{{end}}>
       <div class="kit-main">
         <p class="kit-title"><strong>{{.Title}}</strong></p>
-        <p class="kit-sub">{{if .IsHost}}{{.SlotsLabel}}{{else}}guards <code>{{range $i, $r := .Refs}}{{if $i}}, {{end}}{{$r}}{{end}}</code>{{end}} &middot; declared {{timeAs .CreatedAt (agoPhrase .CreatedAt)}}{{if .CreatedByName}} by <span class="mono" title="{{.CreatedByName}}">{{agentHandle .CreatedByName}}</span>{{else}}{{with .Account}} by account {{.}}{{end}}{{end}}</p>
+        <p class="kit-sub">{{if .IsHost}}{{.SlotsLabel}}{{else}}guards <code>{{range $i, $r := .Refs}}{{if $i}}, {{end}}{{$r}}{{end}}</code>{{end}} &middot; declared {{timeAs .CreatedAt (agoPhrase .CreatedAt)}}{{if .CreatedByName}} by {{template "agent-face-in" .CreatedByFace}}<span class="mono" title="{{.CreatedByName}}">{{agentHandle .CreatedByName}}</span>{{else}}{{with .Account}} by account {{.}}{{end}}{{end}}</p>
         {{template "lock-identity" .}}
       </div>
       <div class="kit-end">
@@ -47,16 +47,16 @@
       <div class="kit-main">
         <p class="kit-title"><strong>{{.Title}}</strong> {{if .Held}}<span class="kit-chip is-brand is-fill">held</span>{{else if .Lapsed}}<span class="kit-chip is-danger is-fill">lapsed</span>{{else}}<span class="kit-chip">free</span>{{end}}</p>
         {{if .IsHost}}
-        <p class="kit-sub">{{.HeldSlots}} of {{.SlotsLabel}} held{{if .Waiting}} &middot; <span data-lock-queue>{{.Waiting}} waiting, next {{if .NextWaiterHidden}}a session this console does not show{{else}}<a href="/console/sessions/{{.NextWaiter}}">{{.NextWaiterName}}</a>{{with .NextWaiterAccount}} (account {{.}}){{end}}{{end}}</span>{{end}}</p>
+        <p class="kit-sub">{{.HeldSlots}} of {{.SlotsLabel}} held{{if .Waiting}} &middot; <span data-lock-queue>{{.Waiting}} waiting, next {{if .NextWaiterHidden}}a session this console does not show{{else}}{{template "agent-face-in" .NextWaiterFace}}<a href="/console/sessions/{{.NextWaiter}}">{{.NextWaiterName}}</a>{{with .NextWaiterAccount}} (account {{.}}){{end}}{{end}}</span>{{end}}</p>
         {{if .Holds}}<ul class="lock-holds">{{range .Holds}}
-          <li data-lock-hold><small>{{if .Lapsed}}last held{{else}}held{{end}} by {{if .HolderHidden}}a session this console does not show{{else}}<a href="/console/sessions/{{.Holder}}">{{.HolderName}}</a>{{with .HolderAccount}} (account {{.}}){{end}}{{end}} since {{clockDate .Since}}, {{if .Lapsed}}lapsed{{else}}until{{end}} {{clockDate .Until}}</small></li>{{end}}
+          <li data-lock-hold><small>{{if .Lapsed}}last held{{else}}held{{end}} by {{if .HolderHidden}}a session this console does not show{{else}}{{template "agent-face-in" .HolderFace}}<a href="/console/sessions/{{.Holder}}">{{.HolderName}}</a>{{with .HolderAccount}} (account {{.}}){{end}}{{end}} since {{clockDate .Since}}, {{if .Lapsed}}lapsed{{else}}until{{end}} {{clockDate .Until}}</small></li>{{end}}
         </ul>{{end}}
         {{else}}
-        <p class="kit-sub">guards <code>{{range $i, $r := .Refs}}{{if $i}}, {{end}}{{$r}}{{end}}</code>{{if .Holder}} &middot; {{if .Held}}held{{else}}last held{{end}} by {{if .HolderHidden}}a session this console does not show{{else}}<a href="/console/sessions/{{.Holder}}">{{.HolderName}}</a>{{with .HolderAccount}} (account {{.}}){{end}}{{end}}{{with .Since}} since {{clockDate .}}{{end}}{{if .Until}}{{if .Held}}, until {{clockDate .Until}}{{else}}, lapsed {{clockDate .Until}}{{end}}{{end}}{{end}}{{if .Waiting}} &middot; <span data-lock-queue>{{.Waiting}} waiting, next {{if .NextWaiterHidden}}a session this console does not show{{else}}<a href="/console/sessions/{{.NextWaiter}}">{{.NextWaiterName}}</a>{{with .NextWaiterAccount}} (account {{.}}){{end}}{{end}}</span>{{end}}</p>
+        <p class="kit-sub">guards <code>{{range $i, $r := .Refs}}{{if $i}}, {{end}}{{$r}}{{end}}</code>{{if .Holder}} &middot; {{if .Held}}held{{else}}last held{{end}} by {{if .HolderHidden}}a session this console does not show{{else}}{{template "agent-face-in" .HolderFace}}<a href="/console/sessions/{{.Holder}}">{{.HolderName}}</a>{{with .HolderAccount}} (account {{.}}){{end}}{{end}}{{with .Since}} since {{clockDate .}}{{end}}{{if .Until}}{{if .Held}}, until {{clockDate .Until}}{{else}}, lapsed {{clockDate .Until}}{{end}}{{end}}{{end}}{{if .Waiting}} &middot; <span data-lock-queue>{{.Waiting}} waiting, next {{if .NextWaiterHidden}}a session this console does not show{{else}}{{template "agent-face-in" .NextWaiterFace}}<a href="/console/sessions/{{.NextWaiter}}">{{.NextWaiterName}}</a>{{with .NextWaiterAccount}} (account {{.}}){{end}}{{end}}</span>{{end}}</p>
         {{if .Entries}}
         <p class="kit-sub" data-lock-landing>landing queue: {{.Landing.Queued}} queued, {{.Landing.InBatch}} in a batch</p>
         <ul class="lock-holds">{{range .Entries}}
-          <li data-lock-entry="{{.ID}}"><small>{{if eq .State "in_batch"}}in a batch{{else}}number {{.Position}}{{end}}: <code>{{.Ref}}</code> at <code>{{.ShortTip}}</code>, submitted by {{if .SubmitterHidden}}a session this console does not show{{else}}<a href="/console/sessions/{{.Submitter}}">{{.SubmitterName}}</a>{{end}}{{with .Task}} for task <a href="/console/tasks/{{.}}">{{.}}</a>{{end}}</small></li>{{end}}
+          <li data-lock-entry="{{.ID}}"><small>{{if eq .State "in_batch"}}in a batch{{else}}number {{.Position}}{{end}}: <code>{{.Ref}}</code> at <code>{{.ShortTip}}</code>, submitted by {{if .SubmitterHidden}}a session this console does not show{{else}}{{template "agent-face-in" .SubmitterFace}}<a href="/console/sessions/{{.Submitter}}">{{.SubmitterName}}</a>{{end}}{{with .Task}} for task <a href="/console/tasks/{{.}}">{{.}}</a>{{end}}</small></li>{{end}}
         </ul>
         {{end}}
         {{end}}

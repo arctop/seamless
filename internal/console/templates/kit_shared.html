@@ -102,3 +102,17 @@
 {{define "kit-notice"}}<div class="kit-notice is-{{.Kind}}"{{if eq .Kind "danger"}} role="alert"{{else}} role="status"{{end}}>{{icon .Icon}}<p>{{.Text}}</p></div>{{end}}
 {{define "kit-progress"}}<svg class="kit-progress" viewBox="0 0 100 4" preserveAspectRatio="none"{{if .Label}} role="img" aria-label="{{.Label}}"{{else}} aria-hidden="true"{{end}}><rect class="kit-progress-done" width="{{.Done}}" height="4"/><rect class="kit-progress-doing" x="{{.Done}}" width="{{.Doing}}" height="4"/></svg>{{end}}
 {{define "kit-facts"}}{{with .}}<dl class="kit-facts">{{range .}}<dt>{{.Key}}</dt><dd>{{.Value}}</dd>{{end}}</dl>{{end}}{{end}}
+
+{{/* agent-face is an agent's avatar (a bdFace, agent_face.go): its pixel
+     portrait on a tile of its identity color (.bd-i1..5), the same on every
+     screen. The name always goes beside it, so it is hidden from a screen
+     reader. agent-face-sm is the 24px one for a row and a stack of faces; it
+     says the handle on hover. agent-face-in is that one set into a line of
+     text, before the agent's name, wherever a screen names a session without
+     drawing its row: who holds a claim, who wrote a memory, who a lock is
+     held by. It takes a *bdFace (faceIn) and draws nothing for none: a
+     session the request does not read has a name and no face. Example:
+     template "agent-face" with an agentRow's .Face. */}}
+{{define "agent-face-in"}}{{with .}}<span class="bd-avatar is-sm is-in {{.Ident}}" aria-hidden="true" title="{{.Handle}}"><img src="{{.Src}}" alt="" loading="lazy"></span>{{end}}{{end}}
+{{define "agent-face"}}<span class="bd-avatar {{.Ident}}" aria-hidden="true"><img src="{{.Src}}" alt="" loading="lazy"></span>{{end}}
+{{define "agent-face-sm"}}<span class="bd-avatar is-sm {{.Ident}}" aria-hidden="true" title="{{.Handle}}"><img src="{{.Src}}" alt="" loading="lazy"></span>{{end}}

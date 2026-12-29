@@ -802,8 +802,10 @@ func parseTemplates() (pages, fragments map[string]*template.Template, err error
 		// A memory and a note in the panel are their own page's item-sheet.
 		if name == "memory" || name == "note" {
 			files = append(files, "templates/item_shared.html", "templates/library_item.html",
-				"templates/proposals_shared.html", "templates/kit_shared.html")
+				"templates/proposals_shared.html")
 		}
+		// The kit's parts, an agent's face among them, beside every panel.
+		files = append(files, "templates/kit_shared.html")
 		t, perr := t.ParseFS(templateFS, files...)
 		if perr != nil {
 			return nil, nil, fmt.Errorf("console: parse peek fragment %s: %w", name, perr)

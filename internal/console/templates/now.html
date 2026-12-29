@@ -141,6 +141,7 @@
         {{range .Wire}}
         <a id="{{.ID}}" class="now-evt{{if glint .Kind}} mom-glint{{end}}" data-sev="{{evtSev .Kind}}" href="/console/events/{{.ID}}">
           {{agoTime .When}}
+          <span class="now-who">{{template "agent-face-in" .Face}}</span>
           <span class="kindchip" title="{{.Kind}}">{{icon (evtIcon .Kind)}}{{evtLabel .Kind}}</span>
           {{if or .Times (ne (evtLabel .Kind) (capitalize .Summary))}}<p title="{{.Summary}}">{{.Summary}}{{template "feed-times" .}}</p>{{end}}
           <span class="scope">{{if .Project}}{{.Project}}{{else}}global{{end}}</span>

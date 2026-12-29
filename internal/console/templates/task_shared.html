@@ -187,8 +187,8 @@
     <details>
       <summary>Earlier versions <span class="count">{{len .}}</span></summary>
       <ol class="peek-refs">
-        {{range .}}<li data-revision="{{.Revision}}">
-          <div class="muted">{{if eq .Change "append"}}appended to{{else}}replaced{{end}} {{agoTime .ReplacedAt}}{{with .ReplacedBy}} by <a class="mono" href="/console/sessions/{{.}}">{{shortID .}}</a>{{end}}{{with .UpdatedAccount}} <span class="kind faint" data-updated-account="{{.}}" title="Text by a restricted local account (peer_auth.restricted)">text by account {{.}}</span>{{end}}</div>
+        {{range $rev := .}}<li data-revision="{{.Revision}}">
+          <div class="muted">{{if eq .Change "append"}}appended to{{else}}replaced{{end}} {{agoTime .ReplacedAt}}{{with .ReplacedBy}} by {{template "agent-face-in" $rev.Face}}<a class="mono" href="/console/sessions/{{.}}">{{shortID .}}</a>{{end}}{{with .UpdatedAccount}} <span class="kind faint" data-updated-account="{{.}}" title="Text by a restricted local account (peer_auth.restricted)">text by account {{.}}</span>{{end}}</div>
           <div class="prose">{{.Body}}</div>
         </li>{{end}}
       </ol>
@@ -199,7 +199,7 @@
 {{/* task-session names a session a task names (a *taskSession: its creator
      or its claim's holder), linked to its page when it resolved to one the
      request reads, and as written when it did not. */}}
-{{define "task-session"}}{{if .ID}}<a class="mono" href="/console/sessions/{{.ID}}">{{.Name}}</a>{{else}}<span class="mono">{{.Name}}</span>{{end}}{{end}}
+{{define "task-session"}}{{template "agent-face-in" .Face}}{{if .ID}}<a class="mono" href="/console/sessions/{{.ID}}">{{.Name}}</a>{{else}}<span class="mono">{{.Name}}</span>{{end}}{{end}}
 
 {{/* task-ref-gate follows a dependency that is a gate with what it waits on. */}}
 {{define "task-ref-gate"}}{{if and .Kind .Gate}}{{if .Gate.Open}} <span class="muted" data-gate-who="{{.Gate.Who}}">gate &middot; waits on {{.Gate.Who}}: {{.Gate.What}}</span>{{end}}{{end}}{{end}}

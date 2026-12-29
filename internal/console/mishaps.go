@@ -232,6 +232,7 @@ type mishapListRow struct {
 	Project     string            `json:"project,omitempty"`
 	SessionID   string            `json:"sessionId,omitempty"`
 	Session     string            `json:"session,omitempty"`
+	Face        *bdFace           `json:"-"` // the reporting session's face (agent_face.go)
 	Harness     string            `json:"harness,omitempty"`
 	Model       string            `json:"model,omitempty"`
 	Memories    []mishapMemoryRef `json:"memories,omitempty"`
@@ -636,7 +637,7 @@ func (s *Service) mishapsReports(ctx context.Context, q mishapsQuery, data *mish
 		}
 		if rep.SessionID != "" {
 			sess := sessOf(rep.SessionID)
-			row.Session, row.Harness, row.Model = sess.Name, harnessOf(sess), sess.Model
+			row.Session, row.Harness, row.Model, row.Face = sess.Name, harnessOf(sess), sess.Model, faceIn(sess)
 		}
 		for _, id := range uniqueIDs(rep.ItemIDs) {
 			row.Memories = append(row.Memories, mems[id])

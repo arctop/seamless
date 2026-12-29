@@ -349,7 +349,7 @@ func TestPaPlanPage_TheHeadIsFourLines(t *testing.T) {
 	require.Contains(t, got, `<b>Nothing else can start: 1 step is in hand.</b> 1 more follows. Longest chain left: 2.</p>`)
 	require.Contains(t, got, `<a href="#`+gate+`" data-jump><q>Saturday or Sunday?</q></a> <span class="muted">approve &middot; holds 1 step</span>`, "the question, and whose it is")
 	require.NotContains(t, got, "<form", "the answer is given on the gate's row")
-	require.Contains(t, got, `<a href="#`+held+`" data-jump>benchmark</a> <span class="muted">claimed by <a href="/console/sessions/`+sess+`">cc/pa-holder</a>`)
+	afNamed(t, got, `<a href="#`+held+`" data-jump>benchmark</a> <span class="muted">claimed by `, `<a href="/console/sessions/`+sess+`">cc/pa-holder</a>`)
 	require.NotContains(t, got, `data-plan-line="since"`)
 
 	body := getHTMLBody(t, mux, path)
