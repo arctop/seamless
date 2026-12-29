@@ -87,6 +87,54 @@ func TestSnTallyBySession_LockedProjectIsAbsent(t *testing.T) {
 	require.Equal(t, 1, n.Events, "the view counts only what it shows")
 }
 
+// TicksSince answers when each event was and which session it belongs to,
+// oldest first, from since on and no further back; an event no session caused
+// has none; and a read through a view leaves a hidden project's out.
+func TestTicksSince_SaysWhenAndWhichSession(t *testing.T) {
+	dbPath := filepath.Join(t.TempDir(), "seam.db")
+	db, err := storetest.OpenFresh(t, dbPath)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	view, err := store.OpenView(dbPath, []string{"example-finance"})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = view.Close() })
+
+	rec := NewRecorder(db)
+	ctx := context.Background()
+	a, b := snID(t), snID(t)
+	base := time.Now().UTC().Add(-30 * time.Minute).Truncate(time.Second)
+	for _, e := range []core.Event{
+		{Kind: core.EventToolCall, SessionID: a, ProjectSlug: "example-ops", TS: base.Add(-time.Hour)},
+		{Kind: core.EventToolCall, SessionID: b, ProjectSlug: "example-ops", TS: base.Add(2 * time.Minute)},
+		{Kind: core.EventToolCall, SessionID: a, ProjectSlug: "example-ops", TS: base},
+		{Kind: core.EventMemoryWritten, ProjectSlug: "example-ops", TS: base.Add(time.Minute)},
+		{Kind: core.EventToolCall, SessionID: a, ProjectSlug: "example-finance", TS: base.Add(3 * time.Minute)},
+	} {
+		_, err := rec.Record(ctx, e)
+		require.NoError(t, err)
+	}
+
+	ticks, err := rec.TicksSince(ctx, base, 0)
+	require.NoError(t, err)
+	require.Equal(t, []SessionTick{
+		{TS: base, SessionID: a},
+		{TS: base.Add(time.Minute)},
+		{TS: base.Add(2 * time.Minute), SessionID: b},
+		{TS: base.Add(3 * time.Minute), SessionID: a},
+	}, ticks)
+
+	capped, err := rec.TicksSince(ctx, base, 2)
+	require.NoError(t, err)
+	require.Len(t, capped, 2)
+
+	shown, err := rec.ReadingFrom(view).TicksSince(ctx, base, 0)
+	require.NoError(t, err)
+	require.Len(t, shown, 3, "the view leaves the hidden project's event out")
+	for _, tick := range shown {
+		require.NotEqual(t, base.Add(3*time.Minute), tick.TS)
+	}
+}
+
 // snID mints a ULID for a test session.
 func snID(t *testing.T) string {
 	t.Helper()

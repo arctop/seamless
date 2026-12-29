@@ -224,7 +224,7 @@ var rowTags = [][2]string{
 	{`<a class="ml-row`, "</a>"},
 	{`<div class="kit-row is-list`, "</div>"},
 	{`<div class="id-line"`, "</div>"},
-	{`<article class="now-agent"`, "</header>"},
+	{`<article class="agent-card`, "</article>"},
 }
 
 // rowAround returns the list row that names name: from the nearest row tag

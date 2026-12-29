@@ -7,7 +7,9 @@
      the conversations beside the chat of the one you picked (or of every
      message). A text message is a bubble in its sender's identity (a color
      and a pattern, the same everywhere on the page); a control or status
-     message is an action bubble that says what happened. The board is the
+     message is an action bubble that says what happened. A participant's
+     avatar is the agent's face on every screen (agent-face,
+     agent_shared.html). The board is the
      agents' channel, so the page asks nothing of you: a status that needed
      you says, where it is drawn, what became of it and where you act on it
      (agent-ask). Read-only. */}}
@@ -59,7 +61,7 @@
 <span class="bd-convo-count" title="{{.Messages}} messages">{{.Messages}}</span>
 <span class="bd-convo-last">{{if .Messages}}{{with .LastBy}}<b class="bd-ink {{.Ident}}">{{.Handle}}</b> {{end}}{{.Last}}{{else}}No message yet{{end}}</span>
 <span class="bd-convo-foot">
-<span class="bd-faces">{{range .Faces}}{{template "bd-avatar-sm" .}}{{end}}{{with .More}}<span class="bd-face-more">+{{.}}</span>{{end}}</span>
+<span class="bd-faces">{{range .Faces}}{{template "agent-face-sm" .}}{{end}}{{with .More}}<span class="bd-face-more">+{{.}}</span>{{end}}</span>
         {{if .Closed}}<span class="badge quiet compact">closed</span>{{end}}
         <span class="bd-convo-when">{{if .Live}}<span class="bd-live-dot" aria-hidden="true"></span>{{end}}{{if .Messages}}{{agoTime .LastAt}}{{end}}</span>
       </span>
@@ -77,7 +79,7 @@
     </div>
     {{with .Chat.Convo}}{{if .People}}
     <ul class="bd-legend" aria-label="Who speaks here">
-      {{range .People}}<li>{{template "bd-avatar-sm" .}}<a href="/console/sessions/{{.ID}}">{{.Handle}}</a><span class="bd-legend-n" title="{{.Posts}} messages here">{{.Posts}}</span></li>{{end}}
+      {{range .People}}<li>{{template "agent-face-sm" .}}<a href="/console/sessions/{{.ID}}">{{.Handle}}</a><span class="bd-legend-n" title="{{.Posts}} messages here">{{.Posts}}</span></li>{{end}}
     </ul>
     {{end}}{{end}}
   </header>
@@ -132,12 +134,6 @@
 {{end}}
 {{end}}
 
-{{/* A participant's avatar: two characters in its identity, a color and a
-     pattern (solid, striped, ring or split). The name always goes beside
-     it. */}}
-{{define "bd-avatar"}}<span class="bd-avatar {{.Ident}}" aria-hidden="true">{{.Initials}}</span>{{end}}
-{{define "bd-avatar-sm"}}<span class="bd-avatar is-sm {{.Ident}}" aria-hidden="true" title="{{.Handle}}">{{.Initials}}</span>{{end}}
-
 {{/* A control or status message in words: the verb (and whom it addresses),
      what it is about, a time, and why. */}}
 {{define "bd-act"}}<span class="bd-verb">{{if .To}}{{.VerbHead}}<strong class="bd-to">{{.To}}</strong>{{.VerbTail}}{{else}}{{.Verb}}{{end}}</span>{{if .Target}} {{if .TargetHref}}<a class="bd-target" href="{{.TargetHref}}">{{.Target}}</a>{{else}}<span class="bd-target">{{.Target}}</span>{{end}}{{end}}{{with .Extra}} <span class="bd-extra">{{.}}</span>{{end}}{{with .Reason}} <span class="bd-reason">{{.}}</span>{{end}}{{end}}
@@ -150,7 +146,7 @@
 {{with .Day}}<li class="bd-day"><span>{{.}}</span></li>{{end}}
 {{if .Say}}
 <li class="bd-msg {{.Face.Ident}}{{if .Lead}} is-lead{{end}}" id="board-{{.Row.ID}}" data-board-message="{{.Row.ID}}" data-board-type="text" data-seq="{{.Row.Seq}}">
-  <div class="bd-gutter">{{if .Lead}}{{template "bd-avatar" .Face}}{{else}}<span class="bd-side-time">{{clock .Row.SentAt}}</span>{{end}}</div>
+  <div class="bd-gutter">{{if .Lead}}{{template "agent-face" .Face}}{{else}}<span class="bd-side-time">{{clock .Row.SentAt}}</span>{{end}}</div>
   <div class="bd-body">
     {{if .Lead}}<p class="bd-byline"><a class="bd-name bd-ink {{.Face.Ident}}" href="/console/sessions/{{.Face.ID}}">{{.Face.Handle}}</a>{{with .Face.Account}}<span class="badge quiet compact" title="A restricted account's session">{{.}}</span>{{end}}{{with .Where}}<a class="bd-where" href="{{$.WhereHref}}" data-seam-query>{{if $.WhereDirect}}{{icon "arrow-right"}}{{.}}{{else}}<span class="bd-hash">#</span>{{.}}{{end}}</a>{{end}}<span class="bd-time">{{clock .Row.SentAt}}</span></p>{{end}}
     {{with .Reply}}<a class="bd-quote" href="#board-{{.ID}}"{{if not .Here}} title="An earlier message, off this page"{{end}}>{{icon "reply"}}{{if .Who}}<b class="bd-ink {{.Ident}}">{{.Who}}</b>{{end}}<span>{{if .Text}}{{.Text}}{{else}}an earlier message{{end}}</span></a>{{end}}
@@ -162,7 +158,7 @@
 <li class="bd-act tone-{{.Act.Tone}} {{.Face.Ident}}" id="board-{{.Row.ID}}" data-board-message="{{.Row.ID}}" data-board-type="{{.Row.Type}}" data-seq="{{.Row.Seq}}"{{if .Row.NeedsOwner}} data-needs-owner{{end}}>
   <span class="bd-act-ico" aria-hidden="true">{{icon .Act.Icon}}</span>
   <div class="bd-act-body">
-    <div class="bd-act-line">{{template "bd-avatar-sm" .Face}}<a class="bd-name bd-ink {{.Face.Ident}}" href="/console/sessions/{{.Face.ID}}">{{.Face.Handle}}</a> {{template "bd-act" .Act}}{{with .Where}} <a class="bd-where" href="{{$.WhereHref}}" data-seam-query>{{if $.WhereDirect}}{{.}}{{else}}<span class="bd-hash">#</span>{{.}}{{end}}</a>{{end}}<span class="bd-time">{{clock .Row.SentAt}}</span>
+    <div class="bd-act-line">{{template "agent-face-sm" .Face}}<a class="bd-name bd-ink {{.Face.Ident}}" href="/console/sessions/{{.Face.ID}}">{{.Face.Handle}}</a> {{template "bd-act" .Act}}{{with .Where}} <a class="bd-where" href="{{$.WhereHref}}" data-seam-query>{{if $.WhereDirect}}{{.}}{{else}}<span class="bd-hash">#</span>{{.}}{{end}}</a>{{end}}<span class="bd-time">{{clock .Row.SentAt}}</span>
       <details class="bd-raw"><summary aria-label="The message's {{if .Row.Schema}}{{.Row.Schema}}{{else}}{{.Row.Type}}{{end}} fields" title="The message's {{if .Row.Schema}}{{.Row.Schema}}{{else}}{{.Row.Type}}{{end}} fields">{{icon "ellipsis-vertical"}}</summary><dl class="board-fields">{{range .Row.Fields}}<div><dt>{{.Key}}</dt><dd>{{.Value}}</dd></div>{{end}}</dl></details></div>
     {{with .Act.Ask}}<p class="bd-askline">{{icon "corner-down-right"}}{{template "agent-ask" .}}</p>{{end}}
     {{with .Reply}}<a class="bd-quote is-small" href="#board-{{.ID}}">{{icon "reply"}}{{if .Who}}<b class="bd-ink {{.Ident}}">{{.Who}}</b>{{end}}<span>{{if .Text}}{{.Text}}{{else}}an earlier message{{end}}</span></a>{{end}}

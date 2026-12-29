@@ -135,30 +135,6 @@ func TestBoardLimits_PendingRefusesDirectAndDropsAFullChannelMember(t *testing.T
 	require.Empty(t, dropped)
 }
 
-// BoardSeqSince is where "recently" begins: the first message posted at or
-// after a time, 0 when none was.
-func TestBoardSeqSince(t *testing.T) {
-	ctx := context.Background()
-	db := openTestDB(t)
-	at := func(when time.Time) BoardMessage {
-		m, err := PostBoardMessage(ctx, db, BoardMessage{CreatedAt: when, Sender: BoardSender{Session: "s-a"},
-			ToKind: BoardToSession, ToSession: "s-r", Type: BoardText, Body: "hello"})
-		require.NoError(t, err)
-		return m
-	}
-	since := func(when time.Time) int64 {
-		seq, err := BoardSeqSince(ctx, db, when)
-		require.NoError(t, err)
-		return seq
-	}
-	require.Zero(t, since(bdClock), "an empty board")
-	at(bdClock.Add(-72 * time.Hour))
-	recent := at(bdClock.Add(-time.Hour))
-	at(bdClock)
-	require.Equal(t, recent.Seq, since(bdClock.Add(-24*time.Hour)))
-	require.Zero(t, since(bdClock.Add(time.Hour)), "nothing posted since")
-}
-
 // The console's list filters by sender, account, channel (or direct) and
 // type, newest first, and pages back.
 func TestListBoardMessages_Filters(t *testing.T) {

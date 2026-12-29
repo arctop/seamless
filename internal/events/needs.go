@@ -13,7 +13,7 @@ import (
 // recorded: it restates what the events and rows around it already say. So
 // every read that walks the log without naming its kinds leaves them out:
 // Tail (the metadata feed), RecentExcluding (the activity feeds and the
-// stream's recent frame), ProjectEvents and TimestampsSince (the pulse). They
+// stream's recent frame), ProjectEvents and TicksSince (the pulse). They
 // carry no session, so a session's reads never meet one.
 var needKinds = []core.EventKind{core.EventNeedBegan, core.EventNeedEnded}
 

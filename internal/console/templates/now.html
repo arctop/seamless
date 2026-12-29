@@ -33,8 +33,29 @@
   </nav>
   {{end}}
 
+  {{/* Who works now, the page's first thing: a card an agent
+       (agent-card, agent_shared.html), in a place it keeps while it is on
+       duty: by project, then in the order the sessions began. The head
+       counts them by how each stands, what asks for you first, and says what
+       is in flight and what no live agent carries. */}}
+  <section class="now-zone now-fleet" aria-label="Agents on duty">
+    <header class="now-zone-head">
+      <h2>On duty<strong>{{.AgentsLive}}</strong></h2>
+      {{if .Beats}}<ul class="now-beats" aria-label="How they stand">{{range .Beats}}<li data-beat="{{.Key}}" title="{{.Means}}"><i aria-hidden="true"></i><strong>{{.N}}</strong> {{.Word}}</li>{{end}}</ul>{{end}}
+      <span class="now-zone-note">{{term "live"}} now, with {{.InFlight}} task{{if ne .InFlight 1}}s{{end}} in flight{{if .Loose}} &middot; <a class="now-loose-n" href="#loose-ends">{{plural (len .Loose) "loose end" "loose ends"}}</a>{{end}}</span>
+      <a href="/console/sessions">All sessions {{icon "arrow-right"}}</a>
+    </header>
+    {{if .Agents}}
+    <div class="now-crew" data-rows>
+      {{range .Agents}}{{template "agent-card" (.Row $back)}}{{end}}
+    </div>
+    {{else}}
+    <div class="now-empty">{{icon "radar"}}<span>All quiet: no agent is live. One appears here the moment it starts working.</span></div>
+    {{end}}
+  </section>
+
   {{if .Loose}}
-  <section class="now-zone" aria-label="Loose ends">
+  <section class="now-zone" id="loose-ends" aria-label="Loose ends">
     <header class="now-zone-head">
       <h2>Loose ends <strong>{{len .Loose}}</strong></h2>
       <span class="now-zone-note">in flight, but no live agent is carrying it</span>
@@ -52,7 +73,8 @@
         {{if .PlanSlug}}<span class="now-chip plan" title="plan:{{.PlanSlug}}">plan:{{.PlanSlug}}</span>{{end}}
         <span class="now-state">{{taskChip .Word}}{{with .LapsedAt}} {{timeAs . (agoPhrase .)}}{{end}}</span>
         {{$quiet := eq .State "quiet-holder"}}
-        {{with .HolderLink}}<span class="now-holder">claimed by {{if .ID}}<a href="/console/sessions/{{.ID}}">{{.Name}}</a>{{else}}<span class="mono">{{.Name}}</span>{{end}}{{if $quiet}}, which went quiet{{end}}</span>{{end}}
+        {{$face := .HolderFace}}
+        {{with .HolderLink}}<span class="now-holder">{{with $face}}{{template "agent-face-sm" .}}{{end}}claimed by {{if .ID}}<a href="/console/sessions/{{.ID}}">{{.Name}}</a>{{else}}<span class="mono">{{.Name}}</span>{{end}}{{if $quiet}}, which went quiet{{end}}</span>{{end}}
         {{if and .LeaseExp $quiet}}<span class="lease" data-lease-exp="{{.LeaseExp}}">{{icon "timer"}}<span class="v">{{.LeaseLeft}}</span></span>{{end}}
         <span class="now-moved">{{timeAs .Since (printf "moved %s" (agoPhrase .Since))}}</span>
         {{template "work-id" $w}}
@@ -70,24 +92,6 @@
     </div>
   </section>
   {{end}}
-
-  <section class="now-zone" aria-label="Agents on duty">
-    <header class="now-zone-head">
-      <h2>On duty<strong>{{.AgentsLive}}</strong></h2>
-      <span class="now-zone-note">{{term "live"}} now, with {{.InFlight}} task{{if ne .InFlight 1}}s{{end}} in flight</span>
-      <a href="/console/sessions">All sessions {{icon "arrow-right"}}</a>
-    </header>
-    {{/* The card of who works now, a row an agent (agent_shared.html): its
-         claims stand under it, and a claim it let lapse beside the ones it
-         holds, in the words of Loose ends, which answers its gate. */}}
-    {{if .Agents}}
-    <div class="kit-sec is-list"><div class="kit-group" data-rows>
-      {{range .Agents}}{{template "agent-row" (.Row $back)}}{{end}}
-    </div></div>
-    {{else}}
-    <div class="now-empty">{{icon "radar"}}<span>All quiet: no agent is live. One appears here the moment it starts working.</span></div>
-    {{end}}
-  </section>
 
   <div class="now-grid">
     <section class="now-zone" aria-label="Up next">
@@ -122,7 +126,7 @@
       <div class="now-plans">
         {{range $i, $p := .Plans}}{{if lt $i 12}}{{with $p}}
         <a class="now-plan{{if not .Moving}} resting{{end}}" id="pl-{{.Project}}-{{.Slug}}" href="{{.Href}}"{{if not .Moving}} title="Not moved in 24h"{{end}}>
-          <span class="now-plan-top"><span class="nm" title="plan:{{.Slug}}">{{.Slug}}</span><span class="now-sub">{{.Project}}{{if .InFlight}} &middot; {{.InFlight}} in flight{{end}}{{if .Claimable}} &middot; {{.Claimable}} ready{{end}} &middot; {{timeAs .Last (printf "moved %s" (agoPhrase .Last))}}</span></span>
+          <span class="now-plan-top"><span class="nm" title="plan:{{.Slug}}">{{.Slug}}{{range .Holders}}{{template "agent-face-sm" .Face}}{{end}}</span><span class="now-sub">{{.Project}}{{if .InFlight}} &middot; {{.InFlight}} in flight{{end}}{{if .Claimable}} &middot; {{.Claimable}} ready{{end}} &middot; {{timeAs .Last (printf "moved %s" (agoPhrase .Last))}}</span></span>
           <span class="now-bar"><i class="done" style="width:{{.DonePct}}%"></i><i class="doing" style="width:{{.DoingPct}}%"></i></span>
           <span class="now-plan-n">{{.Done}} of {{.Total}}</span>
         </a>

@@ -711,8 +711,8 @@ dot in the sidebar and the page's live dots once. One spark a second at most:
 a tool call or a prompt, which a busy fleet records without end, sends none
 except on Now. The sky behind the pages
 brightens with the recent event rate, tool calls included, and settles when the fleet is idle; the
-dot dims while the live stream is down. An agent working right now has a lit
-corner on its card on the Now screen, and a live session a lit dot in a ring.
+dot dims while the live stream is down. An agent working right now says so on
+its card on the Now screen, and a live session has a lit dot on its face.
 On the first page a browser tab shows, the page settles into place and headline
 numbers count up, all within a quarter of a second and with every word legible
 from the first frame; later pages in that tab appear at once.
@@ -1486,17 +1486,36 @@ Top to bottom:
 - **A project strip** - **all**, then one chip per project with a live agent
   (`?scope=<slug>`; the global scope filters as `global`). Filtering narrows
   every zone except the pulse.
-- **On duty** - one row per live agent, the row every screen draws an agent
-  by ([Sessions](#agent-row)): what it is doing, its project, its name as a
-  chip that copies, how long it has been running, its claims with their leases
-  counting down, and, while the [message board](#board) is on, what it last
-  said there. The second line is the last thing it wrote and what it produced
-  today. When the agent set a gate on the step it holds, the claim shows who it
-  waits on, what must happen and the question, and, while it waits on you,
-  takes your answer (**Send answer**): the agent is waiting for it. A
-  claim it let lapse reads here as it reads in Loose ends: "claim lapsed 12m
-  ago" and the task's title. An agent holding nothing says so: "holds no
-  claim".
+- **On duty** - the page's first zone: a card for each live agent, made of
+  the facts every screen draws an agent by ([Sessions](#agent-row)). Its head
+  counts the fleet by how each agent stands, what asks for you first: **waits
+  on you** (a step it has claimed has a gate that names you, or its own status
+  on the [message board](#board) asked for you and still waits), **blocked**
+  (its last status there says blocked or failed), **working** (heard from in
+  the last five minutes) or **quiet**. A card says, top to bottom:
+  - the agent's [face](#agent-face), what it is doing, its name as a chip that
+    copies, and its project;
+  - how it stands, how long it has been running, what it spent and when it was
+    last heard from; an agent holding nothing says so: "holds no claim";
+  - what it last said on the message board, while that is on;
+  - its claims with their leases counting down. When the agent set a gate on
+    the step it holds, the claim shows who it waits on, what must happen and
+    the question, and, while it waits on you, takes your answer (**Send
+    answer**): the agent is waiting for it. A claim it let lapse reads here as
+    it reads in Loose ends: "claim lapsed 12m ago" and the task's title;
+  - its last four interactions, newest first, as the
+    [Interactions](#interactions) feed lists them: the tool it called and what
+    the call was about (a task by its title), the first line of a prompt with
+    how many memories reached the agent beside it, a failure in red. The same
+    call made again and again is one line with how many times ("×4"). Each
+    line opens its event;
+  - its hour: a bar for every five minutes of its events, every kind counted,
+    the last five minutes in the accent color, drawn on one scale for every
+    card so two agents compare, with the hour's count, the harness and model,
+    and what it produced today.
+
+  The cards keep their places while the page refreshes: by project, then in
+  the order the sessions began, so an agent is where it was a moment ago.
 - **Loose ends** - `in_progress` tasks no live agent is carrying: a lapsed
   lease, a claimless start (`tasks_update status=in_progress` without a
   claim), or a holder that went quiet mid-lease. Each row says its state once,
@@ -2308,9 +2327,11 @@ answers "which sessions dropped knowledge".
 
 ### An agent's row {#agent-row}
 
-An agent is one row, the same on Now, in this list and on the Board: a dot for
-its state, its title over its second line, its project, its name, its harness
-and model, how long it ran and when it was last seen. Under them stand what it
+An agent is one row, the same in this list and on a project's Sessions tab,
+and [Now](#now) makes its card of the same facts: its
+[face](#agent-face) with a dot for its state, its title over its second line,
+its project, its name, its harness and model, how long it ran and when it was
+last seen. Under them stand what it
 last said on the message board (while that is on) and its claims, each with
 the time left on its lease, its plan and [its id chip](#tasks). A click on the
 row, or `Enter`, reads the session in place; `c` copies its name, `s` stars a
@@ -2328,6 +2349,26 @@ anything better. The sources, in order:
 The name (`cc/1a2b3c4d`) is a chip beside the title that copies the whole of
 it, the form an agent takes. The same title heads the session's page, its
 panel and the browser tab.
+
+### An agent's face {#agent-face}
+
+An agent has one avatar wherever the console draws it: its line on Home, its
+card on Now, its row in this list, its page and its panel, the plan it works
+in, the loose end it left, and its messages on the [Board](#board). The avatar
+is a small pixel portrait, drawn in the manner of the townsfolk of a
+sixteen-bit game (a head, hair or a hat, eyes, a mouth, a shirt; now and then
+an elf, an orc, a robot or a ghost), on a tile of one of five colors.
+
+A session gets its face when it starts, and keeps it for good. The face is
+chosen to look unlike the faces of the sessions open at that moment: it
+stands on the tile color the fewest of them use, and differs from each of them
+in what reads from across a screen, its hair and its colors. So the agents at
+work together are told apart at a glance, and the agent you read as the
+red-capped face on teal on the Board is that face on Now. A session with no
+face stored wears the one its id picks, which is as stable but may look like
+another's: a session from before faces were stored, and the session a
+conversation goes on in after it moves to another project. The portrait says
+nothing about the agent: it is a random number, drawn.
 
 `?project=<slug>` lists one project's sessions (`global` lists the global
 scope's), over all time unless a window is chosen, and every filter and sort
@@ -3225,13 +3266,10 @@ The board reads as conversations, top to bottom:
   tagged with where it went), or the one you pick (`?channel=<id>`, or
   `?dm=<id>.<id>` for a pair, in either order), oldest at the top with a
   divider where the day turns. A text message is a bubble in its sender's
-  identity: a color and a pattern (solid, striped, ring or split) on its
-  avatar and its bubbles' edge, the same in every conversation and the rail.
-  Five colors, kept clear of the console's link and
-  state colors, times four patterns make twenty identities; the agents that
-  posted in the last week are placed first, in the order they first posted,
-  so up to twenty of them never share one, and one that joins later moves no
-  one. A name and two initials always go with the identity. A run of one
+  identity color: the tile its [face](#agent-face) stands on and its
+  bubbles' edge, the same in every conversation and the rail. Five colors,
+  kept clear of the console's link and state colors; the face itself, and the
+  name beside it, tell two agents on one color apart. A run of one
   sender's messages carries the name once. A control or status message is an action in its own tone
   (who did what, to whom, about which task, and why), its fields one click
   away, behind the mark at the end of its line. A reply quotes what it answers, a message's refs are links to the

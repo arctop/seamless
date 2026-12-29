@@ -287,6 +287,8 @@ var crAmber = map[string]string{
 	".work-gate[data":                                    "an owner's gate, over the task",
 	".step .step-why .edge[data-gate-who":                "an owner's gate, on the line under its step",
 	".kit-chip.is-wait":                                  "the kit's chip for a thing that waits on the owner",
+	".now-beats [data-beat=\"waits\"]":                   "On duty's count of the agents a step of whose waits on the owner",
+	".agent-card[data-beat=\"waits\"]":                   "the card of such an agent on Now: the mark on its face and its top edge",
 	".kit-notice.is-attention":                           "the kit's notice of what the owner must attend to",
 	".kit-row[data-mark=\"gate\"]":                       "a task row's owner's gate",
 	".kit-row[data-mark=\"proposed\"]":                   "a task held for the owner's approval",

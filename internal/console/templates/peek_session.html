@@ -2,6 +2,7 @@
 <article class="peek-entity session-peek" data-panel-project="{{.Session.ProjectSlug}}">
   <header class="session-peek-topline">
     <div class="session-peek-badges">
+      {{template "agent-face-sm" .Row.Face}}
       {{template "agent-state" .}}
       {{if .Session.Ambient}}<span class="kind faint">ambient</span>{{end}}{{with .Flag}}
       <span class="badge {{.Tone}} flag-badge" data-verdict="{{.Verdict}}" title="Flagged {{.Verdict}}{{with .Reason}}: {{.}}{{end}}">{{icon "flag"}}{{.Verdict}}</span>{{end}}

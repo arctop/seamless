@@ -121,7 +121,7 @@ var screens = []screen{
 		Doc:     "reference/console#home", Words: []string{"waits on you", "Gate", "Held write", "Claim", "claim lapsed"},
 		Min: levelBasic, NavRow: true},
 	{ID: "now", Label: "Now", Icon: "radar", Href: "/console/now", Key: "n",
-		Purpose: "Every live agent across every project, a row each: what it is doing, the claims it holds and what it last said. Around them: what they just produced, the loose ends nobody is carrying, and the work ready to pick up next.",
+		Purpose: "Every live agent in every project, a card each: how it stands, what it is doing, its claims and its last interactions. Under them: the loose ends nobody is carrying, the work ready to pick up next, and what was just produced.",
 		Doc:     "reference/console#now", Words: []string{"Session", "live", "claimed by", "claim lapsed", "Ready"},
 		Min: levelStandard, NavRow: true},
 	{ID: "interactions", Label: "Interactions", Icon: "activity", Href: "/console/interactions", Key: "i",

@@ -417,6 +417,7 @@ var funcs = template.FuncMap{
 	"kindLegend":     kindLegend,
 	"kindBars":       kindBars,
 	"sparkLine":      sparkLine,
+	"paceStrip":      paceStrip,
 	"ptlTrack":       ptlTrack,
 	"areaChart":      areaChart,
 	"stackedBar":     stackedBar,
