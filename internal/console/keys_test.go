@@ -294,6 +294,44 @@ func TestKeys_ADecisionKeyPressesTheRowsOwnButton(t *testing.T) {
 	require.Contains(t, plan, `data-row-key="s" aria-keyshortcuts="s" type="submit" aria-pressed=`)
 }
 
+// A plan's card names a few of its steps while it is shut, and those lines
+// are its rows then: Right on the card goes into them (rows.js), and Right
+// from one of them opens the card on that step (page-plan-steps.js). rows.js
+// finds no row to go into from a line and passes the key on. The card takes
+// the focus while it opens, and the step takes it once it is drawn, which
+// for a card whose steps are fetched is when they arrive; a focus that moved
+// on in between is left where it is.
+func TestKeys_RightFromANamedStepOpensTheCard(t *testing.T) {
+	enter := lvBody(t, string(rowsJS), "function enter() {")
+	lvInOrder(t, enter, "var child = inside(cur);", "if (!child) {", "if (!fold) return false;", "go(child);")
+
+	steps := string(staticFiles["page-plan-steps.js"].body)
+	require.Contains(t, steps, "key: 'ArrowRight', group: 'Rows', label: 'From a step a plan card names: open the card at that step', palette: false,")
+	lvInOrder(t, lvBody(t, steps, "function namedStep() {"),
+		"var line = el && el.closest ? el.closest('.wk-now-row') : null;",
+		"return card && card.querySelector('details.plan-fold:not([open])') ? line : null;")
+	lvInOrder(t, steps, "when: function () { return !!namedStep(); },",
+		"follow = { card: card, id: line.id.slice(4) };",
+		"card.focus({ preventScroll: true });",
+		"card.querySelector('details.plan-fold').open = true;",
+		"toStep();")
+	lvInOrder(t, lvBody(t, steps, "function toStep() {"),
+		"var f = follow, step = f && document.getElementById(f.id), at = document.activeElement;",
+		"if (!step || !f.card.contains(step)) return;",
+		"if ((at !== f.card && at !== document.body) || !to.getClientRects().length) return;",
+		"to.focus({ preventScroll: true });")
+	lvInOrder(t, lvBody(t, steps, "function loadSteps(fold) {"), "box.setAttribute('data-loaded', '1');", "toStep();")
+
+	// The line is a row of its card, named by its task, and an opened card
+	// draws those steps among its own alone.
+	plan := lvTemplate(t, "plan_shared.html")
+	for _, now := range []string{"hand", "loose", "next"} {
+		require.Contains(t, plan, `<li class="wk-now-row" id="now-{{.ID}}" data-row tabindex="-1" data-work-row data-now="`+now+`">`, now)
+	}
+	require.Contains(t, plan, `<details class="step {{.State}}{{if .IsGate}} gate{{end}}{{if .Claimable}} ready{{end}}" data-row data-href="/console/tasks/{{.ID}}" id="{{.ID}}">`)
+	require.Contains(t, string(staticFiles["screen-work.css"].body), `.wk-plan:has(> .plan-fold[open]) .wk-now > :not([data-now="next-more"]) { display: none; }`)
+}
+
 // Esc in an answer goes back to the row it was opened from. A plan step's
 // answer stands under the step, inside the plan's card, which is a row too:
 // the step is asked for first, or Esc would leave the plan's steps for its

@@ -81,6 +81,7 @@ SeamConsole.page('page-plan-steps.js', function (main, life) {
         box.classList.remove('dossier-error');
         box.innerHTML = html;
         box.setAttribute('data-loaded', '1');
+        toStep();
       })
       .catch(function () {
         box.textContent = 'Could not load the plan. Nothing changed.';
@@ -252,6 +253,38 @@ SeamConsole.page('page-plan-steps.js', function (main, life) {
       ask.open = true;
       var field = ask.querySelector('input[name="note"]');
       if (field) field.focus();
+    }
+  });
+  // Right on a step a shut card names (wk-now-row) opens the card at that
+  // step: rows.js finds no row to go into from such a line, so the key comes
+  // here. The card takes the focus, and gives it to the step once the step
+  // is drawn (fetched steps call toStep), unless the focus moved on.
+  var follow = null;
+  function namedStep() {
+    var el = window.SeamKeys.at();
+    var line = el && el.closest ? el.closest('.wk-now-row') : null;
+    var card = line && inPanel(line) ? line.closest('.plan-card') : null;
+    return card && card.querySelector('details.plan-fold:not([open])') ? line : null;
+  }
+  function toStep() {
+    var f = follow, step = f && document.getElementById(f.id), at = document.activeElement;
+    if (!step || !f.card.contains(step)) return;
+    follow = null;
+    var to = window.SeamRows.target(step);
+    if ((at !== f.card && at !== document.body) || !to.getClientRects().length) return;
+    to.focus({ preventScroll: true });
+    to.scrollIntoView({ block: 'nearest' });
+  }
+  life.key({
+    key: 'ArrowRight', group: 'Rows', label: 'From a step a plan card names: open the card at that step', palette: false,
+    page: function () { return !!document.querySelector('.main .plan-card .wk-now-row'); },
+    when: function () { return !!namedStep(); },
+    run: function () {
+      var line = namedStep(), card = line.closest('.plan-card');
+      follow = { card: card, id: line.id.slice(4) };
+      card.focus({ preventScroll: true });
+      card.querySelector('details.plan-fold').open = true;
+      toStep();
     }
   });
   // Opened by hand, the fold gives its field the caret too.

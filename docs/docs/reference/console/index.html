@@ -1504,11 +1504,11 @@ its lists of memories and notes.</p>
 </tr>
 <tr>
 <td><code>Right</code> / <code>Left</code></td>
-<td>Into a row's own rows (a plan card's steps; a fold opens first) / back out to the row above</td>
+<td>Into a row's own rows (a fold opens first) / back out to the row above. On a plan's card <code>Right</code> goes into the steps the card names, and from one of those it opens the card, on that step</td>
 </tr>
 <tr>
 <td><code>Enter</code>, <code>o</code></td>
-<td>Read the row in focus in place, in the <a href="#read-in-place">reading panel</a>. <code>Enter</code> on a button or a link inside the row presses that instead</td>
+<td>Read the row in focus in place, in the <a href="#read-in-place">reading panel</a>. <code>Enter</code> on a button or a link inside the row presses that instead. A plan's card opens the plan's page, and a row of a project's <strong>Waits on you</strong> its item on Home</td>
 </tr>
 <tr>
 <td><code>Shift+Enter</code></td>
@@ -4863,7 +4863,10 @@ its id chip to copy and how many steps it unblocks. When more can start
 the card says how many, and <strong>Copy all N ids</strong> copies the whole ids of
 every step that can start, a space between them, and nothing else. A step
 a <a href="../guides/peer-auth.md">restricted account</a> wrote carries the small
-mark that names the account, as its row of the Tasks list does;</li>
+mark that names the account, as its row of the Tasks list does. With the
+card in focus <code>Right</code> goes into these steps: <code>c</code> copies the id of the one
+in focus, <code>Enter</code> reads it in the <a href="#read-in-place">reading panel</a>, and
+<code>Right</code> again opens the card on it;</li>
 <li>one amber line when something waits on you: how many things, and the first
 of them in its own words. It leads to that item on Home when one thing
 waits, and to the plan's page, at <strong>Waits on you</strong>, when several do. A
@@ -4881,7 +4884,8 @@ chain left: 2.&quot;, or &quot;Nothing can start. Your answer holds 2 steps.&quo
 &quot;no dependency&quot;, never &quot;safe to run together&quot;: a task does not record the
 files it touches. The plan's page, the reading panel and the JSON say the
 whole text; a card with no line of its own to show says it whole too.</p>
-<p>Opening a card (a click on its foot, or Right on the card in focus) fetches
+<p>Opening a card (a click on its foot, or <code>Right</code> from a step the card names;
+on a card that names none, <code>Right</code> on the card itself) fetches
 the rest: <code>plan:&lt;slug&gt;</code>, the narrative, the star, the Gardener's suggestion
 to decide, and its steps in columns: <strong>Now</strong> (in hand, ready to start, or
 waiting on a person, with nothing unfinished before them; the steps in hand

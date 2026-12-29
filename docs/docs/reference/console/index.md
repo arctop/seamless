@@ -621,8 +621,8 @@ its lists of memories and notes.
 | `j` / `k` | The next / previous row of a list. From a row, `Down` / `Up` do the same; with no row in focus they scroll the page |
 | `]` / `[` | The first row of the next / previous group (a lane, a fold, a section of the list) |
 | `Home` / `End` | From a row: the first / last row |
-| `Right` / `Left` | Into a row's own rows (a plan card's steps; a fold opens first) / back out to the row above |
-| `Enter`, `o` | Read the row in focus in place, in the [reading panel](#read-in-place). `Enter` on a button or a link inside the row presses that instead |
+| `Right` / `Left` | Into a row's own rows (a fold opens first) / back out to the row above. On a plan's card `Right` goes into the steps the card names, and from one of those it opens the card, on that step |
+| `Enter`, `o` | Read the row in focus in place, in the [reading panel](#read-in-place). `Enter` on a button or a link inside the row presses that instead. A plan's card opens the plan's page, and a row of a project's **Waits on you** its item on Home |
 | `Shift+Enter` | Open the row's own page |
 | `c` | Copy the id of the row in focus (a task's whole id, a plan's `plan:` tag); with no row in focus, the task the reading panel shows, else the task whose own page is open. See [the id chip](#tasks) |
 | `Esc` | In an answer you are writing on a row, in the reading panel or on a task's page: leave it, back to the row or the panel. What you typed stays |
@@ -3417,7 +3417,10 @@ A plan is one card:
   the card says how many, and **Copy all N ids** copies the whole ids of
   every step that can start, a space between them, and nothing else. A step
   a [restricted account](../guides/peer-auth.md) wrote carries the small
-  mark that names the account, as its row of the Tasks list does;
+  mark that names the account, as its row of the Tasks list does. With the
+  card in focus `Right` goes into these steps: `c` copies the id of the one
+  in focus, `Enter` reads it in the [reading panel](#read-in-place), and
+  `Right` again opens the card on it;
 - one amber line when something waits on you: how many things, and the first
   of them in its own words. It leads to that item on Home when one thing
   waits, and to the plan's page, at **Waits on you**, when several do. A
@@ -3436,7 +3439,8 @@ chain left: 2.", or "Nothing can start. Your answer holds 2 steps." It says
 files it touches. The plan's page, the reading panel and the JSON say the
 whole text; a card with no line of its own to show says it whole too.
 
-Opening a card (a click on its foot, or Right on the card in focus) fetches
+Opening a card (a click on its foot, or `Right` from a step the card names;
+on a card that names none, `Right` on the card itself) fetches
 the rest: `plan:<slug>`, the narrative, the star, the Gardener's suggestion
 to decide, and its steps in columns: **Now** (in hand, ready to start, or
 waiting on a person, with nothing unfinished before them; the steps in hand
