@@ -34,8 +34,9 @@
      plan-<slug> on the project tab, unique per project and slug on the
      board), so an action lands on it and a live refresh keeps it, open or
      closed (the fold is keyed, and the morph never closes a details). It is
-     a row (rows.js): Right goes into its lines and steps, Enter opens the
-     plan's page. */}}
+     a row (rows.js): Right goes into its lines and, once it is open, its
+     steps; from a line Right opens the card at that step
+     (page-plan-steps.js); Enter opens the plan's page. */}}
 {{define "plan-line"}}
 <article class="plan-card wk-plan{{if .NoteOnly}} plan-noteonly{{end}}" data-row tabindex="-1" id="{{.CardID}}"{{if .GatesOpen}} data-gates-open="{{.GatesOpen}}"{{end}}{{if .Stalled}} data-stalled="{{.StalledDays}}"{{end}}{{with .State}} data-plan-state="{{.}}"{{end}}>
   <header class="wk-plan-hd">
