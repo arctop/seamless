@@ -446,6 +446,12 @@ type Session struct {
 	Model    string `json:"model"`
 	Ambient  bool   `json:"ambient"`
 	Favorite bool   `json:"favorite,omitempty"` // owner/agent star; never bumps UpdatedAt
+	// Face is the number the session's pixel portrait is drawn from
+	// (internal/face): chosen when the session starts, unlike the faces of
+	// the sessions open then, and never changed. 0 is a session with none
+	// stored, as every session from before faces were stored is. It is the
+	// console's alone: no agent reads it.
+	Face uint32 `json:"-"`
 	// Account is the restricted local account (peer_auth.restricted) that
 	// started the session, "" for the owner and every install without one. It
 	// is set once, at creation, and the session -- its findings included --

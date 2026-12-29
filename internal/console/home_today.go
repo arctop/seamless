@@ -129,6 +129,8 @@ type homeAgent struct {
 	Beat                               time.Time
 	// Quiet marks an agent whose last sign is not fresh.
 	Quiet bool
+	// Face is its avatar, the one it wears on every screen (agent_face.go).
+	Face bdFace
 }
 
 // homeHand is what can start now.
@@ -245,7 +247,7 @@ func homeRunningOf(work nowData, offer linkOffer) *homeRunning {
 	}
 	for _, a := range work.Agents[:few(homeCrewShown, len(work.Agents))] {
 		line := homeAgent{ID: a.ID, Dom: "hr-" + a.ID, Title: shownTitle(a.Title), Project: a.Project, Dur: a.Dur, Beat: a.Beat,
-			Quiet: a.Fresh == "quiet"}
+			Quiet: a.Fresh == "quiet", Face: a.face}
 		for _, c := range a.Claims {
 			if c.PlanSlug != "" {
 				line.Plan = c.PlanSlug

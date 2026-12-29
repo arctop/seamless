@@ -186,10 +186,11 @@
   --sev-2: #dba400;
   --sev-3: #db5612;
   --sev-4: #ab1d72;
-  /* board identities -- each agent on the Board wears one of five colors
-     (orange, teal, azure, purple, orchid) times four patterns (.bd-k0..3),
-     the same on the whole page; --bd-ix is the neutral for one never placed.
-     Never alone: a name and initials always go with them. Checked with the
+  /* agent identities -- each agent's face stands on a tile of one of five
+     colors (orange, teal, azure, purple, orchid), the same on the Board and
+     on every other screen; --bd-ix is the neutral for a face with none.
+     Never alone: the agent's portrait and its name always go with them.
+     Checked with the
      dataviz palette validator as a categorical set over all pairs on
      --surface-solid (worst CVD dE 9.3, normal-vision dE 18.8, every slot over
      3:1), and kept clear of the brand and the state colors (nearest, dE
@@ -7582,7 +7583,22 @@ a.kit-chip:hover { border-color: color-mix(in oklab, var(--brand) 40%, var(--bor
 }
 @media (min-width: 1500px) { .agent-row > .kit-tag { width: 26ch; } }
 .agent-row[data-state="idle"] .kit-title, .agent-row[data-state="expired"] .kit-title { color: var(--ink-2); }
-.agent-said, .agent-claims { flex: 1 1 100%; min-width: 0; margin: 0 0 2px 25px; }
+/* An agent's face carries its state at the lower right, where a task's row
+   has its mark: filled while live, hollow while idle (on Home, while it has
+   gone quiet), green when it ended with its work done, faint when it
+   expired. The card (Now) draws how the agent stands there instead. */
+.agent-row > .bd-avatar { align-self: center; }
+:is(.agent-row, .agent-card, .home-agent) .bd-avatar::after {
+  content: ""; position: absolute; right: -3px; bottom: -3px; box-sizing: border-box; width: 11px; height: 11px;
+  border: 2px solid var(--muted); border-radius: 50%; background: var(--surface-solid); box-shadow: 0 0 0 2px var(--surface-solid);
+}
+/* On a small face the mark is smaller and stands further out: the portrait
+   under it is twelve pixels a side, and a corner of it is a feature. */
+:is(.agent-row, .home-agent) .bd-avatar.is-sm::after { right: -4px; bottom: -4px; width: 9px; height: 9px; box-shadow: 0 0 0 1.5px var(--surface-solid); }
+.agent-row[data-mark="live"] .bd-avatar::after { border-color: var(--role-active); background: var(--role-active); }
+.agent-row[data-mark="done"] .bd-avatar::after { border-color: var(--role-good-mark); background: var(--role-good-mark); }
+.agent-row[data-mark="dropped"] .bd-avatar::after { border-color: var(--faint); }
+.agent-said, .agent-claims { flex: 1 1 100%; min-width: 0; margin: 0 0 2px 34px; }
 .agent-said { display: flex; gap: 6px; color: var(--ink-2); font-size: var(--text-xs); line-height: 1.5; overflow-wrap: anywhere; }
 .agent-said > .ico { flex: none; width: 13px; height: 13px; margin-top: 2px; color: var(--muted); }
 .agent-said[data-said="ok"] > .ico { color: var(--role-good); }
@@ -7596,7 +7612,7 @@ a.kit-chip:hover { border-color: color-mix(in oklab, var(--brand) 40%, var(--bor
 .agent-row.is-one::after { content: ""; flex: 0 0 100%; order: 1; }
 .agent-row.is-one > :is(.agent-said, .agent-claims) { flex: 0 1 auto; order: 2; margin-bottom: 0; }
 .agent-row.is-one > .agent-said + .agent-claims { margin-left: 6px; }
-.agent-row.is-one > .agent-claims:has(.work-gate) { flex: 1 1 100%; margin-left: 25px; }
+.agent-row.is-one > .agent-claims:has(.work-gate) { flex: 1 1 100%; margin-left: 34px; }
 .agent-claim {
   display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; padding: 5px 10px;
   border-radius: var(--radius-sm); background: var(--surface-2); font-size: var(--text-xs);
@@ -7751,6 +7767,8 @@ a.kit-tag.is-plain:hover { border-color: var(--border-strong); color: var(--bran
   .kit-row.is-list > .kit-end:empty { display: none; }
   .kit-row.is-list > .work-gate { margin-left: 19px; }
   .agent-row > .kit-when { min-width: 0; margin-left: auto; }
+  .agent-row > .bd-avatar { order: -2; align-self: flex-start; }
+  .agent-row > .kit-main { flex-basis: calc(100% - 36px); }
   .kit-head.is-group > .kit-gloss { flex-basis: 100%; }
 }
 }
@@ -7760,9 +7778,21 @@ a.kit-tag.is-plain:hover { border-color: var(--border-strong); color: var(--bran
 .bd-i3 { --bd-c: var(--bd-i3); }
 .bd-i4 { --bd-c: var(--bd-i4); }
 .bd-i5 { --bd-c: var(--bd-i5); }
-.bd-k1 { --bd-edge: dashed; }
-.bd-k2 { --bd-edge: double; }
-.bd-k3 { --bd-edge: dotted; }
+/* An agent's face (agent-face, templates/agent_shared.html), on every screen
+   that names one: its pixel portrait (internal/face, twelve pixels a side) on
+   a tile of the agent's identity color. A tile is two, three or four times
+   the portrait's side (24, 36 and 48px), so each of its pixels is a whole
+   number of the screen's. */
+.bd-avatar {
+  --bd-a: var(--bd-c, var(--bd-ix));
+  position: relative; display: inline-block; flex: none; width: 36px; height: 36px; border-radius: 7px;
+  background: var(--bd-a);
+  box-shadow: 0 0 0 2px var(--surface-solid), 0 0 0 3px color-mix(in oklab, var(--bd-a) 40%, transparent);
+  user-select: none;
+}
+.bd-avatar img { display: block; width: 100%; height: 100%; border-radius: inherit; image-rendering: pixelated; }
+.bd-avatar.is-sm { width: 24px; height: 24px; border-radius: 5px; box-shadow: 0 0 0 1.5px var(--surface-solid); }
+
 .tone-brand { --bd-t: var(--brand); }
 .tone-flow { --bd-t: var(--brand); }
 .tone-ok { --bd-t: var(--ok); }

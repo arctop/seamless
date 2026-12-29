@@ -10,10 +10,10 @@
 
 /* The Board (templates/board.html, static/board.js): the board read as
    conversations. The glance on top says what is going on; then the
-   conversations in a rail beside the chat of the one picked. Each agen
-   wears one identity on the page, a color (.bd-i1..5, .bd-ix) and a pattern
-   (.bd-k0..3: solid, striped, ring, split) on its avatar and its bubbles'
-   leading edge. A text message is a bubble tinted with its sender's color,
+   conversations in a rail beside the chat of the one picked. Each agent
+   wears its face (agent-face) and its identity color (.bd-i1..5, .bd-ix): the
+   tile under the face and its bubbles' leading edge. A text message is a
+   bubble tinted with its sender's color,
    the first of a run with the avatar and the name; a control or status
    message is an action bubble in its verb's tone. The rail stacks over the
    chat, scrolling sideways, on a narrow window. */
@@ -40,8 +40,6 @@
 .bd-scroll { max-height: max(360px, calc(100vh - 262px)); }
 }
 @layer legacy {
-.bd-ix { --bd-c: var(--bd-ix); }
-.bd-k0 { --bd-edge: solid; }
 .bd-ink { color: color-mix(in oklab, var(--bd-c, var(--ink)) 74%, var(--ink)); }
 .bd-eyebrow {
   display: flex; align-items: center; gap: 7px; margin: 0; color: var(--muted); font-size: var(--text-xs);
@@ -52,31 +50,6 @@
 .bd-name { font-family: var(--font-mono); font-size: var(--text-xs); font-weight: 500; overflow-wrap: anywhere; }
 a.bd-name:hover { text-decoration: underline; text-underline-offset: 2px; }
 .bd-hash { margin-right: 1px; color: var(--faint); font-weight: 400; }
-
-/* The avatar: initials in the participant's identity. Solid (k0) is li
-   from the top left; striped (k1) runs dark bands across the color; ring
-   (k2) is the color's outline round a pale fill; split (k3) is the color
-   beside its own deep shade. The initials are white on a disc of the deep
-   shade: 4.5:1 or more on every color. */
-.bd-avatar {
-  --bd-a: var(--bd-c, var(--bd-ix)); --bd-deep: color-mix(in oklab, var(--bd-a) 52%, #10121a);
-  position: relative; isolation: isolate;
-  display: inline-grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: 50%;
-  background: linear-gradient(140deg, color-mix(in oklab, var(--bd-a) 72%, white), var(--bd-a) 58%, color-mix(in oklab, var(--bd-a) 82%, black));
-  box-shadow: 0 0 0 2px var(--surface-solid), 0 0 0 3px color-mix(in oklab, var(--bd-a) 40%, transparent);
-  color: #fff; font-family: var(--font-mono); font-size: var(--text-xs); font-weight: 500; letter-spacing: 0.02em;
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.28); user-select: none;
-}
-.bd-avatar::before { content: ""; position: absolute; inset: 14%; z-index: -1; border-radius: 50%; background: var(--bd-deep); }
-.bd-avatar.bd-k1 { background: repeating-linear-gradient(135deg, var(--bd-a) 0 3.5px, var(--bd-deep) 3.5px 7px); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55); }
-.bd-avatar.bd-k2 {
-  background: color-mix(in oklab, var(--bd-a) 13%, var(--surface-solid));
-  box-shadow: inset 0 0 0 2.5px var(--bd-a), 0 0 0 2px var(--surface-solid);
-}
-.bd-avatar.bd-k3 { background: linear-gradient(90deg, var(--bd-a) 50%, var(--bd-deep) 50%); }
-.bd-avatar.is-sm { width: 24px; height: 24px; font-size: var(--text-xs); box-shadow: 0 0 0 1.5px var(--surface-solid); }
-.bd-avatar.is-sm.bd-k1 { background: repeating-linear-gradient(135deg, var(--bd-a) 0 2.5px, var(--bd-deep) 2.5px 5px); }
-.bd-avatar.is-sm.bd-k2 { box-shadow: inset 0 0 0 1.75px var(--bd-a), 0 0 0 1.5px var(--surface-solid); }
 
 .bd-target { color: var(--ink); font-weight: 600; }
 a.bd-target { color: var(--brand); }
@@ -225,7 +198,7 @@ a.bd-target { color: var(--brand); }
 .bd-time { color: var(--faint); font-size: var(--text-2xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .bd-bubble {
   max-width: min(78ch, 100%); padding: 8px 13px; border: 1px solid color-mix(in oklab, var(--bd-c) 26%, var(--border));
-  border-left: 3px var(--bd-edge, solid) color-mix(in oklab, var(--bd-c) 70%, var(--border));
+  border-left: 3px solid color-mix(in oklab, var(--bd-c) 70%, var(--border));
   border-radius: 6px 16px 16px 16px; background: color-mix(in oklab, var(--bd-c) 11%, var(--surface-solid));
   box-shadow: 0 1px 0 color-mix(in oklab, var(--bd-c) 10%, transparent);
   color: var(--ink); font-size: var(--text-sm); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere;
@@ -305,7 +278,7 @@ a.bd-ref:hover { border-color: color-mix(in oklab, var(--brand) 40%, var(--borde
 @media (max-width: 720px) {
   .bd-scroll { max-height: 70vh; padding-inline: 10px; }
   .bd-msg, .bd-act { grid-template-columns: 30px minmax(0, 1fr); gap: 0 8px; }
-  .bd-avatar { width: 28px; height: 28px; font-size: var(--text-xs); }
+  .bd-avatar { width: 24px; height: 24px; border-radius: 5px; }
   .bd-side-time { display: none; }
   .bd-act-ico { width: 26px; height: 26px; }
 }

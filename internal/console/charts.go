@@ -531,6 +531,41 @@ func sparkLine(s spark) template.HTML {
 		`"></polyline><circle class="spark-head" cx="` + fmt.Sprintf("%.1f", lastX) + `" cy="` + fmt.Sprintf("%.1f", lastY) + `" r="2.2"></circle></svg>`)
 }
 
+// paceStrip draws an agent's hour on its card (Now): one bar a five-minute
+// cell, oldest at the left, the last five minutes in the accent and the rest
+// in ink, over a ruled track that shows the silent cells as gaps. Every strip
+// on a page is drawn against one peak (nowPaceVM.Peak), so a busy agent and a
+// quiet one compare; a cell that holds anything is at least two units tall,
+// so one event still shows. It is one svg of three paths, whatever the
+// count, and carries its figures as its label.
+func paceStrip(p nowPaceVM) template.HTML {
+	n := len(p.Cells)
+	if n == 0 {
+		return ""
+	}
+	const cell, bar, h, least, round = 10.0, 8.0, 20.0, 2.0, 1.5
+	peak := float64(max(p.Peak, 1))
+	var track, past, last strings.Builder
+	for i, v := range p.Cells {
+		x := float64(i) * cell
+		fmt.Fprintf(&track, "M%g %gh%g", x, h-0.5, bar)
+		if v <= 0 {
+			continue
+		}
+		top := h - max(least, float64(v)/peak*(h-1))
+		r := min(round, (h-top)/2)
+		into := &past
+		if i == n-1 {
+			into = &last
+		}
+		fmt.Fprintf(into, "M%g %gV%.1fQ%g %.1f %g %.1fH%gQ%g %.1f %g %.1fV%gZ",
+			x, h, top+r, x, top, x+r, top, x+bar-r, x+bar, top, x+bar, top+r, h)
+	}
+	label := fmt.Sprintf("%s in the last hour, %d of them in the last five minutes", plural(p.Total, "event", "events"), p.Last())
+	return template.HTML(fmt.Sprintf(`<svg class="pace" viewBox="0 0 %g %g" role="img" aria-label="%s"><path class="pace-track" d="%s"></path><path class="pace-past" d="%s"></path><path class="pace-last" d="%s"></path></svg>`,
+		float64(n)*cell-(cell-bar), h, template.HTMLEscapeString(label), track.String(), past.String(), last.String()))
+}
+
 // ---------------------------------------------------------------------------
 // Capture calendar -- the momentum contribution grid
 // ---------------------------------------------------------------------------

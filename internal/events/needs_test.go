@@ -115,7 +115,7 @@ func TestRecordNeed_IsQuiet(t *testing.T) {
 	project, err := r.ProjectEvents(ctx, "example-ops", nil, nil, 0)
 	require.NoError(t, err)
 	require.Len(t, project, 1)
-	pulse, err := r.TimestampsSince(ctx, since, 0)
+	pulse, err := r.TicksSince(ctx, since, 0)
 	require.NoError(t, err)
 	require.Len(t, pulse, 1)
 	named, err := r.ByKinds(ctx, needKinds, "", "", 10)

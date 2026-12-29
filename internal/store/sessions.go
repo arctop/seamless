@@ -2,16 +2,19 @@ package store
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math/rand/v2"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/arctop/seamless/internal/access"
 	"github.com/arctop/seamless/internal/core"
+	"github.com/arctop/seamless/internal/face"
 )
 
 // sessionCols is every column a session read scans (scanSession), the
@@ -21,7 +24,7 @@ import (
 const sessionCols = `id, name, project_slug, status, findings, claude_session_id,
 	external_client, cwd, host, source, model, ambient, favorite, metadata, created_at, updated_at,
 	input_tokens, cached_input_tokens, cache_creation_tokens, output_tokens, total_tokens, account,
-	parent_session_id, ` + sessionFlagCols + `, ` + sessionHeldUntil
+	parent_session_id, face, ` + sessionFlagCols + `, ` + sessionHeldUntil
 
 // The liveness rule in SQL (core.Session.LiveAsOf is the rule; these are its
 // SQL form, for the readers that judge or count sessions in the database).
@@ -110,17 +113,20 @@ func CreateSession(ctx context.Context, db *sql.DB, s core.Session) error {
 	if s.ParentSessionID != "" {
 		parent = sql.NullString{String: s.ParentSessionID, Valid: true}
 	}
+	if s.Face == 0 {
+		s.Face = pickFace(ctx, db, s.ID)
+	}
 	_, err = db.ExecContext(ctx, `
 		INSERT INTO sessions
 		    (id, name, project_slug, status, findings, claude_session_id,
 		     external_client, cwd, host, source, model, ambient, metadata, created_at, updated_at, account,
-		     parent_session_id)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		     parent_session_id, face)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		// claude_session_id column holds core.Session.ExternalSessionID (the column
 		// name predates Codex; see the field's doc for the intentional mismatch).
 		s.ID, s.Name, s.ProjectSlug, string(s.Status), s.Findings, s.ExternalSessionID,
 		s.ExternalClient, s.CWD, s.Host, s.Source, s.Model, boolToInt(s.Ambient), meta,
-		core.FormatTime(s.CreatedAt), core.FormatTime(s.UpdatedAt), s.Account, parent)
+		core.FormatTime(s.CreatedAt), core.FormatTime(s.UpdatedAt), s.Account, parent, int64(s.Face))
 	if err != nil {
 		if isUniqueViolation(err) {
 			if s.Ambient && s.ExternalClient != "" && s.ExternalSessionID != "" {
@@ -1349,12 +1355,13 @@ func scanSession(rows interface{ Scan(dest ...any) error }) (core.Session, error
 		created, updated string
 		parent, held     sql.NullString
 		flag             sessionFlagScan
+		faceN            int64
 	)
 	if err := rows.Scan(
 		&s.ID, &s.Name, &s.ProjectSlug, &status, &s.Findings, &s.ExternalSessionID,
 		&s.ExternalClient, &s.CWD, &s.Host, &s.Source, &s.Model, &ambient, &s.Favorite, &meta, &created, &updated,
 		&s.Tokens.Input, &s.Tokens.Cached, &s.Tokens.CacheCreation, &s.Tokens.Output, &s.Tokens.Total, &s.Account,
-		&parent, &flag.path, &flag.verdict, &flag.reason, &flag.flaggedAt, &flag.copy, &flag.bytes, &flag.copiedAt,
+		&parent, &faceN, &flag.path, &flag.verdict, &flag.reason, &flag.flaggedAt, &flag.copy, &flag.bytes, &flag.copiedAt,
 		&held,
 	); err != nil {
 		return core.Session{}, err
@@ -1370,6 +1377,7 @@ func scanSession(rows interface{ Scan(dest ...any) error }) (core.Session, error
 		s.HeldUntil = &until
 	}
 	s.ParentSessionID = parent.String
+	s.Face = uint32(faceN)
 	s.Status = core.SessionStatus(status)
 	s.Ambient = ambient != 0
 	if meta != "" && meta != "{}" {
@@ -1405,4 +1413,49 @@ func boolToInt(b bool) int {
 		return 1
 	}
 	return 0
+}
+
+// faceRoom is how many open sessions a new session's face is chosen to look
+// unlike: the ones last heard from.
+const faceRoom = 48
+
+// pickFace chooses a new session's face (internal/face): unlike the faces of
+// the sessions open now. Its random numbers are drawn from the session's id,
+// which is random itself, so the same ids started in the same order draw the
+// same faces: a fixture seeded twice comes out row for row the same.
+func pickFace(ctx context.Context, db *sql.DB, id string) uint32 {
+	rnd := rand.New(rand.NewChaCha8(sha256.Sum256([]byte(id))))
+	return face.Pick(openFaces(ctx, db), rnd.Uint32)
+}
+
+// openFaces is the faces of the sessions open now, the last heard from first,
+// at most faceRoom of them: the one each has stored, or, for a session from
+// before faces were stored, the one its id picks, which is the face it is
+// drawn with. A read that fails answers none: it costs a newcomer the
+// comparison, never its session.
+func openFaces(ctx context.Context, db *sql.DB) []uint32 {
+	var faces []uint32
+	rows, err := db.QueryContext(ctx,
+		`SELECT id, face FROM sessions WHERE status = 'active' ORDER BY updated_at DESC, id DESC LIMIT ?`, faceRoom)
+	if err != nil {
+		return nil
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var (
+			id string
+			n  int64
+		)
+		if rows.Scan(&id, &n) != nil {
+			continue
+		}
+		if n == 0 {
+			n = int64(face.FromString(id))
+		}
+		faces = append(faces, uint32(n))
+	}
+	if rows.Err() != nil {
+		return nil
+	}
+	return faces
 }

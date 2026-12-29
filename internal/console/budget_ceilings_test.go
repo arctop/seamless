@@ -35,7 +35,7 @@ const (
 	// The stylesheets the layout links, so every page loads them before it
 	// can paint. One file today; a stylesheet per screen would leave the
 	// core's share here.
-	budgetShellStylesheetBytes = 545_259
+	budgetShellStylesheetBytes = 547_464
 	// The scripts the layout links on every page (nine of them today), page
 	// scripts such as the sky's and the orrery's left out.
 	budgetShellScriptBytes = 360_466
@@ -43,7 +43,7 @@ const (
 	// and never cached.
 	budgetShellInlineScriptBytes = 493
 	// Every .css file under static/.
-	budgetStylesheetBytes = 889_861
+	budgetStylesheetBytes = 897_079
 	// Every .js file under static/, the service worker and the page scripts
 	// included.
 	budgetScriptBytes = 804_143
@@ -100,15 +100,15 @@ var budgetPageDrift = map[string]int{
 // rows at any hour.
 var budgetPages = []budgetPage{
 	{"the bare shell", budgetBareShell, 22_658, 296, 22_660, 296},
-	{"home", "/console/", 49_694, 637, 49_902, 641},
+	{"home", "/console/", 50_766, 651, 50_974, 655},
 	{"the Knowledge sky", "/console/sky", 43_208, 564, 55_104, 678},
-	{"now", "/console/now", 77_558, 965, 81_528, 1_004},
+	{"now", "/console/now", 98_121, 1_269, 101_529, 1_303},
 	{"plans", "/console/plans", 62_324, 817, 96_303, 1_241},
 	{"tasks", "/console/tasks", 73_404, 898, 79_087, 998},
 	{"a task", "/console/tasks/{task}", 27_135, 350, 27_137, 350},
 	{"projects", "/console/projects", 67_184, 980, 81_827, 1_187},
 	{"a project", "/console/projects/{project}", 96_414, 1_218, 124_891, 1_557},
-	{"sessions, all time", "/console/sessions?w=all", 140_318, 1_822, 146_521, 1_904},
+	{"sessions, all time", "/console/sessions?w=all", 144_350, 1_862, 150_858, 1_947},
 	{"memories", "/console/memories", 87_696, 1_160, 102_232, 1_317},
 	{"notes", "/console/notes", 75_525, 962, 94_874, 1_202},
 	{"search", "/console/search?q=deploy", 33_719, 441, 119_302, 1_625},
@@ -116,7 +116,7 @@ var budgetPages = []budgetPage{
 	{"gardener", "/console/gardener", 33_695, 448, 33_713, 448},
 	{"mishaps", "/console/mishaps", 50_356, 777, 156_261, 2_481},
 	{"diary", "/console/diary?day={day}", 102_416, 1_405, 137_475, 1_941},
-	{"board", "/console/board", 82_408, 1_310, 129_119, 2_039},
+	{"board", "/console/board", 84_922, 1_358, 135_437, 2_151},
 	{"locks", "/console/locks", 24_826, 324, 24_828, 324},
 	{"system", "/console/system", 65_704, 1_065, 65_687, 1_065},
 	{"settings", "/console/settings", 46_488, 572, 46_490, 572},
@@ -149,9 +149,9 @@ var budgetSmallType = map[string]int{}
 // color token; a mix that is needed is defined once, as a token on :root.
 const (
 	// How many different color-mix() expressions the rules write.
-	budgetColorMixExpressions = 296
+	budgetColorMixExpressions = 292
 	// How many times the rules write one.
-	budgetColorMixUses = 492
+	budgetColorMixUses = 488
 )
 
 // budgetMotionLoops is the motion allowlist

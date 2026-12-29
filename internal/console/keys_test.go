@@ -351,7 +351,7 @@ func TestKeys_RowsAreMarkedOnTheDailyScreens(t *testing.T) {
 				require.Contains(t, m[2], ` data-href="/console/tasks/`+id[1]+`"`, "%s: a step's row names the task Enter reads", place)
 			case strings.Contains(m[2], `class="kit-row is-list row-link"`): // a task row: on its title link
 				require.Contains(t, main, `id="tl-a-`+strings.TrimPrefix(id[1], "tl-")+`"`, place)
-			case strings.Contains(m[2], `class="kit-row is-list agent-row row-link`): // an agent's row: the same
+			case strings.Contains(m[2], `class="kit-row is-list agent-row row-link`), strings.Contains(m[2], `class="agent-card row-link"`): // an agent's row or card: the same
 				require.Contains(t, main, `<a class="kit-title" href="/console/sessions/`+strings.TrimPrefix(id[1], "ag-")+`" data-peek data-list-row`, place)
 			default:
 				require.Contains(t, m[2], ` tabindex="-1"`, "%s: the row takes the focus itself: %s", place, m[0])

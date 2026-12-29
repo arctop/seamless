@@ -2,15 +2,17 @@ package console
 
 // One agent, one row (plan:console-next S3).
 //
-// An agent session is drawn by one kit part, the block "agent-row" of
-// templates/agent_shared.html, on every screen that shows one: Now's On duty
-// and the Sessions list. The row says what the
-// agent is doing, its project, its claims with the time left, and how long it
-// has run; its name is a chip that copies. agentRow is its model, and a
-// screen makes one with agentRows (from sessions it read) or
-// nowAgentVM.Row (from Now's model). Whether the agent is live is
-// store.SessionStateAt's to say, and what the row is titled by
-// sessionHeadlines'.
+// An agent session is drawn from one model, agentRow, on every screen that
+// shows one, by the blocks of templates/agent_shared.html: "agent-row" in a
+// list (Sessions, a project's Sessions tab), and "agent-card" where the screen
+// is the fleet itself (Now's On duty). Both say what the agent is doing, its
+// project, its claims with the time left, and how long it has run; its name
+// is a chip that copies, and its face (agent_face.go) is the same on both and
+// on the Board. The card adds what a glance at the fleet needs: how the agent
+// stands, its last interactions and its activity over the last hour. A screen
+// makes the model with agentRows (from sessions it read) or nowAgentVM.Row
+// (from Now's model). Whether the agent is live is store.SessionStateAt's to
+// say, and what it is titled by sessionHeadlines'.
 
 import (
 	"cmp"
@@ -51,6 +53,9 @@ type agentRow struct {
 	// Host is the computer it ran on when that is not this one, else "".
 	Host     string
 	Favorite bool
+	// Face is its avatar: the portrait and the tile it wears on every screen
+	// (agent_face.go).
+	Face bdFace
 	// Line is the row's second line, in the agent's words or what it last
 	// recorded: its finding, or the last thing it wrote (At is when).
 	Line string
@@ -73,6 +78,12 @@ type agentRow struct {
 	// Back is the page an answer given on the row returns to; "" draws the
 	// row to read alone, with no star and no answer to a gate.
 	Back string
+	// What only the card draws, on Now: how the agent stands (Beat, one of
+	// nowBeat*), its last interactions, newest first (Did), and its events
+	// over the last hour (Pace).
+	Beat string
+	Did  []nowDidVM
+	Pace nowPaceVM
 }
 
 // agentSaid is an agent's newest status on the message board, as its row says
@@ -111,6 +122,31 @@ func (r agentRow) Says() *agentSaid {
 	said := *r.Said
 	said.Same = r.From == headlineTask && len(r.Claims) > 0 && said.Act.TargetHref == "/console/tasks/"+r.Claims[0].ID
 	return &said
+}
+
+// BeatWord is how the agent stands, as its card says it (nowBeats).
+func (r agentRow) BeatWord() string {
+	for _, b := range nowBeats {
+		if b.Key == r.Beat {
+			return b.One
+		}
+	}
+	return ""
+}
+
+// BeatTone is the kit chip's tone for how the agent stands: amber only for
+// what waits on the owner, red for what it says is broken, indigo while it
+// works, plain while it is quiet.
+func (r agentRow) BeatTone() string {
+	switch r.Beat {
+	case nowBeatWaits:
+		return "wait"
+	case nowBeatBlocked:
+		return "danger"
+	case nowBeatWorking:
+		return "brand"
+	}
+	return "plain"
 }
 
 // Mark is the kit row's state mark (data-mark): the live dot, a hollow one
@@ -183,8 +219,8 @@ func (s *Service) agentRows(ctx context.Context, sessions []core.Session, now ti
 			ID: sess.ID, Name: sess.Name, Title: h.Text, From: h.From,
 			State:   store.SessionStateAt(sess, now, s.idleTTL()),
 			Project: sess.ProjectSlug, Harness: harnessOf(sess), Model: sess.Model, Account: sess.Account,
-			Favorite: sess.Favorite,
-			Ran:      sessionDuration(sess, now), Seen: sess.UpdatedAt, Tokens: sess.Tokens.Total, Back: back,
+			Favorite: sess.Favorite, Face: bdFaceOf(sess),
+			Ran: sessionDuration(sess, now), Seen: sess.UpdatedAt, Tokens: sess.Tokens.Total, Back: back,
 		}
 		if !sameHost(sess.Host, s.hostName) {
 			r.Host = sess.Host
@@ -234,8 +270,9 @@ func lapsedView(t core.Task, word taskWord) nowLooseVM {
 func (a nowAgentVM) Row(back string) agentRow {
 	r := agentRow{
 		ID: a.ID, Name: a.Name, Title: a.Title, From: a.from, State: store.SessionStateLive, Project: a.Project,
-		Harness: a.Harness, Model: a.Model, Account: a.Account, Favorite: a.Favorite,
+		Harness: a.Harness, Model: a.Model, Account: a.Account, Favorite: a.Favorite, Face: a.face,
 		Claims: a.Claims, Lapsed: a.Lapsed, Ran: a.Dur, Seen: a.Beat, Tokens: a.Tokens, Back: back, Said: a.said,
+		Beat: a.State, Did: a.Did, Pace: a.Pace,
 	}
 	if r.Project == "global" {
 		r.Project = ""

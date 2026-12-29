@@ -1,9 +1,11 @@
 // The Now screen: the full exploded view of what every agent is doing right
 // now, across every project and plan at once. It inverts the project
 // workspace's task-centric lens -- here the AGENT is the unit: one card per
-// live session carrying its claims, its lease countdowns, and its freshest
-// output, with the loose ends (claims nobody live is holding), the plans in
-// motion, the cross-project ready queue, and the live wire below.
+// live session, in a place it keeps while it is on duty, carrying its face,
+// how it stands (working, quiet, waiting on the owner, blocked), its claims
+// with their lease countdowns, its last interactions and its activity over
+// the last hour, with the loose ends (claims nobody live is holding), the
+// plans in motion, the cross-project ready queue, and the live wire below.
 //
 // The arcade (gamification) rides on top: the day tape, the personal-records
 // rail, the hot-streak pulse, and celebration moments, every number judged
@@ -50,6 +52,42 @@ const nowWireRows = 12
 // only when one source filled the first with one sentence.
 var nowWireScans = []int{120, 600}
 
+// How an agent on duty stands, the one word its card leads with and the head
+// counts. Display judgments over a live session, as nowFresh* are: whether it
+// is live stays core.Session.LiveAsOf's.
+const (
+	nowBeatWaits   = "waits"   // a step it holds, or its last status, waits on the owner
+	nowBeatBlocked = "blocked" // its newest status on the board says blocked or failed
+	nowBeatWorking = "working" // heard from within nowFreshHot
+	nowBeatQuiet   = "quiet"   // live, and not heard from since
+)
+
+// nowBeats is every standing in the order the head counts them: what asks for
+// the owner first. One and Many are the words after the count, Means the
+// sentence one hover away.
+var nowBeats = []struct{ Key, One, Many, Means string }{
+	{nowBeatWaits, "waits on you", "wait on you", "A step it has claimed waits on you."},
+	{nowBeatBlocked, "blocked", "blocked", "Its last status on the board says it is blocked or failed."},
+	{nowBeatWorking, "working", "working", "Heard from in the last five minutes."},
+	{nowBeatQuiet, "quiet", "quiet", "Live, but not heard from in the last five minutes."},
+}
+
+// nowDidRows is how many of its last interactions an agent's card lists, and
+// nowDidScan how many events they are folded out of (a recall's twin is left
+// out, and the same call made again is said once).
+const (
+	nowDidRows = 4
+	nowDidScan = 16
+)
+
+// nowHookStart is the hook a session's briefing reaches its agent through, as
+// the injection's event names it.
+const nowHookStart = "session-start"
+
+// nowPaceCells is how many cells an agent's hour is drawn in: five minutes
+// each, as the pulse in the head.
+const nowPaceCells = 12
+
 // nowTrailKinds are the business-level kinds an agent card's trail shows --
 // what the agent produced, not its transport noise.
 var nowTrailKinds = []core.EventKind{
@@ -70,9 +108,12 @@ type nowData struct {
 	Scope      string       `json:"scope,omitempty"`
 	Scopes     []nowScopeVM `json:"scopes,omitempty"`
 	Agents     []nowAgentVM `json:"agents"`
-	Loose      []nowLooseVM `json:"looseEnds"`
-	Plans      []nowPlanVM  `json:"plans"`
-	UpNext     []nowReadyVM `json:"upNext"`
+	// Beats counts the agents on duty by how each stands (nowBeats' order,
+	// the standings nobody is in left out).
+	Beats  []nowBeatVM  `json:"standing,omitempty"`
+	Loose  []nowLooseVM `json:"looseEnds"`
+	Plans  []nowPlanVM  `json:"plans"`
+	UpNext []nowReadyVM `json:"upNext"`
 	// ReadyTotal is every task claimable this instant in scope; UpNext lists
 	// the first of them, in the ready lane's order (ready.go).
 	ReadyTotal int        `json:"readyTotal"`
@@ -118,6 +159,11 @@ type nowAgentVM struct {
 	// Loose ends lists, in the same words, so the card and the list agree.
 	Lapsed []nowLooseVM `json:"lapsedClaims,omitempty"`
 	Trail  []eventRow   `json:"trail"`
+	// State is how it stands (nowBeat*); Did its last interactions, newest
+	// first; Pace its events over the last hour.
+	State string     `json:"state"`
+	Did   []nowDidVM `json:"interactions"`
+	Pace  nowPaceVM  `json:"pace"`
 
 	// Contrib is the agent's today line, a gamification surface: nil when the
 	// card's trail could not be read.
@@ -128,6 +174,70 @@ type nowAgentVM struct {
 	said *agentSaid
 	// from is which of the title's sources Title is (sessionHeadline.From).
 	from string
+	// face is its avatar (agent_face.go), started is when its session began:
+	// the order of the cards.
+	face    bdFace
+	started time.Time
+}
+
+// nowBeatVM is one count of the head: how many agents on duty stand so.
+type nowBeatVM struct {
+	Key   string `json:"state"`
+	N     int    `json:"n"`
+	Word  string `json:"-"`
+	Means string `json:"-"`
+}
+
+// nowDidVM is one of an agent's last interactions as its card says it: a row
+// of the Interactions feed (toInteractionRow), cut to what a glance reads.
+type nowDidVM struct {
+	ID   string    `json:"id"`
+	When time.Time `json:"ts"`
+	Kind string    `json:"kind"`
+	Icon string    `json:"-"`
+	// What is the tool that was called, by its own name (Tool), else the
+	// kind in the console's words (evtLabel).
+	What string `json:"what"`
+	Tool bool   `json:"tool,omitempty"`
+	// About is what it was about: a call's subject, the prompt's first line,
+	// a plan's name. "" where What says it all.
+	About string `json:"about,omitempty"`
+	// Items is how many memories reached the agent with it.
+	Items  int  `json:"items,omitempty"`
+	Failed bool `json:"failed,omitempty"`
+	// Times is how many times in a row it did the same, 0 for once: the row
+	// is the newest of them.
+	Times int `json:"times,omitempty"`
+	// title says About is a task's title, as the agent wrote it.
+	title bool
+}
+
+// Shown is About as the card shows it: a task's title as every title is
+// shown (shownTitle), anything else as it was written.
+func (d nowDidVM) Shown() string {
+	if d.title {
+		return shownTitle(d.About)
+	}
+	return d.About
+}
+
+// nowPaceVM is an agent's events over the last hour, every kind counted, as
+// the pulse in the head counts the fleet's.
+type nowPaceVM struct {
+	// Cells are nowPaceCells five-minute counts, oldest first.
+	Cells []int `json:"cells"`
+	Total int   `json:"total"`
+	// Peak is the busiest cell of any agent on the page: every strip is drawn
+	// against it, so two cards compare.
+	Peak int `json:"-"`
+}
+
+// Last is the newest cell: its events in the last five minutes.
+func (p nowPaceVM) Last() int {
+	if len(p.Cells) == 0 {
+		return 0
+	}
+	return p.Cells[len(p.Cells)-1]
 }
 
 // nowClaimVM is a live claim on an agent card, with the data the client-side
@@ -163,7 +273,9 @@ type nowLooseVM struct {
 	// HolderLink is the holder linked to its session page when it resolved to
 	// one this request reads (holderLink), else its raw id and no link.
 	HolderLink *taskSession `json:"-"`
-	State      string       `json:"state"` // "lapsed" | "claimless" | "quiet-holder"
+	// HolderFace is that session's face, nil when the holder did not resolve.
+	HolderFace *bdFace `json:"-"`
+	State      string  `json:"state"` // "lapsed" | "claimless" | "quiet-holder"
 	// Word is the row's one state phrase, in the task vocabulary (wordFor):
 	// claim lapsed, unclaimed, or in progress for a quiet holder's live claim.
 	Word taskWord `json:"word"`
@@ -203,10 +315,12 @@ type nowPlanVM struct {
 	Holders []nowHolderVM `json:"holders,omitempty"`
 }
 
-// nowHolderVM is a live agent holding a plan step: its session and name.
+// nowHolderVM is a live agent holding a plan step: its session, its name and
+// its face.
 type nowHolderVM struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
+	Face bdFace `json:"-"`
 }
 
 // nowReadyVM is one row of the ready lane (ready.go): claimable this instant.
@@ -298,8 +412,17 @@ func (s *Service) buildNow(ctx context.Context, now time.Time, scope string) (no
 	}
 	dayStart := localMidnight(now)
 
-	// Trail + today's contribution from one newest-first read per card.
-	// Best-effort: a trail failure leaves the card, not the page.
+	// The cards keep their places: by project, then in the order the sessions
+	// began, so an agent stays where it was while others report in, and a new
+	// one joins its project's. nowWork's own order (last heard from first) is
+	// what Home lists its first few by.
+	slices.SortStableFunc(data.Agents, func(a, b nowAgentVM) int {
+		return cmp.Or(cmp.Compare(a.Project, b.Project), a.started.Compare(b.started), cmp.Compare(a.ID, b.ID))
+	})
+
+	// Trail + today's contribution from one newest-first read per card, and
+	// its last interactions from another. Best-effort: a read that fails
+	// leaves the card, not the page.
 	if s.cfg.Events != nil {
 		for i := range data.Agents {
 			vm := &data.Agents[i]
@@ -315,18 +438,37 @@ func (s *Service) buildNow(ctx context.Context, now time.Time, scope string) (no
 			if terr == nil {
 				vm.Contrib = nowContribution(evs, dayStart)
 			}
+			did, derr := s.eventLog(ctx).LatestBySession(ctx, vm.ID, interactionKinds, nowDidScan)
+			if derr != nil {
+				s.logger.Warn("console: now agent interactions", "session", vm.ID, "error", derr)
+			}
+			vm.Did = nowDid(did)
 		}
 	}
+	s.nowDidTasks(ctx, data.Agents)
 
-	// What each agent last said on the message board, while that is on: the
-	// Board draws the same row (agent_row.go).
+	// What each agent last said on the message board, while that is on, and
+	// with it how each stands.
 	ids := make([]string, len(data.Agents))
 	for i, a := range data.Agents {
 		ids[i] = a.ID
 	}
 	said := s.boardSaid(ctx, ids, now)
+	standing := map[string]int{}
 	for i := range data.Agents {
-		data.Agents[i].said = said[data.Agents[i].ID]
+		vm := &data.Agents[i]
+		vm.said = said[vm.ID]
+		vm.State = vm.beat()
+		standing[vm.State]++
+	}
+	for _, b := range nowBeats {
+		if n := standing[b.Key]; n > 0 {
+			word := b.Many
+			if n == 1 {
+				word = b.One
+			}
+			data.Beats = append(data.Beats, nowBeatVM{Key: b.Key, N: n, Word: word, Means: b.Means})
+		}
 	}
 
 	// The wire: the freshest business events in scope, each said once
@@ -347,16 +489,33 @@ func (s *Service) buildNow(ctx context.Context, now time.Time, scope string) (no
 
 	// The pulse: fleet-wide event volume over the last hour, all kinds -- the
 	// system's heartbeat, deliberately unfiltered by scope. Best-effort.
+	// The same read is each agent's own hour: its events in the same cells.
 	var pulseTimes []time.Time
+	bySession := map[string][]time.Time{}
 	if s.cfg.Events != nil {
-		if ts, perr := s.eventLog(ctx).TimestampsSince(ctx, now.Add(-time.Hour), 4000); perr != nil {
+		if ticks, perr := s.eventLog(ctx).TicksSince(ctx, now.Add(-time.Hour), 4000); perr != nil {
 			s.logger.Warn("console: now pulse", "error", perr)
 		} else {
-			pulseTimes = ts
+			pulseTimes = make([]time.Time, 0, len(ticks))
+			for _, t := range ticks {
+				pulseTimes = append(pulseTimes, t.TS)
+				if t.SessionID != "" {
+					bySession[t.SessionID] = append(bySession[t.SessionID], t.TS)
+				}
+			}
 		}
 	}
 	data.EventsHour = len(pulseTimes)
 	data.Pulse = nowPulseSpark(pulseTimes, now)
+	peak := 0
+	for i := range data.Agents {
+		vm := &data.Agents[i]
+		vm.Pace = nowPace(bySession[vm.ID], now)
+		peak = max(peak, slices.Max(vm.Pace.Cells))
+	}
+	for i := range data.Agents {
+		data.Agents[i].Pace.Peak = peak
+	}
 
 	data.Arcade = s.nowArcade(ctx, now, dayStart, data.liveAll, data.shippedToday, pulseTimes)
 	return data, nil
@@ -411,7 +570,8 @@ func (s *Service) nowWork(ctx context.Context, now time.Time, scope string) (now
 	data := nowData{Generated: now, Scope: scope}
 
 	// Claims held by a live session ride that agent's card; everything else in
-	// flight is a loose end.
+	// flight is a loose end. Every agent the page names wears its one face
+	// (bdFaceOf).
 	namer := s.sessionNamer(ctx)
 	var looseTasks []core.Task
 	for _, t := range inProg {
@@ -458,6 +618,8 @@ func (s *Service) nowWork(ctx context.Context, now time.Time, scope string) (now
 			loose.HolderLink = holderLink(t.ClaimedBy, namer)
 			if loose.HolderLink.ID != "" {
 				loose.Holder = loose.HolderLink.Name
+				face := bdFaceOf(namer(t.ClaimedBy))
+				loose.HolderFace = &face
 			} else {
 				loose.HolderLink.Name = loose.Holder
 			}
@@ -499,6 +661,7 @@ func (s *Service) nowWork(ctx context.Context, now time.Time, scope string) (now
 			Harness: harnessOf(sess), Model: sess.Model, Account: sess.Account,
 			Fresh: nowFreshness(now.Sub(sess.UpdatedAt)), Beat: sess.UpdatedAt,
 			Dur: sessionDuration(sess, now), Tokens: sess.Tokens.Total, Favorite: sess.Favorite,
+			face: bdFaceOf(sess), started: sess.CreatedAt,
 		}
 		if vm.Name == "" {
 			vm.Name = shortID(sess.ID)
@@ -515,7 +678,7 @@ func (s *Service) nowWork(ctx context.Context, now time.Time, scope string) (now
 			if c.PlanSlug != "" {
 				key := nowPlanKey(c.Project, c.PlanSlug)
 				if !slices.ContainsFunc(holders[key], func(h nowHolderVM) bool { return h.ID == vm.ID }) {
-					holders[key] = append(holders[key], nowHolderVM{ID: vm.ID, Name: vm.Name})
+					holders[key] = append(holders[key], nowHolderVM{ID: vm.ID, Name: vm.Name, Face: vm.face})
 				}
 			}
 		}
@@ -622,6 +785,121 @@ func nowFreshness(age time.Duration) string {
 	default:
 		return "quiet"
 	}
+}
+
+// beat is how the agent stands (nowBeat*): what asks for the owner before
+// what only describes it. A step it has claimed whose gate waits on the owner,
+// or a status of its own that asked for the owner and still waits, is the
+// first; then a status that says it is blocked or failed; then whether it was
+// heard from lately.
+func (a nowAgentVM) beat() string {
+	for _, c := range a.Claims {
+		if c.Gate != nil && c.Gate.Open && core.GateWhoMatches(c.Gate.Who, gateClearedByOwner) {
+			return nowBeatWaits
+		}
+	}
+	if a.said != nil {
+		if ask := a.said.Act.Ask; ask != nil && ask.State == "open" && ask.ForYou() {
+			return nowBeatWaits
+		}
+		if a.said.Act.Tone == "danger" {
+			return nowBeatBlocked
+		}
+	}
+	if a.Fresh == "hot" {
+		return nowBeatWorking
+	}
+	return nowBeatQuiet
+}
+
+// nowDid is an agent's last interactions as its card lists them, from its
+// newest events of the Interactions kinds, newest first: the rows that feed
+// shows for it (skipInteraction leaves a recall's twin out), the same thing
+// done again and again said once, the first nowDidRows of them.
+func nowDid(evs []core.Event) []nowDidVM {
+	var out []nowDidVM
+	for _, e := range evs {
+		if skipInteraction(e) {
+			continue
+		}
+		row := toInteractionRow(e, nil)
+		d := nowDidVM{ID: row.ID, When: row.TS, Kind: row.Kind, Icon: row.Icon, What: row.KindLabel,
+			Items: row.Items, Failed: row.IsError}
+		switch e.Kind {
+		case core.EventToolCall, core.EventToolRepeated:
+			d.What, d.Tool, d.About = row.Label, true, row.Summary
+		case core.EventInjected, core.EventHookPrompt:
+			// What it was asked, as a session's title says a prompt: its first
+			// line, every secret redacted before the cut. A session's start
+			// reaches it with its briefing; anything else says its hook.
+			switch prompt := headlineText(row.Request); {
+			case prompt != "":
+				d.What, d.About = "Prompt", prompt
+			case row.Label == nowHookStart:
+				d.What = "Briefing"
+			default:
+				d.About = row.Label
+			}
+		case core.EventPlanCaptured, core.EventPlanPresented, core.EventPlanApproved, core.EventSubagentCaptured:
+			d.About = row.Label
+		}
+		if n := len(out); n > 0 && out[n-1].Kind == d.Kind && out[n-1].What == d.What && out[n-1].About == d.About && out[n-1].Failed == d.Failed {
+			out[n-1].Times = max(out[n-1].Times, 1) + 1
+			continue
+		}
+		if len(out) == nowDidRows {
+			break
+		}
+		out = append(out, d)
+	}
+	return out
+}
+
+// nowDidTasks says what a call was about where its row holds only an id: a
+// task's title when the id is one the request's handle shows (one read for
+// every card), else the id as a chip shows it.
+func (s *Service) nowDidTasks(ctx context.Context, agents []nowAgentVM) {
+	var ids []string
+	for _, a := range agents {
+		for _, d := range a.Did {
+			if bdIDRe.MatchString(d.About) {
+				ids = append(ids, d.About)
+			}
+		}
+	}
+	if len(ids) == 0 {
+		return
+	}
+	slices.Sort(ids)
+	tasks, err := store.TasksByIDs(ctx, s.db(ctx), slices.Compact(ids))
+	if err != nil {
+		s.logger.Warn("console: now agent interactions: tasks", "error", err)
+	}
+	for i := range agents {
+		for j := range agents[i].Did {
+			d := &agents[i].Did[j]
+			if !bdIDRe.MatchString(d.About) {
+				continue
+			}
+			if t, ok := tasks[d.About]; ok && t.Title != "" {
+				d.About, d.title = bdOneLine(t.Title, toolSubjectRunes), true
+			} else {
+				d.About = shortID(d.About)
+			}
+		}
+	}
+}
+
+// nowPace buckets an agent's event times into nowPaceCells five-minute cells
+// over the last hour, as nowPulseSpark buckets the fleet's.
+func nowPace(times []time.Time, now time.Time) nowPaceVM {
+	p := nowPaceVM{Cells: make([]int, nowPaceCells), Total: len(times)}
+	step := time.Hour / nowPaceCells
+	start := now.Add(-time.Hour)
+	for _, t := range times {
+		p.Cells[max(0, min(int(t.Sub(start)/step), nowPaceCells-1))]++
+	}
+	return p
 }
 
 // nowContribution counts what an agent shipped today from its own event trail.

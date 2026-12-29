@@ -347,6 +347,9 @@ func (s *Service) Register(mux *http.ServeMux) {
 
 	handle("GET /console/static/console.css", staticFiles.serve)
 	handle("GET /console/static/icons.svg", staticFiles.serve)
+	// An agent's face (agent_face.go): an image made of the number the path
+	// names, beside the static files.
+	handle("GET "+facePrefix+"{face}", serveFace)
 	handle("GET /console/static/screen-access.css", staticFiles.serve)
 	handle("GET /console/static/screen-board.css", staticFiles.serve)
 	handle("GET /console/static/screen-diary.css", staticFiles.serve)

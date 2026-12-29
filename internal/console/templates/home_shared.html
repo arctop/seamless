@@ -129,7 +129,7 @@
         <ul class="home-agents" data-rows>
           {{- range .Rows}}
           <li class="home-agent" id="{{.Dom}}" data-row tabindex="-1" data-href="/console/sessions/{{.ID}}"{{if .Quiet}} data-quiet{{end}}>
-            {{- ""}}<a class="home-agent-title" href="/console/sessions/{{.ID}}">{{.Title}}</a>
+            {{- template "agent-face-sm" .Face}}<a class="home-agent-title" href="/console/sessions/{{.ID}}">{{.Title}}</a>
             {{- ""}}<span class="home-agent-meta">{{.Project}}{{with .Plan}}<span class="home-agent-plan"> &middot; plan:{{.}}</span>{{end}}</span>
             {{- ""}}<span class="home-agent-dur">{{.Dur}}</span></li>
           {{- end}}

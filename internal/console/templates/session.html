@@ -13,6 +13,7 @@
     <div class="session-detail-heading">
       <h1{{if not .From}} class="mono"{{end}} data-title-from="{{.From}}">{{.Title}}</h1>
       <div class="session-detail-chips">
+        {{template "agent-face-sm" .Row.Face}}
         {{template "agent-state" .}}
         {{template "agent-name" .Row}}
         {{if .Session.Ambient}}<span class="kind faint">ambient</span>{{end}}{{with .Flag}}

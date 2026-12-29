@@ -201,7 +201,7 @@ type reviewSeeder struct {
 func (r *reviewSeeder) seed() error {
 	for _, step := range []func() error{
 		r.projects, r.fleetClaims, r.liveSessions, r.opsSessions, r.memories, r.quiet,
-		r.offPlanTasks, r.plans, r.mishaps, r.mishapInsight, r.heldWrite, r.lockRequest, r.ledgerItem,
+		r.offPlanTasks, r.plans, r.liveActs, r.mishaps, r.mishapInsight, r.heldWrite, r.lockRequest, r.ledgerItem,
 	} {
 		if err := step(); err != nil {
 			return err
@@ -436,6 +436,72 @@ func (r *reviewSeeder) liveSessions() error {
 		findings: "Asked the owner for a lock on main before the runbook branch merges.",
 	})
 	return err
+}
+
+// rAct is one interaction of a live session: its event, and how long before
+// the session was last heard from it happened.
+type rAct struct {
+	before  time.Duration
+	kind    core.EventKind
+	payload map[string]any
+}
+
+// liveActs gives each live session the interactions an agent at work leaves
+// behind it, each a few minutes before it was last heard from: what it was
+// asked (with the memories that reached it, or none), what it searched for
+// and read, a call that failed, and a claim renewed three times over. Now
+// lists them on the agent's card, the Interactions feed in its stream.
+func (r *reviewSeeder) liveActs() error {
+	mem := func(name string) string { return r.mems[name].ID }
+	call := func(tool string, args map[string]any, result string) map[string]any {
+		return map[string]any{"tool": tool, "args": args, "result": result, "duration_ms": 14, "is_error": false}
+	}
+	for _, l := range []struct {
+		session string
+		acts    []rAct
+	}{
+		{rLiveOffPlan, []rAct{
+			{14 * time.Minute, core.EventInjected, map[string]any{"hook": "user-prompt-submit",
+				"prompt":   "Rotate the backup encryption key, then verify one restore end to end.",
+				"item_ids": []string{mem("ops-restore-from-snapshot"), mem(reviewMishapMemory)}}},
+			{12 * time.Minute, core.EventToolCall, call("recall", map[string]any{"query": "backup key rotation order"}, "3 hits")},
+			{7 * time.Minute, core.EventToolCall, call("memory_read", map[string]any{"name": "ops-restore-from-snapshot"}, "body returned")},
+			{0, core.EventToolCall, call("tasks_update", map[string]any{"id": r.tasks["claim-live"].ID, "body_append": "New key in place; the old one is revoked."}, "updated")},
+		}},
+		{rLiveNoNote, []rAct{
+			{20 * time.Minute, core.EventHookPrompt, map[string]any{"hook": "user-prompt-submit",
+				"prompt": "Rewrite the restore runbook for the new pool, and keep the old steps as an appendix."}},
+			{9 * time.Minute, core.EventToolCall, call("memory_read", map[string]any{"name": "ops-runbook-naming"}, "body returned")},
+			{0, core.EventToolCall, map[string]any{"tool": "notes_update", "args": map[string]any{"slug": "ops-restore-runbook"},
+				"error": "expect_hash does not match: the note changed since it was read", "duration_ms": 9, "is_error": true}},
+		}},
+		{rLiveWeb, []rAct{
+			{9 * time.Minute, core.EventToolCall, call("recall", map[string]any{"query": "dashboard staging data source"}, "2 hits")},
+			{5 * time.Minute, core.EventToolCall, call("memory_read", map[string]any{"name": "web-cache-purge-lag"}, "body returned")},
+			{0, core.EventToolCall, call("tasks_update", map[string]any{"id": r.tasks["shared-web-1"].ID, "body_append": "The fixture was wrong, not the panels."}, "updated")},
+		}},
+		{rLiveLapsed, []rAct{
+			{31 * time.Minute, core.EventInjected, map[string]any{"hook": "user-prompt-submit",
+				"prompt":   "Benchmark the new storage pool: sequential reads first, then random.",
+				"item_ids": []string{mem("ops-restore-from-snapshot")}}},
+			{12 * time.Minute, core.EventToolCall, call("trial_record", map[string]any{"title": "Sequential read, four clients", "lab": "storage-pool"}, "recorded")},
+			{6 * time.Minute, core.EventToolCall, call("trial_record", map[string]any{"title": "Random read, four clients", "lab": "storage-pool"}, "recorded")},
+			{2 * time.Minute, core.EventToolCall, call("tasks_claim", map[string]any{"id": r.tasks["storage-2"].ID}, "claimed")},
+			{time.Minute, core.EventToolCall, call("tasks_claim", map[string]any{"id": r.tasks["storage-2"].ID}, "claimed")},
+			{0, core.EventToolCall, call("tasks_claim", map[string]any{"id": r.tasks["storage-2"].ID}, "claimed")},
+		}},
+	} {
+		sess, ok := r.sessions[l.session]
+		if !ok {
+			return fmt.Errorf("live acts: session %s not seeded", l.session)
+		}
+		for _, a := range l.acts {
+			if err := r.event(sess.UpdatedAt.Add(-a.before), a.kind, sess.ID, sess.ProjectSlug, "", a.payload); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // opsSessions seeds ReviewOps's finished sessions: ReviewSessions of them over

@@ -638,38 +638,48 @@ func (r *Recorder) CountSince(ctx context.Context, kind core.EventKind, sinceTS 
 	return n, nil
 }
 
-// TimestampsSince returns the timestamps of every event at or after since,
-// oldest first, capped at limit (default 2000) -- the minimal projection behind
-// the Now screen's activity pulse, which buckets them client-blind into a
-// per-interval histogram. Every kind an agent or the owner caused counts: the
+// SessionTick is one event's moment and the session it belongs to ("" for one
+// no session caused): the minimal projection behind Now's pulse and each
+// agent's activity strip.
+type SessionTick struct {
+	TS        time.Time
+	SessionID string
+}
+
+// TicksSince returns the moment and the session of every event at or after
+// since, oldest first, capped at limit (default 2000) -- the minimal
+// projection behind the Now screen's activity pulse, which buckets them
+// client-blind into a per-interval histogram, for the fleet and again for
+// each agent on duty. Every kind an agent or the owner caused counts: the
 // pulse measures how hard the fleet is running, and a tool call is exactly
 // that; the daemon's own rows about what waits (needKinds) are not.
-func (r *Recorder) TimestampsSince(ctx context.Context, since time.Time, limit int) ([]time.Time, error) {
+func (r *Recorder) TicksSince(ctx context.Context, since time.Time, limit int) ([]SessionTick, error) {
 	if limit <= 0 {
 		limit = 2000
 	}
 	ph, args := kindArgs(needKinds)
 	args = append(append([]any{core.FormatTime(since)}, args...), limit)
 	rows, err := r.rdb().QueryContext(ctx,
-		`SELECT ts FROM events WHERE ts >= ? AND kind NOT IN (`+ph+`) ORDER BY ts ASC, id ASC LIMIT ?`, args...)
+		`SELECT ts, session_id FROM events WHERE ts >= ? AND kind NOT IN (`+ph+`) ORDER BY ts ASC, id ASC LIMIT ?`, args...)
 	if err != nil {
-		return nil, fmt.Errorf("events.TimestampsSince: %w", err)
+		return nil, fmt.Errorf("events.TicksSince: %w", err)
 	}
 	defer rows.Close()
-	var out []time.Time
+	var out []SessionTick
 	for rows.Next() {
 		var tsStr string
-		if err := rows.Scan(&tsStr); err != nil {
-			return nil, fmt.Errorf("events.TimestampsSince scan: %w", err)
+		var session sql.NullString
+		if err := rows.Scan(&tsStr, &session); err != nil {
+			return nil, fmt.Errorf("events.TicksSince scan: %w", err)
 		}
 		ts, err := core.ParseTime(tsStr)
 		if err != nil {
-			return nil, fmt.Errorf("events.TimestampsSince time: %w", err)
+			return nil, fmt.Errorf("events.TicksSince time: %w", err)
 		}
-		out = append(out, ts)
+		out = append(out, SessionTick{TS: ts, SessionID: session.String})
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("events.TimestampsSince: %w", err)
+		return nil, fmt.Errorf("events.TicksSince: %w", err)
 	}
 	return out, nil
 }

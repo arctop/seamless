@@ -3258,12 +3258,31 @@ a new screen gets the row keys (`static/rows.js`):
 
 An agent is drawn once, and called live once (plan:console-next S3):
 
-- **The row.** Every screen that lists agent sessions draws the block
-  `agent-row` (`templates/agent_shared.html`, parsed for `agentRowPages`) from
-  an `agentRow`, which `Service.agentRows` makes from the sessions a screen
-  read, and `nowAgentVM.Row` from Now's model. A page that only reads (the
-  Board) passes no `back`, and its rows carry no form. Add a fact to the row
-  there, never to one screen's copy.
+- **The row and the card.** Every screen that lists agent sessions draws the
+  block `agent-row` (`templates/agent_shared.html`, parsed for
+  `agentRowPages`) from an `agentRow`, which `Service.agentRows` makes from
+  the sessions a screen read, and `nowAgentVM.Row` from Now's model. Now draws
+  the same model as `agent-card`: the row's facts (through the shared blocks
+  `agent-when`, `agent-said` and `agent-claims`), then how the agent stands
+  (`nowAgentVM.beat`: waits on you, blocked, working or quiet), its last
+  interactions (`nowDid`, the Interactions feed's own rows) and its hour
+  (`paceStrip`). A page that only reads (the Board) passes no `back`, and its
+  rows carry no form. Add a fact to the row there, never to one screen's copy.
+- **The face.** An agent has one avatar on every screen (`agent_face.go`; the
+  blocks `agent-face` and `agent-face-sm`, whose look is the core's
+  `.bd-avatar`): a pixel portrait (`internal/face`, twelve pixels a side) on a
+  tile of one of the five identity colors. The face is a number stored on the
+  session (`core.Session.Face`, migration 085): `store.CreateSession` chooses
+  it once, unlike the faces of the sessions open then (`face.Pick`, its random
+  numbers drawn from the session's id, so a fixture seeded twice draws the
+  same faces), and no write changes it; a session with none stored wears the
+  one its id picks (`face.FromString`). Draw an agent with `bdFaceOf`, never an identity one
+  screen computes. The image is `GET /console/static/f/<number>`, made on
+  request and named with the drawing's version (`faceArt`), so it is cached as
+  a static file is. A change to the art is looked at on the contact sheet:
+  `FACE_SHEET=/abs/sheet.png go test -run TestSheet ./internal/face`. An
+  avatar's size is a whole multiple of twelve (24, 36, 48px), so its pixels
+  stay square.
 - **The title.** `sessionHeadlines` (agent_row.go) is the one order of what a
   session is titled by: the task it holds, its first prompt, its own finding,
   the task it closed last, its name. A row, the session's page, its panel and

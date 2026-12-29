@@ -89,10 +89,9 @@ func TestBoardDM_PicksAConversation(t *testing.T) {
 	}
 }
 
-// The chat reads oldest at the top. Each sender of a conversation keeps the
-// color it first spoke in, the first five each their own, everyone after the
-// neutral; a run of one sender's messages carries the avatar and the name
-// once.
+// The chat reads oldest at the top. Each sender wears its own face on its
+// tile, the first five each on a color of their own; a run of one sender's
+// messages carries the avatar and the name once.
 func TestBoardChat_OrderColorsAndRuns(t *testing.T) {
 	db, mux := newConsoleFeatures(t, bdOn)
 	ctx := context.Background()
@@ -122,23 +121,24 @@ func TestBoardChat_OrderColorsAndRuns(t *testing.T) {
 		require.Greater(t, next, at, "message %d comes after the one before it", i)
 		at = next
 	}
-	// Six agents, six identities: the first five each in a color of its
-	// own, the sixth in a second pattern.
-	worn := map[string]bool{}
+	// Six agents, six faces: each got its own when its session started, the
+	// first five each on a tile of its own color, the sixth on one of those
+	// and still unlike the agent it shares it with.
+	faces, tiles := map[string]bool{}, map[string]bool{}
 	var last string
 	for i, m := range posted {
-		got := regexp.MustCompile(`<li class="bd-msg (bd-i[1-5] bd-k[0-3]) is-lead" id="board-` + m.ID + `"`).FindStringSubmatch(html)
-		require.Len(t, got, 2, "sender %d leads its run in an identity", i)
-		require.False(t, worn[got[1]], "sender %d wears an identity of its own", i)
-		worn[got[1]] = true
-		want := "bd-k0"
-		if i == 5 {
-			want = "bd-k1"
+		got := regexp.MustCompile(`<li class="bd-msg (bd-i[1-5]) is-lead" id="board-` + m.ID + `"[^>]*>\s*<div class="bd-gutter"><span class="bd-avatar bd-i[1-5]" aria-hidden="true"><img src="(/console/static/f/[0-9a-f]{8}\?v=[0-9a-f]{8})"`).FindStringSubmatch(html)
+		require.Len(t, got, 3, "sender %d leads its run with its face", i)
+		require.False(t, faces[got[2]], "sender %d wears a face of its own", i)
+		faces[got[2]] = true
+		if i < 5 {
+			require.False(t, tiles[got[1]], "sender %d: the first five stand on five tiles", i)
 		}
-		require.True(t, strings.HasSuffix(got[1], want), "sender %d: %s", i, got[1])
+		tiles[got[1]] = true
 		last = got[1]
 	}
-	require.Contains(t, html, `<li class="bd-msg `+last+`" id="board-`+again.ID+`"`, "the run's second message has no name, and the same identity")
+	require.Len(t, tiles, 5)
+	require.Contains(t, html, `<li class="bd-msg `+last+`" id="board-`+again.ID+`"`, "the run's second message has no name, and the same color")
 	require.Contains(t, html, `<a class="bd-quote" href="#board-`+posted[0].ID+`">`, "a reply quotes what it answers")
 	// One divider a day. The messages are half an hour old at most, so in the
 	// first minutes of a day they are yesterday's, or on both sides of
@@ -248,43 +248,6 @@ func TestBdAskOf_WhatBecameOfIt(t *testing.T) {
 		tk.Gate = core.TaskGate{Who: "owner", What: "an older question", ClearedAt: &earlier}
 	}), 10)
 	require.Equal(t, "loose", got.State, "a gate cleared before the status asked did not answer it")
-}
-
-// Every sender wears one identity on the page. The agents active this week
-// are placed first, in the order of their first post: up to twenty never
-// share one, the first five differ in color, and an agent that joins later
-// moves no one. A quiet agent is placed after them.
-func TestBdIdentities_OnePerAgent(t *testing.T) {
-	var senders []store.BoardConvoSender
-	for i := range 22 {
-		senders = append(senders, store.BoardConvoSender{Session: fmt.Sprintf("s%02d", i), FirstSeq: int64(100 + i), LastSeq: int64(200 + i)})
-	}
-	quiet := store.BoardConvoSender{Session: "quiet", FirstSeq: 1, LastSeq: 2}
-	convos := []store.BoardConvo{{Senders: append([]store.BoardConvoSender{quiet}, senders[:11]...)}, {Senders: senders[11:20]}}
-	got := bdIdentities(convos, 150)
-	require.Len(t, got, 21)
-	worn := map[string]string{}
-	for _, s := range senders[:20] {
-		id := got[s.Session]
-		require.Regexp(t, `^bd-i[1-5] bd-k[0-3]$`, id)
-		require.Empty(t, worn[id], "%s shares %s with %s", s.Session, id, worn[id])
-		worn[id] = s.Session
-	}
-	colors := map[string]bool{}
-	for _, s := range senders[:5] {
-		require.True(t, strings.HasSuffix(got[s.Session], " bd-k0"))
-		colors[got[s.Session]] = true
-	}
-	require.Len(t, colors, 5, "the first five each in a color of its own")
-	require.Regexp(t, `^bd-i[1-5] bd-k[0-3]$`, got["quiet"], "a quiet agent past twenty shares one")
-
-	// One more agent, posting later, moves no one placed before it.
-	more := bdIdentities(append(convos, store.BoardConvo{Senders: senders[20:21]}), 150)
-	for _, s := range senders[:20] {
-		require.Equal(t, got[s.Session], more[s.Session], s.Session)
-	}
-	// With no one active, the first post decides: the quiet agent is first.
-	require.True(t, strings.HasSuffix(bdIdentities(convos, 0)["quiet"], " bd-k0"))
 }
 
 // Picking a conversation is no filter to clear: Clear drops the type, sender

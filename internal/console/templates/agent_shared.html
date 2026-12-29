@@ -1,19 +1,28 @@
-{{/* One agent, one row (agent_row.go), a part of the kit: every screen that
-     shows an agent session draws this block, inside a list frame
-     (.kit-sec.is-list of .kit-group, kit_shared.html). Its look is
-     console.css's kit layer (.agent-*).
+{{/* One agent, one model (agent_row.go), two parts of the kit: every screen
+     that shows an agent session draws one of these blocks from an agentRow.
+     Their look is console.css's kit layer (.agent-*, .bd-avatar); the card's
+     own rules are Now's, the one screen that draws it.
 
-     agent-row, called with an agentRow: the state mark, what the agent does
-     or did over the last thing it said or wrote, its project, its name as a
-     chip that copies, how long it has run and when it was last heard from.
-     Under them, over the row's whole width: what it last said on the message
-     board, and its claims, each a work row of its own with the time left,
-     the task's id chip and the gate's question (task_shared.html), so j and k
-     go by agent and Right goes in to the claims. A live row also carries the
-     star; a page that only reads gives the row no address to come back to
-     (Back), and it draws neither the star nor the gate's answer. c copies the name, Enter reads the session in place. */}}
+     agent-row, inside a list frame (.kit-sec.is-list of .kit-group,
+     kit_shared.html): the agent's face with its state on it, what the agent
+     does or did over the last thing it said or wrote, its project, its name
+     as a chip that copies, how long it has run and when it was last heard
+     from. Under them, over the row's whole width: what it last said on the
+     message board, and its claims (agent-claims), so j and k go by agent and
+     Right goes in to the claims. A live row also carries the star; a page
+     that only reads gives the row no address to come back to (Back), and it
+     draws neither the star nor the gate's answer. c copies the name, Enter
+     reads the session in place.
+
+     agent-card, where the screen is the fleet (Now's On duty, in .now-crew):
+     the same agent as a card that keeps its place. Its face with how it
+     stands on it, what it does, its name, project and model; how it stands in
+     one word (working, quiet, waits on you, blocked: Beat) and when it was
+     last heard from; what it last said; its claims; its last interactions,
+     newest first, each a link to its event (Did); and its events over the
+     last hour as a strip (paceStrip). The keys are the row's. */}}
 {{define "agent-row"}}<div class="kit-row is-list agent-row row-link{{if .One}} is-one{{end}}" id="ag-{{.ID}}" data-href="/console/sessions/{{.ID}}" data-row data-mark="{{.Mark}}" data-state="{{.State}}">
-<span class="kit-mark" aria-hidden="true"></span>
+{{template "agent-face-sm" .Face}}
 <span class="kit-main"><a class="kit-title" href="/console/sessions/{{.ID}}" data-peek data-list-row{{with .From}} data-from="{{.}}"{{end}}>{{shownTitle .Title}}</a>
 {{- if or .Line .Today .Idling .Host}}<span class="kit-sub">{{with .Host}}<span title="Ran on another machine">on {{.}}</span>{{if or $.Idling $.Line $.Today}} &middot; {{end}}{{end}}{{if .Idling}}holds no claim{{if or .Line .Today}} &middot; {{end}}{{end}}{{with .Line}}{{.}}{{end}}{{if not .At.IsZero}} {{timeAs .At (agoPhrase .At)}}{{end}}{{with .Today}}{{if $.Line}} &middot; {{end}}today {{.Text}}{{end}}</span>{{end}}</span>
 {{- if .Verdict}}<span class="kit-chip is-{{kitTone .Tone}} is-fill flag-badge" data-verdict="{{.Verdict}}" title="Flagged {{.Verdict}}{{with .Reason}}: {{.}}{{end}}{{if .Kept}} &middot; transcript copy kept{{end}}">{{icon "flag"}}{{.Verdict}}</span>{{end}}
@@ -22,13 +31,49 @@
 {{if .Project}}<a class="kit-tag is-plain" href="{{.ProjectHref}}" data-peek>{{.Project}}</a>{{else}}<span class="kit-tag is-plain">global</span>{{end}}
 {{template "agent-name" .}}
 {{agentPill .Harness .Model}}
-<span class="kit-when">{{with .Ran}}{{if $.Live}}running{{else if $.Open}}open{{else}}ran{{end}} {{.}} &middot; {{end}}{{with .Tokens}}{{compactNum .}} tokens &middot; {{end}}{{if .Open}}{{timeAs .Seen (printf "seen %s" (agoPhrase .Seen))}}{{else}}{{timeAs .Seen (agoPhrase .Seen)}}{{end}}</span>
+{{template "agent-when" .}}
 {{- if and .Live .Back}}{{template "agent-star" .}}{{end}}
 {{- with .Says}}{{template "agent-said" .}}{{end}}
-{{- if or .Claims .Lapsed}}<div class="agent-claims">{{range .Claims}}<div class="agent-claim" data-row tabindex="-1" id="cl-{{.ID}}" data-href="/console/tasks/{{.ID}}" data-work-row>{{icon "list-checks"}}<a class="t" href="/console/tasks/{{.ID}}" title="{{shownTitle .Title}}" data-peek>{{if $.Doing}}Its task{{else}}{{shownTitle .Title}}{{end}}</a>{{if .LeaseExp}}<span class="lease" data-lease-exp="{{.LeaseExp}}">{{icon "timer"}}<span class="v">{{.LeaseLeft}}</span></span>{{end}}{{if .PlanSlug}}<a class="kit-tag" href="{{planHref .Project .PlanSlug}}" title="plan:{{.PlanSlug}}">plan:{{.PlanSlug}}</a>{{end}}{{template "work-id" .Work}}{{if $.Back}}{{template "work-gate" .Work.At $.Back}}{{end}}</div>{{end}}
-{{- range .Lapsed}}<div class="agent-claim is-lapsed" data-row tabindex="-1" id="cl-lapsed-{{.ID}}" data-href="/console/tasks/{{.ID}}" data-work-row>{{taskChip .Word}}{{with .LapsedAt}}{{timeAs . (agoPhrase .)}}{{end}}<a class="t" href="/console/tasks/{{.ID}}" title="{{shownTitle .Title}}" data-peek>{{shownTitle .Title}}</a>{{template "work-id" .Work}}</div>{{end}}</div>{{end}}
+{{- template "agent-claims" .}}
 </div>
 {{end}}
+
+{{define "agent-card"}}<article class="agent-card row-link" id="ag-{{.ID}}" data-href="/console/sessions/{{.ID}}" data-row data-mark="{{.Mark}}" data-state="{{.State}}" data-beat="{{.Beat}}">
+<header class="agent-card-head">
+{{template "agent-face" .Face}}
+<div class="agent-card-what"><a class="kit-title" href="/console/sessions/{{.ID}}" data-peek data-list-row{{with .From}} data-from="{{.}}"{{end}}>{{shownTitle .Title}}</a>
+<p class="agent-card-who">{{template "agent-name" .}}{{if .Project}}<a class="kit-tag is-plain" href="{{.ProjectHref}}" data-peek>{{.Project}}</a>{{else}}<span class="kit-tag is-plain">global</span>{{end}}{{with .Account}}<span class="kind faint" data-account="{{.}}" title="Written by a restricted local account (peer_auth.restricted)">written by account {{.}}</span>{{end}}</p></div>
+{{- if .Back}}{{template "agent-star" .}}{{end}}
+</header>
+<p class="agent-card-beat"><span class="kit-chip is-{{.BeatTone}} is-fill">{{.BeatWord}}</span>{{if .Idling}}holds no claim &middot; {{end}}{{with .Host}}<span title="Runs on another machine">on {{.}}</span> &middot; {{end}}{{template "agent-when" .}}</p>
+{{- with .Says}}{{template "agent-said" .}}{{end}}
+{{- template "agent-claims" .}}
+{{if .Did}}<ol class="agent-did" aria-label="Its last interactions">{{range .Did}}<li><a id="ai-{{.ID}}" href="/console/events/{{.ID}}"{{if .Failed}} data-failed{{end}}>{{agoTime .When}}{{icon .Icon}}<b{{if .Tool}} class="mono"{{end}}>{{.What}}</b>{{with .Shown}}<span>{{.}}</span>{{end}}{{if .Failed}}<em>failed</em>{{end}}{{with .Items}}<small title="{{plural . "memory" "memories"}} reached it">{{plural . "memory" "memories"}}</small>{{end}}{{with .Times}}<small title="{{.}} times in a row">&times;{{.}}</small>{{end}}</a></li>{{end}}</ol>{{else}}<p class="agent-did is-none">No interaction recorded yet.</p>{{end}}
+<footer class="agent-card-foot">{{paceStrip .Pace}}<span title="Its events in the last hour, a bar every five minutes"><strong>{{.Pace.Total}}</strong> events/h</span>{{agentPill .Harness .Model}}{{with .Today}}<span class="agent-card-today">today {{.Text}}</span>{{end}}</footer>
+</article>
+{{end}}
+
+{{/* agent-when is how long an agent has run, what it spent and when it was
+     last heard from, as its row and its card say it. */}}
+{{define "agent-when"}}<span class="kit-when">{{with .Ran}}{{if $.Live}}running{{else if $.Open}}open{{else}}ran{{end}} {{.}} &middot; {{end}}{{with .Tokens}}{{compactNum .}} tokens &middot; {{end}}{{if .Open}}{{timeAs .Seen (printf "seen %s" (agoPhrase .Seen))}}{{else}}{{timeAs .Seen (agoPhrase .Seen)}}{{end}}</span>{{end}}
+
+{{/* agent-claims is what an agent has claimed, under its row or on its card:
+     each claim a work row of its own with the time left, the plan, the
+     task's id chip and the gate's question (task_shared.html), then the
+     claims it let lapse, in the words of Loose ends. A claim that is the
+     task the agent is titled by says "Its task" (.is-same). Called with an
+     agentRow; it draws nothing for one that has claimed nothing. */}}
+{{define "agent-claims"}}{{if or .Claims .Lapsed}}<div class="agent-claims">{{range .Claims}}<div class="agent-claim{{if $.Doing}} is-same{{end}}" data-row tabindex="-1" id="cl-{{.ID}}" data-href="/console/tasks/{{.ID}}" data-work-row>{{icon "list-checks"}}<a class="t" href="/console/tasks/{{.ID}}" title="{{shownTitle .Title}}" data-peek>{{if $.Doing}}Its task{{else}}{{shownTitle .Title}}{{end}}</a>{{if .LeaseExp}}<span class="lease" data-lease-exp="{{.LeaseExp}}">{{icon "timer"}}<span class="v">{{.LeaseLeft}}</span></span>{{end}}{{if .PlanSlug}}<a class="kit-tag" href="{{planHref .Project .PlanSlug}}" title="plan:{{.PlanSlug}}">plan:{{.PlanSlug}}</a>{{end}}{{template "work-id" .Work}}{{if $.Back}}{{template "work-gate" .Work.At $.Back}}{{end}}</div>{{end}}
+{{- range .Lapsed}}<div class="agent-claim is-lapsed" data-row tabindex="-1" id="cl-lapsed-{{.ID}}" data-href="/console/tasks/{{.ID}}" data-work-row>{{taskChip .Word}}{{with .LapsedAt}}{{timeAs . (agoPhrase .)}}{{end}}<a class="t" href="/console/tasks/{{.ID}}" title="{{shownTitle .Title}}" data-peek>{{shownTitle .Title}}</a>{{template "work-id" .Work}}</div>{{end}}</div>{{end}}{{end}}
+
+{{/* agent-face is an agent's avatar (a bdFace, agent_face.go): its pixel
+     portrait on a tile of its identity color (.bd-i1..5), the same on every
+     screen. The name always goes beside it, so it is hidden from a screen
+     reader. agent-face-sm is the 24px one for a row, a line of text and a
+     stack of faces; it says the handle on hover. Example: template
+     "agent-face" with an agentRow's .Face. */}}
+{{define "agent-face"}}<span class="bd-avatar {{.Ident}}" aria-hidden="true"><img src="{{.Src}}" alt="" loading="lazy"></span>{{end}}
+{{define "agent-face-sm"}}<span class="bd-avatar is-sm {{.Ident}}" aria-hidden="true" title="{{.Handle}}"><img src="{{.Src}}" alt="" loading="lazy"></span>{{end}}
 
 {{/* agent-name is a session's name as a chip: it shows what tells the name
      apart and copies the whole of it, the form an agent takes. Called with an

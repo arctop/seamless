@@ -11,11 +11,11 @@ package console
 //     a chat reads: a text message is a bubble, a typed one (control/1,
 //     status/1) an action bubble that says what happened in words ("started
 //     <task>", "is blocked: a test failure").
-//   - Each agent wears one identity on the whole page -- in every
-//     conversation, the rail and the chat -- a color and
-//     a pattern (bdIdentities): five colors kept clear of the brand and the
-//     state colors, times four patterns, twenty in all. A name and initials
-//     always go with them.
+//   - Each agent wears its one face on the whole page -- in every
+//     conversation, the rail and the chat -- and on every other screen
+//     (bdFaceOf, agent_face.go): a pixel portrait on a tile of one of five
+//     colors kept clear of the brand and the state colors, which is also its
+//     bubbles' edge. A name always goes with it.
 //   - The glance says what is going on: which live agents say they are
 //     working, blocked or waiting, and how busy the board has been. Its
 //     agents are the rows every screen draws (agent_row.go). It asks nothing
@@ -23,16 +23,13 @@ package console
 //     drawn, what became of it and where the owner acts on it (bdAskOf).
 
 import (
-	"cmp"
 	"context"
 	"database/sql"
 	"fmt"
-	"hash/fnv"
 	"regexp"
 	"slices"
 	"strings"
 	"time"
-	"unicode"
 	"unicode/utf8"
 
 	"github.com/arctop/seamless/internal/core"
@@ -40,16 +37,6 @@ import (
 )
 
 const (
-	// bdHues and bdPatterns make the agents' identities: a color
-	// (--bd-i1..5, a categorical set validated all-pairs in both themes and
-	// kept clear of the brand and state colors) and a pattern on the avatar
-	// and the bubble's edge (bd-k0..3: solid, striped, ring, split).
-	bdHues     = 5
-	bdPatterns = 4
-	// bdActiveFor is how recently an agent must have posted to be placed
-	// first: the agents active this week never share an identity while
-	// there are bdHues*bdPatterns or fewer of them.
-	bdActiveFor = 7 * 24 * time.Hour
 	// bdFacesShown is how many senders' avatars a rail entry draws.
 	bdFacesShown = 5
 	// bdRosterShown is how many agents the glance's JSON names.
@@ -67,17 +54,18 @@ const (
 	bdDayScan = 2000
 )
 
-// bdFace is a participant as the Board draws one: a short handle, the
-// avatar's two characters, and its identity on the page.
+// bdFace is an agent session as its avatar draws one, on the Board and on
+// every other screen (agent_face.go): a short handle, the avatar's two
+// characters, and its identity.
 type bdFace struct {
-	ID       string `json:"id"`
-	Handle   string `json:"handle"`
-	Account  string `json:"account,omitempty"`
-	Posts    int    `json:"posts,omitempty"`
-	Initials string `json:"-"`
-	// Ident is the identity's classes: its color (bd-i1..5) and its pattern
-	// (bd-k0..3), or bd-ix, the neutral, for a sender the page never placed.
+	ID      string `json:"id"`
+	Handle  string `json:"handle"`
+	Account string `json:"account,omitempty"`
+	Posts   int    `json:"posts,omitempty"`
+	// Ident is the class of its tile: its identity color (bd-i1..5). Src is
+	// where its portrait is asked for (agent_face.go).
 	Ident string `json:"-"`
+	Src   string `json:"-"`
 }
 
 // bdConvo is one conversation in the rail.
@@ -368,8 +356,8 @@ func bdStory(g bdGlance, now time.Time) []bdBit {
 var bdHandleRe = regexp.MustCompile(`^(c[cx])/([0-9a-f]{8})`)
 
 // bdFaceOf makes a session's face: its handle without the account prefix the
-// name carries (the account is shown on its own), and two characters for
-// the avatar.
+// name carries (the account is shown on its own), and its portrait on its
+// tile (agent_face.go): the one face every screen draws the session with.
 func bdFaceOf(sess core.Session) bdFace {
 	name := sessionLabel(sess)
 	if sess.Account != "" {
@@ -381,96 +369,9 @@ func bdFaceOf(sess core.Session) bdFace {
 	} else if utf8.RuneCountInString(handle) > 24 {
 		handle = string([]rune(handle)[:23]) + "…"
 	}
-	return bdFace{ID: sess.ID, Handle: handle, Account: sess.Account, Initials: bdInitials(handle)}
+	id := faceOf(sess)
+	return bdFace{ID: sess.ID, Handle: handle, Account: sess.Account, Ident: faceIdent(id), Src: faceSrc(id)}
 }
-
-// bdInitials is the avatar's text: the first two letters or digits after a
-// harness prefix ("cc/083abd3a" is "08"), upper case.
-func bdInitials(handle string) string {
-	if _, rest, ok := strings.Cut(handle, "/"); ok && rest != "" {
-		handle = rest
-	}
-	var b []rune
-	for _, r := range handle {
-		if unicode.IsLetter(r) || unicode.IsDigit(r) {
-			b = append(b, unicode.ToUpper(r))
-			if len(b) == 2 {
-				break
-			}
-		}
-	}
-	if len(b) == 0 {
-		return "?"
-	}
-	return string(b)
-}
-
-// bdIdentities gives every sender on the board one identity for the whole
-// page (bdFace.Ident): the same color and pattern in every conversation and
-// the rail. The agents that posted at or after activeFrom
-// (a seq: the first message of the last bdActiveFor; 0 for none) are placed
-// first, then the rest, each group in the order of its first post anywhere.
-// Each takes the first identity no one placed before it wears, trying every
-// color at one pattern before the next pattern, starting from its home color
-// (a hash of its session id). So the first five agents differ in color and
-// twenty never share an identity; past twenty, an agent shares the identity
-// its hash picks. An agent placed later never moves one placed before it, so
-// an active agent keeps its identity until an earlier one goes quiet for a
-// week.
-func bdIdentities(convos []store.BoardConvo, activeFrom int64) map[string]string {
-	type sender struct {
-		id          string
-		first, last int64
-	}
-	byID := map[string]*sender{}
-	for _, c := range convos {
-		for _, s := range c.Senders {
-			x, ok := byID[s.Session]
-			if !ok {
-				byID[s.Session] = &sender{id: s.Session, first: s.FirstSeq, last: s.LastSeq}
-				continue
-			}
-			x.first, x.last = min(x.first, s.FirstSeq), max(x.last, s.LastSeq)
-		}
-	}
-	list := make([]*sender, 0, len(byID))
-	for _, s := range byID {
-		list = append(list, s)
-	}
-	active := func(s *sender) bool { return activeFrom > 0 && s.last >= activeFrom }
-	slices.SortFunc(list, func(a, b *sender) int {
-		if x, y := active(a), active(b); x != y {
-			if x {
-				return -1
-			}
-			return 1
-		}
-		return cmp.Or(cmp.Compare(a.first, b.first), strings.Compare(a.id, b.id))
-	})
-	var worn [bdPatterns][bdHues]bool
-	out := make(map[string]string, len(list))
-	for _, s := range list {
-		h := fnv.New32a()
-		_, _ = h.Write([]byte(s.id))
-		sum := h.Sum32()
-		home := int(sum % bdHues)
-		out[s.id] = bdIdent(home, int(sum/bdHues%bdPatterns))
-	place:
-		for p := range bdPatterns {
-			for k := range bdHues {
-				if hue := (home + k) % bdHues; !worn[p][hue] {
-					worn[p][hue] = true
-					out[s.id] = bdIdent(hue, p)
-					break place
-				}
-			}
-		}
-	}
-	return out
-}
-
-// bdIdent is an identity's classes: its color (hue, 0-based) and pattern p.
-func bdIdent(hue, p int) string { return fmt.Sprintf("bd-i%d bd-k%d", hue+1, p) }
 
 // bdConvoKey is a message's conversation key, as store.BoardConvo.Key spells
 // it.
@@ -623,13 +524,12 @@ func bdDayLabel(t, now time.Time) string {
 // bdIDRe is a ULID, as a text message names a task or a note.
 var bdIDRe = regexp.MustCompile(`^[0-9A-HJKMNP-TV-Z]{26}$`)
 
-// bdConvoSet is the board's conversations, keyed, with every sender's
-// identity (idents) and each sender's newest status's seq (newest, which the
-// glance fills: what tells an ask whose agent has moved on).
+// bdConvoSet is the board's conversations, keyed, with each sender's newest
+// status's seq (newest, which the glance fills: what tells an ask whose agent
+// has moved on).
 type bdConvoSet struct {
 	list   []bdConvo
 	byKey  map[string]int
-	idents map[string]string
 	newest map[string]int64
 }
 
@@ -641,20 +541,9 @@ func (cs bdConvoSet) get(key string) (*bdConvo, bool) {
 	return &cs.list[i], true
 }
 
-// ident is a sender's identity on the page; the neutral for one the board's
-// conversations do not name.
-func (cs bdConvoSet) ident(session string) string {
-	if id, ok := cs.idents[session]; ok {
-		return id
-	}
-	return "bd-ix bd-k0"
-}
-
-// face is a session's face, wearing its identity.
+// face is a session's face.
 func (cs bdConvoSet) face(names *bdNames, session string) bdFace {
-	f := bdFaceOf(names.session(session))
-	f.Ident = cs.ident(session)
-	return f
+	return bdFaceOf(names.session(session))
 }
 
 // bdConversations reads the rail: every conversation, the channels that hold
@@ -662,10 +551,6 @@ func (cs bdConvoSet) face(names *bdNames, session string) bdFace {
 // thing said.
 func (s *Service) bdConversations(ctx context.Context, db *sql.DB, names *bdNames, d *bdPageData, tasks map[string]core.Task, now time.Time) (bdConvoSet, error) {
 	convos, err := store.BoardConversations(ctx, db)
-	if err != nil {
-		return bdConvoSet{}, err
-	}
-	activeFrom, err := store.BoardSeqSince(ctx, db, now.Add(-bdActiveFor))
 	if err != nil {
 		return bdConvoSet{}, err
 	}
@@ -693,7 +578,7 @@ func (s *Service) bdConversations(ctx context.Context, db *sql.DB, names *bdName
 	for _, ch := range d.Channels {
 		chans[ch.ID] = ch
 	}
-	set := bdConvoSet{byKey: map[string]int{}, idents: bdIdentities(convos, activeFrom), newest: map[string]int64{}}
+	set := bdConvoSet{byKey: map[string]int{}, newest: map[string]int64{}}
 	for _, c := range convos {
 		cv := bdConvo{Key: c.Key(), Messages: c.Messages, LastAt: c.LastAt, People: []bdFace{},
 			Live: now.Sub(c.LastAt) < time.Hour}
