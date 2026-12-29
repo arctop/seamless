@@ -284,7 +284,12 @@ func TestDcFocus_MovesWithTheWork(t *testing.T) {
 	require.Contains(t, js, "when: function () { var at = document.activeElement; return !!(at && at.matches && at.matches(FILTER)); },")
 	leave := lvBody(t, js, "function leaveFilter(e) {")
 	lvInOrder(t, leave,
-		"var back = shown(filterFrom) ? filterFrom : document.querySelector('.main');", "back.focus({ preventScroll: true });")
+		"var at = document.activeElement, main = document.querySelector('.main');",
+		"if (shown(filterFrom)) filterFrom.focus({ preventScroll: true });",
+		// What had the focus may take it no longer (the heading a swap
+		// focused, drawn anew by the list's refresh): Esc still leaves.
+		"if (document.activeElement !== at) return;",
+		"if (main) main.focus({ preventScroll: true });")
 	require.Contains(t, js, `var FILTER = '.main [data-page-filter], .main .lib-query input[name="q"]';`, "the filter / focuses (search.js)")
 	require.Contains(t, string(searchJS), `.main [data-page-filter], .main .lib-query input[name="q"]`)
 
