@@ -151,7 +151,7 @@ var screens = []screen{
 		Doc:     "reference/console#projects", Words: []string{"Project", "Family", "Isolation", "Global"},
 		Min: levelBasic, NavRow: true, Scope: "projects"},
 	{ID: "plans", Label: "Plans", Icon: "map", Href: "/console/plans", Key: "p",
-		Purpose: "Every project's plans, one line each, grouped by the state the plan is in; a line opens in place to the plan's steps. What waits on you comes first, and Loose tasks and Shipped are the board's other two lenses.",
+		Purpose: "Every project's open plans, one card each, grouped by the state the plan is in; a card opens in place to its steps. What waits on you comes first, and Shipped is the board's other lens.",
 		Doc:     "reference/console#plans", Words: []string{"Plan", "Ready", "Gate", "claimed by"},
 		Min: levelBasic, NavRow: true, Scope: "plans"},
 	{ID: "tasks", Label: "Tasks", Icon: "list-checks", Href: "/console/tasks", Key: "t",
