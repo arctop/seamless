@@ -3275,8 +3275,9 @@ An agent is drawn once, and called live once (plan:console-next S3):
   session (`core.Session.Face`, migration 085): `store.CreateSession` chooses
   it once, unlike the faces of the sessions open then (`face.Pick`, its random
   numbers drawn from the session's id, so a fixture seeded twice draws the
-  same faces), and no write changes it; a session with none stored wears the
-  one its id picks (`face.FromString`). Draw an agent with `bdFaceOf`, never an identity one
+  same faces), and no write changes it; a move's child takes the face of the
+  session it continues (`MoveApproveWith`); a session with none stored wears
+  the one its id picks (`face.FromString`). Draw an agent with `bdFaceOf`, never an identity one
   screen computes. The image is `GET /console/static/f/<number>`, made on
   request and named with the drawing's version (`faceArt`), so it is cached as
   a static file is. A change to the art is looked at on the contact sheet:

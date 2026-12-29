@@ -29,6 +29,7 @@ import (
 	"time"
 
 	"github.com/arctop/seamless/internal/core"
+	"github.com/arctop/seamless/internal/face"
 )
 
 // GrantDecision is one grant request's approval (GrantAccessApproveWith).
@@ -136,6 +137,14 @@ func MoveApproveWith(ctx context.Context, db *sql.DB, d MoveDecision, now time.T
 		Source: left.Source, Model: left.Model, Ambient: true, Account: left.Account, ParentSessionID: left.ID,
 		Metadata:  moveMetadata(left.Metadata, map[string]any{"moved_from": left.ID, "moved_from_project": a.FromProject, "move_approval": a.ID}),
 		CreatedAt: now, UpdatedAt: now,
+	}
+	// The conversation goes on as the agent it was: the child wears the face
+	// the session it continues is drawn with, the stored one or, for a session
+	// from before faces were stored, the one its id picks. The console alone
+	// reads a face: no agent does, on either side of the move.
+	child.Face = left.Face
+	if child.Face == 0 {
+		child.Face = face.FromString(left.ID)
 	}
 	// The session it leaves first: the identity's unique ambient index admits
 	// one ambient row, so the child can only be inserted once this one is not.
@@ -264,11 +273,12 @@ func moveInsertChildTx(ctx context.Context, tx *sql.Tx, child core.Session, agen
 			INSERT INTO sessions
 			    (id, name, project_slug, status, findings, claude_session_id,
 			     external_client, cwd, host, source, model, ambient, metadata, created_at, updated_at, account,
-			     parent_session_id, agent_process)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)`,
+			     parent_session_id, agent_process, face)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?)`,
 			child.ID, name, child.ProjectSlug, string(child.Status), child.Findings, child.ExternalSessionID,
 			child.ExternalClient, child.CWD, child.Host, child.Source, child.Model, meta,
-			core.FormatTime(child.CreatedAt), core.FormatTime(child.UpdatedAt), child.Account, child.ParentSessionID, agentProcess)
+			core.FormatTime(child.CreatedAt), core.FormatTime(child.UpdatedAt), child.Account, child.ParentSessionID, agentProcess,
+			int64(child.Face))
 		return err
 	}
 	err = insert(child.Name)
