@@ -1,7 +1,7 @@
 package console
 
 // A session's page (plan:console-next S3) answers five questions, in this
-// order: what it was asked, what it was given, what it did, what it cost, and
+// order: what it was asked, what it did, what it was given, what it cost, and
 // whether it went wrong. Its head is the agent's row in large: the same title
 // (sessionHeadlines), the same name chip and the same state word, over one
 // line that says how the session ended. The conversation's card and the timeline of
