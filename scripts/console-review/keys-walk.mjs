@@ -14,8 +14,9 @@
 // The browser is shot.mjs's: SEAMLESS_REVIEW_CHROME, see README.md.
 //
 // Exit 0 when every check says ok; 1 when one fails or a step could not run;
-// 2 for a mistyped invocation. It posts decisions (mark as handled, a star)
-// and takes each back: run it on a throwaway instance, as everything here.
+// 2 for a mistyped invocation. It posts decisions (a task marked done, a
+// star, an archive, a group of Review) and takes each back: run it on a
+// throwaway instance, as everything here.
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -274,29 +275,47 @@ function jobs(out) {
       ],
     },
     {
+      // Plans: a plan is a card (plan_shared.html's plan-line), and the
+      // cards that need you come first. What waits on you is one line of
+      // its card, a link to where it is answered: the board takes no answer.
+      // A card names the steps that can be worked now, as rows of its own,
+      // and Right from one of them opens the card on that step.
       url: '/console/plans', name: 'plans', steps: [
         { eval: INIT },
         ...move('Plans'),
-        // The Work board (S2): what waits on the owner is first, then a plan a line.
-        check('Plans: the first row is what waits on you, where something does', 'document.querySelector(".main #work-waits") ? W.row().hasAttribute("data-work-wait") : W.row().classList.contains("plan-line")', 'W.rid()'),
+        check('Plans: the first card is one that needs you, where one does', '!document.querySelector(".main .plan-card[data-plan-state=needs_you]") || W.row().getAttribute("data-plan-state") === "needs_you"', 'W.rid()'),
         shot('plans-ring'),
-        { eval: `(() => { const g = document.querySelector('.main #work-waits [data-work-wait="gates"] input.work-wait-note'); const r = g && g.closest('[data-row]'); W.s.gate = r ? r.id : ''; if (r) SeamRows.target(r).focus(); return W.ok('Plans: a gate that asks is among the first rows', !!r, W.s.gate); })()` },
+        { eval: `(() => { const c = [...document.querySelectorAll('.main .plan-card[data-row]')].find((e) => e.querySelector('a[data-plan-waits]') && !e.querySelector('button[data-row-key=a]')); const l = c && c.querySelector('a[data-plan-waits]'); W.s.waits = c ? c.id : ''; if (c) SeamRows.target(c).focus(); return W.ok('Plans: what waits on you is one line of its card, a link to where it is answered', !!c && /^\\/console\\/(inbox|plans)\\//.test(l.getAttribute('href')) && !c.querySelector('input[name=note]'), l ? l.getAttribute('href') : ''); })()` },
         { key: 'a', after: 400 },
-        check('Plans: a on a gate that waits puts the caret in its answer, and clears nothing', 'W.ae().matches("input.work-wait-note") && W.rid() === W.s.gate && !!document.getElementById(W.s.gate)', 'W.ae().tagName + " " + W.rid()'),
-        // On to the first plan: one line, read in place, its tag copied.
-        { eval: `(() => { const c = document.querySelector('.main .plan-line[data-row]'); if (c) SeamRows.target(c).focus(); return W.ok('Plans: a plan is one line', !!c && c.getBoundingClientRect().height < 60 || !!(c && c.querySelector('details.plan-fold[open]')), c ? c.id + ' ' + Math.round(c.getBoundingClientRect().height) + 'px' : ''); })()` },
-        ...readBack('Plans', 'panel'),
+        check('Plans: a on that card decides nothing', 'W.rid() === W.s.waits && W.ring() && !document.querySelector("button[data-armed]") && !W.toast() && location.pathname === "/console/plans"', 'W.ae().tagName + " " + W.rid() + " " + W.toast()'),
+        // A captured plan to approve carries Approve on that line: a asks first, and Esc takes the question back.
+        { eval: `(() => { const b = document.querySelector('.main .plan-card[data-row] form.plan-approve button[data-row-key=a]'); const c = b && b.closest('[data-row]'); W.s.cap = c ? c.id : ''; if (c) SeamRows.target(c).focus(); return W.ok('Plans: a captured plan to approve is a card with Approve on it', !!c, W.s.cap); })()` },
+        { key: 'a', after: 500 },
+        check('Plans: a on it asks first, in the page, and approves nothing', 'W.rid() === W.s.cap && !!W.row().querySelector("button[data-armed]") && !W.toast()', 'document.querySelector(".confirm-note") && document.querySelector(".confirm-note").textContent'),
+        { key: 'Escape', after: 400 },
+        check('Plans: Esc takes the question back, the focus still on the card', 'W.rid() === W.s.cap && W.ring() && !document.querySelector("button[data-armed]") && SeamKeys.top() === "page"', 'SeamKeys.top() + " " + W.rid()'),
+        // On to the first shut card that names a step: its tag copied, then into the step, read in place and copied.
+        { eval: `(() => { const c = [...document.querySelectorAll('.main .plan-card[data-row]')].find((e) => e.querySelector(':scope > details.plan-fold:not([open]) [data-plan-steps]') && e.querySelector('.wk-now-row')); W.s.r2 = c ? c.id : ''; if (c) SeamRows.target(c).focus(); return W.ok('Plans: a shut card names a step that can be worked now', !!c, W.s.r2); })()` },
         ...copy('Plans', '/^plan:/.test(W.copied[0])'),
-        // On to the first plan whose line is shut: Right opens it in place and loads its steps.
-        { eval: `(() => { const c = [...document.querySelectorAll('.main .plan-line[data-row]')].find((e) => e.querySelector('details.plan-fold:not([open]) [data-plan-steps]')); W.s.r2 = c ? c.id : ''; if (c) SeamRows.target(c).focus(); return W.ok('Plans: a shut plan with steps is there', !!c, W.s.r2); })()` },
+        { key: 'ArrowRight', after: 300 }, stash('line', 'W.rid()'),
+        check('Plans: Right goes into the steps the card names', 'W.row().matches(".wk-now-row") && W.row().parentElement.closest("[data-row]").id === W.s.r2 && W.ring()', 'W.rid()'),
+        ...readBack('Plans, a named step', 'panel'),
+        ...copy('Plans, a named step', '/^[0-9A-Z]{26}$/.test(W.copied[0]) && W.rid() === "now-" + W.copied[0]'),
+        // Right from it opens the card: its steps are fetched, and the focus goes to that step among them.
         { key: 'ArrowRight', after: 1500 },
-        check('Plans: Right opens the plan in place, and its steps load', 'document.getElementById(W.s.r2).querySelector("details.plan-fold").open && !!document.getElementById(W.s.r2).querySelector("[data-plan-steps][data-loaded=\\"1\\"] details.step")', 'W.rid()'),
-        { key: 'ArrowRight', after: 600 },
-        check('Plans: Right again goes into the plan\'s steps', 'W.row() && W.row().matches("details.step") && W.ae().tagName === "SUMMARY" && W.ring()', 'W.ae().tagName + " " + W.rid()'),
+        check('Plans: Right from it opens the card, and its steps load', 'document.getElementById(W.s.r2).querySelector("details.plan-fold").open && !!document.getElementById(W.s.r2).querySelector("[data-plan-steps][data-loaded=\\"1\\"] details.step")', 'W.rid()'),
+        check('Plans: the focus is on that step, among the card\'s steps', 'W.row() && W.row().matches("details.step") && "now-" + W.rid() === W.s.line && W.ae().tagName === "SUMMARY" && W.ring()', 'W.ae().tagName + " " + W.rid()'),
         stash('step', 'W.rid()'),
-        ...copy('Plans, on a step', 'W.copied[0] === W.s.step'),
         { key: 'j', after: 300 },
         check('Plans: j inside a card moves among its steps', 'W.row().matches("details.step") && W.rid() !== W.s.step', 'W.rid()'),
+        // The step the card named is copied already: this one is another.
+        ...copy('Plans, on a step', 'W.copied[0] === W.rid()'),
+        // A step whose gate asks you a question keeps the answer behind Answer: a opens it and clears nothing, and Esc goes back to the step.
+        { eval: `(() => { const f = document.getElementById(W.s.r2).querySelector('.work-gate details.work-answer:not([open])'); const st = f && f.closest('.step-item').querySelector('details.step'); W.s.gate = st ? st.id : ''; if (st) SeamRows.target(st).focus(); return W.ok('Plans: a step whose gate asks you keeps its answer behind Answer', !!st, W.s.gate); })()` },
+        { key: 'a', after: 400 },
+        check('Plans: a on that step puts the caret in its answer, and clears nothing', 'W.ae().matches("input[name=note]") && W.ae().closest(".step-item").querySelector("details.step").id === W.s.gate && !W.toast()', 'W.ae().tagName + " " + W.rid()'),
+        { key: 'Escape', after: 400 },
+        check('Plans: Esc leaves the answer, back to the step', 'W.rid() === W.s.gate && W.ring()', 'W.ae().tagName + " " + W.rid()'),
         shot('plans-step'),
         { key: 'ArrowLeft', after: 300 },
         check('Plans: Left comes back out to the card', 'W.rid() === W.s.r2 && W.ring()', 'W.rid()'),
@@ -308,24 +327,31 @@ function jobs(out) {
         { key: 's', after: 2000 },
         check('Plans: s again takes the star back', 'document.getElementById(W.s.r2).querySelector("button[data-row-key=s]").getAttribute("aria-pressed") === W.s.star'),
         { eval: '[...document.querySelectorAll(".main a,.main button,.main input,.main select,.main summary,.main [tabindex]")].filter(e=>e.tabIndex>=0&&!e.disabled&&e.getClientRects().length).length + " tab stops in main"' },
+        // Enter on a card opens the plan's own page, which knows the way back (the last step: it leaves the board, and W with it).
+        { key: 'Enter', after: 2000 },
+        { eval: '(/^\\/console\\/plans\\/[^/]+$/.test(location.pathname) && /Back to Plans/.test((document.querySelector("a[data-item-back]") || { textContent: "" }).textContent) ? "ok   " : "FAIL ") + "Plans: Enter on a card opens the plan\'s own page, which knows the way back -- " + location.pathname + " " + (document.querySelector("a[data-item-back]") || { textContent: "" }).textContent.trim()' },
       ],
     },
     {
+      // A project's Plans & tasks: what waits on you in it as rows that open
+      // on Home, then its plans, the cards Plans draws with their steps in
+      // the page.
       url: '/console/projects/example-ops?tab=tasks', name: 'project', steps: [
         { eval: INIT },
         ...move('A project\'s Plans & tasks'),
-        check('A project: the first row is what waits on you in it, where something does', 'document.querySelector(".main #work-waits") ? W.row().hasAttribute("data-work-wait") : W.row().classList.contains("plan-line")', 'W.rid()'),
+        check('A project: the first row is what waits on you in it, where something does', 'document.querySelector(".main #work-waits") ? W.row().hasAttribute("data-work-wait") : W.row().classList.contains("plan-card")', 'W.rid()'),
         shot('project-ring'),
         { key: 'End', after: 300 },
         check('A project: End goes to the last row', 'W.ring() && W.rid() !== W.s.r1', 'W.rid()'),
         { key: 'Home', after: 300 },
         check('A project: Home goes to the first', 'W.rid() === W.s.r1', 'W.rid()'),
-        // On to the first plan with a star: one line, read in place, its tag copied.
-        { eval: `(() => { const c = [...document.querySelectorAll('.main .plan-line[data-row]')].find((e) => e.querySelector('button[data-row-key=s]') && e.querySelector('details.step')); W.s.pl = c ? c.id : ''; if (c) SeamRows.target(c).focus(); return W.ok('A project: a plan with steps is a line', !!c, W.s.pl); })()` },
-        ...readBack('A project\'s Plans & tasks', 'panel'),
+        // On to the first plan with a star that names a step: its tag copied, into the step, and the card opened on it.
+        { eval: `(() => { const c = [...document.querySelectorAll('.main .plan-card[data-row]')].find((e) => e.querySelector('button[data-row-key=s]') && e.querySelector('details.step') && e.querySelector('.wk-now-row')); W.s.pl = c ? c.id : ''; if (c) SeamRows.target(c).focus(); return W.ok('A project: a plan is a card that names a step', !!c, W.s.pl); })()` },
         ...copy('A project\'s Plans & tasks', '/^plan:/.test(W.copied[0])'),
+        { key: 'ArrowRight', after: 300 }, stash('line', 'W.rid()'),
+        check('A project: Right goes into the steps the card names', 'W.row().matches(".wk-now-row") && W.row().parentElement.closest("[data-row]").id === W.s.pl && W.ring()', 'W.rid()'),
         { key: 'ArrowRight', after: 500 },
-        check('A project: Right opens the plan and goes into its steps', 'W.row() && W.row().matches("details.step") && document.getElementById(W.s.pl).querySelector("details.plan-fold").open', 'W.rid()'),
+        check('A project: Right from it opens the card on that step', 'W.row() && W.row().matches("details.step") && "now-" + W.rid() === W.s.line && document.getElementById(W.s.pl).querySelector("details.plan-fold").open && W.ring()', 'W.rid()'),
         { key: 'ArrowLeft', after: 300 },
         check('A project: Left comes back out to the plan', 'W.rid() === W.s.pl && W.ring()', 'W.rid()'),
         stash('star', 'W.row().querySelector("button[data-row-key=s]").getAttribute("aria-pressed")'),
@@ -333,6 +359,10 @@ function jobs(out) {
         check('A project: s stars the focused plan', 'document.getElementById(W.s.pl).querySelector("button[data-row-key=s]").getAttribute("aria-pressed") !== W.s.star', 'W.toast()'),
         { key: 's', after: 2000 },
         check('A project: s again takes it back', 'document.getElementById(W.s.pl).querySelector("button[data-row-key=s]").getAttribute("aria-pressed") === W.s.star'),
+        // A row of Waits on you opens its item on Home, where it is answered (the last step: it leaves the tab, and W with it).
+        { eval: `(() => { const r = document.querySelector('.main #work-waits [data-row]'); if (r) SeamRows.target(r).focus(); return 'on what waits: ' + (r ? r.id : 'no row'); })()` },
+        { key: 'Enter', after: 2000 },
+        { eval: '(/^\\/console\\/inbox\\/[^/]+$/.test(location.pathname) ? "ok   " : "FAIL ") + "A project: Enter on a row of Waits on you opens its item on Home -- " + location.pathname' },
       ],
     },
     {
@@ -345,7 +375,7 @@ function jobs(out) {
           on: () => L.boxes().filter((b) => b.checked).length,
           said: () => document.querySelector('[data-bulk-n]').textContent,
           bar: () => { const b = document.getElementById('lib-decide'); return !!b && b.checkVisibility() && b.getBoundingClientRect().bottom <= innerHeight; },
-          total: () => +document.querySelector('.mv2-count strong').textContent,
+          total: () => +document.querySelector('.mv2-count strong').textContent.replace(/[^0-9]/g, ''),
           title: () => document.querySelector('.panel-title, #read-panel h2').textContent.trim(),
           row: (i) => document.querySelectorAll('.lib-decide a.ml-row')[i],
           shift: (i) => { const r = L.row(i).getBoundingClientRect(); return L.row(i).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, shiftKey: true, detail: 1, clientX: r.x + 40, clientY: r.y + 8 })); } };
@@ -450,7 +480,8 @@ function jobs(out) {
         // The palette's Actions are the registry's, for the focused row.
         { press: 'Meta+k', after: 600 },
         check('Palette: Cmd-K opens it', 'SeamKeys.top() === "palette"'),
-        { eval: `(() => { const t = [...document.querySelectorAll('#cmdk-list .cmdk-opt')].map(o => o.textContent.replace(/\\s+/g, ' ').trim()); const acts = SeamKeys.actions().map(a => a.title); return W.ok('Palette: its Actions name what the keys would do on the focused row', acts.some(a => /^(Mark as handled|Send answer): /.test(a)) && acts.some(a => /^Copy the id/.test(a)) && acts.every(a => t.some(x => x.indexOf(a) === 0)), acts.join(' | ')); })()` },
+        // The row's decision by name: its button's words and the row's, or, where its question waits behind Answer, the key that opens the field.
+        { eval: `(() => { const t = [...document.querySelectorAll('#cmdk-list .cmdk-opt')].map(o => o.textContent.replace(/\\s+/g, ' ').trim()); const acts = SeamKeys.actions().map(a => a.title); const row = SeamRows.at(SeamKeys.at()); const b = row && [...row.querySelectorAll('button[data-row-key=a]')].find(e => e.checkVisibility()); const want = b ? b.textContent.replace(/\\s+/g, ' ').trim() + ': ' : row && row.querySelector('details.work-answer:not([open])') ? 'Answer the row' : null; return W.ok('Palette: its Actions name what the keys would do on the focused row', want !== null && acts.some(a => a.indexOf(want) === 0) && acts.some(a => /^Copy the id/.test(a)) && acts.every(a => t.some(x => x.indexOf(a) === 0)), want + ' :: ' + acts.join(' | ')); })()` },
         shot('palette'),
         { key: 'j' },
         check('Palette: a key typed in it is text', 'document.getElementById("cmdk-input").value === "j" && SeamKeys.top() === "palette"'),
@@ -558,7 +589,9 @@ function jobs(out) {
         check('/ focuses the page\'s filter', 'W.ae().matches(".main [data-page-filter], .main .lib-query input[name=q]")', 'W.ae().tagName'),
         { keys: 'j k a x c z g ? [ ] \\ o' },
         check('Typing: the shortcut letters typed in a field stay in it', 'W.ae().value === "jkaxczg?[]\\\\o" && SeamKeys.top() === "page" && !W.row()', 'W.ae().value'),
-        { eval: 'W.ae().value = "", "field emptied"' },
+        // The filter asks for the list again as it is typed in: emptied as typing empties it, the list is whole again.
+        { eval: 'W.ae().value = "", W.ae().dispatchEvent(new Event("input", { bubbles: true })), "field emptied"' },
+        check('Typing: the list is whole again once the filter is empty', 'location.search === "" && !!document.querySelector(".main #tl-list [data-row]")', 'location.search'),
         { key: 'Escape', after: 300 },
         check('Esc leaves the filter', '!SeamKeys.typing(W.ae())', 'W.ae().tagName'),
         // A modifier the key does not name.

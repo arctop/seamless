@@ -212,9 +212,14 @@ keys only (move, read, back, copy, decide, undo), then Help (`?`) and its keys a
 the key registry, the palette's Actions, and the cases in which no key may act
 (typing, a modifier, an editable element, an input method composing). Each
 step prints `ok` or `FAIL` and the run exits 1 on a failure; the captures, the
-batch it gave `shot.mjs` and the log are in `--out`. It posts decisions and
-takes each back but one (a gate marked as handled), so give it instances of
-its own.
+batch it gave `shot.mjs` and the log are in `--out`. It posts decisions (a
+task marked done, a star, thirty memories archived, a group of Review
+applied) and takes each back; give it instances of its own all the same.
+
+The walk is run by hand, so nothing fails when a screen changes under it. A
+change to a list's rows or to its keys changes the walk in the same commit:
+a walk that already fails on what was meant hides the step that fails on
+what was not.
 
 With `--reach swap` every screen is reached from another screen in place (the
 instant shell, `static/navigation.js`) instead of being opened as a page: the
