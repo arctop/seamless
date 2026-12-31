@@ -44,7 +44,10 @@ Trials are the working evidence; memory is the compact conclusion that future ag
 project, so `trial_record` inherits it without you naming the lab every time.
 An agent shares its connection with its subagents, so once a second lab is
 opened there, neither is inherited: a call that names no lab is refused rather
-than filed in the wrong one, since a trial cannot be moved afterwards.
+than filed in the wrong one, since a trial cannot be moved afterwards. The lab
+stays open when `session_start` moves the connection to another project, unless
+[isolation](https://thereisnospoon.org/docs/concepts/project-isolation/) keeps the new project from reading the
+one the lab was opened in: then neither its name nor its goal goes along.
 
 The **goal** you give `lab_open` is kept with the next trial recorded in the lab
 and returned to whoever opens the lab later. Open a lab that has no trials under

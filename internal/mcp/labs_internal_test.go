@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -8,6 +9,7 @@ import (
 
 	"github.com/arctop/seamless/internal/access"
 	"github.com/arctop/seamless/internal/core"
+	"github.com/arctop/seamless/internal/store"
 )
 
 func TestLabNamesAlike(t *testing.T) {
@@ -43,26 +45,26 @@ func TestInheritedLab(t *testing.T) {
 	require.NoError(t, err)
 	require.Empty(t, lab)
 
-	s.setBindingLab(ctx, "one")
+	s.openLab(ctx, "one")
 	id := seedStatusSession(t, db, "sess/labs", core.SessionActive, time.Now().UTC())
 	s.setBinding(ctx, id, "demo")
 	lab, err = s.inheritedLab(ctx)
 	require.NoError(t, err)
 	require.Equal(t, "one", lab, "session_start keeps the lab open")
 
-	s.setBindingLab(ctx, "one")
-	s.updateLab(ctx, "named-only", func(_ *binding, st *labState) { st.checked = true })
+	s.openLab(ctx, "one")
+	s.labChecked(ctx, "named-only")
 	lab, err = s.inheritedLab(ctx)
 	require.NoError(t, err)
 	require.Equal(t, "one", lab, "a lab a call only named is not open")
 
-	s.setBindingLab(ctx, "two")
+	s.openLab(ctx, "two")
 	_, err = s.inheritedLab(ctx)
 	require.ErrorContains(t, err, "ambiguous lab: 2 labs")
 	require.ErrorContains(t, err, "one, two")
 
 	for i := range 2 * labsPerConnection {
-		s.updateLab(ctx, string(rune('a'+i%26))+time.Duration(i).String(), func(*binding, *labState) {})
+		s.labChecked(ctx, string(rune('a'+i%26))+time.Duration(i).String())
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -81,18 +83,49 @@ func TestLabMemory_IsItsPrincipals(t *testing.T) {
 	other := access.WithView(owner, view)
 	require.Equal(t, "_example_agent", access.AccountOf(other))
 
-	s.setBindingLab(owner, "private-lab")
-	s.updateLab(owner, "private-lab", func(_ *binding, st *labState) { st.goal = "a private goal" })
-	require.Equal(t, "a private goal", s.labStateOf(owner, "private-lab").goal)
+	s.openLab(owner, "private-lab")
+	s.keepLabGoal(owner, "private-lab", "a private goal")
+	require.Equal(t, "a private goal", s.knownLabs(owner)["private-lab"].goal)
 
-	require.Empty(t, s.boundLab(other))
-	require.Zero(t, s.labStateOf(other, "private-lab"))
+	require.Empty(t, s.knownLabs(other))
 	lab, err := s.inheritedLab(other)
 	require.NoError(t, err)
 	require.Empty(t, lab)
 
-	s.setBindingLab(other, "their-lab")
+	s.openLab(other, "their-lab")
 	lab, err = s.inheritedLab(owner)
 	require.NoError(t, err)
 	require.Equal(t, "private-lab", lab)
+}
+
+// A read grant opens a confidential project to recall, not a lab's goal to be
+// written onto another project's trial unasked. A scope that cannot be judged
+// is not told either.
+func TestLabMemory_AGrantCarriesNoGoal(t *testing.T) {
+	s, db := newBindingsServer(t)
+	bg := context.Background()
+	for _, slug := range []string{"example-legal", "example-finance"} {
+		_, err := store.EnsureProject(bg, db, slug, slug)
+		require.NoError(t, err)
+		require.NoError(t, store.SetProjectIsolation(bg, db, slug, core.IsolationConfidential))
+	}
+	ctx := connCtx(s, "conn-granted")
+	id := seedStatusSession(t, db, "sess/granted", core.SessionActive, time.Now().UTC())
+	s.setBinding(ctx, id, "example-legal")
+	s.openLab(ctx, "clause")
+	s.keepLabGoal(ctx, "clause", "a legal goal")
+
+	s.setBinding(ctx, id, "example-finance")
+	granted := access.WithGrants(ctx, access.JudgeGrants(ctx, id, time.Now(), []access.Grant{{
+		ID: "grant", Project: "example-legal", From: "example-finance", Session: id, Expires: time.Now().Add(time.Hour)}}))
+	may, err := store.CanRead(granted, db, "example-finance", "example-legal")
+	require.NoError(t, err)
+	require.True(t, may, "the grant is live")
+	require.Empty(t, s.knownLabs(granted))
+
+	s.setBinding(ctx, id, "example-legal")
+	require.Equal(t, labState{opened: true, goal: "a legal goal"}, s.knownLabs(ctx)["clause"])
+	require.NoError(t, db.Close())
+	s.setBinding(ctx, id, "demo")
+	require.Empty(t, s.knownLabs(ctx))
 }

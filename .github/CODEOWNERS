@@ -97,6 +97,7 @@
 # The tool surface: where the fence is applied, what a restricted account or
 # an executor is offered, and how a connection binds to its session.
 /internal/mcp/isolation*.go @0x3k
+/internal/mcp/labs*.go @0x3k
 /internal/mcp/restricted_*.go @0x3k
 /internal/mcp/byid_restricted*.go @0x3k
 /internal/mcp/locked*.go @0x3k

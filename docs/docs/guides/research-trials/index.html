@@ -305,7 +305,10 @@ the tools without deleting a single trial. See
 project, so <code>trial_record</code> inherits it without you naming the lab every time.
 An agent shares its connection with its subagents, so once a second lab is
 opened there, neither is inherited: a call that names no lab is refused rather
-than filed in the wrong one, since a trial cannot be moved afterwards.</p>
+than filed in the wrong one, since a trial cannot be moved afterwards. The lab
+stays open when <code>session_start</code> moves the connection to another project, unless
+<a href="../../concepts/project-isolation/">isolation</a> keeps the new project from reading the
+one the lab was opened in: then neither its name nor its goal goes along.</p>
 <p>The <strong>goal</strong> you give <code>lab_open</code> is kept with the next trial recorded in the lab
 and returned to whoever opens the lab later. Open a lab that has no trials under
 a name close to one that does, and <code>similar_labs</code> names it: a misspelling would
