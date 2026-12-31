@@ -35,6 +35,10 @@ const (
 	priorSource = "lab-prior"
 )
 
+// labKey names one lab of a connection's memory: a lab, in the scope of the
+// calls that named it (callerScope).
+type labKey struct{ scope, lab string }
+
 // labState is what a connection remembers of one lab.
 type labState struct {
 	// opened: lab_open named it here, so a call that names no lab may mean it.
@@ -44,62 +48,40 @@ type labState struct {
 	goal string
 	// checked: the prior work was looked up since the lab's last trial.
 	checked bool
+	// touchedAt is when it last changed: a full memory forgets the oldest.
+	touchedAt time.Time
 }
 
-// setBindingLab records the current research lab on the connection's binding, so
-// a later trial_record can inherit it. It is a no-op on a stateless transport
-// (no client session id) -- such callers pass lab explicitly. On a connection
-// with no session binding it deliberately creates a session-less entry: that
-// preserves lab affinity, and getBinding refuses to report the entry as a
-// session binding, so scope resolution still falls through to the ambient
-// fallback or errNoScope.
-func (s *Server) setBindingLab(ctx context.Context, lab string) {
-	s.updateLab(ctx, lab, func(b *binding, st *labState) { b.lab, st.opened = lab, true })
-}
-
-// updateLab changes what the connection remembers of lab, under the lock its
-// map is shared by.
-func (s *Server) updateLab(ctx context.Context, lab string, fn func(*binding, *labState)) {
-	id := s.mcpSessionID(ctx)
-	if id == "" {
-		return
-	}
+// labsTold says of which scopes' labs this call may be told. A connection
+// outlives the session bound to it, so its memory may hold a lab opened in a
+// project the present caller is fenced from: name and goal are that project's
+// content. It is trialReach's rule, store.CanRead from the caller's present
+// scope, less what only a grant opens: a goal is written onto a trial unasked,
+// and content a grant let through is stamped where the agent carries it, which
+// a goal it never read would not be. A scope that cannot be judged is not told.
+func (s *Server) labsTold(ctx context.Context) (caller string, told map[string]bool) {
+	caller, told = s.callerScope(ctx), map[string]bool{}
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	b, held := s.bindings[id]
-	switch account := access.AccountOf(ctx); {
-	case !held:
-		b.account = account
-	case b.account != account:
-		return // another principal's connection, presented by its id (labsOf)
+	for k := range s.labsOf(ctx) {
+		told[k.scope] = false
 	}
-	if b.labs == nil {
-		b.labs = map[string]labState{}
+	s.mu.Unlock()
+	for scope := range told {
+		ok, err := store.CanRead(ctx, s.cfg.DB, caller, scope)
+		if err != nil {
+			s.logger.Warn("mcp: a lab's project could not be judged; the lab is not told", "error", err)
+			continue
+		}
+		told[scope] = ok && !access.ReadGranted(ctx, caller, scope)
 	}
-	st, known := b.labs[lab]
-	fn(&b, &st)
-	if known || len(b.labs) < labsPerConnection {
-		b.labs[lab] = st
-	}
-	b.touchedAt = time.Now()
-	s.bindings[id] = b
-}
-
-// boundLab returns the lab last opened on the connection, or "". It reads the
-// raw entry, not the session binding: lab affinity survives on a connection
-// that never ran session_start.
-func (s *Server) boundLab(ctx context.Context) string {
-	if b, ok := s.rawBinding(ctx); ok && b.account == access.AccountOf(ctx) {
-		return b.lab
-	}
-	return ""
+	return caller, told
 }
 
 // labsOf returns what the connection remembers of its labs. The caller holds
 // Server.mu. Like a session binding, it is the principal's that made it: a
 // request speaking for anyone else that presents the same MCP session id is
 // told no lab's name and no goal.
-func (s *Server) labsOf(ctx context.Context) map[string]labState {
+func (s *Server) labsOf(ctx context.Context) map[labKey]labState {
 	b := s.bindings[s.mcpSessionID(ctx)]
 	if b.account != access.AccountOf(ctx) {
 		return nil
@@ -107,11 +89,110 @@ func (s *Server) labsOf(ctx context.Context) map[string]labState {
 	return b.labs
 }
 
-// labStateOf returns what the connection remembers of lab.
-func (s *Server) labStateOf(ctx context.Context, lab string) labState {
+// knownLabs returns the labs the connection remembers that this call may be
+// told of, by name. A lab named from several scopes reads as one: the caller's
+// own scope has the first word on its goal.
+func (s *Server) knownLabs(ctx context.Context) map[string]labState {
+	caller, told := s.labsTold(ctx)
+	out := map[string]labState{}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.labsOf(ctx)[lab]
+	labs := s.labsOf(ctx)
+	for _, k := range slices.SortedFunc(maps.Keys(labs), func(a, b labKey) int { return strings.Compare(a.scope, b.scope) }) {
+		if !told[k.scope] {
+			continue
+		}
+		st, sum := labs[k], out[k.lab]
+		sum.opened = sum.opened || st.opened
+		sum.checked = sum.checked || st.checked
+		if st.goal != "" && (sum.goal == "" || k.scope == caller) {
+			sum.goal = st.goal
+		}
+		out[k.lab] = sum
+	}
+	return out
+}
+
+// editLab changes what the connection remembers of lab, under the lock its map
+// is shared by: told is applied to every entry of it this call may be told of,
+// then own to the caller's own scope's, which it makes. Either may be nil. It
+// is a no-op on a stateless transport (no client session id) -- such callers
+// pass lab explicitly.
+func (s *Server) editLab(ctx context.Context, lab string, told, own func(*labState)) {
+	id := s.mcpSessionID(ctx)
+	if id == "" {
+		return
+	}
+	caller, scopes := s.labsTold(ctx)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	b, held := s.bindings[id]
+	switch account := access.AccountOf(ctx); {
+	case !held && own == nil:
+		return
+	case !held:
+		b.account = account
+	case b.account != account:
+		return // another principal's connection, presented by its id (labsOf)
+	}
+	now := time.Now()
+	for k, st := range b.labs {
+		if told != nil && k.lab == lab && scopes[k.scope] {
+			told(&st)
+			b.labs[k] = st
+		}
+	}
+	if own != nil {
+		if b.labs == nil {
+			b.labs = map[labKey]labState{}
+		}
+		k := labKey{caller, lab}
+		st := b.labs[k]
+		own(&st)
+		st.touchedAt = now
+		b.labs[k] = st
+		for len(b.labs) > labsPerConnection {
+			oldest := k
+			for other, st := range b.labs {
+				if other != k && (oldest == k || st.touchedAt.Before(b.labs[oldest].touchedAt)) {
+					oldest = other
+				}
+			}
+			delete(b.labs, oldest)
+		}
+	}
+	b.touchedAt = now
+	s.bindings[id] = b
+}
+
+// openLab records on the connection that lab was opened, so a later
+// trial_record can inherit it. On a connection with no session binding it
+// deliberately creates a session-less entry: that preserves lab affinity, and
+// getBinding refuses to report the entry as a session binding, so scope
+// resolution still falls through to the ambient fallback or errNoScope.
+func (s *Server) openLab(ctx context.Context, lab string) {
+	s.editLab(ctx, lab, nil, func(st *labState) { st.opened = true })
+}
+
+// keepLabGoal keeps goal for the lab's next trial, in place of any it had.
+func (s *Server) keepLabGoal(ctx context.Context, lab, goal string) {
+	s.editLab(ctx, lab, func(st *labState) { st.goal = "" }, func(st *labState) { st.goal = goal })
+}
+
+// labChecked records that the lab's prior work was looked up.
+func (s *Server) labChecked(ctx context.Context, lab string) {
+	s.editLab(ctx, lab, nil, func(st *labState) { st.checked = true })
+}
+
+// labTrialRecorded records that a trial was: it carries the goal kept for it,
+// and the next one wants a check of its own. A goal given since stays.
+func (s *Server) labTrialRecorded(ctx context.Context, lab, goal string) {
+	s.editLab(ctx, lab, func(st *labState) {
+		st.checked = false
+		if st.goal == goal {
+			st.goal = ""
+		}
+	}, nil)
 }
 
 // inheritedLab is the lab a call that names none means: the one opened on its
@@ -119,24 +200,21 @@ func (s *Server) labStateOf(ctx context.Context, lab string) labState {
 // than read as its latest: an agent and its subagents share one, so the latest
 // may be another's, and a trial filed in the wrong lab stays there for good.
 func (s *Server) inheritedLab(ctx context.Context) (string, error) {
-	lab := s.boundLab(ctx)
-	if lab == "" {
-		return "", nil
-	}
-	s.mu.Lock()
-	labs := s.labsOf(ctx)
+	labs := s.knownLabs(ctx)
 	var opened []string
 	for _, name := range slices.Sorted(maps.Keys(labs)) {
 		if labs[name].opened {
 			opened = append(opened, name)
 		}
 	}
-	s.mu.Unlock()
-	if len(opened) > 1 {
-		return "", fmt.Errorf("ambiguous lab: %d labs were opened on this connection (%s), which an agent shares with its subagents; pass lab=<name>",
-			len(opened), strings.Join(opened[:min(len(opened), similarLabsMax)], ", "))
+	switch len(opened) {
+	case 0:
+		return "", nil
+	case 1:
+		return opened[0], nil
 	}
-	return lab, nil
+	return "", fmt.Errorf("ambiguous lab: %d labs were opened on this connection (%s), which an agent shares with its subagents; pass lab=<name>",
+		len(opened), strings.Join(opened[:min(len(opened), similarLabsMax)], ", "))
 }
 
 // priorWork runs the check an experiment starts with and renders it: what is
@@ -164,7 +242,7 @@ func (s *Server) priorWork(ctx context.Context, query, lab string, shown map[str
 	if len(work.IDs()) == 0 {
 		out["note"] = "nothing recorded matches"
 	}
-	s.updateLab(ctx, lab, func(_ *binding, st *labState) { st.checked = true })
+	s.labChecked(ctx, lab)
 	return out
 }
 

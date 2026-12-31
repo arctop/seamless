@@ -1961,6 +1961,13 @@ docs-src/concepts/memory.md#triggers.
   no lab inherits the one opened on its connection only while it is the only one
   (`inheritedLab`): an agent and its subagents share a connection. A new tool
   that takes a lab goes through it.
+- **What a connection remembers of its labs stays behind the fence.** It
+  outlives the session bound to it, and a lab's name and goal are content of the
+  project they were given in. Each entry keeps that scope (`labKey`), and
+  `labsTold` judges it against the caller's present one on every call:
+  `store.CanRead`, less what only a read grant opens. Read the memory through
+  `knownLabs` and change it through `editLab`, never `binding.labs` itself, and
+  ask the lock (`trialsLocked`) before either.
 - **Every count is of what the caller may read.** `trialReach` judges the
   projects before the query and `TrialFilter.Projects` carries them, so limits,
   totals, outcome tallies, goals and lab names are all inside the fence. nil is

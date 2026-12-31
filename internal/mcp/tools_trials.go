@@ -30,7 +30,11 @@ func (s *Server) handleLabOpen(ctx context.Context, req mcp.CallToolRequest) (*m
 	if lab == "" {
 		return errResult("lab_open", errors.New("lab is required"))
 	}
-	s.setBindingLab(ctx, lab)
+	// The lock first: a call it refuses leaves no lab behind on the connection.
+	if err := s.trialsLocked(ctx); err != nil {
+		return errResult("lab_open", err)
+	}
+	s.openLab(ctx, lab)
 	// A lab's history crosses projects by design, so it carries the same leak
 	// trial_query does and takes the same fence.
 	filter := store.TrialFilter{Lab: lab, Limit: trialContextLimit}
@@ -49,14 +53,14 @@ func (s *Server) handleLabOpen(ctx context.Context, req mcp.CallToolRequest) (*m
 	out := map[string]any{"lab": lab, "trial_count": total, "recent_trials": s.trialsJSON(ctx, trials, false)}
 
 	recorded := goals[lab]
-	if pending := s.labStateOf(ctx, lab).goal; recorded == "" {
+	if pending := s.knownLabs(ctx)[lab].goal; recorded == "" {
 		recorded = pending // given here before, with no trial since
 	}
 	switch {
 	case goal == "":
 		goal = recorded
 	case goal != recorded:
-		s.updateLab(ctx, lab, func(_ *binding, st *labState) { st.goal = goal })
+		s.keepLabGoal(ctx, lab, goal)
 		if recorded != "" {
 			out["previous_goal"] = recorded
 		}
@@ -121,6 +125,11 @@ func (s *Server) handleTrialRecord(ctx context.Context, req mcp.CallToolRequest)
 	}
 	lab := argString(req, "lab")
 	if lab == "" {
+		if argString(req, "project") == "" {
+			if err := s.trialsLocked(ctx); err != nil { // the lock's answer comes before the lab's
+				return errResult("trial_record", err)
+			}
+		}
 		var err error
 		if lab, err = s.inheritedLab(ctx); err != nil {
 			return errResult("trial_record", err)
@@ -140,7 +149,7 @@ func (s *Server) handleTrialRecord(ctx context.Context, req mcp.CallToolRequest)
 	if err != nil {
 		return errResult("trial_record", err)
 	}
-	state := s.labStateOf(ctx, lab)
+	state := s.knownLabs(ctx)[lab]
 	goal := strings.TrimSpace(argString(req, "goal"))
 	if goal == "" {
 		goal = state.goal
@@ -161,12 +170,7 @@ func (s *Server) handleTrialRecord(ctx context.Context, req mcp.CallToolRequest)
 	if err := store.CreateTrial(ctx, s.cfg.DB, tr); err != nil {
 		return errResult("trial_record", err)
 	}
-	s.updateLab(ctx, lab, func(_ *binding, st *labState) {
-		st.checked = false
-		if st.goal == state.goal {
-			st.goal = "" // it is on this trial, or replaced by the one that is
-		}
-	})
+	s.labTrialRecorded(ctx, lab, state.goal)
 	// A trial is the agent's own text: it carries the conversation's
 	// provenance stamps for its project, in the index alone (stamp.go).
 	if err := s.stampWorkItem(ctx, core.ItemKindTrial, id, project); err != nil {

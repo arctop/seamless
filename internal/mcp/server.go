@@ -475,10 +475,10 @@ func (s *Server) toolSchema(name string) (mcp.ToolInputSchema, bool) {
 type binding struct {
 	sessionID string // ULID of the bound session; "" marks a session-less (lab-only) entry
 	project   string // resolved project slug ("" = global)
-	lab       string // the lab last opened here (lab_open), inherited by trial_record while it is the only one
-	// labs are the labs opened on this connection, by name. The map is shared by
-	// every copy of the binding: read and write it under Server.mu alone.
-	labs      map[string]labState
+	// labs are the labs named on this connection, each in the scope that named
+	// it (labs.go: read them through knownLabs, which keeps the fence). The map is
+	// shared by every copy of the binding: read and write it under Server.mu alone.
+	labs      map[labKey]labState
 	touchedAt time.Time // last set/lookup; the sweep's staleness signal for session-less bindings
 	// account is the restricted account (access.AccountOf) whose session_start
 	// made the binding, "" for everyone else. A session belongs to the
@@ -819,9 +819,10 @@ func (s *Server) setBinding(ctx context.Context, sessionID, project string) {
 		account: access.AccountOf(ctx), process: callerAgentProcess(ctx)}
 	s.mu.Lock()
 	// The labs open here stay open: another session, or another project, is no
-	// other investigation. Another principal's request on this id inherits none.
+	// other investigation. What the new session may be told of them is judged on
+	// every call (labsTold). Another principal's request on this id inherits none.
 	if b, ok := s.bindings[id]; ok && b.account == next.account {
-		next.lab, next.labs = b.lab, b.labs
+		next.labs = b.labs
 	}
 	s.bindings[id] = next
 	s.mu.Unlock()
@@ -837,7 +838,7 @@ func (s *Server) setBinding(ctx context.Context, sessionID, project string) {
 // choice -- a named session, or another project -- made on top of the session
 // its hook started.
 //
-// A session-less entry -- created by setBindingLab on a connection that never
+// A session-less entry -- created by lab_open on a connection that never
 // ran session_start -- is not a binding: reporting it as bound would hand
 // resolveWriteScope/resolveReadScope an empty project (the global scope) and
 // shadow the ambient fallback, silently globalizing unscoped writes after a bare
@@ -901,7 +902,7 @@ func (s *Server) clearBinding(ctx context.Context) {
 	if !ok {
 		return
 	}
-	if b.lab == "" {
+	if len(b.labs) == 0 {
 		delete(s.bindings, id)
 		return
 	}
@@ -910,8 +911,8 @@ func (s *Server) clearBinding(ctx context.Context) {
 }
 
 // rawBinding returns the connection's bindings entry whether or not it carries
-// a session, refreshing its touchedAt. Only lab affinity reads through it --
-// a lab is legitimately bound on a connection with no session.
+// a session, refreshing its touchedAt: a lab is legitimately bound on a
+// connection with no session.
 func (s *Server) rawBinding(ctx context.Context) (binding, bool) {
 	id := s.mcpSessionID(ctx)
 	if id == "" {

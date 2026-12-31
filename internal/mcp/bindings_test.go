@@ -72,19 +72,21 @@ func hasBinding(s *Server, conn string) bool {
 }
 
 // TestLabOnlyBindingIsNotASessionBinding pins the getBinding/rawBinding split:
-// the session-less entry setBindingLab creates on an unbound connection keeps
-// its lab visible through boundLab but is never reported as a session binding,
+// the session-less entry openLab creates on an unbound connection keeps
+// its lab inheritable but is never reported as a session binding,
 // so scope resolution falls through to the ambient path instead of reading the
 // entry's empty (global) project.
 func TestLabOnlyBindingIsNotASessionBinding(t *testing.T) {
 	s, db := newBindingsServer(t)
 	ctx := connCtx(s, "conn-lab-only")
 
-	s.setBindingLab(ctx, "lab-1")
+	s.openLab(ctx, "lab-1")
 	require.True(t, hasBinding(s, "conn-lab-only"), "the lab-only entry must exist")
 	_, ok := s.getBinding(ctx)
 	require.False(t, ok, "a lab-only entry must not count as a session binding")
-	require.Equal(t, "lab-1", s.boundLab(ctx), "lab affinity must survive without a session binding")
+	lab, err := s.inheritedLab(ctx)
+	require.NoError(t, err)
+	require.Equal(t, "lab-1", lab, "lab affinity must survive without a session binding")
 
 	// Once a real session binds, the connection is session-bound again.
 	id := seedStatusSession(t, db, "sess/lab-bind", core.SessionActive, time.Now().UTC())
@@ -137,8 +139,8 @@ func TestBindingSweep_EvictsInactiveSessions(t *testing.T) {
 	s.setBinding(connCtx(s, "conn-completed"), completedID, "demo")
 	s.setBinding(connCtx(s, "conn-expired"), expiredID, "demo")
 	// Lab-only bindings: no session lifecycle to end them, so the TTL decides.
-	s.setBindingLab(connCtx(s, "conn-lab-fresh"), "lab-1")
-	s.setBindingLab(connCtx(s, "conn-lab-idle"), "lab-2")
+	s.openLab(connCtx(s, "conn-lab-fresh"), "lab-1")
+	s.openLab(connCtx(s, "conn-lab-idle"), "lab-2")
 	s.mu.Lock()
 	b := s.bindings["conn-lab-idle"]
 	b.touchedAt = time.Now().Add(-bindingIdleTTL - time.Minute)
@@ -220,7 +222,7 @@ func TestBindings_ConcurrentAccessAndSweep(t *testing.T) {
 				}
 				s.setBinding(ctx, id, "demo")
 				s.getBinding(ctx)
-				s.setBindingLab(ctx, "lab-x")
+				s.openLab(ctx, "lab-x")
 				s.evictSessionBindings(endedID)
 			}
 		}(i)
@@ -238,7 +240,7 @@ func TestBindings_ConcurrentAccessAndSweep(t *testing.T) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for conn, b := range s.bindings {
-		// A cross-goroutine evict between a conn's setBinding and setBindingLab
+		// A cross-goroutine evict between a conn's setBinding and openLab
 		// can legitimately leave a fresh session-less lab binding, so the
 		// invariant is: nothing may still point at the ended session.
 		require.NotEqual(t, endedID, b.sessionID,

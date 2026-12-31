@@ -146,7 +146,7 @@ func namedActor(ctx context.Context) (binding, bool) {
 }
 
 // statelessConnection reports whether this call's connection keeps no MCP
-// session, so nothing setBinding or setBindingLab records outlives the call.
+// session, so nothing setBinding or openLab records outlives the call.
 func (s *Server) statelessConnection(ctx context.Context) bool {
 	return s.mcpSessionID(ctx) == ""
 }
