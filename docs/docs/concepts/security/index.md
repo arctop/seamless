@@ -64,7 +64,10 @@ Everything else is something you set up or an agent asked for:
     written, changed or re-embedded, up to its first 8,000 characters. This
     covers every project, fenced and locked ones included;
   - what is searched for: each `recall` query, each search on the console's
-    Search page, and the title of a plan Claude Code saves in plan mode;
+    Search page, and the title of a plan Claude Code saves in plan mode. With
+    [research labs](https://thereisnospoon.org/docs/guides/research-trials/#prior-work) on, also a lab's name
+    and goal each time it is opened, and what an agent says it is about to try,
+    since both look for prior work;
   - the name and description of each new memory, to look for one that already
     says it. With [write screening](#screening) on, a memory whose text the
     screens hold is not looked up, and nothing of it is sent before you release
