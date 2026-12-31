@@ -60,7 +60,9 @@ Everything else is something you set up or an agent asked for:
 - **An embeddings provider, once you set one up.** Seamless calls one kind of
   model, an embedding model, which turns text into numbers for search by
   meaning. It runs no chat model. With an OpenAI key set, this is what goes to
-  OpenAI, or to the server `llm.openai.base_url` names:
+  OpenAI, or to the server `llm.openai.base_url` names; with
+  [Fireworks](/reference/configuration/#embeddings) chosen instead, to Fireworks
+  AI, or to the server `llm.fireworks.base_url` names:
   - the name, description and body of each memory and note, when it is
     written, changed or re-embedded, up to its first 8,000 characters. This
     covers every project, fenced and locked ones included;

@@ -48,7 +48,7 @@ violation is visible in the import block.
 | `agentproc` | foundation | Names the agent process (`claude` or `codex`) that launched a `seam` process - its nearest non-shell ancestor, as pid plus start time. The SessionStart hook stamps it on the ambient session and the MCP transports send it, which binds a connection to its agent's session. | - |
 | `store` | foundation | SQLite: connection setup, migrations, FTS5, embeddings, and every query. Sessions, tasks (including the dependency-aware ready-queue and lease-based claims), trials, proposals, settings, and the retrieval stats live here. | `core`, `config` |
 | `events` | foundation | The append-only event log - the single write path for the record of what happened - plus SSE fan-out to subscribers. | `core` |
-| `llm` | foundation | Embeddings from OpenAI (default) or Ollama, with the remote/local error taxonomy. No chat model. | `config` |
+| `llm` | foundation | Embeddings from OpenAI (default), Fireworks or Ollama, with the remote/local error taxonomy. No chat model. | `config` |
 | `markdown` | foundation | Rendering a body to HTML with raw HTML disabled and a bluemonday UGC policy on the output. | `core` |
 | `files` | domain | The markdown layer: frontmatter parse/render, atomic writes, the watcher, startup reconciliation, and synchronous indexing of what it wrote. | `core`, `llm`, `store`, `validate` |
 | `lifecycle` | domain | Supersession, archival, provenance. The only writer of `invalid_at`/`superseded_by`. | `core`, `files` |

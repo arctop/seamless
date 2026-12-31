@@ -161,6 +161,54 @@ that sets one runs only with a release that knows it. The example file spells
 out the keys whose default has a value and leaves `check`, `auto` and
 `release_signers`, whose default is unset, commented out.
 
+### Embeddings {#embeddings}
+
+`llm.provider` names who turns text into vectors, which is what lets search and
+recall match by meaning. With no provider set up, both match words alone.
+
+| Provider | What it needs | Default model |
+|---|---|---|
+| `openai` (the default) | `llm.openai.api_key` | `text-embedding-3-large` |
+| `fireworks` | `llm.fireworks.api_key` | `fireworks/qwen3-embedding-8b` |
+| `ollama` | Ollama running, with the model pulled | `qwen3-embedding:8b` |
+
+For [Fireworks AI](https://docs.fireworks.ai/guides/querying-embeddings-models),
+which hosts open models:
+
+```yaml
+llm:
+  provider: fireworks
+  fireworks:
+    api_key: "<your Fireworks key>"
+```
+
+- **`embedding_model`** is a model id, or the path of a dedicated deployment,
+  `accounts/<account>/deployments/<deployment>`. Seamless sends up to the first
+  8,000 characters of a memory or note, so choose a model that takes that much:
+  one limited to 512 tokens refuses the longer ones, and those stay out of
+  search by meaning.
+- **`embedding_dims`** is 0, the model's own size. The Qwen3 embedding models and
+  `nomic-ai/nomic-embed-text-v1.5` also take a smaller number, for shorter
+  vectors. Any other model refuses one.
+- **Voyage models** are made to be told whether a text is a document or a query.
+  Seamless does not tell them, so they work below their best.
+
+After you change the provider, the model or its size:
+
+1. Restart the daemon. `seamlessd doctor`'s `embedder` row says whether the
+   provider answers.
+2. Choose **Re-embed all** in Settings → [Knowledge
+   engine](https://thereisnospoon.org/docs/reference/console/#knowledge-engine). Vectors of two models cannot be
+   compared, so until then what was embedded before is found by words alone.
+3. Look at what search finds. `search.semantic_floor` and
+   `gardener.dedup_threshold` are similarity scores set for OpenAI's
+   `text-embedding-3` models, and another model scores the same texts
+   differently.
+
+An older seamlessd refuses a config file that has an `llm.fireworks` block:
+remove the block before you go back to one. What is sent to a provider is in
+[Security](https://thereisnospoon.org/docs/concepts/security/#outbound).
+
 ### Retired chat keys {#retired-chat-keys}
 
 Seamless runs no chat model: `llm:` configures embeddings, and nothing else.
@@ -187,7 +235,7 @@ older install is in [Update](https://thereisnospoon.org/docs/updating/#no-chat-m
 `llm.provider: anthropic` still loads too. Anthropic has no embeddings API, so
 it turns embeddings off: recall and search match words only, and the
 gardener's near-duplicate pass has nothing to compare. Doctor's `llm` row says
-so; set `openai` or `ollama` to turn embeddings on.
+so; set `openai`, `fireworks` or `ollama` to turn embeddings on.
 
 ### Scheduled backups {#backups}
 
@@ -663,6 +711,10 @@ rejected until one is set - `seamlessd doctor` reports it as a warning.
 | `llm.openai.base_url` | string | `https://api.openai.com/v1` |
 | `llm.openai.embedding_model` | string | `text-embedding-3-large` |
 | `llm.openai.embedding_dims` | int | `3072` |
+| `llm.fireworks.api_key` | string | - |
+| `llm.fireworks.base_url` | string | `https://api.fireworks.ai/inference/v1` |
+| `llm.fireworks.embedding_model` | string | `fireworks/qwen3-embedding-8b` |
+| `llm.fireworks.embedding_dims` | int | - |
 | `llm.ollama.base_url` | string | `http://127.0.0.1:11434` |
 | `llm.ollama.embedding_model` | string | `qwen3-embedding:8b` |
 | `llm.ollama.embedding_dims` | int | - |
@@ -1123,14 +1175,15 @@ search:
   # hits the keyword leg also matched are exempt. Without a floor the cosine leg
   # is pure nearest-neighbor, so any query -- including nonsense -- fills the
   # page to its limit. 0 disables the floor. Useful values depend on the
-  # embedding model; 0.3 suits OpenAI text-embedding-3-*.
+  # embedding model; 0.3 suits OpenAI text-embedding-3-*. After changing the
+  # provider or model, check it, and gardener.dedup_threshold, against results.
   # env: SEAMLESS_SEARCH_SEMANTIC_FLOOR
   semantic_floor: 0.3
 
 llm:
   # The provider Seamless asks for embeddings, which semantic search and the
   # near-duplicate checks read; it runs no chat model. OpenAI is the default and
-  # the first-class provider. One of: openai | ollama.
+  # the first-class provider. One of: openai | fireworks | ollama.
   # env: SEAMLESS_LLM_PROVIDER
   provider: "openai"
 
@@ -1143,6 +1196,21 @@ llm:
     # first embedding response (the store records dims per row regardless).
     # Maximum: 65536.
     embedding_dims: 3072
+
+  fireworks:
+    # Fireworks AI (fireworks.ai): open embedding models, hosted.
+    # env: SEAMLESS_FIREWORKS_API_KEY
+    api_key: ""
+    base_url: "https://api.fireworks.ai/inference/v1"
+    # A model id, or a dedicated deployment's path
+    # (accounts/<account>/deployments/<deployment>). The default runs on
+    # Fireworks's shared service. Seamless sends up to 8,000 characters of an
+    # item, so a model that takes 512 tokens refuses the longer ones.
+    embedding_model: "fireworks/qwen3-embedding-8b"
+    # 0 = the model's own size, which every model accepts. A resizable model
+    # (qwen3-embedding-*, nomic-embed-text-v1.5) takes a smaller one, for shorter
+    # vectors; any other refuses it. Maximum: 65536.
+    embedding_dims: 0
 
   ollama:
     base_url: "http://127.0.0.1:11434"

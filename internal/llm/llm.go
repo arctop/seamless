@@ -2,8 +2,8 @@
 // nothing else: Seamless runs no chat model. It is ported and trimmed from Seam
 // v1 internal/ai, for brute-force cosine search over locally stored vectors.
 //
-// OpenAI is the first-class provider; Ollama is the local/dev provider (no API
-// cost). Anthropic has no embeddings API and is rejected by the factory.
+// OpenAI is the first-class provider; Fireworks AI hosts open models behind the
+// same protocol; Ollama is the local/dev provider (no API cost). Anthropic has no embeddings API and is rejected by the factory.
 package llm
 
 import (
@@ -75,7 +75,8 @@ type Embedder interface {
 }
 
 // NewEmbedder builds the embedder selected by cfg.Provider. Anthropic, which has
-// no embeddings API, is rejected: embeddings must come from OpenAI or Ollama.
+// no embeddings API, is rejected: embeddings must come from OpenAI, Fireworks or
+// Ollama.
 func NewEmbedder(cfg config.LLM) (Embedder, error) {
 	switch cfg.Provider {
 	case config.ProviderOpenAI:
@@ -86,13 +87,21 @@ func NewEmbedder(cfg config.LLM) (Embedder, error) {
 			return nil, fmt.Errorf("llm.NewEmbedder: %w", err)
 		}
 		return NewOpenAIEmbedder(cfg.OpenAI.APIKey, cfg.OpenAI.BaseURL, cfg.OpenAI.EmbeddingModel, cfg.OpenAI.EmbeddingDims), nil
+	case config.ProviderFireworks:
+		if cfg.Fireworks.APIKey == "" {
+			return nil, fmt.Errorf("llm.NewEmbedder: fireworks selected but api_key is empty")
+		}
+		if err := validateBaseURL("llm.fireworks.base_url", cfg.Fireworks.BaseURL); err != nil {
+			return nil, fmt.Errorf("llm.NewEmbedder: %w", err)
+		}
+		return NewFireworksEmbedder(cfg.Fireworks.APIKey, cfg.Fireworks.BaseURL, cfg.Fireworks.EmbeddingModel, cfg.Fireworks.EmbeddingDims), nil
 	case config.ProviderOllama:
 		if err := validateBaseURL("llm.ollama.base_url", cfg.Ollama.BaseURL); err != nil {
 			return nil, fmt.Errorf("llm.NewEmbedder: %w", err)
 		}
 		return NewOllamaEmbedder(cfg.Ollama.BaseURL, cfg.Ollama.EmbeddingModel), nil
 	case config.ProviderAnthropic:
-		return nil, fmt.Errorf("llm.NewEmbedder: anthropic has no embeddings API; set llm.provider to openai or ollama")
+		return nil, fmt.Errorf("llm.NewEmbedder: anthropic has no embeddings API; set llm.provider to openai, fireworks or ollama")
 	default:
 		return nil, fmt.Errorf("llm.NewEmbedder: unknown provider %q", cfg.Provider)
 	}

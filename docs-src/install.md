@@ -321,7 +321,7 @@ What you are accepting when you run this:
   outbound request on an agent's behalf, and its destination ports are restricted
   to `capture.allowed_ports` (80 and 443 by default) - never "any port".
 - **No product telemetry.** Seamless sends no usage or analytics data. The
-  outbound traffic is: text to be embedded, once you configure OpenAI (use
+  outbound traffic is: text to be embedded, once you configure OpenAI or Fireworks (use
   Ollama to keep it local; [exactly what is sent](/concepts/security/#outbound)),
   URLs an agent explicitly asks
   `capture_url` to fetch, the GitHub release check and download that an

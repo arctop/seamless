@@ -130,7 +130,7 @@ func TestGenerateConfigCoversExample(t *testing.T) {
 		"addr", "data_dir", "mcp.api_key",
 		"budgets.max_briefing_tokens", "budgets.recall_budget_tokens",
 		"briefing.findings_count", "briefing.hard_cap_multiplier",
-		"llm.provider", "llm.openai.embedding_model", "llm.ollama.base_url",
+		"llm.provider", "llm.openai.embedding_model", "llm.fireworks.embedding_model", "llm.ollama.base_url",
 		"gardener.enabled", "gardener.session_idle_minutes",
 		"capture.allowed_ports", "plan_capture.enabled",
 		"update.check", "update.check_interval", "update.auto", "update.max_defer", "update.min_age",

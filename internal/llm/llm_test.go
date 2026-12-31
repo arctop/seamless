@@ -108,6 +108,45 @@ func TestOpenAIStatusMapping(t *testing.T) {
 	}
 }
 
+// Fireworks speaks OpenAI's protocol at an address of its own. Its default
+// sends no dimensions, which a model that is not resizable refuses, and an
+// error names Fireworks and says what it answered.
+func TestFireworksEmbed(t *testing.T) {
+	refuse := false
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		require.Equal(t, "/embeddings", r.URL.Path)
+		require.Equal(t, "Bearer fw-test", r.Header.Get("Authorization"))
+		var raw map[string]any
+		require.NoError(t, json.NewDecoder(r.Body).Decode(&raw))
+		if refuse {
+			require.EqualValues(t, 128, raw["dimensions"])
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = w.Write([]byte(`{"error":{"message":"model: example/fixed is not resizable"}}`))
+			return
+		}
+		require.Equal(t, map[string]any{"input": "hi", "model": "fireworks/qwen3-embedding-8b"}, raw)
+		_, _ = w.Write([]byte(`{"object":"list","data":[{"index":0,"object":"embedding","embedding":[3.0,-4.0]}]}`))
+	}))
+	defer srv.Close()
+
+	cfg := config.Defaults().LLM
+	cfg.Provider, cfg.Fireworks.APIKey = config.ProviderFireworks, "fw-test"
+	require.Equal(t, defaultFireworksBaseURL, cfg.Fireworks.BaseURL)
+	cfg.Fireworks.BaseURL = srv.URL
+	e, err := NewEmbedder(cfg)
+	require.NoError(t, err)
+	require.Equal(t, cfg.EmbeddingModel(), e.Model())
+	vec, err := e.Embed(context.Background(), "hi")
+	require.NoError(t, err)
+	require.Equal(t, []float32{3, -4}, vec, "kept as sent: not every model answers a unit vector")
+
+	refuse = true
+	_, err = NewFireworksEmbedder("fw-test", srv.URL, "example/fixed", 128).Embed(context.Background(), "hi")
+	require.ErrorContains(t, err, "llm.Fireworks.Embed")
+	require.ErrorContains(t, err, "is not resizable")
+	require.Equal(t, defaultFireworksBaseURL, NewFireworksEmbedder("k", "", "m", 0).baseURL)
+}
+
 func TestNewEmbedderSelectsProvider(t *testing.T) {
 	openai := config.LLM{
 		Provider: config.ProviderOpenAI,
@@ -131,6 +170,9 @@ func TestNewEmbedderRejects(t *testing.T) {
 	// OpenAI selected but no key.
 	_, err := NewEmbedder(config.LLM{Provider: config.ProviderOpenAI})
 	require.Error(t, err)
+
+	_, err = NewEmbedder(config.LLM{Provider: config.ProviderFireworks})
+	require.ErrorContains(t, err, "fireworks selected but api_key is empty")
 
 	// Anthropic has no embeddings API.
 	_, err = NewEmbedder(config.LLM{Provider: config.ProviderAnthropic})
@@ -177,12 +219,17 @@ func TestValidateBaseURL(t *testing.T) {
 	}
 }
 
-// The factory is the single construction point for both providers, so the
+// The factory is the single construction point for every provider, so the
 // base_url check belongs there next to the existing api_key check.
 func TestNewEmbedderRejectsBadBaseURL(t *testing.T) {
 	openai := config.LLM{Provider: config.ProviderOpenAI, OpenAI: config.OpenAI{APIKey: "sk-x", BaseURL: "notaurl"}}
 	_, err := NewEmbedder(openai)
 	require.ErrorIs(t, err, ErrConfig)
+
+	fireworks := config.LLM{Provider: config.ProviderFireworks, Fireworks: config.Fireworks{APIKey: "fw-x", BaseURL: "api.fireworks.ai/inference/v1"}}
+	_, err = NewEmbedder(fireworks)
+	require.ErrorIs(t, err, ErrConfig)
+	require.ErrorContains(t, err, "llm.fireworks.base_url")
 
 	ollama := config.LLM{Provider: config.ProviderOllama, Ollama: config.Ollama{BaseURL: "htp://x"}}
 	_, err = NewEmbedder(ollama)

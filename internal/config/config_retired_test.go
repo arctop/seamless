@@ -147,7 +147,7 @@ func TestConfigRetired_ABareAnthropicHeadingLoads(t *testing.T) {
 }
 
 // provider: anthropic still loads, though Seamless has nothing to ask it for;
-// an unknown provider's refusal offers the two that embed.
+// an unknown provider's refusal offers the three that embed.
 func TestConfigRetired_TheAnthropicProviderStillLoads(t *testing.T) {
 	isolateRetiredEnv(t)
 	cfg, err := LoadFrom(writeConfig(t, "llm:\n  provider: anthropic\n"))
@@ -157,7 +157,7 @@ func TestConfigRetired_TheAnthropicProviderStillLoads(t *testing.T) {
 	require.Empty(t, cfg.RetiredChatKeysSet(), "the provider key itself is not retired")
 
 	_, err = LoadFrom(writeConfig(t, "llm:\n  provider: other\n"))
-	require.ErrorContains(t, err, "want openai or ollama")
+	require.ErrorContains(t, err, "want openai, fireworks or ollama")
 }
 
 // Each retired variable is the name the loader read before: SEAMLESS_ and the

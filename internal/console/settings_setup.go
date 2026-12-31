@@ -129,7 +129,7 @@ func (s *Service) setupData(ctx context.Context) setupPanel {
 
 // embedOffFix is how semantic recall comes on where no provider is set up:
 // the hint on Your setup's Semantic recall row and on Knowledge engine's.
-const embedOffFix = "Search and recall use keywords only. Add an OpenAI key (or point Ollama at a local model) in the config file, then restart."
+const embedOffFix = "Search and recall use keywords only. Add an OpenAI or Fireworks key (or point Ollama at a local model) in the config file, then restart."
 
 // setupRecall is Your setup's Semantic recall row: its chip, the model in
 // use, and while it is off the fix, one hint away.

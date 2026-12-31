@@ -227,6 +227,7 @@ func TestLoadFrom_ExplicitInvalidNumericDoesNotDefault(t *testing.T) {
 		{"infinite semantic floor", "search:\n  semantic_floor: .inf\n", "search.semantic_floor"},
 		{"NaN briefing utility", "briefing:\n  utility_weight: .nan\n", "briefing.utility_weight"},
 		{"negative OpenAI dimensions", "llm:\n  openai:\n    embedding_dims: -1\n", "llm.openai.embedding_dims"},
+		{"negative Fireworks dimensions", "llm:\n  fireworks:\n    embedding_dims: -1\n", "llm.fireworks.embedding_dims"},
 		{"oversized Ollama dimensions", "llm:\n  ollama:\n    embedding_dims: 65537\n", "llm.ollama.embedding_dims"},
 	}
 

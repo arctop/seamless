@@ -162,7 +162,7 @@ cmd/seamlessd, cmd/seam, cmd/seambench, cmd/demoseed, cmd/docsgen
 - SQLite tests use a fresh on-disk DB in `t.TempDir()` or a named in-memory DB
   (`file:{t.Name()}?mode=memory&cache=shared`) -- never the unnamed shared-cache URI.
 - Migrations are exercised against a fresh DB in tests.
-- External services (Ollama, OpenAI) are mocked with `httptest.NewServer`. Never
+- External services (Ollama, OpenAI, Fireworks) are mocked with `httptest.NewServer`. Never
   hit a real network service in a unit test.
 - No `time.Sleep` for synchronization. Use channels, `sync.WaitGroup`, or polling
   with a deadline.

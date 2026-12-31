@@ -183,8 +183,8 @@ Piping a stranger's script into a shell deserves a read first - it is
 On a true first run - no config file anywhere - the bearer key is generated and
 written to `~/.config/seamless/seamless.yaml`. Nothing to copy, nothing to
 paste. No model key is required either: without one, recall runs on plain
-full-text search. Add OpenAI or Ollama in the
-[configuration](/reference/configuration/) when you want semantic recall; the
+full-text search. Add OpenAI, Fireworks or Ollama in the
+[configuration](/reference/configuration/#embeddings) when you want semantic recall; the
 key pays for embeddings and nothing else, since Seamless runs no chat model.
 
 `seamlessd doctor` is the checkpoint: it validates the config, reports the
@@ -1605,7 +1605,7 @@ What you are accepting when you run this:
   outbound request on an agent's behalf, and its destination ports are restricted
   to `capture.allowed_ports` (80 and 443 by default) - never "any port".
 - **No product telemetry.** Seamless sends no usage or analytics data. The
-  outbound traffic is: text to be embedded, once you configure OpenAI (use
+  outbound traffic is: text to be embedded, once you configure OpenAI or Fireworks (use
   Ollama to keep it local; [exactly what is sent](/concepts/security/#outbound)),
   URLs an agent explicitly asks
   `capture_url` to fetch, the GitHub release check and download that an
@@ -2274,7 +2274,7 @@ from you:
 - **An Anthropic key is not used.** `SEAMLESS_ANTHROPIC_API_KEY` is one of the
   retired variables. The daemon never read a plain `ANTHROPIC_API_KEY`, so one
   you set for another program changes nothing here. `llm.provider: anthropic`
-  still loads and means no embeddings: set `openai` or `ollama` to have them.
+  still loads and means no embeddings: set `openai`, `fireworks` or `ollama` to have them.
 - **An OpenAI key now means embeddings only**
   ([what is sent](/concepts/security/#outbound)).
 - **`gardener_request` and `gardener_split` are gone.** An agent files the same
@@ -4309,7 +4309,9 @@ Everything else is something you set up or an agent asked for:
 - **An embeddings provider, once you set one up.** Seamless calls one kind of
   model, an embedding model, which turns text into numbers for search by
   meaning. It runs no chat model. With an OpenAI key set, this is what goes to
-  OpenAI, or to the server `llm.openai.base_url` names:
+  OpenAI, or to the server `llm.openai.base_url` names; with
+  [Fireworks](/reference/configuration/#embeddings) chosen instead, to Fireworks
+  AI, or to the server `llm.fireworks.base_url` names:
   - the name, description and body of each memory and note, when it is
     written, changed or re-embedded, up to its first 8,000 characters. This
     covers every project, fenced and locked ones included;
@@ -14003,7 +14005,8 @@ so nothing inside needs rewriting. On one volume the move is a rename.
 **An outbound firewall** on this computer, such as LuLu or Little Snitch, treats
 the binaries at their new paths as new programs, and holds or blocks their
 connections until you allow them. Allow `/opt/seamless/bin/seamlessd` to reach
-your embeddings provider if you set one (`api.openai.com` for OpenAI), GitHub
+your embeddings provider if you set one (`api.openai.com` for OpenAI,
+`api.fireworks.ai` for Fireworks), GitHub
 (the update check and the releases it installs), and the pages your agents ask
 `capture_url` to fetch. `seam touchid enroll` downloads the Touch ID approver from GitHub, so allow the
 `seam` you run it with as well. Until you do, those calls fail: `seamlessd
@@ -22708,7 +22711,7 @@ Checks stop early if config or the database cannot be loaded at all.
 |---|---|
 | `binary` | The version that ran. |
 | `config` | Which file it loaded, or that it fell back to defaults + env. A `./seamless.yaml` found as the search's last step is an **info** line: `seam` never reads the working directory's file, so it names the `SEAMLESS_CONFIG=` that would make `seam` read the same one. |
-| `config permissions` | Who can read and rewrite that file. A file that holds a secret (`mcp.api_key`, `llm.openai.api_key`, a [retired](/reference/configuration/#retired-chat-keys) Anthropic key still in it, or a `server_url` or `base_url` with a user or password in it), and any `role: server` file, must be owner-only: a **warn** names a file or directory that grants group or other access, or a symlink, with the `chmod` that fixes it. A `role: client` file holding none of them may instead be a **shared client config**: a regular file owned by root or the [pinned daemon account](/guides/peer-auth/#deploy-it-the-daemon-runs-as-its-own-account), writable by no other account, under directories no other account can write (sticky ones aside). That is an **info** line, readable by every account; one that another account could rewrite is a **warn** naming how. A secret-free client file you own yourself keeps the owner-only rule. A [peer_auth](/guides/peer-auth/) daemon's own config is an **info** line here: the `peer_auth` rows hold it to `serve`'s rule instead (root's or the daemon's account's, writable by no other account, not world-readable), which the guide's `root:_seamless` `0640` layout meets. Windows is an **info** line: its ACLs are not checked. |
+| `config permissions` | Who can read and rewrite that file. A file that holds a secret (`mcp.api_key`, `llm.openai.api_key`, `llm.fireworks.api_key`, a [retired](/reference/configuration/#retired-chat-keys) Anthropic key still in it, or a `server_url` or `base_url` with a user or password in it), and any `role: server` file, must be owner-only: a **warn** names a file or directory that grants group or other access, or a symlink, with the `chmod` that fixes it. A `role: client` file holding none of them may instead be a **shared client config**: a regular file owned by root or the [pinned daemon account](/guides/peer-auth/#deploy-it-the-daemon-runs-as-its-own-account), writable by no other account, under directories no other account can write (sticky ones aside). That is an **info** line, readable by every account; one that another account could rewrite is a **warn** naming how. A secret-free client file you own yourself keeps the owner-only rule. A [peer_auth](/guides/peer-auth/) daemon's own config is an **info** line here: the `peer_auth` rows hold it to `serve`'s rule instead (root's or the daemon's account's, writable by no other account, not world-readable), which the guide's `root:_seamless` `0640` layout meets. Windows is an **info** line: its ACLs are not checked. |
 | `data_dir` | The resolved data directory. |
 | `mcp.api_key` | Set, or a warning that `/api/mcp` will reject everything. |
 | `llm` | The provider, or a warning that it cannot embed: its credential is missing, or it is `anthropic`, which has no embeddings API. |
@@ -24423,6 +24426,54 @@ that sets one runs only with a release that knows it. The example file spells
 out the keys whose default has a value and leaves `check`, `auto` and
 `release_signers`, whose default is unset, commented out.
 
+### Embeddings {#embeddings}
+
+`llm.provider` names who turns text into vectors, which is what lets search and
+recall match by meaning. With no provider set up, both match words alone.
+
+| Provider | What it needs | Default model |
+|---|---|---|
+| `openai` (the default) | `llm.openai.api_key` | `text-embedding-3-large` |
+| `fireworks` | `llm.fireworks.api_key` | `fireworks/qwen3-embedding-8b` |
+| `ollama` | Ollama running, with the model pulled | `qwen3-embedding:8b` |
+
+For [Fireworks AI](https://docs.fireworks.ai/guides/querying-embeddings-models),
+which hosts open models:
+
+```yaml
+llm:
+  provider: fireworks
+  fireworks:
+    api_key: "<your Fireworks key>"
+```
+
+- **`embedding_model`** is a model id, or the path of a dedicated deployment,
+  `accounts/<account>/deployments/<deployment>`. Seamless sends up to the first
+  8,000 characters of a memory or note, so choose a model that takes that much:
+  one limited to 512 tokens refuses the longer ones, and those stay out of
+  search by meaning.
+- **`embedding_dims`** is 0, the model's own size. The Qwen3 embedding models and
+  `nomic-ai/nomic-embed-text-v1.5` also take a smaller number, for shorter
+  vectors. Any other model refuses one.
+- **Voyage models** are made to be told whether a text is a document or a query.
+  Seamless does not tell them, so they work below their best.
+
+After you change the provider, the model or its size:
+
+1. Restart the daemon. `seamlessd doctor`'s `embedder` row says whether the
+   provider answers.
+2. Choose **Re-embed all** in Settings → [Knowledge
+   engine](/reference/console/#knowledge-engine). Vectors of two models cannot be
+   compared, so until then what was embedded before is found by words alone.
+3. Look at what search finds. `search.semantic_floor` and
+   `gardener.dedup_threshold` are similarity scores set for OpenAI's
+   `text-embedding-3` models, and another model scores the same texts
+   differently.
+
+An older seamlessd refuses a config file that has an `llm.fireworks` block:
+remove the block before you go back to one. What is sent to a provider is in
+[Security](/concepts/security/#outbound).
+
 ### Retired chat keys {#retired-chat-keys}
 
 Seamless runs no chat model: `llm:` configures embeddings, and nothing else.
@@ -24449,7 +24500,7 @@ older install is in [Update](/updating/#no-chat-model).
 `llm.provider: anthropic` still loads too. Anthropic has no embeddings API, so
 it turns embeddings off: recall and search match words only, and the
 gardener's near-duplicate pass has nothing to compare. Doctor's `llm` row says
-so; set `openai` or `ollama` to turn embeddings on.
+so; set `openai`, `fireworks` or `ollama` to turn embeddings on.
 
 ### Scheduled backups {#backups}
 
@@ -24925,6 +24976,10 @@ rejected until one is set - `seamlessd doctor` reports it as a warning.
 | `llm.openai.base_url` | string | `https://api.openai.com/v1` |
 | `llm.openai.embedding_model` | string | `text-embedding-3-large` |
 | `llm.openai.embedding_dims` | int | `3072` |
+| `llm.fireworks.api_key` | string | - |
+| `llm.fireworks.base_url` | string | `https://api.fireworks.ai/inference/v1` |
+| `llm.fireworks.embedding_model` | string | `fireworks/qwen3-embedding-8b` |
+| `llm.fireworks.embedding_dims` | int | - |
 | `llm.ollama.base_url` | string | `http://127.0.0.1:11434` |
 | `llm.ollama.embedding_model` | string | `qwen3-embedding:8b` |
 | `llm.ollama.embedding_dims` | int | - |
@@ -25385,14 +25440,15 @@ search:
   # hits the keyword leg also matched are exempt. Without a floor the cosine leg
   # is pure nearest-neighbor, so any query -- including nonsense -- fills the
   # page to its limit. 0 disables the floor. Useful values depend on the
-  # embedding model; 0.3 suits OpenAI text-embedding-3-*.
+  # embedding model; 0.3 suits OpenAI text-embedding-3-*. After changing the
+  # provider or model, check it, and gardener.dedup_threshold, against results.
   # env: SEAMLESS_SEARCH_SEMANTIC_FLOOR
   semantic_floor: 0.3
 
 llm:
   # The provider Seamless asks for embeddings, which semantic search and the
   # near-duplicate checks read; it runs no chat model. OpenAI is the default and
-  # the first-class provider. One of: openai | ollama.
+  # the first-class provider. One of: openai | fireworks | ollama.
   # env: SEAMLESS_LLM_PROVIDER
   provider: "openai"
 
@@ -25405,6 +25461,21 @@ llm:
     # first embedding response (the store records dims per row regardless).
     # Maximum: 65536.
     embedding_dims: 3072
+
+  fireworks:
+    # Fireworks AI (fireworks.ai): open embedding models, hosted.
+    # env: SEAMLESS_FIREWORKS_API_KEY
+    api_key: ""
+    base_url: "https://api.fireworks.ai/inference/v1"
+    # A model id, or a dedicated deployment's path
+    # (accounts/<account>/deployments/<deployment>). The default runs on
+    # Fireworks's shared service. Seamless sends up to 8,000 characters of an
+    # item, so a model that takes 512 tokens refuses the longer ones.
+    embedding_model: "fireworks/qwen3-embedding-8b"
+    # 0 = the model's own size, which every model accepts. A resizable model
+    # (qwen3-embedding-*, nomic-embed-text-v1.5) takes a smaller one, for shorter
+    # vectors; any other refuses it. Maximum: 65536.
+    embedding_dims: 0
 
   ollama:
     base_url: "http://127.0.0.1:11434"
@@ -36013,7 +36084,7 @@ violation is visible in the import block.
 | `agentproc` | foundation | Names the agent process (`claude` or `codex`) that launched a `seam` process - its nearest non-shell ancestor, as pid plus start time. The SessionStart hook stamps it on the ambient session and the MCP transports send it, which binds a connection to its agent's session. | - |
 | `store` | foundation | SQLite: connection setup, migrations, FTS5, embeddings, and every query. Sessions, tasks (including the dependency-aware ready-queue and lease-based claims), trials, proposals, settings, and the retrieval stats live here. | `core`, `config` |
 | `events` | foundation | The append-only event log - the single write path for the record of what happened - plus SSE fan-out to subscribers. | `core` |
-| `llm` | foundation | Embeddings from OpenAI (default) or Ollama, with the remote/local error taxonomy. No chat model. | `config` |
+| `llm` | foundation | Embeddings from OpenAI (default), Fireworks or Ollama, with the remote/local error taxonomy. No chat model. | `config` |
 | `markdown` | foundation | Rendering a body to HTML with raw HTML disabled and a bluemonday UGC policy on the output. | `core` |
 | `files` | domain | The markdown layer: frontmatter parse/render, atomic writes, the watcher, startup reconciliation, and synchronous indexing of what it wrote. | `core`, `llm`, `store`, `validate` |
 | `lifecycle` | domain | Supersession, archival, provenance. The only writer of `invalid_at`/`superseded_by`. | `core`, `files` |

@@ -137,7 +137,7 @@ func TestLLMCheck_NamesWhatEmbeddingsDo(t *testing.T) {
 	row := llmCheck(cfg)
 	require.Equal(t, statusWarn, row.status)
 	require.Contains(t, row.detail, "turns embeddings off")
-	require.Contains(t, row.detail, "set llm.provider to openai or ollama")
+	require.Contains(t, row.detail, "set llm.provider to openai, fireworks or ollama")
 	require.Equal(t, statusWarn, embedderCheck(cfg).status, "the embedder's row agrees")
 
 	cfg.LLM.Provider = config.ProviderOpenAI
@@ -147,4 +147,10 @@ func TestLLMCheck_NamesWhatEmbeddingsDo(t *testing.T) {
 
 	cfg.LLM.OpenAI.APIKey = "sk-test"
 	require.Equal(t, check{statusOK, "llm", "provider=openai"}, llmCheck(cfg))
+
+	cfg.LLM.Provider = config.ProviderFireworks
+	require.Equal(t, check{statusWarn, "llm", "provider=fireworks but fireworks.api_key empty (embeddings will fail)"}, llmCheck(cfg))
+	require.Equal(t, check{statusWarn, "embedder", "provider=fireworks but fireworks.api_key is empty (recall degrades to FTS)"}, embedderCheck(cfg))
+	cfg.LLM.Fireworks.APIKey = "fw-x"
+	require.Equal(t, check{statusOK, "llm", "provider=fireworks"}, llmCheck(cfg))
 }
