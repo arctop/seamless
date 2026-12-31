@@ -98,6 +98,11 @@ var budgetPageDrift = map[string]int{
 // and far past any drift. A row recorded at 23:00 UTC failed on the same
 // tree from 00:30 to about 16:00 UTC. The all-time view lists the cap's 200
 // rows at any hour.
+//
+// Retrieval's charts are the all-time view for the same reason. Their default
+// is the last 24 hours too, and over a week of clock times, three hours
+// apart, that page moved 9.1% in elements and was over its ceiling at 11 of
+// 56. All time moved 3.8%.
 var budgetPages = []budgetPage{
 	{"the bare shell", budgetBareShell, 22_658, 296, 22_660, 296},
 	{"home", "/console/", 50_766, 651, 50_974, 655},
@@ -112,7 +117,7 @@ var budgetPages = []budgetPage{
 	{"memories", "/console/memories", 87_696, 1_160, 102_232, 1_317},
 	{"notes", "/console/notes", 75_525, 962, 94_874, 1_202},
 	{"search", "/console/search?q=deploy", 33_719, 441, 119_302, 1_625},
-	{"Review with Retrieval's charts", "/console/gardener?charts=1", 68_636, 1_049, 164_172, 2_499},
+	{"Review with Retrieval's charts", "/console/gardener?charts=1&w=all", 83_366, 1_292, 198_685, 3_192},
 	{"gardener", "/console/gardener", 33_695, 448, 33_713, 448},
 	{"mishaps", "/console/mishaps", 50_356, 777, 156_261, 2_481},
 	{"diary", "/console/diary?day={day}", 102_416, 1_405, 137_475, 1_941},
