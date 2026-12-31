@@ -547,12 +547,27 @@ logged in. Install it as <code>/Library/LaunchDaemons/com.arctop.seamless.daemon
 </span></span><span class="line"><span class="cl">  <span class="nt">&lt;key&gt;</span>RunAtLoad<span class="nt">&lt;/key&gt;</span>         <span class="nt">&lt;true/&gt;</span>
 </span></span><span class="line"><span class="cl">  <span class="nt">&lt;key&gt;</span>KeepAlive<span class="nt">&lt;/key&gt;</span>         <span class="nt">&lt;true/&gt;</span>
 </span></span><span class="line"><span class="cl">  <span class="nt">&lt;key&gt;</span>ThrottleInterval<span class="nt">&lt;/key&gt;</span>  <span class="nt">&lt;integer&gt;</span>10<span class="nt">&lt;/integer&gt;</span>
+</span></span><span class="line"><span class="cl">  <span class="nt">&lt;key&gt;</span>ProcessType<span class="nt">&lt;/key&gt;</span>       <span class="nt">&lt;string&gt;</span>Interactive<span class="nt">&lt;/string&gt;</span>
 </span></span><span class="line"><span class="cl">  <span class="nt">&lt;key&gt;</span>StandardOutPath<span class="nt">&lt;/key&gt;</span>   <span class="nt">&lt;string&gt;</span>/opt/seamless/data/seamlessd.log<span class="nt">&lt;/string&gt;</span>
 </span></span><span class="line"><span class="cl">  <span class="nt">&lt;key&gt;</span>StandardErrorPath<span class="nt">&lt;/key&gt;</span> <span class="nt">&lt;string&gt;</span>/opt/seamless/data/seamlessd.log<span class="nt">&lt;/string&gt;</span>
 </span></span><span class="line"><span class="cl"><span class="nt">&lt;/dict&gt;</span>
 </span></span><span class="line"><span class="cl"><span class="nt">&lt;/plist&gt;</span>
 </span></span></code></pre></div>
-<p><code>Umask</code> 63 is <code>077</code>. The controls are the system domain's, all with <code>sudo</code>:</p>
+<p><code>Umask</code> 63 is <code>077</code>. <code>ProcessType</code> <code>Interactive</code> matters on a busy Mac: without
+it macOS throttles the daemon's CPU and I/O and runs it below ordinary
+programs, so while a build or a test suite keeps every core busy, agents' hooks
+run out of their time and answer with less. The per-user LaunchAgent and the
+relay's service have it too.</p>
+<p>An update replaces the binaries, not this file. On a Mac set up before
+Seamless wrote the key, <code>seamlessd doctor</code> warns (<code>service priority</code>); add it
+and load the file again (a <code>kickstart</code> alone does not read it):</p>
+<div class="code-block" data-lang="bash"><pre class="chroma"><code><span class="line"><span class="cl">sudo plutil -replace ProcessType -string Interactive /Library/LaunchDaemons/com.arctop.seamless.daemon.plist
+</span></span><span class="line"><span class="cl">sudo launchctl bootout system/com.arctop.seamless.daemon
+</span></span><span class="line"><span class="cl">sudo launchctl bootstrap system /Library/LaunchDaemons/com.arctop.seamless.daemon.plist
+</span></span></code></pre></div>
+<p>If <code>bootstrap</code> answers <code>Input/output error</code>, the old daemon is still stopping:
+run that line again.</p>
+<p>The controls are the system domain's, all with <code>sudo</code>:</p>
 <div class="code-block" data-lang="bash"><pre class="chroma"><code><span class="line"><span class="cl">sudo plutil -lint /Library/LaunchDaemons/com.arctop.seamless.daemon.plist
 </span></span><span class="line"><span class="cl">sudo launchctl bootstrap system /Library/LaunchDaemons/com.arctop.seamless.daemon.plist
 </span></span><span class="line"><span class="cl">sudo launchctl kickstart -k system/com.arctop.seamless.daemon   <span class="c1"># restart</span>
@@ -624,6 +639,7 @@ it). On macOS it is the LaunchDaemon
 </span></span><span class="line"><span class="cl">  <span class="nt">&lt;key&gt;</span>RunAtLoad<span class="nt">&lt;/key&gt;</span>         <span class="nt">&lt;true/&gt;</span>
 </span></span><span class="line"><span class="cl">  <span class="nt">&lt;key&gt;</span>KeepAlive<span class="nt">&lt;/key&gt;</span>         <span class="nt">&lt;true/&gt;</span>
 </span></span><span class="line"><span class="cl">  <span class="nt">&lt;key&gt;</span>ThrottleInterval<span class="nt">&lt;/key&gt;</span>  <span class="nt">&lt;integer&gt;</span>10<span class="nt">&lt;/integer&gt;</span>
+</span></span><span class="line"><span class="cl">  <span class="nt">&lt;key&gt;</span>ProcessType<span class="nt">&lt;/key&gt;</span>       <span class="nt">&lt;string&gt;</span>Interactive<span class="nt">&lt;/string&gt;</span>
 </span></span><span class="line"><span class="cl">  <span class="nt">&lt;key&gt;</span>StandardOutPath<span class="nt">&lt;/key&gt;</span>   <span class="nt">&lt;string&gt;</span>/opt/seamless/home/relay.log<span class="nt">&lt;/string&gt;</span>
 </span></span><span class="line"><span class="cl">  <span class="nt">&lt;key&gt;</span>StandardErrorPath<span class="nt">&lt;/key&gt;</span> <span class="nt">&lt;string&gt;</span>/opt/seamless/home/relay.log<span class="nt">&lt;/string&gt;</span>
 </span></span><span class="line"><span class="cl"><span class="nt">&lt;/dict&gt;</span>

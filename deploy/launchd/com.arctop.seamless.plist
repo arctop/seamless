@@ -7,7 +7,8 @@
   installed copy; re-run `make install` to update.
 
   This is the clone's copy. docs/install (the curl | sh path) inlines the same job because
-  it is fetched alone, with no checkout to read a template out of -- keep the two in step.
+  it is fetched alone, with no checkout to read a template out of: keep the two in step.
+  (No double hyphen in this comment: XML allows none, and doctor reads this file.)
 -->
 <plist version="1.0">
 <dict>
@@ -27,6 +28,8 @@
   <true/>
   <key>KeepAlive</key>
   <true/>
+  <key>ProcessType</key>
+  <string>Interactive</string>
   <key>StandardOutPath</key>
   <string>__LOG__</string>
   <key>StandardErrorPath</key>

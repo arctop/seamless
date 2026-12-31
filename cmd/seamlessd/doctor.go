@@ -97,12 +97,15 @@ type doctorMachine struct {
 	// setupState reads seamlessd peer-auth setup's state file; nil reads
 	// none, and no row is shown.
 	setupState func(string) ([]byte, error)
+	// servicePlist reads a launchd service file; nil reads none, and no row
+	// is shown.
+	servicePlist func(string) ([]byte, error)
 }
 
 // hostDoctorMachine is this machine.
 func hostDoctorMachine() doctorMachine {
 	return doctorMachine{goos: runtime.GOOS, sharedConfig: defaultSharedConfigEnv(), relay: defaultRelayDoctorEnv(), peerAuth: defaultPeerAuthEnv(),
-		setupState: os.ReadFile}
+		setupState: os.ReadFile, servicePlist: os.ReadFile}
 }
 
 // doctorOn is doctor reading the machine through m.
@@ -137,6 +140,11 @@ func doctorOn(args []string, m doctorMachine) error {
 	// that never began one.
 	if m.setupState != nil {
 		checks = append(checks, pasStatusDoctor(m.setupState)...)
+	}
+	// The macOS service files, whichever role this config has: the owner of a
+	// peer_auth daemon runs doctor with a client's.
+	if m.servicePlist != nil {
+		checks = append(checks, servicePriorityChecks(m.goos, homeDir(), m.servicePlist)...)
 	}
 
 	// The role branch, and it is placed here because everything below it reads

@@ -315,13 +315,33 @@ logged in. Install it as `/Library/LaunchDaemons/com.arctop.seamless.daemon.plis
   <key>RunAtLoad</key>         <true/>
   <key>KeepAlive</key>         <true/>
   <key>ThrottleInterval</key>  <integer>10</integer>
+  <key>ProcessType</key>       <string>Interactive</string>
   <key>StandardOutPath</key>   <string>/opt/seamless/data/seamlessd.log</string>
   <key>StandardErrorPath</key> <string>/opt/seamless/data/seamlessd.log</string>
 </dict>
 </plist>
 ```
 
-`Umask` 63 is `077`. The controls are the system domain's, all with `sudo`:
+`Umask` 63 is `077`. `ProcessType` `Interactive` matters on a busy Mac: without
+it macOS throttles the daemon's CPU and I/O and runs it below ordinary
+programs, so while a build or a test suite keeps every core busy, agents' hooks
+run out of their time and answer with less. The per-user LaunchAgent and the
+relay's service have it too.
+
+An update replaces the binaries, not this file. On a Mac set up before
+Seamless wrote the key, `seamlessd doctor` warns (`service priority`); add it
+and load the file again (a `kickstart` alone does not read it):
+
+```bash
+sudo plutil -replace ProcessType -string Interactive /Library/LaunchDaemons/com.arctop.seamless.daemon.plist
+sudo launchctl bootout system/com.arctop.seamless.daemon
+sudo launchctl bootstrap system /Library/LaunchDaemons/com.arctop.seamless.daemon.plist
+```
+
+If `bootstrap` answers `Input/output error`, the old daemon is still stopping:
+run that line again.
+
+The controls are the system domain's, all with `sudo`:
 
 ```bash
 sudo plutil -lint /Library/LaunchDaemons/com.arctop.seamless.daemon.plist
@@ -403,6 +423,7 @@ it). On macOS it is the LaunchDaemon
   <key>RunAtLoad</key>         <true/>
   <key>KeepAlive</key>         <true/>
   <key>ThrottleInterval</key>  <integer>10</integer>
+  <key>ProcessType</key>       <string>Interactive</string>
   <key>StandardOutPath</key>   <string>/opt/seamless/home/relay.log</string>
   <key>StandardErrorPath</key> <string>/opt/seamless/home/relay.log</string>
 </dict>

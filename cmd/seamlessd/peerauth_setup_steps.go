@@ -568,7 +568,8 @@ func pasDaemonUnitPath() string  { return "/etc/systemd/system/" + systemDaemonU
 
 // pasDaemonPlist is the LaunchDaemon (docs-src/reference/service.md, "A
 // system service for peer_auth"): the account, umask 077, kept alive, so it
-// starts again after the clean exit an update ends it with.
+// starts again after the clean exit an update ends it with. ProcessType is
+// launchdProcessType, as in every service file Seamless writes.
 func pasDaemonPlist(p pasPlan) string {
 	return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -592,6 +593,7 @@ func pasDaemonPlist(p pasPlan) string {
   <key>RunAtLoad</key>         <true/>
   <key>KeepAlive</key>         <true/>
   <key>ThrottleInterval</key>  <integer>10</integer>
+  <key>ProcessType</key>       <string>Interactive</string>
   <key>StandardOutPath</key>   <string>` + pasData + `/seamlessd.log</string>
   <key>StandardErrorPath</key> <string>` + pasData + `/seamlessd.log</string>
 </dict>
