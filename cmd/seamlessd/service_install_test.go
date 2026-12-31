@@ -41,6 +41,7 @@ type serviceTaskDoc struct {
 		Enabled                    string `xml:"Enabled"`
 		Hidden                     string `xml:"Hidden"`
 		ExecutionTimeLimit         string `xml:"ExecutionTimeLimit"`
+		Priority                   string `xml:"Priority"`
 		RestartOnFailure           struct {
 			Interval string `xml:"Interval"`
 			Count    string `xml:"Count"`
@@ -115,6 +116,7 @@ func TestServiceTaskPlan(t *testing.T) {
 			require.Equal(t, "IgnoreNew", doc.Settings.MultipleInstancesPolicy)
 			require.Equal(t, "false", doc.Settings.Hidden)
 			require.Equal(t, "PT0S", doc.Settings.ExecutionTimeLimit, "a daemon has no time limit")
+			require.Equal(t, "4", doc.Settings.Priority, "the normal class: 7, the default, runs the daemon below ordinary programs")
 			require.Equal(t, "true", doc.Settings.AllowStartOnDemand, "schtasks /Run and seamlessd start need it")
 			require.Equal(t, "true", doc.Settings.Enabled)
 			require.Equal(t, "false", doc.Settings.DisallowStartIfOnBatteries)
@@ -171,6 +173,9 @@ func TestServiceTaskDescription_IsTheInstallers(t *testing.T) {
 	m = regexp.MustCompile(`(?m)^\$ServiceProtocol = '([^']*)'`).FindSubmatch(raw)
 	require.NotNil(t, m, "docs/install.ps1 sets $ServiceProtocol")
 	require.Equal(t, serviceProtocolLine, string(m[1]), "install.ps1 looks for the line install-service -h prints")
+
+	require.Contains(t, serviceTaskTemplate, "<Priority>4</Priority>")
+	require.Regexp(t, `New-ScheduledTaskSettingsSet (?:.*`+"`"+`\r?\n)*.*-Priority 4\r?\n`, string(raw), "the task the cmdlets register has the same priority")
 }
 
 func TestInstallServiceUsage_PrintsTheProtocolLine(t *testing.T) {

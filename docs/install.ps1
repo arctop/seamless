@@ -1117,10 +1117,12 @@ function Register-ServiceCim {
             -LogonType Interactive -RunLevel Limited
         # ExecutionTimeLimit 0 = never auto-kill a long-running daemon (the default is
         # three days); restart-on-failure is the KeepAlive / Restart=always analog;
-        # IgnoreNew stops a second copy if the trigger somehow double-fires.
+        # IgnoreNew stops a second copy if the trigger somehow double-fires; priority 4
+        # is a normal program's (the default, 7, is below it, and hooks would wait).
         $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
             -StartWhenAvailable -ExecutionTimeLimit ([TimeSpan]::Zero) `
-            -RestartInterval (New-TimeSpan -Minutes 1) -RestartCount 3 -MultipleInstances IgnoreNew
+            -RestartInterval (New-TimeSpan -Minutes 1) -RestartCount 3 -MultipleInstances IgnoreNew `
+            -Priority 4
         Register-ScheduledTask -TaskName $LegacyTaskName -Action $action -Trigger $trigger `
             -Principal $principal -Settings $settings -Description $TaskDescription -Force | Out-Null
     } catch {

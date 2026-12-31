@@ -49,7 +49,10 @@ const serviceTaskDescription = "Written by https://thereisnospoon.org/install.ps
 // password, so it runs as you while you are signed in. No execution time
 // limit (the default is three days), a restart a minute after a failure,
 // three times, as KeepAlive and Restart=always do, and IgnoreNew so a trigger
-// that fires twice starts no second daemon.
+// that fires twice starts no second daemon. Priority 4 starts it in the normal
+// priority class, as launchdProcessType does on macOS: the default, 7, is Task
+// Scheduler's for background tasks, below normal, where every hook would wait
+// behind a build that keeps the computer busy.
 //
 // The security descriptor gives the user full control of the task on top of
 // what the task folder hands down (Administrators and SYSTEM). A task takes
@@ -84,7 +87,7 @@ const serviceTaskTemplate = `<?xml version="1.0" encoding="UTF-16"?>
     <Enabled>true</Enabled>
     <Hidden>false</Hidden>
     <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
-    <Priority>7</Priority>
+    <Priority>4</Priority>
     <RestartOnFailure><Interval>PT1M</Interval><Count>3</Count></RestartOnFailure>
   </Settings>
   <Actions Context="Author"><Exec><Command>%s</Command><Arguments>%s</Arguments></Exec></Actions>
