@@ -84,6 +84,7 @@ func TestScan_Secrets(t *testing.T) {
 		{SecretSlackToken, "https://hooks.slack.com/services/T0001/B0002/" + "abcdEFGH1234"},
 		{SecretOpenAIKey, "sk-proj-" + strings.Repeat("Ab3", 10)},
 		{SecretAnthropicKey, "sk-ant-api03-" + strings.Repeat("xY9", 10)},
+		{SecretFireworksKey, "key fw_" + strings.Repeat("Ab3", 8) + " in the config"},
 		{SecretGoogleAPIKey, "AIza" + strings.Repeat("B", 20) + strings.Repeat("7", 15)},
 		{SecretStripeKey, "sk_live_" + strings.Repeat("4eC39HqLyjWDarjtT1zdp7dc", 1)},
 		{SecretJWT, "eyJhbGciOiJIUzI1NiJ9" + ".eyJzdWIiOiIxMjM0NTY3ODkwIn0" + ".dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U"},
@@ -99,6 +100,8 @@ func TestScan_Secrets(t *testing.T) {
 	for _, text := range []string{
 		"AKIAIOSFODNN7EXAMPLE is the docs key",
 		"the sk-learn-pipeline-for-everything module",
+		"fw_" + strings.Repeat("firmwareupdater", 2), // an identifier: no digit
+		"fw_v2", "fw_3ZTooShort",
 		"-----BEGIN CERTIFICATE-----\nMIIBszCCAVmgAwIBAgIUQ\n-----END CERTIFICATE-----",
 		"-----BEGIN PUBLIC KEY-----",
 		// A placeholder carries none of the digit groups a real Slack token has.
@@ -260,4 +263,7 @@ func TestRedactSecrets_RemovesWholeCredentials(t *testing.T) {
 	for _, c := range append(slices.Clone(Codes), Reasons...) {
 		require.NotEmpty(t, Describe(c), "%s needs owner-facing words", c)
 	}
+
+	fw := "fw_" + strings.Repeat("Ab3", 8)
+	require.Equal(t, "set [redacted secret] there", RedactSecrets("set "+fw+" there"))
 }

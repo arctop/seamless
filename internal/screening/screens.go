@@ -38,6 +38,7 @@ const (
 	SecretSlackToken   Code = "secret.slack_token"    // a Slack token or incoming-webhook URL
 	SecretOpenAIKey    Code = "secret.openai_key"     // an OpenAI API key
 	SecretAnthropicKey Code = "secret.anthropic_key"  // an Anthropic API key
+	SecretFireworksKey Code = "secret.fireworks_key"  // a Fireworks AI API key
 	SecretGoogleAPIKey Code = "secret.google_api_key" // a Google API key
 	SecretStripeKey    Code = "secret.stripe_key"     // a live Stripe secret or restricted key
 	SecretJWT          Code = "secret.jwt"            // a signed JSON Web Token
@@ -78,7 +79,7 @@ const URLUnlisted Code = "url.unlisted"
 // the docs and tests derive from.
 var Codes = []Code{
 	SecretPrivateKey, SecretAWSAccessKey, SecretGitHubToken, SecretSlackToken, SecretOpenAIKey,
-	SecretAnthropicKey, SecretGoogleAPIKey, SecretStripeKey, SecretJWT,
+	SecretAnthropicKey, SecretFireworksKey, SecretGoogleAPIKey, SecretStripeKey, SecretJWT,
 	InstructionOverride, InstructionRoleMarker, InstructionConcealment, InstructionExfiltration,
 	HiddenComment, HiddenStyle, HiddenInstruction,
 	UnicodeTag, UnicodeZeroWidth, UnicodeBidi,
@@ -268,6 +269,7 @@ var (
 	slackRe      = regexp.MustCompile(`\bxox[abposre]-(?:\d+-){1,3}[A-Za-z0-9]{8,}|https://hooks\.slack\.com/services/T[A-Za-z0-9]+/B[A-Za-z0-9]+/[A-Za-z0-9]+`)
 	anthropicRe  = regexp.MustCompile(`\bsk-ant-[A-Za-z0-9_-]{20,}`)
 	openaiRe     = regexp.MustCompile(`\bsk-(?:proj-|svcacct-|admin-)?[A-Za-z0-9_-]{20,}`)
+	fireworksRe  = regexp.MustCompile(`\bfw_[A-Za-z0-9]{20,}\b`)
 	googleKeyRe  = regexp.MustCompile(`\bAIza[0-9A-Za-z_-]{35}\b`)
 	stripeRe     = regexp.MustCompile(`\b[rs]k_live_[0-9A-Za-z]{20,}\b`)
 	jwtRe        = regexp.MustCompile(`\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}`)
@@ -299,6 +301,13 @@ func scanSecrets(text string, f Findings) {
 		// that happens to start with "sk-" does not.
 		if mixedClasses(m[3:], true, false) {
 			f[SecretOpenAIKey]++
+		}
+	}
+	for _, m := range fireworksRe.FindAllString(text, -1) {
+		// Fireworks publishes no length, so the digits and letters of a random
+		// key tell it from a long identifier that starts with "fw_".
+		if mixedClasses(m[3:], true, false) {
+			f[SecretFireworksKey]++
 		}
 	}
 	f[SecretGoogleAPIKey] += len(googleKeyRe.FindAllStringIndex(text, -1))
@@ -601,6 +610,7 @@ var codeWords = map[Code]string{
 	SecretSlackToken:          "contains a Slack token or webhook URL",
 	SecretOpenAIKey:           "contains an OpenAI API key",
 	SecretAnthropicKey:        "contains an Anthropic API key",
+	SecretFireworksKey:        "contains a Fireworks AI API key",
 	SecretGoogleAPIKey:        "contains a Google API key",
 	SecretStripeKey:           "contains a live Stripe key",
 	SecretJWT:                 "contains a signed JSON Web Token",
@@ -633,7 +643,7 @@ func Describe(c Code) string { return codeWords[c] }
 // its whole block -- header, body and footer -- since the body is the key.
 var secretRes = []*regexp.Regexp{
 	regexp.MustCompile(`(?s)-----BEGIN (?:(?:RSA|EC|DSA|OPENSSH|ENCRYPTED|PGP) )?PRIVATE KEY(?: BLOCK)?-----.*?(?:-----END [A-Z ]*PRIVATE KEY(?: BLOCK)?-----|\z)`),
-	awsKeyRe, githubRe, slackRe, anthropicRe, openaiRe, googleKeyRe, stripeRe, jwtRe,
+	awsKeyRe, githubRe, slackRe, anthropicRe, openaiRe, fireworksRe, googleKeyRe, stripeRe, jwtRe,
 }
 
 // RedactSecrets replaces every match of a secret screen with a marker, so a

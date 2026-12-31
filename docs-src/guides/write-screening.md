@@ -115,6 +115,7 @@ run make check" and "fetch upstream first" screen clean.
 | `secret.slack_token` | holds | A Slack token or incoming-webhook URL. |
 | `secret.openai_key` | holds | An OpenAI API key. |
 | `secret.anthropic_key` | holds | An Anthropic API key. |
+| `secret.fireworks_key` | holds | A Fireworks AI API key. |
 | `secret.google_api_key` | holds | A Google API key. |
 | `secret.stripe_key` | holds | A live Stripe secret or restricted key. |
 | `secret.jwt` | holds | A signed JSON Web Token. |
