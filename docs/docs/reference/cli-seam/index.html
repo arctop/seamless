@@ -687,7 +687,9 @@ title, the body, or a gate's who, what or note:</p>
 <code>4h</code>) ends the wait, the line then saying <code>timeout</code> and the last status read; 1
 on a refusal or an error; and 2 on a bad command line. A daemon restart, as an
 automatic update performs, does not end the wait: a poll that cannot connect
-dials the daemon again for up to 30 seconds. A restart between two polls goes
+dials the daemon again for up to 30 seconds. Nor does a daemon too busy to
+answer (a 5xx, such as a 503 that says <code>ask again</code>): the wait says so once on
+stderr and asks again for as long. A restart between two polls goes
 unseen and changes nothing: seam names itself on every request, so the
 restarted daemon still answers the wait with its counts. An older daemon knows
 seam only from the connection's first request, which a restart forgets: when an
@@ -931,8 +933,9 @@ the reason and what to do. It prints one line:
 <code>seam board wait: &lt;n&gt; messages waiting; &lt;seconds&gt;s</code>. Exit 0 when a message
 waits, 124 when <code>--timeout</code> (default <code>4h</code>) ends the wait (the line says
 <code>timeout</code>), 1 on a refusal or an error, the board switched off on the server
-among them. A daemon restart does not end the wait: it dials the daemon again
-for up to 30 seconds, and a restart between two polls is handled as <code>seam task wait</code> handles one. <code>seam task wait --until notice</code> wakes on a message too.</p>
+among them. A daemon restart, or a daemon too busy to answer, does not end the
+wait: it asks the daemon again for up to 30 seconds, and a restart between two
+polls is handled as <code>seam task wait</code> handles one. <code>seam task wait --until notice</code> wakes on a message too.</p>
 <h3 id="seam_board_conversations">seam board conversations</h3>
 <div class="code-block" data-lang="bash"><pre class="chroma"><code><span class="line"><span class="cl">seam board conversations <span class="o">[</span>--state requested<span class="p">|</span>open<span class="p">|</span>ended<span class="p">|</span>denied<span class="p">|</span>lapsed<span class="o">]</span> <span class="o">[</span>--json<span class="o">]</span>
 </span></span></code></pre></div>

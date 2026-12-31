@@ -20905,7 +20905,9 @@ seam task wait: task 01K7ABCDEFGHJKMNPQRSTVWXYZ: done; status done; 1260s
 `4h`) ends the wait, the line then saying `timeout` and the last status read; 1
 on a refusal or an error; and 2 on a bad command line. A daemon restart, as an
 automatic update performs, does not end the wait: a poll that cannot connect
-dials the daemon again for up to 30 seconds. A restart between two polls goes
+dials the daemon again for up to 30 seconds. Nor does a daemon too busy to
+answer (a 5xx, such as a 503 that says `ask again`): the wait says so once on
+stderr and asks again for as long. A restart between two polls goes
 unseen and changes nothing: seam names itself on every request, so the
 restarted daemon still answers the wait with its counts. An older daemon knows
 seam only from the connection's first request, which a restart forgets: when an
@@ -21242,9 +21244,9 @@ the reason and what to do. It prints one line:
 `seam board wait: <n> messages waiting; <seconds>s`. Exit 0 when a message
 waits, 124 when `--timeout` (default `4h`) ends the wait (the line says
 `timeout`), 1 on a refusal or an error, the board switched off on the server
-among them. A daemon restart does not end the wait: it dials the daemon again
-for up to 30 seconds, and a restart between two polls is handled as `seam task
-wait` handles one. `seam task wait --until notice` wakes on a message too.
+among them. A daemon restart, or a daemon too busy to answer, does not end the
+wait: it asks the daemon again for up to 30 seconds, and a restart between two
+polls is handled as `seam task wait` handles one. `seam task wait --until notice` wakes on a message too.
 
 ### seam board conversations {#seam_board_conversations}
 

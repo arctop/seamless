@@ -21,10 +21,10 @@ package main
 // no task.transition. So a wait sees states, not every change between two
 // polls: a claim taken and released inside one interval is not seen.
 //
-// Unlike a lock wait, it rides out a daemon restart (an automatic update
-// performs one): a poll that cannot reach the daemon dials it afresh, on
-// dialretry.go's backoff, until twDialBudget is spent. Every poll is a read, so
-// asking again is always safe.
+// It rides out a daemon restart (an automatic update performs one) and a
+// daemon too busy to answer: a poll that meets a fault (daemon_fault.go) is
+// asked again, on dialretry.go's backoff, until twDialBudget is spent. Every
+// poll is a read, so asking again is always safe.
 
 import (
 	"context"
@@ -120,7 +120,7 @@ const (
 	// so a harness tells "the task did not move" from "the wait went wrong".
 	twExitTimeout = 124
 
-	// twDialBudget is how long one poll dials a daemon that does not answer
+	// twDialBudget is how long one poll asks a daemon that does not answer
 	// before the wait ends with an error: the bridge's span (proxyDialBudget),
 	// an update's restart with room to spare.
 	twDialBudget = proxyDialBudget
