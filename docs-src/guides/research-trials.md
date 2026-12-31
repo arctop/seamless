@@ -35,9 +35,9 @@ the tools without deleting a single trial. See
 <figure class="doc-figure" data-tone="ok" aria-labelledby="research-loop-caption">
   <span class="figure-kicker">Evidence loop</span>
   <div class="doc-flow cols-4">
-    <div class="flow-node"><span class="flow-step">1 · lab_open</span><strong>Name and bind the investigation</strong><small>Several sessions can share the same lab.</small></div>
-    <div class="flow-node"><span class="flow-step">2 · trial_query</span><strong>Read before trying</strong><small>See prior outcomes and avoid repeated dead ends.</small></div>
-    <div class="flow-node emphasis"><span class="flow-step">3 · trial_record</span><strong>Expected vs actual</strong><small>Record the change, outcome, evidence, and metrics; query again before the next trial.</small></div>
+    <div class="flow-node"><span class="flow-step">1 · lab_open</span><strong>Name the investigation and its goal</strong><small>Several sessions can share the same lab.</small></div>
+    <div class="flow-node"><span class="flow-step">2 · trial_query about=</span><strong>Check what is known</strong><small>This lab, the other labs, and what was already decided.</small></div>
+    <div class="flow-node emphasis"><span class="flow-step">3 · trial_record</span><strong>Expected vs actual</strong><small>Record the change, outcome, evidence, and metrics; check again before the next trial.</small></div>
     <div class="flow-node success"><span class="flow-step">4 · memory_write</span><strong>Distill the durable finding</strong><small>Close the loop with a gotcha, decision, or protocol.</small></div>
   </div>
   <figcaption id="research-loop-caption">Trials are the working evidence; memory is the compact conclusion that future agents need.</figcaption>
@@ -45,6 +45,45 @@ the tools without deleting a single trial. See
 
 `lab_open` binds the lab to the connection the same way `session_start` binds a
 project, so `trial_record` inherits it without you naming the lab every time.
+An agent shares its connection with its subagents, so once a second lab is
+opened there, neither is inherited: a call that names no lab is refused rather
+than filed in the wrong one, since a trial cannot be moved afterwards.
+
+The **goal** you give `lab_open` is kept with the next trial recorded in the lab
+and returned to whoever opens the lab later. Open a lab that has no trials under
+a name close to one that does, and `similar_labs` names it: a misspelling would
+otherwise split one investigation in two.
+
+## Check what is known first {#prior-work}
+
+The cheapest experiment is the one somebody already ran, and the most expensive
+is the one that tests a decision you already made. So the check comes before the
+experiment, and it covers more than the lab:
+
+```text
+trial_query lab=dfu-timeout brief=true
+            about="raise the USB timeout to 5 s and expect the flash to finish"
+```
+
+`about` adds `prior` to the answer, in groups, so that no kind of result hides
+another:
+
+| Group | What it holds |
+|---|---|
+| `decisions` | Memories that settle something: a `decision`, a `refuted` belief, a `constraint`. |
+| `this_lab` | This lab's trials that match, however old. |
+| `other_labs` | Matching trials of every other lab. |
+| `knowledge` | The other memories, and notes. |
+| `work` | Tasks and what other sessions found. |
+
+It is [`recall`](/concepts/recall/)'s search with recall's
+scope: the current project and the global items, and nothing a
+[fence](/concepts/project-isolation/) keeps from the caller. The hits are the
+nearest things recorded, not proof that they apply.
+
+`lab_open` makes the same check for the lab's goal, so an agent that opens a lab
+starts with it. `trial_record` says so in its answer when neither came before
+the trial. It records the trial all the same.
 
 ## Record the expectation, not just the result
 
@@ -63,7 +102,7 @@ This is the reason the lab exists rather than a scratch note.
 
 Several agents can open the **same lab** and work the same problem concurrently.
 Each one calls `trial_query` first and sees what the others have already
-eliminated. Where a fleet of independent agents would explore the same three
+eliminated, with who recorded each trial and when. Where a fleet of independent agents would explore the same three
 obvious hypotheses three times, a fleet sharing a lab divides the space.
 
 Pair it with the [ready queue](/concepts/tasks-and-plans/) when the trials are
@@ -107,9 +146,9 @@ the next install run reconciles the two. From a clone, use
 `make install-research-skill
 CLIENT=claude` for Claude Code or `make install-research-skill CLIENT=codex` for
 Codex (`CLIENT=detect` is the default). It wraps this loop
-- open the lab, query before trying, predict before running, record once with
-the outcome, distill decisions into memory - and can activate when an
-investigation becomes repeated experiments. Start or resume one explicitly with
+- open the lab, check what is known before each experiment, predict before
+running, record once with the outcome, distill decisions into memory - and can
+activate when an investigation becomes repeated experiments. Start or resume one explicitly with
 `/seam-research <lab-name> <problem>` in Claude Code or
 `$seam-research <lab-name> <problem>` in Codex.
 

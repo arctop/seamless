@@ -260,7 +260,8 @@ those capabilities false rather than advertising an operation that would fail.
 ## Skills over the web
 
 The maintained skills that `seamlessd install-hooks` delivers to a client's
-skill home ([`seam-onboard`](https://thereisnospoon.org/docs/install/), [`seam-research`](https://thereisnospoon.org/docs/guides/research-trials/))
+skill home ([`seam-onboard`](https://thereisnospoon.org/docs/install/), [`seam-research`](https://thereisnospoon.org/docs/guides/research-trials/)
+and `seam-mishaps`)
 are also published for discovery: this site serves an
 [Agent Skills](https://agentskills.io/) index at
 [`/.well-known/agent-skills/index.json`](https://thereisnospoon.org/.well-known/agent-skills/index.json),

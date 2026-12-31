@@ -628,8 +628,8 @@ Wires the selected install target(s) to Seamless: merges the hook entries into
 each hook client's file (Claude Code `settings.json`, Codex `hooks.json`),
 registers the MCP server (via the client's CLI, or for the Claude app chat
 surface by editing `claude_desktop_config.json` directly), and installs the
-embedded skills into each hook client's skill home - `seam-onboard` always, and
-`seam-research` only while its
+embedded skills into each hook client's skill home - `seam-onboard` and
+`seam-mishaps` always, and `seam-research` only while its
 [optional feature](https://thereisnospoon.org/docs/reference/console/#optional-features) is on. A skill whose
 feature is off is not installed, and a copy this installer previously delivered
 is removed, so an agent never reads about tools the server no longer exposes.
@@ -882,7 +882,7 @@ Hook removal uses the installer's same classifier: current, marked-stale, and
 recognizable legacy Seamless definitions are removed; foreign definitions are
 preserved. Seamless hooks in [Claude Code's managed settings](#seamlessd_install_hooks_managed)
 are not Seamless's to edit, so uninstall leaves them and names them in a
-`managed` row: ask whoever deployed that file to remove them. Skill removal is scoped to `seam-onboard`, `seam-research`, and the
+`managed` row: ask whoever deployed that file to remove them. Skill removal is scoped to `seam-onboard`, `seam-research`, `seam-mishaps`, and the
 one-shot delivery marker in each selected client's skill root.
 
 Under `role: client` two steps narrow rather than run. The service block reports

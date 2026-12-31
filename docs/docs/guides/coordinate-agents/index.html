@@ -391,7 +391,9 @@ become notes, approval creates the tracking task. See
 agents trying things, and the expensive failure is two of them trying the same
 thing an hour apart.</p>
 <p>A lab is the shared record for one line of investigation:</p>
-<div class="code-block" data-lang="text"><pre class="chroma"><code><span class="line"><span class="cl">lab_open lab=dfu-timeout        ─▶ binds the lab; returns up to 10 recent trials
+<div class="code-block" data-lang="text"><pre class="chroma"><code><span class="line"><span class="cl">lab_open lab=dfu-timeout goal=&#34;...&#34;  ─▶ binds the lab; returns up to 10 recent trials
+</span></span><span class="line"><span class="cl">                                        and what is recorded about the goal elsewhere
+</span></span><span class="line"><span class="cl">trial_query about=&#34;...&#34;              ─▶ before each trial: was it tried, or decided?
 </span></span><span class="line"><span class="cl">trial_record title=&#34;...&#34; changes=&#34;...&#34; expected=&#34;...&#34; actual=&#34;...&#34; outcome=fail
 </span></span><span class="line"><span class="cl">              metrics={&#34;hz&#34;:497}
 </span></span><span class="line"><span class="cl">trial_query outcome=fail metrics_filter={&#34;hz&#34;:497}

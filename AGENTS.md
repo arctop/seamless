@@ -1950,6 +1950,31 @@ docs-src/concepts/memory.md#triggers.
   marked so no text shifts between entries, and only when it has one: a
   trigger without a message digests as it did before messages existed.
 
+### Research labs (`internal/mcp/labs.go`, `internal/store/trials.go`, `internal/retrieve/prior.go`)
+
+- A lab is no row: it is the label its trials carry, and so is its goal
+  (`trials.goal`, migration 086), on the first trial recorded after `lab_open`
+  named it. The lab's goal is the newest in the reader's reach
+  (`store.LabGoals`), so it needs no fence, archive rule or project move of its
+  own. Do not add a labs table for one more word about a lab.
+- **A trial cannot be corrected, so nothing guesses its lab.** A call that names
+  no lab inherits the one opened on its connection only while it is the only one
+  (`inheritedLab`): an agent and its subagents share a connection. A new tool
+  that takes a lab goes through it.
+- **Every count is of what the caller may read.** `trialReach` judges the
+  projects before the query and `TrialFilter.Projects` carries them, so limits,
+  totals, outcome tallies, goals and lab names are all inside the fence. nil is
+  every project: never hand a caller's empty reach on as nil.
+- **An experiment starts with the prior-work check**: `lab_open` for the goal,
+  `trial_query about=` for one trial. It is `retrieve.PriorWork`, recall's own
+  search and scope asked once per half of the corpus and grouped, so it shows
+  nothing recall would not. Its event's source is `lab-prior`, never `recall`:
+  it runs unasked, so it is exposure and not demand. A failed check answers
+  `unavailable`, never an empty list, and never fails the call it rides on.
+- The seam-research skill teaches these answers by field name
+  (`similar_labs`, `prior`'s groups, `trial_record`'s note): change both together
+  (`TestResearchSkill_TeachesTheCheck`).
+
 ### FTS5 and LIKE escaping (`internal/store`)
 
 - User text reaching `MATCH` goes through `ftsQuery` (`fts.go`): it splits on

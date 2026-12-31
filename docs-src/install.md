@@ -86,7 +86,7 @@ Step 4 detects three install targets - **Claude Code**, the **Claude app chat
 surface** (`claude-desktop`, the app's `mcpServers` bridge; it has no hooks or
 skills), and **Codex** - and wires the detected set. That one selection
 drives hooks, MCP registrations, and the maintained skills together -
-`seam-onboard` always, `seam-research` only while its
+`seam-onboard` and `seam-mishaps` always, `seam-research` only while its
 [optional feature](/reference/console/#optional-features) is on. On a terminal
 the run confirms the selection with a multi-select menu - answers are numbers or names, comma-separated
 (`1,3`), defaulting to the detected set; headless, the detected set is wired

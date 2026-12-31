@@ -31,6 +31,7 @@ const labTrialLimit = 100
 // labRow is a display projection of one lab's summary.
 type labRow struct {
 	Lab          string    `json:"lab"`
+	Goal         string    `json:"goal,omitempty"` // what it investigates, "" when no trial says
 	Trials       int       `json:"trials"`
 	Pass         int       `json:"pass"`
 	Fail         int       `json:"fail"`
@@ -119,7 +120,7 @@ type labDetailData struct {
 
 func toLabRow(l store.LabSummary) labRow {
 	return labRow{
-		Lab: l.Lab, Trials: l.Trials,
+		Lab: l.Lab, Goal: l.Goal, Trials: l.Trials,
 		Pass: l.Pass, Fail: l.Fail, Partial: l.Partial,
 		Inconclusive: l.Inconclusive, Other: l.Other,
 		Projects: l.Projects, Sessions: l.Sessions,

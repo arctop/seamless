@@ -406,8 +406,10 @@ func (d *cmDaemon) plant(t *testing.T, cli *mcpclient.Client, project, secret, p
 	cmCallOK(t, cli, "tasks_claim", map[string]any{"id": it.victimTaskID})
 	it.lab = prefix + "-forecast-lab"
 	cmCallOK(t, cli, "lab_open", map[string]any{"lab": it.lab, "goal": secret + " goal"})
+	// Named: one connection seeds both projects' labs, and a trial without
+	// lab= is refused once it opened two.
 	trial := cmCallOK(t, cli, "trial_record", map[string]any{
-		"title": cmSearch + " " + secret + " trial", "changes": secret + " changes", "actual": secret,
+		"lab": it.lab, "title": cmSearch + " " + secret + " trial", "changes": secret + " changes", "actual": secret,
 	})
 	it.trialID = trial["id"].(string)
 	cmCallOK(t, cli, "session_update", map[string]any{"findings": cmSearch + " " + secret + " findings"})

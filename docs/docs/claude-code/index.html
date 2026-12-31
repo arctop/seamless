@@ -364,7 +364,10 @@ into <code>~/.claude/skills/</code>; from a clone, <code>make install-onboard-sk
 shows the marked Seamless-awareness block it can add to global or project
 <code>CLAUDE.md</code>. It edits only after you choose a scope and approve the change, then
 removes its own one-shot skill directory.</p>
-<p>The installer drops a second skill alongside it <em>if research is enabled</em>:
+<p>The installer also drops <code>/seam-mishaps</code>, which reviews the
+<a href="../concepts/sessions/">mishaps</a> agents reported and saves an analysis for the
+console's Mishaps screen.</p>
+<p>It drops a third skill alongside them <em>if research is enabled</em>:
 <code>/seam-research</code>, the research-lab workflow for systematic debugging (see
 <a href="../guides/research-trials/">Run research trials</a>). Research is an
 <a href="../reference/console/#optional-features">optional feature</a> and ships off, so a

@@ -696,7 +696,9 @@ func gmReadProbes(it gmItems) map[string][]gmProbe {
 		// The plan's one step is claimed (in progress): ready lists none of it.
 		"tasks_ready": {{map[string]any{"project": p}, true}, {map[string]any{"project": p, "plan": it.plan}, false}},
 		// "its trials show in trial_query" (Asking for access).
-		"trial_query": {{map[string]any{"lab": it.lab}, true}},
+		// Its prior work is recall's search, so a grant opens the target to it too.
+		"trial_query": {{map[string]any{"lab": it.lab}, true},
+			{map[string]any{"lab": "matrix-lab", "about": gmSearch}, true}},
 		// A proposal about the target is the target's content: CanRead, and so
 		// a live grant, decides it like every other read.
 		"gardener_proposals": {{map[string]any{}, true}},

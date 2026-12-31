@@ -712,7 +712,11 @@ shows the marked Seamless-awareness block it can add to global or project
 `CLAUDE.md`. It edits only after you choose a scope and approve the change, then
 removes its own one-shot skill directory.
 
-The installer drops a second skill alongside it *if research is enabled*:
+The installer also drops `/seam-mishaps`, which reviews the
+[mishaps](/concepts/sessions/) agents reported and saves an analysis for the
+console's Mishaps screen.
+
+It drops a third skill alongside them *if research is enabled*:
 `/seam-research`, the research-lab workflow for systematic debugging (see
 [Run research trials](/guides/research-trials/)). Research is an
 [optional feature](/reference/console/#optional-features) and ships off, so a
@@ -1019,7 +1023,8 @@ detect` - the clients actually present, Codex included. The Codex profile:
    `seamless` name is never overwritten implicitly.
 3. **Installs the Codex skills** under
    `${CODEX_HOME:-$HOME/.codex}/skills/`: the one-shot `$seam-onboard` workflow,
-   plus the recurring `$seam-research` lab workflow while its
+   the recurring `$seam-mishaps` review of what agents reported going wrong,
+   and the recurring `$seam-research` lab workflow while its
    [optional feature](/reference/console/#optional-features) is on (it ships
    off). Claude's copies remain in
    `~/.claude/skills/`; their one-shot delivery markers are independent.
@@ -1368,7 +1373,7 @@ Step 4 detects three install targets - **Claude Code**, the **Claude app chat
 surface** (`claude-desktop`, the app's `mcpServers` bridge; it has no hooks or
 skills), and **Codex** - and wires the detected set. That one selection
 drives hooks, MCP registrations, and the maintained skills together -
-`seam-onboard` always, `seam-research` only while its
+`seam-onboard` and `seam-mishaps` always, `seam-research` only while its
 [optional feature](/reference/console/#optional-features) is on. On a terminal
 the run confirms the selection with a multi-select menu - answers are numbers or names, comma-separated
 (`1,3`), defaulting to the detected set; headless, the detected set is wired
@@ -2306,7 +2311,8 @@ the background" notice, sometimes a while after the update.
 install - stops and removes the per-user service, strips the Claude Code and
 Codex hooks, deregisters the MCP server from both client CLIs and from the
 Claude app's `claude_desktop_config.json`, removes both hook clients' installed
-`seam-onboard` and `seam-research` packages/one-shot markers, and deletes the
+`seam-onboard`, `seam-research` and `seam-mishaps` packages and the one-shot
+marker, and deletes the
 binaries - and it is idempotent, so a second run is a clean no-op. Preview it
 first with `--dry-run`:
 
@@ -8466,7 +8472,8 @@ those capabilities false rather than advertising an operation that would fail.
 ## Skills over the web
 
 The maintained skills that `seamlessd install-hooks` delivers to a client's
-skill home ([`seam-onboard`](/install/), [`seam-research`](/guides/research-trials/))
+skill home ([`seam-onboard`](/install/), [`seam-research`](/guides/research-trials/)
+and `seam-mishaps`)
 are also published for discovery: this site serves an
 [Agent Skills](https://agentskills.io/) index at
 [`/.well-known/agent-skills/index.json`](https://thereisnospoon.org/.well-known/agent-skills/index.json),
@@ -9129,7 +9136,9 @@ thing an hour apart.
 A lab is the shared record for one line of investigation:
 
 ```text
-lab_open lab=dfu-timeout        ─▶ binds the lab; returns up to 10 recent trials
+lab_open lab=dfu-timeout goal="..."  ─▶ binds the lab; returns up to 10 recent trials
+                                        and what is recorded about the goal elsewhere
+trial_query about="..."              ─▶ before each trial: was it tried, or decided?
 trial_record title="..." changes="..." expected="..." actual="..." outcome=fail
               metrics={"hz":497}
 trial_query outcome=fail metrics_filter={"hz":497}
@@ -9663,15 +9672,54 @@ the tools without deleting a single trial. See
 
 ```text
 Evidence loop
-1 · lab_open Name and bind the investigation Several sessions can share the same lab.
-2 · trial_query Read before trying See prior outcomes and avoid repeated dead ends.
-3 · trial_record Expected vs actual Record the change, outcome, evidence, and metrics; query again before the next trial.
+1 · lab_open Name the investigation and its goal Several sessions can share the same lab.
+2 · trial_query about= Check what is known This lab, the other labs, and what was already decided.
+3 · trial_record Expected vs actual Record the change, outcome, evidence, and metrics; check again before the next trial.
 4 · memory_write Distill the durable finding Close the loop with a gotcha, decision, or protocol.
 Trials are the working evidence; memory is the compact conclusion that future agents need.
 ```
 
 `lab_open` binds the lab to the connection the same way `session_start` binds a
 project, so `trial_record` inherits it without you naming the lab every time.
+An agent shares its connection with its subagents, so once a second lab is
+opened there, neither is inherited: a call that names no lab is refused rather
+than filed in the wrong one, since a trial cannot be moved afterwards.
+
+The **goal** you give `lab_open` is kept with the next trial recorded in the lab
+and returned to whoever opens the lab later. Open a lab that has no trials under
+a name close to one that does, and `similar_labs` names it: a misspelling would
+otherwise split one investigation in two.
+
+## Check what is known first {#prior-work}
+
+The cheapest experiment is the one somebody already ran, and the most expensive
+is the one that tests a decision you already made. So the check comes before the
+experiment, and it covers more than the lab:
+
+```text
+trial_query lab=dfu-timeout brief=true
+            about="raise the USB timeout to 5 s and expect the flash to finish"
+```
+
+`about` adds `prior` to the answer, in groups, so that no kind of result hides
+another:
+
+| Group | What it holds |
+|---|---|
+| `decisions` | Memories that settle something: a `decision`, a `refuted` belief, a `constraint`. |
+| `this_lab` | This lab's trials that match, however old. |
+| `other_labs` | Matching trials of every other lab. |
+| `knowledge` | The other memories, and notes. |
+| `work` | Tasks and what other sessions found. |
+
+It is [`recall`](/concepts/recall/)'s search with recall's
+scope: the current project and the global items, and nothing a
+[fence](/concepts/project-isolation/) keeps from the caller. The hits are the
+nearest things recorded, not proof that they apply.
+
+`lab_open` makes the same check for the lab's goal, so an agent that opens a lab
+starts with it. `trial_record` says so in its answer when neither came before
+the trial. It records the trial all the same.
 
 ## Record the expectation, not just the result
 
@@ -9690,7 +9738,7 @@ This is the reason the lab exists rather than a scratch note.
 
 Several agents can open the **same lab** and work the same problem concurrently.
 Each one calls `trial_query` first and sees what the others have already
-eliminated. Where a fleet of independent agents would explore the same three
+eliminated, with who recorded each trial and when. Where a fleet of independent agents would explore the same three
 obvious hypotheses three times, a fleet sharing a lab divides the space.
 
 Pair it with the [ready queue](/concepts/tasks-and-plans/) when the trials are
@@ -9734,9 +9782,9 @@ the next install run reconciles the two. From a clone, use
 `make install-research-skill
 CLIENT=claude` for Claude Code or `make install-research-skill CLIENT=codex` for
 Codex (`CLIENT=detect` is the default). It wraps this loop
-- open the lab, query before trying, predict before running, record once with
-the outcome, distill decisions into memory - and can activate when an
-investigation becomes repeated experiments. Start or resume one explicitly with
+- open the lab, check what is known before each experiment, predict before
+running, record once with the outcome, distill decisions into memory - and can
+activate when an investigation becomes repeated experiments. Start or resume one explicitly with
 `/seam-research <lab-name> <problem>` in Claude Code or
 `$seam-research <lab-name> <problem>` in Codex.
 
@@ -20050,7 +20098,16 @@ URL: https://thereisnospoon.org/docs/reference/mcp/lab-gardener-usage/
 A lab is a shared workspace for a systematic investigation: a hypothesis, a
 series of trials, and what each one actually did. `lab_open` binds a lab to the
 connection, so `trial_record` inherits it the way memory inherits a session's
-project. `trial_query` reads the trials back.
+project, for as long as it is the only lab opened there. `trial_query` reads the
+trials back: `total` counts every match, `more` says how many the list leaves
+out, and `brief=true` answers a long history without its prose.
+
+Both also answer the question an experiment starts with, whether it was already
+tried or decided. `trial_query about=` and `lab_open` return `prior`: matching
+decisions, trials of this lab and the others, memories, notes, tasks and session
+findings ([Check what is known first](/guides/research-trials/#prior-work)). A
+check that could not run says `unavailable` rather than answering that nothing
+is known.
 
 The point is **parallel agents collaborating on one investigation**. Several
 agents chasing the same bug can open the same lab, record what they tried, and
@@ -20208,19 +20265,19 @@ writes, and occupied-path protections remain the same as direct tools.
 
 ## lab_open {#lab_open}
 
-Open a research lab and get its recent trial history for context -- including trials other agents recorded, so parallel agents can share one investigation. Use a lab for systematic investigations whose expected-vs-actual results must outlive the session. Binds the lab to this connection so later trial_record calls inherit it. A lab is just a label -- a new one needs no setup; it exists once its first trial is recorded.
+Open a research lab: its goal, how many trials it holds and how they came out, the most recent of them -- including trials other agents recorded, so parallel agents can share one investigation -- and prior, what is already recorded about the goal elsewhere (decisions, other labs' trials, notes, tasks, findings). Use a lab for systematic investigations whose expected-vs-actual results must outlive the session. Binds the lab to this connection, so later trial_record calls inherit it while it is the only lab opened there. A lab is just a label -- a new one needs no setup; it exists once its first trial is recorded, and similar_labs names any it may be a misspelling of.
 
 **Optional** - part of *Research labs &amp; trials*, hidden when the `research` feature is disabled: the tool leaves `tools/list` and a call to it is refused as an unknown tool, while its stored data stays exactly where it was. See [Optional features](/reference/console/#optional-features).
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `lab` | string | **yes** | lab name (a stable label for a line of investigation) |
-| `goal` | string | no | optional note on what this lab is investigating |
+| `goal` | string | no | what this lab is investigating: searched for prior work, kept with the next trial recorded in the lab, and returned to whoever opens it later. Omit it to resume a lab under the goal it has |
 | `session` | string | no | the session to act as: the name session_start returned, the cc/&lt;id&gt; or cx/&lt;id&gt; on your briefing's 'Seam session' line, or a session ULID. It scopes and credits this call. Defaults to this connection's session; pass it on every call when session_start reports the connection as stateless |
 
 ## trial_record {#trial_record}
 
-Record one experiment in a research lab: what changed, expected vs actual, outcome, and optional structured metrics for later querying. Inherits the lab from lab_open unless you pass one.
+Record one experiment in a research lab: what changed, expected vs actual, outcome, and optional structured metrics for later querying. A trial cannot be changed or removed once recorded. Before the experiment, check what is already known: trial_query about=&lt;what you will change and expect&gt;. Inherits the lab from lab_open unless you pass one.
 
 **Optional** - part of *Research labs &amp; trials*, hidden when the `research` feature is disabled: the tool leaves `tools/list` and a call to it is refused as an unknown tool, while its stored data stays exactly where it was. See [Optional features](/reference/console/#optional-features).
 
@@ -20230,7 +20287,8 @@ Record one experiment in a research lab: what changed, expected vs actual, outco
 | `actual` | string | no | observed result |
 | `changes` | string | no | what was changed for this trial |
 | `expected` | string | no | expected result |
-| `lab` | string | no | lab name; defaults to the lab opened on this connection |
+| `goal` | string | no | optional: what the lab is investigating, when it changed or lab_open was not told; a goal given to lab_open is recorded for you |
+| `lab` | string | no | lab name; defaults to the lab opened on this connection, and is required once several were (an agent shares its connection with its subagents) |
 | `metrics` | object | no | optional object of structured metrics, e.g. {"hz":497,"err_pct":0.2} (a JSON-object string is also accepted) |
 | `outcome` | string | no | suggested values pass\|fail\|partial\|inconclusive; free text accepted |
 | `project` | string | no | project slug; defaults to the bound/ambient session's project. An unknown slug CREATES that project -- naming a new one is normal and never an error. Pass project=global ONLY for knowledge that belongs in EVERY project's briefing; it is not a neutral default. With no session and no explicit project the call is rejected as ambiguous. A session bound to a confidential or sealed project can write ONLY into that project. |
@@ -20238,13 +20296,15 @@ Record one experiment in a research lab: what changed, expected vs actual, outco
 
 ## trial_query {#trial_query}
 
-Query recorded trials, filtered by lab, outcome, and/or an exact-match metrics filter over the metrics recorded by trial_record.
+Query recorded trials, newest first, filtered by lab, outcome, and/or an exact-match metrics filter over the metrics recorded by trial_record; total counts every match. With about, it is also the check to make before an experiment: prior returns what is already recorded about it -- decisions, this lab's and other labs' trials, memories, notes, tasks and session findings -- whatever the other filters are.
 
 **Optional** - part of *Research labs &amp; trials*, hidden when the `research` feature is disabled: the tool leaves `tools/list` and a call to it is refused as an unknown tool, while its stored data stays exactly where it was. See [Optional features](/reference/console/#optional-features).
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `lab` | string | no | lab name; defaults to the lab opened on this connection |
+| `about` | string | no | what you are about to try, in a sentence: what you will change and what you expect. Adds prior, the matching work across Seamless: its hits are the nearest recorded, not proof that they apply |
+| `brief` | boolean | no | true: each trial's title, outcome, metrics and time alone, for reading a long history |
+| `lab` | string | no | lab name; defaults to the lab opened on this connection, and is required once several were. With no lab open, every lab's trials are answered, and labs lists the labs |
 | `limit` | integer | no | max results (default 20, max 200) |
 | `metrics_filter` | object | no | optional object; trials whose metrics equal every given key match, e.g. {"hz":497} (a JSON-object string is also accepted) |
 | `outcome` | string | no | filter by outcome (e.g. fail) |
@@ -23159,8 +23219,8 @@ Wires the selected install target(s) to Seamless: merges the hook entries into
 each hook client's file (Claude Code `settings.json`, Codex `hooks.json`),
 registers the MCP server (via the client's CLI, or for the Claude app chat
 surface by editing `claude_desktop_config.json` directly), and installs the
-embedded skills into each hook client's skill home - `seam-onboard` always, and
-`seam-research` only while its
+embedded skills into each hook client's skill home - `seam-onboard` and
+`seam-mishaps` always, and `seam-research` only while its
 [optional feature](/reference/console/#optional-features) is on. A skill whose
 feature is off is not installed, and a copy this installer previously delivered
 is removed, so an agent never reads about tools the server no longer exposes.
@@ -23413,7 +23473,7 @@ Hook removal uses the installer's same classifier: current, marked-stale, and
 recognizable legacy Seamless definitions are removed; foreign definitions are
 preserved. Seamless hooks in [Claude Code's managed settings](#seamlessd_install_hooks_managed)
 are not Seamless's to edit, so uninstall leaves them and names them in a
-`managed` row: ask whoever deployed that file to remove them. Skill removal is scoped to `seam-onboard`, `seam-research`, and the
+`managed` row: ask whoever deployed that file to remove them. Skill removal is scoped to `seam-onboard`, `seam-research`, `seam-mishaps`, and the
 one-shot delivery marker in each selected client's skill root.
 
 Under `role: client` two steps narrow rather than run. The service block reports
@@ -27409,7 +27469,7 @@ the same relative locations on every OS.
 | Daemon log | `~/.seamless/seamlessd.log` (macOS, Windows); journald (Linux) | `make logs` from a clone, `journalctl --user -u seamless -f` on Linux |
 | Claude Code hooks | `~/.claude/settings.json` | exactly what is written: [Hooks](/reference/hooks/) |
 | Codex hooks | `${CODEX_HOME:-~/.codex}/hooks.json` | same reference, [shell-string forms](/reference/hooks/#the-codex-profile-is-shell-strings) |
-| Skills | `~/.claude/skills/`, `${CODEX_HOME:-~/.codex}/skills/` | `seam-onboard` always; `seam-research` while its [optional feature](/reference/console/#optional-features) is on. Delivered per client |
+| Skills | `~/.claude/skills/`, `${CODEX_HOME:-~/.codex}/skills/` | `seam-onboard` and `seam-mishaps` always; `seam-research` while its [optional feature](/reference/console/#optional-features) is on. Delivered per client |
 | Claude app chat MCP | `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS); `%APPDATA%\Claude\claude_desktop_config.json` (Windows) | the chat surface's only artifact - [Claude app chat setup](/claude-app/) |
 
 ## Removing the service by hand {#removing-the-service-by-hand}
@@ -31250,7 +31310,8 @@ and there is nothing to write.
 
 The rail lists the labs, most recently active first, each with its trial count
 and its passes and fails, and its newest trials below it. Choosing a lab opens
-it in the reader: its outcomes (pass, fail, partial, inconclusive, and *other*
+it in the reader: its goal, when a trial carries the one
+[`lab_open`](/reference/mcp/lab-gardener-usage/) was given, its outcomes (pass, fail, partial, inconclusive, and *other*
 for free-form or empty outcomes), the projects and sessions its trials touched,
 its first and last activity, and its trials, newest first. Past 100 it says so,
 with a link to all of them.

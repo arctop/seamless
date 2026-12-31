@@ -18,7 +18,16 @@ tools:
 A lab is a shared workspace for a systematic investigation: a hypothesis, a
 series of trials, and what each one actually did. `lab_open` binds a lab to the
 connection, so `trial_record` inherits it the way memory inherits a session's
-project. `trial_query` reads the trials back.
+project, for as long as it is the only lab opened there. `trial_query` reads the
+trials back: `total` counts every match, `more` says how many the list leaves
+out, and `brief=true` answers a long history without its prose.
+
+Both also answer the question an experiment starts with, whether it was already
+tried or decided. `trial_query about=` and `lab_open` return `prior`: matching
+decisions, trials of this lab and the others, memories, notes, tasks and session
+findings ([Check what is known first](/guides/research-trials/#prior-work)). A
+check that could not run says `unavailable` rather than answering that nothing
+is known.
 
 The point is **parallel agents collaborating on one investigation**. Several
 agents chasing the same bug can open the same lab, record what they tried, and

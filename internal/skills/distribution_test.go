@@ -129,3 +129,20 @@ func mapKeys(m map[string]any) []string {
 	}
 	return out
 }
+
+// The research skill's rule is that a check comes before every experiment, and
+// it reads the answers of the lab tools by the names they carry.
+func TestResearchSkill_TeachesTheCheck(t *testing.T) {
+	skill := readAsset(t, ResearchName, "SKILL.md")
+	check := strings.Index(skill, "## 3. Check what is known before every experiment")
+	run := strings.Index(skill, "## 4. Run the experiment")
+	require.Positive(t, check)
+	require.Greater(t, run, check, "the check is taught before the run")
+	for _, name := range []string{
+		"`lab_open`", "`trial_query`", "`trial_record`", "`recall`", "`about`", "`brief=true`",
+		"`similar_labs`", "`goal`", "`trial_count`", "`outcomes`", "`recent_trials`", "`prior`",
+		"`decisions`", "`this_lab`", "`other_labs`", "`knowledge`", "`work`",
+	} {
+		require.Contains(t, skill, name)
+	}
+}

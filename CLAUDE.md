@@ -507,7 +507,8 @@ by its globally-unique id, and `tasks_update` adds and removes blockers with
 `body_append`, and keeps every body it replaces, read back with
 `tasks_list id=<id> body_revisions=true` -- plus `tasks_claim`/`tasks_release`
 for atomic lease-based claiming), research lab (`lab_open`, `trial_record`,
-`trial_query`), repo locks (`locks_list/declare/acquire/release/land` -- an
+`trial_query`, whose `about` is the prior-work check an experiment starts
+with), repo locks (`locks_list/declare/acquire/release/land` -- an
 optional feature, off by default: a lock on a repository's refs, keyed by its
 origin URL, held with a lease as a claim is; `kind=host` is a host lock, one
 machine's, with slots, which `seam lock run` holds around a command;

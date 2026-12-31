@@ -604,7 +604,7 @@ func lmMatrix(t *testing.T, part int) {
 			// A refusal at the lock files a request; filtering is not asking --
 			// recall answers from the rest of its scope even around a locked
 			// session, and names the project without filing.
-			unscoped := []string{"gardener_proposals#0", "tasks_list#3", "tasks_ready#2", "trial_query#2"}
+			unscoped := []string{"gardener_proposals#0", "tasks_list#3", "tasks_ready#2", "trial_query#2", "trial_query#3"}
 			for _, target := range row.targets {
 				for _, probe := range []string{"memory_read#0", "tasks_list#0", "notes_read#1", "recall#1", "access_request#0"} {
 					require.True(t, filed[probe+"@"+target.project], "%s at %s files a request", probe, target.project)
@@ -938,10 +938,27 @@ func (d *lmDaemon) restrictedSweep(t *testing.T, w *lmWorld) {
 				for _, s := range secrets {
 					require.NotContains(t, text, s, "%s leaked", what)
 				}
+				// The account's own session, started by an earlier probe, is
+				// its own to be shown (lab_open's prior work finds it): only its
+				// qualified name is let by, never the closed project's bare one.
+				shown := text
 				for _, other := range sets {
-					lmNoIdentifiers(t, other, text, mustJSON(t, args), what)
+					for _, name := range []string{other.sessName, other.leaseSessName} {
+						if name != "" {
+							shown = strings.ReplaceAll(shown, access.QualifiedSessionName("_example_agent", name), "")
+						}
+					}
 				}
-				texts = append(texts, lmNormalize(text, it))
+				for _, other := range sets {
+					lmNoIdentifiers(t, other, shown, mustJSON(t, args), what)
+				}
+				norm := lmNormalize(text, it)
+				if strings.Contains(text, "ambiguous lab: ") {
+					// It names the labs this connection opened, whichever project
+					// is asked for: the same words for each, compared as they are.
+					norm = text
+				}
+				texts = append(texts, norm)
 				errs = append(errs, isErr)
 			}
 			// The unregistered slug is the reference: every closed project

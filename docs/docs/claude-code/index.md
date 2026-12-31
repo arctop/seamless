@@ -133,7 +133,11 @@ shows the marked Seamless-awareness block it can add to global or project
 `CLAUDE.md`. It edits only after you choose a scope and approve the change, then
 removes its own one-shot skill directory.
 
-The installer drops a second skill alongside it *if research is enabled*:
+The installer also drops `/seam-mishaps`, which reviews the
+[mishaps](https://thereisnospoon.org/docs/concepts/sessions/) agents reported and saves an analysis for the
+console's Mishaps screen.
+
+It drops a third skill alongside them *if research is enabled*:
 `/seam-research`, the research-lab workflow for systematic debugging (see
 [Run research trials](https://thereisnospoon.org/docs/guides/research-trials/)). Research is an
 [optional feature](https://thereisnospoon.org/docs/reference/console/#optional-features) and ships off, so a

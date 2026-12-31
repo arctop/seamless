@@ -1294,7 +1294,136 @@
     "result": [
       {
         "text": {
+          "goal": "Find the cache flush window",
           "lab": "example-cache-lab",
+          "new": true,
+          "prior": {
+            "decisions": [
+              {
+                "age": "<age>",
+                "description": "Every example deploy goes through the staging gate first",
+                "id": "<id:2>",
+                "kind": "memory",
+                "memory_kind": "constraint",
+                "name": "example-deploy-gate",
+                "project": "example-open-alpha",
+                "score": 0.0156,
+                "source": "fts",
+                "title": "example-deploy-gate"
+              }
+            ],
+            "knowledge": [
+              {
+                "age": "<age>",
+                "description": "The example cache keeps stale entries for five minutes after a deploy",
+                "id": "<id:7>",
+                "kind": "memory",
+                "memory_kind": "gotcha",
+                "name": "example-cache-gotcha-v2",
+                "project": "example-open-alpha",
+                "score": 0.0164,
+                "source": "fts",
+                "title": "example-cache-gotcha-v2"
+              },
+              {
+                "age": "<age>",
+                "description": "Where the shared example style guide lives",
+                "id": "<id:6>",
+                "kind": "memory",
+                "memory_kind": "reference",
+                "name": "example-style-reference",
+                "score": 0.0161,
+                "source": "fts",
+                "title": "example-style-reference"
+              },
+              {
+                "age": "<age>",
+                "description": "The example data migration waits on the owner's sign-off",
+                "id": "<id:4>",
+                "kind": "memory",
+                "memory_kind": "stage",
+                "name": "example-migration-stage",
+                "project": "example-open-alpha",
+                "score": 0.0159,
+                "source": "fts",
+                "title": "example-migration-stage"
+              },
+              {
+                "age": "<age>",
+                "description": "How the example rollout goes",
+                "id": "<id:8>",
+                "kind": "note",
+                "name": "example-rollout-narrative",
+                "project": "example-open-alpha",
+                "score": 0.0154,
+                "source": "fts",
+                "title": "Example rollout narrative"
+              },
+              {
+                "age": "<age>",
+                "description": "Example services keep their configs under deploy/example",
+                "id": "<id:3>",
+                "kind": "memory",
+                "memory_kind": "convention",
+                "name": "example-layout-convention",
+                "project": "example-open-alpha",
+                "score": 0.0152,
+                "source": "fts",
+                "title": "example-layout-convention"
+              }
+            ],
+            "query": "Find the cache flush window example-cache-lab",
+            "work": [
+              {
+                "age": "<age>",
+                "description": "",
+                "id": "<id:10>",
+                "kind": "task",
+                "name": "",
+                "project": "example-open-alpha",
+                "score": 0.0164,
+                "source": "fts",
+                "status": "open",
+                "title": "Example: promote the deploy"
+              },
+              {
+                "age": "<age>",
+                "description": "Staged.",
+                "id": "<id:9>",
+                "kind": "task",
+                "name": "",
+                "project": "example-open-alpha",
+                "score": 0.0161,
+                "source": "fts",
+                "status": "done",
+                "title": "Example: stage the deploy"
+              },
+              {
+                "age": "<age>",
+                "description": "Staged the example deploy; promotion is next.",
+                "id": "<id:1>",
+                "kind": "session",
+                "name": "<sess:1>",
+                "project": "example-open-alpha",
+                "score": 0.0159,
+                "source": "fts",
+                "status": "active",
+                "title": "<sess:1>"
+              },
+              {
+                "age": "<age>",
+                "description": "",
+                "id": "<id:12>",
+                "kind": "task",
+                "name": "example-rollout",
+                "project": "example-open-alpha",
+                "score": 0.0156,
+                "source": "fts",
+                "status": "open",
+                "title": "Example: wave one"
+              }
+            ]
+          },
           "recent_trials": [],
           "trial_count": 0
         }
@@ -1319,13 +1448,17 @@
         "text": {
           "actual": "no stale entries",
           "changes": "flush delay 5m",
+          "created_at": "<time>",
           "expected": "no stale entries",
+          "goal": "Find the cache flush window",
           "id": "<id:19>",
           "lab": "example-cache-lab",
           "metrics": {
             "stale_entries": 0
           },
           "outcome": "pass",
+          "project": "example-open-alpha",
+          "session": "<sess:1>",
           "title": "Flush after five minutes"
         }
       }
@@ -1341,17 +1474,22 @@
       {
         "text": {
           "lab": "example-cache-lab",
+          "total": 1,
           "trials": [
             {
               "actual": "no stale entries",
               "changes": "flush delay 5m",
+              "created_at": "<time>",
               "expected": "no stale entries",
+              "goal": "Find the cache flush window",
               "id": "<id:19>",
               "lab": "example-cache-lab",
               "metrics": {
                 "stale_entries": 0
               },
               "outcome": "pass",
+              "project": "example-open-alpha",
+              "session": "<sess:1>",
               "title": "Flush after five minutes"
             }
           ]
@@ -1405,7 +1543,7 @@
             "milestone.reached": 1,
             "note.read": 2,
             "note.written": 4,
-            "retrieval.injected": 4,
+            "retrieval.injected": 5,
             "session.started": 2,
             "task.transition": 9,
             "tool.call": 48,
@@ -1440,31 +1578,31 @@
                 "surface": "subagent-start"
               }
             ],
-            "injections": 18,
+            "injections": 28,
             "reads": 5,
             "topInjected": [
               {
-                "count": 2,
+                "count": 3,
                 "id": "<id:2>",
                 "name": "example-deploy-gate"
               },
               {
-                "count": 2,
+                "count": 3,
                 "id": "<id:3>",
                 "name": "example-layout-convention"
               },
               {
-                "count": 2,
+                "count": 3,
                 "id": "<id:4>",
                 "name": "example-migration-stage"
               },
               {
-                "count": 2,
+                "count": 3,
                 "id": "<id:6>",
                 "name": "example-style-reference"
               },
               {
-                "count": 2,
+                "count": 3,
                 "id": "<id:7>",
                 "name": "example-cache-gotcha-v2"
               }
