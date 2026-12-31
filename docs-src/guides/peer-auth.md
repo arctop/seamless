@@ -1979,7 +1979,8 @@ so nothing inside needs rewriting. On one volume the move is a rename.
 **An outbound firewall** on this computer, such as LuLu or Little Snitch, treats
 the binaries at their new paths as new programs, and holds or blocks their
 connections until you allow them. Allow `/opt/seamless/bin/seamlessd` to reach
-your embeddings provider if you set one (`api.openai.com` for OpenAI), GitHub
+your embeddings provider if you set one (`api.openai.com` for OpenAI,
+`api.fireworks.ai` for Fireworks), GitHub
 (the update check and the releases it installs), and the pages your agents ask
 `capture_url` to fetch. `seam touchid enroll` downloads the Touch ID approver from GitHub, so allow the
 `seam` you run it with as well. Until you do, those calls fail: `seamlessd

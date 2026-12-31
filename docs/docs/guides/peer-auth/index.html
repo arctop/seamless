@@ -2208,7 +2208,8 @@ daemon's account (<a href="#restricted-local-accounts">details</a>).</p>
 <p><strong>An outbound firewall</strong> on this computer, such as LuLu or Little Snitch, treats
 the binaries at their new paths as new programs, and holds or blocks their
 connections until you allow them. Allow <code>/opt/seamless/bin/seamlessd</code> to reach
-your embeddings provider if you set one (<code>api.openai.com</code> for OpenAI), GitHub
+your embeddings provider if you set one (<code>api.openai.com</code> for OpenAI,
+<code>api.fireworks.ai</code> for Fireworks), GitHub
 (the update check and the releases it installs), and the pages your agents ask
 <code>capture_url</code> to fetch. <code>seam touchid enroll</code> downloads the Touch ID approver from GitHub, so allow the
 <code>seam</code> you run it with as well. Until you do, those calls fail: <code>seamlessd doctor</code>'s <code>embedder</code> row says the provider is unreachable (<code>context deadline exceeded</code> while the firewall holds the connection), recall falls back to keyword

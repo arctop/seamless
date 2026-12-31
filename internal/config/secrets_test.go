@@ -21,6 +21,7 @@ func TestFileSecrets(t *testing.T) {
 		{"an empty key is no key", "role: client\nserver_url: \"unix:///s.sock\"\nmcp:\n  api_key: \"\"\n", nil},
 		{"the bearer key", "role: client\nserver_url: \"https://seam.example:8443\"\nmcp:\n  api_key: \"k\"\n", []string{"mcp.api_key"}},
 		{"provider keys", "llm:\n  openai:\n    api_key: \"o\"\n  anthropic:\n    api_key: \"a\"\n", []string{"llm.openai.api_key", "llm.anthropic.api_key"}},
+		{"the Fireworks key", "llm:\n  fireworks:\n    api_key: \"f\"\n", []string{"llm.fireworks.api_key"}},
 		{"a server URL with userinfo", "role: client\nserver_url: \"https://user:pw@seam.example:8443\"\n", []string{"server_url"}},
 		{"a base URL with a token as its user", "llm:\n  ollama:\n    base_url: \"http://token@ollama.example:11434\"\n", []string{"llm.ollama.base_url"}},
 		{"a bare base URL is an address", "llm:\n  openai:\n    base_url: \"https://api.example/v1\"\n", nil},

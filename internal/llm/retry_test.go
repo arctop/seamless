@@ -211,6 +211,7 @@ func TestEmbed_FollowsNoRedirect(t *testing.T) {
 			embedder      func(base string) Embedder
 		}{
 			{"openai", "llm.openai.base_url", func(base string) Embedder { return NewOpenAIEmbedder("key", base, "m", 0) }},
+			{"fireworks", "llm.fireworks.base_url", func(base string) Embedder { return NewFireworksEmbedder("key", base, "m", 0) }},
 			{"ollama", "llm.ollama.base_url", func(base string) Embedder { return NewOllamaEmbedder(base, "m") }},
 		} {
 			t.Run(fmt.Sprintf("%s %d", tc.name, status), func(t *testing.T) {

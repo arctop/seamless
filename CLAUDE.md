@@ -116,7 +116,7 @@ internal/board/    the message board's typed messages: the versioned control/1
                    form (RFC 8785, the public jcs package); a leaf the MCP
                    tools and seam import. The board's edge policy is
                    store.BoardEdge (store/board_edge.go), beside the matrix
-internal/llm/      embeddings from OpenAI (default) or Ollama; no chat model [P1]
+internal/llm/      embeddings from OpenAI (default), Fireworks or Ollama; no chat model [P1]
 internal/ownerneeds/ what waits on the owner: the predicates (GateOpen, Reason,
                    LooseClaim, PlanAwaits) and the count by kind, once for the
                    console's badges and tab title and for the briefing's NEEDS
@@ -345,7 +345,7 @@ make seambench  # the AGENT-SCENARIO benchmark: runs a real `claude` over the
 | Language | Go 1.27+ (no CGO) |
 | Database | SQLite (`modernc.org/sqlite`, WAL, FTS5) |
 | Vectors | float32 BLOBs in SQLite + brute-force cosine (no ChromaDB) |
-| Embeddings | OpenAI (default, first-class) or Ollama; Seamless runs no chat model |
+| Embeddings | OpenAI (default, first-class), Fireworks AI or Ollama; Seamless runs no chat model |
 | IDs | ULID (`oklog/ulid/v2`), never UUID |
 | Auth | single static bearer key, localhost bind (no JWT); optional peer_auth Unix socket that names each caller by its kernel-reported uid |
 | Console | `html/template` + vanilla JS + SSE (no node/React) |

@@ -589,7 +589,7 @@ from you:
 - **An Anthropic key is not used.** `SEAMLESS_ANTHROPIC_API_KEY` is one of the
   retired variables. The daemon never read a plain `ANTHROPIC_API_KEY`, so one
   you set for another program changes nothing here. `llm.provider: anthropic`
-  still loads and means no embeddings: set `openai` or `ollama` to have them.
+  still loads and means no embeddings: set `openai`, `fireworks` or `ollama` to have them.
 - **An OpenAI key now means embeddings only**
   ([what is sent](/concepts/security/#outbound)).
 - **`gardener_request` and `gardener_split` are gone.** An agent files the same

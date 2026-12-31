@@ -383,14 +383,15 @@ search:
   # hits the keyword leg also matched are exempt. Without a floor the cosine leg
   # is pure nearest-neighbor, so any query -- including nonsense -- fills the
   # page to its limit. 0 disables the floor. Useful values depend on the
-  # embedding model; 0.3 suits OpenAI text-embedding-3-*.
+  # embedding model; 0.3 suits OpenAI text-embedding-3-*. After changing the
+  # provider or model, check it, and gardener.dedup_threshold, against results.
   # env: SEAMLESS_SEARCH_SEMANTIC_FLOOR
   semantic_floor: 0.3
 
 llm:
   # The provider Seamless asks for embeddings, which semantic search and the
   # near-duplicate checks read; it runs no chat model. OpenAI is the default and
-  # the first-class provider. One of: openai | ollama.
+  # the first-class provider. One of: openai | fireworks | ollama.
   # env: SEAMLESS_LLM_PROVIDER
   provider: "openai"
 
@@ -403,6 +404,21 @@ llm:
     # first embedding response (the store records dims per row regardless).
     # Maximum: 65536.
     embedding_dims: 3072
+
+  fireworks:
+    # Fireworks AI (fireworks.ai): open embedding models, hosted.
+    # env: SEAMLESS_FIREWORKS_API_KEY
+    api_key: ""
+    base_url: "https://api.fireworks.ai/inference/v1"
+    # A model id, or a dedicated deployment's path
+    # (accounts/<account>/deployments/<deployment>). The default runs on
+    # Fireworks's shared service. Seamless sends up to 8,000 characters of an
+    # item, so a model that takes 512 tokens refuses the longer ones.
+    embedding_model: "fireworks/qwen3-embedding-8b"
+    # 0 = the model's own size, which every model accepts. A resizable model
+    # (qwen3-embedding-*, nomic-embed-text-v1.5) takes a smaller one, for shorter
+    # vectors; any other refuses it. Maximum: 65536.
+    embedding_dims: 0
 
   ollama:
     base_url: "http://127.0.0.1:11434"

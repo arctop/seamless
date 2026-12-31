@@ -33,6 +33,7 @@ const (
 // LLM provider identifiers.
 const (
 	ProviderOpenAI    = "openai"
+	ProviderFireworks = "fireworks"
 	ProviderOllama    = "ollama"
 	ProviderAnthropic = "anthropic"
 )
@@ -592,6 +593,7 @@ type Search struct {
 type LLM struct {
 	Provider  string    `yaml:"provider"`
 	OpenAI    OpenAI    `yaml:"openai"`
+	Fireworks Fireworks `yaml:"fireworks"`
 	Ollama    Ollama    `yaml:"ollama"`
 	Anthropic Anthropic `yaml:"anthropic" doc:"retired"`
 }
@@ -604,6 +606,8 @@ func (l LLM) EmbeddingModel() string {
 	switch l.Provider {
 	case ProviderOpenAI:
 		return l.OpenAI.EmbeddingModel
+	case ProviderFireworks:
+		return l.Fireworks.EmbeddingModel
 	case ProviderOllama:
 		return l.Ollama.EmbeddingModel
 	default:
@@ -619,6 +623,20 @@ type OpenAI struct {
 	EmbeddingModel   string `yaml:"embedding_model"`
 	// EmbeddingDims is the model's native dimensionality; 0 = auto-detect from
 	// the first embedding response.
+	EmbeddingDims int `yaml:"embedding_dims"`
+}
+
+// Fireworks is Fireworks AI, which hosts open embedding models behind an
+// OpenAI-compatible endpoint.
+type Fireworks struct {
+	APIKey  string `yaml:"api_key"`
+	BaseURL string `yaml:"base_url"`
+	// EmbeddingModel is a model id, or a dedicated deployment's path
+	// (accounts/<account>/deployments/<deployment>).
+	EmbeddingModel string `yaml:"embedding_model"`
+	// EmbeddingDims asks a resizable model for shorter vectors; 0, the default,
+	// sends no size and takes the model's own. A model that cannot be resized
+	// refuses any other value.
 	EmbeddingDims int `yaml:"embedding_dims"`
 }
 
@@ -787,6 +805,11 @@ func Defaults() Config {
 				BaseURL:        "https://api.openai.com/v1",
 				EmbeddingModel: "text-embedding-3-large",
 				EmbeddingDims:  3072,
+			},
+			Fireworks: Fireworks{
+				BaseURL:        "https://api.fireworks.ai/inference/v1",
+				EmbeddingModel: "fireworks/qwen3-embedding-8b",
+				EmbeddingDims:  0,
 			},
 			Ollama: Ollama{
 				BaseURL:        "http://127.0.0.1:11434",
@@ -1038,9 +1061,9 @@ func (c Config) Validate() error {
 		return err
 	}
 	switch c.LLM.Provider {
-	case ProviderOpenAI, ProviderOllama, ProviderAnthropic:
+	case ProviderOpenAI, ProviderFireworks, ProviderOllama, ProviderAnthropic:
 	default:
-		return fmt.Errorf("config: unknown llm.provider %q (want openai or ollama)", c.LLM.Provider)
+		return fmt.Errorf("config: unknown llm.provider %q (want openai, fireworks or ollama)", c.LLM.Provider)
 	}
 	if c.Budgets.MaxBriefingTokens <= 0 {
 		return fmt.Errorf("config: budgets.max_briefing_tokens must be > 0")
@@ -1104,6 +1127,7 @@ func (c Config) Validate() error {
 		v    int
 	}{
 		{"llm.openai.embedding_dims", c.LLM.OpenAI.EmbeddingDims},
+		{"llm.fireworks.embedding_dims", c.LLM.Fireworks.EmbeddingDims},
 		{"llm.ollama.embedding_dims", c.LLM.Ollama.EmbeddingDims},
 	} {
 		if dims.v < 0 || dims.v > MaxEmbeddingDimensions {
@@ -1304,6 +1328,13 @@ func (c *Config) applyEnv() error {
 	envStr("SEAMLESS_OPENAI_BASE_URL", &c.LLM.OpenAI.BaseURL)
 	envStr("SEAMLESS_OPENAI_EMBEDDING_MODEL", &c.LLM.OpenAI.EmbeddingModel)
 	if err := envInt("SEAMLESS_OPENAI_EMBEDDING_DIMS", &c.LLM.OpenAI.EmbeddingDims); err != nil {
+		return err
+	}
+
+	envStr("SEAMLESS_FIREWORKS_API_KEY", &c.LLM.Fireworks.APIKey)
+	envStr("SEAMLESS_FIREWORKS_BASE_URL", &c.LLM.Fireworks.BaseURL)
+	envStr("SEAMLESS_FIREWORKS_EMBEDDING_MODEL", &c.LLM.Fireworks.EmbeddingModel)
+	if err := envInt("SEAMLESS_FIREWORKS_EMBEDDING_DIMS", &c.LLM.Fireworks.EmbeddingDims); err != nil {
 		return err
 	}
 

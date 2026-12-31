@@ -570,7 +570,7 @@ func TestSettingsEmbeddingsFallbackReason(t *testing.T) {
 	page := do(mux, req).Body.String()
 	require.Contains(t, page, `<span class="badge compact warn">keywords only</span>`)
 	require.Contains(t, page, "No embedding provider is set up.")
-	require.Contains(t, page, "Search and recall use keywords only. Add an OpenAI key (or point Ollama at a local model) in the config file, then restart.")
+	require.Contains(t, page, "Search and recall use keywords only. Add an OpenAI or Fireworks key (or point Ollama at a local model) in the config file, then restart.")
 	require.NotContains(t, page, "api_key is empty", "the daemon's error stays in its log")
 	require.NotContains(t, page, "llm.NewEmbedder")
 	require.NotContains(t, page, `action="/console/settings/embeddings/mode"`, "nothing runs, so nothing to switch off")

@@ -778,7 +778,7 @@ func TestSetupSection_Facts(t *testing.T) {
 		"/home/owner/.config/seamless/seamless.yaml", `href="vscode://file/home/owner/.config/seamless/seamless.yaml"`,
 		"<dt>Data folder</dt>", "/home/owner/.seamless",
 		"<dt>Agents connected</dt>", "Claude Code", "last active 10m ago",
-		"<dt>Semantic recall</dt>", "Add an OpenAI key", "recall-returns-junk-or-misses-what-you-just-wrote",
+		"<dt>Semantic recall</dt>", "Add an OpenAI or Fireworks key", "recall-returns-junk-or-misses-what-you-just-wrote",
 		"<dt>Gardener</dt>", "suggests cleanups every 60 minutes",
 		`<a href="/console/help/quickstart">Quickstart</a>`, "https://thereisnospoon.org/docs/reference/configuration/",
 	} {

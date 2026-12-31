@@ -65,8 +65,8 @@ Piping a stranger's script into a shell deserves a read first - it is
 On a true first run - no config file anywhere - the bearer key is generated and
 written to `~/.config/seamless/seamless.yaml`. Nothing to copy, nothing to
 paste. No model key is required either: without one, recall runs on plain
-full-text search. Add OpenAI or Ollama in the
-[configuration](https://thereisnospoon.org/docs/reference/configuration/) when you want semantic recall; the
+full-text search. Add OpenAI, Fireworks or Ollama in the
+[configuration](https://thereisnospoon.org/docs/reference/configuration/#embeddings) when you want semantic recall; the
 key pays for embeddings and nothing else, since Seamless runs no chat model.
 
 `seamlessd doctor` is the checkpoint: it validates the config, reports the

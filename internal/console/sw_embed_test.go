@@ -42,7 +42,7 @@ func swEmbedPage(t *testing.T, rt EmbeddingRuntime, modeOff bool) string {
 const swSwitchOff = `<button class="btn small" type="submit" data-confirm="Switch embeddings off? Recall and search degrade to lexical-only after the next restart." data-confirm-label="Switch it off">Switch off</button>`
 
 func TestSwEmbedderCardOffersOnlyWhatCanChange(t *testing.T) {
-	const fix = "Search and recall use keywords only. Add an OpenAI key (or point Ollama at a local model) in the config file, then restart."
+	const fix = "Search and recall use keywords only. Add an OpenAI or Fireworks key (or point Ollama at a local model) in the config file, then restart."
 	for _, tc := range []struct {
 		name              string
 		rt                EmbeddingRuntime

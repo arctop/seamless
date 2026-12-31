@@ -264,7 +264,7 @@ var c=q.get("client")||localStorage.getItem("clients")||"";var cs=c.split(",").f
   
   <details class="toc-inline"><summary>On this page</summary>
     <ul>
-      <li class="lvl-2"><a href="#where-the-config-comes-from">Where the config comes from</a></li><li class="lvl-2"><a href="#precedence">Precedence</a></li><li class="lvl-3"><a href="#the-console-level">The console level</a></li><li class="lvl-3"><a href="#the-update-check">The update check</a></li><li class="lvl-3"><a href="#retired-chat-keys">Retired chat keys</a></li><li class="lvl-3"><a href="#backups">Scheduled backups</a></li><li class="lvl-3"><a href="#peer-auth">Peer-user authentication</a></li><li class="lvl-3"><a href="#isolation-requests">Access requests at a confidential fence</a></li><li class="lvl-3"><a href="#warrants">Warrants</a></li><li class="lvl-3"><a href="#phones">Phones</a></li><li class="lvl-3"><a href="#security-monitor">Feeding a security monitor</a></li><li class="lvl-2"><a href="#generating-a-key">Generating a key</a></li><li class="lvl-2"><a href="#every-key">Every key</a></li><li class="lvl-2"><a href="#annotated-example">Annotated example</a></li>
+      <li class="lvl-2"><a href="#where-the-config-comes-from">Where the config comes from</a></li><li class="lvl-2"><a href="#precedence">Precedence</a></li><li class="lvl-3"><a href="#the-console-level">The console level</a></li><li class="lvl-3"><a href="#the-update-check">The update check</a></li><li class="lvl-3"><a href="#embeddings">Embeddings</a></li><li class="lvl-3"><a href="#retired-chat-keys">Retired chat keys</a></li><li class="lvl-3"><a href="#backups">Scheduled backups</a></li><li class="lvl-3"><a href="#peer-auth">Peer-user authentication</a></li><li class="lvl-3"><a href="#isolation-requests">Access requests at a confidential fence</a></li><li class="lvl-3"><a href="#warrants">Warrants</a></li><li class="lvl-3"><a href="#phones">Phones</a></li><li class="lvl-3"><a href="#security-monitor">Feeding a security monitor</a></li><li class="lvl-2"><a href="#generating-a-key">Generating a key</a></li><li class="lvl-2"><a href="#every-key">Every key</a></li><li class="lvl-2"><a href="#annotated-example">Annotated example</a></li>
     </ul>
   </details>
   <p>Seamless reads a single YAML file. Every key also has a <code>SEAMLESS_*</code> environment
@@ -435,6 +435,71 @@ seamlessd releases before a key refuse config keys they do not know, so a file
 that sets one runs only with a release that knows it. The example file spells
 out the keys whose default has a value and leaves <code>check</code>, <code>auto</code> and
 <code>release_signers</code>, whose default is unset, commented out.</p>
+<h3 id="embeddings">Embeddings</h3>
+<p><code>llm.provider</code> names who turns text into vectors, which is what lets search and
+recall match by meaning. With no provider set up, both match words alone.</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Provider</th>
+<th>What it needs</th>
+<th>Default model</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>openai</code> (the default)</td>
+<td><code>llm.openai.api_key</code></td>
+<td><code>text-embedding-3-large</code></td>
+</tr>
+<tr>
+<td><code>fireworks</code></td>
+<td><code>llm.fireworks.api_key</code></td>
+<td><code>fireworks/qwen3-embedding-8b</code></td>
+</tr>
+<tr>
+<td><code>ollama</code></td>
+<td>Ollama running, with the model pulled</td>
+<td><code>qwen3-embedding:8b</code></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>For <a href="https://docs.fireworks.ai/guides/querying-embeddings-models">Fireworks AI</a>,
+which hosts open models:</p>
+<div class="code-block" data-lang="yaml"><pre class="chroma"><code><span class="line"><span class="cl"><span class="nt">llm</span><span class="p">:</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="nt">provider</span><span class="p">:</span><span class="w"> </span><span class="l">fireworks</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="nt">fireworks</span><span class="p">:</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="nt">api_key</span><span class="p">:</span><span class="w"> </span><span class="s2">&#34;&lt;your Fireworks key&gt;&#34;</span><span class="w">
+</span></span></span></code></pre></div>
+<ul>
+<li><strong><code>embedding_model</code></strong> is a model id, or the path of a dedicated deployment,
+<code>accounts/&lt;account&gt;/deployments/&lt;deployment&gt;</code>. Seamless sends up to the first
+8,000 characters of a memory or note, so choose a model that takes that much:
+one limited to 512 tokens refuses the longer ones, and those stay out of
+search by meaning.</li>
+<li><strong><code>embedding_dims</code></strong> is 0, the model's own size. The Qwen3 embedding models and
+<code>nomic-ai/nomic-embed-text-v1.5</code> also take a smaller number, for shorter
+vectors. Any other model refuses one.</li>
+<li><strong>Voyage models</strong> are made to be told whether a text is a document or a query.
+Seamless does not tell them, so they work below their best.</li>
+</ul>
+<p>After you change the provider, the model or its size:</p>
+<ol>
+<li>Restart the daemon. <code>seamlessd doctor</code>'s <code>embedder</code> row says whether the
+provider answers.</li>
+<li>Choose <strong>Re-embed all</strong> in Settings → <a href="../../reference/console/#knowledge-engine">Knowledge
+engine</a>. Vectors of two models cannot be
+compared, so until then what was embedded before is found by words alone.</li>
+<li>Look at what search finds. <code>search.semantic_floor</code> and
+<code>gardener.dedup_threshold</code> are similarity scores set for OpenAI's
+<code>text-embedding-3</code> models, and another model scores the same texts
+differently.</li>
+</ol>
+<p>An older seamlessd refuses a config file that has an <code>llm.fireworks</code> block:
+remove the block before you go back to one. What is sent to a provider is in
+<a href="../../concepts/security/#outbound">Security</a>.</p>
 <h3 id="retired-chat-keys">Retired chat keys</h3>
 <p>Seamless runs no chat model: <code>llm:</code> configures embeddings, and nothing else.
 The keys that named a chat model, and those of the two gardener passes that
@@ -459,7 +524,7 @@ older install is in <a href="../../updating/#no-chat-model">Update</a>.</p>
 <p><code>llm.provider: anthropic</code> still loads too. Anthropic has no embeddings API, so
 it turns embeddings off: recall and search match words only, and the
 gardener's near-duplicate pass has nothing to compare. Doctor's <code>llm</code> row says
-so; set <code>openai</code> or <code>ollama</code> to turn embeddings on.</p>
+so; set <code>openai</code>, <code>fireworks</code> or <code>ollama</code> to turn embeddings on.</p>
 <h3 id="backups">Scheduled backups</h3>
 <p>The <code>backup:</code> block drives <a href="../../guides/data/#backups-in-the-console">scheduled backups</a>:</p>
 <ul>
@@ -1182,6 +1247,26 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 <td><code>llm.openai.embedding_dims</code></td>
 <td>int</td>
 <td><code>3072</code></td>
+</tr>
+<tr>
+<td><code>llm.fireworks.api_key</code></td>
+<td>string</td>
+<td>-</td>
+</tr>
+<tr>
+<td><code>llm.fireworks.base_url</code></td>
+<td>string</td>
+<td><code>https://api.fireworks.ai/inference/v1</code></td>
+</tr>
+<tr>
+<td><code>llm.fireworks.embedding_model</code></td>
+<td>string</td>
+<td><code>fireworks/qwen3-embedding-8b</code></td>
+</tr>
+<tr>
+<td><code>llm.fireworks.embedding_dims</code></td>
+<td>int</td>
+<td>-</td>
 </tr>
 <tr>
 <td><code>llm.ollama.base_url</code></td>
@@ -1918,14 +2003,15 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># hits the keyword leg also matched are exempt. Without a floor the cosine leg</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># is pure nearest-neighbor, so any query -- including nonsense -- fills the</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># page to its limit. 0 disables the floor. Useful values depend on the</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># embedding model; 0.3 suits OpenAI text-embedding-3-*.</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># embedding model; 0.3 suits OpenAI text-embedding-3-*. After changing the</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># provider or model, check it, and gardener.dedup_threshold, against results.</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># env: SEAMLESS_SEARCH_SEMANTIC_FLOOR</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="nt">semantic_floor</span><span class="p">:</span><span class="w"> </span><span class="m">0.3</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="nt">llm</span><span class="p">:</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># The provider Seamless asks for embeddings, which semantic search and the</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># near-duplicate checks read; it runs no chat model. OpenAI is the default and</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># the first-class provider. One of: openai | ollama.</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># the first-class provider. One of: openai | fireworks | ollama.</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># env: SEAMLESS_LLM_PROVIDER</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="nt">provider</span><span class="p">:</span><span class="w"> </span><span class="s2">&#34;openai&#34;</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">
@@ -1938,6 +2024,21 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 </span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="c"># first embedding response (the store records dims per row regardless).</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="c"># Maximum: 65536.</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="nt">embedding_dims</span><span class="p">:</span><span class="w"> </span><span class="m">3072</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="nt">fireworks</span><span class="p">:</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="c"># Fireworks AI (fireworks.ai): open embedding models, hosted.</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="c"># env: SEAMLESS_FIREWORKS_API_KEY</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="nt">api_key</span><span class="p">:</span><span class="w"> </span><span class="s2">&#34;&#34;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="nt">base_url</span><span class="p">:</span><span class="w"> </span><span class="s2">&#34;https://api.fireworks.ai/inference/v1&#34;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="c"># A model id, or a dedicated deployment&#39;s path</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="c"># (accounts/&lt;account&gt;/deployments/&lt;deployment&gt;). The default runs on</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="c"># Fireworks&#39;s shared service. Seamless sends up to 8,000 characters of an</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="c"># item, so a model that takes 512 tokens refuses the longer ones.</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="nt">embedding_model</span><span class="p">:</span><span class="w"> </span><span class="s2">&#34;fireworks/qwen3-embedding-8b&#34;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="c"># 0 = the model&#39;s own size, which every model accepts. A resizable model</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="c"># (qwen3-embedding-*, nomic-embed-text-v1.5) takes a smaller one, for shorter</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="c"># vectors; any other refuses it. Maximum: 65536.</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="nt">embedding_dims</span><span class="p">:</span><span class="w"> </span><span class="m">0</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="nt">ollama</span><span class="p">:</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="nt">base_url</span><span class="p">:</span><span class="w"> </span><span class="s2">&#34;http://127.0.0.1:11434&#34;</span><span class="w">
@@ -2483,7 +2584,7 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
   <aside class="docs-toc" aria-label="On this page">
     <p class="toc-head">On this page</p>
     <ul>
-      <li class="lvl-2"><a href="#where-the-config-comes-from">Where the config comes from</a></li><li class="lvl-2"><a href="#precedence">Precedence</a></li><li class="lvl-3"><a href="#the-console-level">The console level</a></li><li class="lvl-3"><a href="#the-update-check">The update check</a></li><li class="lvl-3"><a href="#retired-chat-keys">Retired chat keys</a></li><li class="lvl-3"><a href="#backups">Scheduled backups</a></li><li class="lvl-3"><a href="#peer-auth">Peer-user authentication</a></li><li class="lvl-3"><a href="#isolation-requests">Access requests at a confidential fence</a></li><li class="lvl-3"><a href="#warrants">Warrants</a></li><li class="lvl-3"><a href="#phones">Phones</a></li><li class="lvl-3"><a href="#security-monitor">Feeding a security monitor</a></li><li class="lvl-2"><a href="#generating-a-key">Generating a key</a></li><li class="lvl-2"><a href="#every-key">Every key</a></li><li class="lvl-2"><a href="#annotated-example">Annotated example</a></li>
+      <li class="lvl-2"><a href="#where-the-config-comes-from">Where the config comes from</a></li><li class="lvl-2"><a href="#precedence">Precedence</a></li><li class="lvl-3"><a href="#the-console-level">The console level</a></li><li class="lvl-3"><a href="#the-update-check">The update check</a></li><li class="lvl-3"><a href="#embeddings">Embeddings</a></li><li class="lvl-3"><a href="#retired-chat-keys">Retired chat keys</a></li><li class="lvl-3"><a href="#backups">Scheduled backups</a></li><li class="lvl-3"><a href="#peer-auth">Peer-user authentication</a></li><li class="lvl-3"><a href="#isolation-requests">Access requests at a confidential fence</a></li><li class="lvl-3"><a href="#warrants">Warrants</a></li><li class="lvl-3"><a href="#phones">Phones</a></li><li class="lvl-3"><a href="#security-monitor">Feeding a security monitor</a></li><li class="lvl-2"><a href="#generating-a-key">Generating a key</a></li><li class="lvl-2"><a href="#every-key">Every key</a></li><li class="lvl-2"><a href="#annotated-example">Annotated example</a></li>
     </ul>
   </aside>
   

@@ -1494,6 +1494,10 @@ func missingEmbedCredential(cfg config.Config) (bool, string) {
 		if strings.TrimSpace(cfg.LLM.OpenAI.APIKey) == "" {
 			return true, "provider=openai but openai.api_key is empty"
 		}
+	case config.ProviderFireworks:
+		if strings.TrimSpace(cfg.LLM.Fireworks.APIKey) == "" {
+			return true, "provider=fireworks but fireworks.api_key is empty"
+		}
 	case config.ProviderAnthropic:
 		return true, "provider=anthropic has no embeddings API"
 	}
@@ -1709,9 +1713,13 @@ func llmCheck(cfg config.Config) check {
 		if strings.TrimSpace(cfg.LLM.OpenAI.APIKey) == "" {
 			return check{statusWarn, "llm", "provider=openai but openai.api_key empty (embeddings will fail)"}
 		}
+	case config.ProviderFireworks:
+		if strings.TrimSpace(cfg.LLM.Fireworks.APIKey) == "" {
+			return check{statusWarn, "llm", "provider=fireworks but fireworks.api_key empty (embeddings will fail)"}
+		}
 	case config.ProviderAnthropic:
 		return check{statusWarn, "llm", "provider=anthropic still loads but turns embeddings off: " +
-			"Anthropic has no embeddings API, and Seamless asks a provider for nothing else -- set llm.provider to openai or ollama"}
+			"Anthropic has no embeddings API, and Seamless asks a provider for nothing else -- set llm.provider to openai, fireworks or ollama"}
 	case config.ProviderOllama:
 		// Local; no credential required.
 	}

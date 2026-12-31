@@ -31,9 +31,11 @@ type secretField struct {
 var secretFields = []secretField{
 	{key: "mcp.api_key", value: func(c Config) string { return c.MCP.APIKey }},
 	{key: "llm.openai.api_key", value: func(c Config) string { return c.LLM.OpenAI.APIKey }},
+	{key: "llm.fireworks.api_key", value: func(c Config) string { return c.LLM.Fireworks.APIKey }},
 	{key: "llm.anthropic.api_key", value: func(c Config) string { return c.LLM.Anthropic.APIKey }},
 	{key: "server_url", value: func(c Config) string { return c.AdvertisedURL }, url: true},
 	{key: "llm.openai.base_url", value: func(c Config) string { return c.LLM.OpenAI.BaseURL }, url: true},
+	{key: "llm.fireworks.base_url", value: func(c Config) string { return c.LLM.Fireworks.BaseURL }, url: true},
 	{key: "llm.ollama.base_url", value: func(c Config) string { return c.LLM.Ollama.BaseURL }, url: true},
 	{key: "llm.anthropic.base_url", value: func(c Config) string { return c.LLM.Anthropic.BaseURL }, url: true},
 }
