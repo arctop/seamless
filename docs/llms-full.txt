@@ -2399,6 +2399,20 @@ bumps) filtered out. Each heading links the release's downloads and checksums.
 Install with one command ([quickstart](/quickstart/)), or update an existing
 install in place with `seamlessd update`.
 
+## v0.14.7 {#v0-14-7}
+
+Released 2026-12-31 - [downloads and notes](https://github.com/arctop/seamless/releases/tag/v0.14.7)
+
+### Features
+
+- feat(screening): a Fireworks key in a write is held
+- feat(llm): embeddings from Fireworks AI
+- feat(research): an experiment starts with what is already known
+
+### Fixes
+
+- fix(research): a lab a connection remembers stays behind its project's fence
+
 ## v0.14.6 {#v0-14-6}
 
 Released 2026-12-29 - [downloads and notes](https://github.com/arctop/seamless/releases/tag/v0.14.6)
