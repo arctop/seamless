@@ -194,6 +194,8 @@ llm:
   vectors. Any other model refuses one.
 - **Voyage models** are made to be told whether a text is a document or a query.
   Seamless does not tell them, so they work below their best.
+- **What Fireworks keeps** of the text it is sent can differ by model: read its
+  terms for the one you choose.
 
 After you change the provider, the model or its size:
 
