@@ -296,7 +296,8 @@ func clientRelayRootStep(p clientRelayPlan) [][]string {
 
 // clientRelayPlist is the relay's LaunchDaemon (the peer_auth daemon's, run
 // as relay serve): its account, its groups (the socket's among them), umask
-// 077, kept alive.
+// 077, kept alive, its ProcessType launchdProcessType: every hook of this
+// computer waits on it.
 func clientRelayPlist() string {
 	var args strings.Builder
 	for _, a := range clientRelayServeArgs() {
@@ -321,6 +322,7 @@ func clientRelayPlist() string {
   <key>RunAtLoad</key>         <true/>
   <key>KeepAlive</key>         <true/>
   <key>ThrottleInterval</key>  <integer>10</integer>
+  <key>ProcessType</key>       <string>Interactive</string>
   <key>StandardOutPath</key>   <string>` + clientRelayHome + `/relay.log</string>
   <key>StandardErrorPath</key> <string>` + clientRelayHome + `/relay.log</string>
 </dict>
