@@ -360,7 +360,10 @@ carry the <code>SEAMLESS_CONFIG</code> env prefix a plist or systemd unit does; 
 flags pass exactly what that prefix would have. Windows opens a console window
 for the task's daemon as it starts, and the daemon closes it at once: its
 output, a crash's included, goes to the log file. A <code>seamlessd serve</code> you start
-yourself keeps its window.</p>
+yourself keeps its window. The task has priority 4, a normal program's: Task
+Scheduler's default, 7, would run the daemon below them, and agents' hooks would
+run out of their time while a build keeps the PC busy. A task an earlier release
+registered with 7 gets 4 at the next install or update.</p>
 <div class="code-block" data-lang="powershell"><pre class="chroma"><code><span class="line"><span class="cl"><span class="nv">$task</span> <span class="p">=</span> <span class="s2">&#34;Seamless-</span><span class="p">$([</span><span class="no">Security.Principal.WindowsIdentity</span><span class="p">]::</span><span class="n">GetCurrent</span><span class="p">().</span><span class="py">User</span><span class="p">.</span><span class="n">Value</span><span class="p">)</span><span class="s2">&#34;</span>
 </span></span><span class="line"><span class="cl"><span class="nb">Get-ScheduledTask</span> <span class="nv">$task</span> <span class="p">|</span> <span class="nb">Get-ScheduledTaskInfo</span>   <span class="c"># state, last run, last result</span>
 </span></span><span class="line"><span class="cl"><span class="nb">Get-Content</span> <span class="p">~/.</span><span class="n">seamless</span><span class="p">/</span><span class="n">seamlessd</span><span class="p">.</span><span class="py">log</span> <span class="n">-Wait</span>       <span class="c"># follow the log</span>

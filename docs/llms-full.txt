@@ -27180,7 +27180,10 @@ carry the `SEAMLESS_CONFIG` env prefix a plist or systemd unit does; the two
 flags pass exactly what that prefix would have. Windows opens a console window
 for the task's daemon as it starts, and the daemon closes it at once: its
 output, a crash's included, goes to the log file. A `seamlessd serve` you start
-yourself keeps its window.
+yourself keeps its window. The task has priority 4, a normal program's: Task
+Scheduler's default, 7, would run the daemon below them, and agents' hooks would
+run out of their time while a build keeps the PC busy. A task an earlier release
+registered with 7 gets 4 at the next install or update.
 
 ```powershell
 $task = "Seamless-$([Security.Principal.WindowsIdentity]::GetCurrent().User.Value)"
