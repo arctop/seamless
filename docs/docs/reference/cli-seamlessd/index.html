@@ -1098,8 +1098,8 @@ prints the key.</p>
 each hook client's file (Claude Code <code>settings.json</code>, Codex <code>hooks.json</code>),
 registers the MCP server (via the client's CLI, or for the Claude app chat
 surface by editing <code>claude_desktop_config.json</code> directly), and installs the
-embedded skills into each hook client's skill home - <code>seam-onboard</code> always, and
-<code>seam-research</code> only while its
+embedded skills into each hook client's skill home - <code>seam-onboard</code> and
+<code>seam-mishaps</code> always, and <code>seam-research</code> only while its
 <a href="../../reference/console/#optional-features">optional feature</a> is on. A skill whose
 feature is off is not installed, and a copy this installer previously delivered
 is removed, so an agent never reads about tools the server no longer exposes.
@@ -1389,7 +1389,7 @@ started.</p>
 recognizable legacy Seamless definitions are removed; foreign definitions are
 preserved. Seamless hooks in <a href="#seamlessd_install_hooks_managed">Claude Code's managed settings</a>
 are not Seamless's to edit, so uninstall leaves them and names them in a
-<code>managed</code> row: ask whoever deployed that file to remove them. Skill removal is scoped to <code>seam-onboard</code>, <code>seam-research</code>, and the
+<code>managed</code> row: ask whoever deployed that file to remove them. Skill removal is scoped to <code>seam-onboard</code>, <code>seam-research</code>, <code>seam-mishaps</code>, and the
 one-shot delivery marker in each selected client's skill root.</p>
 <p>Under <code>role: client</code> two steps narrow rather than run. The service block reports
 <code>not installed</code> and no teardown happens - a client registered none, and running

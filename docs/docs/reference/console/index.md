@@ -3623,7 +3623,8 @@ and there is nothing to write.
 
 The rail lists the labs, most recently active first, each with its trial count
 and its passes and fails, and its newest trials below it. Choosing a lab opens
-it in the reader: its outcomes (pass, fail, partial, inconclusive, and *other*
+it in the reader: its goal, when a trial carries the one
+[`lab_open`](https://thereisnospoon.org/docs/reference/mcp/lab-gardener-usage/) was given, its outcomes (pass, fail, partial, inconclusive, and *other*
 for free-form or empty outcomes), the projects and sessions its trials touched,
 its first and last activity, and its trials, newest first. Past 100 it says so,
 with a link to all of them.

@@ -45,7 +45,8 @@ detect` - the clients actually present, Codex included. The Codex profile:
    `seamless` name is never overwritten implicitly.
 3. **Installs the Codex skills** under
    `${CODEX_HOME:-$HOME/.codex}/skills/`: the one-shot `$seam-onboard` workflow,
-   plus the recurring `$seam-research` lab workflow while its
+   the recurring `$seam-mishaps` review of what agents reported going wrong,
+   and the recurring `$seam-research` lab workflow while its
    [optional feature](/reference/console/#optional-features) is on (it ships
    off). Claude's copies remain in
    `~/.claude/skills/`; their one-shot delivery markers are independent.

@@ -13,7 +13,7 @@
       "type": "skill-md",
       "description": "Run a systematic engineering investigation as a shared Seamless research lab. Use for repeated experiments whose expected and actual results must be compared or outlive the session, including flaky races, firmware bring-up, configuration sweeps, and performance tuning. Do not use for ordinary debugging where one fix ends the investigation.",
       "url": "https://thereisnospoon.org/.well-known/agent-skills/seam-research/SKILL.md",
-      "digest": "sha256:18a3a025ea86bfa69b833f500a08b0b710a6be683ad0bbb3ac0a17823763c584"
+      "digest": "sha256:9a749e5d2cab49852ca7611dfc2cf8a064c3607efe6062a3fac9230c4691df6c"
     },
     {
       "name": "seam-mishaps",

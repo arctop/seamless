@@ -75,6 +75,16 @@ func TestLabsLibrary_ListAndReader(t *testing.T) {
 	require.Len(t, d.Trials, 2)
 	require.Equal(t, "second", d.Trials[0].Title, "newest first")
 
+	// A lab says what it investigates once a trial carries its goal.
+	require.NotContains(t, frag.Body.String(), "data-lab-goal")
+	require.NoError(t, store.CreateTrial(context.Background(), db, core.Trial{
+		ID: "01GOALTRIAL", Lab: "hot-lab", Title: "third", Goal: "why <it> boots hot", CreatedAt: time.Now().UTC(),
+	}))
+	frag = getPeek(t, mux, "/console/labs/hot-lab?reader=1")
+	require.Contains(t, frag.Body.String(), "data-lab-goal>why &lt;it&gt; boots hot</p>")
+	getJSON(t, mux, "/console/labs/hot-lab?format=json", &d)
+	require.Equal(t, "why <it> boots hot", d.Row.Goal)
+
 	// Unknown lab is a 404 naming it.
 	missing := getPeek(t, mux, "/console/labs/nope?format=json")
 	require.Equal(t, http.StatusNotFound, missing.Code)

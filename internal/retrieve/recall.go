@@ -100,6 +100,9 @@ type Hit struct {
 	// it zero, so omitempty keeps the MCP recall payload unchanged. A lexical-only
 	// hit has no vector distance to report and also omits it.
 	Similarity float64 `json:"similarity,omitempty"`
+	// memoryKind is a memory hit's frontmatter kind, for PriorWork, which
+	// groups by it. Unexported: Recall's payload does not carry it.
+	memoryKind core.MemoryKind
 	// Favorite marks a starred item. omitempty keeps the recall payload
 	// byte-identical to the pre-favorites contract for unstarred hits.
 	Favorite bool `json:"favorite,omitempty"`
@@ -163,6 +166,13 @@ type RecallInput struct {
 	// which only a session bound to it can; with peer_auth off it changes
 	// nothing.
 	Unbound bool
+	// lexical, depth and unbudgeted are PriorWork's: the FTS leg alone (the
+	// work record has no embeddings, so the other leg is a wasted call to the
+	// provider), how many candidates each leg yields (0 is recallSourceDepth),
+	// and no token budget, for a caller that cuts its own groups.
+	lexical    bool
+	depth      int
+	unbudgeted bool
 }
 
 type fusedItem struct {
@@ -482,7 +492,11 @@ func (s *Service) recallSearch(ctx context.Context, in RecallInput, kinds []stri
 		}
 	}
 
-	acc, err := s.candidates(ctx, in.Query, in.Project, kinds, projects, in.Kind, time.Time{}, recallSourceDepth, true, "retrieve.Recall")
+	depth := in.depth
+	if depth == 0 {
+		depth = recallSourceDepth
+	}
+	acc, err := s.candidates(ctx, in.Query, in.Project, kinds, projects, in.Kind, time.Time{}, depth, !in.lexical, "retrieve.Recall")
 	if err != nil {
 		return nil, err
 	}
@@ -557,7 +571,7 @@ func (s *Service) recallSearch(ctx context.Context, in RecallInput, kinds []stri
 		h.Score = f.score
 
 		cost := estTokens(h.Title + h.Description)
-		if len(out) > 0 && (len(out) >= limit || used+cost > budget) {
+		if len(out) > 0 && (len(out) >= limit || !in.unbudgeted && used+cost > budget) {
 			break
 		}
 		out = append(out, h)
@@ -652,7 +666,7 @@ func memoryHit(m core.Memory) Hit {
 	return Hit{
 		Kind: core.ItemKindMemory, ID: m.ID, Name: m.Name, Title: m.Name,
 		Description: sanitizeField(m.Description, 200), Project: m.Project, Account: sanitizeAccount(m.Account),
-		Age: humanAge(m.Updated), Favorite: m.Favorite, Updated: m.Updated,
+		Age: humanAge(m.Updated), Favorite: m.Favorite, Updated: m.Updated, memoryKind: m.Kind,
 	}
 }
 

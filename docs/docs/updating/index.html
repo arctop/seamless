@@ -875,7 +875,8 @@ the background&quot; notice, sometimes a while after the update.</p>
 install - stops and removes the per-user service, strips the Claude Code and
 Codex hooks, deregisters the MCP server from both client CLIs and from the
 Claude app's <code>claude_desktop_config.json</code>, removes both hook clients' installed
-<code>seam-onboard</code> and <code>seam-research</code> packages/one-shot markers, and deletes the
+<code>seam-onboard</code>, <code>seam-research</code> and <code>seam-mishaps</code> packages and the one-shot
+marker, and deletes the
 binaries - and it is idempotent, so a second run is a clean no-op. Preview it
 first with <code>--dry-run</code>:</p>
 <div class="code-block" data-lang="bash"><pre class="chroma"><code><span class="line"><span class="cl">seamlessd uninstall --dry-run   <span class="c1"># print exactly what would be removed</span>

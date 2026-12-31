@@ -81,6 +81,7 @@
       {{range .Row.Projects}}{{if .}}<a class="chip-parent" href="/console/projects/{{.}}">{{icon "git-branch"}}{{.}}</a>{{else}}<span class="chip-parent">{{icon "git-branch"}}global</span>{{end}}{{end}}
     </div>
     <h2 class="reader-title mono">{{.Row.Lab}}{{copyBtn .Row.Lab}}</h2>
+    {{with .Row.Goal}}<p class="prose doc" data-lab-goal>{{.}}</p>{{end}}
     <div class="reader-facts">
       <span class="fact">{{.Row.Trials}} trial{{if ne .Row.Trials 1}}s{{end}}</span>
       {{if .Row.Sessions}}<span class="fact">{{.Row.Sessions}} session{{if ne .Row.Sessions 1}}s{{end}}</span>{{end}}

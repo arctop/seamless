@@ -822,6 +822,21 @@ const (
 	OutcomeInconclusive TrialOutcome = "inconclusive"
 )
 
+// TrialOutcomes are the conventional outcomes, in the order they are offered.
+var TrialOutcomes = []TrialOutcome{OutcomePass, OutcomeFail, OutcomePartial, OutcomeInconclusive}
+
+// ParseTrialOutcome reads an outcome as an agent wrote it. A conventional value
+// is read in any case ("PASS" is pass), so that a filter and a tally find it;
+// any other text is an outcome of its own and stays as it was written.
+func ParseTrialOutcome(s string) TrialOutcome {
+	for _, o := range TrialOutcomes {
+		if strings.EqualFold(strings.TrimSpace(s), string(o)) {
+			return o
+		}
+	}
+	return TrialOutcome(s)
+}
+
 // Trial records one expected-vs-actual experiment inside a lab, with optional
 // structured metrics for native querying.
 type Trial struct {
@@ -836,6 +851,10 @@ type Trial struct {
 	SessionID   string         `json:"sessionId"`
 	ProjectSlug string         `json:"projectSlug"`
 	Favorite    bool           `json:"favorite,omitempty"` // owner/agent star
+	// Goal is what the lab is investigating, on the trial that carried it
+	// (migration 086), "" on the rest. The lab's goal is the newest of its
+	// trials' (store.LabGoals).
+	Goal string `json:"goal,omitempty"`
 	// Account is the restricted local account (peer_auth.restricted) that
 	// recorded the trial, "" for the owner.
 	Account   string    `json:"account,omitempty"`

@@ -850,13 +850,13 @@ func TestRestricted_ProvenanceInResults(t *testing.T) {
 	listed := r.ok(owner, "tasks_list", map[string]any{"id": id})
 	require.Equal(t, wkAcct, listed["tasks"].([]any)[0].(map[string]any)["account"])
 
-	// The owner's own results are exactly the old shape, on TCP and with
-	// peer_auth off.
+	// The owner's own results carry no account, on TCP and with peer_auth
+	// off: exactly these keys.
 	for label, cli := range map[string]*mcpclient.Client{"tcp": owner, "off": off} {
 		task := r.ok(cli, "tasks_add", map[string]any{"project": wkOpen, "title": "owner task " + label})
 		require.ElementsMatch(t, []string{"id", "title", "status", "project", "created_by"}, wkKeys(task), label)
 		tr := r.ok(cli, "trial_record", map[string]any{"project": wkOpen, "title": "owner trial", "lab": "lab-owner"})
-		require.ElementsMatch(t, []string{"id", "lab", "title"}, wkKeys(tr), label)
+		require.ElementsMatch(t, []string{"id", "lab", "title", "project", "created_at", "note"}, wkKeys(tr), label)
 		name := "sess/owner-" + strings.ReplaceAll(label, " ", "-")
 		start := r.ok(cli, "session_start", map[string]any{"project": wkOpen, "name": name})
 		require.NotContains(t, start, "account", label)

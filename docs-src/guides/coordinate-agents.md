@@ -145,7 +145,9 @@ thing an hour apart.
 A lab is the shared record for one line of investigation:
 
 ```text
-lab_open lab=dfu-timeout        ─▶ binds the lab; returns up to 10 recent trials
+lab_open lab=dfu-timeout goal="..."  ─▶ binds the lab; returns up to 10 recent trials
+                                        and what is recorded about the goal elsewhere
+trial_query about="..."              ─▶ before each trial: was it tried, or decided?
 trial_record title="..." changes="..." expected="..." actual="..." outcome=fail
               metrics={"hz":497}
 trial_query outcome=fail metrics_filter={"hz":497}

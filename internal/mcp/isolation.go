@@ -530,60 +530,59 @@ func (s *Server) ambientFenceErr(ctx context.Context, project string) error {
 	return fmt.Errorf("project %s is %s: start a session bound to it%s", project, word, bindRemedy(project))
 }
 
-// trialsForCaller runs a trial query under the isolation fence. Trials were the
-// one read that saw no project at all: the query is by lab, and a lab spans
-// projects on purpose so parallel agents can share one investigation -- which is
-// also why the fence is a per-row check rather than a project filter, since
-// pinning the query would cut the open projects the caller is entitled to see.
+// trialReach lists the projects whose trials the caller may read, of those f's
+// trials belong to. Trials were the one read that saw no project at all: the
+// query is by lab, and a lab spans projects on purpose so parallel agents can
+// share one investigation -- which is also why the fence is judged per project
+// here rather than by pinning the query to the caller's own, which would cut
+// the open projects the caller is entitled to see.
 //
-// TrialFilter.Project is still set for a caller that may read nothing outside
-// its own project (the inbound fence): the rows beyond it would all be dropped,
-// so narrowing spends the query's LIMIT on rows the caller can actually get.
-// CanRead makes both decisions; nothing here restates the policy.
-func (s *Server) trialsForCaller(ctx context.Context, f store.TrialFilter) ([]core.Trial, error) {
-	// A call whose session is in a locked project is refused at the lock, as
-	// every scoped read is: callerScope would judge it as global and answer an
-	// empty lab, a plausible result for a project the caller may not reach.
-	if b, ok := s.lockedBinding(ctx); ok {
-		return nil, s.lockedScopeRefusal(ctx, b.project)
+// It is judged before the query, so that the query's limit is spent on trials
+// the caller can get and every count is of those: a total that included the
+// rest would tell how many a fenced project holds. store.CanRead makes every
+// decision; nothing here restates the policy.
+func (s *Server) trialReach(ctx context.Context, f store.TrialFilter) ([]string, error) {
+	if err := s.trialsLocked(ctx); err != nil {
+		return nil, err
 	}
-	caller := s.callerScope(ctx)
-	allowed := make(map[string]bool, 2)
-	readable := func(project string) (bool, error) {
-		if ok, seen := allowed[project]; seen {
-			return ok, nil
-		}
-		ok, err := store.CanRead(ctx, s.cfg.DB, caller, project)
-		if err != nil {
-			return false, err
-		}
-		allowed[project] = ok
-		return ok, nil
-	}
-	if f.Project == "" && caller != "" {
-		// "May this caller read the global scope?" is the cheapest probe for an
-		// inbound fence, and it is a CanRead answer rather than a second rule.
-		outward, err := readable("")
-		if err != nil {
-			return nil, err
-		}
-		if !outward {
-			f.Project = caller
-		}
-	}
-	trials, err := store.QueryTrials(ctx, s.cfg.DB, f)
+	projects, err := store.TrialProjects(ctx, s.cfg.DB, f)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]core.Trial, 0, len(trials))
-	for _, tr := range trials {
-		ok, err := readable(tr.ProjectSlug)
+	caller := s.callerScope(ctx)
+	// Never nil: nil is every project to the store.
+	reach := make([]string, 0, len(projects))
+	for _, project := range projects {
+		ok, err := store.CanRead(ctx, s.cfg.DB, caller, project)
 		if err != nil {
 			return nil, err
 		}
 		if ok {
-			out = append(out, tr)
+			reach = append(reach, project)
 		}
 	}
-	return out, nil
+	return reach, nil
+}
+
+// trialsLocked refuses a call whose session is in a locked project at the lock,
+// as every scoped read is: callerScope would judge it as global and answer an
+// empty lab, a plausible result for a project the caller may not reach. It
+// comes before anything else is judged of the call, so that the answer is the
+// lock's, and files the request the owner approves.
+func (s *Server) trialsLocked(ctx context.Context) error {
+	if b, ok := s.lockedBinding(ctx); ok {
+		return s.lockedScopeRefusal(ctx, b.project)
+	}
+	return nil
+}
+
+// trialsForCaller runs a trial query under the isolation fence (trialReach),
+// with how many trials match in all.
+func (s *Server) trialsForCaller(ctx context.Context, f store.TrialFilter) ([]core.Trial, int, error) {
+	reach, err := s.trialReach(ctx, f)
+	if err != nil {
+		return nil, 0, err
+	}
+	f.Projects = reach
+	return store.QueryTrialsCounted(ctx, s.cfg.DB, f)
 }

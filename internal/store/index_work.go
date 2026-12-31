@@ -49,7 +49,7 @@ func IndexTaskFTS(ctx context.Context, ex ftsExecutor, t core.Task) error {
 // reach the trial without reading every body; changes/expected/actual are joined
 // into the body, which is the expected-vs-actual prose worth searching.
 func IndexTrialFTS(ctx context.Context, ex ftsExecutor, tr core.Trial) error {
-	body := strings.Join(nonEmpty(tr.Changes, tr.Expected, tr.Actual), "\n")
+	body := strings.Join(nonEmpty(tr.Goal, tr.Changes, tr.Expected, tr.Actual), "\n")
 	return ftsUpsertWork(ctx, ex, tr.ID, core.ItemKindTrial, tr.ProjectSlug,
 		tr.Title, tr.Lab, string(tr.Outcome), body)
 }

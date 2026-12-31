@@ -626,7 +626,8 @@ the background" notice, sometimes a while after the update.
 install - stops and removes the per-user service, strips the Claude Code and
 Codex hooks, deregisters the MCP server from both client CLIs and from the
 Claude app's `claude_desktop_config.json`, removes both hook clients' installed
-`seam-onboard` and `seam-research` packages/one-shot markers, and deletes the
+`seam-onboard`, `seam-research` and `seam-mishaps` packages and the one-shot
+marker, and deletes the
 binaries - and it is idempotent, so a second run is a clean no-op. Preview it
 first with `--dry-run`:
 

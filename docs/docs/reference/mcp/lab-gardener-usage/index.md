@@ -7,7 +7,16 @@
 A lab is a shared workspace for a systematic investigation: a hypothesis, a
 series of trials, and what each one actually did. `lab_open` binds a lab to the
 connection, so `trial_record` inherits it the way memory inherits a session's
-project. `trial_query` reads the trials back.
+project, for as long as it is the only lab opened there. `trial_query` reads the
+trials back: `total` counts every match, `more` says how many the list leaves
+out, and `brief=true` answers a long history without its prose.
+
+Both also answer the question an experiment starts with, whether it was already
+tried or decided. `trial_query about=` and `lab_open` return `prior`: matching
+decisions, trials of this lab and the others, memories, notes, tasks and session
+findings ([Check what is known first](https://thereisnospoon.org/docs/guides/research-trials/#prior-work)). A
+check that could not run says `unavailable` rather than answering that nothing
+is known.
 
 The point is **parallel agents collaborating on one investigation**. Several
 agents chasing the same bug can open the same lab, record what they tried, and
@@ -165,19 +174,19 @@ writes, and occupied-path protections remain the same as direct tools.
 
 ## lab_open {#lab_open}
 
-Open a research lab and get its recent trial history for context -- including trials other agents recorded, so parallel agents can share one investigation. Use a lab for systematic investigations whose expected-vs-actual results must outlive the session. Binds the lab to this connection so later trial_record calls inherit it. A lab is just a label -- a new one needs no setup; it exists once its first trial is recorded.
+Open a research lab: its goal, how many trials it holds and how they came out, the most recent of them -- including trials other agents recorded, so parallel agents can share one investigation -- and prior, what is already recorded about the goal elsewhere (decisions, other labs' trials, notes, tasks, findings). Use a lab for systematic investigations whose expected-vs-actual results must outlive the session. Binds the lab to this connection, so later trial_record calls inherit it while it is the only lab opened there. A lab is just a label -- a new one needs no setup; it exists once its first trial is recorded, and similar_labs names any it may be a misspelling of.
 
 **Optional** - part of *Research labs &amp; trials*, hidden when the `research` feature is disabled: the tool leaves `tools/list` and a call to it is refused as an unknown tool, while its stored data stays exactly where it was. See [Optional features](https://thereisnospoon.org/docs/reference/console/#optional-features).
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `lab` | string | **yes** | lab name (a stable label for a line of investigation) |
-| `goal` | string | no | optional note on what this lab is investigating |
+| `goal` | string | no | what this lab is investigating: searched for prior work, kept with the next trial recorded in the lab, and returned to whoever opens it later. Omit it to resume a lab under the goal it has |
 | `session` | string | no | the session to act as: the name session_start returned, the cc/&lt;id&gt; or cx/&lt;id&gt; on your briefing's 'Seam session' line, or a session ULID. It scopes and credits this call. Defaults to this connection's session; pass it on every call when session_start reports the connection as stateless |
 
 ## trial_record {#trial_record}
 
-Record one experiment in a research lab: what changed, expected vs actual, outcome, and optional structured metrics for later querying. Inherits the lab from lab_open unless you pass one.
+Record one experiment in a research lab: what changed, expected vs actual, outcome, and optional structured metrics for later querying. A trial cannot be changed or removed once recorded. Before the experiment, check what is already known: trial_query about=&lt;what you will change and expect&gt;. Inherits the lab from lab_open unless you pass one.
 
 **Optional** - part of *Research labs &amp; trials*, hidden when the `research` feature is disabled: the tool leaves `tools/list` and a call to it is refused as an unknown tool, while its stored data stays exactly where it was. See [Optional features](https://thereisnospoon.org/docs/reference/console/#optional-features).
 
@@ -187,7 +196,8 @@ Record one experiment in a research lab: what changed, expected vs actual, outco
 | `actual` | string | no | observed result |
 | `changes` | string | no | what was changed for this trial |
 | `expected` | string | no | expected result |
-| `lab` | string | no | lab name; defaults to the lab opened on this connection |
+| `goal` | string | no | optional: what the lab is investigating, when it changed or lab_open was not told; a goal given to lab_open is recorded for you |
+| `lab` | string | no | lab name; defaults to the lab opened on this connection, and is required once several were (an agent shares its connection with its subagents) |
 | `metrics` | object | no | optional object of structured metrics, e.g. {"hz":497,"err_pct":0.2} (a JSON-object string is also accepted) |
 | `outcome` | string | no | suggested values pass\|fail\|partial\|inconclusive; free text accepted |
 | `project` | string | no | project slug; defaults to the bound/ambient session's project. An unknown slug CREATES that project -- naming a new one is normal and never an error. Pass project=global ONLY for knowledge that belongs in EVERY project's briefing; it is not a neutral default. With no session and no explicit project the call is rejected as ambiguous. A session bound to a confidential or sealed project can write ONLY into that project. |
@@ -195,13 +205,15 @@ Record one experiment in a research lab: what changed, expected vs actual, outco
 
 ## trial_query {#trial_query}
 
-Query recorded trials, filtered by lab, outcome, and/or an exact-match metrics filter over the metrics recorded by trial_record.
+Query recorded trials, newest first, filtered by lab, outcome, and/or an exact-match metrics filter over the metrics recorded by trial_record; total counts every match. With about, it is also the check to make before an experiment: prior returns what is already recorded about it -- decisions, this lab's and other labs' trials, memories, notes, tasks and session findings -- whatever the other filters are.
 
 **Optional** - part of *Research labs &amp; trials*, hidden when the `research` feature is disabled: the tool leaves `tools/list` and a call to it is refused as an unknown tool, while its stored data stays exactly where it was. See [Optional features](https://thereisnospoon.org/docs/reference/console/#optional-features).
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `lab` | string | no | lab name; defaults to the lab opened on this connection |
+| `about` | string | no | what you are about to try, in a sentence: what you will change and what you expect. Adds prior, the matching work across Seamless: its hits are the nearest recorded, not proof that they apply |
+| `brief` | boolean | no | true: each trial's title, outcome, metrics and time alone, for reading a long history |
+| `lab` | string | no | lab name; defaults to the lab opened on this connection, and is required once several were. With no lab open, every lab's trials are answered, and labs lists the labs |
 | `limit` | integer | no | max results (default 20, max 200) |
 | `metrics_filter` | object | no | optional object; trials whose metrics equal every given key match, e.g. {"hz":497} (a JSON-object string is also accepted) |
 | `outcome` | string | no | filter by outcome (e.g. fail) |

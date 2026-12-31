@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"testing"
 	"time"
 
@@ -209,4 +210,136 @@ func TestCountTrials_MatchesTheFilterWithoutALimit(t *testing.T) {
 	require.Equal(t, 3, n)
 	_, err = CountTrials(ctx, db, TrialFilter{MetricsEquals: map[string]any{"hz": 1}})
 	require.Error(t, err, "a metrics filter is QueryTrials' alone")
+}
+
+// The metrics filter reaches every trial and the count is of every match,
+// whatever the limit: it used to look at eight times the limit's newest trials
+// and answer an empty list for a match behind them.
+func TestQueryTrialsCounted_MetricsFilterReachesEveryTrial(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	const n = DefaultTrialQueryLimit*8 + 10
+	for i := range n {
+		hz := 500
+		if i < 3 { // the oldest three
+			hz = 497
+		}
+		addTrial(t, db, "sweep", fmt.Sprintf("t%03d", i), core.OutcomePass, map[string]any{"hz": hz}, i)
+	}
+	addTrial(t, db, "sweep", "no metrics", core.OutcomeFail, nil, n)
+
+	want := map[string]any{"hz": 497}
+	got, total, err := QueryTrialsCounted(ctx, db, TrialFilter{Lab: "sweep", MetricsEquals: want})
+	require.NoError(t, err)
+	require.Equal(t, 3, total)
+	require.Equal(t, []string{"t002", "t001", "t000"}, trialTitles(got), "newest first")
+
+	got, total, err = QueryTrialsCounted(ctx, db, TrialFilter{Lab: "sweep", MetricsEquals: want, Limit: 1})
+	require.NoError(t, err)
+	require.Equal(t, 3, total)
+	require.Equal(t, []string{"t002"}, trialTitles(got))
+	require.EqualValues(t, 497, got[0].Metrics["hz"], "a match is read whole")
+
+	got, total, err = QueryTrialsCounted(ctx, db, TrialFilter{Lab: "sweep"})
+	require.NoError(t, err)
+	require.Len(t, got, DefaultTrialQueryLimit)
+	require.Equal(t, n+1, total, "a cut list counts what it leaves out")
+}
+
+func trialTitles(trials []core.Trial) []string {
+	out := make([]string, 0, len(trials))
+	for _, tr := range trials {
+		out = append(out, tr.Title)
+	}
+	return out
+}
+
+// Projects is the caller's reach: nil is every project, an empty list none, and
+// every read and count of the lab keeps to it.
+func TestTrialFilter_ProjectsBoundEveryRead(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	addTrialIn(t, db, "shared", "a1", core.OutcomePass, map[string]any{"k": 1}, "alpha", "", 1)
+	addTrialIn(t, db, "shared", "b1", core.OutcomeFail, map[string]any{"k": 1}, "beta", "", 2)
+	addTrialIn(t, db, "shared", "g1", core.OutcomeFail, map[string]any{"k": 1}, "", "", 3)
+	addTrialIn(t, db, "beta-only", "b2", core.OutcomePass, nil, "beta", "", 4)
+
+	projects, err := TrialProjects(ctx, db, TrialFilter{Lab: "shared"})
+	require.NoError(t, err)
+	require.Equal(t, []string{"", "alpha", "beta"}, projects)
+
+	for _, tc := range []struct {
+		name     string
+		projects []string
+		titles   []string
+		outcomes map[string]int
+		labs     []string
+	}{
+		{"every project", nil, []string{"g1", "b1", "a1"}, map[string]int{"pass": 1, "fail": 2}, []string{"beta-only", "shared"}},
+		{"two of them", []string{"alpha", ""}, []string{"g1", "a1"}, map[string]int{"pass": 1, "fail": 1}, []string{"shared"}},
+		{"none", []string{}, []string{}, map[string]int{}, []string{}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := TrialFilter{Lab: "shared", Projects: tc.projects}
+			got, total, err := QueryTrialsCounted(ctx, db, f)
+			require.NoError(t, err)
+			require.Equal(t, tc.titles, trialTitles(got))
+			require.Equal(t, len(tc.titles), total)
+
+			byMetrics := f
+			byMetrics.MetricsEquals = map[string]any{"k": 1}
+			got, total, err = QueryTrialsCounted(ctx, db, byMetrics)
+			require.NoError(t, err)
+			require.Equal(t, tc.titles, trialTitles(got))
+			require.Equal(t, len(tc.titles), total)
+
+			outcomes, err := CountTrialOutcomes(ctx, db, f)
+			require.NoError(t, err)
+			require.Equal(t, tc.outcomes, outcomes)
+
+			labs, err := ListLabsIn(ctx, db, tc.projects)
+			require.NoError(t, err)
+			names := []string{}
+			for _, l := range labs {
+				names = append(names, l.Lab)
+			}
+			require.Equal(t, tc.labs, names)
+		})
+	}
+	_, err = CountTrialOutcomes(ctx, db, TrialFilter{MetricsEquals: map[string]any{"k": 1}})
+	require.Error(t, err)
+}
+
+// A lab's goal is the newest its trials carry, within the reader's reach, and
+// it is searchable through the trial that carries it.
+func TestLabGoals_TheNewestInReach(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	base := time.Date(2026, 7, 10, 12, 0, 0, 0, time.UTC)
+	for i, tr := range []core.Trial{
+		{ID: "01G1", Lab: "race", Title: "one", Goal: "find the boot race", ProjectSlug: "alpha"},
+		{ID: "01G2", Lab: "race", Title: "two", ProjectSlug: "alpha"},
+		{ID: "01G3", Lab: "race", Title: "three", Goal: "prove the lockstep theory", ProjectSlug: "beta"},
+		{ID: "01G4", Lab: "race", Title: "four", ProjectSlug: "beta"},
+		{ID: "01G5", Lab: "plain", Title: "five", ProjectSlug: "beta"},
+	} {
+		tr.CreatedAt = base.Add(time.Duration(i) * time.Minute)
+		require.NoError(t, CreateTrial(ctx, db, tr))
+	}
+	goals, err := LabGoals(ctx, db, nil)
+	require.NoError(t, err)
+	require.Equal(t, map[string]string{"race": "prove the lockstep theory"}, goals)
+	goals, err = LabGoals(ctx, db, []string{"alpha"})
+	require.NoError(t, err)
+	require.Equal(t, map[string]string{"race": "find the boot race"}, goals)
+
+	labs, err := ListLabs(ctx, db)
+	require.NoError(t, err)
+	require.Equal(t, "", labs[0].Goal)
+	require.Equal(t, "prove the lockstep theory", labs[1].Goal)
+
+	hits, err := FTSSearchAllTerms(ctx, db, []string{"lockstep"}, "beta", []string{core.ItemKindTrial}, []string{"beta"}, 5)
+	require.NoError(t, err)
+	require.Len(t, hits, 1)
+	require.Equal(t, "01G3", hits[0].ItemID)
 }

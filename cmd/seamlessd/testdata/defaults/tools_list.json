@@ -337,11 +337,11 @@
         "openWorldHint": false,
         "readOnlyHint": false
       },
-      "description": "Open a research lab and get its recent trial history for context -- including trials other agents recorded, so parallel agents can share one investigation. Use a lab for systematic investigations whose expected-vs-actual results must outlive the session. Binds the lab to this connection so later trial_record calls inherit it. A lab is just a label -- a new one needs no setup; it exists once its first trial is recorded.",
+      "description": "Open a research lab: its goal, how many trials it holds and how they came out, the most recent of them -- including trials other agents recorded, so parallel agents can share one investigation -- and prior, what is already recorded about the goal elsewhere (decisions, other labs' trials, notes, tasks, findings). Use a lab for systematic investigations whose expected-vs-actual results must outlive the session. Binds the lab to this connection, so later trial_record calls inherit it while it is the only lab opened there. A lab is just a label -- a new one needs no setup; it exists once its first trial is recorded, and similar_labs names any it may be a misspelling of.",
       "inputSchema": {
         "properties": {
           "goal": {
-            "description": "optional note on what this lab is investigating",
+            "description": "what this lab is investigating: searched for prior work, kept with the next trial recorded in the lab, and returned to whoever opens it later. Omit it to resume a lab under the goal it has",
             "type": "string"
           },
           "lab": {
@@ -1430,11 +1430,19 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Query recorded trials, filtered by lab, outcome, and/or an exact-match metrics filter over the metrics recorded by trial_record.",
+      "description": "Query recorded trials, newest first, filtered by lab, outcome, and/or an exact-match metrics filter over the metrics recorded by trial_record; total counts every match. With about, it is also the check to make before an experiment: prior returns what is already recorded about it -- decisions, this lab's and other labs' trials, memories, notes, tasks and session findings -- whatever the other filters are.",
       "inputSchema": {
         "properties": {
+          "about": {
+            "description": "what you are about to try, in a sentence: what you will change and what you expect. Adds prior, the matching work across Seamless: its hits are the nearest recorded, not proof that they apply",
+            "type": "string"
+          },
+          "brief": {
+            "description": "true: each trial's title, outcome, metrics and time alone, for reading a long history",
+            "type": "boolean"
+          },
           "lab": {
-            "description": "lab name; defaults to the lab opened on this connection",
+            "description": "lab name; defaults to the lab opened on this connection, and is required once several were. With no lab open, every lab's trials are answered, and labs lists the labs",
             "type": "string"
           },
           "limit": {
@@ -1469,7 +1477,7 @@
         "openWorldHint": false,
         "readOnlyHint": false
       },
-      "description": "Record one experiment in a research lab: what changed, expected vs actual, outcome, and optional structured metrics for later querying. Inherits the lab from lab_open unless you pass one.",
+      "description": "Record one experiment in a research lab: what changed, expected vs actual, outcome, and optional structured metrics for later querying. A trial cannot be changed or removed once recorded. Before the experiment, check what is already known: trial_query about=<what you will change and expect>. Inherits the lab from lab_open unless you pass one.",
       "inputSchema": {
         "properties": {
           "actual": {
@@ -1484,8 +1492,12 @@
             "description": "expected result",
             "type": "string"
           },
+          "goal": {
+            "description": "optional: what the lab is investigating, when it changed or lab_open was not told; a goal given to lab_open is recorded for you",
+            "type": "string"
+          },
           "lab": {
-            "description": "lab name; defaults to the lab opened on this connection",
+            "description": "lab name; defaults to the lab opened on this connection, and is required once several were (an agent shares its connection with its subagents)",
             "type": "string"
           },
           "metrics": {
